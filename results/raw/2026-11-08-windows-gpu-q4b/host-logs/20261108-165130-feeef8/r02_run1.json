@@ -4,7 +4,7 @@
     "start":  "2026-11-08T16:59:16.2350136+09:00",
     "elapsedSeconds":  8.813,
     "peakWorkingSetBytes":  2927308800,
-    "command":  "GGML_VK_VISIBLE_DEVICES=0 llama-cli.exe -lv 4 -m C:\\Users\\USER\\pcup\\l14\\models\\Qwen3-4B-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261108-165130-feeef8\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st -ngl 99 -fa on",
+    "command":  "GGML_VK_VISIBLE_DEVICES=0 llama-cli.exe -lv 4 -m C:\\Users\\USER\\work\\models\\Qwen3-4B-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261108-165130-feeef8\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st -ngl 99 -fa on",
     "before":  {
                    "quietGate":  "quiet",
                    "cpuBusyPercent":  6,

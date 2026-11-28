@@ -4,7 +4,7 @@
     "start":  "2026-11-08T15:00:42.7369470+09:00",
     "elapsedSeconds":  8.81,
     "peakWorkingSetBytes":  1520599040,
-    "command":  "litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\\Users\\USER\\pcup\\l14\\models\\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\\Users\\USER\\bench\\jobs\\20261108-145737-2de6c7\\prompts\\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel",
+    "command":  "litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\\Users\\USER\\work\\models\\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\\Users\\USER\\bench\\jobs\\20261108-145737-2de6c7\\prompts\\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel",
     "before":  {
                    "quietGate":  "quiet",
                    "cpuBusyPercent":  3,

@@ -4,7 +4,7 @@
     "start":  "2026-11-10T23:30:46.3941511+09:00",
     "elapsedSeconds":  2.693,
     "peakWorkingSetBytes":  833310720,
-    "command":  "llama-cli.exe -lv 4 -m C:\\Users\\USER\\pcup\\l23\\models\\Qwen3-0.6B-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261110-232449-87cb2b\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st -ngl 99 -fa on",
+    "command":  "llama-cli.exe -lv 4 -m C:\\Users\\USER\\work\\models\\Qwen3-0.6B-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261110-232449-87cb2b\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st -ngl 99 -fa on",
     "before":  {
                    "quietGate":  "quiet",
                    "processorTimePercent":  9,

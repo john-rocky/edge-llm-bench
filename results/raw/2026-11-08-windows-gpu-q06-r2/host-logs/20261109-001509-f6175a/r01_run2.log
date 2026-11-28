@@ -12,8 +12,8 @@
 0.00.999.837 I srv  init_listene: running without SSL
 0.01.000.039 I srv          init: using 15 threads for HTTP server
 0.01.000.094 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
-0.01.008.643 I srv    load_model: loading model 'C:\Users\USER\pcup\l15\models\Qwen3-0.6B-Q4_K_M.gguf'
-0.01.008.645 I srv    load_model: local path 'C:\Users\USER\pcup\l15\models\Qwen3-0.6B-Q4_K_M.gguf'
+0.01.008.643 I srv    load_model: loading model 'C:\Users\USER\work\models\Qwen3-0.6B-Q4_K_M.gguf'
+0.01.008.645 I srv    load_model: local path 'C:\Users\USER\work\models\Qwen3-0.6B-Q4_K_M.gguf'
 0.01.008.658 I cmn  common_init_: fitting params to device memory ...
 0.01.008.659 I cmn  common_init_: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
 0.01.008.690 I common_params_fit_impl: getting device memory data for initial parameters:
@@ -24,7 +24,7 @@
 0.01.186.610 I common_params_fit_impl: will leave 14420 >= 1024 MiB of free device memory, no changes needed
 0.01.186.626 I common_fit_params: successfully fit params to free device memory
 0.01.186.631 I common_fit_params: fitting params to free memory took 0.18 seconds
-0.01.213.953 I llama_model_loader: loaded meta data with 32 key-value pairs and 310 tensors from C:\Users\USER\pcup\l15\models\Qwen3-0.6B-Q4_K_M.gguf (version GGUF V3 (latest))
+0.01.213.953 I llama_model_loader: loaded meta data with 32 key-value pairs and 310 tensors from C:\Users\USER\work\models\Qwen3-0.6B-Q4_K_M.gguf (version GGUF V3 (latest))
 0.01.213.964 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
 0.01.213.966 I llama_model_loader: - kv   0:                       general.architecture str              = qwen3
 0.01.213.967 I llama_model_loader: - kv   1:                               general.type str              = model
@@ -237,7 +237,7 @@ Loading model...
                                     ▀▀    ▀▀
 
 build      : b11721-ff5a23376
-model      : C:\Users\USER\pcup\l15\models\Qwen3-0.6B-Q4_K_M.gguf
+model      : C:\Users\USER\work\models\Qwen3-0.6B-Q4_K_M.gguf
 ftype      : Q4_K - Medium
 modalities : text
 

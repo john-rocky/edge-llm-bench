@@ -11,8 +11,8 @@
 0.01.051.333 I srv  init_listene: running without SSL
 0.01.051.489 I srv          init: using 15 threads for HTTP server
 0.01.051.534 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
-0.01.056.634 I srv    load_model: loading model 'C:\Users\USER\pcup\l14\models\gemma-4-E2B-it-Q4_K_M.gguf'
-0.01.056.638 I srv    load_model: local path 'C:\Users\USER\pcup\l14\models\gemma-4-E2B-it-Q4_K_M.gguf'
+0.01.056.634 I srv    load_model: loading model 'C:\Users\USER\work\models\gemma-4-E2B-it-Q4_K_M.gguf'
+0.01.056.638 I srv    load_model: local path 'C:\Users\USER\work\models\gemma-4-E2B-it-Q4_K_M.gguf'
 0.01.056.655 I cmn  common_init_: fitting params to device memory ...
 0.01.056.655 I cmn  common_init_: (for bugs during this step try to reproduce them with -fit off, or provide --verbose logs if the bug only occurs with -fit on)
 0.01.056.692 I common_params_fit_impl: getting device memory data for initial parameters:
@@ -23,7 +23,7 @@
 0.02.899.573 I common_params_fit_impl: will leave 13695 >= 1024 MiB of free device memory, no changes needed
 0.02.899.574 I common_fit_params: successfully fit params to free device memory
 0.02.899.580 I common_fit_params: fitting params to free memory took 1.84 seconds
-0.02.968.906 I llama_model_loader: loaded meta data with 56 key-value pairs and 601 tensors from C:\Users\USER\pcup\l14\models\gemma-4-E2B-it-Q4_K_M.gguf (version GGUF V3 (latest))
+0.02.968.906 I llama_model_loader: loaded meta data with 56 key-value pairs and 601 tensors from C:\Users\USER\work\models\gemma-4-E2B-it-Q4_K_M.gguf (version GGUF V3 (latest))
 0.02.968.926 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
 0.02.968.928 I llama_model_loader: - kv   0:                       general.architecture str              = gemma4
 0.02.968.929 I llama_model_loader: - kv   1:                               general.type str              = model
@@ -269,7 +269,7 @@ Loading model...
                                     ▀▀    ▀▀
 
 build      : b11721-ff5a23376
-model      : C:\Users\USER\pcup\l14\models\gemma-4-E2B-it-Q4_K_M.gguf
+model      : C:\Users\USER\work\models\gemma-4-E2B-it-Q4_K_M.gguf
 ftype      : Q4_K - Medium
 modalities : text
 

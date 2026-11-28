@@ -4,7 +4,7 @@
     "start":  "2026-11-11T00:35:19.7644522+09:00",
     "elapsedSeconds":  17.416,
     "peakWorkingSetBytes":  2824704000,
-    "command":  "litert_lm_advanced_main_windows.exe --backend=cpu --model_path=C:\\Users\\USER\\pcup\\l23\\models\\gemma-4-E4B-it.litertlm --input_prompt_file=C:\\Users\\USER\\bench\\jobs\\20261111-003347-218a05\\prompts\\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+    "command":  "litert_lm_advanced_main_windows.exe --backend=cpu --model_path=C:\\Users\\USER\\work\\models\\gemma-4-E4B-it.litertlm --input_prompt_file=C:\\Users\\USER\\bench\\jobs\\20261111-003347-218a05\\prompts\\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
     "before":  {
                    "quietGate":  "quiet",
                    "processorTimePercent":  3,

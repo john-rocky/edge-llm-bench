@@ -4,7 +4,7 @@
     "start":  "2026-11-10T21:40:27.5110347+09:00",
     "elapsedSeconds":  5.734,
     "peakWorkingSetBytes":  1777782784,
-    "command":  "GGML_VK_VISIBLE_DEVICES=0 llama-cli.exe -lv 4 -m C:\\Users\\USER\\pcup\\l9b\\models\\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261110-212731-c40e44\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st --chat-template-kwargs \"{\\\"enable_thinking\\\":false}\" -ngl 99 -fa on",
+    "command":  "GGML_VK_VISIBLE_DEVICES=0 llama-cli.exe -lv 4 -m C:\\Users\\USER\\work\\models\\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261110-212731-c40e44\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st --chat-template-kwargs \"{\\\"enable_thinking\\\":false}\" -ngl 99 -fa on",
     "before":  {
                    "quietGate":  "quiet",
                    "cpuBusyPercent":  12,

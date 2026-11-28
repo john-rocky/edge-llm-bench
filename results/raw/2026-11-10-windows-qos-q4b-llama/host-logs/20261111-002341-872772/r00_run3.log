@@ -11,7 +11,7 @@ Loading model...
                                     ▀▀    ▀▀
 
 build      : b11721-ff5a23376
-model      : C:\Users\USER\pcup\l23\models\Qwen3-4B-Q4_K_M.gguf
+model      : C:\Users\USER\work\models\Qwen3-4B-Q4_K_M.gguf
 ftype      : Q4_K - Medium
 modalities : text
 

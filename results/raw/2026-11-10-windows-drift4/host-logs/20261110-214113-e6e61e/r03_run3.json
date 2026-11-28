@@ -4,7 +4,7 @@
     "start":  "2026-11-10T21:52:47.1816626+09:00",
     "elapsedSeconds":  6.213,
     "peakWorkingSetBytes":  2773716992,
-    "command":  "llama-cli.exe -m C:\\Users\\USER\\pcup\\l9b\\models\\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261110-214113-e6e61e\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st --chat-template-kwargs \"{\\\"enable_thinking\\\":false}\"",
+    "command":  "llama-cli.exe -m C:\\Users\\USER\\work\\models\\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -f C:\\Users\\USER\\bench\\jobs\\20261110-214113-e6e61e\\prompts\\short-chat.txt -n 128 --temp 0 --top-p 1 -st --chat-template-kwargs \"{\\\"enable_thinking\\\":false}\"",
     "before":  {
                    "quietGate":  "quiet",
                    "cpuBusyPercent":  17,

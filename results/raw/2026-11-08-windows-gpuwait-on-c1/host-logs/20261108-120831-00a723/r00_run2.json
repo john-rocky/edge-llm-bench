@@ -4,7 +4,7 @@
     "start":  "2026-11-08T12:10:41.4957888+09:00",
     "elapsedSeconds":  7.249,
     "peakWorkingSetBytes":  718172160,
-    "command":  "litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\\Users\\USER\\pcup\\l13\\models\\gemma-4-E2B-it.litertlm --input_prompt_file=C:\\Users\\USER\\bench\\jobs\\20261108-120831-00a723\\prompts\\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=NVIDIA",
+    "command":  "litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\\Users\\USER\\work\\models\\gemma-4-E2B-it.litertlm --input_prompt_file=C:\\Users\\USER\\bench\\jobs\\20261108-120831-00a723\\prompts\\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=NVIDIA",
     "before":  {
                    "quietGate":  "quiet",
                    "cpuBusyPercent":  2,

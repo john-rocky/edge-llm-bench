@@ -5,7 +5,7 @@ Engine logs of one sitting on the PC of `2026-11-05-windows`, 12:56 to 13:11 JST
 a cells file. Their records are not in this repo, so the sitting pools into no number. Each `rNN_run1.log` in `logs/`
 holds the tool's settings echo and its rates; the engine's INFO lines carry the epoch. `logs/job.log` gives each run's
 command, start, exit and the High QoS the job set on its engine process, and names the sitting
-`2026-11-11-windows-l29-threads`, the name it ran under. Each `rNN_run1.json` is what the job wrote about that run, and
+`2026-11-11-windows-threads`. Each `rNN_run1.json` is what the job wrote about that run, and
 `host.json` what it wrote about the machine; `head.txt` and `mode.txt` are reads taken on the PC just before and just
 after the sitting. The user name in paths is scrubbed.
 
