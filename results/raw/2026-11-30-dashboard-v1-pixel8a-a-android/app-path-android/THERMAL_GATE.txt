@@ -1,0 +1,8 @@
+cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat_2026-11-29T17-32-29.733493_run1: policy4 min 2245/2367 MHz (cpus 4-7); policy8 min 2363/2914 MHz (cpus 8)
+cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-11-29T17-41-16.945413_run1: policy4 min 1836/2367 MHz (cpus 4-7); policy8 min 2363/2914 MHz (cpus 8)
+cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat_2026-11-29T18-39-38.291766_run1: policy4 min 1572/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)
+cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-11-29T18-48-29.013415_run1: policy4 min 1418/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)
+cpu-capped llama.cpp_unsloth_Qwen3-1.7B-GGUF_long-context-1024-gen256__ctx2048_filefb84b6e0c574ab9110cde1469f1e896e2e2c24f30cf2d95d8f8b66e9c86133e6_2026-11-29T18-54-31.579373_run1: policy4 min 1836/2367 MHz (cpus 4-7)
+cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat_2026-11-29T19-46-49.482523_run1: policy4 min 1836/2367 MHz (cpus 4-7); policy8 min 2363/2914 MHz (cpus 8)
+cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-11-29T19-55-38.058993_run1: policy4 min 1418/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)
+cpu-capped llama.cpp_unsloth_Qwen3-1.7B-GGUF_long-context-1024-gen256__ctx2048_filefb84b6e0c574ab9110cde1469f1e896e2e2c24f30cf2d95d8f8b66e9c86133e6_2026-11-29T20-01-40.405084_run1: policy4 min 1836/2367 MHz (cpus 4-7)
