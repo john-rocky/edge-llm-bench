@@ -243,6 +243,12 @@ public actor MediaPipeRuntime: LLMRuntime {
     ) async throws -> NativeBenchmarkInfo {
         let snapshot = try await HFDownloader.snapshot(for: model, runtime: kind, progress: { _ in })
         let modelFile = try locateModelFile(in: snapshot, expected: model.primaryFile)
+        ExperimentalFlags.optIntoExperimentalAPIs()
+        #if LITERTLM_YNNPACK
+        if let ynnpack = Self.enableYnnpack {
+            ExperimentalFlags.enableYnnpack = ynnpack
+        }
+        #endif
         let info = try await LiteRTLM.benchmark(
             modelPath: modelFile.path,
             backend: engineBackend,
