@@ -13,7 +13,7 @@
 | Adreno banner in the runner's log | `QUALCOMM build 87ff20b216, Ifbe74a3179`, `Build Date 03/26/26`, `Remote Branch refs/tags/AU_LINUX_ANDROID_LA.VENDOR.16.2.0.11.00.00.1195.535`, `Driver Version 0842.19.8` |
 | screen | `svc power stayon usb` for the session (Dozing → Awake, locked); `stayon false` at teardown (Dozing) |
 | battery | 79 %, 29.6–29.9 °C at every launch (`dumpsys battery`) |
-| adb | `adb devices -l`: `RFGL80R6A6H device usb:8-3.1 product:m1qjpnx model:SM_S942Q device:m1q` |
+| adb | `adb devices -l`: `<serial> device usb:8-3.1 product:m1qjpnx model:SM_S942Q device:m1q` |
 
 Vendor libraries named in the backtrace, sha256 as read on the phone (`sha256sum`):
 

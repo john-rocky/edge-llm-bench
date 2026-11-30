@@ -22,7 +22,7 @@ import subprocess
 import sys
 import time
 
-SERIAL = "RFGL80R6A6H"
+SERIAL = "<serial>"
 DEV = "/data/local/tmp/llmbench"
 RUNTIME_DIR = f"{DEV}/ortgenai"
 MODEL_DIR = f"{DEV}/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128"

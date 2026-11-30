@@ -1,6 +1,6 @@
 [2026-10-29 13:19:01] ### run_p8a ticket=s29q3-p8a-a keeper=1930 hold_t0=1793247541 (13:19:01)
 [2026-10-29 13:19:01] groups left at the start: selftest_kpy pair_N17 pair_N06 ctl_W17B
-[2026-10-29 13:19:01] device 4C131JEKB15210: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
+[2026-10-29 13:19:01] device <serial>: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
 [2026-10-29 13:19:01] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:19:02] state at prep: uptime=1189802.84 epoch=1793247544 thermal=1 pol=policy0:955000/1704000,policy4:712000/2367000,policy8:880000/2914000 kgsl=none batt=100/391 memavail_kb=3930172 free_kb=21784264
 [2026-10-29 13:19:03] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote|42.8 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5| 157 system_server|
@@ -78,7 +78,7 @@
 [2026-10-29 13:57:43] finish rc=0: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 13:57:52] ### run_p8a ticket=s29q3-p8a-b keeper=49412 hold_t0=1793249872 (13:57:52)
 [2026-10-29 13:57:52] groups left at the start: pair_N17 pair_N06 ctl_W17B
-[2026-10-29 13:57:53] device 4C131JEKB15210: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
+[2026-10-29 13:57:53] device <serial>: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
 [2026-10-29 13:57:53] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:57:54] state at prep: uptime=1192134.92 epoch=1793249876 thermal=1 pol=policy0:1098000/1704000,policy4:910000/2367000,policy8:1164000/2914000 kgsl=none batt=100/387 memavail_kb=4297080 free_kb=21781776
 [2026-10-29 13:57:55] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote|36.3 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5| 3.0 system_server|
@@ -178,7 +178,7 @@
 [2026-10-29 14:36:57] finish rc=0: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 15:24:47] ### run_p8a ticket=s29q3-p8a-c keeper=71357 hold_t0=1793255087 (15:24:47)
 [2026-10-29 15:24:47] groups left at the start: ctl_W17B cpuab_N06
-[2026-10-29 15:24:47] device 4C131JEKB15210: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
+[2026-10-29 15:24:47] device <serial>: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
 [2026-10-29 15:24:47] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 15:24:48] state at prep: uptime=1197349.02 epoch=1793255090 thermal=1 pol=policy0:1328000/1704000,policy4:1065000/2367000,policy8:1164000/2914000 kgsl=none batt=100/380 memavail_kb=3661380 free_kb=21780180
 [2026-10-29 15:24:49] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote|30.3 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|15.1 system_server|

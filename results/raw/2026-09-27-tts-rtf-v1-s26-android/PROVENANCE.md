@@ -2,7 +2,7 @@
 
 Task family definition: `docs/tts-rtf-v1.md` (section "Android leg"). Cells: the `android` row of
 `matrices/tts-rtf-v1.cells` (`scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign
-2026-09-27-tts-rtf-v1-s26 --serial RFGL80R6A6H --pause 120`). Numbers and findings: `NOTES.md`
+2026-09-27-tts-rtf-v1-s26 --serial <serial> --pause 120`). Numbers and findings: `NOTES.md`
 here. One JSONL for the cell, one record per process launch; per launch under `logs/`: the
 `am instrument` stream, the harness's timing JSON (`*.worker.json`), the phone log slice
 (`*.logcat.txt`), the round-trip ASR's stderr and the second-opinion ASR's stderr
@@ -13,7 +13,7 @@ sha256 in every record and in `SHA256SUMS`). The driver's log is `runlog.txt`;
 ## Phone
 
 Galaxy S26 (`SM-S942Q`, Snapdragon `SM8850`, product `m1q`), Android 16, security patch
-2026-06-05, adb serial `RFGL80R6A6H`, USB attached, battery 79 % (the phone holds it there),
+2026-06-05, adb serial `<serial>`, USB attached, battery 79 % (the phone holds it there),
 screen off throughout (`conditions.screen: off-usb (mWakefulness=Dozing)`, measured before every
 launch; `stay_on_while_plugged_in = 0`), no CPU affinity mask (the app's threads are scheduled by
 the OS; the S26 runs unmasked, `devices/galaxy-s26.md`). The phone's shared hold

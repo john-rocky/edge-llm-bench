@@ -2,7 +2,7 @@
  "leg": "N4_kpy_gpu_proto_A",
  "meta": {
   "PHONE": "p8a",
-  "SERIAL": "4C131JEKB15210",
+  "SERIAL": "<serial>",
   "TICKET": "t1c-p8a-4b-1105",
   "R": "EXIT=0 WALL=182 START=1793860430 END=1793860612 PID=3684 MEMMIN=437944 MEMGUARD_KB=400000 OOMADJ=-1000",
   "S0": "uptime=1802700.40 epoch=1793860430 thermal=1 pol=policy0:1704000/1704000,policy4:2367000/2367000,policy8:2914000/2914000 kgsl=none batt=100/374 memavail_kb=3903508 free_kb=18021872",

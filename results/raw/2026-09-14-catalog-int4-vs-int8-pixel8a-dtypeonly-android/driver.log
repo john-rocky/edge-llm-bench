@@ -9,7 +9,7 @@
 [2026-09-14 07:59:31] screen woken after the reboot (KEYCODE_WAKEUP)
 [2026-09-14 07:59:32] after reboot: uptime 0.09 h, MemAvailable 4.83 GB, swap in use 0.00 GB
 [2026-09-14 07:59:32] free on /data after reboot: 7.893804
-[2026-09-14 07:59:32] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-anchor   env: BENCH_ANDROID_SERIAL='4C131JEKB15210' BENCH_CPU_MASK='f0'
+[2026-09-14 07:59:32] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-anchor   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK='f0'
 
 $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/scripts/validate_cells.py matrices/anchors.cells
 OK matrices/anchors.cells
@@ -41,7 +41,7 @@ wrote LEADERBOARD.md
 [2026-09-14 08:11:53] bench matrix exit 0
 [2026-09-14 08:11:53] wrote results/raw/2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-anchor-android/SESSION.json (admitted=True, verdict=ADMITTED)
 [2026-09-14 08:11:53] admission: ADMITTED — anchor nominal, ratio 1.059 vs reference (b8999)
-[2026-09-14 08:11:53] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells --platform android --campaign 2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly   env: BENCH_ANDROID_SERIAL='4C131JEKB15210' BENCH_CPU_MASK='f0'
+[2026-09-14 08:11:53] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells --platform android --campaign 2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK='f0'
 
 $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/scripts/validate_cells.py matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells
 OK matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells

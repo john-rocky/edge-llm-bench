@@ -67,6 +67,8 @@ from run_cell import (arm_name, capture_stem, context_prompt, engine_command, la
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
+sys.path.append(os.path.join(ROOT, "scripts"))
+import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
 THERMAL_WAIT = int(os.environ.get("THERMAL_WAIT", "600"))
 GATE_COOLDOWN = int(os.environ.get("GATE_COOLDOWN", "180"))
@@ -126,13 +128,17 @@ def skip_on_device(anchors, payload, serial, device_key=None):
     if not named:
         return anchors, payload, []
     with open(SCHEDULE) as fh:
-        devices = json.load(fh).get("devices", {})
+        devices = device_ids.merge(json.load(fh).get("devices", {}))
     unknown = sorted(named - set(devices))
     if unknown:
         raise SystemExit(f"exclude-on: device key(s) {', '.join(unknown)} not in "
                          f"{os.path.relpath(SCHEDULE, ROOT)} — refusing to guess the device")
     here = ({device_key} if device_key else
             {key for key, dev in devices.items() if serial and dev.get("serial") == serial})
+    blank = sorted(k for k in named if devices[k].get("platform") == "android" and not devices[k].get("serial"))
+    if serial and not device_key and not here and blank:
+        raise SystemExit(f"exclude-on: {device_ids.path()} has no serial for {', '.join(blank)} "
+                         "(scripts/device_ids.py), so this driver's phone may be one of them — refusing to guess the device")
     kept, out = ([], []), []
     for group, keep in zip((anchors, payload), kept):
         for c in group:

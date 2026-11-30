@@ -7,7 +7,7 @@
 [2026-11-02 02:00:08] release_by 2026-11-02 08:00: the anchor phase and a (~3h19m) are expected to end 05:31; a later run expected to end past release_by is not started
 [2026-11-02 02:00:08] hold taken: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold
 [2026-11-02 02:00:08] hold release estimate
-[2026-11-02 02:00:08] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-11-02-dashboard-v1-s26-anchor   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-11-02 02:00:08] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-11-02-dashboard-v1-s26-anchor   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === litert-lm/gpu litert-community/Qwen3-0.6B short-chat (02:00:08)
 [2026-11-02 02:00:38] hold release estimate
 run 1/3
@@ -23,7 +23,7 @@ run 3/3
 [2026-11-02 02:11:11] admission: ADMITTED — anchor nominal, ratio 1.024 vs reference (b11721)
 [2026-11-02 02:11:11] running 3 halves with model rotation: the whole set would end past release_by
 [2026-11-02 02:11:11] free before a: 121.8 GB (floor 18 GB)
-[2026-11-02 02:11:11] $ gtimeout --kill-after=60 18000 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-text-v1-android-a.cells --platform android --campaign 2026-11-02-dashboard-v1-s26-a   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-11-02 02:11:11] $ gtimeout --kill-after=60 18000 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-text-v1-android-a.cells --platform android --campaign 2026-11-02-dashboard-v1-s26-a   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat (02:11:11)
 run 1/3
 [2026-11-02 02:11:41] hold release estimate
@@ -157,7 +157,7 @@ run 3/3
 [2026-11-02 05:34:34] a used 2.5 GB this sitting; on-device footprint of a: 12.9 GB (models + caches — the measured floor for min_free_gb)
 [2026-11-02 05:34:34] wrote results/raw/2026-11-02-dashboard-v1-s26-a-android/SESSION.json (admitted=True, verdict=COMPLETED)
 [2026-11-02 05:34:35] free before b1: 119.2 GB (floor 10 GB)
-[2026-11-02 05:34:35] $ gtimeout --kill-after=60 18000 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-text-v1-android-b1.cells --platform android --campaign 2026-11-02-dashboard-v1-s26-b1   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-11-02 05:34:35] $ gtimeout --kill-after=60 18000 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-text-v1-android-b1.cells --platform android --campaign 2026-11-02-dashboard-v1-s26-b1   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat (05:34:35)
 [2026-11-02 05:35:05] hold release estimate
 run 1/3

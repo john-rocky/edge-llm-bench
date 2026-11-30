@@ -14,7 +14,7 @@ of the five dashboard models; the other four sittings are not run yet.
   = 10 launches per round. Task `long-context-2048-gen256`, now generated for Android too
   (`prompts/text/long-context-2048-gen256.txt`, 27 filler blocks + the forced-output tail, 7,730 bytes, byte-identical to
   the Swift task's text). `promptTokenCount` is 1,637 on all LiteRT records — the same count as on the Mac.
-- Device: Galaxy S26 (SM-S942Q, RFGL80R6A6H), USB. `BENCH_CPU_MASK=` (no affinity), as in the other S26 sessions.
+- Device: Galaxy S26 (SM-S942Q, `<serial>`), USB. `BENCH_CPU_MASK=` (no affinity), as in the other S26 sessions.
 - Files: LiteRT-LM `gemma-4-E2B-it.litertlm` (wNa8o8, non-transferable label) on both backends; llama.cpp
   `gemma-4-E2B-it-Q4_K_M.gguf`. Engines: LiteRT-LM v0.16.0, llama.cpp b8999 — every record's witness matches
   `android/engine-pins.json` (binaries and libraries on the phone were hashed before the session, not re-pushed).

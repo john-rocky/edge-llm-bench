@@ -39,8 +39,8 @@ diff -ru -x logs -x run -x test -x RESULTS.md -x preflight.txt -x MAC_SIDE_PASS 
 -ADV_SHA=ce1f25dc982413c08d4094898f4d34dd22032af3a776081ec3dc9c3d1ba15234
 +ADV_SHA=ff136a28e0ffcb3245a225eb105bf7e53a3a420d43363592eb148f65c9733c41
  
- SERIAL_S26=RFGL80R6A6H
- SERIAL_P8A=4C131JEKB15210
+ SERIAL_S26=<serial>
+ SERIAL_P8A=<serial>
  HOLD_S26=$CA/s2_npu_sweep/.device_hold
  HOLD_P8A=$CA/s2_npu_sweep/.device_hold.pixel8a
 -SUPERVISOR=litertlm-convert-4e

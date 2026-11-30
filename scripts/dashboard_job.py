@@ -125,6 +125,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from render_dashboard import CSV_PLATFORM, REGIME, load_admission, load_cells  # noqa: E402
 import hold_eta  # noqa: E402
 import regression_watch  # noqa: E402
+import device_ids  # noqa: E402
 
 PY = sys.executable
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -373,6 +374,18 @@ def device_key_of(dev):
     return None
 
 
+def missing_id(dev):
+    """The NotReady text when the host's device ids file (scripts/device_ids.py) gave a phone no id, else None."""
+    key = device_key_of(dev) or dev.get("display") or "this device"
+    if dev.get("platform") == "android" and not dev.get("serial"):
+        return (f"no adb serial for {key}: add {{\"{key}\": {{\"serial\": \"<adb serial>\"}}}} to "
+                f"{device_ids.path()} (scripts/device_ids.py)")
+    if dev.get("platform") == "iphone" and not dev.get("udid"):
+        return (f"no UDID for {key}: add {{\"{key}\": {{\"udid\": \"<UDID>\", \"coredevice\": \"<devicectl "
+                f"identifier>\"}}}} to {device_ids.path()} (scripts/device_ids.py)")
+    return None
+
+
 def check_holds(dev, dry):
     """A live foreign pid in any of the device's hold files = busy. An
     unowned zero-byte hold cannot be attributed and is treated as busy too
@@ -606,6 +619,9 @@ def android_side_builds_missing(serial, cells_files):
 
 
 def preflight_android(dev, dry, cells_files=()):
+    why = missing_id(dev)
+    if why:
+        raise NotReady(why)
     serial = dev["serial"]
     state = android_state(serial)
     if state is None:
@@ -675,6 +691,9 @@ def devicectl(*args, timeout=90):
 
 
 def preflight_iphone(dev, dry, cells_files=()):
+    why = missing_id(dev)
+    if why:
+        raise NotReady(why)
     udid = dev["udid"]
     if not dev.get("app"):
         raise NotReady("schedule.json: iphone device needs an explicit \"app\" bundle id "
@@ -2901,6 +2920,10 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         if k in exclude:
             entry.update(state=exclude[k][0], detail=exclude[k][1])
             continue
+        why = missing_id(dev)
+        if why:
+            entry.update(state="not-ready", detail=f"{why}; {entry['detail']}")
+            continue
         why = outside_window(dev, now)
         if not why and dev.get("auto_idle_hours"):
             used = newest_record(rows, dev)
@@ -3070,6 +3093,7 @@ def main():
 
     try:
         schedule = json.load(open(args.schedule))
+        device_ids.merge(schedule.get("devices", {}))  # the ids live on this host (scripts/device_ids.py)
         register_devices(schedule)
         check_parts(schedule)
         check_release_by(schedule)

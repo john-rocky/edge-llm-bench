@@ -13,7 +13,7 @@ Same phone, app build, engine, telemetry setting and anchors as
 rest following `…-b-ios` (whose last run ended at thermal state serious); the app was installed again
 (17:54:56) and fetched the folder (2.90 GB, `model.onnx` + `model.onnx.data`) at commit 98ddba15d05d in a
 smoke launch (one short-chat run, 17:54:56–17:56:53, not a record here). Command:
-`CAMPAIGN=2026-10-08-dashboard-ortgenai-v1-iphone18pro-c-ios BENCH_UDID=00008160-000038CA02C00036
+`CAMPAIGN=2026-10-08-dashboard-ortgenai-v1-iphone18pro-c-ios BENCH_UDID=<device-id>
 APP=com.example.CoreMLLLMChat CELL_TIMEOUT=1200 scripts/bench_matrix_iphone.sh run r5-c.cells`
 (17:59:23–18:27:19). After it the phone's pinned build (main binary sha256 `6564d5b7…`, LiteRT-LM v0.16.0)
 was installed again (18:27:22).

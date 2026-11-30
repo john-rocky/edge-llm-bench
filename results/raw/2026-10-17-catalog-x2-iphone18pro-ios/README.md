@@ -18,7 +18,7 @@ a 256-token answer, three allocations, paired rounds, cold and warm read apart.
 
 ## Protocol
 
-- Device: iPhone 18 Pro (iPhone19,2, A20 Pro; UDID 00008160-000038CA02C00036, devicectl id C7A74909-…), iOS 27.2
+- Device: iPhone 18 Pro (iPhone19,2, A20 Pro; UDID `<device-id>`, devicectl id `<device-id>`), iOS 27.2
   (24B5099f), wired USB to the bench Mac, unlocked (Auto-Lock Never), external power connected; the battery sat at its
   80 % charge limit throughout (`battery-start.json` / `battery-end.json` of each sitting: `BatteryCurrentCapacity`
   80, `ExternalConnected` true, `BatteryIsCharging` false; the records stamp `batteryState: charging`, `batteryLevel`
@@ -230,7 +230,7 @@ python3 scripts/gen_task_prompts.py                       # prompts/text/long-co
 for f in matrices/catalog-x2-iphone18pro-*.cells; do python3 scripts/validate_cells.py $f; done
 T=results/raw/2026-10-17-catalog-x2-iphone18pro-ios/tools
 # one sitting (the hold is the conversion lane's .iphone_hold; 45 min at most):
-$T/with_hold.sh x2-iphone-leg-h2 45 -- env ROUNDS=6 COOLDOWN=60 BENCH_UDID=00008160-000038CA02C00036 \
+$T/with_hold.sh x2-iphone-leg-h2 45 -- env ROUNDS=6 COOLDOWN=60 BENCH_UDID=<device-id> \
   APP=com.example.CoreMLLLMChat bash -c "$T/round_driver.sh matrices/catalog-x2-iphone18pro-e2b-gpu.cells <campaign> \$HOLD_DEADLINE"
 python3 $T/ladder.py results/raw/2026-10-17-catalog-x2-iphone18pro-ios-e2b-gpu --anchor-ref 222.99        # ladder.md|csv, records.md, text_check.md, anchor.md
 python3 $T/ladder.py results/raw/2026-10-17-catalog-x2-iphone18pro-ios-e2b-cpu --anchor-ref 222.99 --rounds 1,2,3,4,5

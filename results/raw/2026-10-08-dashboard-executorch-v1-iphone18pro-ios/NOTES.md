@@ -4,7 +4,7 @@ Hand-run sitting of the ExecuTorch arm's iPhone rows (`matrices/dashboard-execut
 Qwen3 0.6B / 1.7B / 4B own exports x `short-chat` and `long-context-1024-gen256`, runs=4 = run 1
 cold, runs 2-4 warm; the four Gemma 4 rows are excluded in the cells file and logged to
 SKIPPED.txt) on the **iPhone 18 Pro** (iPhone19,2, iOS 27.2 24B5099f, devicectl
-`C7A74909-7573-5A0F-9201-F7D03DC811EF`, UDID `00008160-000038CA02C00036`, USB, charging, battery
+`<device-id>`, UDID `<device-id>`, USB, charging, battery
 80 %), app `com.example.CoreMLLLMChat` "iOS LLM Bench" 0.2.0 built from
 `ios/BenchmarkApp/project-executorch.yml` (the ExecuTorch build of the app, Release). Engine
 stamped in the records: ExecuTorch `v1.5.0` (the prebuilt `swiftpm-1.5.0` xcframeworks at

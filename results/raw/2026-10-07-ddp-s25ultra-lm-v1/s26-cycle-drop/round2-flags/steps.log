@@ -1,7 +1,7 @@
 [2026-10-07 16:30:10] QUEUED keeper 23909: holder: none 1. edge-llm-bench/ddp-s25ultra-gemma-gpu-cycle-drop-2  ddp-s25ultra-lm  ~30 min  queued 2026-10-07 16:30:10 (no keeper waiting) 
 hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold (owner pid 23909) at 16:30:11
 [2026-10-07 16:30:11] HOLD_TAKEN: {"pid": 23909, "script": "edge-llm-bench/ddp-s25ultra-gemma-gpu-cycle-drop-2", "device": "S26", "started": "2026-10-07 16:30:11"}
-[2026-10-07 16:30:11] PREFLIGHT host drivers (expected: the Pixel 8a dashboard matrix only, serial 4C131JEKB15210): 25441 /opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /Users/USER/code/edge-llm-bench/android/bench/run_campaign.py matrices/dashboard-text-v1-android-b1.cells 
+[2026-10-07 16:30:11] PREFLIGHT host drivers (expected: the Pixel 8a dashboard matrix only, serial <serial>): 25441 /opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python /Users/USER/code/edge-llm-bench/android/bench/run_campaign.py matrices/dashboard-text-v1-android-b1.cells 
 [2026-10-07 16:30:11] PREFLIGHT ok: battery   level: 80   temperature: 319  free 15G; zones battery/sys-therm-0 (m°C) gpu MHz: 31900 34146 222 
 [2026-10-07 16:30:12] PUSHED binary + 6 libs: 76740936 bytes in 1 s
 [2026-10-07 16:30:12] sha256 ok litert_lm_advanced_main adac974bea147273b5bc64232d808905667eee69587161368146680df92e2d06

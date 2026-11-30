@@ -28,7 +28,7 @@
 # sends them through the full gate.
 set -uo pipefail
 
-SERIAL=RFGL80R6A6H
+SERIAL="<serial>"
 SCRIPT=ortgenai_r2b_diag
 D=/data/local/tmp/llmbench/ortgenai
 DEV=/data/local/tmp/llmbench

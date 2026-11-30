@@ -22,7 +22,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-SERIAL=${SERIAL:-RFGL80R6A6H}
+SERIAL=${SERIAL:-${ANDROID_SERIAL:?set SERIAL or ANDROID_SERIAL to the adb serial of the phone}}
 DRY=${DRY:-0}
 P=/data/local/tmp/edge-llm-bench/asr-qnn
 MODEL=sherpa-onnx-qnn-SM8850-binary-parakeet-ctc-0.6b-30s

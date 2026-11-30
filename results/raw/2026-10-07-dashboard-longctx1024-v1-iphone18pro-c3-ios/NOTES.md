@@ -2,7 +2,7 @@
 
 Chunk 3 of 4 of the 2026-10-07 iPhone 18 Pro sitting of the 1024 / 256 task-prompt set (task
 `long-context-1024-gen256`, cells `matrices/dashboard-longctx1024-v1.cells`, ios section): iPhone19,2, iOS 27.2 beta
-build 24B5099f, devicectl `C7A74909-7573-5A0F-9201-F7D03DC811EF`, UDID `00008160-000038CA02C00036`, USB, charging;
+build 24B5099f, devicectl `<device-id>`, UDID `<device-id>`, USB, charging;
 app `com.example.CoreMLLLMChat` 0.2.0 (1), BenchmarkApp Release build of commit 3be68d7 installed 2026-10-07 02:48 JST.
 Engines stamped in the records: LiteRT-LM v0.16.0 (`CLiteRTLM.xcframework.zip@v0.16.0 sha256:4e0f683d…`),
 llama.cpp b8999, mlx-swift 60bd0d78. Hand-run, no SESSION.json; the split, the command and the defaults are in

@@ -2,7 +2,7 @@
 [2026-09-13 18:18:15] free on /data: 85.8 GB
 [2026-09-13 18:18:15] preflight ok
 [2026-09-13 18:18:15] hold taken: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold
-[2026-09-13 18:18:15] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-s26-anchor   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-09-13 18:18:15] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-s26-anchor   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 
 $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/scripts/validate_cells.py matrices/anchors.cells
 OK matrices/anchors.cells
@@ -34,7 +34,7 @@ wrote LEADERBOARD.md
 [2026-09-13 18:28:52] bench matrix exit 0
 [2026-09-13 18:28:52] wrote results/raw/2026-09-13-catalog-int4-vs-int8-s26-anchor-android/SESSION.json (admitted=True, verdict=ADMITTED)
 [2026-09-13 18:28:52] admission: ADMITTED — anchor nominal, ratio 0.973 vs reference
-[2026-09-13 18:28:52] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/catalog-int4-vs-int8-android.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-s26   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-09-13 18:28:52] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/catalog-int4-vs-int8-android.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-s26   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 
 $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/scripts/validate_cells.py matrices/catalog-int4-vs-int8-android.cells
 OK matrices/catalog-int4-vs-int8-android.cells

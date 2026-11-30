@@ -5,7 +5,7 @@ Definition: `docs/asr-litert-app-v1.md`. What was changed in the app and what ea
 
 ## Conditions
 
-- Phone: Galaxy S26 RFGL80R6A6H, USB-connected, screen kept on (`svc power stayon usb`), the test run
+- Phone: Galaxy S26 `<serial>`, USB-connected, screen kept on (`svc power stayon usb`), the test run
   headless through `am instrument` (no activity in front). In every run the process could use CPUs
   0-5 only (its `Cpus_allowed_list`; CPUs 6-7 = cpufreq policy6 were outside its cpuset).
 - Files on the phone: the model files and the WAV set in the app's internal files dir, copied with

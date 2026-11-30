@@ -1,4 +1,4 @@
-### CMD: adb -s RFGL80R6A6H shell "cd /data/local/tmp/edge-llm-bench/vl/probe && LD_LIBRARY_PATH=/data/local/tmp/edge-llm-bench/vl/bin ./gpu_numerics_check_cl_gl --graph=fc_add_const_rank3.tflite --print_diff_stats --print_difference_distribution --fail_on_threshold=false " (2026-09-26 09:31:02)
+### CMD: adb -s <serial> shell "cd /data/local/tmp/edge-llm-bench/vl/probe && LD_LIBRARY_PATH=/data/local/tmp/edge-llm-bench/vl/bin ./gpu_numerics_check_cl_gl --graph=fc_add_const_rank3.tflite --print_diff_stats --print_difference_distribution --fail_on_threshold=false " (2026-09-26 09:31:02)
 WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
 I0000 00:00:1790382662.851038   30269 gpu_numerics_check.cc:667] Model: fc_add_const_rank3.tflite
 INFO: [environment.cc:36] Creating LiteRT environment with options

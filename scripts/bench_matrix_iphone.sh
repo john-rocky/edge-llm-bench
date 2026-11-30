@@ -60,8 +60,8 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 . "$REPO/scripts/lib/matrix_common.sh"
 
-DEV="${BENCH_UDID:-${DEV:-C7A74909-7573-5A0F-9201-F7D03DC811EF}}"  # devicectl id, iPhone 18 Pro (the bench iPhone from
-                                                                       # 2026-09-25; the 17 Pro A6F3E849-… only when phones run short)
+DEV="${BENCH_UDID:-${DEV:-}}"  # devicectl id, iPhone 18 Pro (the bench iPhone from
+                                                                       # 2026-09-25; the 17 Pro <device-id> only when phones run short)
 APP="${APP:-com.example.CoreMLLLMChat}"              # borrowed App ID (memory entitlements)
 DEFAULT_RUNS="${RUNS:-4}"
 BASE_COOLDOWN="${BASE_COOLDOWN:-100}"                # s between cells (fairness cold-warm-split)
@@ -341,6 +341,7 @@ gate_defer(){ # <runtime> <model-id> <task> <runs> <record runtime> <verdict> <s
 }
 
 cmd_run(){
+  : "${DEV:?set BENCH_UDID or DEV to the devicectl identifier of the iPhone, from xcrun devicectl list devices}"
   local cells_file="${1:?usage: run <cells-file>}"
   python3 "$REPO/scripts/validate_cells.py" "$cells_file"
   preflight "$cells_file"
@@ -473,6 +474,7 @@ cmd_run(){
 }
 
 cmd_pull(){
+  : "${DEV:?set BENCH_UDID or DEV to the devicectl identifier of the iPhone, from xcrun devicectl list devices}"
   mkdir -p "$OUT"
   [ -f "$(STAMP)" ] || touch -t 197001010000 "$(STAMP)"
   echo "pulled $(pull_new) new files -> $OUT/device-jsonl"

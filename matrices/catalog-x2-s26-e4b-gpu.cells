@@ -1,8 +1,8 @@
-# Catalog X2, Galaxy S26 RFGL80R6A6H (2026-10-12): Gemma 4 E4B, LiteRT-LM GPU (OpenCL), filled prompt of
+# Catalog X2, Galaxy S26 <serial> (2026-10-12): Gemma 4 E4B, LiteRT-LM GPU (OpenCL), filled prompt of
 # task long-context-2048-gen256-noref (the 27 blocks of long-context-2048-gen256 with a tail that calls them
 # filler), answer cap 256, allocated KV 2304 / 4096 / 8192. Own session; never pooled with other sittings.
 # CAMPAIGN=2026-10-12-catalog-x2-s26-android-e4b-gpu ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK=
-# BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_SITTING=1 BENCH_DRIVER_START_EPOCH=<hold start>
+# BENCH_ANDROID_SERIAL=<serial> BENCH_SITTING=1 BENCH_DRIVER_START_EPOCH=<hold start>
 # BENCH_SESSION_DEADLINE=<hold start + 2400> python3 android/bench/run_campaign.py THIS.cells [--dry-run]
 # Second sitting: CAMPAIGN=2026-10-12-catalog-x2-s26-android-e4b-gpu-retake, deadline hold start + 2520.
 # One launch/cell/round; the full order reverses on even rounds; anchor once per round (llama.cpp b8999

@@ -38,7 +38,7 @@
 # listings before and after, the queue lines and each unit's console.
 #
 # Env (default):
-#   SERIAL (RFGL80R6A6H, the Galaxy S26). The phone's entry in SCHEDULE (ops/dashboard-v1/schedule.json; a
+#   SERIAL (no default: set SERIAL or ANDROID_SERIAL). The phone's entry in SCHEDULE (ops/dashboard-v1/schedule.json; a
 #   test points it elsewhere), the device whose serial is SERIAL, gives the defaults of CPU_MASK, HOLD,
 #   HOLD_ALSO and CAMPAIGN; a serial the schedule does not list keeps the forms in brackets. --plan prints them.
 #   CPU_MASK (the entry's cpu_mask: f0 on the Pixel 8a, empty on the S26; []): BENCH_CPU_MASK for
@@ -72,11 +72,13 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SELF="$REPO_ROOT/android/scripts/$(basename "$0")"
-SERIAL="${SERIAL:-RFGL80R6A6H}"
+SERIAL="${SERIAL:-${ANDROID_SERIAL:?set SERIAL or ANDROID_SERIAL to the adb serial of the phone}}"
 schedule_entry() {  # <schedule.json> <serial>: the device's key, cpu_mask, hold, hold_also_check, one per line
-  python3 - "$1" "$2" <<'PY' 2>/dev/null
+  python3 - "$1" "$2" "$REPO_ROOT" <<'PY' 2>/dev/null
 import json, os, sys
-for key, dev in json.load(open(sys.argv[1])).get("devices", {}).items():
+sys.path.append(os.path.join(sys.argv[3], "scripts"))
+import device_ids  # the ids live on this host
+for key, dev in device_ids.merge(json.load(open(sys.argv[1])).get("devices", {})).items():
     if dev.get("serial") == sys.argv[2]:
         print(key)
         print(dev.get("cpu_mask", ""))
@@ -88,6 +90,16 @@ PY
 SCHEDULE="${SCHEDULE:-$REPO_ROOT/ops/dashboard-v1/schedule.json}"
 ENTRY="$(schedule_entry "$SCHEDULE" "$SERIAL" || true)"
 DEV_KEY="$(echo "$ENTRY" | sed -n 1p)"
+[[ -n "$DEV_KEY" ]] || python3 - "$SCHEDULE" "$REPO_ROOT" <<'PY' || exit 2
+import json, os, sys
+sys.path.append(os.path.join(sys.argv[2], "scripts"))
+import device_ids
+blank = [k for k, d in device_ids.merge(json.load(open(sys.argv[1])).get("devices", {})).items()
+         if d.get("platform") == "android" and not d.get("serial")]
+if blank:
+    sys.exit(f"ERROR: SERIAL is in no schedule entry, and {device_ids.path()} has no serial for {', '.join(blank)}: "
+             "add them (scripts/device_ids.py)")
+PY
 ENTRY_MASK="$(echo "$ENTRY" | sed -n 2p)"
 if [[ -n "${CPU_MASK+x}" ]]; then MASK_SOURCE=env
 else CPU_MASK="$ENTRY_MASK"; MASK_SOURCE="${DEV_KEY:+schedule.json $DEV_KEY}"; MASK_SOURCE="${MASK_SOURCE:-no schedule entry}"; fi

@@ -39,9 +39,9 @@ hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_swe
 2026-10-09 11:44:08 keeper 39087: hold acquired: {"pid": 39087, "script": "ortgenai_r8_A", "device": "S26", "started": "2026-10-09 11:44:06"}
 2026-10-09 11:45:55 r8 block A: hold since 11:44:06, frame left 28 min 11 s
 2026-10-09 11:45:55 probe (A)
-2026-10-09 11:45:55 probe lock: free (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock)
+2026-10-09 11:45:55 probe lock: free (/tmp/edge-llm-bench-android-<serial>.lock)
 2026-10-09 11:45:55 probe hold: {"pid": 39087, "script": "ortgenai_r8_A", "device": "S26", "started": "2026-10-09 11:44:06"}
-2026-10-09 11:45:55 probe host drivers:  none (none on RFGL80R6A6H)
+2026-10-09 11:45:55 probe host drivers:  none (none on <serial>)
 2026-10-09 11:45:55 probe device engines: none
 2026-10-09 11:45:55 probe android: SM-S942Q / Android 16 / patch 2026-08-05 / samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys / uptime 575243.27 / cpus online 0-7
 2026-10-09 11:45:55 probe disk: /dev/block/dm-88 232019968 220748528  10964240  96% /data/user/0
@@ -52,7 +52,7 @@ hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_swe
 2026-10-09 11:45:56 old dir (before): libmat.so 8e758c33; libonnxruntime-genai.so 1922b6ef; libonnxruntime.so df5d25c7; model_benchmark 062bf05d; ortgenai_run 4e74dad3; run_diag.sh 48e55603; run_sampled.sh a8ebaa9c; 
 2026-10-09 11:45:56 probe old dir: the 5 runtime files = MANIFEST
 2026-10-09 11:45:56 probe state: thermal=0 battery=328dC capped=none policy0=3628800/3628800 policy6=4742400/4742400 level=79 bstatus=4 MemAvailable=5999MB wake=Dozing
-2026-10-09 11:45:56 campaign lock taken (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock, perl pid 46206)
+2026-10-09 11:45:56 campaign lock taken (/tmp/edge-llm-bench-android-<serial>.lock, perl pid 46206)
 2026-10-09 11:45:56 push (A)
 2026-10-09 11:45:57 push /data/local/tmp/llmbench/ortgenai-33202/libonnxruntime.so sha256 9fa431b6527d0d5d04da0d18e54ad9d51d0ce92b857f17a5d7e41f3abf78ce4b
 2026-10-09 11:45:57 copy /data/local/tmp/llmbench/ortgenai/libonnxruntime-genai.so -> /data/local/tmp/llmbench/ortgenai-33202/libonnxruntime-genai.so, sha256 1922b6ef932ccd5995500f1c84850f286aac21f000f180e938d2783754adfb35 (= MANIFEST)
@@ -448,9 +448,9 @@ hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_swe
 2026-10-09 14:06:58 keeper 55775: hold acquired: {"pid": 55775, "script": "ortgenai_r8_B", "device": "S26", "started": "2026-10-09 14:06:56"}
 2026-10-09 14:07:03 r8 block B: hold since 14:06:56, frame left 29 min 53 s
 2026-10-09 14:07:03 probe (B)
-2026-10-09 14:07:03 probe lock: free (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock)
+2026-10-09 14:07:03 probe lock: free (/tmp/edge-llm-bench-android-<serial>.lock)
 2026-10-09 14:07:03 probe hold: {"pid": 55775, "script": "ortgenai_r8_B", "device": "S26", "started": "2026-10-09 14:06:56"}
-2026-10-09 14:07:03 probe host drivers:  none (none on RFGL80R6A6H)
+2026-10-09 14:07:03 probe host drivers:  none (none on <serial>)
 2026-10-09 14:07:04 probe device engines: none
 2026-10-09 14:07:04 probe android: SM-S942Q / Android 16 / patch 2026-08-05 / samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys / uptime 583712.06 / cpus online 0-7
 2026-10-09 14:07:04 probe disk: /dev/block/dm-88 232019968 220825664  10887104  96% /data/user/0
@@ -461,7 +461,7 @@ hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_swe
 2026-10-09 14:07:04 old dir (before): libmat.so 8e758c33; libonnxruntime-genai.so 1922b6ef; libonnxruntime.so df5d25c7; model_benchmark 062bf05d; ortgenai_run 4e74dad3; run_diag.sh 48e55603; run_sampled.sh a8ebaa9c; 
 2026-10-09 14:07:04 probe old dir: the 5 runtime files = MANIFEST
 2026-10-09 14:07:04 probe state: thermal=0 battery=296dC capped=none policy0=3628800/3628800 policy6=4742400/4742400 level=79 bstatus=4 MemAvailable=5936MB wake=Dozing
-2026-10-09 14:07:05 campaign lock taken (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock, perl pid 57169)
+2026-10-09 14:07:05 campaign lock taken (/tmp/edge-llm-bench-android-<serial>.lock, perl pid 57169)
 2026-10-09 14:07:05 push (B)
 2026-10-09 14:07:05 push /data/local/tmp/llmbench/ortgenai-33202/libonnxruntime.so present, sha256 9fa431b6527d0d5d04da0d18e54ad9d51d0ce92b857f17a5d7e41f3abf78ce4b
 2026-10-09 14:07:05 push /data/local/tmp/llmbench/ortgenai-33202/libonnxruntime-genai.so present, sha256 1922b6ef932ccd5995500f1c84850f286aac21f000f180e938d2783754adfb35

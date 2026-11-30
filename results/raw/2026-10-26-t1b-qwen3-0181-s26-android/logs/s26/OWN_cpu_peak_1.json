@@ -2,7 +2,7 @@
  "leg": "OWN_cpu_peak_1",
  "meta": {
   "PHONE": "s26",
-  "SERIAL": "RFGL80R6A6H",
+  "SERIAL": "<serial>",
   "TICKET": "t1b-qwen3-s26-0181",
   "R": "EXIT=0 WALL=19 START=1792989410 END=1792989429",
   "S0": "uptime=917343.68 epoch=1792989410 thermal=1 pol=policy0:1996800/3628800,policy6:1977600/4742400 kgsl=1300/0/45300 batt=79/397 memavail_kb=7392568 free_kb=113482396",

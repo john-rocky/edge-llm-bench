@@ -1,4 +1,4 @@
-# 2026-10-12 — prompt probe for task long-context-2048-gen256-noref (catalog X2, Galaxy S26 RFGL80R6A6H)
+# 2026-10-12 — prompt probe for task long-context-2048-gen256-noref (catalog X2, Galaxy S26 `<serial>`)
 
 n = 1 instrument check, never pooled: the records live in `probe-records/`, outside the summary layer
 (`build_summary.py` reads `app-path*/` only). Purpose: before any ladder record exists, show that the new tail
@@ -24,7 +24,7 @@ Rates here are not measurements of anything; the ladders are in `../2026-10-12-c
 
 ```bash
 CAMPAIGN=2026-10-12-catalog-x2-s26-android-prompt-probe ROUNDS=1 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= \
-  BENCH_ANDROID_SERIAL=RFGL80R6A6H nice -n 19 python3 android/bench/run_campaign.py matrices/catalog-x2-s26-prompt-probe.cells
+  BENCH_ANDROID_SERIAL=<serial> nice -n 19 python3 android/bench/run_campaign.py matrices/catalog-x2-s26-prompt-probe.cells
 # then the same with matrices/catalog-x2-s26-prompt-probe-e2b.cells; app-path-android/ moved to probe-records/<model>-tailA/ after each
 ```
 

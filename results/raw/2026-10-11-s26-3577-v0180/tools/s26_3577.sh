@@ -4,14 +4,14 @@
 # process, with the issue's two prompts. Output text, exit code, delegation lines, the registered accelerator and the
 # peak VmHWM of each process are recorded; nothing is pooled.
 #
-#   SERIAL=RFGL80R6A6H OUT=<results dir> KIT=<android/bin/v0.18.0> BUNDLE=<local .litertlm> \
+#   SERIAL=<serial> OUT=<results dir> KIT=<android/bin/v0.18.0> BUNDLE=<local .litertlm> \
 #   PLAN="g1:gpu:A c1:cpu:A g2:gpu:A c2:cpu:A g3:gpu:B c3:cpu:B" bash s26_3577.sh
 #
 # Plan item = <tag>:<gpu|cpu>:<A|B>. Prompt A = "What is the capital of France?" (the issue's kit control);
 # prompt B = "What is the capital of France? Answer with one word." (the issue's AAR gate prompt).
 # LIBSET=opencl pushes only the OpenCL accelerator + sampler + constraint provider (default: every .so of the kit).
 set -u
-SERIAL=${SERIAL:-RFGL80R6A6H}
+SERIAL=${SERIAL:-"<serial>"}
 A() { adb -s "$SERIAL" "$@" < /dev/null; }
 OUT=${OUT:?results dir}
 KIT=${KIT:?kit dir}

@@ -5,7 +5,7 @@
 # entitlements) carrying the MiniCPM5-2B catalog entries + the b10903 iOS llama
 # xcframework (2B GGUFs declare a MiniCPM5 pre-tokenizer b8999 rejects).
 #
-#   BENCH_UDID=A6F3E849-1947-5202-9AD1-9C881CA58EEF scripts/bench_matrix_iphone.sh run matrices/minicpm5-2b-iphone.cells
+#   BENCH_UDID=<device-id> scripts/bench_matrix_iphone.sh run matrices/minicpm5-2b-iphone.cells
 #
 # anchors first (session-anchor normalization). Interleave arms per model block.
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3

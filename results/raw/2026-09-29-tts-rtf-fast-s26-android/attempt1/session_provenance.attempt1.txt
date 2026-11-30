@@ -1,6 +1,6 @@
 session start 2026-09-29 01:26:55
 cells: matrices/tts-rtf-v1.cells
-serial: RFGL80R6A6H
+serial: <serial>
 device: {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": "16", "securityPatch": "2026-06-05", "soc": "SM8850", "product": "m1q"}
 engine: ai-edge-litert (Android AAR) 2.1.6 + qwen3-tts-sample@4dcb1a3
 artifact: com.google.ai.edge.litert:litert:2.1.6 (CompiledModel, CPU/XNNPACK) sha256:6bbbf3e1fedb7504d9f4ea492b9ee35b9d6e1185476601c987d7ec88a4ba31ed via Qwen3TtsEngine.kt sha256:452a566be2c2450fc6e027d455c1457c4f77e365acff101ba064a46d16e83534 (john-rocky/litert-samples compiled_model_api/text_to_speech_lm/kotlin_cpu/android @ 4dcb1a3765198b9a9a8074deb807a4694cd94823); app-debug.apk sha256:605f516335742dd5bd3879981bce20a60d5949753da65ff2150faf3df4e35b1b

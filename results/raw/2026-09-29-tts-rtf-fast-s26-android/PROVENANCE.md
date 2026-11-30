@@ -4,7 +4,7 @@ Task family definition: `docs/tts-rtf-v1.md` (sections "Android leg" and "Fast-g
 both `android` rows of `matrices/tts-rtf-v1.cells` — the default graph set and
 `recipe=mtp-folded-int8-codec-split` — run as one interleaved sitting
 (`TTS_ANDROID_APP_DIR=~/code/litert-samples-qwen3tts-fast-wt/compiled_model_api/text_to_speech_lm/kotlin_cpu/android
-scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-29-tts-rtf-fast-s26 --serial RFGL80R6A6H
+scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-29-tts-rtf-fast-s26 --serial <serial>
 --pause 120 --interleave --wait-uncapped --warmup-rounds 1`). Numbers and findings: `NOTES.md` here. One JSONL
 per row, one record per process launch; the warm-up launches in `*.jsonl.warmup` (same shape,
 `metrics.warmup: true`, outside the `*.jsonl` the summary reads). Per launch under `logs/`: the
@@ -19,7 +19,7 @@ same relative paths).
 ## Phone
 
 Galaxy S26 (`SM-S942Q`, Snapdragon `SM8850`, product `m1q`), Android 16, security patch 2026-06-05, adb
-serial `RFGL80R6A6H`, USB attached, battery 79 % (the phone holds it there), no CPU affinity mask (the S26
+serial `<serial>`, USB attached, battery 79 % (the phone holds it there), no CPU affinity mask (the S26
 runs unmasked, `devices/galaxy-s26.md`), `stay_on_while_plugged_in = 0` throughout (not changed by this
 lane). Screen state as measured before every launch (`conditions.screen`): `Dozing` for the warm-ups and the
 first three measured launches, `Awake` from fast run 2 on (it woke between 02:20:31 and 02:24:48 JST; not by

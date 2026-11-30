@@ -1,6 +1,6 @@
 [2026-10-29 13:08:51] ### run_s26 ticket=s29q3-s26-a keeper=57334 hold_t0=1793246931 (13:08:51)
 [2026-10-29 13:08:51] groups left at the start: selftest_kpy pair_N17 pair_N4 pair_N06 ctl_W17B
-[2026-10-29 13:08:52] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 13:08:52] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 13:08:52] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:08:52] state at prep: uptime=1174865.24 epoch=1793246932 thermal=2 pol=policy0:1670400/3628800,policy6:1632000/4742400 kgsl=500/10/49200 batt=79/422 memavail_kb=7477544 free_kb=114518496
 [2026-10-29 13:08:52] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|13.7 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -11,7 +11,7 @@
 [2026-10-29 13:08:54] finish rc=99: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 13:19:17] ### run_s26 ticket=s29q3-s26-b keeper=12976 hold_t0=1793247557 (13:19:17)
 [2026-10-29 13:19:17] groups left at the start: selftest_kpy pair_N17 pair_N4 pair_N06 ctl_W17B
-[2026-10-29 13:19:17] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 13:19:17] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 13:19:17] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:19:18] state at prep: uptime=1175491.00 epoch=1793247558 thermal=2 pol=policy0:1670400/3628800,policy6:1632000/4742400 kgsl=500/10/50000 batt=78/423 memavail_kb=7217312 free_kb=114516556
 [2026-10-29 13:19:18] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|10.7 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -37,7 +37,7 @@
 [2026-10-29 13:19:25] finish rc=99: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 13:19:31] ### run_s26 ticket=s29q3-s26-c keeper=72866 hold_t0=1793247571 (13:19:31)
 [2026-10-29 13:19:31] groups left at the start: selftest_kpy pair_N17 pair_N4 pair_N06 ctl_W17B
-[2026-10-29 13:19:32] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 13:19:32] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 13:19:32] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:19:32] state at prep: uptime=1175505.48 epoch=1793247572 thermal=2 pol=policy0:1670400/3628800,policy6:1632000/4742400 kgsl=646/8/47700 batt=78/422 memavail_kb=7255208 free_kb=114516556
 [2026-10-29 13:19:33] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|20.6 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -63,7 +63,7 @@
 [2026-10-29 13:19:40] finish rc=99: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 13:19:46] ### run_s26 ticket=s29q3-s26-d keeper=74318 hold_t0=1793247586 (13:19:46)
 [2026-10-29 13:19:46] groups left at the start: selftest_kpy pair_N17 pair_N4 pair_N06 ctl_W17B
-[2026-10-29 13:19:46] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 13:19:46] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 13:19:46] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:19:46] state at prep: uptime=1175519.62 epoch=1793247586 thermal=2 pol=policy0:1996800/3628800,policy6:1977600/4742400 kgsl=726/7/46900 batt=79/416 memavail_kb=7240320 free_kb=114516552
 [2026-10-29 13:19:47] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|13.7 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -89,7 +89,7 @@
 [2026-10-29 13:19:54] finish rc=99: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 13:26:49] ### run_s26 ticket=s29q3-s26-e keeper=10900 hold_t0=1793248009 (13:26:49)
 [2026-10-29 13:26:49] groups left at the start: selftest_kpy pair_N17 pair_N4 pair_N06 ctl_W17B
-[2026-10-29 13:26:49] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 13:26:49] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 13:26:49] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 13:26:49] state at prep: uptime=1175942.71 epoch=1793248009 thermal=0 pol=policy0:3628800/3628800,policy6:4646400/4742400 kgsl=1300/0/39500 batt=80/357 memavail_kb=6908904 free_kb=114516052
 [2026-10-29 13:26:50] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|10.7 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -187,7 +187,7 @@
 [2026-10-29 14:08:22] finish rc=0: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 14:36:53] ### run_s26 ticket=s29q3-s26-f keeper=37002 hold_t0=1793252213 (14:36:53)
 [2026-10-29 14:36:53] groups left at the start: pair_N4 pair_N06 ctl_W17B
-[2026-10-29 14:36:54] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 14:36:54] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 14:36:54] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 14:36:54] state at prep: uptime=1180147.33 epoch=1793252214 thermal=1 pol=policy0:2227200/3628800,policy6:2227200/4742400 kgsl=1300/0/45700 batt=79/397 memavail_kb=7341984 free_kb=114511932
 [2026-10-29 14:36:54] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|14.2 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -261,7 +261,7 @@
 [2026-10-29 15:17:56] finish rc=0: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 15:40:00] ### run_s26 ticket=s29q3-s26-g keeper=47187 hold_t0=1793256000 (15:40:00)
 [2026-10-29 15:40:00] groups left at the start: pair_N4 pair_N06 ctl_W17B cpuab_N06
-[2026-10-29 15:40:01] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 15:40:01] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 15:40:01] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 15:40:01] state at prep: uptime=1183934.47 epoch=1793256001 thermal=1 pol=policy0:1785600/3628800,policy6:1747200/4742400 kgsl=1300/0/47300 batt=79/401 memavail_kb=7305840 free_kb=114513432
 [2026-10-29 15:40:02] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|17.2 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|
@@ -352,7 +352,7 @@
 [2026-10-29 16:17:45] finish rc=0: removed /data/local/tmp/s29q3_0190; ls says: ls: /data/local/tmp/s29q3_0190: No such file or directory
 [2026-10-29 17:27:58] ### run_s26 ticket=s29q3-s26-h keeper=96922 hold_t0=1793262478 (17:27:58)
 [2026-10-29 17:27:58] groups left at the start: pair_N06 ctl_W17B cpuab_N06
-[2026-10-29 17:27:59] device RFGL80R6A6H: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
+[2026-10-29 17:27:59] device <serial>: model=SM-S942Q release=16 build_id=BP4A.251205.006 fingerprint=samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys
 [2026-10-29 17:27:59] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-10-29 17:27:59] state at prep: uptime=1190412.53 epoch=1793262479 thermal=1 pol=policy0:1785600/3628800,policy6:1747200/4742400 kgsl=1300/0/47700 batt=79/411 memavail_kb=7701528 free_kb=114515628
 [2026-10-29 17:28:00] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote| 0.0 virtmgr_binder:1284_2 --rpc-server-fd 10 --ready-fd 8|14.2 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|

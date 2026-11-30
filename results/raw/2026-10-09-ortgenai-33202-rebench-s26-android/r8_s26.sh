@@ -121,7 +121,7 @@ phase_dry() {
     if [[ -f "$MODEL/$f" ]]; then log "dry: model $f $(stat -Lf %z "$MODEL/$f") bytes"; else log "dry: model $f MISSING"; ok=0; fi
   done
   log "dry: prompt long-context-1024-gen256.txt sha256 $(sha_local "$LOCAL_PROMPT")"
-  log "dry: hold now: $(cat "$HOLD" 2>/dev/null || echo none); also: $(cat "$HOLD.s26" "$HOLD.RFGL80R6A6H" 2>/dev/null || echo none)"
+  log "dry: hold now: $(cat "$HOLD" 2>/dev/null || echo none); also: $(cat "$HOLD.s26" "$HOLD.<serial>" 2>/dev/null || echo none)"
   local id tag rt ort flash gmode limit bin args
   while IFS='|' read -r id tag rt ort flash gmode limit bin args; do
     log "dry: plan $id gate=$gmode limit=${limit}s: $(command_of "$tag" "$rt" "$ort" "$flash" "$limit" "$bin" "$args")"
@@ -154,7 +154,7 @@ finish() {  # EXIT trap of A / B: clean if the phone was touched, give the hold 
 
 also_holds() {  # the S26's other hold names (ops/dashboard-v1/schedule.json hold_also_check)
   local f p
-  for f in "$HOLD.s26" "$HOLD.RFGL80R6A6H"; do
+  for f in "$HOLD.s26" "$HOLD.<serial>"; do
     [[ -e "$f" ]] || continue
     p="$(sed -n 's/.*"pid": \([0-9]*\),.*/\1/p' "$f")"
     if [[ -z "$p" ]]; then die "probe: unowned hold present: $f"; fi

@@ -16,7 +16,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 DRY="${DRY:-0}"
-SERIAL="${SERIAL:-RFGL80R6A6H}"
+SERIAL="${SERIAL:-${ANDROID_SERIAL:?set SERIAL or ANDROID_SERIAL to the adb serial of the phone}}"
 BASE=com.google.ai.edge.examples.asr.sigbufcheck
 B="${B:-$ROOT/.build/asr-sigbuf}"
 MAPKD="${MAPKD:-$B/apk3}"   # its own name: the sitting exports APKD for run_sigbuf_s26.sh

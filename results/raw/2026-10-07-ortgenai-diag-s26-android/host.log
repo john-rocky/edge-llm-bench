@@ -23,7 +23,7 @@
 2026-10-07 23:22:07 dry: plan D5 r2b-D5-run-mask-c0 gate=full limit=420s pause=0s mask=c0: ortgenai_run -i /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128 --prompt_file /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -g 32 -ml 2048
 2026-10-07 23:22:07 dry: PASS
 2026-10-08 08:30:15 phase probe
-2026-10-08 08:30:15 probe lock: free (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock)
+2026-10-08 08:30:15 probe lock: free (/tmp/edge-llm-bench-android-<serial>.lock)
 2026-10-08 08:30:15 probe hold: {"pid": 97179, "script": "ortgenai_r2b_diag", "device": "S26", "started": "2026-10-08 08:30:00"}
 2026-10-08 08:30:15 probe host drivers: none
 2026-10-08 08:30:16 probe device engines: none
@@ -48,7 +48,7 @@
 2026-10-08 08:30:36 prompt long-context-1024-gen256.txt present, sha256 matches f64fb5151d79d1dd64bcb2adcad67ddfb6a1605a8ac1aeffd6c442d36e0ef426
 2026-10-08 08:30:36 push done; disk: /dev/block/dm-88 232019968 221031676  10681092  96% /data/user/0
 2026-10-08 08:30:45 phase run (all); frame left 44 min
-2026-10-08 08:30:46 campaign lock taken (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock, perl pid 6744)
+2026-10-08 08:30:46 campaign lock taken (/tmp/edge-llm-bench-android-<serial>.lock, perl pid 6744)
 2026-10-08 08:30:46 gate pass (full): thermal=0 battery=267dC capped=none policy0=3628800/3628800 policy6=4742400/4742400 level=79 bstatus=4 MemAvailable=5602MB wake=Dozing
 2026-10-08 08:30:46 launch D2a r2b-D2-mb-l64: mask=- limit=120s: model_benchmark -i /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128 --use_random_tokens -g 8 -ml 2048 -r 1 -w 0 -v -e cpu -l 64
 2026-10-08 08:30:49 launch D2a: EXIT_CODE=0
@@ -319,7 +319,7 @@
 2026-10-08 08:39:57 after D5: thermal=0 battery=360dC capped=policy0 policy6  policy0=2496000/3628800 policy6=2438400/4742400 level=79 bstatus=4 MemAvailable=5982MB wake=Dozing
 2026-10-08 08:39:57 phase run done; frame left 35 min
 2026-10-08 10:12:33 phase probe
-2026-10-08 10:12:33 probe lock: free (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock)
+2026-10-08 10:12:33 probe lock: free (/tmp/edge-llm-bench-android-<serial>.lock)
 2026-10-08 10:12:33 probe hold: {"pid": 25823, "script": "ortgenai_r2b_diag", "device": "S26", "started": "2026-10-08 10:12:17"}
 2026-10-08 10:12:33 probe host drivers: none
 2026-10-08 10:12:33 probe device engines: none

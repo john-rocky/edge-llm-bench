@@ -41,7 +41,7 @@ six runs finish. Precision: fp32 (default) and fp16 (`--use_fp16`).
 Each run (exact line after `### CMD:` in `logs/run-<graph>-<fp32|fp16>.log`):
 
 ```
-adb -s RFGL80R6A6H shell "cd /data/local/tmp/edge-llm-bench/vl/probe && LD_LIBRARY_PATH=/data/local/tmp/edge-llm-bench/vl/bin \
+adb -s <serial> shell "cd /data/local/tmp/edge-llm-bench/vl/probe && LD_LIBRARY_PATH=/data/local/tmp/edge-llm-bench/vl/bin \
   ./gpu_numerics_check_cl_gl --graph=<graph>.tflite --print_diff_stats --print_difference_distribution \
   --fail_on_threshold=false [--use_fp16]"
 ```
@@ -49,7 +49,7 @@ adb -s RFGL80R6A6H shell "cd /data/local/tmp/edge-llm-bench/vl/probe && LD_LIBRA
 ## Device
 
 Galaxy S26 `SM-S942Q`, SoC SM8850 (Adreno 840), Android 16, security patch 2026-06-05, adb
-serial `RFGL80R6A6H`. GL driver `V@0842.19.8 (03/26/26)`, `ro.gfx.driver.0 =
+serial `<serial>`. GL driver `V@0842.19.8 (03/26/26)`, `ro.gfx.driver.0 =
 com.samsung.gamedriver.sm8850` (read from the phone by the session that ran the control; no
 copy is stored in this directory). Runs 09:31:02–09:31:04 JST, before the VL leg's anchor
 (09:35) on the same phone.

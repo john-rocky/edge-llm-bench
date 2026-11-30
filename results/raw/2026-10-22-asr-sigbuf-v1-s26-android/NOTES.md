@@ -5,7 +5,7 @@ hashes: `LOCK.json`. Each section below states one check's facts, per build.
 
 ## Conditions
 
-- Phone: Galaxy S26 `RFGL80R6A6H` (SM-S942Q, SM8850, Android 16, SDK 36), on USB power, the bench
+- Phone: Galaxy S26 `<serial>` (SM-S942Q, SM8850, Android 16, SDK 36), on USB power, the bench
   build's `BenchFrontActivity` in front during every `SigbufBenchTest` / `SigbufDecoderTest` run (the
   process in the top-app cpuset, CPUs 0-7).
 - The change, in two forms (one commit on litert-samples main `367816da` each; the check builds of

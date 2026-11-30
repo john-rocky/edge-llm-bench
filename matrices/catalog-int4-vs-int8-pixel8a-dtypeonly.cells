@@ -11,7 +11,7 @@
 # Reboot first when uptime exceeds 2 h (devices/pixel-8a.md; the sitting driver does it
 # under the hold):
 #
-#   BENCH_ANDROID_SERIAL=4C131JEKB15210 BENCH_CPU_MASK=f0 ./bench matrix matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells --platform android --campaign <date>-catalog-int4-vs-int8-pixel8a-dtypeonly
+#   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK=f0 ./bench matrix matrices/catalog-int4-vs-int8-pixel8a-dtypeonly.cells --platform android --campaign <date>-catalog-int4-vs-int8-pixel8a-dtypeonly
 #
 # (anchors.cells first as its own campaign, admission as the dashboard job does it;
 # results/raw/<campaign>-android/run_session.py is the sitting driver.)

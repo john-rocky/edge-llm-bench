@@ -1,5 +1,5 @@
 [2026-11-05 15:31:07] ### run_n4_p8a_1105 ticket=t1c-p8a-4b-1105 owner=13400 hold_t0=1793860267 (15:31:07); bundle Qwen3-4B_dynamic_wi4b32_afp32_gpu_composites.litertlm; budget 2400 s
-[2026-11-05 15:31:08] device 4C131JEKB15210: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
+[2026-11-05 15:31:08] device <serial>: model=Pixel 8a release=16 build_id=CP1A.260505.005 fingerprint=google/akita/akita:16/CP1A.260505.005/15081906:user/release-keys
 [2026-11-05 15:31:08] pushed devstate.sh -> /data/local/tmp/s29q3_0190/devstate.sh (1100 B, 0 s, sha256 on phone d3303e813e9a1aa1 = mac)
 [2026-11-05 15:31:09] state at prep: uptime=1802540.29 epoch=1793860269 thermal=1 pol=policy0:1425000/1704000,policy4:1065000/2367000,policy8:1164000/2914000 kgsl=none batt=100/377 memavail_kb=3748284 free_kb=20149016
 [2026-11-05 15:31:09] busy on the phone (top 5 by CPU):  0.0 zygote64| 0.0 webview_zygote|31.2 top -b -n 1 -m 5 -o %CPU,CMDLINE| 0.0 tail -5|46.8 system_server|

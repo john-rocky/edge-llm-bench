@@ -1220,6 +1220,7 @@ def main():
     release_by_cases(tmp, dj)
     gate_deadline_cases(tmp, dj)
     ios_gate_cases(tmp, dj)
+    missing_id_cases(tmp, dj)
 
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
@@ -2184,7 +2185,8 @@ def ios_gate_cases(tmp, dj):
 
     def runner(deadline=None, plan=IOS_PLAN, cells=IOS_PART_A, start=T(5, 33, 1), frac=""):
         env = dict(os.environ, DRY_RUN="1", DRY_RUN_PLAN=plan, DRY_RUN_START=str(int(start.timestamp())),
-                   TZ="Asia/Tokyo", CAMPAIGN="selftest-ios-gate")
+                   TZ="Asia/Tokyo", CAMPAIGN="selftest-ios-gate", DEV="SELFTEST-IPHONE")  # a stand-in id: the
+        env.pop("BENCH_UDID", None)                                  # script has no default id (scripts/device_ids.py)
         env.pop("BENCH_GATE_DEADLINE", None)
         if deadline is not None:
             env["BENCH_GATE_DEADLINE"] = str(int(deadline.timestamp())) + frac
@@ -2362,7 +2364,9 @@ def ios_gate_cases(tmp, dj):
     gate = {cb: {"deferred": [row_b]}}
     real_att = dj.iphone_attached
     dj.iphone_attached = lambda udid: True
-    dev_auto = {k: v for k, v in dev.items() if k not in ("auto_window", "auto_idle_hours")}
+    # a stand-in UDID: the schedule leaves the ids null (scripts/device_ids.py), and a phone without one is not-ready
+    dev_auto = dict({k: v for k, v in dev.items() if k not in ("auto_window", "auto_idle_hours")},
+                    udid=dev.get("udid") or "FAKE-UDID-18")
     holds = (dj.check_holds, dj.device_lock_holder)
     dj.check_holds, dj.device_lock_holder = (lambda d, dry=False: None), (lambda k: None)
     try:
@@ -2406,6 +2410,47 @@ def ios_gate_cases(tmp, dj):
        and rerun_text.splitlines()[3] == row_b and stage[0].expected == 2 * hold_eta.RERUN_ROW_S,
        f"the rerun run's cells file: the session anchor row, then the deferred row; counted at "
        f"{hold_eta.RERUN_ROW_S / 60:.0f} min a row ({stage[0].expected / 60:.0f} min), not the part's budget")
+
+
+def missing_id_cases(tmp, dj):
+    """A phone the host's device ids file (scripts/device_ids.py) gave no id: the job names the file and stops
+    before any adb or devicectl call, by hand (NotReady) and in auto (not-ready, the next device is tried)."""
+    print("--- a phone without an id in the host's device ids file")
+    ids_file = dj.device_ids.path()
+    s = {"devices": {"noserial": {"platform": "android", "display": "Fake no-serial", "hold": os.path.join(tmp, "hold_noid")},
+                     "noudid": {"platform": "iphone", "display": "Fake no-udid", "app": "x.y"},
+                     "withid": {"platform": "android", "display": "Fake with-id", "serial": "FAKE-WITHID",
+                                "hold": os.path.join(tmp, "hold_withid")}}}
+    dj.register_devices(s)
+    a, i = s["devices"]["noserial"], s["devices"]["noudid"]
+    for dev, want in ((a, "no adb serial for noserial: add"), (i, "no UDID for noudid: add")):
+        why = dj.missing_id(dev) or ""
+        ok(why.startswith(want) and ids_file in why, f"missing_id: {why or 'None'}")
+    ok(dj.missing_id({"platform": "android", "serial": "FAKE-A"}) is None
+       and dj.missing_id({"platform": "iphone", "udid": "FAKE-UDID"}) is None
+       and dj.missing_id({"platform": "mac"}) is None, "missing_id: None for a phone with its id and for the Mac")
+    calls = []
+    real = dj.android_state, dj.iphone_attached
+    dj.android_state = lambda serial: calls.append(("adb", serial)) or "device"
+    dj.iphone_attached = lambda udid: calls.append(("devicectl", udid)) or True
+    try:
+        for pre, dev, want in ((dj.preflight_android, a, "no adb serial"), (dj.preflight_iphone, i, "no UDID")):
+            try:
+                pre(dev, dry=True)
+                got = "no stop"
+            except dj.NotReady as e:
+                got = str(e)
+            ok(got.startswith(want), f"{pre.__name__} stops with the sentence: {got[:70]}")
+        now = datetime.datetime.now().astimezone().replace(hour=6, minute=0, second=0, microsecond=0)
+        key, _, report = dj.resolve_device(s, "auto", now=now, rows=[], admitted={})
+        rep = {e["key"]: e for e in report}
+        ok(key == "withid" and all(rep[k]["state"] == "not-ready" and rep[k]["detail"].startswith(w)
+                                   for k, w in (("noserial", "no adb serial"), ("noudid", "no UDID"))),
+           f"auto: the two without an id not-ready with the sentence, the phone with its id chosen ({key}; "
+           f"{rep['noserial']['detail'][:40]}; {rep['noudid']['detail'][:40]})")
+    finally:
+        dj.android_state, dj.iphone_attached = real
+    ok(calls == [("adb", "FAKE-WITHID")], f"adb or devicectl is called only for the phone with its id ({calls})")
 
 
 if __name__ == "__main__":

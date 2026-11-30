@@ -1,4 +1,4 @@
-### CMD: adb -s 4C131JEKB15210 shell /data/local/tmp/llm/litert_lm_harness.sh --runs=cpu,gpu --dir=/data/local/tmp/llm --model=gemma3-270m-it-q8.litertlm --output_dir=/data/local/tmp/llm/output --prefill_tokens=128 --decode_tokens=256 --max_num_tokens=1024 --cooldown=30
+### CMD: adb -s <serial> shell /data/local/tmp/llm/litert_lm_harness.sh --runs=cpu,gpu --dir=/data/local/tmp/llm --model=gemma3-270m-it-q8.litertlm --output_dir=/data/local/tmp/llm/output --prefill_tokens=128 --decode_tokens=256 --max_num_tokens=1024 --cooldown=30
 14:54:38
 date: Thu Sep 17 14:54:39 JST 2026
 product: Pixel 8a (akita)
@@ -68,5 +68,5 @@ total 108
 =================================================
 harness exit=0
 14:55:41
-### CMD: adb -s 4C131JEKB15210 pull /data/local/tmp/llm/output results/raw/2026-09-17-ddp-litert-lm-caiman-35/rehearsal-pixel8a/
+### CMD: adb -s <serial> pull /data/local/tmp/llm/output results/raw/2026-09-17-ddp-litert-lm-caiman-35/rehearsal-pixel8a/
 /data/local/tmp/llm/output/: 9 files pulled, 0 skipped. 2.7 MB/s (85908 bytes in 0.031s)

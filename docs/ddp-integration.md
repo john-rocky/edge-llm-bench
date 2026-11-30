@@ -115,7 +115,7 @@ The script: refuses a phone another driver holds; builds; installs both APKs; ru
 The whole chain ran once, unattended, in 2 min 20 s: the phone downloaded the 304 MB `gemma3-270m-it-q8.litertlm` from the Hub in 11 s (Hub commit `9d209327…` stamped into `model.hfRevision`), the gate ran, three speed runs wrote three records, the runner pulled them and the loader accepted them. The transcript, trimmed:
 
 ```
-[ddp-bench] device=SM-S942Q (RFGL80R6A6H) campaign=2026-09-10-ddp-apk-sm-s942q-android backend=cpu runs=3
+[ddp-bench] device=SM-S942Q (<serial>) campaign=2026-09-10-ddp-apk-sm-s942q-android backend=cpu runs=3
 [ddp-bench] am instrument ... (08:56:29)
 INSTRUMENTATION_STATUS: ... test=measure
 ...

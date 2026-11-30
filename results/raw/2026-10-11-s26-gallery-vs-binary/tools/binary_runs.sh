@@ -5,14 +5,14 @@
 # (a new process with the cache files the previous one wrote), with a 1-second sampler of CPU / GPU clocks and
 # thermal zones, the logcat window of each process, and (for the tags in TRACE_TAGS) a Perfetto trace.
 #
-#   SERIAL=RFGL80R6A6H OUT=<results dir> KIT=<dir with the binary + 6 libs> PLAN="G1:gpu:e2b:cold G2:gpu:e2b:cached …" \
+#   SERIAL=<serial> OUT=<results dir> KIT=<dir with the binary + 6 libs> PLAN="G1:gpu:e2b:cold G2:gpu:e2b:cached …" \
 #   TRACE_TAGS="G1 G2" PERFETTO_CFG=<pbtxt> bash binary_runs.sh
 #
 # Plan item = <tag>:<backend>:<bundle key>:<cold|cached>. Bundle keys: e2b = gemma-4-E2B-it.litertlm (copied on the
 # phone from /data/local/tmp when its sha256 matches, else pushed from E2B_LOCAL), g3 = gemma3-1b-it-int4.litertlm
 # (pushed from G3_LOCAL). Everything the run needs lives in $DEV on the phone; `cleanup` removes it.
 set -u
-SERIAL=${SERIAL:-RFGL80R6A6H}
+SERIAL=${SERIAL:-"<serial>"}
 A() { adb -s "$SERIAL" "$@" < /dev/null; }
 OUT=${OUT:?results dir}
 KIT=${KIT:?kit dir}

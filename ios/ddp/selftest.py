@@ -217,7 +217,8 @@ def runner_argv(tmp):
     """scripts/bench_matrix_iphone.sh's devicectl argv after `--` for the four cells (DRY_RUN mode)."""
     cells = os.path.join(tmp, "d1.cells")
     write(cells, "".join(f"ios litert-lm {mid} short-chat backend={be} runs=4\n" for mid, be, _ in CELLS))
-    env = {**os.environ, "DRY_RUN": "1", "CAMPAIGN": "selftest-ios-ddp-runner"}
+    env = {**os.environ, "DRY_RUN": "1", "CAMPAIGN": "selftest-ios-ddp-runner", "DEV": "SELFTEST-IPHONE"}
+    env.pop("BENCH_UDID", None)  # a stand-in id: the runner has no default id (scripts/device_ids.py)
     r = subprocess.run(["bash", RUNNER, "run", cells], capture_output=True, text=True, env=env, cwd=ROOT)
     out = []
     for line in r.stdout.splitlines():

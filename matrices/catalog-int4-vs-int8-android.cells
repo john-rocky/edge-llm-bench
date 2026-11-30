@@ -34,7 +34,7 @@
 # blockwise scale tensors included, gather-only tables excluded) and are stored
 # with the campaign (profiles/weight-bytes.md), never in a rate row.
 #
-#   BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= ./bench matrix matrices/catalog-int4-vs-int8-android.cells --platform android --campaign <date>-catalog-int4-vs-int8-s26
+#   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= ./bench matrix matrices/catalog-int4-vs-int8-android.cells --platform android --campaign <date>-catalog-int4-vs-int8-s26
 #
 # Pixel 8a: catalog-int4-vs-int8-pixel8a.cells — the same rows, carried as
 # exclude=device-not-attached until the phone is back on the host (validate_cells

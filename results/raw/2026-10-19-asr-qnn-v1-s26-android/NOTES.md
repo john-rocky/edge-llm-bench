@@ -5,7 +5,7 @@ Definitions: `docs/asr-qnn-v1.md`. Tools: `tools/asr-qnn/`. Versions and sha256 
 17:33:55–17:48:07 JST; the Mac driver's lines: `progress.log`.
 
 ## Conditions
-- Phone: Galaxy S26 SM-S942Q (RFGL80R6A6H), SM8850, Android 16 (BP4A.251205.006.S942QOPS1AZH9, patch 2026-08-05),
+- Phone: Galaxy S26 SM-S942Q (`<serial>`), SM8850, Android 16 (BP4A.251205.006.S942QOPS1AZH9, patch 2026-08-05),
   USB powered, not charging (battery status 4), screen awake (`probe-*.json`).
 - Runtime: sherpa-onnx v1.13.8 built from the tag's source (tree at 11afbd00, `tools/asr-qnn/build.sh`; android-24,
   NDK 28.2.13676358, c++_static). Its version strings come from the tag's checked-in `version.cc`:

@@ -16,7 +16,7 @@
 #
 #   DD_MAC=.build/dd-mac-0170 BENCH_ENGINE_PINS_FILE=ios/BenchmarkApp/Vendored/engine-pins-v0170.json \
 #     ./bench matrix matrices/minicpm5-2b-crossarm.cells --platform mac --campaign 2026-09-11-minicpm5-2b-crossarm-v0170
-#   BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= ./bench matrix matrices/minicpm5-2b-crossarm.cells --platform android --campaign 2026-09-11-minicpm5-2b-crossarm-s26
+#   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= ./bench matrix matrices/minicpm5-2b-crossarm.cells --platform android --campaign 2026-09-11-minicpm5-2b-crossarm-s26
 
 # --- Mac Studio M4 Max: anchors ---
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3

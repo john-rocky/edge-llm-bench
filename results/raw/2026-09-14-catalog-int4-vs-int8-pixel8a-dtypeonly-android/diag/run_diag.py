@@ -17,7 +17,7 @@ ROOT = "/Users/USER/code/edge-llm-bench"
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 from device_probe import thermal_status  # noqa: E402
 
-SERIAL = "4C131JEKB15210"
+SERIAL = "<serial>"
 HOLD_CLI = os.path.expanduser("~/code/litertlm-convert/community_accel_work/hold_cli.py")
 HOLD = os.path.expanduser("~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.pixel8a")
 OUT = os.path.dirname(os.path.abspath(__file__))

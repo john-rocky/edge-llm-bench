@@ -22,7 +22,7 @@ CA=/Users/USER/code/litertlm-convert/community_accel_work
 L="$CA/s2_npu_sweep/.device_hold"
 NAME=edge-llm-bench/s26-reboot-cold-v2
 SUP=ddp-s25ultra-lm
-SERIAL=RFGL80R6A6H
+SERIAL="<serial>"
 DEV=/data/local/tmp/s26-reboot-cold
 E2B=gemma-4-E2B-it.litertlm
 E2B_SHA=181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
@@ -65,7 +65,7 @@ if [ "${u%.*}" -gt 20000 ]; then say "STOP uptime ${u%.*} s > 5.5 h: not the 09:
 # preflight
 host=$(pgrep -fl "run_campaign.py|run_cell.py" | grep -v grep | head -2 | tr '\n' ' ')
 say "PREFLIGHT host drivers: ${host:-none}"
-case "$host" in *s26*|*S26*|*RFGL80R6A6H*) say "PREFLIGHT a host driver names the S26"; exit 4;; esac
+case "$host" in *s26*|*S26*|*"<serial>"*) say "PREFLIGHT a host driver names the S26"; exit 4;; esac
 eng=$(A shell "ps -A -o NAME | grep -E 'litert_lm|llama' | head -3" | tr -d '\r')
 [ -z "$eng" ] || { say "PREFLIGHT foreign engine on the phone: $eng"; exit 4; }
 batt=$(A shell dumpsys battery | grep -E '^  (level|temperature)' | tr -d '\r' | tr '\n' ' ')

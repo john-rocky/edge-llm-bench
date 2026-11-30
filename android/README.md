@@ -353,7 +353,7 @@ python3 android/bench/selftest.py      # fake adb; CI runs this on every push
 The S26 long-context cells opt into a separate round mode:
 
 ```bash
-ROUNDS=2 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=RFGL80R6A6H python3 android/bench/run_campaign.py matrices/dashboard-longctx-v1-android-s26-qwen06.cells --dry-run
+ROUNDS=2 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> python3 android/bench/run_campaign.py matrices/dashboard-longctx-v1-android-s26-qwen06.cells --dry-run
 ```
 
 The dry-run only prints JSON launch plans and exclusions; it does not probe a

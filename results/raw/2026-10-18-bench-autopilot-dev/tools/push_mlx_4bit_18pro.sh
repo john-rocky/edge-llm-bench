@@ -21,7 +21,7 @@
 # (the line says which); 2 = usage.
 set -u
 set -f                                     # the patterns below are passed on, never expanded here
-UDID=00008160-000038CA02C00036
+UDID="<device-id>"
 APP=com.example.CoreMLLLMChat
 HOLD=$HOME/code/coreai/ondevice/.device_hold
 CACHE=$HOME/.cache/huggingface/hub

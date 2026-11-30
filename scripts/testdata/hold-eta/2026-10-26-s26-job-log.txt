@@ -4,7 +4,7 @@
 [2026-10-26 02:00:06] free on /data: 114.0 GB
 [2026-10-26 02:00:06] preflight ok
 [2026-10-26 02:00:06] hold taken: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold
-[2026-10-26 02:00:06] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-10-26-dashboard-v1-s26-anchor   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-10-26 02:00:06] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-10-26-dashboard-v1-s26-anchor   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === litert-lm/gpu litert-community/Qwen3-0.6B short-chat (02:00:06)
 run 1/3
 run 2/3
@@ -16,7 +16,7 @@ run 3/3
 [2026-10-26 02:10:44] bench matrix exit 0
 [2026-10-26 02:10:44] wrote results/raw/2026-10-26-dashboard-v1-s26-anchor-android/SESSION.json (admitted=True, verdict=ADMITTED)
 [2026-10-26 02:10:44] admission: ADMITTED — anchor nominal, ratio 0.971 vs reference (b11721)
-[2026-10-26 02:10:44] $ gtimeout --kill-after=60 54000 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-text-v1.cells --platform android --campaign 2026-10-26-dashboard-v1-s26   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-10-26 02:10:44] $ gtimeout --kill-after=60 54000 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-text-v1.cells --platform android --campaign 2026-10-26-dashboard-v1-s26   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat (02:10:44)
 run 1/3
 run 2/3
@@ -230,7 +230,7 @@ run 3/3
 GATE_FAIL llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 context-tokens=2048 file=gemma-4-E4B-it-Q4_K_M.gguf first='COLLAPSE 34' retry='COLLAPSE 17' (retry kept; ⚠ downstream)
 [2026-10-26 10:22:25] bench matrix exit 0
 [2026-10-26 10:22:25] wrote results/raw/2026-10-26-dashboard-v1-s26-android/SESSION.json (admitted=True, verdict=COMPLETED)
-[2026-10-26 10:22:25] $ gtimeout --kill-after=60 3600 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-ortgenai-v1-android-ort.cells --platform android --campaign 2026-10-26-dashboard-v1-s26-ort   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-10-26 10:22:25] $ gtimeout --kill-after=60 3600 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-ortgenai-v1-android-ort.cells --platform android --campaign 2026-10-26-dashboard-v1-s26-ort   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat (10:24:26)
 run 1/3
 run 2/3
@@ -253,7 +253,7 @@ run 1/1
 gate plan: re-run 0 of 2 payload cells (180s cooldown, then one block of its runs each)
 [2026-10-26 10:42:10] bench matrix exit 0
 [2026-10-26 10:42:10] wrote results/raw/2026-10-26-dashboard-v1-s26-ort-android/SESSION.json (admitted=True, verdict=COMPLETED)
-[2026-10-26 10:42:10] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-npu-v1-android-s26-short.cells --platform android --campaign 2026-10-26-dashboard-v1-s26-npu   env: BENCH_ANDROID_SERIAL='RFGL80R6A6H' BENCH_CPU_MASK=''
+[2026-10-26 10:42:10] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/dashboard-npu-v1-android-s26-short.cells --platform android --campaign 2026-10-26-dashboard-v1-s26-npu   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK=''
 === llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat (10:42:11)
 run 1/3
 run 2/3

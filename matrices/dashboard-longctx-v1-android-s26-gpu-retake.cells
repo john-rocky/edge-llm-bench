@@ -1,4 +1,4 @@
-# Galaxy S26 RFGL80R6A6H: independent E2B + E4B GPU retake; never pool with the original sittings.
+# Galaxy S26 <serial>: independent E2B + E4B GPU retake; never pool with the original sittings.
 # ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK=; cap 90 min, no new round after 75 min.
 # Pinned v0.16.0 advanced_main; two iterations per launch (cold/warm), real prompt, output cap 256.
 # Original standard Gemma .litertlm files and recipes; allocations stay adjacent in each round.

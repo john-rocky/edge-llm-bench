@@ -4,12 +4,12 @@
 # HAL" block of dumpsys thermalservice (the "Cached" block is stale), every cpufreq policy's
 # hardware maximum / current ceiling / CPUs, MemAvailable, uptime, wakefulness.
 #
-#   tools/asr-npu/probe.sh [label]        # SERIAL defaults to the Galaxy S26 RFGL80R6A6H
+#   tools/asr-npu/probe.sh [label]        # SERIAL or ANDROID_SERIAL: the phone's adb serial (required)
 #   DRY=1 tools/asr-npu/probe.sh before   # print what it would run, run nothing
 #
 # One remote shell per call, no background child on the phone; the parsing happens on the Mac.
 set -uo pipefail
-SERIAL="${SERIAL:-RFGL80R6A6H}"
+SERIAL="${SERIAL:-${ANDROID_SERIAL:?set SERIAL or ANDROID_SERIAL to the adb serial of the phone}}"
 LABEL="${1:-probe}"
 REMOTE='
 echo "uptime=$(cut -d" " -f1 /proc/uptime)"

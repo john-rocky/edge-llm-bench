@@ -12,7 +12,7 @@ Same phone, app build, engine, telemetry setting and anchors as
 `2026-10-08-dashboard-ortgenai-v1-iphone18pro-a-ios` (see its NOTES.md); the app was installed again at
 the start of this hold (17:29:24). The app fetched the folder (1.42 GB) at commit cc6a06a21d61 in a smoke
 launch (one short-chat run, 17:29:24–17:31:00, not a record here). Command:
-`CAMPAIGN=2026-10-08-dashboard-ortgenai-v1-iphone18pro-b-ios BENCH_UDID=00008160-000038CA02C00036
+`CAMPAIGN=2026-10-08-dashboard-ortgenai-v1-iphone18pro-b-ios BENCH_UDID=<device-id>
 APP=com.example.CoreMLLLMChat CELL_TIMEOUT=1200 scripts/bench_matrix_iphone.sh run r5-b.cells`
 (17:33:31–17:42:29).
 

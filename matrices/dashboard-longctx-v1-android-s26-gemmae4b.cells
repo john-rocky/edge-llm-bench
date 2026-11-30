@@ -1,5 +1,5 @@
-# Galaxy S26 RFGL80R6A6H: filled prompt, allocated KV 2304 / 4096 / 8192.
-# ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=RFGL80R6A6H
+# Galaxy S26 <serial>: filled prompt, allocated KV 2304 / 4096 / 8192.
+# ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial>
 # python3 android/bench/run_campaign.py THIS.cells --dry-run
 # Remove --dry-run only inside the device's hold.
 # One launch/cell/round; full order reverses on even rounds, anchor once/round.

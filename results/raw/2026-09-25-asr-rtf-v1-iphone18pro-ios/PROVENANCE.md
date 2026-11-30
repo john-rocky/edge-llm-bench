@@ -12,7 +12,7 @@ per cell, one record per app launch; the engine's stderr for every launch under 
 ## Device
 
 iPhone 18 Pro (`iPhone19,2`, "arm64e.x1" as devicectl names the CPU), iOS 27.0 (24A437),
-devicectl `C7A74909-7573-5A0F-9201-F7D03DC811EF`, UDID `00008160-000038CA02C00036`, on USB,
+devicectl `<device-id>`, UDID `<device-id>`, on USB,
 charging throughout. First measurement of any kind on this phone (a new column: its rows do
 not continue the iPhone 17 Pro's). No lock file exists for the iPhone runner; the probe
 list of the device-busy rule was run before the first launch (no other driver, no hold

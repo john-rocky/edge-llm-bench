@@ -6,7 +6,7 @@ Each arm below is reported on its own; the records carry no comparison between t
 
 ## Conditions
 
-- Phone: Galaxy S26 RFGL80R6A6H, USB-connected, screen kept on (`svc power stayon usb`), the benchmark
+- Phone: Galaxy S26 `<serial>`, USB-connected, screen kept on (`svc power stayon usb`), the benchmark
   build's window (`BenchFrontActivity`, shown over the keyguard) in front for the whole run; each
   record's header says whether it was resumed and where the process ran (`Cpus_allowed_list`,
   cpuset), each row where the utterance started.

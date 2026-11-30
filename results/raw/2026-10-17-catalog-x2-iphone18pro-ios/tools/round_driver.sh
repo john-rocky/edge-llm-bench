@@ -31,7 +31,7 @@ REPO="$(cd "$HERE/../../../.." && pwd)"
 
 ROUNDS="${ROUNDS:-6}"
 COOLDOWN="${COOLDOWN:-60}"
-DEV="${BENCH_UDID:-00008160-000038CA02C00036}"
+DEV="${BENCH_UDID:-<device-id>}"
 APP="${APP:-com.example.CoreMLLLMChat}"
 PURGE="${PURGE:-0}"
 LAUNCH_TIMEOUT_MAX="${LAUNCH_TIMEOUT_MAX:-900}"

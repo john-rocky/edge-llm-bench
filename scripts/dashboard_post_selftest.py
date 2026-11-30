@@ -240,6 +240,47 @@ def sitting(raw, n, payloads=("",), reference=None, names=False, failures=False,
 STUB_DRIVER = "import time\ntime.sleep(600)\n"
 
 
+def device_id_scrub_cases(tmp):
+    """The scrub of this host's device ids (scripts/device_ids.py): with a stand-in ids file, an adb serial ->
+    <serial>, a UDID or CoreDevice id -> <device-id> in the dirs' text files; a JSON record keeps every other value;
+    a binary file and a dry run are left as they are."""
+    import dashboard_post as dp
+    print("--- the device id scrub (a stand-in ids file in the temp dir)")
+    top = os.path.join(tmp, "idscrub")
+    os.makedirs(top)
+    sh(top, "git", "init", "-q")
+    ids = os.path.join(tmp, "device_ids.json")
+    write(ids, json.dumps({"phone": {"serial": "FAKESERIAL01"},
+                           "fone": {"udid": "00000000-FAKEUDID0000001E", "coredevice": "FAKE0000-CORE-0000-0000-DEVICE000001"}}))
+    d = os.path.join("results", "raw", "idscrub")
+    txt, rec, blob = (os.path.join(top, d, n) for n in ("NOTES.md", "run.json", "trace.bin"))
+    write(txt, "adb -s FAKESERIAL01 shell; devicectl --device FAKE0000-CORE-0000-0000-DEVICE000001; "
+               "udid 00000000-FAKEUDID0000001E\n")
+    write(rec, json.dumps({"serial": "FAKESERIAL01", "tok_s": 12.5, "ok": True, "n": None,
+                           "ids": ["00000000-FAKEUDID0000001E"]}))
+    write(blob, b"\0FAKESERIAL01", "wb")
+    before = {p: open(p, "rb").read() for p in (txt, rec, blob)}
+    old_env = os.environ.get("EDGE_LLM_BENCH_DEVICE_IDS")
+    os.environ["EDGE_LLM_BENCH_DEVICE_IDS"] = ids
+    try:
+        dry = dp.scrub(top, [d], "USER", True)
+        ok(dry[:2] == (2, 5) and all(open(p, "rb").read() == b for p, b in before.items()),
+           f"dry run: 2 files and 5 places counted, nothing written ({dry[:2]})")
+        got = dp.scrub(top, [d], "USER", False)
+        text = open(txt).read()
+        ok(got[:2] == (2, 5) and text == "adb -s <serial> shell; devicectl --device <device-id>; udid <device-id>\n",
+           f"a text file: <serial> and <device-id> in place of the ids ({got[:2]}; {text.strip()[:70]})")
+        r = json.load(open(rec))
+        ok(r == {"serial": "<serial>", "tok_s": 12.5, "ok": True, "n": None, "ids": ["<device-id>"]},
+           f"a JSON record: only the id strings changed ({r})")
+        ok(open(blob, "rb").read() == before[blob], "a binary file keeps its bytes")
+    finally:
+        if old_env is None:
+            os.environ.pop("EDGE_LLM_BENCH_DEVICE_IDS", None)
+        else:
+            os.environ["EDGE_LLM_BENCH_DEVICE_IDS"] = old_env
+
+
 def ff_cases(tmp):
     """(ix): dashboard_post.fast_forward, each case in a bench checkout of its own with a bare remote and
     a second clone of it (the Windows lane's checkout, whose pushes moved origin/main ahead of the
@@ -875,6 +916,7 @@ def main():
        and "1 Device Run session session-fake0001, 1 jobs, 5.8 device-min" in msg, msg[:160])
     write(os.path.join(bench, ".gitignore"), kept)
 
+    device_id_scrub_cases(tmp)
     ff_cases(tmp)
 
     print("--- usage")

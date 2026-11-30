@@ -41,7 +41,7 @@ catalog K5's S26 leg (2026-09-20..24):
   `android/engine-pins.json` pin; every record's witness)
   `--backend=gpu --input_prompt_file=… --max_num_tokens=<alloc> --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false`:
   iteration 1 = cold, iteration 2 = warm (one engine, a fresh Conversation each). Engine-default sampler.
-- Env: `ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_SITTING=1
+- Env: `ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> BENCH_SITTING=1
   BENCH_DRIVER_START_EPOCH=<hold start> BENCH_SESSION_DEADLINE=<hold start + 2400>` (E4B sitting 2: + 2520);
   drivers under `nice -n 19`.
 - Holds (`s2_npu_sweep/.device_hold`, one keeper each): 1 = 06:12:38–06:51:04 (probes 06:13–06:19, E2B ladder
@@ -63,7 +63,7 @@ catalog K5's S26 leg (2026-09-20..24):
 - `android/bench/run_profile.py matrices/catalog-x2-s26-cpu-profile.cells --max-num-tokens 1280,4096,8192`, then the
   same with `--max-num-tokens 2304` (1280 is refused, below): Gemma 4 E2B, `native-benchmark-1024x256` (prefill 1024 /
   decode 256, as K5's own profile), one unprofiled control + one `--enable_profiling` twin per allocation; env
-  `BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= COOLDOWN=60 THERMAL_WAIT=600`. Controls in
+  `BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= COOLDOWN=60 THERMAL_WAIT=600`. Controls in
   `profiles/controls-ctx<N>/` (outside the summary layer); a profiled run's rate is never a speed row. Screen Dozing.
 - Readout: `scripts/profile/profile_report.py profiles` → `profiles/PROFILE.md`, `profile-table.csv`;
   `tools/prof_ctx_ladder.py profiles --out profiles/ctx-ladder.md` → per Run Order node type (the XNNPACK kernel

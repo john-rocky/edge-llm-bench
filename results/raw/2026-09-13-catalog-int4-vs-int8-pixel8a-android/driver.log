@@ -8,7 +8,7 @@
 [2026-09-13 20:42:42] am kill-all: background processes dropped
 [2026-09-13 20:42:42] after reboot: uptime 0.09 h, MemAvailable 3.73 GB, swap in use 1.44 GB
 [2026-09-13 20:42:42] free on /data after reboot: 8.728208
-[2026-09-13 20:42:42] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-pixel8a-anchor   env: BENCH_ANDROID_SERIAL='4C131JEKB15210' BENCH_CPU_MASK='f0'
+[2026-09-13 20:42:42] $ gtimeout --kill-after=60 2700 /Users/USER/code/edge-llm-bench/bench matrix matrices/anchors.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-pixel8a-anchor   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK='f0'
 
 $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/scripts/validate_cells.py matrices/anchors.cells
 OK matrices/anchors.cells
@@ -40,7 +40,7 @@ wrote LEADERBOARD.md
 [2026-09-13 20:55:03] bench matrix exit 0
 [2026-09-13 20:55:03] wrote results/raw/2026-09-13-catalog-int4-vs-int8-pixel8a-anchor-android/SESSION.json (admitted=True, verdict=ADMITTED)
 [2026-09-13 20:55:03] admission: ADMITTED — anchor nominal, ratio 0.513 vs reference
-[2026-09-13 20:55:03] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/catalog-int4-vs-int8-pixel8a.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-pixel8a   env: BENCH_ANDROID_SERIAL='4C131JEKB15210' BENCH_CPU_MASK='f0'
+[2026-09-13 20:55:03] $ gtimeout --kill-after=60 14400 /Users/USER/code/edge-llm-bench/bench matrix matrices/catalog-int4-vs-int8-pixel8a.cells --platform android --campaign 2026-09-13-catalog-int4-vs-int8-pixel8a   env: BENCH_ANDROID_SERIAL='<serial>' BENCH_CPU_MASK='f0'
 
 $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/scripts/validate_cells.py matrices/catalog-int4-vs-int8-pixel8a.cells
 OK matrices/catalog-int4-vs-int8-pixel8a.cells

@@ -33,7 +33,8 @@ dashboard_job.py main()
         | yes: python3 scripts/dashboard_post.py <dirs>       (its output in the job log)
         v
 dashboard_post.py main()                       one at a time (logs/dashboard-job/.post.lock)
-  scrub()           /Users/<name> ... -> USER in the dirs' text files
+  scrub()           /Users/<name> ... -> USER, this host's device ids -> <serial> / <device-id>,
+                    in the dirs' text files
   check()           scripts/session_check.py <dirs> --json   -- any dir not PASS -->
                                                   REVIEW.md in each dir, ledger line, exit 1
                     (it writes text_screen.json in a dir with Mac / iPhone text cells, §12;
@@ -112,7 +113,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   guard reads the whole line, not only the generator's own words.
 - **The name scrub** replaces the account name by `USER` in the forms the checker's `user-name`
   rule reads (`/Users/<name>`, `/home/<name>`, `-Users-<name>-`, `_bazel_<name>`, an `ls` owner
-  column), as people did before each commit (d25a9985, 8208edff, dde2149e, ceeaa362). Text files
+  column), as people did before each commit (d25a9985, 8208edff, dde2149e, ceeaa362), and this
+  host's device ids by `<serial>` / `<device-id>` (`scripts/device_ids.py`). Text files
   only (no NUL in the first 8 KB, under 20 MB, not a symlink), files the commit would carry only;
   a JSON file is rewritten only when it parses to the same values with only those strings changed.
   A binary file keeps the name (the checker does not read binaries either; a gzip log is one).

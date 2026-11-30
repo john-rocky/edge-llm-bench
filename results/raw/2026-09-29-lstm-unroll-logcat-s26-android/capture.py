@@ -29,7 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RUN = Path.home() / 'code/codex-conversions/2026-09-26/gliformer-large-v1'
-SERIAL = 'RFGL80R6A6H'
+SERIAL = '<serial>'
 HOLD = Path.home() / 'code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold'
 # pid file written by the hold keeper shell (this session pointed it at the keeper's own pid file
 # through the environment variable; the keeper wrote the hold with that pid)

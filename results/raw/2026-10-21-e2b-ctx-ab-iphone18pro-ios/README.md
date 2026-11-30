@@ -17,7 +17,7 @@ prefill + decode + 32 = 1312; this repo's protocol rows and the model card use 2
 
 ## Protocol
 
-- Device: iPhone 18 Pro (iPhone19,2; UDID 00008160-000038CA02C00036), iOS 27.2 (24B5099f), wired USB, unlocked; the
+- Device: iPhone 18 Pro (iPhone19,2; UDID `<device-id>`), iOS 27.2 (24B5099f), wired USB, unlocked; the
   battery at its 80 % charge limit throughout, not charging (battery registry at the start, between the holds and at
   the end: `CurrentCapacity` 80, `ExternalConnected` true, `IsCharging` false; the app stamps `batteryState: charging`).
 - App: BenchmarkApp `com.example.CoreMLLLMChat` 0.2.0, Release, the bench pin (main binary sha256 50eaab37…,

@@ -2,7 +2,7 @@
 # Bundle-default context (no --max_num_tokens) benchmark pairs, same p128/d256, no profiling:
 # the refutation test for "the CPU pays for the allocated KV length".
 set -u
-SER=RFGL80R6A6H; DEV=/data/local/tmp/llmbench; OUT=$(cd "$(dirname "$0")" && pwd)/prof_defaultctx; mkdir -p "$OUT"
+SER="<serial>"; DEV=/data/local/tmp/llmbench; OUT=$(cd "$(dirname "$0")" && pwd)/prof_defaultctx; mkdir -p "$OUT"
 HOLD=~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold; CLI=~/code/litertlm-convert/community_accel_work/hold_cli.py
 python3 "$CLI" acquire "$HOLD" edge-llm-bench/x13-profile-s26-defaultctx "$$" || { echo "hold refused"; exit 3; }
 trap 'python3 "$CLI" release "$HOLD" "$$"; echo "hold released $(date +%T)"' EXIT

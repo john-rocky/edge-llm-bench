@@ -28,7 +28,7 @@
 - First measured: 2026-10-27, Android 17 (SDK 37), build
   CD1A.260618.001.A7, security patch 2026-06-05; the records carry
   `device.systemVersion` / `device.securityPatch` per run.
-- Access: adb over USB (serial 67170DLKX00C9J). The screen lock was set to
+- Access: adb over USB (serial `<serial>`). The screen lock was set to
   none for the bench (`locksettings set-disabled true`); USB debugging must
   stay authorized.
 - Power/screen policy for speed cells: USB attached and charging, as for the

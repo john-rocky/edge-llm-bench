@@ -2,7 +2,7 @@
  "leg": "N4_kpy_gpu_dash_1",
  "meta": {
   "PHONE": "s26",
-  "SERIAL": "RFGL80R6A6H",
+  "SERIAL": "<serial>",
   "TICKET": "s29q3-s26-f",
   "R": "EXIT=0 WALL=49 START=1793252403 END=1793252452 PID=3673 MEMMIN=3538732 MEMGUARD_KB=400000 OOMADJ=-1000",
   "S0": "uptime=1180336.31 epoch=1793252403 thermal=0 pol=policy0:3628800/3628800,policy6:4742400/4742400 kgsl=1300/0/41800 batt=79/376 memavail_kb=7388664 free_kb=109633128",

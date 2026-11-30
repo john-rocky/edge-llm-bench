@@ -6,7 +6,7 @@ Definition: `docs/asr-pr-v1.md`. The app: the PR branch and the benchmark commit
 
 ## Conditions
 
-- Phone: Galaxy S26 SM-S942Q (RFGL80R6A6H), SM8850, Android 16, on USB power, the screen kept on
+- Phone: Galaxy S26 SM-S942Q (`<serial>`), SM8850, Android 16, on USB power, the screen kept on
   (`svc power stayon usb`, the setting put back after the sitting), under the shared S26 hold
   (keeper `asr_pr_s26`).
 - App: google-ai-edge/litert-samples `speech_recognition`, branch `speech-recognition-tdt-decode-stop`

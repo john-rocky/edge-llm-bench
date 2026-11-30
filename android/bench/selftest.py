@@ -1472,10 +1472,14 @@ def main():
 
     # --- campaign X: exclude-on=<schedule key>:<reason> skips a row on the device
     # that key names and runs it on every other one (the Pixel 8a's 4B-class rows,
-    # 2026-10-07). The serials are the registry's own (ops/dashboard-v1/schedule.json);
+    # 2026-10-07). The serials are stand-ins in a temp device_ids.json (scripts/device_ids.py:
+    # run_campaign.py merges it into ops/dashboard-v1/schedule.json, whose id fields are null);
     # the fake adb answers whatever serial is set, and the lock goes to the temp dir
     # (BENCH_LOCK_DIR), never to the real /tmp lock of a phone in use.
-    registry = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))["devices"]
+    ids_x = os.path.join(tmp, "device_ids.json")
+    with open(ids_x, "w") as fh:
+        json.dump({"pixel8a": {"serial": "SELFTEST-P8A"}, "s26": {"serial": "SELFTEST-S26"}}, fh)
+    registry = json.load(open(ids_x))
     cells_x = os.path.join(tmp, "x.cells")
     with open(cells_x, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
@@ -1483,6 +1487,7 @@ def main():
                  "exclude-on=pixel8a:selftest-does-not-fit\n")
     for key, skips in (("pixel8a", True), ("s26", False)):
         env_x = dict(env, BENCH_ANDROID_SERIAL=registry[key]["serial"], BENCH_LOCK_DIR=tmp,
+                     EDGE_LLM_BENCH_DEVICE_IDS=ids_x,
                      CAMPAIGN=f"selftest-x-{key}")
         env_x.pop("BENCH_TEST_LOCK_DIR")
         schedule([21.0, 22.0])

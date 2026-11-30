@@ -5,7 +5,7 @@ Definition: `docs/asr-npu-v1.md`. The app build and what it changes: `INSTRUMENT
 
 ## Conditions
 
-- Phone: Galaxy S26 `RFGL80R6A6H` (SM-S942Q, SM8850, Android 16), on USB power, the bench build's
+- Phone: Galaxy S26 `<serial>` (SM-S942Q, SM8850, Android 16), on USB power, the bench build's
   `BenchFrontActivity` in front during every run (`require_top_app=false`: nothing here is timed).
 - Runtime: LiteRT 2.2.0 (Maven `litert` 2.2.0 → `litert-api` 2.2.0); NPU = the Qualcomm runtime of
   the LiteRT v2.2.0 release (`litert_npu_runtime_libraries.zip`, qualcomm_runtime_v81:

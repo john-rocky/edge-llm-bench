@@ -1,11 +1,11 @@
 #!/bin/bash
 # The Gallery sessions of PLAN.md, one after another, each from a fresh app process, with a cool-down to COOL_MC
 # (m°C, max of zones cpu-0-0-0 / cpu-1-0-0 / gpuss-0) before every session and the screen kept on for the sitting.
-#   SERIAL=RFGL80R6A6H OUT=<results dir> SESSIONS="E2B-gpu-1:Gemma-4-E2B-it:GPU:trace E2B-gpu-2:Gemma-4-E2B-it:GPU …" bash run_gallery_sessions.sh
+#   SERIAL=<serial> OUT=<results dir> SESSIONS="E2B-gpu-1:Gemma-4-E2B-it:GPU:trace E2B-gpu-2:Gemma-4-E2B-it:GPU …" bash run_gallery_sessions.sh
 # Session item = <tag>:<model name>:<GPU|CPU>[:trace|-][:<runs>]. Prefill / decode / runs = 1024 / 256 / 3 unless PREFILL / DECODE / RUNS
 # (or the item's fifth field) say otherwise; a 1-run session is a cold run in a fresh process by construction.
 set -u
-SERIAL=${SERIAL:-RFGL80R6A6H}
+SERIAL=${SERIAL:-"<serial>"}
 OUT=${OUT:?results dir}
 SESSIONS=${SESSIONS:?}
 COOL_MC=${COOL_MC:-34000}

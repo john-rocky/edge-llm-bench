@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which half of the LiteRT-LM v0.16.0 -> v0.17.0 change fixed the odml.rope off-prompt answer on the Android GPU
 path: the source-built CLI (LiteRT-LM + the LiteRT it vendors) or the prebuilt GPU accelerator .so set
-(prebuilt/android_arm64/, Git LFS, loaded by dlopen at run time)?  Galaxy S26 (RFGL80R6A6H), one engine process at
+(prebuilt/android_arm64/, Git LFS, loaded by dlopen at run time)?  Galaxy S26 (<serial>), one engine process at
 a time under the owned device hold, thermal-gated, short-chat ("Explain what on-device AI means in simple terms."),
 1 run per cell, engine-default sampling, the published litert-community/Qwen3-1.7B GPU build
 (Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm, odml.rope x55) — the same file, prompt and harness as the
@@ -32,7 +32,7 @@ ROOT = "/Users/USER/code/edge-llm-bench"
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 from device_probe import thermal_status  # noqa: E402
 
-SERIAL = "RFGL80R6A6H"
+SERIAL = "<serial>"
 HOLD_CLI = os.path.expanduser("~/code/litertlm-convert/community_accel_work/hold_cli.py")
 HOLD = os.path.expanduser("~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.s26")
 OUT = os.path.dirname(os.path.abspath(__file__))

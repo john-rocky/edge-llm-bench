@@ -4,7 +4,7 @@
 # campaign of its own with a 300 s cooldown: one such launch took the S26's battery up 2.1 to 2.9 C on
 # 2026-10-08 (past 38 C, the stop condition of those runs, after three of them 120 s apart). Round mode of
 # android/bench/run_campaign.py, one 45-minute device slot:
-#   ROUNDS=3 COOLDOWN=300 BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= BENCH_TEXT_CHECK=1 \
+#   ROUNDS=3 COOLDOWN=300 BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= BENCH_TEXT_CHECK=1 \
 #     ./bench matrix matrices/dashboard-npu-v1-android-s26-qwen4b-1k.cells --platform android \
 #     --campaign 2026-10-08-dashboard-npu-v1-s26-qwen4b-1k
 

@@ -4,7 +4,7 @@
 # litert_lm_advanced_main v0.16.0 (the pinned binary on the phone).
 # Each pair: one plain --benchmark run (control, rate) then one --enable_profiling run.
 set -u
-SER=RFGL80R6A6H
+SER="<serial>"
 DEV=/data/local/tmp/llmbench
 OUT=${OUT:-$(cd "$(dirname "$0")" && pwd)/prof}
 P=${P:-128}; D=${D:-256}; COOL=${COOL:-90}

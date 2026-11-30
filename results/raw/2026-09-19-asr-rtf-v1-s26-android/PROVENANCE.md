@@ -11,7 +11,7 @@ stdout/stderr stream is under `logs/`; the driver's own logs are `logs/driver_si
 ## Device
 
 Samsung Galaxy S26 `SM-S942Q` (`m1q`, SoC `SM8850`), Android 16, security patch 2026-06-05,
-adb serial `RFGL80R6A6H`, USB, screen on, charging over USB (battery 100 %, status full),
+adb serial `<serial>`, USB, screen on, charging over USB (battery 100 %, status full),
 no CPU frequency cap (`scaling_max_freq` = `cpuinfo_max_freq`: 3,628,800 kHz × 6, 4,742,400 kHz × 2),
 no `taskset`. Hand-over from the Qwen3-TTS session at 06:59 (its phone work ended 06:27, its
 sample app force-stopped): battery 32.6 °C, thermal status 0. Gate before every launch:

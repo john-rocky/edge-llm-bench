@@ -2,7 +2,7 @@
 [2026-09-14 14:51:46] device: SM-S942Q 16 uptime 253417.19 s; free: /dev/block/dm-66 221G 141G   80G  64% /data/user/0
 [2026-09-14 14:51:48] engine on device = v0.17.0: litert_lm_main + 7 .so, every sha256 matches android/engine-pins.json
 [2026-09-14 14:51:48] cpu0 scaling_max_freq/cpuinfo_max_freq = ['3628800', '3628800']
-[2026-09-14 14:51:48] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-pub-wi4b32-e0170 --file /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial RFGL80R6A6H --timeout 1800
+[2026-09-14 14:51:48] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-pub-wi4b32-e0170 --file /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial <serial> --timeout 1800
 pushing Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm (931 MB) …
 /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm: 1 file pushed, 0 skipped. 43.9 MB/s (977184032 bytes in 21.248s)
 /Users/USER/code/edge-llm-bench/prompts/text/short-chat.txt: 1 file pushed, 0 skipped. 0.1 MB/s (48 bytes in 0.001s)
@@ -12,7 +12,7 @@ run 1/1 OK decode=39.9 thermal=nominal->nominal
 [2026-09-14 14:52:30] after </think>: (no </think> in the output)
 [2026-09-14 14:52:30] removed /data/local/tmp/llmbench/models/litert-local_Qwen3-1.7B-pub-wi4b32-e0170_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm* (+ its caches and markers)
 [2026-09-14 14:52:30] cpu0 scaling_max_freq/cpuinfo_max_freq = ['2745600', '3628800']
-[2026-09-14 14:52:30] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend cpu --model-id litert-local/Qwen3-1.7B-pub-wi4b32-e0170 --file /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial RFGL80R6A6H --timeout 1800
+[2026-09-14 14:52:30] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend cpu --model-id litert-local/Qwen3-1.7B-pub-wi4b32-e0170 --file /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial <serial> --timeout 1800
 pushing Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm (931 MB) …
 /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm: 1 file pushed, 0 skipped. 43.1 MB/s (977184032 bytes in 21.634s)
 /Users/USER/code/edge-llm-bench/prompts/text/short-chat.txt: 1 file pushed, 0 skipped. 0.5 MB/s (48 bytes in 0.000s)
@@ -23,7 +23,7 @@ run 1/1 OK decode=10.92 thermal=nominal->light
 [2026-09-14 14:53:59] removed /data/local/tmp/llmbench/models/litert-local_Qwen3-1.7B-pub-wi4b32-e0170_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm* (+ its caches and markers)
 [2026-09-14 14:53:59] thermal gate: status=light — waiting 60 s
 [2026-09-14 14:54:59] cpu0 scaling_max_freq/cpuinfo_max_freq = ['3628800', '3628800']
-[2026-09-14 14:54:59] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi4b32-gpuflags-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b/wi4b32/Qwen3-1.7B_wi4b32_gpuflags.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial RFGL80R6A6H --timeout 1800
+[2026-09-14 14:54:59] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi4b32-gpuflags-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b/wi4b32/Qwen3-1.7B_wi4b32_gpuflags.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial <serial> --timeout 1800
 pushing Qwen3-1.7B_wi4b32_gpuflags.litertlm (929 MB) …
 /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b/wi4b32/Qwen3-1.7B_wi4b32_gpuflags.litertlm: 1 file pushed, 0 skipped. 43.8 MB/s (974999120 bytes in 21.217s)
 /Users/USER/code/edge-llm-bench/prompts/text/short-chat.txt: 1 file pushed, 0 skipped. 0.6 MB/s (48 bytes in 0.000s)
@@ -33,7 +33,7 @@ run 1/1 OK decode=38.53 thermal=nominal->nominal
 [2026-09-14 14:55:45] after </think>: (no </think> in the output)
 [2026-09-14 14:55:45] removed /data/local/tmp/llmbench/models/litert-local_Qwen3-1.7B-wi4b32-gpuflags-e0170_Qwen3-1.7B_wi4b32_gpuflags.litertlm* (+ its caches and markers)
 [2026-09-14 14:55:45] cpu0 scaling_max_freq/cpuinfo_max_freq = ['2227200', '3628800']
-[2026-09-14 14:55:45] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi8-gpuflags-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b/wi8/Qwen3-1.7B_wi8_gpuflags.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial RFGL80R6A6H --timeout 1800
+[2026-09-14 14:55:45] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi8-gpuflags-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b/wi8/Qwen3-1.7B_wi8_gpuflags.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial <serial> --timeout 1800
 pushing Qwen3-1.7B_wi8_gpuflags.litertlm (1664 MB) …
 /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b/wi8/Qwen3-1.7B_wi8_gpuflags.litertlm: 1 file pushed, 0 skipped. 41.8 MB/s (1744998208 bytes in 39.793s)
 /Users/USER/code/edge-llm-bench/prompts/text/short-chat.txt: 1 file pushed, 0 skipped. 0.5 MB/s (48 bytes in 0.000s)
@@ -45,7 +45,7 @@ run 1/1 OK decode=22.79 thermal=nominal->light
 [2026-09-14 14:57:10] thermal gate: status=light — waiting 60 s
 [2026-09-14 14:58:10] thermal gate: status=light — waiting 60 s
 [2026-09-14 14:59:10] cpu0 scaling_max_freq/cpuinfo_max_freq = ['3628800', '3628800']
-[2026-09-14 14:59:10] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi4b32-gpuflags-norope-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b_norope/wi4b32/Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial RFGL80R6A6H --timeout 1800
+[2026-09-14 14:59:10] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi4b32-gpuflags-norope-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b_norope/wi4b32/Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial <serial> --timeout 1800
 pushing Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm (928 MB) …
 /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b_norope/wi4b32/Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm: 1 file pushed, 0 skipped. 42.6 MB/s (974110000 bytes in 21.794s)
 /Users/USER/code/edge-llm-bench/prompts/text/short-chat.txt: 1 file pushed, 0 skipped. 0.6 MB/s (48 bytes in 0.000s)
@@ -55,7 +55,7 @@ run 1/1 OK decode=38.73 thermal=nominal->nominal
 [2026-09-14 14:59:54] after </think>: (no </think> in the output)
 [2026-09-14 14:59:54] removed /data/local/tmp/llmbench/models/litert-local_Qwen3-1.7B-wi4b32-gpuflags-norope-e0170_Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm* (+ its caches and markers)
 [2026-09-14 14:59:54] cpu0 scaling_max_freq/cpuinfo_max_freq = ['2227200', '3628800']
-[2026-09-14 14:59:54] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi8-gpuflags-norope-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b_norope/wi8/Qwen3-1.7B_wi8_gpuflags_norope.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial RFGL80R6A6H --timeout 1800
+[2026-09-14 14:59:54] $ /opt/homebrew/opt/python@3.14/bin/python3.14 /Users/USER/code/edge-llm-bench/android/bench/run_cell.py --runtime litert-lm --backend gpu --model-id litert-local/Qwen3-1.7B-wi8-gpuflags-norope-e0170 --file /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b_norope/wi8/Qwen3-1.7B_wi8_gpuflags_norope.litertlm --task short-chat --runs 1 --out /Users/USER/code/edge-llm-bench/results/raw/2026-09-14-rope-composite-0170-s26-android/diag --serial <serial> --timeout 1800
 pushing Qwen3-1.7B_wi8_gpuflags_norope.litertlm (1663 MB) …
 /Users/USER/code/litertlm-convert/qwen3_gpuopt_work/out/dtypeonly_1p7b_norope/wi8/Qwen3-1.7B_wi8_gpuflags_norope.litertlm: 1 file pushed, 0 skipped. 42.0 MB/s (1744109104 bytes in 39.602s)
 /Users/USER/code/edge-llm-bench/prompts/text/short-chat.txt: 1 file pushed, 0 skipped. 0.5 MB/s (48 bytes in 0.000s)
@@ -68,8 +68,8 @@ run 1/1 OK decode=25.58 thermal=light->light
 [2026-09-14 15:01:18] thermal gate: status=light — waiting 60 s
 [2026-09-14 15:02:18] thermal gate: status=light — waiting 60 s
 [2026-09-14 15:03:18] cpu0 scaling_max_freq/cpuinfo_max_freq = ['3628800', '3628800']
-[2026-09-14 15:03:18] $ /Users/USER/code/edge-llm-bench/android/ddp-bench/run_local.sh --serial RFGL80R6A6H --no-build --no-gate --runs 1 --backend gpu --model /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --campaign 2026-09-14-rope-composite-0170-s26-android-apk-gpu-tmp --token-file /dev/null
-[ddp-bench] device=SM-S942Q (RFGL80R6A6H) campaign=2026-09-14-rope-composite-0170-s26-android-apk-gpu-tmp backend=gpu runs=1
+[2026-09-14 15:03:18] $ /Users/USER/code/edge-llm-bench/android/ddp-bench/run_local.sh --serial <serial> --no-build --no-gate --runs 1 --backend gpu --model /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --campaign 2026-09-14-rope-composite-0170-s26-android-apk-gpu-tmp --token-file /dev/null
+[ddp-bench] device=SM-S942Q (<serial>) campaign=2026-09-14-rope-composite-0170-s26-android-apk-gpu-tmp backend=gpu runs=1
 /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm: 1 file pushed, 0 skipped. 43.4 MB/s (977184032 bytes in 21.464s)
 [ddp-bench] am instrument ... (15:03:42)
 INSTRUMENTATION_STATUS: class=io.github.johnrocky.edgellmbench.LitertlmBenchTest
@@ -106,8 +106,8 @@ INSTRUMENTATION_CODE: -1
 [2026-09-14 15:03:56] engine output head: harness=2026-09-android-ddp-apk-v1 engine=litertlm-android:0.17.0 aar=28aa6bc43efcee35b31795f9e5ca633c3dec06d9f3fb85ecb6a753fa360e2134 | args={"hf_repo":"litert-community\/gemma-3-270m-it","hf_file":"gemma3-270m-it-q8.litertlm","hf_revision":"main","hf_token":null,"model_path":"\/data\/local\/tmp\/edge-llm-bench\/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm","backend":"gpu","task":"short-chat","runs":1,"cooldown_s":60,"max_output_tokens":null,"gate":false,"campaign":"2026-09-14-rope-composite-0170-s26
 [2026-09-14 15:03:56] after </think>: (no </think> in the output)
 [2026-09-14 15:03:56] cpu0 scaling_max_freq/cpuinfo_max_freq = ['3513600', '3628800']
-[2026-09-14 15:03:56] $ /Users/USER/code/edge-llm-bench/android/ddp-bench/run_local.sh --serial RFGL80R6A6H --no-build --no-gate --runs 1 --backend cpu --model /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --campaign 2026-09-14-rope-composite-0170-s26-android-apk-cpu-tmp --token-file /dev/null
-[ddp-bench] device=SM-S942Q (RFGL80R6A6H) campaign=2026-09-14-rope-composite-0170-s26-android-apk-cpu-tmp backend=cpu runs=1
+[2026-09-14 15:03:56] $ /Users/USER/code/edge-llm-bench/android/ddp-bench/run_local.sh --serial <serial> --no-build --no-gate --runs 1 --backend cpu --model /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --campaign 2026-09-14-rope-composite-0170-s26-android-apk-cpu-tmp --token-file /dev/null
+[ddp-bench] device=SM-S942Q (<serial>) campaign=2026-09-14-rope-composite-0170-s26-android-apk-cpu-tmp backend=cpu runs=1
 /Users/USER/.cache/huggingface/hub/models--litert-community--Qwen3-1.7B/snapshots/73fbc3fe8271c162a603ee66f6e7ed25b6211195/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm: 1 file pushed, 0 skipped. 43.0 MB/s (977184032 bytes in 21.683s)
 [ddp-bench] am instrument ... (15:04:20)
 INSTRUMENTATION_STATUS: class=io.github.johnrocky.edgellmbench.LitertlmBenchTest

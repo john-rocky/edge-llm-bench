@@ -1,5 +1,5 @@
 2026-10-07 22:31:43 phase probe
-2026-10-07 22:31:43 probe lock: free (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock)
+2026-10-07 22:31:43 probe lock: free (/tmp/edge-llm-bench-android-<serial>.lock)
 2026-10-07 22:31:43 probe hold: {"pid": 62468, "script": "ortgenai_r2_smoke", "device": "S26", "started": "2026-10-07 22:31:36"}
 2026-10-07 22:31:43 probe host drivers: none (the unanchored pattern matched 3 Claude sessions whose prompt text names android/bench/run_cell.py: pids 69509 69910 70305, no python driver; their command lines are left out of this log)
 2026-10-07 22:31:43 probe device engines: none

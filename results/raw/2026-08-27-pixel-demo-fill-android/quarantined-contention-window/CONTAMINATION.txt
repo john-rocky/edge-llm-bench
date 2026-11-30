@@ -4,7 +4,7 @@ build_summary no longer ingests them. Nothing here is deleted.
 
 Incident
 --------
-Two run_campaign.py drivers interleaved on Pixel 8a (4C131JEKB15210) during
+Two run_campaign.py drivers interleaved on Pixel 8a (<serial>) during
 this campaign: session_provenance.txt records driver starts at 09:19:03 and
 09:44:08 JST against the same cells file. Interleaved llama-cli processes
 collapse each other's decode by 4-70x. run_campaign.py has since grown a

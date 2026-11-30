@@ -2,7 +2,7 @@
 
 Hand-run sitting of the protocol rows (task `native-benchmark-1024x256`: the engines' own synthetic
 benchmarks, prefill forced to exactly 1024 tokens with no prompt, decode 256) on the **Galaxy S26**
-(SM-S942Q `RFGL80R6A6H`, Android 16, SM8850; USB, charging, screen off; unmasked, `BENCH_CPU_MASK=`).
+(SM-S942Q `<serial>`, Android 16, SM8850; USB, charging, screen off; unmasked, `BENCH_CPU_MASK=`).
 Engines: LiteRT-LM v0.16.0 `litert_lm_advanced_main --benchmark --benchmark_prefill_tokens=1024
 --benchmark_decode_tokens=256 --max_num_tokens=2048` (one cold process per run), llama.cpp b8999
 `llama-bench -p 1024 -n 256 -o json` (its default repetitions and warmup; coldRun false), and
@@ -12,7 +12,7 @@ were split into eight campaigns (`-s26-a1` Qwen3-0.6B, `-a2` Qwen3-1.7B, `-a3l` 
 LiteRT-LM / llama.cpp, `-b1l` / `-b1g` Qwen3-4B, `-b2l` / `-b2g` Gemma 4 E4B) so that each device hold
 stays near 45 minutes (non-round mode sleeps the row's cooldown before every launch: 300 s for the
 Gemma 4 and 4B rows); each campaign carries the two session anchors at `runs=1`; the payload rows are
-verbatim. This one: Qwen3-1.7B, all three arms. Command: `BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= ./bench matrix
+verbatim. This one: Qwen3-1.7B, all three arms. Command: `BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= ./bench matrix
 <file> --platform android --campaign 2026-10-06-dashboard-protocol1024-v1-s26-a2` (non-round mode:
 anchors first, then the payload interleaved per run, three runs per row, the capture gate on).
 

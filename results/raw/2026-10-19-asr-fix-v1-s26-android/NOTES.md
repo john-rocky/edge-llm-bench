@@ -6,7 +6,7 @@ and hashes: `LOCK.json`. Sets: `SET-S4.json`, `SET-S16.json`, `SET-S32.json`. Dr
 
 ## Conditions
 
-- Phone: Galaxy S26 SM-S942Q (RFGL80R6A6H), SM8850, Android 16, on USB power, the screen kept on
+- Phone: Galaxy S26 SM-S942Q (`<serial>`), SM8850, Android 16, on USB power, the screen kept on
   (`svc power stayon usb`, the setting put back after the sitting), under the shared S26 hold
   (keeper `asr_fix_s26`).
 - App: package `com.google.ai.edge.examples.asr.burstfix`, the `bench` build type (not debuggable,

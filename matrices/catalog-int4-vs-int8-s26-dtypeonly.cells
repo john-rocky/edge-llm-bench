@@ -17,7 +17,7 @@
 # S26: (devices/galaxy-s26.md has no reboot rule; read uptime by hand
 # under the hold):
 #
-#   BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= ./bench matrix matrices/catalog-int4-vs-int8-s26-dtypeonly.cells --platform android --campaign <date>-catalog-int4-vs-int8-s26-dtypeonly
+#   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= ./bench matrix matrices/catalog-int4-vs-int8-s26-dtypeonly.cells --platform android --campaign <date>-catalog-int4-vs-int8-s26-dtypeonly
 #
 # (anchors.cells first as its own campaign, admission as the dashboard job does it;
 # results/raw/<campaign>-android/run_session.py is the sitting driver.)

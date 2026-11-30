@@ -1,6 +1,6 @@
 {
  "PHONE": "s26",
- "SERIAL": "RFGL80R6A6H",
+ "SERIAL": "<serial>",
  "TICKET": "t1b-qwen3-s26-0181",
  "R": "EXIT=0 WALL=47 START=1792989112 END=1792989159",
  "S0": "uptime=917046.11 epoch=1792989112 thermal=0 pol=policy0:3628800/3628800,policy6:4742400/4742400 kgsl=1300/0/41100 batt=80/375 memavail_kb=7333280 free_kb=113487168",

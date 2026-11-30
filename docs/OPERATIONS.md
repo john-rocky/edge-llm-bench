@@ -217,6 +217,13 @@ thermal).
 
 Design, cadence, device choice, admission and rerun rules:
 `docs/dashboard-recurring-job-v1.md`. Config: `ops/dashboard-v1/schedule.json`.
+Device ids (adb serials, the iPhone's UDID and devicectl identifier) are
+kept out of the repo's files: `schedule.json` leaves them null, and
+`scripts/device_ids.py` fills them in from
+`~/.config/edge-llm-bench/device_ids.json` on the bench host (or the file
+`EDGE_LLM_BENCH_DEVICE_IDS` names), for example
+`{"s26": {"serial": "<adb serial>"}}`. The commit step writes `<serial>`
+or `<device-id>` in their place.
 
 ```
 ./bench dashboard-job auto [--dry-run]                       # what launchd runs at 02:00 and 05:30 every night

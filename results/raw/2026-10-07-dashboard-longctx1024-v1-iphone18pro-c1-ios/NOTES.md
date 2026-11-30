@@ -2,8 +2,8 @@
 
 Hand-run sitting of the 1024 / 256 task-prompt set (task `long-context-1024-gen256`, cells
 `matrices/dashboard-longctx1024-v1.cells`, ios section), the second on the **iPhone 18 Pro** and the first on
-iOS 27.2 (iPhone19,2, iOS 27.2 beta build 24B5099f, devicectl `C7A74909-7573-5A0F-9201-F7D03DC811EF`,
-UDID `00008160-000038CA02C00036`, USB, charging). App `com.example.CoreMLLLMChat` "iOS LLM Bench" 0.2.0 (1),
+iOS 27.2 (iPhone19,2, iOS 27.2 beta build 24B5099f, devicectl `<device-id>`,
+UDID `<device-id>`, USB, charging). App `com.example.CoreMLLLMChat` "iOS LLM Bench" 0.2.0 (1),
 the BenchmarkApp Release build installed 2026-10-07 02:48 JST (commit 3be68d7; not reinstalled since). Engines
 stamped in the records: LiteRT-LM v0.16.0 (`CLiteRTLM.xcframework.zip@v0.16.0 sha256:4e0f683d…`), llama.cpp b8999,
 mlx-swift 60bd0d78. Not a dashboard-job sitting: no SESSION.json, no admission. The ios rows were split by model
@@ -12,7 +12,7 @@ into four campaigns, as in the 2026-10-06 sitting, so that each device hold stay
 runner skips the cooldown before a campaign's first cell, so each campaign started at least 300 s after the
 previous hold on the phone ended (this one: the hold of the protocol-row launches of
 `2026-10-07-dashboard-protocol1024-v1-iphone18pro-ios` was returned at 06:27:40 JST, its last launch ended 06:27:36).
-Command: `BENCH_UDID=00008160-000038CA02C00036 APP=com.example.CoreMLLLMChat CELL_TIMEOUT=1200 ./bench matrix
+Command: `BENCH_UDID=<device-id> APP=com.example.CoreMLLLMChat CELL_TIMEOUT=1200 ./bench matrix
 <chunk cells> --platform iphone --campaign 2026-10-07-dashboard-longctx1024-v1-iphone18pro-<cN>` (RUNS 4,
 BASE_COOLDOWN 100, THERMAL_COOLDOWN 240, SERIOUS_COOLDOWN 600 defaults).
 

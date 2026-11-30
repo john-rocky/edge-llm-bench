@@ -4,7 +4,7 @@ session start 2026-09-04 01:49:41
 cells: <work>/iphone-gemma-short-chat.cells
 
 # --- operator notes (2026-09-04) ---
-device: iPhone 15 (iPhone15,4, 6 GB class), iOS 26.6 23G71, paired over localNetwork (Wi-Fi tunnel, not USB), UDID 00008120-001915AE34B8201E.
+device: iPhone 15 (iPhone15,4, 6 GB class), iOS 26.6 23G71, paired over localNetwork (Wi-Fi tunnel, not USB), UDID <device-id>.
 build: the committed app targets iOS 27.0 (coreai-models floor), so an iOS-26 variant was generated from a scratch spec
   (ios/BenchmarkApp/project-ios26.yml = project.yml with name BenchmarkApp-ios26, deploymentTarget 26.0, the coreai-models package
   and its CoreAILM dependency removed — CoreAIRuntime compiles to its canImport stub; MLX/LiteRT-LM/llama/cactus unchanged, same

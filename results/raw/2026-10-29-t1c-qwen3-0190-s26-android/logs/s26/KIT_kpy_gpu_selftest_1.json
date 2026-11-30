@@ -2,7 +2,7 @@
  "leg": "KIT_kpy_gpu_selftest_1",
  "meta": {
   "PHONE": "s26",
-  "SERIAL": "RFGL80R6A6H",
+  "SERIAL": "<serial>",
   "TICKET": "s29q3-s26-e",
   "R": "EXIT=0 WALL=2 START=1793248014 END=1793248016 PID=25805 MEMMIN=na MEMGUARD_KB= OOMADJ=-1000",
   "S0": "uptime=1175947.11 epoch=1793248014 thermal=0 pol=policy0:3628800/3628800,policy6:4742400/4742400 kgsl=1300/0/39900 batt=80/357 memavail_kb=6898152 free_kb=114458408",

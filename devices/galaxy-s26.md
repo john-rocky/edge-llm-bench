@@ -18,7 +18,7 @@
 - First measured: 2026-08-25 (this repo's first flagship Android row space);
   Android version + security patch are recorded per run in the JSON
   (`device.systemVersion` / `device.securityPatch`).
-- Access: adb over USB, serial RFGL80R6A6H. USB debugging authorized.
+- Access: adb over USB, serial `<serial>`. USB debugging authorized.
 - Power/screen policy for speed cells: USB attached; the screen state is read
   from the phone before every launch and stamped in `conditions.screen`
   (`on-usb` / `off-usb (mWakefulness=…)`); on and off are both admissible for

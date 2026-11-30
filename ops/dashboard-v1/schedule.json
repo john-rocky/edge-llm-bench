@@ -30,6 +30,7 @@
     "max_attempts_per_slot": 2
   },
   "hold_cli": "~/code/litertlm-convert/community_accel_work/hold_cli.py",
+  "_device_ids_doc": "serial, udid and coredevice are null here: each phone's ids live on the bench host in ~/.config/edge-llm-bench/device_ids.json (or the file EDGE_LLM_BENCH_DEVICE_IDS names), and scripts/device_ids.py merges them into this file's entries when a tool reads it; {serial} in `hold` / `hold_also_check` is the entry's serial",
   "devices": {
     "m4max": {
       "platform": "mac",
@@ -60,12 +61,12 @@
       "platform": "android",
       "display": "Galaxy S26",
       "identifier": "SM-S942Q",
-      "serial": "RFGL80R6A6H",
+      "serial": null,
       "cpu_mask": "",
       "hold": "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold",
       "hold_also_check": [
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.s26",
-        "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.RFGL80R6A6H"
+        "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
       "release_by": "08:00",
       "storage_gb_full": 28,
@@ -114,11 +115,11 @@
       "platform": "android",
       "display": "Pixel 8a",
       "identifier": "Pixel 8a",
-      "serial": "4C131JEKB15210",
+      "serial": null,
       "cpu_mask": "f0",
       "hold": "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.pixel8a",
       "hold_also_check": [
-        "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.4C131JEKB15210"
+        "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
       "release_by": "08:00",
       "storage_gb_full": 28,
@@ -145,11 +146,11 @@
       "platform": "android",
       "display": "Pixel 11 Pro",
       "identifier": "Pixel 11 Pro",
-      "serial": "67170DLKX00C9J",
+      "serial": null,
       "cpu_mask": "7c",
       "hold": "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.pixel11pro",
       "hold_also_check": [
-        "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.67170DLKX00C9J"
+        "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"
       ],
       "release_by": "08:00",
       "storage_gb_full": 41,
@@ -177,7 +178,7 @@
       "display": "iPhone 17 Pro",
       "identifier": "iPhone18,1",
       "auto": false,
-      "udid": "00008150-0018713A0207801C",
+      "udid": null,
       "app": "com.daisukemajima.llmbench",
       "hold": "~/code/litertlm-convert/community_accel_work/.iphone_hold",
       "hold_also_check": [
@@ -189,13 +190,13 @@
       "env": {
         "CELL_TIMEOUT": "3600"
       },
-      "coredevice": "A6F3E849-1947-5202-9AD1-9C881CA58EEF"
+      "coredevice": null
     },
     "iphone18pro": {
       "platform": "iphone",
       "display": "iPhone 18 Pro",
       "identifier": "iPhone19,2",
-      "udid": "00008160-000038CA02C00036",
+      "udid": null,
       "app": "com.example.CoreMLLLMChat",
       "hold": "~/code/coreai/ondevice/.device_hold",
       "hold_also_check": [
@@ -224,7 +225,7 @@
       "env": {
         "CELL_TIMEOUT": "3600"
       },
-      "coredevice": "C7A74909-7573-5A0F-9201-F7D03DC811EF"
+      "coredevice": null
     },
     "s26-ddp": {
       "platform": "ddp",

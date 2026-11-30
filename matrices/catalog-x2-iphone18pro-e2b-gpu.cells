@@ -1,11 +1,11 @@
-# Catalog X2, iPhone 18 Pro (iPhone19,2 / A20 Pro, UDID 00008160-000038CA02C00036; 2026-10-17): Gemma 4 E2B,
+# Catalog X2, iPhone 18 Pro (iPhone19,2 / A20 Pro, UDID <device-id>; 2026-10-17): Gemma 4 E2B,
 # LiteRT-LM Metal GPU, filled prompt of task long-context-2048-gen256-noref (the 27 blocks of
 # long-context-2048-gen256 with a tail that calls them filler; LongContextTask.norefTail = NOREF_TAIL), answer
 # cap 256 stopped by the engine (output-cap=engine, as the Android CLI's --max_output_tokens; the dashboard's
 # iOS cells keep the default drain path), allocated KV 2304 / 4096 / 8192. Own session; never pooled with
 # other sittings.
 # Driver (round mode; the iPhone runner has none): results/raw/2026-10-17-catalog-x2-iphone18pro-ios/tools/round_driver.sh
-#   ROUNDS=6 COOLDOWN=60 BENCH_UDID=00008160-000038CA02C00036 APP=com.example.CoreMLLLMChat
+#   ROUNDS=6 COOLDOWN=60 BENCH_UDID=<device-id> APP=com.example.CoreMLLLMChat
 #   tools/round_driver.sh THIS.cells 2026-10-17-catalog-x2-iphone18pro-ios-e2b-gpu <hold deadline epoch>
 # One launch per cell per round (runs=2: run 1 cold, run 2 warm, one engine, a fresh Conversation each);
 # the full order reverses on even rounds; the anchor row (matrices/anchors.cells, the primary one) at the head

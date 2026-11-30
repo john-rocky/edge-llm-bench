@@ -1,4 +1,4 @@
-R18 14:57:46 OK 00008160-000038CA02C00036 attached and unlocked
+R18 14:57:46 OK <device-id> attached and unlocked
     before: litert-community__Qwen3-0.6B/Qwen3-0.6B.litertlm 613,722,264 B
     before: litert-community__Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm 344,671,744 B
     before: litert-community__Qwen3-0.6B/qwen3_0_6b_mixed_int4.litertlm 497,516,544 B

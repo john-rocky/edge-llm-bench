@@ -1,44 +1,44 @@
 ### CMD: python3 ~/code/litertlm-convert/community_accel_work/hold_cli.py read ~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold (2026-09-29 07:54:34)
 {'pid': 45252, 'script': 'litert-10300-logcat', 'device': 'S26', 'started': '2026-09-29 07:54:07'}
 ### RC: 
-### CMD: adb -s RFGL80R6A6H get-state (2026-09-29 07:54:34)
+### CMD: adb -s <serial> get-state (2026-09-29 07:54:34)
 device
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.build.fingerprint (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.build.fingerprint (2026-09-29 07:54:34)
 samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZF2_SJP1AZF2:user/release-keys
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.build.version.security_patch (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.build.version.security_patch (2026-09-29 07:54:34)
 2026-06-05
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.gfx.driver.0 (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.gfx.driver.0 (2026-09-29 07:54:34)
 com.samsung.gamedriver.sm8850
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.soc.model (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.soc.model (2026-09-29 07:54:34)
 SM8850
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.hardware (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.hardware (2026-09-29 07:54:34)
 qcom
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.product.model (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.product.model (2026-09-29 07:54:34)
 SM-S942Q
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell getprop ro.build.version.release (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell getprop ro.build.version.release (2026-09-29 07:54:34)
 16
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys SurfaceFlinger | grep -i GLES' (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell 'dumpsys SurfaceFlinger | grep -i GLES' (2026-09-29 07:54:34)
  ------------RE GLES (Ganesh)------------
 GLES: Qualcomm, Adreno (TM) 840, OpenGL ES 3.2 V@0842.19.8 (GIT@87ff20b216, Ifbe74a3179, 1774509467) (Date:03/26/26)
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'getprop | grep -i -E "gfx|adreno|opencl"' (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell 'getprop | grep -i -E "gfx|adreno|opencl"' (2026-09-29 07:54:34)
 [ro.gfx.driver.0]: [com.samsung.gamedriver.sm8850]
 [ro.gfx.driver.1]: [com.qualcomm.qti.gpudrivers.canoe.api36]
 [ro.hardware.egl]: [adreno]
 [ro.hardware.vulkan]: [adreno]
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME | grep -i -E "mlboydaisuke|PipelinedBench|ANEgate|litert|llama|gpu_runner|bench"; echo "(grep rc=$?)"' (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell 'ps -A -o NAME | grep -i -E "mlboydaisuke|PipelinedBench|ANEgate|litert|llama|gpu_runner|bench"; echo "(grep rc=$?)"' (2026-09-29 07:54:34)
 (grep rc=1)
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery | grep -E "level|temperature|voltage|status"' (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell 'dumpsys battery | grep -E "level|temperature|voltage|status"' (2026-09-29 07:54:34)
   Max charging voltage: 0
   status: 4
   level: 79
@@ -68,32 +68,32 @@ GLES: Qualcomm, Adreno (TM) 840, OpenGL ES 3.2 V@0842.19.8 (GIT@87ff20b216, Ifbe
 09-29 06:49:34.468  Sending ACTION_BATTERY_CHANGED: level:79, status:4, health:2, remain:0, ac:false, usb:true, wireless:false, pogo:false, misc:0x11010000, charge_type:0, charger_type:0, voltage:4224, temperature:311, online:5, charging_status:0, cycle_count:0, current_avg:781, ps:false, hvc:false, current_event:0x8000, mcc:0, mcv:0, cc:3423420, present:true, scale:100, technology:Li-ion, protection:0
 09-29 07:04:35.579  Sending ACTION_BATTERY_CHANGED: level:79, status:4, health:2, remain:0, ac:false, usb:true, wireless:false, pogo:false, misc:0x11010000, charge_type:0, charger_type:0, voltage:4223, temperature:299, online:5, charging_status:0, cycle_count:0, current_avg:781, ps:false, hvc:false, current_event:0x8000, mcc:0, mcv:0, cc:3423420, present:true, scale:100, technology:Li-ion, protection:0
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mScreenOn|Display Power|mIsPowered"' (2026-09-29 07:54:34)
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mScreenOn|Display Power|mIsPowered"' (2026-09-29 07:54:34)
   mWakefulness=Dozing
   mIsPowered=true
 Display Power: com.android.server.power.PowerManagerService$3@9b2ec1d
   mIsPowered=true
 mWakefulness=3
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell logcat -g (2026-09-29 07:54:35)
+### CMD: adb -s <serial> shell logcat -g (2026-09-29 07:54:35)
 main: ring buffer is 5 MiB (4 MiB consumed, 23 MiB readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (1 MiB consumed, 8 MiB readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid 2>&1 | wc -l' (2026-09-29 07:54:35)
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid 2>&1 | wc -l' (2026-09-29 07:54:35)
 319141
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid 2>&1 | head -3' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid 2>&1 | head -3' (2026-09-29 07:54:36)
 --------- beginning of radio
 09-28 22:02:02.996 radio  5721  5721 D SST-1   : prePollStateDone - mNewSS: {mVoiceRegState=0(IN_SERVICE), mDataRegState=0(IN_SERVICE), mChannelNumber=1500, duplexMode()=1, mCellBandwidths=[20000], mOperatorAlphaLong=Rakuten, mOperatorAlphaShort=Rakuten, isManualNetworkSelection=false(automatic), getRilVoiceRadioTechnology=14(LTE), getRilDataRadioTechnology=14(LTE), mCssIndicator=unsupported, NonCellular=false, Snap=0, PsOnly=false, OptRadioTech=0, MsimSubmode=0, IsVoiceCallAvailable=false, mIsEmergencyOnly=false, isUsingCarrierAggregation=false, mArfcnRsrpBoost=0, mNetworkRegistrationInfos=[NetworkRegistrationInfo{ domain=PS transportType=WLAN registrationState=UNKNOWN networkRegistrationState=UNKNOWN roamingType=NOT_ROAMING accessNetworkTechnology=IWLAN rejectCause=0 emergencyEnabled=false availableServices=[] cellIdentity=null voiceSpecificInfo=null dataSpecificInfo=null nrState=**** rRplmn= isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}, NetworkRegistrationInfo{ domain=CS transportType=WWAN registrationState=HOME networkRegistrationState=HOME roamingType=NOT_ROAMING accessNetworkTechnology=LTE rejectCause=0 emergencyEnabled=false availableServices=[VOICE,SMS,VIDEO] cellIdentity=CellIdentityLte:{ mCi=[****] mPci=[****] mTac=[****] mEarfcn=[****] mBands=[3] mBandwidth=2147483647 mMcc=440 mMnc=11 mAlphaLong=Rakuten mAlphaShort=Rakuten mAdditionalPlmns={} mCsgInfo=null} voiceSpecificInfo=VoiceSpecificRegistrationInfo { mCssSupported=false mRoamingIndicator=0 mSystemIsInPrl=0 mDefaultRoamingIndicator=0} dataSpecificInfo=null nrState=**** rRplmn=44011 isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}, NetworkRegistrationInfo{ domain=PS transportType=WWAN registrationState=HOME networkRegistrationState=HOME roamingType=NOT_ROAMING accessNetworkTechnology=LTE rejectCause=0 emergencyEnabled=false availableServices=[DATA] cellIdentity=CellIdentityLte:{ mCi=[****] mPci=[****] mTac=[****] mEarfcn=[****] mBands=[3] mBandwidth=2147483647 mMcc=440 mMnc=11 mAlphaLong=Rakuten mAlphaShort=Rakuten mAdditionalPlmns={} mCsgInfo=null} voiceSpecificInfo=null dataSpecificInfo=android.telephony.DataSpecificRegistrationInfo :{ maxDataCalls = 16 isDcNrRestricted = false isNrAvailable = true isEnDcAvailable = true mLteAttachResultType = 0 mLteAttachExtraInfo = 0 LteVopsSupportInfo :  mVopsSupport = 2 mEmcBearerSupport = 2 } nrState=**** rRplmn=44011 isUsingCarrierAggregation=false isNonTerrestrialNetwork=TERRESTRIAL}], mNrFrequencyRange=0, mOperatorAlphaLongRaw=Rakuten, mOperatorAlphaShortRaw=Rakuten, mIsDataRoamingFromRegistration=false, mIsIwlanPreferred=false, mIsUsingNonTerrestrialNetwork=false}
 09-28 22:02:02.996 radio  5721  5736 D RILJ    : [6010]< VOICE_REGISTRATION_STATE RegStateResult{regState: REG_HOME, rat: LTE, reasonForDenial: NONE, cellIdentity: CellIdentity.lte(CellIdentityLte{mcc: 440, mnc: 11, ci: <MASKED>, pci: <MASKED>, tac: <MASKED>, earfcn: 1500, operatorNames: OperatorInfo{alphaLong: Rakuten, alphaShort: Rakuten, operatorNumeric: , status: 0}, bandwidth: -1, additionalPlmns: [], csgInfo: null, bands: [BAND_3]}), registeredPlmn: 44011, accessTechnologySpecificInfo: AccessTechnologySpecificInfo.noinit(false)} [PHONE1]
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b kernel -d 2>&1 | head -2' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'logcat -b kernel -d 2>&1 | head -2' (2026-09-29 07:54:36)
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b security -d 2>&1 | head -2' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'logcat -b security -d 2>&1 | head -2' (2026-09-29 07:54:36)
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'ls -la /data/local/tmp/' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'ls -la /data/local/tmp/' (2026-09-29 07:54:36)
 total 4121362
 drwxrwx--x 24 shell shell      20480 2026-09-29 02:54 .
 drwxr-x--x  6 root  root        3452 1970-01-01 09:02 ..
@@ -165,70 +165,70 @@ drwxrwxrwx  2 shell shell       3452 2026-09-22 22:32 sopro_s26_r8_offline_68912
 drwxrwxrwx  2 shell shell       4096 2026-09-04 10:56 vv_gate
 drwxrwxrwx  2 shell shell       3452 2026-09-02 18:54 ynn
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'df -h /data | tail -1' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'df -h /data | tail -1' (2026-09-29 07:54:36)
 /dev/block/dm-66 221G 198G   23G  90% /data/user/0
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'ls -la /vendor/lib64/libOpenCL_adreno.so /vendor/lib64/libCB.so /vendor/lib64/egl/libGLESv2_adreno.so /vendor/lib64/libOpenCL.so 2>&1' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'ls -la /vendor/lib64/libOpenCL_adreno.so /vendor/lib64/libCB.so /vendor/lib64/egl/libGLESv2_adreno.so /vendor/lib64/libOpenCL.so 2>&1' (2026-09-29 07:54:36)
 -rw-r--r-- 1 root root  4783512 2022-01-01 09:00 /vendor/lib64/egl/libGLESv2_adreno.so
 -rw-r--r-- 1 root root 13798856 2022-01-01 09:00 /vendor/lib64/libCB.so
 -rw-r--r-- 1 root root    87904 2022-01-01 09:00 /vendor/lib64/libOpenCL.so
 -rw-r--r-- 1 root root   200576 2022-01-01 09:00 /vendor/lib64/libOpenCL_adreno.so
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /vendor/lib64/libOpenCL_adreno.so /vendor/lib64/libCB.so /vendor/lib64/egl/libGLESv2_adreno.so /vendor/lib64/libOpenCL.so 2>&1' (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell 'sha256sum /vendor/lib64/libOpenCL_adreno.so /vendor/lib64/libCB.so /vendor/lib64/egl/libGLESv2_adreno.so /vendor/lib64/libOpenCL.so 2>&1' (2026-09-29 07:54:36)
 91457bfa039314cf25fe0bd6a437a22ce12dfe2bac95b62060da9f9fa5e19136  /vendor/lib64/libOpenCL_adreno.so
 7b21cee609002beca597ff476cec711035f2ff83f6c3b9453b731d9608f26a96  /vendor/lib64/libCB.so
 458da37e57aec139e263f840b6e51be8cc56698cc07c3b064ae23ca4ef8df8ee  /vendor/lib64/egl/libGLESv2_adreno.so
 cbd57e6dd9a9f47c2e7371fb91a3db0fe3c63518fd092a2744c83b20e3fd937d  /vendor/lib64/libOpenCL.so
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell "date '+%m-%d %H:%M:%S.%N %s.%N %Z'" (2026-09-29 07:54:36)
+### CMD: adb -s <serial> shell "date '+%m-%d %H:%M:%S.%N %s.%N %Z'" (2026-09-29 07:54:36)
 09-29 07:54:36.749921287 1790636076.749921287 JST
 ### RC: 
 ### CMD: date '+%m-%d %H:%M:%S.%N %s %Z' (2026-09-29 07:54:36)
 09-29 07:54:36.924763000 1790636076 JST
 ### RC: 
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.build.fingerprint' (2026-09-29T07:56:54.037+09:00) # ro.build.fingerprint
+### CMD: adb -s <serial> shell 'getprop ro.build.fingerprint' (2026-09-29T07:56:54.037+09:00) # ro.build.fingerprint
 samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZF2_SJP1AZF2:user/release-keys
 ### RC: 0 (0.047 s)
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.build.version.security_patch' (2026-09-29T07:56:54.084+09:00) # ro.build.version.security_patch
+### CMD: adb -s <serial> shell 'getprop ro.build.version.security_patch' (2026-09-29T07:56:54.084+09:00) # ro.build.version.security_patch
 2026-06-05
 ### RC: 0 (0.044 s)
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.gfx.driver.0' (2026-09-29T07:56:54.128+09:00) # ro.gfx.driver.0
+### CMD: adb -s <serial> shell 'getprop ro.gfx.driver.0' (2026-09-29T07:56:54.128+09:00) # ro.gfx.driver.0
 com.samsung.gamedriver.sm8850
 ### RC: 0 (0.046 s)
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.gfx.driver.1' (2026-09-29T07:56:54.174+09:00) # ro.gfx.driver.1
+### CMD: adb -s <serial> shell 'getprop ro.gfx.driver.1' (2026-09-29T07:56:54.174+09:00) # ro.gfx.driver.1
 com.qualcomm.qti.gpudrivers.canoe.api36
 ### RC: 0 (0.043 s)
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.soc.model' (2026-09-29T07:56:54.218+09:00) # ro.soc.model
+### CMD: adb -s <serial> shell 'getprop ro.soc.model' (2026-09-29T07:56:54.218+09:00) # ro.soc.model
 SM8850
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.product.model' (2026-09-29T07:56:54.252+09:00) # ro.product.model
+### CMD: adb -s <serial> shell 'getprop ro.product.model' (2026-09-29T07:56:54.252+09:00) # ro.product.model
 SM-S942Q
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H shell 'getprop ro.build.version.release' (2026-09-29T07:56:54.286+09:00) # ro.build.version.release
+### CMD: adb -s <serial> shell 'getprop ro.build.version.release' (2026-09-29T07:56:54.286+09:00) # ro.build.version.release
 16
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys SurfaceFlinger | grep "GLES:"' (2026-09-29T07:56:54.321+09:00) # gles
+### CMD: adb -s <serial> shell 'dumpsys SurfaceFlinger | grep "GLES:"' (2026-09-29T07:56:54.321+09:00) # gles
 GLES: Qualcomm, Adreno (TM) 840, OpenGL ES 3.2 V@0842.19.8 (GIT@87ff20b216, Ifbe74a3179, 1774509467) (Date:03/26/26)
 ### RC: 0 (0.073 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /vendor/lib64/libOpenCL_adreno.so /vendor/lib64/libCB.so /vendor/lib64/libOpenCL.so /vendor/lib64/egl/libGLESv2_adreno.so' (2026-09-29T07:56:54.395+09:00) # vendor_sha
+### CMD: adb -s <serial> shell 'sha256sum /vendor/lib64/libOpenCL_adreno.so /vendor/lib64/libCB.so /vendor/lib64/libOpenCL.so /vendor/lib64/egl/libGLESv2_adreno.so' (2026-09-29T07:56:54.395+09:00) # vendor_sha
 91457bfa039314cf25fe0bd6a437a22ce12dfe2bac95b62060da9f9fa5e19136  /vendor/lib64/libOpenCL_adreno.so
 7b21cee609002beca597ff476cec711035f2ff83f6c3b9453b731d9608f26a96  /vendor/lib64/libCB.so
 cbd57e6dd9a9f47c2e7371fb91a3db0fe3c63518fd092a2744c83b20e3fd937d  /vendor/lib64/libOpenCL.so
 458da37e57aec139e263f840b6e51be8cc56698cc07c3b064ae23ca4ef8df8ee  /vendor/lib64/egl/libGLESv2_adreno.so
 ### RC: 0 (0.071 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -g' (2026-09-29T07:56:54.466+09:00) # logcat_buffers
+### CMD: adb -s <serial> shell 'logcat -g' (2026-09-29T07:56:54.466+09:00) # logcat_buffers
 main: ring buffer is 5 MiB (4 MiB consumed, 24 MiB readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (1 MiB consumed, 8 MiB readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 0 (0.305 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:56:54.773+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:56:54.773+09:00) # screen_state
   mWakefulness=Dozing
   mIsPowered=true
   mIsPowered=true
 mWakefulness=3
 ### RC: 0 (0.115 s)
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME' (2026-09-29T07:56:54.889+09:00) # processes
+### CMD: adb -s <serial> shell 'ps -A -o NAME' (2026-09-29T07:56:54.889+09:00) # processes
 NAME                       
 init
 [kthreadd]
@@ -1197,89 +1197,89 @@ virtmgr_gestions:moneta
 com.google.android.apps.messaging:rcs
 [kworker/6:0H]
 ### RC: 0 (0.055 s)
-### CMD: adb -s RFGL80R6A6H shell 'mkdir -p /data/local/tmp/litert10300' (2026-09-29T07:56:54.945+09:00) # mkdir
+### CMD: adb -s <serial> shell 'mkdir -p /data/local/tmp/litert10300' (2026-09-29T07:56:54.945+09:00) # mkdir
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/android/round12/gpu_runner /data/local/tmp/litert10300/gpu_runner (2026-09-29T07:56:54.980+09:00) # push gpu_runner
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/android/round12/gpu_runner: 1 file pushed, 0 skipped. 184.1 MB/s (7911128 bytes in 0.041s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/android/round12/gpu_runner /data/local/tmp/litert10300/gpu_runner (2026-09-29T07:56:54.980+09:00) # push gpu_runner
+<work>/2026-09-26/gliformer-large-v1/android/round12/gpu_runner: 1 file pushed, 0 skipped. 184.1 MB/s (7911128 bytes in 0.041s)
 ### RC: 0 (0.113 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T07:56:55.094+09:00) # hash gpu_runner
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T07:56:55.094+09:00) # hash gpu_runner
 e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7  /data/local/tmp/litert10300/gpu_runner
 ### RC: 0 (0.058 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRt.so /data/local/tmp/litert10300/libLiteRt.so (2026-09-29T07:56:55.157+09:00) # push libLiteRt.so
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRt.so: 1 file pushed, 0 skipped. 111.6 MB/s (5508376 bytes in 0.047s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRt.so /data/local/tmp/litert10300/libLiteRt.so (2026-09-29T07:56:55.157+09:00) # push libLiteRt.so
+<work>/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRt.so: 1 file pushed, 0 skipped. 111.6 MB/s (5508376 bytes in 0.047s)
 ### RC: 0 (0.111 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T07:56:55.268+09:00) # hash libLiteRt.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T07:56:55.268+09:00) # hash libLiteRt.so
 97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637  /data/local/tmp/litert10300/libLiteRt.so
 ### RC: 0 (0.060 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRtClGlAccelerator.so /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so (2026-09-29T07:56:55.333+09:00) # push libLiteRtClGlAccelerator.so
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRtClGlAccelerator.so: 1 file pushed, 0 skipped. 141.6 MB/s (3105544 bytes in 0.021s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRtClGlAccelerator.so /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so (2026-09-29T07:56:55.333+09:00) # push libLiteRtClGlAccelerator.so
+<work>/2026-09-26/gliformer-large-v1/android/vendor/lib/libLiteRtClGlAccelerator.so: 1 file pushed, 0 skipped. 141.6 MB/s (3105544 bytes in 0.021s)
 ### RC: 0 (0.076 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T07:56:55.410+09:00) # hash libLiteRtClGlAccelerator.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T07:56:55.410+09:00) # hash libLiteRtClGlAccelerator.so
 7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb  /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so
 ### RC: 0 (0.056 s)
-### CMD: adb -s RFGL80R6A6H shell 'chmod 700 /data/local/tmp/litert10300/gpu_runner' (2026-09-29T07:56:55.469+09:00) # chmod
+### CMD: adb -s <serial> shell 'chmod 700 /data/local/tmp/litert10300/gpu_runner' (2026-09-29T07:56:55.469+09:00) # chmod
 ### RC: 0 (0.052 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t84_uni_fp32.tflite /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite (2026-09-29T07:56:55.521+09:00) # push lstm_h128_t84_uni_fp32
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t84_uni_fp32.tflite: 1 file pushed, 0 skipped. 776.4 MB/s (1108840 bytes in 0.001s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t84_uni_fp32.tflite /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite (2026-09-29T07:56:55.521+09:00) # push lstm_h128_t84_uni_fp32
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t84_uni_fp32.tflite: 1 file pushed, 0 skipped. 776.4 MB/s (1108840 bytes in 0.001s)
 ### RC: 0 (0.041 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite' (2026-09-29T07:56:55.562+09:00) # hash lstm_h128_t84_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite' (2026-09-29T07:56:55.562+09:00) # hash lstm_h128_t84_uni_fp32
 f29388ee4277c66110a207fe783b186dfcf03082e4956f13bccd8d274e36b43a  /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite
 ### RC: 0 (0.040 s)
-### CMD: adb -s RFGL80R6A6H shell 'mkdir -p /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32' (2026-09-29T07:56:55.603+09:00) # mkdir inputs lstm_h128_t84_uni_fp32
+### CMD: adb -s <serial> shell 'mkdir -p /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32' (2026-09-29T07:56:55.603+09:00) # mkdir inputs lstm_h128_t84_uni_fp32
 ### RC: 0 (0.040 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/manifest.tsv /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv (2026-09-29T07:56:55.644+09:00) # push lstm_h128_t84_uni_fp32/manifest.tsv
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/manifest.tsv: 1 file pushed, 0 skipped. 1.2 MB/s (81 bytes in 0.000s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/manifest.tsv /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv (2026-09-29T07:56:55.644+09:00) # push lstm_h128_t84_uni_fp32/manifest.tsv
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/manifest.tsv: 1 file pushed, 0 skipped. 1.2 MB/s (81 bytes in 0.000s)
 ### RC: 0 (0.015 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv' (2026-09-29T07:56:55.659+09:00) # hash lstm_h128_t84_uni_fp32/manifest.tsv
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv' (2026-09-29T07:56:55.659+09:00) # hash lstm_h128_t84_uni_fp32/manifest.tsv
 290d32aec353eb0e4507b9f9b901c53bec0b89f85469156cd09925446ca18f93  /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv
 ### RC: 0 (0.040 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/word_states.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/word_states.f32 (2026-09-29T07:56:55.699+09:00) # push lstm_h128_t84_uni_fp32/word_states.f32
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/word_states.f32: 1 file pushed, 0 skipped. 139.8 MB/s (86016 bytes in 0.001s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/word_states.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/word_states.f32 (2026-09-29T07:56:55.699+09:00) # push lstm_h128_t84_uni_fp32/word_states.f32
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/word_states.f32: 1 file pushed, 0 skipped. 139.8 MB/s (86016 bytes in 0.001s)
 ### RC: 0 (0.018 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/word_states.f32' (2026-09-29T07:56:55.717+09:00) # hash lstm_h128_t84_uni_fp32/word_states.f32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/word_states.f32' (2026-09-29T07:56:55.717+09:00) # hash lstm_h128_t84_uni_fp32/word_states.f32
 51cb407b1d289a847e972e74689b1f9d184985382f7f0fe8de86e3c7d2a0f533  /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/word_states.f32
 ### RC: 0 (0.041 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/text_mask.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/text_mask.f32 (2026-09-29T07:56:55.759+09:00) # push lstm_h128_t84_uni_fp32/text_mask.f32
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/text_mask.f32: 1 file pushed, 0 skipped. 1.6 MB/s (336 bytes in 0.000s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/text_mask.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/text_mask.f32 (2026-09-29T07:56:55.759+09:00) # push lstm_h128_t84_uni_fp32/text_mask.f32
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t84_uni_fp32/text_mask.f32: 1 file pushed, 0 skipped. 1.6 MB/s (336 bytes in 0.000s)
 ### RC: 0 (0.017 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/text_mask.f32' (2026-09-29T07:56:55.776+09:00) # hash lstm_h128_t84_uni_fp32/text_mask.f32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/text_mask.f32' (2026-09-29T07:56:55.776+09:00) # hash lstm_h128_t84_uni_fp32/text_mask.f32
 7d3a6ee2392aac3ff7ceff7a8ab969e1f032fc8c77fb7a77bea4685647893113  /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/text_mask.f32
 ### RC: 0 (0.039 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite (2026-09-29T07:56:55.815+09:00) # push lstm_h128_t88_uni_fp32
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t88_uni_fp32.tflite: 1 file pushed, 0 skipped. 212.2 MB/s (1123864 bytes in 0.005s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite (2026-09-29T07:56:55.815+09:00) # push lstm_h128_t88_uni_fp32
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/lstm_h128_t88_uni_fp32.tflite: 1 file pushed, 0 skipped. 212.2 MB/s (1123864 bytes in 0.005s)
 ### RC: 0 (0.042 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T07:56:55.857+09:00) # hash lstm_h128_t88_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T07:56:55.857+09:00) # hash lstm_h128_t88_uni_fp32
 886dcd62f4012fb455d45a020c18dd49652e5273c5856c50e62bc9a4cc000435  /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite
 ### RC: 0 (0.055 s)
-### CMD: adb -s RFGL80R6A6H shell 'mkdir -p /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32' (2026-09-29T07:56:55.913+09:00) # mkdir inputs lstm_h128_t88_uni_fp32
+### CMD: adb -s <serial> shell 'mkdir -p /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32' (2026-09-29T07:56:55.913+09:00) # mkdir inputs lstm_h128_t88_uni_fp32
 ### RC: 0 (0.032 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/manifest.tsv /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv (2026-09-29T07:56:55.945+09:00) # push lstm_h128_t88_uni_fp32/manifest.tsv
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/manifest.tsv: 1 file pushed, 0 skipped. 1.1 MB/s (81 bytes in 0.000s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/manifest.tsv /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv (2026-09-29T07:56:55.945+09:00) # push lstm_h128_t88_uni_fp32/manifest.tsv
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/manifest.tsv: 1 file pushed, 0 skipped. 1.1 MB/s (81 bytes in 0.000s)
 ### RC: 0 (0.017 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv' (2026-09-29T07:56:55.963+09:00) # hash lstm_h128_t88_uni_fp32/manifest.tsv
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv' (2026-09-29T07:56:55.963+09:00) # hash lstm_h128_t88_uni_fp32/manifest.tsv
 290d32aec353eb0e4507b9f9b901c53bec0b89f85469156cd09925446ca18f93  /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv
 ### RC: 0 (0.043 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/word_states.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/word_states.f32 (2026-09-29T07:56:56.007+09:00) # push lstm_h128_t88_uni_fp32/word_states.f32
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/word_states.f32: 1 file pushed, 0 skipped. 164.7 MB/s (90112 bytes in 0.001s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/word_states.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/word_states.f32 (2026-09-29T07:56:56.007+09:00) # push lstm_h128_t88_uni_fp32/word_states.f32
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/word_states.f32: 1 file pushed, 0 skipped. 164.7 MB/s (90112 bytes in 0.001s)
 ### RC: 0 (0.024 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/word_states.f32' (2026-09-29T07:56:56.031+09:00) # hash lstm_h128_t88_uni_fp32/word_states.f32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/word_states.f32' (2026-09-29T07:56:56.031+09:00) # hash lstm_h128_t88_uni_fp32/word_states.f32
 c4fb8fd196ac7c21cad3d3cd50205c13fcc65783c2eb02f6314fdbe553c8572b  /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/word_states.f32
 ### RC: 0 (0.044 s)
-### CMD: adb -s RFGL80R6A6H push /Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/text_mask.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/text_mask.f32 (2026-09-29T07:56:56.076+09:00) # push lstm_h128_t88_uni_fp32/text_mask.f32
-/Users/USER/code/codex-conversions/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/text_mask.f32: 1 file pushed, 0 skipped. 1.4 MB/s (352 bytes in 0.000s)
+### CMD: adb -s <serial> push <work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/text_mask.f32 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/text_mask.f32 (2026-09-29T07:56:56.076+09:00) # push lstm_h128_t88_uni_fp32/text_mask.f32
+<work>/2026-09-26/gliformer-large-v1/results/repro_round12/inputs/lstm_h128_t88_uni_fp32/text_mask.f32: 1 file pushed, 0 skipped. 1.4 MB/s (352 bytes in 0.000s)
 ### RC: 0 (0.014 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/text_mask.f32' (2026-09-29T07:56:56.091+09:00) # hash lstm_h128_t88_uni_fp32/text_mask.f32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/text_mask.f32' (2026-09-29T07:56:56.091+09:00) # hash lstm_h128_t88_uni_fp32/text_mask.f32
 2536d6ce280e7576e37a7393389051f94efc5951185917340a1044b1d7a3c900  /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/text_mask.f32
 ### RC: 0 (0.040 s)
-### CMD: adb -s RFGL80R6A6H shell 'svc power stayon usb' (2026-09-29T07:56:56.131+09:00) # stayon usb
+### CMD: adb -s <serial> shell 'svc power stayon usb' (2026-09-29T07:56:56.131+09:00) # stayon usb
 ### RC: 0 (1.216 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:56:57.348+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:56:57.348+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.075 s)
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME' (2026-09-29T07:56:57.511+09:00) # processes
+### CMD: adb -s <serial> shell 'ps -A -o NAME' (2026-09-29T07:56:57.511+09:00) # processes
 NAME                       
 init
 [kthreadd]
@@ -2255,7 +2255,7 @@ virtmgr_gestions:moneta
 com.google.android.apps.messaging:rcs
 [kworker/6:0H]
 ### RC: 0 (0.045 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T07:56:57.557+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T07:56:57.557+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -2374,51 +2374,51 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.035 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:56:57.593+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:56:57.593+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.065 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T07:56:57.658+09:00) # recheck gpu_runner
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T07:56:57.658+09:00) # recheck gpu_runner
 e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7  /data/local/tmp/litert10300/gpu_runner
 ### RC: 0 (0.041 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T07:56:57.702+09:00) # recheck libLiteRt.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T07:56:57.702+09:00) # recheck libLiteRt.so
 97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637  /data/local/tmp/litert10300/libLiteRt.so
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T07:56:57.738+09:00) # recheck libLiteRtClGlAccelerator.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T07:56:57.738+09:00) # recheck libLiteRtClGlAccelerator.so
 7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb  /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite' (2026-09-29T07:56:57.774+09:00) # recheck lstm_h128_t84_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite' (2026-09-29T07:56:57.774+09:00) # recheck lstm_h128_t84_uni_fp32
 f29388ee4277c66110a207fe783b186dfcf03082e4956f13bccd8d274e36b43a  /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite
 ### RC: 0 (0.030 s)
-### CMD: adb -s RFGL80R6A6H shell 'test ! -e /data/local/tmp/litert10300/out_smoke-t84-fp32' (2026-09-29T07:56:57.805+09:00) # output dir absent
+### CMD: adb -s <serial> shell 'test ! -e /data/local/tmp/litert10300/out_smoke-t84-fp32' (2026-09-29T07:56:57.805+09:00) # output dir absent
 ### RC: 0 (0.021 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -c -b all' (2026-09-29T07:56:57.826+09:00) # clear all buffers
+### CMD: adb -s <serial> shell 'logcat -c -b all' (2026-09-29T07:56:57.826+09:00) # clear all buffers
 ### RC: 0 (0.263 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -g' (2026-09-29T07:56:58.090+09:00) # buffers after clear
+### CMD: adb -s <serial> shell 'logcat -g' (2026-09-29T07:56:58.090+09:00) # buffers after clear
 main: ring buffer is 5 MiB (1 MiB consumed, 11 KiB readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (512 KiB consumed, 61 B readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 0 (0.291 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T07:56:58.383+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T07:56:58.383+09:00) # device_time
 1790636218.251772951|09-29 07:56:58.251772951
 ### RC: 0 (0.037 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T07:57:04.423+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T07:57:04.423+09:00) # device_time
 1790636224.295036178|09-29 07:57:04.295036178
 ### RC: 0 (0.039 s)
-### CMD: adb -s RFGL80R6A6H shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32 /data/local/tmp/litert10300/out_smoke-t84-fp32 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T07:57:04.463+09:00) # execute
+### CMD: adb -s <serial> shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32 /data/local/tmp/litert10300/out_smoke-t84-fp32 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T07:57:04.463+09:00) # execute
 ### RC: 0 (0.475 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T07:57:04.939+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T07:57:04.939+09:00) # device_time
 1790636224.827990084|09-29 07:57:04.827990084
 ### RC: 0 (0.057 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T07:57:08.000+09:00) # dump all buffers
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T07:57:08.000+09:00) # dump all buffers
 ### RC: 0 (0.086 s)
-### CMD: adb -s RFGL80R6A6H pull /data/local/tmp/litert10300/out_smoke-t84-fp32 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/smoke-t84-fp32.out (2026-09-29T07:57:08.086+09:00) # pull output
+### CMD: adb -s <serial> pull /data/local/tmp/litert10300/out_smoke-t84-fp32 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/smoke-t84-fp32.out (2026-09-29T07:57:08.086+09:00) # pull output
 /data/local/tmp/litert10300/out_smoke-t84-fp32/: 3 files pulled, 0 skipped. 7.7 MB/s (45014 bytes in 0.006s)
 ### RC: 0 (0.023 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T07:57:08.110+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T07:57:08.110+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -2537,13 +2537,13 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.042 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:57:08.152+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T07:57:08.152+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.066 s)
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME' (2026-09-29T08:01:52.944+09:00) # processes
+### CMD: adb -s <serial> shell 'ps -A -o NAME' (2026-09-29T08:01:52.944+09:00) # processes
 NAME                       
 init
 [kthreadd]
@@ -3522,7 +3522,7 @@ virtmgr_gestions:moneta
 com.google.android.apps.messaging:rcs
 [kworker/6:0H]
 ### RC: 0 (0.078 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:01:53.024+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:01:53.024+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -3641,51 +3641,51 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.049 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:01:53.073+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:01:53.073+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.075 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:01:53.148+09:00) # recheck gpu_runner
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:01:53.148+09:00) # recheck gpu_runner
 e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7  /data/local/tmp/litert10300/gpu_runner
 ### RC: 0 (0.057 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:01:53.208+09:00) # recheck libLiteRt.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:01:53.208+09:00) # recheck libLiteRt.so
 97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637  /data/local/tmp/litert10300/libLiteRt.so
 ### RC: 0 (0.053 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:01:53.264+09:00) # recheck libLiteRtClGlAccelerator.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:01:53.264+09:00) # recheck libLiteRtClGlAccelerator.so
 7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb  /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so
 ### RC: 0 (0.040 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T08:01:53.306+09:00) # recheck lstm_h128_t88_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T08:01:53.306+09:00) # recheck lstm_h128_t88_uni_fp32
 886dcd62f4012fb455d45a020c18dd49652e5273c5856c50e62bc9a4cc000435  /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite
 ### RC: 0 (0.037 s)
-### CMD: adb -s RFGL80R6A6H shell 'test ! -e /data/local/tmp/litert10300/out_t88-fp32-1' (2026-09-29T08:01:53.343+09:00) # output dir absent
+### CMD: adb -s <serial> shell 'test ! -e /data/local/tmp/litert10300/out_t88-fp32-1' (2026-09-29T08:01:53.343+09:00) # output dir absent
 ### RC: 0 (0.024 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -c -b all' (2026-09-29T08:01:53.368+09:00) # clear all buffers
+### CMD: adb -s <serial> shell 'logcat -c -b all' (2026-09-29T08:01:53.368+09:00) # clear all buffers
 ### RC: 0 (0.221 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -g' (2026-09-29T08:01:53.591+09:00) # buffers after clear
+### CMD: adb -s <serial> shell 'logcat -g' (2026-09-29T08:01:53.591+09:00) # buffers after clear
 main: ring buffer is 5 MiB (1 MiB consumed, 104 B readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (512 KiB consumed, 159 B readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 0 (0.310 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:01:53.902+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:01:53.902+09:00) # device_time
 1790636513.785940703|09-29 08:01:53.785940703
 ### RC: 0 (0.053 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:01:59.957+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:01:59.957+09:00) # device_time
 1790636519.833458149|09-29 08:01:59.833458149
 ### RC: 0 (0.046 s)
-### CMD: adb -s RFGL80R6A6H shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32 /data/local/tmp/litert10300/out_t88-fp32-1 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:02:00.003+09:00) # execute
+### CMD: adb -s <serial> shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32 /data/local/tmp/litert10300/out_t88-fp32-1 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:02:00.003+09:00) # execute
 ### RC: 0 (0.495 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:00.499+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:00.499+09:00) # device_time
 1790636520.364946742|09-29 08:02:00.364946742
 ### RC: 0 (0.035 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:02:03.534+09:00) # dump all buffers
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:02:03.534+09:00) # dump all buffers
 ### RC: 0 (0.081 s)
-### CMD: adb -s RFGL80R6A6H pull /data/local/tmp/litert10300/out_t88-fp32-1 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t88-fp32-1.out (2026-09-29T08:02:03.615+09:00) # pull output
+### CMD: adb -s <serial> pull /data/local/tmp/litert10300/out_t88-fp32-1 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t88-fp32-1.out (2026-09-29T08:02:03.615+09:00) # pull output
 /data/local/tmp/litert10300/out_t88-fp32-1/: 2 files pulled, 0 skipped. 0.4 MB/s (1263 bytes in 0.003s)
 ### RC: 0 (0.020 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:02:03.636+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:02:03.636+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -3804,13 +3804,13 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.038 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:02:03.674+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:02:03.674+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.079 s)
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME' (2026-09-29T08:02:48.963+09:00) # processes
+### CMD: adb -s <serial> shell 'ps -A -o NAME' (2026-09-29T08:02:48.963+09:00) # processes
 NAME                       
 init
 [kthreadd]
@@ -4784,7 +4784,7 @@ virtmgr_gestions:moneta
 com.google.android.apps.messaging:rcs
 [kworker/6:0H]
 ### RC: 0 (0.063 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:02:49.027+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:02:49.027+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -4903,51 +4903,51 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.034 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:02:49.062+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:02:49.062+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.067 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:02:49.129+09:00) # recheck gpu_runner
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:02:49.129+09:00) # recheck gpu_runner
 e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7  /data/local/tmp/litert10300/gpu_runner
 ### RC: 0 (0.031 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:02:49.163+09:00) # recheck libLiteRt.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:02:49.163+09:00) # recheck libLiteRt.so
 97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637  /data/local/tmp/litert10300/libLiteRt.so
 ### RC: 0 (0.037 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:02:49.203+09:00) # recheck libLiteRtClGlAccelerator.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:02:49.203+09:00) # recheck libLiteRtClGlAccelerator.so
 7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb  /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so
 ### RC: 0 (0.043 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T08:02:49.248+09:00) # recheck lstm_h128_t88_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T08:02:49.248+09:00) # recheck lstm_h128_t88_uni_fp32
 886dcd62f4012fb455d45a020c18dd49652e5273c5856c50e62bc9a4cc000435  /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite
 ### RC: 0 (0.033 s)
-### CMD: adb -s RFGL80R6A6H shell 'test ! -e /data/local/tmp/litert10300/out_t88-fp32-2' (2026-09-29T08:02:49.281+09:00) # output dir absent
+### CMD: adb -s <serial> shell 'test ! -e /data/local/tmp/litert10300/out_t88-fp32-2' (2026-09-29T08:02:49.281+09:00) # output dir absent
 ### RC: 0 (0.033 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -c -b all' (2026-09-29T08:02:49.315+09:00) # clear all buffers
+### CMD: adb -s <serial> shell 'logcat -c -b all' (2026-09-29T08:02:49.315+09:00) # clear all buffers
 ### RC: 0 (0.198 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -g' (2026-09-29T08:02:49.515+09:00) # buffers after clear
+### CMD: adb -s <serial> shell 'logcat -g' (2026-09-29T08:02:49.515+09:00) # buffers after clear
 main: ring buffer is 5 MiB (1 MiB consumed, 947 B readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (512 KiB consumed, 159 B readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 0 (0.291 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:49.806+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:49.806+09:00) # device_time
 1790636569.676116672|09-29 08:02:49.676116672
 ### RC: 0 (0.039 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:55.854+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:55.854+09:00) # device_time
 1790636575.724283284|09-29 08:02:55.724283284
 ### RC: 0 (0.039 s)
-### CMD: adb -s RFGL80R6A6H shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32 /data/local/tmp/litert10300/out_t88-fp32-2 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:02:55.894+09:00) # execute
+### CMD: adb -s <serial> shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32 /data/local/tmp/litert10300/out_t88-fp32-2 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:02:55.894+09:00) # execute
 ### RC: 0 (0.480 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:56.374+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:02:56.374+09:00) # device_time
 1790636576.236376929|09-29 08:02:56.236376929
 ### RC: 0 (0.031 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:02:59.416+09:00) # dump all buffers
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:02:59.416+09:00) # dump all buffers
 ### RC: 0 (0.052 s)
-### CMD: adb -s RFGL80R6A6H pull /data/local/tmp/litert10300/out_t88-fp32-2 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t88-fp32-2.out (2026-09-29T08:02:59.469+09:00) # pull output
+### CMD: adb -s <serial> pull /data/local/tmp/litert10300/out_t88-fp32-2 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t88-fp32-2.out (2026-09-29T08:02:59.469+09:00) # pull output
 /data/local/tmp/litert10300/out_t88-fp32-2/: 2 files pulled, 0 skipped. 0.5 MB/s (1263 bytes in 0.003s)
 ### RC: 0 (0.021 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:02:59.490+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:02:59.490+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -5066,13 +5066,13 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.037 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:02:59.528+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:02:59.528+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.060 s)
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME' (2026-09-29T08:03:44.776+09:00) # processes
+### CMD: adb -s <serial> shell 'ps -A -o NAME' (2026-09-29T08:03:44.776+09:00) # processes
 NAME                       
 init
 [kthreadd]
@@ -6045,7 +6045,7 @@ virtmgr_gestions:moneta
 com.google.android.apps.messaging:rcs
 [kworker/6:0H]
 ### RC: 0 (0.071 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:03:44.849+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:03:44.849+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -6164,51 +6164,51 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.039 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:03:44.888+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:03:44.888+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.073 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:03:44.962+09:00) # recheck gpu_runner
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:03:44.962+09:00) # recheck gpu_runner
 e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7  /data/local/tmp/litert10300/gpu_runner
 ### RC: 0 (0.054 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:03:45.019+09:00) # recheck libLiteRt.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:03:45.019+09:00) # recheck libLiteRt.so
 97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637  /data/local/tmp/litert10300/libLiteRt.so
 ### RC: 0 (0.053 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:03:45.074+09:00) # recheck libLiteRtClGlAccelerator.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:03:45.074+09:00) # recheck libLiteRtClGlAccelerator.so
 7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb  /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so
 ### RC: 0 (0.041 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite' (2026-09-29T08:03:45.116+09:00) # recheck lstm_h128_t84_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite' (2026-09-29T08:03:45.116+09:00) # recheck lstm_h128_t84_uni_fp32
 f29388ee4277c66110a207fe783b186dfcf03082e4956f13bccd8d274e36b43a  /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite
 ### RC: 0 (0.046 s)
-### CMD: adb -s RFGL80R6A6H shell 'test ! -e /data/local/tmp/litert10300/out_t84-fp32-1' (2026-09-29T08:03:45.163+09:00) # output dir absent
+### CMD: adb -s <serial> shell 'test ! -e /data/local/tmp/litert10300/out_t84-fp32-1' (2026-09-29T08:03:45.163+09:00) # output dir absent
 ### RC: 0 (0.029 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -c -b all' (2026-09-29T08:03:45.192+09:00) # clear all buffers
+### CMD: adb -s <serial> shell 'logcat -c -b all' (2026-09-29T08:03:45.192+09:00) # clear all buffers
 ### RC: 0 (0.218 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -g' (2026-09-29T08:03:45.411+09:00) # buffers after clear
+### CMD: adb -s <serial> shell 'logcat -g' (2026-09-29T08:03:45.411+09:00) # buffers after clear
 main: ring buffer is 5 MiB (1 MiB consumed, 104 B readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (512 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 0 (0.322 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:03:45.735+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:03:45.735+09:00) # device_time
 1790636625.626833109|09-29 08:03:45.626833109
 ### RC: 0 (0.062 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:03:51.798+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:03:51.798+09:00) # device_time
 1790636631.671715867|09-29 08:03:51.671715867
 ### RC: 0 (0.043 s)
-### CMD: adb -s RFGL80R6A6H shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32 /data/local/tmp/litert10300/out_t84-fp32-1 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:03:51.842+09:00) # execute
+### CMD: adb -s <serial> shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t84_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32 /data/local/tmp/litert10300/out_t84-fp32-1 single 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t84_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:03:51.842+09:00) # execute
 ### RC: 0 (0.496 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:03:52.340+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:03:52.340+09:00) # device_time
 1790636632.224364096|09-29 08:03:52.224364096
 ### RC: 0 (0.054 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:03:55.406+09:00) # dump all buffers
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:03:55.406+09:00) # dump all buffers
 ### RC: 0 (0.084 s)
-### CMD: adb -s RFGL80R6A6H pull /data/local/tmp/litert10300/out_t84-fp32-1 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t84-fp32-1.out (2026-09-29T08:03:55.491+09:00) # pull output
+### CMD: adb -s <serial> pull /data/local/tmp/litert10300/out_t84-fp32-1 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t84-fp32-1.out (2026-09-29T08:03:55.491+09:00) # pull output
 /data/local/tmp/litert10300/out_t84-fp32-1/: 3 files pulled, 0 skipped. 8.2 MB/s (45010 bytes in 0.005s)
 ### RC: 0 (0.025 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:03:55.517+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:03:55.517+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -6327,13 +6327,13 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.039 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:03:55.556+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:03:55.556+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.069 s)
-### CMD: adb -s RFGL80R6A6H shell 'ps -A -o NAME' (2026-09-29T08:04:40.815+09:00) # processes
+### CMD: adb -s <serial> shell 'ps -A -o NAME' (2026-09-29T08:04:40.815+09:00) # processes
 NAME                       
 init
 [kthreadd]
@@ -7305,7 +7305,7 @@ virtmgr_gestions:moneta
 com.google.android.apps.messaging:rcs
 [kworker/6:0H]
 ### RC: 0 (0.076 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:04:40.893+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:04:40.893+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -7424,51 +7424,51 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.038 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:04:40.931+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:04:40.931+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.070 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:04:41.002+09:00) # recheck gpu_runner
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/gpu_runner' (2026-09-29T08:04:41.002+09:00) # recheck gpu_runner
 e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7  /data/local/tmp/litert10300/gpu_runner
 ### RC: 0 (0.047 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:04:41.052+09:00) # recheck libLiteRt.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRt.so' (2026-09-29T08:04:41.052+09:00) # recheck libLiteRt.so
 97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637  /data/local/tmp/litert10300/libLiteRt.so
 ### RC: 0 (0.045 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:04:41.099+09:00) # recheck libLiteRtClGlAccelerator.so
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so' (2026-09-29T08:04:41.099+09:00) # recheck libLiteRtClGlAccelerator.so
 7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb  /data/local/tmp/litert10300/libLiteRtClGlAccelerator.so
 ### RC: 0 (0.040 s)
-### CMD: adb -s RFGL80R6A6H shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T08:04:41.141+09:00) # recheck lstm_h128_t88_uni_fp32
+### CMD: adb -s <serial> shell 'sha256sum /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite' (2026-09-29T08:04:41.141+09:00) # recheck lstm_h128_t88_uni_fp32
 886dcd62f4012fb455d45a020c18dd49652e5273c5856c50e62bc9a4cc000435  /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite
 ### RC: 0 (0.047 s)
-### CMD: adb -s RFGL80R6A6H shell 'test ! -e /data/local/tmp/litert10300/out_t88-default-1' (2026-09-29T08:04:41.188+09:00) # output dir absent
+### CMD: adb -s <serial> shell 'test ! -e /data/local/tmp/litert10300/out_t88-default-1' (2026-09-29T08:04:41.188+09:00) # output dir absent
 ### RC: 0 (0.033 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -c -b all' (2026-09-29T08:04:41.221+09:00) # clear all buffers
+### CMD: adb -s <serial> shell 'logcat -c -b all' (2026-09-29T08:04:41.221+09:00) # clear all buffers
 ### RC: 0 (0.215 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -g' (2026-09-29T08:04:41.437+09:00) # buffers after clear
+### CMD: adb -s <serial> shell 'logcat -g' (2026-09-29T08:04:41.437+09:00) # buffers after clear
 main: ring buffer is 5 MiB (1 MiB consumed, 104 B readable), max entry is 5120 B, max payload is 4068 B
 system: ring buffer is 2 MiB (512 KiB consumed, 159 B readable), max entry is 5120 B, max payload is 4068 B
 crash: ring buffer is 512 KiB (128 KiB consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 kernel: ring buffer is 4 MiB (0 B consumed, 0 B readable), max entry is 5120 B, max payload is 4068 B
 ### RC: 0 (0.312 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:04:41.750+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:04:41.750+09:00) # device_time
 1790636681.626366993|09-29 08:04:41.626366993
 ### RC: 0 (0.046 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:04:47.802+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:04:47.802+09:00) # device_time
 1790636687.689002981|09-29 08:04:47.689002981
 ### RC: 0 (0.057 s)
-### CMD: adb -s RFGL80R6A6H shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32 /data/local/tmp/litert10300/out_t88-default-1 default 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:04:47.859+09:00) # execute
+### CMD: adb -s <serial> shell 'env LD_LIBRARY_PATH=/data/local/tmp/litert10300 /data/local/tmp/litert10300/gpu_runner /data/local/tmp/litert10300/lstm_h128_t88_uni_fp32.tflite /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32 /data/local/tmp/litert10300/out_t88-default-1 default 1 0 /data/local/tmp/litert10300 /data/local/tmp/litert10300/inputs_lstm_h128_t88_uni_fp32/manifest.tsv 900; echo "##EXIT=$?"' (2026-09-29T08:04:47.859+09:00) # execute
 ### RC: 0 (0.477 s)
-### CMD: adb -s RFGL80R6A6H shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:04:48.337+09:00) # device_time
+### CMD: adb -s <serial> shell 'date '"'"'+%s.%N|%m-%d %H:%M:%S.%N'"'"'' (2026-09-29T08:04:48.337+09:00) # device_time
 1790636688.219580897|09-29 08:04:48.219580897
 ### RC: 0 (0.052 s)
-### CMD: adb -s RFGL80R6A6H shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:04:51.400+09:00) # dump all buffers
+### CMD: adb -s <serial> shell 'logcat -b all -d -v threadtime -v uid' (2026-09-29T08:04:51.400+09:00) # dump all buffers
 ### RC: 0 (0.084 s)
-### CMD: adb -s RFGL80R6A6H pull /data/local/tmp/litert10300/out_t88-default-1 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t88-default-1.out (2026-09-29T08:04:51.485+09:00) # pull output
+### CMD: adb -s <serial> pull /data/local/tmp/litert10300/out_t88-default-1 /Users/USER/code/edge-llm-bench/results/raw/2026-09-29-lstm-unroll-logcat-s26-android/private/t88-default-1.out (2026-09-29T08:04:51.485+09:00) # pull output
 /data/local/tmp/litert10300/out_t88-default-1/: 2 files pulled, 0 skipped. 0.4 MB/s (1283 bytes in 0.003s)
 ### RC: 0 (0.023 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys battery' (2026-09-29T08:04:51.509+09:00) # battery
+### CMD: adb -s <serial> shell 'dumpsys battery' (2026-09-29T08:04:51.509+09:00) # battery
 Current Battery Service state:
   AC powered: false
   USB powered: true
@@ -7587,21 +7587,21 @@ BatteryInfoBackUp
   mSavedBatteryMaxCurrent: 4366406
   mSavedBatteryBsoh: 100
 ### RC: 0 (0.052 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:04:51.562+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:04:51.562+09:00) # screen_state
   mWakefulness=Awake
   mIsPowered=true
   mIsPowered=true
 mWakefulness=1
 ### RC: 0 (0.086 s)
-### CMD: adb -s RFGL80R6A6H shell 'svc power stayon false' (2026-09-29T08:06:46.508+09:00) # stayon false
+### CMD: adb -s <serial> shell 'svc power stayon false' (2026-09-29T08:06:46.508+09:00) # stayon false
 ### RC: 0 (0.968 s)
-### CMD: adb -s RFGL80R6A6H shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:06:47.477+09:00) # screen_state
+### CMD: adb -s <serial> shell 'dumpsys power | grep -E "mWakefulness=|mIsPowered"' (2026-09-29T08:06:47.477+09:00) # screen_state
   mWakefulness=Dozing
   mIsPowered=true
   mIsPowered=true
 mWakefulness=3
 ### RC: 0 (0.080 s)
-### CMD: adb -s RFGL80R6A6H shell 'rm -rf /data/local/tmp/litert10300' (2026-09-29T08:06:47.558+09:00) # remove remote dir
+### CMD: adb -s <serial> shell 'rm -rf /data/local/tmp/litert10300' (2026-09-29T08:06:47.558+09:00) # remove remote dir
 ### RC: 0 (0.045 s)
-### CMD: adb -s RFGL80R6A6H shell 'test ! -e /data/local/tmp/litert10300' (2026-09-29T08:06:47.604+09:00) # verify removed
+### CMD: adb -s <serial> shell 'test ! -e /data/local/tmp/litert10300' (2026-09-29T08:06:47.604+09:00) # verify removed
 ### RC: 0 (0.027 s)

@@ -43,8 +43,8 @@ first, so every measured launch has the same launch history (the first pass of
 `<slug>.jsonl.warmup` beside the records.
 
 Usage:
-  scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-27-tts-rtf-v1-s26 --serial RFGL80R6A6H --recipes default
-  scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-29-tts-rtf-fast-s26 --serial RFGL80R6A6H \\
+  scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-27-tts-rtf-v1-s26 --serial <serial> --recipes default
+  scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-29-tts-rtf-fast-s26 --serial <serial> \\
       --pause 120 --interleave --wait-uncapped --warmup-rounds 1
   (writes results/raw/<campaign>-android/, or <BENCH_RAW_ROOT>/<campaign>-android/ for a smoke; the
    session anchor is NOT run here — run the android rows of matrices/anchors.cells first, as the asr /

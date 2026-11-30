@@ -53,7 +53,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 DRY="${DRY:-0}"
-SERIAL="${SERIAL:-RFGL80R6A6H}"
+SERIAL="${SERIAL:-${ANDROID_SERIAL:?set SERIAL or ANDROID_SERIAL to the adb serial of the phone}}"
 PKG=com.google.ai.edge.examples.asr.npucheck
 RUNNER="$PKG.test/androidx.test.runner.AndroidJUnitRunner"
 APPDIR="${APPDIR:-$HOME/code/litert-samples-asr-npu-wt/samples/litert/speech_recognition/AndroidApp}"

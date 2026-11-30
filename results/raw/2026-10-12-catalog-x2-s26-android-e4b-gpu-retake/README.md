@@ -11,7 +11,7 @@ launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a faile
 
 ## Protocol and environment
 
-- Device: Galaxy S26 SM-S942Q (RFGL80R6A6H, SM8850, Android 16), USB, no CPU mask. One hold of the shared phone
+- Device: Galaxy S26 SM-S942Q (`<serial>`, SM8850, Android 16), USB, no CPU mask. One hold of the shared phone
   (`s2_npu_sweep/.device_hold`), 08:06:24–08:48:33. No reboot: `/proc/uptime` 169,082 s at the hold's head,
   171,592 s at its end (`../2026-10-12-catalog-x2-s26-android/device-state/hold4-{start,end}.txt`, `UPTIME.txt`).
 - Engine: `litert_lm_advanced_main` v0.16.0 (sha256 e5de2d90…, the `android/engine-pins.json` pin; every record's
@@ -26,7 +26,7 @@ launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a faile
 
   ```
   CAMPAIGN=2026-10-12-catalog-x2-s26-android-e4b-gpu-retake ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= \
-  BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_SITTING=1 BENCH_DRIVER_START_EPOCH=1791759984 \
+  BENCH_ANDROID_SERIAL=<serial> BENCH_SITTING=1 BENCH_DRIVER_START_EPOCH=1791759984 \
   BENCH_SESSION_DEADLINE=1791762504 nice -n 19 python3 android/bench/run_campaign.py matrices/catalog-x2-s26-e4b-gpu.cells
   ```
 

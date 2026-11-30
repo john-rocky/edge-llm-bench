@@ -15,7 +15,7 @@ LiteRT-LM records the same app wrote in the 1K task-prompt sitting right after t
 The iPhone runner has no native entry point (`scripts/bench_matrix_iphone.sh` passes the task id as `--task`), so the
 launches were driven directly, one launch per call:
 
-    xcrun devicectl device process launch --console --terminate-existing --device 00008160-000038CA02C00036 \
+    xcrun devicectl device process launch --console --terminate-existing --device <device-id> \
       com.example.CoreMLLLMChat -- --yardstick-autorun --runtime litert-lm --model-id <id> \
       --litert-native-benchmark 1024x256 --context-tokens 2048
 

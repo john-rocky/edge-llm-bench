@@ -1,7 +1,7 @@
 # 2026-10-06-dashboard-longctx1024-v1-s26-a3-android — notes
 
 Hand-run round-mode sitting of the 1024 / 256 set (task `long-context-1024-gen256`) on the
-**Galaxy S26** (SM-S942Q `RFGL80R6A6H`, Android 16, patch 2026-08-05, SM8850; USB, charging,
+**Galaxy S26** (SM-S942Q `<serial>`, Android 16, patch 2026-08-05, SM8850; USB, charging,
 screen off = `mWakefulness=Dozing`, `stay_on_while_plugged_in=0`; unmasked, `BENCH_CPU_MASK=`).
 Engines: LiteRT-LM v0.16.0 (`litert_lm_advanced_main` two-iteration path for the 1024 rows,
 `litert_lm_main` for the short-chat anchor), llama.cpp b8999 (`llama-cli -st`).
@@ -10,7 +10,7 @@ Not a dashboard-job sitting (no SESSION.json, no admission). The android rows of
 campaigns (`-s26-a1` Qwen3-0.6B, `-a2` Qwen3-1.7B, `-a3` Gemma 4 E2B, `-b1` Qwen3-4B, `-b2` Gemma 4
 E4B), each with the two session anchors at `runs=1` (one anchor launch per round, the shape of
 `matrices/dashboard-longctx-v1-android-s26.cells`); the 1024 rows are verbatim. Command:
-`ROUNDS=3 BENCH_TEXT_CHECK=1 BENCH_ANDROID_SERIAL=RFGL80R6A6H BENCH_CPU_MASK= ./bench matrix
+`ROUNDS=3 BENCH_TEXT_CHECK=1 BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= ./bench matrix
 <file> --platform android --campaign 2026-10-06-dashboard-longctx1024-v1-s26-<x>` (round mode:
 gate off, one launch per cell per round, order reversed on even rounds, COOLDOWN 120 s,
 THERMAL_WAIT 600 s). A LiteRT 1024 launch writes two records (iteration 1 cold, iteration 2

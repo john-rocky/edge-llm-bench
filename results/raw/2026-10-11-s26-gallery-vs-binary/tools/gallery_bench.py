@@ -28,7 +28,7 @@ MODELS = {
                        file="gemma3-1b-it-int4.litertlm", size=584417280,
                        sha="1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"),
 }
-SERIAL = os.environ.get("SERIAL", "RFGL80R6A6H")
+SERIAL = os.environ.get("SERIAL", "<serial>")
 OUT = None
 LOG = None
 

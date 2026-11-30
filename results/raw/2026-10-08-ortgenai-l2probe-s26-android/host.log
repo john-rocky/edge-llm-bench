@@ -23,9 +23,9 @@ hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_swe
 2026-10-08 16:06:33 keeper 53460: hold acquired: {"pid": 53460, "script": "ortgenai_r2c_l2", "device": "S26", "started": "2026-10-08 16:06:32"}
 2026-10-08 16:06:42 r2c phase all: hold since 16:06:32, frame left 14 min 50 s
 2026-10-08 16:06:42 probe
-2026-10-08 16:06:42 probe lock: free (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock)
+2026-10-08 16:06:42 probe lock: free (/tmp/edge-llm-bench-android-<serial>.lock)
 2026-10-08 16:06:42 probe hold: {"pid": 53460, "script": "ortgenai_r2c_l2", "device": "S26", "started": "2026-10-08 16:06:32"}
-2026-10-08 16:06:43 probe host drivers:  pid 32022 (android/bench/run_campaign.py, lock edge-llm-bench-android-4C131JEKB15210.lock); pid 72686 (android/bench/run_campaign.py, lock edge-llm-bench-android-FAKESELF.lock); pid 72702 (android/bench/run_cell.py, lock edge-llm-bench-android-FAKESELF.lock); (none on RFGL80R6A6H)
+2026-10-08 16:06:43 probe host drivers:  pid 32022 (android/bench/run_campaign.py, lock edge-llm-bench-android-<serial>.lock); pid 72686 (android/bench/run_campaign.py, lock edge-llm-bench-android-FAKESELF.lock); pid 72702 (android/bench/run_cell.py, lock edge-llm-bench-android-FAKESELF.lock); (none on <serial>)
 2026-10-08 16:06:43 probe device engines: none
 2026-10-08 16:06:43 probe android: SM-S942Q / Android 16 / patch 2026-08-05 / samsung/m1qjpnx/m1q:16/BP4A.251205.006/S942QOPS1AZH9_SJP1AZH9:user/release-keys / uptime 504491.24 / cpus online 0-7
 2026-10-08 16:06:43 probe disk: /dev/block/dm-88 232019968 220645488  11067280  96% /data/user/0
@@ -34,7 +34,7 @@ hold acquired: /Users/USER/code/litertlm-convert/community_accel_work/s2_npu_swe
 2026-10-08 16:06:43 probe model dir: ls: /data/local/tmp/llmbench/models/onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128: No such file or directory;
 2026-10-08 16:06:43 probe env through sh: Y=1 ORT_GQA_DISABLE_FLASH_ATTENTION=1 
 2026-10-08 16:06:43 probe state: thermal=0 battery=338dC capped=none policy0=3628800/3628800 policy6=4742400/4742400 level=79 bstatus=4 MemAvailable=6881MB wake=Dozing
-2026-10-08 16:06:44 campaign lock taken (/tmp/edge-llm-bench-android-RFGL80R6A6H.lock, perl pid 73353)
+2026-10-08 16:06:44 campaign lock taken (/tmp/edge-llm-bench-android-<serial>.lock, perl pid 73353)
 2026-10-08 16:06:44 push
 2026-10-08 16:06:44 push l2probe sha256 dea5176bc0b3feea7e5e8de5192be4477b87919c0ffa8d48abfaeccecf5c7910
 2026-10-08 16:06:44 push runtime libonnxruntime-genai.so present, sha256 1922b6ef932ccd5995500f1c84850f286aac21f000f180e938d2783754adfb35

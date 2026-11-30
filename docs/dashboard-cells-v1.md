@@ -396,7 +396,7 @@ cells are listed in `matrices/retakes/2026-09-09-iphone17pro-remaining-3.cells`.
 To finish the retake from any session, with the phone on USB and idle:
 
 ```bash
-UDID=A6F3E849-1947-5202-9AD1-9C881CA58EEF; APP=com.daisukemajima.llmbench
+UDID=<device-id>; APP=com.daisukemajima.llmbench
 # 1. the 1.7B phone bundle = h18p compile of the Mac row's export (replaces the HF ios-gpu folder)
 xcrun devicectl device copy to --device $UDID --domain-type appDataContainer --domain-identifier $APP \
   --source ~/bench-coreai-staging/ready/qwen3_1_7b_gpu_from-mac-export --destination Documents/CoreAIModels/qwen3_1_7b_gpu

@@ -11,8 +11,8 @@ LiteRT exists.
 
 ## Device
 
-iPhone 18 Pro (`iPhone19,2`), iOS 27.0 (24A437), devicectl `C7A74909-7573-5A0F-9201-F7D03DC811EF`,
-UDID `00008160-000038CA02C00036`, USB. First measurement of any kind on this phone (a new column,
+iPhone 18 Pro (`iPhone19,2`), iOS 27.0 (24A437), devicectl `<device-id>`,
+UDID `<device-id>`, USB. First measurement of any kind on this phone (a new column,
 not a continuation of the iPhone 17 Pro rows). The phone was provisioned for development on
 2026-09-25 17:45 JST; before that every install failed with `ApplicationVerificationFailed`.
 
@@ -63,7 +63,7 @@ its LiteRT-LM package reference at `Vendored-v0170/LiteRT-LM`, a copy of `Vendor
 under a directory named `LiteRT-LM` (SwiftPM derives a local package's identity from the directory
 name and refused `litert-lm.v0170` against the resolved graph's `litert-lm`), and its schemes'
 `ReferencedContainer` renamed to the copy. Build: `xcodebuild -project … -scheme BenchmarkApp
--configuration Release -destination "platform=iOS,id=00008160-000038CA02C00036" -derivedDataPath
+-configuration Release -destination "platform=iOS,id=<device-id>" -derivedDataPath
 .build/dd-ios-0170 -skipPackagePluginValidation -skipMacroValidation -allowProvisioningUpdates
 -allowProvisioningDeviceRegistration ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build` (the package
 checkouts were seeded from `.build/dd-mac-0170/SourcePackages` because a fresh clone of the

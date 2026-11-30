@@ -9,7 +9,7 @@ CA=/Users/USER/code/litertlm-convert/community_accel_work
 L="$CA/s2_npu_sweep/.device_hold"
 NAME=edge-llm-bench/ddp-s25ultra-gemma-cpu-repro
 SUP=ddp-s25ultra-lm
-SERIAL=RFGL80R6A6H
+SERIAL="<serial>"
 DEV=/data/local/tmp/ddp-lm-latest-repro
 OUT="$S/s26-repro"; mkdir -p "$OUT"
 A() { adb -s "$SERIAL" "$@"; }

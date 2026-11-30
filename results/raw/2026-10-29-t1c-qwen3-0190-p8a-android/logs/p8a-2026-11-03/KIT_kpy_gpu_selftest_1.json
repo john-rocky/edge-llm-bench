@@ -2,7 +2,7 @@
  "leg": "KIT_kpy_gpu_selftest_1",
  "meta": {
   "PHONE": "p8a",
-  "SERIAL": "4C131JEKB15210",
+  "SERIAL": "<serial>",
   "TICKET": "t1c-p8a-4b-1103",
   "R": "EXIT=0 WALL=2 START=1793675980 END=1793675982 PID=30533 MEMMIN=na MEMGUARD_KB= OOMADJ=-1000",
   "S0": "uptime=1618245.53 epoch=1793675979 thermal=0 pol=policy0:1704000/1704000,policy4:2367000/2367000,policy8:2914000/2914000 kgsl=none batt=100/292 memavail_kb=3440588 free_kb=20583120",

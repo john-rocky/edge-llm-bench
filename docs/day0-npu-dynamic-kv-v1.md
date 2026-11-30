@@ -50,7 +50,7 @@ What it does, in order: precondition check (the staged engine is the tag:
 an `android/engine-pins.json` entry for the S26; no other driver or dashboard job on
 the host; cells validate) → the capture with the stored sitting's exact protocol (Mac:
 `ROUNDS=8 RUNS=2 BASE_COOLDOWN=10`; S26: `ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600
-BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=RFGL80R6A6H`, the cells files' own headers) into
+BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial>`, the cells files' own headers) into
 `results/raw/<date>-dashboard-longctx-v1-<leg>-day0-<tag>/` → `regression_report.py`
 (verdicts, anchor-normalized across sittings; exit 1 = REGRESSION) →
 `longctx_ladder_diff.py` (the allocation ladder, baseline vs candidate, written next to

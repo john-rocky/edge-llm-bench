@@ -2,7 +2,7 @@
  "leg": "OWN_gpu_proto_C",
  "meta": {
   "PHONE": "s26",
-  "SERIAL": "RFGL80R6A6H",
+  "SERIAL": "<serial>",
   "TICKET": "t1b-qwen3-s26-0181",
   "R": "EXIT=0 WALL=15 START=1792988620 END=1792988635",
   "S0": "uptime=916553.31 epoch=1792988619 thermal=0 pol=policy0:3628800/3628800,policy6:4742400/4742400 kgsl=1300/0/39500 batt=79/362 memavail_kb=7514316 free_kb=113482548",

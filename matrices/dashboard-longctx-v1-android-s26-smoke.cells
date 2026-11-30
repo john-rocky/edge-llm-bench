@@ -1,4 +1,4 @@
-# Instrument smoke (2026-09-20): S26 RFGL80R6A6H, one round, seven launches, never pooled into a session.
+# Instrument smoke (2026-09-20): S26 <serial>, one round, seven launches, never pooled into a session.
 # ROUNDS=1 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_STRICT_SMOKE=1
 # Local mirrors were pulled from the phone after published HF SHA-256 checks.
 # Basenames preserve the normal published-id device paths and engine commands.

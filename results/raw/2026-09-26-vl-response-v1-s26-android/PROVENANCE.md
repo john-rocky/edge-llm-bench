@@ -2,7 +2,7 @@
 
 Task family: `docs/vl-response-v1.md` (section "Android leg"); cells: the `android` rows of
 `matrices/vl-response-v1.cells`; driver: `scripts/vl_response_android.py
-matrices/vl-response-v1.cells --campaign 2026-09-26-vl-response-v1-s26`, serial `RFGL80R6A6H`,
+matrices/vl-response-v1.cells --campaign 2026-09-26-vl-response-v1-s26`, serial `<serial>`,
 `--pause 45 --base-cooldown 90 --timeout 900` (the defaults; `session_provenance.txt`),
 09:47:40–10:26:56 JST. Numbers and findings: `NOTES.md`. Every launch's stderr stream and
 stdout are under `logs/`; the driver's log is `runlog.txt` (copy: `logs/driver_sitting1.log`).
@@ -12,7 +12,7 @@ FAIL rows). `SESSION.json` is the payload half of the dashboard-rule session rec
 ## Device
 
 Samsung Galaxy S26 `SM-S942Q` (`m1q`, SoC `SM8850`), Android 16, security patch 2026-06-05,
-adb serial `RFGL80R6A6H`, USB, charging (battery 94–95 %, `batteryState: charging` in every
+adb serial `<serial>`, USB, charging (battery 94–95 %, `batteryState: charging` in every
 record). **Screen off**: `mWakefulness = Dozing` before all 36 launches and
 `stay_on_while_plugged_in = 0` (`provenance.deviceBefore`), while the device page's protocol
 says screen on and the records' `conditions.screen` carries that protocol text (`on-usb`),
@@ -65,7 +65,7 @@ On the phone everything sits under `/data/local/tmp/edge-llm-bench/vl/` (`bin/`,
 | `libGemmaModelConstraintProvider.so` | `f2aa38ce…` | 19,606,552 |
 | `cat_couch_1024.jpg` | `cca087e6606460a43e6a1b025180b0da855577708946a983b4a07a20e2a7be59` | 325,221 |
 
-Every launch (exact line in each record's `provenance.command`), through `adb -s RFGL80R6A6H shell`:
+Every launch (exact line in each record's `provenance.command`), through `adb -s <serial> shell`:
 
 ```
 cd /data/local/tmp/edge-llm-bench/vl/bin && export LD_LIBRARY_PATH=/data/local/tmp/edge-llm-bench/vl/bin \

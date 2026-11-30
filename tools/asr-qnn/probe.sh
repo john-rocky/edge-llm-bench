@@ -10,7 +10,7 @@
 # and any running sherpa-onnx or asr-qnn process.
 set -euo pipefail
 LABEL=${1:?usage: probe.sh <label> [serial]}
-SERIAL=${2:-${SERIAL:-RFGL80R6A6H}}
+SERIAL=${2:-${SERIAL:-${ANDROID_SERIAL:?pass the adb serial of the phone as argument 2 or set SERIAL or ANDROID_SERIAL}}}
 tmp=$(mktemp -t asr-qnn-probe)
 trap 'rm -f "$tmp"' EXIT
 adb -s "$SERIAL" shell '

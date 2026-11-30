@@ -5,13 +5,13 @@ on iOS, so this note says it: smoke). It checks the iPhone 18 Pro's new pinned a
 weekly job measures — before it replaces the build of 2026-10-07: each runtime loads and prints on-task
 text, and the two session anchors land where the 2026-10-08 anchors did.
 
-Phone: iPhone 18 Pro (iPhone19,2), iOS 27.2 (24B5099f), UDID `00008160-000038CA02C00036`, USB.
+Phone: iPhone 18 Pro (iPhone19,2), iOS 27.2 (24B5099f), UDID `<device-id>`, USB.
 App `com.example.CoreMLLLMChat` 0.2.0 (1): the BenchmarkApp Release build of bench 50ab482 (iOS sources as
 of c05d183), main binary sha256 `042df03a447cde76dab7d7f8bc6bf218536a3ce15af57e9235772ecac8f4f1a7`; engine
 pins LiteRT-LM v0.16.0, core-ai 1.0.0-10-gbd3c539, mlx-swift 60bd0d78…, llama.cpp b8999, cactus 1ace6d78,
 onnxruntime-genai 0.17.0 (release ios xcframework). Provenance: `docs/dashboard-recurring-job-v1.md` §3.
 
-Commands, inside the iPhone hold (`BENCH_UDID=00008160-000038CA02C00036 APP=com.example.CoreMLLLMChat
+Commands, inside the iPhone hold (`BENCH_UDID=<device-id> APP=com.example.CoreMLLLMChat
 CAMPAIGN=2026-10-09-iphone18pro-pin-check-ios scripts/bench_matrix_iphone.sh run <cells>`, BASE_COOLDOWN 100,
 THERMAL_COOLDOWN 240, SERIOUS_COOLDOWN 600 defaults), one call per cells file, 100 s between them:
 
