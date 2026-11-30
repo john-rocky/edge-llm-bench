@@ -1,0 +1,17 @@
+# 2026-11-30, before the sittings of matrices/lfm2-s26-v0200-{a,b,c}-android.cells: one launch per file of those
+# files on the build v0.20.0-pregpu, task long-context-1024-gen256 (its fixed long prompt; 256 tokens out, context
+# 2048; the form of matrices/lfm2-qwen35-s26-textcheck-pregpu-composite-android.cells): the reply text of every
+# _int4_v0200 file on this build (native-benchmark-1024x256 prints none; parsers.text_integrity + a person's read),
+# and the engine's registration line of its GPU accelerator (conditions.gpuAccelerator).
+# v0.20.0-pregpu (android/engine-pins.json): the v0.20.0 release tag with Google's GPU accelerator loaded at run time,
+# the libLiteRtClGlAccelerator.so of com.google.ai.edge.litert:litert-gpu:2.4.0, which
+# com.google.ai.edge.litertlm:litertlm-android:0.20.0 depends on (the tag's prebuilt/android_arm64 ships no GPU
+# accelerator).
+# Not page rows: campaign <date>-lfm2-v0200-s26-textcheck-pregpu-android (no `dashboard`). Same model ids and files
+# as the sittings' files; size, Hub revision and LFS sha256 on their comments.
+# Run (from the repo root): BENCH_SITTING=1 BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= COOLDOWN=30 CAMPAIGN=<campaign> python3 android/bench/run_campaign.py <this file>
+android litert-lm litert-community/LFM2.5-350M/int4_v0200 long-context-1024-gen256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2.5-350M_int4_v0200.litertlm context-tokens=2048 runs=1
+android litert-lm litert-community/LFM2-700M/int4_v0200 long-context-1024-gen256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2-700M_int4_v0200.litertlm context-tokens=2048 runs=1
+android litert-lm litert-community/LFM2.5-1.2B-Instruct/int4_v0200 long-context-1024-gen256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2.5-1.2B-Instruct_int4_v0200.litertlm context-tokens=2048 runs=1
+android litert-lm litert-community/LFM2-2.6B/int4_v0200 long-context-1024-gen256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2-2.6B_int4_v0200.litertlm context-tokens=2048 runs=1
+android litert-lm litert-community/LFM2-2.6B-Exp/int4_v0200 long-context-1024-gen256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2-2.6B-Exp_int4_v0200.litertlm context-tokens=2048 runs=1

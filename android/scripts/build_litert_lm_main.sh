@@ -43,6 +43,13 @@
 #                     when it does not (main da28df6aa of 2026-10-27 and v0.19.0 ship none: emptied, the engine logs "GPU
 #                     sampler unavailable" and samples on the CPU, decode 46.6 against 78 tok/s on the Galaxy S26; the
 #                     main-da28df6aa-pregpu build of 2026-10-27 is that form, LITERTLM_GPU_SAMPLER=prebuilt rebuilds it)
+#   LITERTLM_GPU_ACCELERATOR_SO  with LITERTLM_GPU_ACCELERATOR=prebuilt only: a Google-built GPU accelerator library to
+#                     put beside the binaries, for a checkout whose prebuilt/android_arm64 ships none (v0.20.0: its
+#                     litertlm-android AAR depends on com.google.ai.edge.litert:litert-gpu:2.4.0, whose
+#                     jni/arm64-v8a/libLiteRtClGlAccelerator.so the engine loads at run time, log: "Dynamically loaded
+#                     GPU accelerator(libLiteRtClGlAccelerator.so) registered"); needs LITERTLM_GPU_ACCELERATOR_SOURCE,
+#                     the words naming where the file came from (BUILD_INFO, the pins note). Not with a checkout that
+#                     ships a GPU accelerator library of its own (the engine would load that one first)
 #   LITERTLM_BAZEL_BATCH  1: run bazel with --batch (no server outside this process tree), as a build under
 #                     quiet_yield.py needs to be paused whole; the outputs are the same
 #   LITERTLM_BAZEL_JOBS   N: bazel build --jobs=N (fewer actions side by side: less memory, a longer build); the
@@ -216,6 +223,17 @@ case "$GPU_SAMPLER" in
       echo "ERROR: LITERTLM_GPU_SAMPLER=$GPU_SAMPLER needs LITERTLM_GPU_ACCELERATOR=prebuilt" >&2; exit 1; } ;;
   *) echo "ERROR: LITERTLM_GPU_SAMPLER=$GPU_SAMPLER: prebuilt or static (or unset)" >&2; exit 1 ;;
 esac
+GPU_ACCEL_SO="${LITERTLM_GPU_ACCELERATOR_SO:-}"
+GPU_ACCEL_SOURCE="${LITERTLM_GPU_ACCELERATOR_SOURCE:-}"
+if [[ -n "$GPU_ACCEL_SO" || -n "$GPU_ACCEL_SOURCE" ]]; then
+  [[ "$GPU_ACCEL" == "prebuilt" ]] || {
+    echo "ERROR: LITERTLM_GPU_ACCELERATOR_SO / _SOURCE need LITERTLM_GPU_ACCELERATOR=prebuilt" >&2; exit 1; }
+  [[ -n "$GPU_ACCEL_SO" && -n "$GPU_ACCEL_SOURCE" ]] || {
+    echo "ERROR: LITERTLM_GPU_ACCELERATOR_SO and LITERTLM_GPU_ACCELERATOR_SOURCE go together" >&2; exit 1; }
+  [[ "$(basename "$GPU_ACCEL_SO")" =~ ^libLiteRt[A-Za-z]+Accelerator\.so$ ]] || {
+    echo "ERROR: LITERTLM_GPU_ACCELERATOR_SO=$GPU_ACCEL_SO: not a libLiteRt<name>Accelerator.so file name" >&2; exit 1; }
+  [[ -f "$GPU_ACCEL_SO" ]] || { echo "ERROR: LITERTLM_GPU_ACCELERATOR_SO=$GPU_ACCEL_SO: no such file" >&2; exit 1; }
+fi
 BAZEL_STARTUP=()
 [[ "${LITERTLM_BAZEL_BATCH:-}" != "1" ]] || BAZEL_STARTUP=(--batch)
 BAZEL_ARGS=()
@@ -287,6 +305,30 @@ else
       exit 1
     fi
   done
+  if [[ "$GPU_ACCEL" == "prebuilt" ]]; then
+    shopt -s nullglob
+    OWN_ACCELS=("$SO_SRC"/libLiteRt*Accelerator.so)
+    shopt -u nullglob
+    if [[ -n "$GPU_ACCEL_SO" && ${#OWN_ACCELS[@]} -gt 0 ]]; then
+      echo "ERROR: $(tilde "$SO_SRC") ships a GPU accelerator library of its own ($(basename "${OWN_ACCELS[0]}")):" \
+           "the engine would load it before $(basename "$GPU_ACCEL_SO"); build without LITERTLM_GPU_ACCELERATOR_SO" >&2
+      exit 1
+    fi
+    if [[ -z "$GPU_ACCEL_SO" && ! -f "$SO_SRC/libLiteRtGpuAccelerator.so" ]]; then
+      echo "ERROR: $(tilde "$SO_SRC") ships no libLiteRtGpuAccelerator.so: name Google's GPU accelerator library" \
+           "with LITERTLM_GPU_ACCELERATOR_SO and LITERTLM_GPU_ACCELERATOR_SOURCE (v0.20.0: the" \
+           "libLiteRtClGlAccelerator.so of com.google.ai.edge.litert:litert-gpu:2.4.0)" >&2
+      exit 1
+    fi
+  fi
+fi
+# the GPU accelerator library a prebuilt build puts beside the binaries, and the words for where it came from
+if [[ -n "$GPU_ACCEL_SO" ]]; then
+  ACCEL_NAME="$(basename "$GPU_ACCEL_SO")"
+  ACCEL_FROM="$GPU_ACCEL_SOURCE"
+else
+  ACCEL_NAME="libLiteRtGpuAccelerator.so"
+  ACCEL_FROM="the checkout's prebuilt/android_arm64/libLiteRtGpuAccelerator.so"
 fi
 
 echo "== bazel build (android_arm64) — first build takes 10-20 min"
@@ -310,7 +352,7 @@ if [[ "$GPU_ACCEL" == "prebuilt" ]]; then
     [[ ! -f "$SO_SRC/libLiteRtTopKOpenClSampler.so" ]] || GPU_SAMPLER=prebuilt
     [[ -z "$DRY_RUN" ]] || GPU_SAMPLER="prebuilt if the checkout ships libLiteRtTopKOpenClSampler.so, else static"
   fi
-  echo "== GPU accelerator: prebuilt ($(tilde "$SO_SRC")/libLiteRtGpuAccelerator.so, loaded at run time); top-k sampler: $GPU_SAMPLER"
+  echo "== GPU accelerator: prebuilt ($ACCEL_NAME: $(tilde "$ACCEL_FROM"), loaded at run time); top-k sampler: $GPU_SAMPLER"
   if [[ -z "$DRY_RUN" ]] && ! git -C "$SRC" diff --quiet -- runtime/executor/BUILD runtime/components/BUILD; then
     echo "ERROR: $(tilde "$SRC"): runtime/executor/BUILD or runtime/components/BUILD is already changed (an earlier" \
          "prebuilt build that did not put it back?): git -C $(tilde "$SRC") checkout -- runtime/executor/BUILD" \
@@ -319,9 +361,11 @@ if [[ "$GPU_ACCEL" == "prebuilt" ]]; then
   fi
   trap put_back EXIT
   # the Android branch of the select in runtime/executor/BUILD -> no statically linked GPU accelerator; the
-  # registry then dlopens libLiteRtGpuAccelerator.so next to the binary (log: "Dynamically loaded GPU accelerator")
+  # registry then dlopens libLiteRtGpuAccelerator.so, libLiteRtClGlAccelerator.so, ... next to the binary, the
+  # first that loads (log: "Dynamically loaded GPU accelerator"). The branch's target: ml_drift_gpu_accelerator
+  # (v0.19.0), ml_drift_cl_gl_accelerator (v0.20.0)
   EDITED+=(runtime/executor/BUILD)
-  run perl -0pi -e 's|("\@platforms//os:android": \[)\s*"\@litert//litert/runtime/accelerators/gpu:ml_drift_gpu_accelerator",\s*(\],)|$1$2|' \
+  run perl -0pi -e 's#("\@platforms//os:android": \[)\s*"\@litert//litert/runtime/accelerators/gpu:ml_drift_(?:gpu|cl_gl)_accelerator",\s*(\],)#$1$2#' \
     "$SRC/runtime/executor/BUILD"
   if [[ "$GPU_SAMPLER" == "prebuilt" ]]; then
     # and the static OpenCL top-k sampler (runtime/components/BUILD: default_static_gpu_samplers), so the sampler is
@@ -345,10 +389,12 @@ run cp -f "$SRC/bazel-bin/runtime/engine/litert_lm_advanced_main" "$OUT/litert_l
 run chmod +x "$OUT/litert_lm_main" "$OUT/litert_lm_advanced_main"
 if [[ -n "$DRY_RUN" ]]; then
   echo "+ cp -f $(tilde "$SO_SRC")/*.so $(tilde "$OUT")/"
+  [[ -z "$GPU_ACCEL_SO" ]] || echo "+ cp -f $(tilde "$GPU_ACCEL_SO") $(tilde "$OUT")/"
   echo "+ (cd $(tilde "$OUT") && shasum -a 256 litert_lm_main litert_lm_advanced_main *.so | tee SHA256SUMS)"
   echo "+ BUILD_INFO -> $(tilde "$OUT")/BUILD_INFO (requested label commit describe commit_date subject remote ndk bazel bazelisk built host_arch)"
 else
   run cp -f "${SOS[@]}" "$OUT/"
+  [[ -z "$GPU_ACCEL_SO" ]] || run cp -f "$GPU_ACCEL_SO" "$OUT/"
   (cd "$OUT" && shasum -a 256 litert_lm_main litert_lm_advanced_main *.so | tee SHA256SUMS)
   BAZEL_VERSION="$(cd "$SRC" && bazelisk version 2>/dev/null || true)"
   {
@@ -366,7 +412,7 @@ else
     echo "host_arch=$(uname -m)"
     echo "gpu_accelerator=${GPU_ACCEL:-as built (static from source on main of 2026-10-23)}"
     if [[ "$GPU_ACCEL" == "prebuilt" ]]; then
-      echo "gpu_accelerator_file=prebuilt/android_arm64/libLiteRtGpuAccelerator.so sha256 $(shasum -a 256 "$OUT/libLiteRtGpuAccelerator.so" | cut -c1-64)"
+      echo "gpu_accelerator_file=$ACCEL_NAME sha256 $(shasum -a 256 "$OUT/$ACCEL_NAME" | cut -c1-64) ($ACCEL_FROM)"
       echo "gpu_sampler=$GPU_SAMPLER"
     fi
     echo "bazel_startup=${BAZEL_STARTUP[*]+${BAZEL_STARTUP[*]}}"
@@ -381,7 +427,7 @@ fi
 NOTE="android/scripts/build_litert_lm_main.sh at $LABEL (bazel source build, $(date +%Y-%m-%d); commit $COMMIT)"
 PIN_EXTRA=()
 if [[ "$GPU_ACCEL" == "prebuilt" ]]; then
-  NOTE="$NOTE; LITERTLM_GPU_ACCELERATOR=prebuilt: runtime/executor:default_static_gpu_accelerator's Android branch emptied, the GPU accelerator = the checkout's prebuilt/android_arm64/libLiteRtGpuAccelerator.so (Google's build, in so_files), loaded at run time; top-k sampler: $GPU_SAMPLER"
+  NOTE="$NOTE; LITERTLM_GPU_ACCELERATOR=prebuilt: runtime/executor:default_static_gpu_accelerator's Android branch emptied, the GPU accelerator = $ACCEL_NAME, $ACCEL_FROM (Google's build, in so_files), loaded at run time; top-k sampler: $GPU_SAMPLER"
   # a release tag's prebuilt-accelerator build is that release: its rows stamp the tag (run_cell.py engine_version),
   # and the build is told apart by engineArtifact (the tool's sha256) and a side build's conditions.engineBuild
   [[ -z "$TAG" ]] || PIN_EXTRA=(--engine-version "$TAG")

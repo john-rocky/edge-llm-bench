@@ -265,9 +265,27 @@ prebuilt GPU accelerator loaded at run time instead of the one built from source
 android/scripts/build_litert_lm_main.sh`; the top-k sampler stays the source
 build's, as the tag ships no prebuilt sampler); its pin carries
 `engine_version: v0.19.0`, so its rows stamp v0.19.0 and name the build in
-`conditions.engineBuild`. After any LiteRT-LM Android build, read one GPU
+`conditions.engineBuild`. `v0.20.0-pregpu` (2026-11-30) is the same form at
+v0.20.0, whose tag ships no prebuilt GPU accelerator: the accelerator is the
+`libLiteRtClGlAccelerator.so` of `com.google.ai.edge.litert:litert-gpu:2.4.0`
+(Google Maven), which `com.google.ai.edge.litertlm:litertlm-android:0.20.0`
+depends on; the engine loads it when it finds no `libLiteRtGpuAccelerator.so`:
+
+```bash
+curl -fLO https://dl.google.com/android/maven2/com/google/ai/edge/litert/litert-gpu/2.4.0/litert-gpu-2.4.0.aar
+shasum -a 256 litert-gpu-2.4.0.aar    # 9bf935660d3ba33c45e43345fe77b7f4cc0d8f63ec8e007e45994863254385b2
+unzip -p litert-gpu-2.4.0.aar jni/arm64-v8a/libLiteRtClGlAccelerator.so > libLiteRtClGlAccelerator.so
+shasum -a 256 libLiteRtClGlAccelerator.so    # 0dfc0b9df32eb05905450b6f31648f835cac93a7c2e757479275630258bdf130
+LITERTLM_TAG=v0.20.0 LITERTLM_GPU_ACCELERATOR=prebuilt \
+  LITERTLM_GPU_ACCELERATOR_SO="$PWD/libLiteRtClGlAccelerator.so" \
+  LITERTLM_GPU_ACCELERATOR_SOURCE="com.google.ai.edge.litert:litert-gpu:2.4.0 (Google Maven), its jni/arm64-v8a/libLiteRtClGlAccelerator.so" \
+  android/scripts/build_litert_lm_main.sh
+```
+
+After any LiteRT-LM Android build, read one GPU
 launch's log: unless it says `Dynamically loaded GPU
-accelerator(libLiteRtGpuAccelerator.so) registered`, measure no GPU row on that
+accelerator(libLiteRtGpuAccelerator.so) registered` (on `v0.20.0-pregpu`:
+`accelerator(libLiteRtClGlAccelerator.so)`), measure no GPU row on that
 build. Every GPU record names it in `conditions.gpuAccelerator` (with
 `gpuAcceleratorLine`), and the post holds a GPU row that is not
 `prebuilt-dynamic` (`gpu-accelerator-static`, docs/session-check-v1.md).

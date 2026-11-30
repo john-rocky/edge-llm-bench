@@ -911,6 +911,9 @@ def check_gpu_accelerator_parser():
          ("unknown", GPU_STATIC_LINE + " | " + GPU_DYNAMIC_LINE)),
         ("another file", head + GPU_DYNAMIC_LINE.replace("libLiteRtGpuAccelerator", "libLiteRtOpenClAccelerator"),
          ("unknown", GPU_DYNAMIC_LINE.replace("libLiteRtGpuAccelerator", "libLiteRtOpenClAccelerator"))),
+        # v0.20.0-pregpu: litert-gpu 2.4.0's CL/GL accelerator, loaded after the absent libLiteRtGpuAccelerator.so
+        ("the CL/GL file", head + attempt + "\n" + GPU_DYNAMIC_LINE.replace("libLiteRtGpuAccelerator", "libLiteRtClGlAccelerator"),
+         ("prebuilt-dynamic", GPU_DYNAMIC_LINE.replace("libLiteRtGpuAccelerator", "libLiteRtClGlAccelerator"))),
         ("a static line before the engine output", GPU_STATIC_LINE + "\n" + head + GPU_DYNAMIC_LINE,
          ("prebuilt-dynamic", GPU_DYNAMIC_LINE)),
         ("no marker, blanks folded", "  INFO:  [gpu_registry.cc:121]   Statically linked GPU accelerator registered.  ",

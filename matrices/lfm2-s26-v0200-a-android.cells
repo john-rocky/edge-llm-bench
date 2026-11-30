@@ -1,0 +1,34 @@
+# 2026-12-01: the Galaxy S26 (SM-S942Q) LiteRT-LM GPU rows of the _int4_v0200 files of LFM2.5-350M, LFM2-700M and
+# LFM2.5-1.2B-Instruct, the files these repos publish for LiteRT-LM 0.20.0 (the LFM2.5-350M and LFM2-700M cards' file
+# tables: the int4 recipe on an export with GPU composites, ShortConv state channels-last; the LFM2.5-1.2B-Instruct
+# card's: the int4 recipe on a separate export at the same litert-torch commit as its _int8_v0200 file, an export with
+# GPU composites), on the side build v0.20.0-pregpu
+# (android/engine-pins.json litert-lm.v0.20.0-pregpu; rows stamp v0.20.0): LiteRT-LM v0.20.0 built here from the
+# release tag, with Google's GPU accelerator loaded at run time instead of one compiled from source. The tag ships no
+# prebuilt GPU accelerator for Android (its prebuilt/android_arm64 holds libGemmaModelConstraintProvider.so and
+# libwebgpu_dawn.so only); the accelerator is the libLiteRtClGlAccelerator.so of
+# com.google.ai.edge.litert:litert-gpu:2.4.0, which com.google.ai.edge.litertlm:litertlm-android:0.20.0 depends on
+# (android/scripts/build_litert_lm_main.sh LITERTLM_GPU_ACCELERATOR=prebuilt LITERTLM_GPU_ACCELERATOR_SO=...).
+# Task: native-benchmark-1024x256 = litert_lm_advanced_main --benchmark, prefill forced to exactly 1024 tokens,
+# decode 256, context 2048 (methodology/protocol-gemma4.md "The spec").
+# Files: the Hub files of 2026-11-30, each read at the repo revision on its comment line and checked against the Hub
+# API's LFS sha256 (size and sha256 below); file= is the checked copy's path from the repo root (the job runs the
+# runner there; .dashboard/ is not in git).
+# First row = the Android llama.cpp session anchor row of matrices/anchors.cells byte for byte.
+# Cooldowns: the runner's 120 s (no cooldown=). No runs= (3 runs per row; the runner interleaves the rows' runs).
+# The two 2.6B files run in sittings of their own: matrices/lfm2-s26-v0200-b-android.cells (LFM2-2.6B) and
+# matrices/lfm2-s26-v0200-c-android.cells (LFM2-2.6B-Exp).
+# Text check before the sittings: matrices/lfm2-s26-v0200-textcheck-pregpu-android.cells.
+# Run from the repo root with the phone reserved for the whole run (the job does not reserve or free it):
+#   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/lfm2-s26-v0200-a-android.cells --suffix lfm2-v0200-a --once --hold-held-by <pid that reserved the phone> --no-post
+# The campaign name holds `dashboard`; the page reads this file's rows only once the dashboard lists this file.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+# litert-community/LFM2.5-350M at 74b2cb2cd4ff427da682b72e4e4c3a879a0ff972:
+#   LFM2.5-350M_int4_v0200.litertlm 248,922,112 B, sha256 55d2d9a00e381ade19f58398067993b352b7ce148928e97aee39ba55bcbcd696
+android litert-lm litert-community/LFM2.5-350M/int4_v0200 native-benchmark-1024x256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2.5-350M_int4_v0200.litertlm context-tokens=2048
+# litert-community/LFM2-700M at bd527c8c0d39e937c578b7b9f76c4d0ebb65541e:
+#   LFM2-700M_int4_v0200.litertlm 481,968,128 B, sha256 3b40427a970bfebbed6f87e795d60bc717485a53671d6597ee3ea0fc231d15cf
+android litert-lm litert-community/LFM2-700M/int4_v0200 native-benchmark-1024x256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2-700M_int4_v0200.litertlm context-tokens=2048
+# litert-community/LFM2.5-1.2B-Instruct at 7e144c0de34f4a3af742c1e9d170fe08e08736bd:
+#   LFM2.5-1.2B-Instruct_int4_v0200.litertlm 737,427,456 B, sha256 44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e
+android litert-lm litert-community/LFM2.5-1.2B-Instruct/int4_v0200 native-benchmark-1024x256 backend=gpu engine-build=v0.20.0-pregpu file=./.dashboard/lfm2-v0200-models/LFM2.5-1.2B-Instruct_int4_v0200.litertlm context-tokens=2048

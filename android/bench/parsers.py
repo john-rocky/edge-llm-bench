@@ -646,8 +646,14 @@ def litert_side_lines(text):
 # prebuilt/android_arm64 file (Google's build; the witness checks its sha against the pins entry's
 # so_files). Google's PyPI wheel prints the static line too: the value names this harness's builds,
 # not what the line means everywhere.
+#   INFO: [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+#                                (v0.20.0-pregpu: the v0.20.0 tag ships no prebuilt GPU accelerator; its
+#                                litertlm-android AAR depends on com.google.ai.edge.litert:litert-gpu:2.4.0, whose
+#                                libLiteRtClGlAccelerator.so is the build's, android/scripts/build_litert_lm_main.sh
+#                                LITERTLM_GPU_ACCELERATOR_SO; the witness checks it as it checks the other file)
 GPU_ACCELERATOR_PREBUILT = "prebuilt-dynamic"
 GPU_ACCELERATOR_FILE = "libLiteRtGpuAccelerator.so"
+GPU_ACCELERATOR_FILES = (GPU_ACCELERATOR_FILE, "libLiteRtClGlAccelerator.so")
 GPU_ACCELERATOR_LINES = (
     ("prebuilt-dynamic", re.compile(r"Dynamically loaded GPU accelerator\((\S+)\) registered")),
     ("static-source", re.compile(r"Statically linked GPU accelerator registered")),
@@ -656,8 +662,9 @@ GPU_ACCELERATOR_LINES = (
 
 def litert_gpu_accelerator(text):
     """(conditions.gpuAccelerator, conditions.gpuAcceleratorLine) of a LiteRT-LM GPU launch from its
-    engine output: "prebuilt-dynamic" with the line that dynamically loaded libLiteRtGpuAccelerator.so,
-    "static-source" with the Statically linked line, else "unknown": neither line (no log, another
+    engine output: "prebuilt-dynamic" with the line that dynamically loaded libLiteRtGpuAccelerator.so
+    or libLiteRtClGlAccelerator.so (GPU_ACCELERATOR_FILES: the Google-built files the builds here put
+    beside the tools), "static-source" with the Statically linked line, else "unknown": neither line (no log, another
     log level, a build that prints neither, a load that failed), both, or another file loaded. The
     line is the first one found, blanks folded (both lines joined by " | "; None when there is none)."""
     found = {}
@@ -669,7 +676,7 @@ def litert_gpu_accelerator(text):
     if len(found) != 1:
         return "unknown", " | ".join(line for line, _ in found.values()) or None
     (value, (line, loaded)), = found.items()
-    if value == GPU_ACCELERATOR_PREBUILT and loaded != GPU_ACCELERATOR_FILE:
+    if value == GPU_ACCELERATOR_PREBUILT and loaded not in GPU_ACCELERATOR_FILES:
         return "unknown", line
     return value, line
 

@@ -373,6 +373,19 @@
         "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
       },
       "built": "bazel source build of //runtime/engine:litert_lm_advanced_main at LiteRT-LM main 5dcf060207bc6604255a86e2c8310e2d8d1944a0 (2026-11-20T11:24:01-08:00), 2026-11-21 05:52-05:54 JST, from a clean detached checkout: bazel 7.6.1 --batch build --config=android_arm64 --enable_platform_specific_config --jobs=4 --local_resources=memory=HOST_RAM*.25 (the checkout's .bazelrc: build -c opt), NDK 29.0.13113456; the GPU accelerator is compiled from source and linked in (log: \"Statically linked GPU accelerator registered.\"): the checkout ships no prebuilt GPU accelerator or GPU sampler library; so_files = the commit's prebuilt/android_arm64 libraries; no litert_lm_main (the protocol and prompt rows launch litert_lm_advanced_main only); on the phone in /data/local/tmp/llmbench/engines/main-5dcf06020/"
+    },
+    "v0.20.0-pregpu": {
+      "requested_tag": "v0.20.0",
+      "observed": "v0.20.0",
+      "engine_version": "v0.20.0",
+      "litert_lm_main_sha256": "ea8b43ca05e21abb45521d034b7ecb298f9bed5d31297543f42838d91f18ccef",
+      "litert_lm_advanced_main_sha256": "c66caa609de1b422b82614f16cb4cb7c078ddaef68f535744d3ba065f51f2b4f",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libLiteRtClGlAccelerator.so": "0dfc0b9df32eb05905450b6f31648f835cac93a7c2e757479275630258bdf130",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.0-pregpu (bazel source build, 2026-11-30; commit 95df4c2a932b4917ace66fcfef6c154e8d2a6699); LITERTLM_GPU_ACCELERATOR=prebuilt: runtime/executor:default_static_gpu_accelerator's Android branch emptied, the GPU accelerator = libLiteRtClGlAccelerator.so, com.google.ai.edge.litert:litert-gpu:2.4.0 (Google Maven; AAR sha256 9bf935660d3ba33c45e43345fe77b7f4cc0d8f63ec8e007e45994863254385b2), its jni/arm64-v8a/libLiteRtClGlAccelerator.so: the GPU accelerator that com.google.ai.edge.litertlm:litertlm-android:0.20.0 depends on (Google's build, in so_files), loaded at run time; top-k sampler: static"
     }
   },
   "litertlm-android": {

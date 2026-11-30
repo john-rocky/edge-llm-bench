@@ -1,0 +1,15 @@
+# 2026-12-01: the Galaxy S26 (SM-S942Q) LiteRT-LM GPU row of LFM2-2.6B-Exp_int4_v0200.litertlm, the file
+# litert-community/LFM2-2.6B-Exp publishes for LiteRT-LM 0.20.0, on the side build v0.20.0-pregpu
+# (android/engine-pins.json litert-lm.v0.20.0-pregpu: the release tag with Google's GPU accelerator loaded at run
+# time); the same build, task and file handling as matrices/lfm2-s26-v0200-a-android.cells, whose header says where
+# the accelerator comes from.
+# First row = the Android llama.cpp session anchor row of matrices/anchors.cells byte for byte.
+# Cooldown: cooldown=300 on the 2.6B row, as on the 2.6B rows of matrices/lfm2-qwen35-s26-pregpu-composite-android.cells.
+# No runs= (the runner's 3 runs).
+# Run from the repo root with the phone reserved for the whole run (the job does not reserve or free it):
+#   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/lfm2-s26-v0200-c-android.cells --suffix lfm2-v0200-c --once --hold-held-by <pid that reserved the phone> --no-post
+# The campaign name holds `dashboard`; the page reads this file's rows only once the dashboard lists this file.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+# litert-community/LFM2-2.6B-Exp at f661c17e7d31645429295bd1ff89d475413abb28:
+#   LFM2-2.6B-Exp_int4_v0200.litertlm 1,531,609,088 B, sha256 0427c38a291913c4ada3ac0819ec1af3fde30caee0fcc434a6a92b96649533d4
+android litert-lm litert-community/LFM2-2.6B-Exp/int4_v0200 native-benchmark-1024x256 backend=gpu engine-build=v0.20.0-pregpu cooldown=300 file=./.dashboard/lfm2-v0200-models/LFM2-2.6B-Exp_int4_v0200.litertlm context-tokens=2048

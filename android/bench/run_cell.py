@@ -2200,6 +2200,17 @@ ANDROID_QUANT_LABELS = {
     "LFM2-2.6B-Exp_int4.litertlm": "int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding",
     "LFM2-2.6B-Exp_int8.litertlm": "int8 dynamic on linears + int8 embedding, convs float",
     "LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm": "int4 + GPU composites (int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding)",
+    # the _int4_v0200 files of the same four repos and litert-community/LFM2.5-1.2B-Instruct (2026-11-30): the files
+    # for LiteRT-LM 0.20.0; each card's file-table words at Hub 74b2cb2c / bd527c8c / ed4c80e4 / f661c17e ("the int4
+    # recipe on an export with GPU composites, ShortConv state channels-last"), with each repo's int4 recipe words; at
+    # 7e144c0d "the int4 recipe above, on a separate export at the same litert-torch commit" as its _int8_v0200 file
+    # (an export with GPU composites): the file holds the odml composites the other four hold (cache_update,
+    # sdpa_transposed, short_conv_step, swiglu, rms_norm, qkv_norm_rope); the card names no state layout for it
+    "LFM2.5-350M_int4_v0200.litertlm": "int4 + GPU composites (ShortConv state channels-last; int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding)",
+    "LFM2-700M_int4_v0200.litertlm": "int4 + GPU composites (ShortConv state channels-last; int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding, convs float)",
+    "LFM2-2.6B_int4_v0200.litertlm": "int4 + GPU composites (ShortConv state channels-last; int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding)",
+    "LFM2-2.6B-Exp_int4_v0200.litertlm": "int4 + GPU composites (ShortConv state channels-last; int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding)",
+    "LFM2.5-1.2B-Instruct_int4_v0200.litertlm": "int4 + GPU composites (int4 blockwise-32 + OCTAV linears, int8 embedding, convs float)",
     # litert-community/Qwen3.5-0.8B's GPU-composite file, the card's file-table words at Hub 8eb8a842
     "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm": "int8 + GPU composites (int8 dynamic on every fully connected weight, the 36 decay/gate projections included)",
     # litert-community/MiniCPM5-2B — labels are the repo manifest's recipe text,
