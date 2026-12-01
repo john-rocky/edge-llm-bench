@@ -1,0 +1,60 @@
+{
+  "conditions": {
+    "instrument": "litert-lm native benchmark() via BenchmarkApp --litert-native-benchmark",
+    "launchIndex": 1,
+    "run": 4,
+    "runs": 4
+  },
+  "device": {
+    "buildConfiguration": "Release",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.19.0 sha256:b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d",
+  "engineVersion": "v0.19.0",
+  "id": "FC8249AA-FEFB-42B7-A38E-1E1D71F2AA9B",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 162.73,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 185.4,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 1.16,
+    "memoryMedianMB": 612.0,
+    "memoryMedianResidentMB": 616.0,
+    "memoryPeakDuringDecodeMB": 638.0,
+    "memoryPostTeardownFootprintMB": 417.0,
+    "memorySampleCount": 22,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 5711.31,
+    "wallSeconds": 2.28
+  },
+  "model": {
+    "displayName": "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "hfFilePatterns": [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId": "litert-community/Qwen3-0.6B",
+    "id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+    "onDiskSizeMB": 344,
+    "parameterCountB": 0.6,
+    "primaryFile": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+  },
+  "provenance": {
+    "harness": "scripts/import_native_benchmark.py",
+    "rawLog": "/Users/USER/code/edge-llm-bench/results/raw/2026-12-02-dashboard-v1-iphone18pro-q06-dynamic-ios/console_litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256.txt"
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-01T18:32:01Z"
+}
