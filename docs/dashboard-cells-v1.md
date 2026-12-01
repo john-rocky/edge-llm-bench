@@ -1264,6 +1264,15 @@ First values: `matrices/dashboard-q06-int8-ios.cells`, one sitting on 2026-10-19
 `dynamic_wi4b32_afp32`, the cpu pair out. Open items: whether the iPhone page should carry the INT8 row at all while
 the other arms are 4-bit, and the upstream issue.
 
+**2026-12-01.** The weekly iOS GPU rows again use
+`Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`, the file replaced on Hugging Face on 2026-10-31.
+In the 2026-12-01 iPhone 18 Pro sitting, LiteRT-LM v0.19.0 created the engine on the Metal GPU
+and completed four short-chat runs and four `native-benchmark-1024x256` runs at context 2048.
+The iPhone 17 Pro and iPhone 18 Pro panels share the same GPU definitions, including the 1K text
+and native 1024×256 cells, which now use this INT4 file.
+The native 1024×256 cell is outside the weekly parts and is filled by a sitting run by hand.
+The GPU anchors keep dynamic INT8 so the anchor series stays comparable, and the CPU rows keep dynamic INT4.
+
 ## Qwen3 0.6B candidate (2026-10-19)
 
 A local candidate for the iPhone Metal failure above, measured beside the current file in one set of runs per device

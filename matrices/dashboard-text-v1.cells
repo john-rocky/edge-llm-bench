@@ -137,12 +137,12 @@ android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=
 # ios rows back to dynamic_wi4b32_afp32 and the cpu pair out.
 # --- Qwen3-0.6B ---
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu
 ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat
 ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 backend=cpu context-tokens=2048
 ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 

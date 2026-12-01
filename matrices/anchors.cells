@@ -14,6 +14,7 @@
 # litert-community/Qwen3-0.6B: their page rows moved to the catalog id
 # litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32. The iOS LiteRT-LM anchor runs the dynamic INT8 bundle (dynamic_int8) from
 # 2026-10-19 12:2x: the INT4 build fails at engine creation on the iPhone's Metal GPU (docs/dashboard-cells-v1.md).
+# 2026-12-01: Weekly iOS GPU payloads return to INT4 after the v0.19.0 sitting. Anchors keep INT8 for continuity and CPU rows keep INT4.
 # The Android LiteRT-LM GPU anchor runs the side build v0.19.0-pregpu (engine-build=; android/engine-pins.json: LiteRT-LM
 # v0.19.0 at the Android pin's commit with Google's prebuilt GPU accelerator, loaded at run time; engine_version v0.19.0),
 # as the weekly Android GPU rows do. The job's side-build preflight reads the payload files only, not this one,
