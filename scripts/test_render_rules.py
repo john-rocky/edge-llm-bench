@@ -1197,6 +1197,26 @@ class WindowsRunnerRows(unittest.TestCase):
             self.assertEqual(bench_common.corrected_quant(arm, mid, new, row), (new, False))
             self.assertEqual(bench_common.corrected_quant(arm, mid, old, dict(row, platform="mac")), (old, False))
 
+    def test_the_hub_int4_label_on_the_iphone_18_pro(self):
+        mid = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
+        fname = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+        old = "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"
+        row = {"platform": "ios", "device": "iPhone19,2", "timestamp": "2026-12-01T15:55:44Z", "model_file": fname}
+        for arm in ("litert-lm", "litert-lm-cpu"):
+            with self.subTest(arm=arm):
+                self.assertEqual(bench_common.corrected_quant(arm, mid, old, row), (new, True))
+                for outside in (dict(row, timestamp="2026-11-30T23:59:59Z"),
+                                dict(row, device="iPhone18,1"),
+                                dict(row, platform="mac", device="Mac16,9"),
+                                dict(row, model_file="Qwen3-0.6B.litertlm")):
+                    self.assertEqual(bench_common.corrected_quant(arm, mid, old, outside), (old, False))
+                self.assertEqual(bench_common.corrected_quant(arm, mid, "", row), ("", False))
+                self.assertEqual(bench_common.corrected_quant(arm, "litert-community/Qwen3-0.6B", old, row), (old, False))
+        self.assertEqual(bench_common.corrected_quant("litert-lm-gpu", mid, old, row), (old, False))
+        self.assertEqual(bench_common.corrected_quant("litert-lm-cpu", mid, old, dict(row, platform="windows")),
+                         (old, False))
+
     def test_a_runs_host_reads_pass_into_each_of_its_records(self):
         # run_job.ps1 (2026-11-07) writes the SSH connections sshd accepted during the engine process and the logical
         # processors' counters over it: every iteration record of the run carries both as the job wrote them, a null

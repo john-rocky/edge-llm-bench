@@ -286,6 +286,7 @@ def fmt_bw(u, estimate_mark: str = "~") -> str:
 # same litert-lm-cpu / litert-lm-gpu arms on the new content (and litert-lm-gpu-igpu, the GPU arm on the PC's integrated
 # GPU, from 2026-11-07), and scripts/run_windows_matrix.py labels them by the same file names. -> (model id, file, first UTC date, labels the rows carry, the label of the content they ran: the
 # recipe as the Hub card states it)
+QWEN3_06B_IOS_DYNAMIC_INT4 = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
 REPLACED_FILE_LABELS = (
     ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-10-31",
      ("INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",),
@@ -295,6 +296,10 @@ REPLACED_FILE_LABELS = (
      "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
     ("litert-community/Qwen3-4B", "qwen3_4b_mixed_int4.litertlm", "2026-10-31",
      ("INT4 (mixed, blockwise gs32)",),
+     "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
+    # iPhone 18 Pro (iPhone19,2) ran the 2026-10-31 Hub file (bf1aba9ce8d96312…) on 2026-12-01 UTC.
+    (QWEN3_06B_IOS_DYNAMIC_INT4, "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-12-01",
+     ("INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",),
      "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"),
 )
 
@@ -308,20 +313,27 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
     .litertlm bundle — + gemma-4 only); other labels render as recorded.
     Until 2026-10-06 only the bare `litert-lm` arm was corrected, so the Mac
     litert-lm-cpu Gemma 4 long-context rows rendered "INT4 (QAT)" beside the
-    GPU arm's wNa8o8. row (a device-runs.csv row: platform, model_file,
+    GPU arm's wNa8o8. row (a device-runs.csv row: platform, device, model_file,
     timestamp) scopes REPLACED_FILE_LABELS; without it that correction is not
     applied. Returns (label, corrected?).
     """
     if (runtime.startswith("litert-lm") and "gemma-4" in model_id.lower()
             and quant == "INT4 (QAT)"):
         return "wNa8o8 (int2/int4/int8 + int8 activations, QAT)", True
-    if (row is not None and row.get("platform") in ("android", "windows")
-            and runtime in ("litert-lm-cpu", "litert-lm-gpu", "litert-lm-gpu-igpu")):
-        for mid, fname, since, carried, label in REPLACED_FILE_LABELS:
-            if (model_id == mid and (row.get("timestamp") or "")[:10] >= since
-                    and file_is(row.get("model_file"), [fname])
-                    and (quant in carried or not quant or quant.startswith("unrecorded"))):
-                return label, True
+    if row is not None:
+        ios_int4 = model_id == QWEN3_06B_IOS_DYNAMIC_INT4
+        if ios_int4:
+            in_scope = (row.get("platform") == "ios" and row.get("device") == "iPhone19,2"
+                        and runtime in ("litert-lm", "litert-lm-cpu"))
+        else:
+            in_scope = (row.get("platform") in ("android", "windows")
+                        and runtime in ("litert-lm-cpu", "litert-lm-gpu", "litert-lm-gpu-igpu"))
+        if in_scope:
+            for mid, fname, since, carried, label in REPLACED_FILE_LABELS:
+                if (model_id == mid and (row.get("timestamp") or "")[:10] >= since
+                        and file_is(row.get("model_file"), [fname])
+                        and (quant in carried or (not ios_int4 and (not quant or quant.startswith("unrecorded"))))):
+                    return label, True
     # Android Qwen3-4B LiteRT records written before 2026-10-06 carry no label:
     # android/bench/run_cell.py's label table lacked qwen3_4b_mixed_int4.litertlm
     # (the only file those cells run) while the Mac catalog labels the same file
