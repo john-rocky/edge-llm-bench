@@ -1,0 +1,79 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "flashAttn" : "auto, set to enabled",
+    "promptVersion" : "noref-2026-10-19",
+    "thinking" : "template-default"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b11721-xcframework.zip",
+  "engineVersion" : "b11721",
+  "id" : "1A05BE2C-5192-4F83-B9D4-988866B76FBF",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 63.77792437819911,
+    "decodeTokensPerSecondWallClock" : 66.74828296969045,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 700,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 15.064001083374023,
+    "interTokenLatencyP95MS" : 15.44797420501709,
+    "interTokenLatencyP99MS" : 15.699028968811035,
+    "memoryAfterGenerationMB" : 374.64363861083984,
+    "memoryAfterLoadMB" : 374.23738861083984,
+    "memoryBaselineMB" : 374.23738861083984,
+    "memoryFinalResidentMB" : 1497.90625,
+    "memoryMedianMB" : 374.64363861083984,
+    "memoryMedianResidentMB" : 1497.90625,
+    "memoryPeakDuringDecodeMB" : 374.73738861083984,
+    "memoryPeakResidentMB" : 1497.90625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 2714.103862451474,
+    "promptTokensPerSecondWallClock" : 1935.2221113101023,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 4.523032069206238
+  },
+  "model" : {
+    "displayName" : "Qwen3-1.7B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen3-1.7B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/Qwen3-1.7B-GGUF",
+    "id" : "unsloth\/Qwen3-1.7B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1107,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "Qwen3-1.7B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "d7f544eead698dbd1f15126ef60b45a1e1933222",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item numbered and explained with two sentences. Let me start by recall",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-01T16:53:05Z"
+}

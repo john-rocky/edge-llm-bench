@@ -1,0 +1,77 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "onnxruntime-genai-ios-0.17.0.zip sha256:699697a1cf0699978083478a028857c188814f027a41b100dad1116cf45ce6cb, ios-arm64 binary sha256:4cd60814bdcb86cff4cac7109874e7daefb9b69decab5f0171b9deb164780ebf",
+  "engineVersion" : "onnxruntime-genai 0.17.0 (release ios xcframework)",
+  "id" : "CDF912C3-A69D-41FB-AF93-246944D63CA7",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 64.68535760402287,
+    "decodeTokensPerSecondWallClock" : 64.64987678081492,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 4861,
+    "generatedTokenCount" : 255,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 15.48004150390625,
+    "interTokenLatencyP95MS" : 16.430020332336426,
+    "interTokenLatencyP99MS" : 17.928004264831543,
+    "loadTimeSeconds" : 0.3934990167617798,
+    "memoryAfterGenerationMB" : 1221.4561386108398,
+    "memoryAfterLoadMB" : 814.7995223999023,
+    "memoryBaselineMB" : 56.439300537109375,
+    "memoryFinalResidentMB" : 1717.140625,
+    "memoryMedianMB" : 1570.2454986572266,
+    "memoryMedianResidentMB" : 1721.4296875,
+    "memoryPeakDuringDecodeMB" : 2343.160110473633,
+    "memoryPeakResidentMB" : 2506.53125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 279.7304141999019,
+    "promptTokensPerSecondWallClock" : 278.735984470031,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 8.805698990821838
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (ORT GenAI CPU)",
+    "hfFilePatterns" : [
+      "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/*"
+    ],
+    "hfRepoId" : "onnx-community\/Qwen3-0.6B-ONNX",
+    "id" : "onnx-community\/Qwen3-0.6B-ONNX",
+    "onDiskSizeMB" : 536,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "onnxruntime\/cpu_and_mobile\/cpu-int4-kld-block-128\/genai_config.json",
+    "quantization" : "int4 + int8 mixed MatMulNBits (92 int4 \/ 105 int8 of 197; per-layer int8 overrides as published), block 128, asymmetric uint8 zero points, fp32 scales, accuracy_level 4; int8 block-128 GatherBlockQuantized embedding; fp32 activations and KV (onnx-community cpu-int4-kld-block-128, Olive 0.11.0.dev0 + ORT GenAI model builder, PR #3 2026-04-20)"
+  },
+  "modelRevision" : "da1453100cf3ff33ef56d17983fc7a8648706db6",
+  "outputSample" : "<think>\nOkay, the user wants me to list 25 distinct things that a phone can do a phone can do that a cloud model cannot. Each item needs two full sentences of explanation.\n\nFirst, I need to identify 2",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "onnxruntime-genai-cpu",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-01T17:57:36Z"
+}

@@ -1,0 +1,83 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "fair",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.19.0 sha256:b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d",
+  "engineVersion" : "v0.19.0",
+  "id" : "AC66FED4-595B-483F-B244-CA9CACDBEDBC",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+      18.952725118443542,
+      18.529095560718847,
+      18.28372108029169,
+      18.555098586892438,
+      18.990984565103023,
+      19.245210907379278,
+      19.320657374110947,
+      19.389842104898193,
+      19.502869950000008
+    ],
+    "decodeTokensPerSecond" : 19.322958230932496,
+    "decodeTokensPerSecondWallClock" : 19.24748814343523,
+    "finalThermalState" : "fair",
+    "firstTokenLatencyMS" : 1460,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "fair",
+    "interTokenLatencyP50MS" : 51.5899658203125,
+    "interTokenLatencyP95MS" : 58.66193771362305,
+    "interTokenLatencyP99MS" : 59.63397026062012,
+    "memoryAfterGenerationMB" : 880.3170928955078,
+    "memoryAfterLoadMB" : 879.9577178955078,
+    "memoryBaselineMB" : 879.9577178955078,
+    "memoryFinalResidentMB" : 1041.859375,
+    "memoryMedianMB" : 880.1764678955078,
+    "memoryMedianResidentMB" : 1041.71875,
+    "memoryPeakDuringDecodeMB" : 882.2545928955078,
+    "memoryPeakResidentMB" : 1041.859375,
+    "peakThermalState" : "fair",
+    "promptTokenCount" : 1123,
+    "promptTokensPerSecond" : 831.0011787207833,
+    "promptTokensPerSecondWallClock" : 769.2492250883639,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 46.477989077568054
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB" : 3750,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it.litertlm",
+    "quantization" : "INT4 (QAT)"
+  },
+  "outputSample" : "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time, zero-latency voice commands:** On-device AI can process voice commands instantly without needing to",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-01T17:24:12Z"
+}

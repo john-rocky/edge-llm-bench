@@ -1,0 +1,72 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "60bd0d7880c82980f9481f8be78862e9b63c58a3",
+  "id" : "55F77C3C-DDAC-497C-A316-A4A0E8BCDA0C",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 38.082838527535124,
+    "decodeTokensPerSecondWallClock" : 37.786036024293225,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 116,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 26.449084281921387,
+    "interTokenLatencyP95MS" : 26.702046394348145,
+    "interTokenLatencyP99MS" : 27.00507640838623,
+    "memoryAfterGenerationMB" : 4592.223983764648,
+    "memoryAfterLoadMB" : 4591.177108764648,
+    "memoryBaselineMB" : 4591.177108764648,
+    "memoryFinalResidentMB" : 1563,
+    "memoryMedianMB" : 4593.723983764648,
+    "memoryMedianResidentMB" : 1563,
+    "memoryPeakDuringDecodeMB" : 4594.223983764648,
+    "memoryPeakResidentMB" : 1563,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 21,
+    "promptTokensPerSecond" : 183.25397979596232,
+    "promptTokensPerSecondWallClock" : 181.22361204983628,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 3.484156012535095
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB" : 3000,
+    "parameterCountB" : 4,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "outputSample" : "## On-Device AI in Simple Terms\n\nImagine you have a really smart little assistant living *inside* your phone, laptop, or smart device, instead of needing to constantly shout into the cloud (the intern",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-01T17:11:22Z"
+}

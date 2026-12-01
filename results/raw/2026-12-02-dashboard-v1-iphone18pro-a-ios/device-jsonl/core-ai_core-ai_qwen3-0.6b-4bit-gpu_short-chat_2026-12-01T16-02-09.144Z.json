@@ -1,0 +1,71 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "1.0.0-10-gbd3c539",
+  "id" : "0BF06953-CCAB-4B39-9DCF-F99124D29FC7",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 238.82646708962906,
+    "decodeTokensPerSecondWallClock" : 236.96110966905619,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 31,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 4.083037376403809,
+    "interTokenLatencyP95MS" : 4.366040229797363,
+    "interTokenLatencyP99MS" : 7.513999938964844,
+    "memoryAfterGenerationMB" : 269.81475830078125,
+    "memoryAfterLoadMB" : 268.68975830078125,
+    "memoryBaselineMB" : 268.68975830078125,
+    "memoryFinalResidentMB" : 642.15625,
+    "memoryMedianMB" : 291.20538330078125,
+    "memoryMedianResidentMB" : 642.1875,
+    "memoryPeakDuringDecodeMB" : 291.28350830078125,
+    "memoryPeakResidentMB" : 642.265625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 19,
+    "promptTokensPerSecond" : 670.5719466684618,
+    "promptTokensPerSecondWallClock" : 605.7124962946635,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 0.5673259496688843
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (Core AI, GPU, 4bit dynamic)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "",
+    "id" : "core-ai\/qwen3-0.6b-4bit-gpu",
+    "onDiskSizeMB" : 320,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "",
+    "quantization" : "INT4 (dynamic, 4bit; macOS-27-era export)"
+  },
+  "outputSample" : "<think>\nOkay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, but on-device AI is a specific typ",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "core-ai",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-01T16:02:09Z"
+}
