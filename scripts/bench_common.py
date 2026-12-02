@@ -58,7 +58,8 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
     # Gemma 3
     ("gemma-3-270m",    "Gemma 3 270M"),
     ("gemma-3-1b",      "Gemma 3 1B"),
-    # Qwen 3.5
+    # Qwen 3.8 / 3.5
+    ("qwen3.8-27b",     "Qwen 3.8 27B"),
     ("qwen3.5-35b-a3b", "Qwen 3.5 35B-A3B (MoE)"),
     ("qwen3.5-27b",     "Qwen 3.5 27B"),
     ("qwen3.5-9b",      "Qwen 3.5 9B"),
@@ -77,6 +78,8 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
     # MiniCPM5: litert-community / mlx-community / openbmb (GGUF, MLX) / core-ai ids
     ("minicpm5-2b",     "MiniCPM5 2B"),
     ("minicpm5-1b",     "MiniCPM5 1B"),
+    ("lfm3-1.7b",       "LFM3 1.7B"),
+    ("lfm-3-1.7b",      "LFM3 1.7B"),
     ("lfm2.5-350m",     "LFM 2.5 350M"),
     ("lfm-2.5-350m",    "LFM 2.5 350M"),
     ("llama-3.2-1b",    "Llama 3.2 1B"),

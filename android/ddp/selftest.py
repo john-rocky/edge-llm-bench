@@ -943,6 +943,114 @@ def check_wrapper_host_run(tmp):
        f"({sorted(p.rsplit('/', 1)[1] for p in want if p in prov['sha'])})")
 
 
+def check_two_launch_llama_bench(tmp, bin_dir):
+    print("--- 2c. two-launch llama-bench on DDP: plan, ddp_cell.sh host run, logcat regex, record.py merge")
+    tools = os.path.join(tmp, "host-tools")
+    dev = os.path.join(tmp, "host-dev-2l")
+    eng_tag = "b99999-2l"
+    eng_root = os.path.join(dev, "engines", eng_tag)
+    bench_bin = os.path.join(eng_root, "bin", "llama-bench")
+    fake_bench = """#!/bin/sh
+sleep 1.1
+case "$*" in
+  *"-p 1024 -n 0"*)
+    echo '[{"n_prompt":1024,"n_gen":0,"n_depth":0,"avg_ts":612.5,"stddev_ts":3.2,"devices":"CPU","backends":"CPU","gpu_info":"","n_gpu_layers":0,"flash_attn":0,"n_ubatch":512}]'
+    ;;
+  *"-p 0 -n 256 -d 1024"*)
+    echo '[{"n_prompt":0,"n_gen":256,"n_depth":1024,"avg_ts":48.2,"stddev_ts":0.4,"devices":"CPU","backends":"CPU","gpu_info":"","n_gpu_layers":0,"flash_attn":0,"n_ubatch":512}]'
+    ;;
+  *)
+    echo "unexpected args: $*" >&2
+    exit 9
+    ;;
+esac
+"""
+    write(bench_bin, fake_bench, 0o644)
+    write(os.path.join(eng_root, "bin", "llama-cli"), "cli\n", 0o644)
+    write(os.path.join(eng_root, "lib", "libggml.so"), "ggml\n")
+    model_local = os.path.join(tmp, "models", "m2l.gguf")
+    write(model_local, "fake gguf\n")
+    model_dev = os.path.join(dev, "models", "org_m_m2l.gguf")
+    write(model_dev, "fake gguf\n")
+
+    bench_sha = run_cell.sha256_file(bench_bin)
+    cli_sha = run_cell.sha256_file(os.path.join(eng_root, "bin", "llama-cli"))
+    ggml_sha = run_cell.sha256_file(os.path.join(eng_root, "lib", "libggml.so"))
+    temp_pins = copy.deepcopy(run_cell.load_pins())
+    temp_pins.setdefault("llama.cpp", {})[eng_tag] = {
+        "llama_cli_sha256": cli_sha, "llama_bench_sha256": bench_sha,
+        "so_files": {"libggml.so": ggml_sha},
+    }
+    local_bin = os.path.join(tmp, "bin-2l")
+    shutil.copytree(eng_root, os.path.join(local_bin, f"llama-{eng_tag}"))
+    cells_2l = os.path.join(tmp, "two-launch.cells")
+    write(cells_2l, f"android llama.cpp org/m native-benchmark-1024x256 engine-build={eng_tag} file=m2l.gguf runs=1\n")
+
+    def fake_model(model_id, filename, dry_run):
+        return {"local": model_local, "bytes": os.path.getsize(model_local), "sha256": run_cell.sha256_file(model_local)}
+
+    args_2l = plan_args(local_bin)
+    args_2l.all_runtimes = True
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)), \
+            patch.object(run_ddp, "model_file", fake_model):
+        p2 = run_ddp.plan(cells_2l, "m1q-36", "selftest-2l-android", args_2l)
+    j2 = p2["jobs"][0] if p2["jobs"] else {}
+    ok(len(p2["jobs"]) == 1 and not p2["skips"] and j2.get("twoLaunch") is True
+       and j2["args"][-1].startswith("--command=") and any(a.startswith("--command2=") for a in j2["args"])
+       and "-p 1024 -n 0" in j2["command"] and "-p 0 -n 256 -d 1024" in j2["command2"],
+       f"two-launch plan: 1 job, 0 skips, twoLaunch=True, --command2 before --command= last ({j2.get('args', [])[-3:]})")
+
+    out_2l = os.path.join(dev, "ddp-out")
+    cmd1 = f"{eng_root}/bin/llama-bench -m {model_dev} -t 4 -p 1024 -n 0 -o json"
+    cmd2 = f"{eng_root}/bin/llama-bench -m {model_dev} -t 4 -p 0 -n 256 -d 1024 -o json"
+    env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""))
+    argv = [
+        "sh", run_ddp.WRAPPER, "--runs=1", "--cooldown=0", "--launch_cooldown=0", "--mask=none",
+        f"--env=LD_LIBRARY_PATH={eng_root}/lib", "--binname=llama-bench", f"--dir={dev}",
+        f"--output_dir={out_2l}", "--timeout=20", "--thermal_wait=1", "--cpucap_wait=1",
+        "--budget=0", "--cell=llama-bench-2l", f"--command2={cmd2}", f"--command={cmd1}",
+    ]
+    r = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=120)
+    ok(r.returncode == 0
+       and all(os.path.isfile(os.path.join(out_2l, f)) for f in (
+           "run1_p1.log", "run1_p1.state", "run1_p1.exit", "run1_p1_logcat.txt",
+           "run1_p2.log", "run1_p2.state", "run1_p2.exit", "run1_p2_logcat.txt",
+           "run1.log", "run1.exit"))
+       and open(os.path.join(out_2l, "run1.exit")).read().strip() == "0"
+       and bool(run_ddp.LOGCAT.match("run1_p1_logcat.txt"))
+       and bool(run_ddp.LOGCAT.match("run1_p2_logcat.txt")),
+       f"ddp_cell.sh two-launch run: p1/p2 logs, states, exits, logcats (matched by LOGCAT), combined run1.log (rc {r.returncode})")
+
+    exec_dir = os.path.join(tmp, "exec-2l")
+    art_dir = os.path.join(exec_dir, "artifacts", record.OUTPUT_DIR.lstrip("/"))
+    shutil.copytree(out_2l, art_dir)
+    # rewrite provenance paths to DEV_DIR so record.witness matches DEV_DIR/engines/<tag>/...
+    prov_path = os.path.join(art_dir, "provenance.txt")
+    write(prov_path, open(prov_path).read().replace(dev, run_cell.DEV_DIR))
+    rec_out = os.path.join(tmp, "rec-2l")
+    os.makedirs(rec_out)
+    meta = {
+        "sessionId": "session-2l", "jobId": "job-2l", "jobDisplayName": j2["displayName"],
+        "executionId": "exec-2l", "jobStartTime": "2026-12-01T00:00:00Z", "jobEndTime": "2026-12-01T00:05:00Z",
+        "executionStartTime": "2026-12-01T00:00:00Z", "executionEndTime": "2026-12-01T00:05:00Z",
+        "resultType": "PASSED", "ddpSessionDir": "ddp/session-2l/j01/exec-2l",
+    }
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+        written, _ = record.records_for_execution(j2, exec_dir, rec_out, meta)
+    recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rec_out, "*.json")))]
+    r0 = recs[0] if recs else {}
+    ok(len(written) == 1 and written[0][1] is True and len(recs) == 1
+       and r0.get("engineVersion") == eng_tag
+       and r0["metrics"].get("promptTokensPerSecond") == 612.5
+       and r0["metrics"].get("promptTokenCount") == 1024
+       and r0["metrics"].get("decodeTokensPerSecond") == 48.2
+       and r0["metrics"].get("generatedTokenCount") == 256
+       and r0["metrics"].get("harnessStamp", "").endswith("+llama-bench-d1024")
+       and len(r0["conditions"].get("launches", [])) == 2
+       and r0["conditions"].get("elapsedScope") == "both-launches-and-the-cooldown-between",
+       f"record.py two-launch merge: clean record with p1 prefill 612.5, p2 decode 48.2, 2 launches, +llama-bench-d1024 ({r0.get('metrics')})")
+
+
 # ---------------------------------------------------------------- 3. the attached-phone route's FAKESELF records
 
 def attached_records(tmp, raw_root, models):
@@ -1929,6 +2037,7 @@ def main():
     check_engine_build(tmp, bin_dir, models)
     check_wrapper_strings(plans)
     check_wrapper_host_run(tmp)
+    check_two_launch_llama_bench(tmp, bin_dir)
     att_out, att_short, att_long, head = attached_records(tmp, raw_root, models)
     check_billed_path(tmp, raw_root, bin_dir, models, head, att_short, att_long)
     check_summary(sum_root, att_out)

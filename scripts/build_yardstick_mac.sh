@@ -17,7 +17,19 @@ YS="$DD_MAC/Build/Products/Release/yardstick"
 
 command -v xcodegen >/dev/null || {
   echo "xcodegen not found — brew install xcodegen" >&2; exit 1; }
-for d in llama.xcframework Anemll LiteRT-LM CoreML-LLM coreai-models; do
+# Verify only the Vendored/ dependencies actually referenced by project.yml's yardstick
+# target (always llama.xcframework and LiteRT-LM; optional local Swift packages Anemll,
+# CoreML-LLM, coreai-models only when active in yardstick's dependencies so lab builds
+# that skip/drop unused third-party arms do not fail this preflight).
+REQUIRED_VENDORED=("llama.xcframework" "LiteRT-LM")
+PROJECT_YML="$REPO/ios/BenchmarkApp/project.yml"
+YARDSTICK_YML="$(awk '/^  yardstick:/{in_y=1; next} in_y && /^  [^ ]/{in_y=0} in_y' "$PROJECT_YML")"
+for pkg in Anemll CoreML-LLM coreai-models; do
+  if printf '%s\n' "$YARDSTICK_YML" | grep -Eq "^[[:space:]]*-[[:space:]]*package:[[:space:]]*${pkg}([[:space:]]|$|#)"; then
+    REQUIRED_VENDORED+=("$pkg")
+  fi
+done
+for d in "${REQUIRED_VENDORED[@]}"; do
   [ -e "$REPO/ios/BenchmarkApp/Vendored/$d" ] || {
     echo "Vendored/$d missing — run ios/BenchmarkApp/scripts/bootstrap.sh first" >&2; exit 1; }
 done

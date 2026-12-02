@@ -178,11 +178,31 @@ def llama_files(pin: dict) -> dict:
     return {"llama-cli.exe": pin["llama_cli_sha256"], **(pin.get("dll_files") or {})}
 
 
-def pinned_label(pins: dict, backend: str) -> str:
+def default_llama_tag(pins_path: pathlib.Path = PINS_PATH) -> str | None:
+    """Default Windows llama.cpp release tag from windows_pins, if present."""
+    try:
+        doc = json.loads(pins_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return (doc.get("windows_pins") or {}).get("llama.cpp")
+
+
+def pinned_label(pins: dict, backend: str, llama_tag: str | None = None,
+                 pins_path: pathlib.Path = PINS_PATH) -> str:
     flavor = LLAMA_FLAVOR[backend]
+    tag = llama_tag or os.environ.get("BENCH_WIN_LLAMA_TAG") or ""
     labels = [k for k, v in pins.items() if v.get("flavor") == flavor]
+    if tag:
+        labels = [k for k in labels if pins[k].get("tag") == tag]
+    elif len(labels) > 1:
+        def_tag = default_llama_tag(pins_path)
+        if def_tag:
+            preferred = [k for k in labels if pins[k].get("tag") == def_tag]
+            if preferred:
+                labels = preferred
     if len(labels) != 1:
-        raise ValueError(f"windows/engine-pins.json: want one {flavor} label, got {labels}")
+        detail = f" for tag {tag!r}" if tag else ""
+        raise ValueError(f"windows/engine-pins.json: want one {flavor} label{detail}, got {labels}")
     return labels[0]
 
 
@@ -370,7 +390,8 @@ def resolve_model(row: WinRow, model_specs: dict) -> tuple:
 
 
 def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
-             engines: list | None = None, run_timeout_s: int = 1800) -> Plan:
+             engines: list | None = None, run_timeout_s: int = 1800,
+             llama_tag: str | None = None) -> Plan:
     rows = load_rows(cells_files, engines)
     models, labels, launches = {}, {}, []
     for row in rows:
@@ -378,7 +399,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         if key not in models:
             models[key] = resolve_model(row, model_specs)
         if row.runtime == "llama.cpp":
-            labels[row.tool] = pinned_label(pins, row.backend)
+            labels[row.tool] = pinned_label(pins, row.backend, llama_tag=llama_tag)
         budget = task_budget(row.task)
         launch = {
             "id": row.row_id,
@@ -550,7 +571,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                     version = f"unknown ({', '.join(bad)} unmatched in {build})"
             artifact = f"{LITERT_EXE} sha256:{shas.get(LITERT_EXE)}"
         else:
-            build = version = pinned_label(pins, row.backend)
+            build = version = plan.labels.get(row.tool) or pinned_label(pins, row.backend)
             want = llama_files(pins[build])
             bad = sorted(n for n, sha in want.items() if shas.get(f"{row.tool}/{n}") != sha)
             if bad:
@@ -718,6 +739,8 @@ def main(argv=None) -> int:
     ap.add_argument("--model-file", action="append", default=[], metavar="[RT:]ID=PATH[:SIZE]",
                     help="staged model file path (repeatable)")
     ap.add_argument("--litert-label", default="unknown", help="engineVersion label for LiteRT-LM rows")
+    ap.add_argument("--llama-tag", default=os.environ.get("BENCH_WIN_LLAMA_TAG") or None,
+                    help="llama.cpp release tag to select from windows/engine-pins.json (default: windows_pins)")
     ap.add_argument("--extra-catalog", default=os.environ.get("BENCH_EXTRA_CATALOG") or None)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
@@ -725,7 +748,13 @@ def main(argv=None) -> int:
     pins = load_pins()
     if args.fetch_only:
         try:
-            fetch_engines(args.engines_dir, pins, sorted(pins), args.dry_run)
+            fetch_labels = (
+                [k for k, v in sorted(pins.items()) if v.get("tag") == args.llama_tag]
+                if args.llama_tag else sorted(pins)
+            )
+            if args.llama_tag and not fetch_labels:
+                raise ValueError(f"windows/engine-pins.json: no llama.cpp entries for tag {args.llama_tag!r}")
+            fetch_engines(args.engines_dir, pins, fetch_labels, args.dry_run)
         except (ValueError, OSError) as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
@@ -741,7 +770,7 @@ def main(argv=None) -> int:
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-windows"
     try:
         specs = parse_model_specs(args.model_file)
-        plan = plan_job(args.cells, campaign, pins, specs, engines)
+        plan = plan_job(args.cells, campaign, pins, specs, engines, llama_tag=args.llama_tag)
     except (ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

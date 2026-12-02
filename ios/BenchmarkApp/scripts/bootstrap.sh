@@ -64,22 +64,33 @@ fi
 
 # 1b. onnxruntime-genai.xcframework (ONNX Runtime GenAI release, CPU EP; the iPhone's
 #     onnxruntime-genai arm): sha-pinned download, sidecar tag and module map.
-./scripts/fetch_ortgenai_xcframework.sh
-
-# 2. Anemll (SwiftPM Package.swift lives in a subdirectory; SPM cannot resolve from a remote URL).
-if [ ! -d "${ANEMLL_DIR}" ]; then
-    echo "Cloning Anemll …"
-    git clone --depth 1 https://github.com/Anemll/Anemll.git "${ANEMLL_DIR}"
-else
-    echo "${ANEMLL_DIR} already present."
+#     Optional: the framework is `optional: true` in project.yml and
+#     ONNXRuntimeGenAIRuntime.swift is canImport-guarded, so a skip or upstream outage
+#     must not abort bootstrapping the other runtimes (Anemll, LiteRT-LM, etc.).
+if [ "${SKIP_ORTGENAI:-0}" = "1" ]; then
+    echo "SKIP_ORTGENAI=1: skipping onnxruntime-genai.xcframework."
+elif ! ./scripts/fetch_ortgenai_xcframework.sh; then
+    echo "WARNING: onnxruntime-genai.xcframework fetch failed; skipping the onnxruntime-genai arm (ONNXRuntimeGenAIRuntime stubs out)." >&2
 fi
 
-# Patch Anemll's swift-transformers pin from branch:main to a tagged 1.x range.
-# Upstream branch:main HEAD removed the Tokenizers product (now target-only),
-# which breaks john-rocky/CoreML-LLM. Pinning to 1.0.0..<2.0.0 keeps both happy.
-if grep -q 'swift-transformers".*branch: "main"' "${ANEMLL_PKG}"; then
-    echo "Patching Anemll Package.swift to pin swift-transformers 1.x …"
-    sed -i '' 's|.package(url: "https://github.com/huggingface/swift-transformers", branch: "main").*|.package(url: "https://github.com/huggingface/swift-transformers", "1.0.0"..<"2.0.0"),|' "${ANEMLL_PKG}"
+# 2. Anemll (SwiftPM Package.swift lives in a subdirectory; SPM cannot resolve from a remote URL).
+if [ "${SKIP_ANEMLL:-0}" = "1" ]; then
+    echo "SKIP_ANEMLL=1: skipping Anemll."
+else
+    if [ ! -d "${ANEMLL_DIR}" ]; then
+        echo "Cloning Anemll …"
+        git clone --depth 1 https://github.com/Anemll/Anemll.git "${ANEMLL_DIR}"
+    else
+        echo "${ANEMLL_DIR} already present."
+    fi
+
+    # Patch Anemll's swift-transformers pin from branch:main to a tagged 1.x range.
+    # Upstream branch:main HEAD removed the Tokenizers product (now target-only),
+    # which breaks john-rocky/CoreML-LLM. Pinning to 1.0.0..<2.0.0 keeps both happy.
+    if [ -f "${ANEMLL_PKG}" ] && grep -q 'swift-transformers".*branch: "main"' "${ANEMLL_PKG}"; then
+        echo "Patching Anemll Package.swift to pin swift-transformers 1.x …"
+        sed -i '' 's|.package(url: "https://github.com/huggingface/swift-transformers", branch: "main").*|.package(url: "https://github.com/huggingface/swift-transformers", "1.0.0"..<"2.0.0"),|' "${ANEMLL_PKG}"
+    fi
 fi
 
 # 3. LiteRT-LM (google-ai-edge). Vendored as a *local* SwiftPM package: the released
@@ -132,7 +143,9 @@ fi
 # 4. CoreML-LLM (john-rocky). Local SwiftPM package (CoreMLLLM product) for the CoreML/ANE
 #    runtime. Tracks the latest default branch; pin a commit if you need exact reproduction.
 COREMLLLM_DIR="${VENDORED_DIR}/CoreML-LLM"
-if [ ! -d "${COREMLLLM_DIR}" ]; then
+if [ "${SKIP_COREML:-0}" = "1" ]; then
+    echo "SKIP_COREML=1: skipping CoreML-LLM."
+elif [ ! -d "${COREMLLLM_DIR}" ]; then
     echo "Cloning CoreML-LLM …"
     git clone --depth 1 https://github.com/john-rocky/CoreML-LLM.git "${COREMLLLM_DIR}"
 else
@@ -156,7 +169,9 @@ COREAI_TAG="${COREAI_TAG:-0.2.0}"
 # shared working checkout other sessions move under us (observed 2026-08-05 at 0.2.1-zoo while
 # the lockfile pins 0.2.0; see CLAUDE.md "Arms").
 COREAI_LOCAL="${COREAI_LOCAL:-$HOME/code/coreai-models-020-bench}"
-if [ ! -e "${COREAI_DIR}" ]; then
+if [ "${SKIP_COREAI:-0}" = "1" ]; then
+    echo "SKIP_COREAI=1: skipping coreai-models."
+elif [ ! -e "${COREAI_DIR}" ]; then
     if [ -d "${COREAI_LOCAL}" ] && grep -qrs "public struct StaticInputBuffer" "${COREAI_LOCAL}/swift/Sources"; then
         echo "Linking coreai-models -> ${COREAI_LOCAL} (patched: has StaticInputBuffer)"
         ln -s "${COREAI_LOCAL}" "${COREAI_DIR}"
@@ -179,7 +194,9 @@ CACTUS_FRAMEWORK="${VENDORED_DIR}/cactus-ios.xcframework"
 # Pinned: cactus main moves fast and artifacts change under it (their 07-09 CQ4 swap
 # is a table-level finding in this repo). This is the commit the published cells used.
 CACTUS_COMMIT="${CACTUS_COMMIT:-1ace6d78}"
-if [ ! -d "${CACTUS_FRAMEWORK}" ]; then
+if [ "${SKIP_CACTUS:-0}" = "1" ]; then
+    echo "SKIP_CACTUS=1: skipping Cactus."
+elif [ ! -d "${CACTUS_FRAMEWORK}" ]; then
     if command -v cmake >/dev/null 2>&1; then
         if [ ! -d "${CACTUS_DIR}" ]; then
             echo "Cloning cactus @ ${CACTUS_COMMIT} …"

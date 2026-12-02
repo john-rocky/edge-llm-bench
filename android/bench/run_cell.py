@@ -1331,12 +1331,14 @@ def cpu_conditions(console, mask=None):
     allowed to run, which conditions.cpuAffinity (the launch mask) is not when the engine
     sets its own affinity (LiteRT-LM: 4-8 on the Pixel 8a's Tensor G3, under taskset f0).
     conditions.cpuMaxFreqMHz = {policy: {"min": the lowest scaling_max_freq the sampler
-    read, "hw": cpuinfo_max_freq, "cpus": the policy's CPUs}} in MHz. capped = the
+    read, "start": the first scaling_max_freq read at launch, "hw": cpuinfo_max_freq,
+    "cpus": the policy's CPUs}} in MHz. capped = the
     policies of the engine's CPUs whose min sat below hw: the engine's CPUs are every
     Cpus_allowed_list it was read with (LiteRT-LM widens its own affinity mid-launch),
     else the launch mask, else every CPU."""
     policies, maxes, allowed = cpu_reads(console)
-    freq = {name: {"min": mhz(min(maxes[name])), "hw": mhz(p["hw"]), "cpus": cpu_list(p["cpus"])}
+    freq = {name: {"min": mhz(min(maxes[name])), "start": mhz(maxes[name][0]),
+                   "hw": mhz(p["hw"]), "cpus": cpu_list(p["cpus"])}
             for name, p in policies.items() if p["hw"] is not None and maxes.get(name)}
     conditions = {"cpusAllowedList": allowed[-1]} if allowed else {}
     if freq:
@@ -1376,8 +1378,13 @@ def two_launch_run(launches):
     freq, allowed = {}, set()
     for launch in launches:
         for name, value in launch["cpuCond"].get("cpuMaxFreqMHz", {}).items():
-            if name not in freq or value["min"] < freq[name]["min"]:
+            if name not in freq:
                 freq[name] = dict(value)
+            else:
+                if value["min"] < freq[name]["min"]:
+                    freq[name]["min"] = value["min"]
+                if "start" in value and ("start" not in freq[name] or value["start"] < freq[name]["start"]):
+                    freq[name]["start"] = value["start"]
         allowed |= cpu_set(launch["cpuCond"].get("cpusAllowedList") or "")
     cond = {"cpusAllowedList": cpu_list(allowed)} if allowed else {}
     if freq:

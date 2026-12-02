@@ -1,5 +1,8 @@
 {
-  "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only).",
+  "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. windows_pins names the default llama.cpp release tag when multiple tags exist for a flavor (--llama-tag / BENCH_WIN_LLAMA_TAG overrides it). llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only).",
+  "windows_pins": {
+    "llama.cpp": "b12110"
+  },
   "litert-lm": {
     "v0.19.0": {
       "tag": "v0.19.0",
@@ -78,6 +81,65 @@
         "llama-cli-impl.dll": "e1448efddfa4a3f06c0feece71a76400a1a78652b7ec449a47b801a4b419b145",
         "llama-common.dll": "8272348ee6890f58f585f29630bbe23a314d5e6c8b33036b0132b96175e3ae25",
         "llama.dll": "d22ed15c25355ba7f25b1f529b717beb144a8034fbdfa70598f3547be5743365"
+      }
+    },
+    "b12110-win-cpu-x64": {
+      "tag": "b12110",
+      "flavor": "cpu",
+      "artifact": "llama-b12110-bin-win-cpu-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-win-cpu-x64.zip",
+      "size": 24708445,
+      "sha256": "98901e327c252875accaf2d1bf364e10e868843b0b63468baad1aa945cdc5da2",
+      "llama_cli_sha256": "4a2d33ee7b3d644936d3526e4f2264ec1f9c554bf244bbfeb5bd5e7cbb6d0fd9",
+      "dll_files": {
+        "ggml-base.dll": "3a0399fa51102a86824255beda9d021ea7e8cd2bd8ca448a43a9a80aa4829290",
+        "ggml.dll": "06dfdff8b7b834c757ec5b5411abfc0f732604fb595eaaffbdc6da563523e8a1",
+        "llama-cli-impl.dll": "d717cbcf8165393d29fda98282018c777de028306f407bc5894eb05f3788474b",
+        "llama-common.dll": "0898e517843e4478b5178621dc878552b4d40a4d47d7b6f1775e7897f4e2344e",
+        "llama.dll": "211b91d86e67c49f12eb97992b45ae4c2fc797d6edab48637835a877c808890e"
+      }
+    },
+    "b12110-win-vulkan-x64": {
+      "tag": "b12110",
+      "flavor": "vulkan",
+      "artifact": "llama-b12110-bin-win-vulkan-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-win-vulkan-x64.zip",
+      "size": 37661146,
+      "sha256": "9732a5e48887ca54d0bfe4af4324dc85fd56cd8cda19b52df3542fa6ebe6874f",
+      "llama_cli_sha256": "4a2d33ee7b3d644936d3526e4f2264ec1f9c554bf244bbfeb5bd5e7cbb6d0fd9",
+      "dll_files": {
+        "ggml-base.dll": "3a0399fa51102a86824255beda9d021ea7e8cd2bd8ca448a43a9a80aa4829290",
+        "ggml-vulkan.dll": "e863e7556e10eeea6888894755552a917ab919004882bdf89d2d684d2b54fc8c",
+        "ggml.dll": "06dfdff8b7b834c757ec5b5411abfc0f732604fb595eaaffbdc6da563523e8a1",
+        "llama-cli-impl.dll": "d717cbcf8165393d29fda98282018c777de028306f407bc5894eb05f3788474b",
+        "llama-common.dll": "0898e517843e4478b5178621dc878552b4d40a4d47d7b6f1775e7897f4e2344e",
+        "llama.dll": "211b91d86e67c49f12eb97992b45ae4c2fc797d6edab48637835a877c808890e"
+      }
+    },
+    "b12110-win-cuda-13.4-x64": {
+      "tag": "b12110",
+      "flavor": "cuda",
+      "artifact": "llama-b12110-bin-win-cuda-13.4-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12110/llama-b12110-bin-win-cuda-13.4-x64.zip",
+      "size": 169175655,
+      "sha256": "dc910a969190b5d42e189afd73117f6bbdd8dd8ed6586342c5e0b82cab62c673",
+      "cudart": {
+        "artifact": "cudart-llama-bin-win-cuda-13.4-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12110/cudart-llama-bin-win-cuda-13.4-x64.zip",
+        "size": 423535356,
+        "sha256": "738f8c251ac22b70c3ae6f83a10cf222725df0395246a2cf58f32bdb85fbe668"
+      },
+      "llama_cli_sha256": "4a2d33ee7b3d644936d3526e4f2264ec1f9c554bf244bbfeb5bd5e7cbb6d0fd9",
+      "dll_files": {
+        "cublas64_13.dll": "1119dbca0a808e0c8850bb4221e330daf0b5ddb348d62d37b6ac533854723df9",
+        "cublasLt64_13.dll": "0f5bc315fef706b5626248ebd74e8a48a9e82fa2f0cad38330f5f70984913107",
+        "cudart64_13.dll": "05bfafcb97bd53b0089568a96e1e5bd6921637bd0853ff7f5342bd31a6a16890",
+        "ggml-base.dll": "3a0399fa51102a86824255beda9d021ea7e8cd2bd8ca448a43a9a80aa4829290",
+        "ggml-cuda.dll": "9ee112d8fca8425e523020393e0efe95c36fcc563eded66b6f1e1546c326f324",
+        "ggml.dll": "06dfdff8b7b834c757ec5b5411abfc0f732604fb595eaaffbdc6da563523e8a1",
+        "llama-cli-impl.dll": "d717cbcf8165393d29fda98282018c777de028306f407bc5894eb05f3788474b",
+        "llama-common.dll": "0898e517843e4478b5178621dc878552b4d40a4d47d7b6f1775e7897f4e2344e",
+        "llama.dll": "211b91d86e67c49f12eb97992b45ae4c2fc797d6edab48637835a877c808890e"
       }
     }
   }

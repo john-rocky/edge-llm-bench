@@ -1559,9 +1559,9 @@ def main():
     ok(rc == 0, f"campaign G exits 0 (got {rc})")
     out_g = os.path.join(raw_root, "selftest-g", "app-path-android")
     lla_g = records(out_g, "llama.cpp_")
-    uncapped = {"policy0": {"min": 1704, "hw": 1704, "cpus": "0-3"},
-                "policy4": {"min": 2367, "hw": 2367, "cpus": "4-7"},
-                "policy8": {"min": 2914, "hw": 2914, "cpus": "8"}}
+    uncapped = {"policy0": {"min": 1704, "start": 1704, "hw": 1704, "cpus": "0-3"},
+                "policy4": {"min": 2367, "start": 2367, "hw": 2367, "cpus": "4-7"},
+                "policy8": {"min": 2914, "start": 2914, "hw": 2914, "cpus": "8"}}
     ok(len(lla_g) == 2 and all(r["conditions"].get("cpuMaxFreqMHz") == uncapped
                                and "protocolFlags" not in r["conditions"] for _, r in lla_g),
        f"uncapped runs: cpuMaxFreqMHz = every policy's min at its hw maximum, no protocolFlags "
@@ -1596,10 +1596,10 @@ def main():
     ok(flags_h == [None, ["cpu-capped"], None],
        f"only the run capped on the engine's cores is flagged cpu-capped (got {flags_h})")
     ok(len(lla_h) == 3
-       and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1418, "hw": 2367, "cpus": "4-7"}
-       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "hw": 1704, "cpus": "0-3"}
+       and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1418, "start": 2367, "hw": 2367, "cpus": "4-7"}
+       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "start": 1704, "hw": 1704, "cpus": "0-3"}
        and lla_h[1][1]["metrics"]["decodeTokensPerSecond"] == 15.0,
-       "the capped run keeps its record and rate; each run records its policies' lowest cap")
+       "the capped run keeps its record and rate; each run records its policies' start and lowest cap")
     gate_h = os.path.join(out_h, "THERMAL_GATE.txt")
     gate_h = open(gate_h).read().splitlines() if os.path.exists(gate_h) else []
     ok(len(gate_h) == 1 and gate_h[0].startswith("cpu-capped llama.cpp_fake_gguf_short-chat_")
@@ -1642,7 +1642,7 @@ def main():
     lit_h3 = records(os.path.join(sum_root, "results", "raw", "selftest-h3", "app-path-android"), "litert-lm-gpu_")
     got_h3 = [(r["conditions"].get("cpusAllowedList"), r["conditions"].get("protocolFlags"),
                r["conditions"].get("cpuMaxFreqMHz", {}).get("policy8")) for _, r in lit_h3]
-    ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "hw": 2914, "cpus": "8"})],
+    ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "start": 2914, "hw": 2914, "cpus": "8"})],
        f"LiteRT-LM: cpusAllowedList 4-8 (the last read), policy8 capped -> cpu-capped (got {got_h3})")
     # H4: the line (2026-10-08, render_leaderboard.CPU_CAP_MAX_DROP_PCT = 15).
     # Run 2's policy4 ceiling falls 10 % (2367 -> 2130 MHz), run 3's 30 % (-> 1657 MHz): the

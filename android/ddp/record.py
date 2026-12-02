@@ -230,6 +230,17 @@ def record_uuid(meta, run, iteration=None):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, name))
 
 
+def _parse_exit(console):
+    exit_code = 1
+    for line in console.splitlines():
+        if line.startswith("EXIT_CODE="):
+            try:
+                exit_code = int(line.split("=", 1)[1])
+            except ValueError:
+                pass
+    return exit_code
+
+
 def records_for_execution(job, exec_dir, out_dir, meta):
     """Write the records of one execution of one job. -> ([(record path or None, clean)], notes)."""
     written, notes = [], []
@@ -268,6 +279,16 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     sampler, cmd, binname = job["sampler"], job["command"], job["binname"]
     model_dev = job["modelDevice"]
     stem = job["stem"]
+    native = (tuple(int(n) for n in job["task"][len("native-benchmark-"):].split("x"))
+              if job["task"].startswith("native-benchmark-") else None)
+    two_launch = bool(job.get("twoLaunch")) or (
+        runtime == "llama.cpp" and bool(native)
+        and os.path.isfile(os.path.join(ddp_out, "run1_p1.log"))
+    )
+    phase_cmds = ([("prefill", cmd), ("decode", job.get("command2") or cmd)]
+                  if two_launch else [(None, cmd)])
+    shown_cmd = " ; ".join(f"{job['env']} {c}" for _, c in phase_cmds)
+    shown_bare = " ; ".join(c for _, c in phase_cmds)
     et = None
     if runtime == "executorch":
         et = parsers.executorch_inputs(run_cell.EXECUTORCH_MODEL_DIR, job["file"], job["task"],
@@ -280,47 +301,104 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     # clean exit is (or may be finishing) the cache build (litert-lm, or llama.cpp GPU side build)
     cache_built = not (runtime == "litert-lm" or (engine_dir and job["backend"] == "gpu" and binname != "llama-bench"))
     for i in range(1, job["runs"] + 1):
-        log_path = os.path.join(ddp_out, f"run{i}.log")
-        if not os.path.isfile(log_path):
-            skipped = os.path.join(ddp_out, f"run{i}.skipped")
-            why = read(skipped).strip() if os.path.isfile(skipped) else "no run log pulled"
-            notes.append(f"{where} run {i}: {why} — no record")
-            written.append((None, False))
-            continue
-        console = read(log_path)
-        state_path = os.path.join(ddp_out, f"run{i}.state")
-        st = parse_state(read(state_path) if os.path.isfile(state_path) else "")
         run_missing = list(missing)
-        raw_status, thermal_name = thermal(st["start"].get("thermal"))
-        end_status, end_name = thermal(st["end"].get("thermal"))
-        batt, end_batt = battery(st["start"].get("battery")), battery(st["end"].get("battery"))
-        if batt["batteryLevel"] is None:
-            run_missing.append(f"battery: no dumpsys battery level before run {i}")
-        scr = screen(st["start"].get("wakefulness"), st["start"].get("stay_on"))
-        t_start, unit = epoch(st["start"])
-        t_end, _ = epoch(st["end"])
-        if t_start is None:
-            if not meta.get("executionStartTime"):
-                notes.append(f"{where} run {i}: no start time in run{i}.state nor in the report — no record")
+        launches = []
+        if two_launch:
+            p1_log = os.path.join(ddp_out, f"run{i}_p1.log")
+            p2_log = os.path.join(ddp_out, f"run{i}_p2.log")
+            if not (os.path.isfile(p1_log) and os.path.isfile(p2_log)):
+                skipped = os.path.join(ddp_out, f"run{i}.skipped")
+                why = read(skipped).strip() if os.path.isfile(skipped) else "no two-launch run logs pulled"
+                notes.append(f"{where} run {i}: {why} — no record")
                 written.append((None, False))
                 continue
-            run_missing.append(f"run {i} start time: not in run{i}.state; the execution's startTime stands in")
-            t_start = datetime.datetime.fromisoformat(meta["executionStartTime"].replace("Z", "+00:00")).timestamp()
-        elapsed = round(t_end - t_start, 1) if t_end is not None and unit else None
-        if elapsed is None:
-            run_missing.append(f"elapsedSeconds: run{i}.state has no start / end epoch")
-        rss_kb = [int(x) for x in (line.split()[1] for line in console.splitlines() if line.startswith("VmRSS"))]
-        rss_mb = statistics.median(rss_kb) / 1024 if rss_kb else None
-        exit_code = 1
-        for line in console.splitlines():
-            if line.startswith("EXIT_CODE="):
-                try:
-                    exit_code = int(line.split("=", 1)[1])
-                except ValueError:
-                    pass
-        cpu_cond, cpu_capped = run_cell.cpu_conditions(console, job["mask"])
-        start_capped = st["gate"].get("cpucap_timed_out") == "1"
-        gate_timed_out = st["gate"].get("thermal_gate_timed_out") == "1"
+            for phase, suffix, phase_cmd in (("prefill", f"run{i}_p1", phase_cmds[0][1]),
+                                             ("decode", f"run{i}_p2", phase_cmds[1][1])):
+                p_console = read(os.path.join(ddp_out, f"{suffix}.log"))
+                p_state_path = os.path.join(ddp_out, f"{suffix}.state")
+                p_st = parse_state(read(p_state_path) if os.path.isfile(p_state_path) else "")
+                p_raw, p_thermal_name = thermal(p_st["start"].get("thermal"))
+                p_end_status, p_end_name = thermal(p_st["end"].get("thermal"))
+                p_batt, p_end_batt = battery(p_st["start"].get("battery")), battery(p_st["end"].get("battery"))
+                p_scr = screen(p_st["start"].get("wakefulness"), p_st["start"].get("stay_on"))
+                p_start, p_unit = epoch(p_st["start"])
+                p_end, _ = epoch(p_st["end"])
+                p_elapsed = round(p_end - p_start, 1) if p_start is not None and p_end is not None and p_unit else None
+                p_cpu_cond, p_cpu_capped = run_cell.cpu_conditions(p_console, job["mask"])
+                launches.append({
+                    "phase": phase, "command": phase_cmd, "pauseBefore": 0.0,
+                    "startCapped": p_st["gate"].get("cpucap_timed_out") == "1",
+                    "gateTimedOut": p_st["gate"].get("thermal_gate_timed_out") == "1",
+                    "thermal": (p_raw, p_thermal_name), "endThermal": (p_end_status, p_end_name),
+                    "battery": p_batt, "endBattery": p_end_batt, "screen": p_scr,
+                    "started": p_start, "ended": p_end, "elapsed": p_elapsed,
+                    "console": p_console, "exitCode": _parse_exit(p_console),
+                    "cpuCond": p_cpu_cond, "cpuCapped": p_cpu_capped,
+                })
+            if launches[0]["ended"] is not None and launches[1]["started"] is not None:
+                launches[1]["pauseBefore"] = max(0.0, launches[1]["started"] - launches[0]["ended"])
+            t_start = launches[0]["started"]
+            if t_start is None:
+                if not meta.get("executionStartTime"):
+                    notes.append(f"{where} run {i}: no start time in run{i}_p1.state nor in the report — no record")
+                    written.append((None, False))
+                    continue
+                run_missing.append(f"run {i} start time: not in run{i}_p1.state; the execution's startTime stands in")
+                t_start = datetime.datetime.fromisoformat(meta["executionStartTime"].replace("Z", "+00:00")).timestamp()
+            have_times = (launches[0]["started"] is not None and launches[1]["started"] is not None
+                          and launches[1]["elapsed"] is not None)
+            run_launches = [dict(l, started=(l["started"] if l["started"] is not None else t_start),
+                                 elapsed=(l["elapsed"] if l["elapsed"] is not None else 0.0)) for l in launches]
+            run = run_cell.two_launch_run(run_launches)
+            console, exit_code, rss_mb = run["console"], run["exitCode"], run["rssMB"]
+            elapsed = round(run["elapsed"], 1) if have_times else None
+            if elapsed is None:
+                run_missing.append(f"elapsedSeconds: run{i}_p1/p2.state missing start / end epoch")
+            raw_status, thermal_name = run["thermal"]
+            end_status, end_name = launches[-1]["endThermal"]
+            batt, end_batt = launches[0]["battery"], launches[-1]["endBattery"]
+            if batt["batteryLevel"] is None:
+                run_missing.append(f"battery: no dumpsys battery level before run {i}")
+            scr = launches[0]["screen"]
+            cpu_cond, cpu_capped = run["cpuCond"], run["cpuCapped"]
+            start_capped = run["startCapped"]
+            gate_timed_out = any(l["gateTimedOut"] for l in launches)
+            log_path = os.path.join(ddp_out, f"run{i}.log")
+        else:
+            log_path = os.path.join(ddp_out, f"run{i}.log")
+            if not os.path.isfile(log_path):
+                skipped = os.path.join(ddp_out, f"run{i}.skipped")
+                why = read(skipped).strip() if os.path.isfile(skipped) else "no run log pulled"
+                notes.append(f"{where} run {i}: {why} — no record")
+                written.append((None, False))
+                continue
+            console = read(log_path)
+            state_path = os.path.join(ddp_out, f"run{i}.state")
+            st = parse_state(read(state_path) if os.path.isfile(state_path) else "")
+            raw_status, thermal_name = thermal(st["start"].get("thermal"))
+            end_status, end_name = thermal(st["end"].get("thermal"))
+            batt, end_batt = battery(st["start"].get("battery")), battery(st["end"].get("battery"))
+            if batt["batteryLevel"] is None:
+                run_missing.append(f"battery: no dumpsys battery level before run {i}")
+            scr = screen(st["start"].get("wakefulness"), st["start"].get("stay_on"))
+            t_start, unit = epoch(st["start"])
+            t_end, _ = epoch(st["end"])
+            if t_start is None:
+                if not meta.get("executionStartTime"):
+                    notes.append(f"{where} run {i}: no start time in run{i}.state nor in the report — no record")
+                    written.append((None, False))
+                    continue
+                run_missing.append(f"run {i} start time: not in run{i}.state; the execution's startTime stands in")
+                t_start = datetime.datetime.fromisoformat(meta["executionStartTime"].replace("Z", "+00:00")).timestamp()
+            elapsed = round(t_end - t_start, 1) if t_end is not None and unit else None
+            if elapsed is None:
+                run_missing.append(f"elapsedSeconds: run{i}.state has no start / end epoch")
+            rss_kb = [int(x) for x in (line.split()[1] for line in console.splitlines() if line.startswith("VmRSS"))]
+            rss_mb = statistics.median(rss_kb) / 1024 if rss_kb else None
+            exit_code = _parse_exit(console)
+            cpu_cond, cpu_capped = run_cell.cpu_conditions(console, job["mask"])
+            start_capped = st["gate"].get("cpucap_timed_out") == "1"
+            gate_timed_out = st["gate"].get("thermal_gate_timed_out") == "1"
         cpu_flags = (["cpu-capped"] if cpu_capped else []) + (["cpu-capped-at-start"] if start_capped else [])
         cache = None
         if runtime == "litert-lm":
@@ -330,11 +408,42 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         launch_id = record_uuid(meta, i)
         et_fields = None
         tests = None
+        bench_flags, bench_cond = [], {}
         cold = True
         if paired:
             iteration_metrics, launch_checks = parsers.context_prompt_results(console, job["contextTokens"], budget)
             iteration_metrics += [{} for _ in range(max(0, 2 - len(iteration_metrics)))]
             metrics = iteration_metrics[0]
+        elif two_launch:
+            metrics, tests = {}, []
+            for launch in launches:
+                launch["tests"] = parsers.parse_llama_bench_json(launch["console"])
+                tests += launch["tests"]
+                test, flags = parsers.llama_bench_launch_test(launch["tests"], launch["phase"], *native)
+                bench_flags += flags
+                if test and launch["phase"] == "prefill":
+                    metrics["promptTokensPerSecond"] = test["avg_ts"]
+                    metrics["promptTokenCount"] = test["n_prompt"]
+                elif test:
+                    metrics["decodeTokensPerSecond"] = test["avg_ts"]
+                    metrics["generatedTokenCount"] = test["n_gen"]
+            bench_cond = {"launches": [{
+                "phase": launch["phase"],
+                "engineCommand": f"{job['env']} {launch['command']}" if engine_dir else launch["command"],
+                **({"cooldownBeforeSeconds": round(launch["pauseBefore"], 1)} if idx else {}),
+                **({"startedAt": datetime.datetime.fromtimestamp(launch["started"], datetime.timezone.utc)
+                    .strftime("%Y-%m-%dT%H:%M:%SZ")} if launch["started"] is not None else {}),
+                "elapsedSeconds": launch["elapsed"], "exitCode": launch["exitCode"],
+                "thermalRawStatus": launch["thermal"][0], "initialThermalState": launch["thermal"][1],
+                **launch["screen"], "batteryLevel": launch["battery"]["batteryLevel"],
+                "cpuCappedAtStart": launch["startCapped"], **launch["cpuCond"], "cpuCapped": launch["cpuCapped"],
+                "llamaBenchTests": [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts")}
+                                    for t in launch["tests"]],
+            } for idx, launch in enumerate(launches)]}
+            cold = False
+            invalid = console.lower().count("invalid decode")
+            launch_checks = {"invalidDecodeCount": invalid,
+                             "protocolFlags": ["invalid-decode"] if invalid else []}
         elif runtime == "llama.cpp" and job["task"].startswith("native-benchmark-"):
             tests = parsers.parse_llama_bench_json(console)
             metrics = {}
@@ -385,7 +494,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             # build (and its command); no device to witness (run_cell's conditions likewise)
             side_cond = {"engineBuild": engine_build}
             if engine_dir:
-                side_cond["engineCommand"] = f"{job['env']} {cmd}"
+                side_cond["engineCommand"] = shown_cmd
         elif engine_dir and runtime == "llama.cpp":
             device = run_cell.LLAMA_DEVICES[job["backend"]]
             bench = binname == "llama-bench"
@@ -396,7 +505,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                          "flashAttn": "auto (llama-bench default)" if bench else "on",
                          "ubatch": run_cell.SIDE_UBATCH if not bench or job["backend"] == "npu"
                          else "512 (llama-bench default)",
-                         "hexagonOpPoll": 1, "engineCommand": f"{job['env']} {cmd}",
+                         "hexagonOpPoll": 1, "engineCommand": shown_cmd,
                          "backendRegistered": lines}
             if not parsers.llama_backend_registered(lines, device, run_cell.LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):
@@ -408,7 +517,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line)
         if exit_code != 0:
             launch_checks["protocolFlags"].append(f"engine-exit-{exit_code}")
-        metrics.update({"coldRun": cold, "harnessStamp": HARNESS_STAMP + (run_cell.EXECUTORCH_STAMP if et else ""),
+        stamp_suffix = (run_cell.EXECUTORCH_STAMP if et
+                        else run_cell.LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch else "")
+        metrics.update({"coldRun": cold, "harnessStamp": HARNESS_STAMP + stamp_suffix,
                         "initialThermalState": thermal_name, "finalThermalState": end_name})
         if rss_mb is not None:
             metrics["memoryMedianResidentMB"] = rss_mb
@@ -421,14 +532,19 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 metrics["memoryPeakResidentMB"] = engine_peak
         if not cache_built:
             metrics["firstEver"] = True
-        if exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags") and not backend_flags:
+        if (exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags")
+                and not backend_flags and not bench_flags):
             cache_built = True
 
         when = datetime.datetime.fromtimestamp(int(t_start), datetime.timezone.utc)
         iso = when.strftime("%Y-%m-%dT%H:%M:%SZ")
         stamp = when.strftime("%Y-%m-%dT%H-%M-%S")
         console_name = f"{stem}_{stamp}_run{i}.log"
-        shutil.copyfile(log_path, os.path.join(out_dir, console_name))
+        if two_launch and not os.path.isfile(log_path):
+            with open(os.path.join(out_dir, console_name), "w") as fh:
+                fh.write(console)
+        else:
+            shutil.copyfile(log_path, os.path.join(out_dir, console_name))
         rec = {
             "schemaVersion": 1,
             "id": record_uuid(meta, i, 1),
@@ -453,7 +569,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **scr, "elapsedSeconds": elapsed,
                            "exitCode": exit_code,
                            **({"engineCache": cache} if cache is not None else {}),
-                           **side_cond},
+                           **side_cond, **bench_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": HARNESS,
                            "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir else ""),
@@ -469,8 +585,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             rec["outputSample"] = (et_fields["text"] or "")[:200]
         rec["conditions"].update({
             "roundIndex": None, "launchIndex": None,
-            "launchID": launch_id, "elapsedScope": "whole-launch",
-            "stateAndMemoryScope": "whole-launch",
+            "launchID": launch_id,
+            "elapsedScope": "both-launches-and-the-cooldown-between" if two_launch else "whole-launch",
+            "stateAndMemoryScope": "both-launches" if two_launch else "whole-launch",
             "batteryTemperatureInitialC": batt.get("temperatureC"),
             "batteryTemperatureFinalC": end_batt.get("temperatureC"),
             "batteryLevelFinal": end_batt.get("batteryLevel"),
@@ -478,7 +595,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "thermalGateTimeoutNonNominal": gate_timed_out and thermal_name != "nominal",
             "initialThermalNonNominal": thermal_name != "nominal",
             "outputTokenBudget": budget,
-            "engineCommand": f"{job['env']} {cmd}" if engine_dir else cmd, **launch_checks,
+            "engineCommand": shown_cmd if engine_dir else shown_bare, **launch_checks,
         })
         rec["conditions"]["ddp"] = {
             "sessionId": meta["sessionId"], "jobId": meta["jobId"], "executionId": meta["executionId"],
@@ -531,18 +648,20 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
-            if cpu_flags or backend_flags:
+            if cpu_flags or backend_flags or bench_flags:
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
-                                                      + cpu_flags + backend_flags)
+                                                      + cpu_flags + backend_flags + bench_flags)
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(out_dir, name), "w") as fh:
                 json.dump(row, fh, indent=2)
         d = metrics.get("decodeTokensPerSecond")
         clean = bool(exit_code == 0 and d and not launch_checks.get("protocolFlags")
-                     and not any_text_failure and not backend_flags)
+                     and not any_text_failure and not backend_flags and not bench_flags)
         written.append((os.path.join(out_dir, f"{stem}_{stamp}_run{i}"), clean))
         notes.append(f"{where} run {i}/{job['runs']} {'OK' if clean else f'FAIL(exit={exit_code})'} "
                      f"decode={d} thermal={thermal_name}->{end_name}")
+        if bench_flags:
+            notes.append(f"llama-bench counts {stem}_{stamp}_run{i}: {', '.join(bench_flags)}")
         if cpu_capped:
             notes.append(f"cpu-capped {stem}_{stamp}_run{i}: " + "; ".join(cpu_capped)
                          + " — the record stays, no number pools it (cpu-cap-rule)")
