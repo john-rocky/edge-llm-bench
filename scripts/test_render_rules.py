@@ -574,6 +574,38 @@ class ExecuTorchArm(unittest.TestCase):
         self.assertEqual(got, {"executorch-xnnpack": ("measured", 124.5, 3), "executorch-qnn": ("missing", None, 0)})
 
 
+class IPhoneNativeBackend(unittest.TestCase):
+    def test_validate_iphone_native_backend(self):
+        native = "native-benchmark-1024x256"
+        backend_rule = "ios llama.cpp native-benchmark rows (backend=cpu|gpu)"
+        cases = (
+            (f"ios llama.cpp org/model {native}", None),
+            (f"ios llama.cpp org/model {native} backend=cpu", None),
+            (f"ios llama.cpp org/model {native} backend=gpu", None),
+            (f"ios llama.cpp org/model {native} backend=npu", backend_rule),
+            ("ios llama.cpp org/model short-chat", None),
+            ("ios llama.cpp org/model short-chat backend=cpu", backend_rule),
+            ("ios llama.cpp org/model short-chat backend=gpu", backend_rule),
+            (f"ios mlx-swift org/model {native}", None),
+            (f"ios mlx-swift org/model {native} backend=cpu", backend_rule),
+            (f"ios mlx-swift org/model {native} backend=gpu", backend_rule),
+            (f"mac llama.cpp org/model {native}", None),
+            (f"mac llama.cpp org/model {native} backend=gpu", backend_rule),
+            (f"android llama.cpp org/model {native}", None),
+            (f"android llama.cpp org/model {native} backend=cpu", "android llama.cpp takes backend=npu|gpu"),
+        )
+        with tempfile.TemporaryDirectory(prefix="validate-ios-native-") as tmp:
+            cells = pathlib.Path(tmp, "iphone.cells")
+            for row, error in cases:
+                with self.subTest(row=row):
+                    cells.write_text(row + "\n")
+                    errors, warnings = validate_cells.validate_file(cells)
+                    if error is None:
+                        self.assertEqual((errors, warnings), ([], []))
+                    else:
+                        self.assertTrue(any(error in message for message in errors), errors)
+
+
 class ProtocolRegime(unittest.TestCase):
     """A protocol cell (native-benchmark-*: one launch of an engine's own benchmark entry, its first
     call cold, the rest warm) headlines the protocol's regime on every platform and for

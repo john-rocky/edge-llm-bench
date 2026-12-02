@@ -382,13 +382,13 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "(unplug discipline is a human step)")
             if opts.get("backend") and not (
                     plat in ("android", "windows")
-                    or (plat == "mac" and rt in ("litert-lm", "onnxruntime-genai", "core-ai"))
-                    or (plat == "ios" and rt in ("litert-lm", "onnxruntime-genai", "core-ai")) or rt == "executorch"):
+                    or (plat in ("mac", "ios") and rt in ("litert-lm", "onnxruntime-genai", "core-ai"))
+                    or (plat == "ios" and rt == "llama.cpp" and NATIVE_TASK.match(task)
+                        and opts["backend"] in CPU_GPU)
+                    or rt == "executorch"):
                 errors.append(f"{where}: backend= is for android / windows cells and mac / ios "
-                              "litert-lm, onnxruntime-genai and core-ai cells only (the Mac and iPhone "
-                              "runners forward it as --litert-backend, the ORT GenAI driver as its "
-                              "execution provider; core-ai's backend=ane is arm identity only; every "
-                              "other Apple arm encodes its backend in the model id)")
+                              "litert-lm, onnxruntime-genai and core-ai cells, plus executorch and "
+                              "ios llama.cpp native-benchmark rows (backend=cpu|gpu)")
             if plat == "windows":
                 if rt not in ("litert-lm", "llama.cpp"):
                     errors.append(f"{where}: windows v1 rows are litert-lm or llama.cpp "

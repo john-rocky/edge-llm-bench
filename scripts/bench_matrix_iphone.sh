@@ -41,8 +41,9 @@
 # native-benchmark-<P>x<D> rows (2026-10-08, docs/coreai-arm-v1.md): one launch runs the
 # engine's own benchmark instead of a task — litert-lm --litert-native-benchmark (runs= calls of
 # benchmark(), call 1 cold), core-ai --coreai-native-benchmark (Apple's llm-benchmark measurement
-# on the stock path: runs= timed trials after the warmup trial, printed as trial 0, cold). The
-# app writes no record for them: the console's YARDSTICK_NATIVE_OK lines are imported with
+# on the stock path: runs= timed trials after the warmup trial, printed as trial 0, cold). llama.cpp
+# and mlx-swift use --task native-benchmark-<P>x<D> and also write records on the device. The
+# console's YARDSTICK_NATIVE_OK lines are imported with
 # scripts/import_native_benchmark.py --schema-v1 into <campaign>/app-path-native/, --like = this
 # campaign's task record of the same arm and model (so a model's task row runs first; without
 # one the console is listed in NATIVE_IMPORT_PENDING.txt). No capture gate on them. A core-ai
@@ -212,28 +213,40 @@ count_lines(){ # <pattern> <file> -> how many lines of the file match (0 when it
 }
 
 native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — one native-benchmark launch
-  # The engine's own benchmark instead of a task (header: native-benchmark rows). `--task`
-  # still names a real task id (the app reads it before the native branch). Always returns 0:
-  # a launch with no YARDSTICK_NATIVE_OK line is logged, and the session goes on.
+  # Legacy native flags use a catalog task as a placeholder. The newer path uses the native
+  # task id directly. A launch with no YARDSTICK_NATIVE_OK line is logged and the session goes on.
   local rt="$1" mid="$2" task="$3" runs="$4"; shift 4
-  local flag arm=""
+  local flag="" arm="$rt" launch_task="$task" native_args=()
   case "$rt" in
-    litert-lm) flag=--litert-native-benchmark; arm=litert-lm ;;
+    litert-lm) flag=--litert-native-benchmark ;;
     core-ai)   flag=--coreai-native-benchmark; arm=core-ai-ane ;;
+    llama.cpp|mlx-swift) ;;
     *) echo "SKIPPED $rt $mid $task reason=no-native-benchmark-entry-on-ios" | tee -a "$OUT/SKIPPED.txt"; return 0 ;;
   esac
-  # a LiteRT-LM CPU row stamps litert-lm-cpu (--litert-backend cpu among the extra args)
+  if [ -n "$flag" ]; then
+    launch_task=short-chat
+    native_args=("$flag" "${task#native-benchmark-}")
+  fi
+  # Match the app's CPU arm labels. Keep llama.cpp CPU and Metal in separate import logs.
   local a prev=""
-  for a in "$@"; do [ "$prev" = "--litert-backend" ] && [ "$a" = cpu ] && arm=litert-lm-cpu; prev="$a"; done
-  local logf="$OUT/console_$(echo "${rt}_${mid}_${task}" | tr '/.' '__').txt"
+  for a in "$@"; do
+    case "$prev/$a" in
+      --litert-backend/cpu) arm=litert-lm-cpu ;;
+      --llama-backend/cpu) arm=llama.cpp-cpu ;;
+    esac
+    prev="$a"
+  done
+  local console_rt="$rt"
+  [ "$rt" = llama.cpp ] && console_rt="$arm"
+  local logf="$OUT/console_$(echo "${console_rt}_${mid}_${task}" | tr '/.' '__').txt"
   local ok0 fatal0 t0 t1 ok fatal
   ok0="$(count_lines YARDSTICK_NATIVE_OK "$logf")"; fatal0="$(count_lines YARDSTICK_FATAL "$logf")"
   t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  log "CELL $rt / $mid / $task runs=$runs (native: one launch, $flag) $* ($(date +%H:%M:%S))"
+  log "CELL $rt / $mid / $task runs=$runs (native: one launch, ${flag:---task}) $* ($(date +%H:%M:%S))"
   gtimeout --kill-after=30 "$CELL_TIMEOUT" \
     xcrun devicectl device process launch --console --terminate-existing --device "$DEV" "$APP" \
-    -- --yardstick-autorun --runtime "$rt" --model-id "$mid" --task short-chat --runs "$runs" "$@" \
-    "$flag" "${task#native-benchmark-}" \
+    -- --yardstick-autorun --runtime "$rt" --model-id "$mid" --task "$launch_task" --runs "$runs" "$@" \
+    ${native_args[@]+"${native_args[@]}"} \
     </dev/null 2>&1 | tee -a "$logf" \
     | grep -E "YARDSTICK_(BEGIN|NATIVE_OK|WARN|FATAL|ALL_DONE)" || true
   t1="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -245,7 +258,7 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t0" "$t1" "$arm" "$mid" "$task" "$runs" "$ok" "$fatal" \
     >> "$OUT/native_launches.tsv"
   echo "native lines=$ok fatal=$fatal ($(basename "$logf"))"
-  native_import "$arm" "$mid" "$logf"
+  native_import "$arm" "$mid" "$logf" "$task"
   return 0
 }
 
@@ -270,8 +283,8 @@ if best:
 PY
 }
 
-native_import(){ # <arm> <model-id> <console log> -> schema-v1 records in app-path-native/, or a NATIVE_IMPORT_PENDING line
-  local arm="$1" mid="$2" logf="$3" like dev instrument rc=0
+native_import(){ # <arm> <model-id> <console log> <task> -> schema-v1 records in app-path-native/, or NATIVE_IMPORT_PENDING
+  local arm="$1" mid="$2" logf="$3" task="$4" like dev instrument rc=0
   if [ ! -s "$logf.launch_times" ]; then
     echo "NATIVE_IMPORT_PENDING $(basename "$logf") (no launch printed a YARDSTICK_NATIVE_OK line)" \
       | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
@@ -291,6 +304,8 @@ native_import(){ # <arm> <model-id> <console log> -> schema-v1 records in app-pa
   fi
   case "$arm" in
     core-ai-ane) instrument="core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via BenchmarkApp --coreai-native-benchmark" ;;
+    llama.cpp|llama.cpp-cpu) instrument="llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task $task" ;;
+    mlx-swift) instrument="mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task $task" ;;
     *) instrument="litert-lm native benchmark() via BenchmarkApp --litert-native-benchmark" ;;
   esac
   # every launch of the console so far, again: the importer numbers a console's lines 1..N, so the
@@ -403,10 +418,12 @@ cmd_run(){
     fi
     case "$task" in native-benchmark-*)
       # the engine's own benchmark: one launch, its console lines imported, no capture gate
-      # cool-wait=<s> (litert-lm): the app pauses s seconds before every benchmark() call, longer
-      # (up to 2s) while the phone is not back at nominal (BenchmarkApp --native-cool-wait)
+      [ -n "$be" ] && [ "$rt" = llama.cpp ] && extra+=(--llama-backend "$be")
+      # The app pauses before each call, up to twice as long while thermal state stays elevated.
       local coolwait; coolwait="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
-      [ -n "$coolwait" ] && [ "$rt" = litert-lm ] && extra+=(--native-cool-wait "$coolwait")
+      case "$rt" in litert-lm|llama.cpp|mlx-swift)
+        [ -n "$coolwait" ] && extra+=(--native-cool-wait "$coolwait") ;;
+      esac
       native_cell "$rt" "$mid" "$task" "$runs" ${extra[@]+"${extra[@]}"}
       continue ;;
     esac
