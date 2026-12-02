@@ -1618,6 +1618,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     rows = load_rows()
     admitted_map = load_admission()
     tracked = tracked_campaign_dirs()
+    page_only = set(schedule.get("page_only_campaigns", []))
     sitting_dirs = set(sitting)
     plat = CSV_PLATFORM[PLATFORM_TOKEN[platform]]
     regime = REGIME[PLATFORM_TOKEN[platform]]
@@ -1639,6 +1640,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
         for r in rows:
             if (r["platform"] == plat and r["device"] == ident and r["runtime"] == c["arm"]
                     and r["model_id"] == c["model_id"] and r["task"] == c["task"]
+                    and os.path.basename(r["campaign"]) not in page_only
                     and r["campaign"] != campaign_rel_path
                     and (tracked is None or os.path.basename(r["campaign"]) in tracked
                          or r["campaign"] in sitting_dirs)

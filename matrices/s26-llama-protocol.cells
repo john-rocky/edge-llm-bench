@@ -1,0 +1,11 @@
+# Galaxy S26 native protocol definitions, with the context sized by llama-bench.
+android llama.cpp LiquidAI/LFM2.5-350M-GGUF native-benchmark-1024x256 file=LFM2.5-350M-Q4_K_M.gguf
+android llama.cpp LiquidAI/LFM2.5-350M-GGUF native-benchmark-1024x256 file=LFM2.5-350M-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp LiquidAI/LFM2-700M-GGUF native-benchmark-1024x256 file=LFM2-700M-Q4_K_M.gguf
+android llama.cpp LiquidAI/LFM2-700M-GGUF native-benchmark-1024x256 file=LFM2-700M-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp LiquidAI/LFM2-2.6B-GGUF native-benchmark-1024x256 file=LFM2-2.6B-Q4_K_M.gguf
+android llama.cpp LiquidAI/LFM2-2.6B-GGUF native-benchmark-1024x256 file=LFM2-2.6B-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 file=LFM2-2.6B-Exp-Q4_K_M.gguf
+android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 file=LFM2-2.6B-Exp-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q4_K_M.gguf
+android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon

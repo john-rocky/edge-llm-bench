@@ -1,0 +1,5 @@
+# Galaxy S26 llama.cpp native protocol sitting B, started 2026-12-01 22:13:08 JST. Legacy context option was ignored by llama-bench.
+android litert-lm litert-community/Qwen3-0.6B short-chat anchor=1 runs=3 backend=gpu engine-build=v0.19.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android llama.cpp LiquidAI/LFM2-2.6B-GGUF native-benchmark-1024x256 cooldown=300 file=LFM2-2.6B-Q4_K_M.gguf context-tokens=2048
+android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 cooldown=300 file=LFM2-2.6B-Exp-Q4_K_M.gguf context-tokens=2048
