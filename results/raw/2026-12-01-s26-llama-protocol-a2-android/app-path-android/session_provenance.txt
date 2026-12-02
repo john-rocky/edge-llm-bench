@@ -1,0 +1,2 @@
+session start 2026-12-01 23:43:22 cells=matrices/s26-llama-protocol-a2-android.cells cooldown=120s
+gate retry llama.cpp LiquidAI/LFM2.5-350M-GGUF native-benchmark-1024x256 verdict=SPREAD 14.4 (block re-run, not interleaved)

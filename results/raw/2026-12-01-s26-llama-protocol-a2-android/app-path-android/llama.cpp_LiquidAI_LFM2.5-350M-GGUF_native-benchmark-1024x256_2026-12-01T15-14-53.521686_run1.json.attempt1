@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "id": "bfbb9764-f58b-44a6-b68f-2189df18a716",
+  "runtime": "llama.cpp",
+  "engineVersion": "b11721",
+  "engineArtifact": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
+  "model": {
+    "id": "LiquidAI/LFM2.5-350M-GGUF",
+    "quantization": "Q4_K_M",
+    "file": "LiquidAI_LFM2.5-350M-GGUF_LFM2.5-350M-Q4_K_M.gguf",
+    "sha256": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4"
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-01T15:14:53Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging"
+  },
+  "conditions": {
+    "sampler": "n/a (llama-bench)",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 2227.2,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 2227.2,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": "llama-bench-managed",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 145.4,
+    "exitCode": 0,
+    "launches": [
+      {
+        "phase": "prefill",
+        "engineCommand": "./llama-bench -m /data/local/tmp/llmbench/models/LiquidAI_LFM2.5-350M-GGUF_LFM2.5-350M-Q4_K_M.gguf -t 4 -p 1024 -n 0 -o json",
+        "startedAt": "2026-12-01T15:12:28Z",
+        "elapsedSeconds": 14.4,
+        "exitCode": 0,
+        "thermalRawStatus": 0,
+        "initialThermalState": "nominal",
+        "screen": "on-usb",
+        "screenSource": "measured",
+        "stayOnWhilePluggedIn": "2",
+        "batteryLevel": 0.79,
+        "cpuCappedAtStart": false,
+        "cpusAllowedList": "0-7",
+        "cpuMaxFreqMHz": {
+          "policy0": {
+            "min": 2227.2,
+            "hw": 3628.8,
+            "cpus": "0-5"
+          },
+          "policy6": {
+            "min": 2227.2,
+            "hw": 4742.4,
+            "cpus": "6-7"
+          }
+        },
+        "cpuCapped": [
+          "policy0 min 2227.2/3628.8 MHz (cpus 0-5)",
+          "policy6 min 2227.2/4742.4 MHz (cpus 6-7)"
+        ],
+        "llamaBenchTests": [
+          {
+            "n_prompt": 1024,
+            "n_gen": 0,
+            "n_depth": 0,
+            "avg_ts": 449.584925,
+            "stddev_ts": 79.914553
+          }
+        ]
+      },
+      {
+        "phase": "decode",
+        "engineCommand": "./llama-bench -m /data/local/tmp/llmbench/models/LiquidAI_LFM2.5-350M-GGUF_LFM2.5-350M-Q4_K_M.gguf -t 4 -p 0 -n 256 -d 1024 -o json",
+        "cooldownBeforeSeconds": 120,
+        "startedAt": "2026-12-01T15:14:42Z",
+        "elapsedSeconds": 10.8,
+        "exitCode": 0,
+        "thermalRawStatus": 0,
+        "initialThermalState": "nominal",
+        "screen": "on-usb",
+        "screenSource": "measured",
+        "stayOnWhilePluggedIn": "2",
+        "batteryLevel": 0.79,
+        "cpuCappedAtStart": false,
+        "cpusAllowedList": "0-7",
+        "cpuMaxFreqMHz": {
+          "policy0": {
+            "min": 2227.2,
+            "hw": 3628.8,
+            "cpus": "0-5"
+          },
+          "policy6": {
+            "min": 2227.2,
+            "hw": 4742.4,
+            "cpus": "6-7"
+          }
+        },
+        "cpuCapped": [
+          "policy0 min 2227.2/3628.8 MHz (cpus 0-5)",
+          "policy6 min 2227.2/4742.4 MHz (cpus 6-7)"
+        ],
+        "llamaBenchTests": [
+          {
+            "n_prompt": 0,
+            "n_gen": 256,
+            "n_depth": 1024,
+            "avg_ts": 159.430928,
+            "stddev_ts": 19.578675
+          }
+        ]
+      }
+    ],
+    "protocolFlags": [
+      "cpu-capped"
+    ]
+  },
+  "metrics": {
+    "promptTokensPerSecond": 449.584925,
+    "promptTokenCount": 1024,
+    "decodeTokensPerSecond": 159.430928,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1+llama-bench-d1024",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 510.75,
+    "memoryPeakResidentMB": 525.87109375
+  },
+  "provenance": {
+    "rawLog": "llama.cpp_LiquidAI_LFM2.5-350M-GGUF_native-benchmark-1024x256_2026-12-01T15-14-53.521686_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}
