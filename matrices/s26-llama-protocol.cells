@@ -9,3 +9,7 @@ android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 file=LFM
 android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 file=LFM2-2.6B-Exp-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
 android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q4_K_M.gguf
 android llama.cpp unsloth/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 file=gemma-4-E2B-it-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 file=gemma-4-E4B-it-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp bartowski/ai9stars_G9v3-3B-GGUF native-benchmark-1024x256 file=ai9stars_G9v3-3B-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon
+android llama.cpp ibm-granite/granite-4.0-micro-GGUF native-benchmark-1024x256 file=granite-4.0-micro-Q4_K_M.gguf backend=gpu engine-build=b11469-snapdragon

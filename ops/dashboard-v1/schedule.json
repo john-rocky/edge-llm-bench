@@ -18,7 +18,9 @@
   "page_only_campaigns": [
     "2026-12-01-s26-llama-protocol-a2-android",
     "2026-12-01-s26-llama-protocol-b-android",
-    "2026-12-02-s26-llama-protocol-g-android"
+    "2026-12-02-s26-llama-protocol-g-android",
+    "2026-12-02-s26-llama-protocol-opencl-android",
+    "2026-12-03-m4max-protocol-mac"
   ],
   "admission": {
     "min_anchor_runs": 2,

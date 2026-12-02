@@ -1,0 +1,2 @@
+# Galaxy S26, December 2–3, 2026.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf

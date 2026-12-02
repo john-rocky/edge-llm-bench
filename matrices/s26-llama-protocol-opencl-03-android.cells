@@ -1,0 +1,2 @@
+# Galaxy S26, December 2–3, 2026.
+android llama.cpp LiquidAI/LFM2-2.6B-GGUF native-benchmark-1024x256 file=LFM2-2.6B-Q4_K_M.gguf runs=3 cooldown=300 backend=gpu engine-build=b11469-snapdragon
