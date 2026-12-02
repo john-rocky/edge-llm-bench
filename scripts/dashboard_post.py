@@ -712,8 +712,55 @@ def screen_phrase(s):
     if not s["fail"]:
         return "text screen: none"
     n = len(s["fail"])
-    return (f"text screen: {n} cell{'' if n == 1 else 's'} text-fail ("
+    return (f"text screen: {n} configuration{'' if n == 1 else 's'} text-fail ("
             + ", ".join(f"{arm} {model} {task} {off}/{runs} runs" for arm, model, task, off, runs in s["fail"]) + ")")
+
+
+# Public wording for details copied from records. Preserve literal filenames and
+# ordinary uses such as "command line", "two lines", "round trip" and "ARM".
+PUBLIC_WORDS = {
+    "cell": "configuration", "cells": "configurations", "pin": "fix", "pins": "fixes",
+    "pinned": "fixed", "sitting": "run", "sittings": "runs", "round": "pass",
+    "rounds": "passes", "gate": "spread check", "gates": "spread checks",
+    "line": "limit", "lines": "entries", "lane": "workflow", "lanes": "workflows",
+    "ladder": "sequence", "ladders": "sequences", "leg": "stage", "legs": "stages",
+    "walk": "review", "walks": "reviews", "walked": "reviewed", "arm": "runtime",
+    "arms": "runtimes",
+}
+# Apply the same phrases to quoted log details as to the surrounding message.
+PUBLIC_PHRASES = {
+    "(gate retry)": "(spread-check retry)",
+    "gate retries kept": "spread-check retries kept",
+    "gate re-runs deferred": "spread-check re-runs deferred",
+    "past the line": "past the limit of",
+    "cells with a number before and none now": "rows with a number before and none now",
+}
+PUBLIC_TEXT = re.compile(
+    r"`[^`\n]*`|(?i:command[- ]lines?|(?:first|last|one|single|each|per|new|next|same|two|three|\d+)[- ]lines?"
+    r"|lines?[- ](?:of \w+|numbers?|segments?|breaks?|by line|endings?)|line-(?:oriented|by-line)"
+    r"|end of line|round[- ]trips?|round[- ]robin|walk[- ]?through|pin (?:code|number))"
+    r"|(?<!\w)(?P<phrase>(?i:" + "|".join(map(re.escape, PUBLIC_PHRASES)) + r"))(?!\w)"
+    r"|(?P<file>(?<![\w/.-])(?:[\w./-]+\.cells|cells\.csv|GATE_DEFERRED\.txt|FLAGGED\.txt)\b)"
+    r"|\b(?P<word>arm|arms|pin|pins|(?i:"
+    + "|".join(w for w in PUBLIC_WORDS if w not in {"arm", "arms", "pin", "pins"}) + r"))\b"
+)
+
+
+def public_text(text):
+    def replace(match):
+        if match["phrase"]:
+            return PUBLIC_PHRASES[match["phrase"].lower()]
+        if match["file"]:
+            return f"`{match[0]}`"
+        if match["word"]:
+            return PUBLIC_WORDS[match["word"].lower()]
+        return match[0]
+    return PUBLIC_TEXT.sub(replace, text)
+
+
+def quote_matrix(description):
+    """A session may append a selection note after its matrix filename."""
+    return re.sub(r"^(\S+?\.cells)\b", r"`\1`", description)
 
 
 def message_subject(f, page=False):
@@ -731,9 +778,10 @@ def message_subject(f, page=False):
 
     start = f["start"]
     subject = (f"{start:%Y-%m-%d} " if start else "") + device_text(f)
-    sitting = f"dashboard-job sitting {when_text(start, f['end'])}"
+    sitting = f"dashboard-job run {when_text(start, f['end'])}"
     if not page:
-        cells = ", ".join(f"{have}/{exp} cells of {name}" for name, have, exp in f["cells"])
+        cells = ", ".join(f"{have}/{exp} configurations of {quote_matrix(name)}"
+                          for name, have, exp in f["cells"])
         sitting = f"{cells or 'the anchor phase only'} in one {sitting} ({anchor_text(f)})"
     if f.get("hand_dirs"):
         sitting += f"; {hand_subject} {hand_runs}"
@@ -750,10 +798,10 @@ def commit_message(f, lines_a, lines_b, waived):
     screen = screen_phrase(f.get("screen"))
     if screen:
         text += "; " + screen
-    caps = f"cpu-capped counted {f['capped_in']}/{f['runs']}, past the line {f['capped_past']}"
+    caps = f"cpu-capped counted {f['capped_in']}/{f['runs']}, past the limit of {f['capped_past']}"
     if f.get("ddp"):
         per_arm = lambda c: ", ".join(f"{a} {n}" for a, n in sorted(c.items())) or "none"
-        caps = (f"cpu-capped counted {f['capped_in']}/{f['runs']} ({per_arm(f['arms_in'])}), past the line "
+        caps = (f"cpu-capped counted {f['capped_in']}/{f['runs']} ({per_arm(f['arms_in'])}), past the limit of "
                 f"{f['capped_past']} ({per_arm(f['arms_past'])}; a lab unit starts capped: no number)")
     fails = f["failures"]
     fail_text = ("none" if not fails else "; ".join(short(x, 90) for x in fails[:2])
@@ -762,10 +810,10 @@ def commit_message(f, lines_a, lines_b, waived):
     msg = f"results {subject}, {arms}: {sitting}; {text}; {caps}; FAILURES: {fail_text}"
     retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln)]
     if retries:
-        msg += f"; gate retries kept: {len(retries)} (FLAGGED.txt)"
+        msg += f"; spread-check retries kept: {len(retries)} (`FLAGGED.txt`)"
     if f.get("deferred"):
-        msg += (f"; gate re-runs deferred at release_by: {len(f['deferred'])} (GATE_DEFERRED.txt; quarantined, "
-                "taken at a later sitting this week)")
+        msg += (f"; spread-check re-runs deferred at release_by: {len(f['deferred'])} (`GATE_DEFERRED.txt`; quarantined, "
+                "taken at a later run this week)")
     if f["skipped"]:
         msg += f"; SKIPPED: {len(f['skipped'])} lines"
     if waived:
@@ -775,7 +823,7 @@ def commit_message(f, lines_a, lines_b, waived):
                 left[name].append(what)
         msg += "; not in this commit (--allow-subset): " + ", ".join(
             f"{n} ({', and '.join(w)})" for n, w in left.items())
-    return msg + f"; results/summary rebuilt from the git index ({lines_a} -> {lines_b} lines)\n"
+    return public_text(msg) + f"; results/summary rebuilt from the git index ({lines_a} -> {lines_b} lines)\n"
 
 
 def page_message(bench_sha, f, rows_old, rows_new, checks, numbers=None):
@@ -784,8 +832,8 @@ def page_message(bench_sha, f, rows_old, rows_new, checks, numbers=None):
     removed = len(rows_old - rows_new)
     subject, sitting = message_subject(f, page=True)
     names = ", ".join(c for c, _, _ in checks)
-    return (f"dist: the page from the bench at {bench_sha[:8]} — the {subject} {sitting} committed there; "
-        f"cells.csv {added} rows added, {removed} removed ({len(rows_new)} rows)"
+    return public_text(f"dist: the page from the bench at {bench_sha[:8]} — the {subject} {sitting} committed there; "
+        f"`cells.csv` {added} rows added, {removed} removed ({len(rows_new)} rows)"
         + (f"; {numbers}" if numbers else "") + f"; checks: {names} PASS\n")
 
 
@@ -934,7 +982,7 @@ def number_changes(old_text, new_text):
     both = [k for k in new if k in old]
     lost = collections.Counter(new[k] for k in both if old[k] == "number" and new[k] != "number")
     gained = sum(1 for k in both if new[k] == "number" and old[k] != "number")
-    return (f"cells with a number before and none now: {sum(lost.values())}"
+    return (f"rows with a number before and none now: {sum(lost.values())}"
             + (f" ({', '.join(f'{k} {v}' for k, v in sorted(lost.items()))})" if lost else "")
             + f", the reverse: {gained}")
 

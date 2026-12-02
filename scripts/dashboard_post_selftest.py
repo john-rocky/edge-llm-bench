@@ -60,9 +60,9 @@ ON_TASK = ("On-device AI means the model runs on your phone itself instead of a 
 OFF_TASK = ("Sure! Here is a short story about a dragon who learns to bake bread in a small village "
             "near the mountains, and the baker who teaches him patience and kindness every morning.")
 # the one-line results message (dashboard_post.commit_message)
-MSG_RE = re.compile(r"^results \d{4}-\d\d-\d\d .+ \(.+\), .+: \d+/\d+ cells of \S+ in one dashboard-job sitting "
+MSG_RE = re.compile(r"^results \d{4}-\d\d-\d\d .+ \(.+\), .+: \d+/\d+ configurations of \S+ in one dashboard-job run "
                     r"\d\d:\d\d–\d\d:\d\d \S+ \(anchor admitted.+\); text check .+; cpu-capped counted "
-                    r"\d+/\d+, past the line \d+; FAILURES: .+; results/summary rebuilt from the git index "
+                    r"\d+/\d+, past the limit of \d+; FAILURES: .+; results/summary rebuilt from the git index "
                     r"\(\d+ -> \d+ lines\)$")
 
 STUB_BUILD_SUMMARY = '''#!/usr/bin/env python3
@@ -507,21 +507,61 @@ def ff_cases(tmp):
 
 # ---------------------------------------------------------------- main
 
+# Independent copy of the public wording check. Literal names in backticks are code.
+MESSAGE_WORDS = ("cell cells pin pins pinned sitting sittings round rounds gate gates line lines lane lanes "
+                 "ladder ladders leg legs walk walks walked arm arms").split()
+MESSAGE_EXCEPTIONS = (r"command[- ]lines?", r"(?:first|last|one|single|each|per|new|next|same|two|three|\d+)[- ]lines?",
+                      r"lines?[- ](?:of \w+|numbers?|segments?|breaks?|by line|endings?)", r"line-(?:oriented|by-line)",
+                      r"end of line", r"round[- ]trips?", r"round[- ]robin", r"walk[- ]?through", r"pin (?:code|number)")
+
+
+def message_words(text):
+    scan = re.sub(r"`[^`\n]*`", " ", text)
+    for phrase in MESSAGE_EXCEPTIONS:
+        scan = re.sub(phrase, " ", scan, flags=re.I)
+    return [w for w in MESSAGE_WORDS
+            if re.search(rf"\b{w}\b", scan, 0 if w in {"arm", "arms", "pin", "pins"} else re.I)]
+
+
+def public_message_case(facts):
+    import dashboard_post as dp
+    # Exercise copied details as well as the optional screen, retry and page clauses.
+    facts = dict(facts, failures=["(gate retry) round=1", " ".join(MESSAGE_WORDS[:12])],
+                 flagged=["retry"], deferred=["pending"], skipped=["one"])
+    facts["screen"] = {"cells": 1, "fail": [("runtime", "model", "task", 1, 2)]}
+    quoted = " ".join(MESSAGE_WORDS[12:])
+    bench = dp.commit_message(facts, 1, 3, [("source", "other", quoted)])
+    page = dp.page_message("12345678", facts, set(), {"row"}, [("fixture", 0, 0)],
+                           "rows with a number before and none now: 1")
+    ok(not message_words(bench) and "(spread-check retry) pass=1" in bench, "public bench wording")
+    ok(not message_words(page), "public page wording")
+    details = "gate retries kept: 1 (FLAGGED.txt); past the line 2; cells.csv"
+    ok(dp.public_text(details) == "spread-check retries kept: 1 (`FLAGGED.txt`); past the limit of 2; `cells.csv`",
+       "quoted phrases and filenames use the public message wording")
+    allowed = "ARM PIN command line two lines end of line round trip line-oriented walkthrough pin code `a.cells`"
+    ok(dp.public_text(allowed) == allowed and not message_words(allowed), "literal names and permitted phrases")
+
+
 def job_message_case(tmp):
     """Freeze both complete messages of the existing anchor/payload fixture."""
     import dashboard_post as dp
     dirs = sitting(os.path.join(tmp, "results/raw"), 1, names=True)
     facts = dp.sitting_facts(tmp, dirs)
+    public_message_case(facts)
+    annotated = dict(facts, cells=[("matrices/vl-response-v1.cells (android rows)", 12, 12)])
+    msg = dp.commit_message(annotated, 1, 4, [])
+    ok("12/12 configurations of `matrices/vl-response-v1.cells` (android rows) in one" in msg,
+       "matrix annotation stays outside filename backticks")
     zone = facts["start"].tzname()
     subject = "2026-10-01 Mac Studio (M4 Max) (Mac16,9)"
-    expected = (f"results {subject}, litert-lm: v0.0.1, mlx-swift: abc1234: 2/2 cells of "
-                f"matrices/dashboard-text-v1.cells in one dashboard-job sitting 02:00–03:19 {zone} "
+    expected = (f"results {subject}, litert-lm: v0.0.1, mlx-swift: abc1234: 2/2 configurations of "
+                f"`matrices/dashboard-text-v1.cells` in one dashboard-job run 02:00–03:19 {zone} "
                 "(anchor admitted: anchor nominal, first session on this device; thermal nominal); "
-                "text check 0/0 (no run carries one); cpu-capped counted 0/13, past the line 0; "
+                "text check 0/0 (no run carries one); cpu-capped counted 0/13, past the limit of 0; "
                 "FAILURES: none; results/summary rebuilt from the git index (1 -> 4 lines)\n")
     ok(dp.commit_message(facts, 1, 4, []) == expected, "job bench message is byte-identical")
-    expected_page = (f"dist: the page from the bench at 12345678 — the {subject} dashboard-job sitting "
-                     f"02:00–03:19 {zone} committed there; cells.csv 1 rows added, 1 removed (1 rows); "
+    expected_page = (f"dist: the page from the bench at 12345678 — the {subject} dashboard-job run "
+                     f"02:00–03:19 {zone} committed there; `cells.csv` 1 rows added, 1 removed (1 rows); "
                      "checks: check PASS\n")
     ok(dp.page_message("12345678", facts, {"a"}, {"b"}, [("check", 0, 0)]) == expected_page,
        "job page message is byte-identical")
@@ -536,14 +576,15 @@ def hand_message_case(tmp):
         cell_file(os.path.join(tmp, d), "llama.cpp", "model", "b11721", n=1,
                   timestamp=f"{date}T12:00:00", device={"modelIdentifier": "SM-S942Q"})
     facts = dp.sitting_facts(tmp, dirs)
+    public_message_case(facts)
     subject = "2026-12-01–2026-12-02 Galaxy S26 (SM-S942Q)"
     runs = "hand runs first-hand, second-hand"
     expected = (f"results {subject}, llama.cpp: b11721: {runs}; text check 0/0 (no run carries one); "
-                "cpu-capped counted 0/2, past the line 0; FAILURES: none; "
+                "cpu-capped counted 0/2, past the limit of 0; FAILURES: none; "
                 "results/summary rebuilt from the git index (3 -> 5 lines)\n")
     ok(dp.commit_message(facts, 3, 5, []) == expected, "hand bench message matches the records and both dirs")
     expected_page = (f"dist: the page from the bench at 12345678 — the {subject} {runs} committed there; "
-                     "cells.csv 1 rows added, 0 removed (1 rows); checks: fixture PASS\n")
+                     "`cells.csv` 1 rows added, 0 removed (1 rows); checks: fixture PASS\n")
     ok(dp.page_message("12345678", facts, set(), {"row"}, [("fixture", 0, 0)]) == expected_page,
        "hand page message matches the records and both dirs")
 
@@ -657,10 +698,10 @@ def main():
     msg = sh(bench, "git", "log", "-1", "--format=%B").strip()
     ok("\n" not in msg and MSG_RE.match(msg) is not None, f"(ii) one line in the results commits' form: {msg[:150]}…")
     ok(not re.search(r"claude|anthropic|co-authored-by", msg, re.I), "(ii) no word the commit-msg hook refuses")
-    ok("Mac Studio (M4 Max) (Mac16,9), litert-lm: v0.0.1, mlx-swift: abc1234: 2/2 cells of "
-       "matrices/dashboard-text-v1.cells in one dashboard-job sitting 02:00–03:19" in msg
+    ok("Mac Studio (M4 Max) (Mac16,9), litert-lm: v0.0.1, mlx-swift: abc1234: 2/2 configurations of "
+       "`matrices/dashboard-text-v1.cells` in one dashboard-job run 02:00–03:19" in msg
        and "(anchor admitted: anchor nominal, first session on this device; thermal nominal)" in msg
-       and "text check 0/0 (no run carries one); text screen: none; cpu-capped counted 0/13, past the line 0; "
+       and "text check 0/0 (no run carries one); text screen: none; cpu-capped counted 0/13, past the limit of 0; "
            "FAILURES: none" in msg
        and msg.endswith("results/summary rebuilt from the git index (1 -> 4 lines)"),
        "(ii) device, arms and stamps, cells, times, admission, text check, caps, failures, summary lines")
@@ -785,7 +826,7 @@ def main():
     print("--- the text screen: a sitting's off-task cell is committed with its text_screen.json, named in the message")
     t1 = sitting(raw, 14, off_task=True)
     h = head()
-    phrase = "text screen: 1 cell text-fail (litert-lm litert-community/Qwen3-1.7B short-chat 4/4 runs)"
+    phrase = "text screen: 1 configuration text-fail (litert-lm litert-community/Qwen3-1.7B short-chat 4/4 runs)"
     rc, out = post(t1, "off", "--dry-run")
     ok(rc == 0 and head() == h and not any(os.path.exists(os.path.join(bench, d, "text_screen.json")) for d in t1)
        and phrase in out and "would write text_screen.json (2 cells, 1 text-fail" in out,
@@ -863,14 +904,14 @@ def main():
     cols = "device,arm,model_id,task,context_tokens,artifact_file,decode_tps,status\n"
     before = cols + "S,a,m1,t,,f,1,measured\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,,excluded:x\nS,a,m4,t,,f,,cpu-capped:y\n"
     after = cols + "S,a,m1,t,,f,,cpu-capped:z\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,1,measured\nS,a,m4,t,,f,,cpu-capped:y\n"
-    ok(dp.number_changes(before, after) == "cells with a number before and none now: 1 (cpu-capped 1), the reverse: 1"
+    ok(dp.number_changes(before, after) == "rows with a number before and none now: 1 (cpu-capped 1), the reverse: 1"
        and dp.number_changes("campaign,file\nx,y\n", after) is None,
        "the page's number changes: a cell that lost its number by its new status, one that gained it; none without a status column")
     ladder = cols + "S,a,m5,t,2048,f,1,measured\nS,a,m5,t,4096,f,1,measured\nS,a,m6,t,4096,f,1,measured\n"
     later = cols + "S,a,m5,t,2048,f,1,measured\nS,a,m5,t,4096,f,,cpu-capped:y\nS,a,m6,t,,f,,text-fail:z\n"
-    ok(dp.number_changes(ladder, later) == "cells with a number before and none now: 2 (cpu-capped 1, text-fail 1), the reverse: 0",
+    ok(dp.number_changes(ladder, later) == "rows with a number before and none now: 2 (cpu-capped 1, text-fail 1), the reverse: 0",
        "a cell is its context only on a ladder: a recorded context that moved (4096 -> none) is still the same cell")
-    ok("cells with a number before and none now: 1 (cpu-capped 1)" in dp.page_message(
+    ok("rows with a number before and none now: 1 (cpu-capped 1)" in dp.page_message(
         "0" * 40, {"start": None, "display": "D", "ident": "I", "end": None}, set(), {"r"}, [],
         dp.number_changes(before, after)), "the phrase in the page commit's message")
 
@@ -889,15 +930,15 @@ def main():
                      "device_minutes": 21.4}, "units": 2}
     msg = dp.commit_message(facts, 4537, 4591, [])
     ok(msg.startswith("results 2026-10-18 Galaxy S26 lab units on the Developer Device Platform (DDP m1q-36, "
-                      "SM-S942U1, 2 units), litert-lm-cpu: v0.18.0, litert-lm-gpu: v0.18.0: 2/2 cells of "
-                      "matrices/dashboard-ddp-v1-android-s26.cells in one dashboard-job sitting ")
+                      "SM-S942U1, 2 units), litert-lm-cpu: v0.18.0, litert-lm-gpu: v0.18.0: 2/2 configurations of "
+                      "`matrices/dashboard-ddp-v1-android-s26.cells` in one dashboard-job run ")
        and "(2 Device Run sessions session-aaaa0001, session-bbbb0002, 2 jobs, 21.4 device-min; no session anchor: "
            "a lab unit's runs carry their own cap marks and text check)" in msg
-       and "cpu-capped counted 3/6 (litert-lm-gpu 3), past the line 3 (litert-lm-cpu 3; a lab unit starts capped: "
+       and "cpu-capped counted 3/6 (litert-lm-gpu 3), past the limit of 3 (litert-lm-cpu 3; a lab unit starts capped: "
            "no number)" in msg and "SKIPPED: 1 lines" in msg and not dp.REFUSED_WORDS.search(msg)
        and not dp.STANDING_WORDS.search(msg), msg)
     ok("the 2026-10-18 Galaxy S26 lab units on the Developer Device Platform (DDP m1q-36, SM-S942U1, 2 units) "
-       "dashboard-job sitting" in dp.page_message("0" * 40, facts, set(), {"r"}, []),
+       "dashboard-job run" in dp.page_message("0" * 40, facts, set(), {"r"}, []),
        "the page commit's message names the lab units the same way")
 
     print("--- a DDP lab unit's job sitting: its executions' own logcat.txt stays on disk and out of the commit "
@@ -955,7 +996,7 @@ def main():
        f"logcat.txt on disk only, the held post's REVIEW.md gone (exit {rc}, {done['check']})")
     msg = sh(bench, "git", "log", "-1", "--format=%s")
     ok(msg.startswith("results 2026-10-12 Galaxy S26 lab units on the Developer Device Platform (DDP m1q-36, SM-S942U1, "
-                      "1 unit), litert-lm-gpu: v0.0.1: 1/1 cells of matrices/dashboard-ddp-v1-android-s26.cells")
+                      "1 unit), litert-lm-gpu: v0.0.1: 1/1 configurations of `matrices/dashboard-ddp-v1-android-s26.cells`")
        and "1 Device Run session session-fake0001, 1 jobs, 5.8 device-min" in msg, msg[:160])
     write(os.path.join(bench, ".gitignore"), kept)
 
