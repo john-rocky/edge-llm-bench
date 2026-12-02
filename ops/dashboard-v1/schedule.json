@@ -196,8 +196,6 @@
       "platform": "iphone",
       "display": "iPhone 18 Pro",
       "identifier": "iPhone19,2",
-      "auto": false,
-      "_auto_doc": "false since 2026-12-02: the phone came off USB and is not charging; its battery is kept for by-hand sittings until the cable is back. Remove these two lines to resume the 05:30 firing.",
       "udid": null,
       "app": "com.example.CoreMLLLMChat",
       "hold": "~/code/coreai/ondevice/.device_hold",
