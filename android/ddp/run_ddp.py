@@ -601,25 +601,33 @@ def _ensure_token_env():
             _TOKEN_CACHE["ts"] = now
         else:
             _TOKEN_CACHE["use_adc"] = True
-    if not _TOKEN_CACHE["use_adc"]:
-        if now - _TOKEN_CACHE["ts"] > 600:
-            r = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True)
-            if r.returncode == 0 and r.stdout.strip():
-                _TOKEN_CACHE["token"] = r.stdout.strip()
-                _TOKEN_CACHE["ts"] = now
-        return _TOKEN_CACHE["token"], None
     if _TOKEN_CACHE["token"] is None or now - _TOKEN_CACHE["ts"] > 600:
-        r = subprocess.run(["gcloud", "auth", "application-default", "print-access-token"],
-                           capture_output=True, text=True)
-        if r.returncode != 0 or not r.stdout.strip():
-            raise SystemExit(f"gcloud auth application-default print-access-token failed: {r.stderr.strip()}")
-        _TOKEN_CACHE["token"] = r.stdout.strip()
-        _TOKEN_CACHE["ts"] = now
-        import tempfile
-        tpath = os.path.join(tempfile.gettempdir(), f"edge-llm-bench-adc-{os.getuid()}.tok")
-        with open(os.open(tpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
-            fh.write(_TOKEN_CACHE["token"] + "\n")
-        _TOKEN_CACHE["path"] = tpath
+        command = ["gcloud", "auth"]
+        if _TOKEN_CACHE["use_adc"]:
+            command.append("application-default")
+        command.append("print-access-token")
+        try:
+            r = subprocess.run(command, capture_output=True, text=True)
+            token = r.stdout.strip() if r.returncode == 0 else ""
+            error = r.stderr.strip() or f"no access token returned (exit {r.returncode})"
+        except OSError as exc:
+            token, error = "", str(exc)
+        if not token:
+            message = f"{' '.join(command)} failed: {error}"
+            if _TOKEN_CACHE["token"] is None:
+                raise SystemExit(message)
+            print(f"{message}. Using the cached token and retrying refresh on the next request.", file=sys.stderr)
+        else:
+            if _TOKEN_CACHE["use_adc"]:
+                import tempfile
+                tpath = os.path.join(tempfile.gettempdir(), f"edge-llm-bench-adc-{os.getuid()}.tok")
+                with open(os.open(tpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as fh:
+                    fh.write(token + "\n")
+                _TOKEN_CACHE["path"] = tpath
+            _TOKEN_CACHE["token"] = token
+            _TOKEN_CACHE["ts"] = now
+    if not _TOKEN_CACHE["use_adc"]:
+        return _TOKEN_CACHE["token"], None
     env = dict(os.environ)
     env["CLOUDSDK_AUTH_ACCESS_TOKEN_FILE"] = _TOKEN_CACHE["path"]
     return _TOKEN_CACHE["token"], env
@@ -641,15 +649,30 @@ def access_token():
 def rest(method, url, body=None):
     """-> (http status, parsed JSON or the raw text)."""
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"Authorization": f"Bearer {access_token()}",
-                                          "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            text = resp.read().decode()
-            status = resp.status
-    except urllib.error.HTTPError as exc:
-        text, status = exc.read().decode(errors="replace"), exc.code
+    token = access_token()
+    for attempt in range(2):
+        req = urllib.request.Request(url, data=data, method=method,
+                                     headers={"Authorization": f"Bearer {token}",
+                                              "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                text = resp.read().decode()
+                status = resp.status
+        except urllib.error.HTTPError as exc:
+            with exc:
+                text, status = exc.read().decode(errors="replace"), exc.code
+        if status != 401:
+            break
+        _TOKEN_CACHE["token"] = None  # never reuse a bearer rejected by the API
+        if attempt == 1:
+            print(f"DDP {method}: HTTP 401 after token refresh. Stopping.", file=sys.stderr)
+            break
+        print(f"DDP {method}: HTTP 401. Refreshing the access token and retrying once.", file=sys.stderr)
+        try:
+            token = access_token()
+        except (SystemExit, OSError) as exc:
+            print(f"DDP {method}: token refresh failed after HTTP 401: {exc}", file=sys.stderr)
+            break
     try:
         return status, json.loads(text)
     except ValueError:
@@ -711,6 +734,8 @@ def run_session(s, campaign_dir, args, operation=None):
     target = op["metadata"]["target"]
     status, session = rest("GET", f"{args.endpoint}/{target}")
     write_json(os.path.join(ddp, f"session-{n}.json"), session)
+    if status == 401:
+        raise SystemExit(f"session {n}: GET session answered {status} (ddp/session-{n}.json)")
     session_id = target.rsplit("/", 1)[-1]
     gcloud(["storage", "cp", "-r", f"{args.bucket}/automation/sessions/{session_id}", ddp])
     total = scrub_campaign(campaign_dir)
@@ -801,9 +826,7 @@ def records_only(campaign_dir):
 
 
 def run_sessions_and_get_data_rest(p, campaign_dir, args):
-    """Default ('rest') executor: uploads missing inputs to GCS, submits/polls DDP REST sessions,
-    pulls session artifacts into <campaign_dir>/ddp/<session_id>/, scrubs logcats, and yields
-    (s, session_dict) pairs for record.write_session."""
+    """Upload inputs, submit/poll sessions, pull and scrub artifacts, then yield each session for import."""
     args.bucket = (args.bucket or "").rstrip("/")
     if not re.fullmatch(r"gs://[^/\s]+(/\S+)?", args.bucket):
         raise SystemExit(f"--bucket {args.bucket!r}: gs://<bucket>[/<prefix>]")
@@ -812,11 +835,17 @@ def run_sessions_and_get_data_rest(p, campaign_dir, args):
     resume_name = None
     if args.resume:
         status, op = rest("GET", f"{args.endpoint}/{args.resume}")
+        if status == 401:
+            write_json(os.path.join(campaign_dir, "ddp", "resume-error.json"), op)
+            raise SystemExit(f"--resume {args.resume}: GET answered {status} (ddp/resume-error.json)")
         if status >= 400 or not isinstance(op, dict):
             raise SystemExit(f"--resume {args.resume}: GET answered {status}")
         resume_name = (op.get("response") or {}).get("sessionConfig", {}).get("displayName")
         if resume_name is None:
             status, sess = rest("GET", f"{args.endpoint}/{op['metadata']['target']}")
+            if status == 401:
+                write_json(os.path.join(campaign_dir, "ddp", "resume-error.json"), sess)
+                raise SystemExit(f"--resume {args.resume}: GET session answered {status} (ddp/resume-error.json)")
             resume_name = (sess.get("sessionConfig") or {}).get("displayName") if isinstance(sess, dict) else None
         if resume_name not in {s["displayName"] for s in p["sessions"]}:
             raise SystemExit(f"--resume: session {resume_name!r} is not one this plan makes")
@@ -837,16 +866,13 @@ def run_sessions_and_get_data_rest(p, campaign_dir, args):
             write_json(os.path.join(ddp, f"operation-create-{n}.json"), op)
             pre_ops[n] = op["name"]
             print(f"session {n}: submitted operation {op['name']}", flush=True)
-    results = []
     for s in p["sessions"]:
         if not started and s["displayName"] != resume_name:
             continue
         operation = (args.resume if (resume_name and s["displayName"] == resume_name)
                      else pre_ops.get(s["index"]))
         started = True
-        session = run_session(s, campaign_dir, args, operation)
-        results.append((s, session))
-    return results
+        yield s, run_session(s, campaign_dir, args, operation)
 
 
 EXECUTORS = {"rest": run_sessions_and_get_data_rest}
