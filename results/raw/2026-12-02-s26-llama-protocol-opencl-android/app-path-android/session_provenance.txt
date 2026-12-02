@@ -1,0 +1,9 @@
+session start 2026-12-02 22:32:18 cells=matrices/s26-llama-protocol-opencl-01-android.cells cooldown=120s
+session start 2026-12-02 22:36:37 cells=matrices/s26-llama-protocol-opencl-02-android.cells cooldown=120s
+session start 2026-12-02 23:16:05 cells=matrices/s26-llama-protocol-opencl-03-android.cells cooldown=120s
+session start 2026-12-02 23:50:18 cells=matrices/s26-llama-protocol-opencl-04-android.cells cooldown=120s
+gate retry llama.cpp-gpu LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 verdict=SPREAD 7.5 (block re-run, not interleaved)
+session start 2026-12-03 00:50:11 cells=matrices/s26-llama-protocol-opencl-05-android.cells cooldown=120s
+session start 2026-12-03 01:25:26 cells=matrices/s26-llama-protocol-opencl-06-android.cells cooldown=120s
+session start 2026-12-03 02:02:44 cells=matrices/s26-llama-protocol-opencl-07-android.cells cooldown=120s
+session start 2026-12-03 02:45:07 cells=matrices/s26-llama-protocol-opencl-08-android.cells cooldown=120s
