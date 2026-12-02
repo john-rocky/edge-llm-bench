@@ -80,6 +80,7 @@ import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT  # noqa: E402
 from session_check import load_records, parse_time, read_session, short  # noqa: E402
@@ -580,11 +581,16 @@ def screen_facts(results):
 
 def sitting_facts(top, dirs, results=None):
     """What the commit message says, read from the dirs: SESSION.json (device, cells, times, the
-    admission), the records (engine stamps, the text check, CPU caps) and the checker's results (the
-    text screen)."""
+    admission), the records (hand-run dates and devices, engine stamps, the text check, CPU caps)
+    and the checker's results (campaign kind and text screen)."""
     sess = {d: read_session(os.path.join(top, d)) or {} for d in dirs}
     order = sorted(dirs, key=lambda d: sess[d].get("phase") != "anchor")    # anchor phases first
-    first = sess[order[0]]
+    kinds = {r["name"]: r["kind"] for r in results or []}
+    hand_dirs = {d for d in dirs if kinds.get(os.path.basename(d), "hand run") == "hand run"
+                 and not os.path.exists(os.path.join(top, d, "SESSION.json"))}
+    job_dirs = [d for d in order if d not in hand_dirs]
+    first = sess[job_dirs[0]] if job_dirs else {}
+    hand_days, hand_devices = set(), set()
     starts = [t for t in (parse_time(sess[d].get("started")) for d in dirs) if t]
     ends = [t for t in (parse_time(sess[d].get("ended")) for d in dirs) if t]
     stamps = collections.defaultdict(collections.Counter)
@@ -596,6 +602,13 @@ def sitting_facts(top, dirs, results=None):
                 continue
             runs += 1
             stamps[rec.get("runtime") or "?"][rec.get("engineVersion") or "unstamped"] += 1
+            if d in hand_dirs:
+                timestamp = parse_time(rec.get("timestamp"))
+                if timestamp:
+                    hand_days.add(timestamp.astimezone().date())
+                ident = (rec.get("device") or {}).get("modelIdentifier")
+                if ident:
+                    hand_devices.add(ident)
             unit = ((rec.get("device") or {}).get("ddp") or {}).get("serial")
             if unit:
                 units.add(unit)
@@ -617,6 +630,8 @@ def sitting_facts(top, dirs, results=None):
     payloads = [sess[d] for d in order if sess[d].get("phase") == "payload"]
     flagged = [ln for d in dirs for ln in read_lines(os.path.join(top, d), "FLAGGED.txt")]
     return {
+        "hand_dirs": [os.path.basename(d) for d in dirs if d in hand_dirs],
+        "hand_days": sorted(hand_days), "hand_devices": sorted(hand_devices), "has_job": bool(job_dirs),
         "display": first.get("device_display") or first.get("device_key") or "?",
         "ident": first.get("device_identifier") or "?",
         "start": min(starts) if starts else None, "end": max(ends) if ends else None,
@@ -701,12 +716,35 @@ def screen_phrase(s):
             + ", ".join(f"{arm} {model} {task} {off}/{runs} runs" for arm, model, task, off, runs in s["fail"]) + ")")
 
 
+def message_subject(f, page=False):
+    """Return the date/device and the campaign description shared by the two messages."""
+    if f.get("hand_dirs"):
+        days = f["hand_days"]
+        date = str(days[0]) if days else "date not recorded"
+        if len(days) > 1:
+            date += f"–{days[-1]}"
+        devices = [f"{DEVICE_DISPLAY[i]} ({i})" if i in DEVICE_DISPLAY else i for i in f["hand_devices"]]
+        hand_subject = f"{date} {', '.join(devices) or 'device not recorded'}"
+        hand_runs = "hand runs " + ", ".join(f["hand_dirs"])
+        if not f["has_job"]:
+            return hand_subject, hand_runs
+
+    start = f["start"]
+    subject = (f"{start:%Y-%m-%d} " if start else "") + device_text(f)
+    sitting = f"dashboard-job sitting {when_text(start, f['end'])}"
+    if not page:
+        cells = ", ".join(f"{have}/{exp} cells of {name}" for name, have, exp in f["cells"])
+        sitting = f"{cells or 'the anchor phase only'} in one {sitting} ({anchor_text(f)})"
+    if f.get("hand_dirs"):
+        sitting += f"; {hand_subject} {hand_runs}"
+    return subject, sitting
+
+
 def commit_message(f, lines_a, lines_b, waived):
     """One line, as the results commits read (1798483f, e3010721): what ran, the admission, the
     text check, the text screen, the CPU caps, the failures, the summary rebuild. No runtime against
     another, no percentage, no standing word (post() refuses a message with one: STANDING_WORDS)."""
     arms = ", ".join(f"{arm}: {' / '.join(sorted(c))}" for arm, c in sorted(f["stamps"].items())) or "no records"
-    cells = ", ".join(f"{have}/{exp} cells of {name}" for name, have, exp in f["cells"]) or "the anchor phase only"
     text = (f"text check {f['text_pass']}/{f['text_n']}" if f["text_n"]
             else "text check 0/0 (no run carries one)")
     screen = screen_phrase(f.get("screen"))
@@ -720,10 +758,8 @@ def commit_message(f, lines_a, lines_b, waived):
     fails = f["failures"]
     fail_text = ("none" if not fails else "; ".join(short(x, 90) for x in fails[:2])
                  + (f" and {len(fails) - 2} more" if len(fails) > 2 else ""))
-    start = f["start"]
-    msg = (f"results {start:%Y-%m-%d} " if start else "results ") + (
-        f"{device_text(f)}, {arms}: {cells} in one dashboard-job sitting "
-        f"{when_text(f['start'], f['end'])} ({anchor_text(f)}); {text}; {caps}; FAILURES: {fail_text}")
+    subject, sitting = message_subject(f)
+    msg = f"results {subject}, {arms}: {sitting}; {text}; {caps}; FAILURES: {fail_text}"
     retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln)]
     if retries:
         msg += f"; gate retries kept: {len(retries)} (FLAGGED.txt)"
@@ -746,11 +782,9 @@ def page_message(bench_sha, f, rows_old, rows_new, checks, numbers=None):
     """The page repo's dist commits read "dist: the page from the bench at <sha> — …" (8100b64)."""
     added = len(rows_new - rows_old)
     removed = len(rows_old - rows_new)
-    start = f["start"]
+    subject, sitting = message_subject(f, page=True)
     names = ", ".join(c for c, _, _ in checks)
-    return (f"dist: the page from the bench at {bench_sha[:8]} — the {start:%Y-%m-%d} " if start else
-            f"dist: the page from the bench at {bench_sha[:8]} — the ") + (
-        f"{device_text(f)} dashboard-job sitting {when_text(f['start'], f['end'])} committed there; "
+    return (f"dist: the page from the bench at {bench_sha[:8]} — the {subject} {sitting} committed there; "
         f"cells.csv {added} rows added, {removed} removed ({len(rows_new)} rows)"
         + (f"; {numbers}" if numbers else "") + f"; checks: {names} PASS\n")
 

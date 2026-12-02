@@ -507,6 +507,47 @@ def ff_cases(tmp):
 
 # ---------------------------------------------------------------- main
 
+def job_message_case(tmp):
+    """Freeze both complete messages of the existing anchor/payload fixture."""
+    import dashboard_post as dp
+    dirs = sitting(os.path.join(tmp, "results/raw"), 1, names=True)
+    facts = dp.sitting_facts(tmp, dirs)
+    zone = facts["start"].tzname()
+    subject = "2026-10-01 Mac Studio (M4 Max) (Mac16,9)"
+    expected = (f"results {subject}, litert-lm: v0.0.1, mlx-swift: abc1234: 2/2 cells of "
+                f"matrices/dashboard-text-v1.cells in one dashboard-job sitting 02:00–03:19 {zone} "
+                "(anchor admitted: anchor nominal, first session on this device; thermal nominal); "
+                "text check 0/0 (no run carries one); cpu-capped counted 0/13, past the line 0; "
+                "FAILURES: none; results/summary rebuilt from the git index (1 -> 4 lines)\n")
+    ok(dp.commit_message(facts, 1, 4, []) == expected, "job bench message is byte-identical")
+    expected_page = (f"dist: the page from the bench at 12345678 — the {subject} dashboard-job sitting "
+                     f"02:00–03:19 {zone} committed there; cells.csv 1 rows added, 1 removed (1 rows); "
+                     "checks: check PASS\n")
+    ok(dp.page_message("12345678", facts, {"a"}, {"b"}, [("check", 0, 0)]) == expected_page,
+       "job page message is byte-identical")
+
+
+def hand_message_case(tmp):
+    """A directory's name need not encode its actual record dates or device."""
+    import dashboard_post as dp
+    dirs = ["results/raw/first-hand", "results/raw/second-hand"]
+    for d, date in zip(dirs, ["2026-12-01", "2026-12-02"]):
+        # Naive timestamps, like job session times, are in the host's local zone.
+        cell_file(os.path.join(tmp, d), "llama.cpp", "model", "b11721", n=1,
+                  timestamp=f"{date}T12:00:00", device={"modelIdentifier": "SM-S942Q"})
+    facts = dp.sitting_facts(tmp, dirs)
+    subject = "2026-12-01–2026-12-02 Galaxy S26 (SM-S942Q)"
+    runs = "hand runs first-hand, second-hand"
+    expected = (f"results {subject}, llama.cpp: b11721: {runs}; text check 0/0 (no run carries one); "
+                "cpu-capped counted 0/2, past the line 0; FAILURES: none; "
+                "results/summary rebuilt from the git index (3 -> 5 lines)\n")
+    ok(dp.commit_message(facts, 3, 5, []) == expected, "hand bench message matches the records and both dirs")
+    expected_page = (f"dist: the page from the bench at 12345678 — the {subject} {runs} committed there; "
+                     "cells.csv 1 rows added, 0 removed (1 rows); checks: fixture PASS\n")
+    ok(dp.page_message("12345678", facts, set(), {"row"}, [("fixture", 0, 0)]) == expected_page,
+       "hand page message matches the records and both dirs")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="dashboard-post-selftest-")
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
@@ -817,6 +858,8 @@ def main():
        and "and --compare into logs" in row["note"],
        f"a red set that differs from the page build's: 'red: mismatch' in the note, exit {rc}, committed")
     import dashboard_post as dp
+    job_message_case(os.path.join(tmp, "job-message"))
+    hand_message_case(os.path.join(tmp, "hand-message"))
     cols = "device,arm,model_id,task,context_tokens,artifact_file,decode_tps,status\n"
     before = cols + "S,a,m1,t,,f,1,measured\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,,excluded:x\nS,a,m4,t,,f,,cpu-capped:y\n"
     after = cols + "S,a,m1,t,,f,,cpu-capped:z\nS,a,m2,t,,f,1,measured\nS,a,m3,t,,f,1,measured\nS,a,m4,t,,f,,cpu-capped:y\n"
