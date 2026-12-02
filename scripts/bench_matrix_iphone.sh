@@ -38,16 +38,10 @@
 #     its row, and a later sitting takes the cell (docs/dashboard-recurring-job-
 #     v1.md §11). An anchor row's re-run is never deferred.
 #
-# native-benchmark-<P>x<D> rows (2026-10-08, docs/coreai-arm-v1.md): one launch runs the
-# engine's own benchmark instead of a task — litert-lm --litert-native-benchmark (runs= calls of
-# benchmark(), call 1 cold), core-ai --coreai-native-benchmark (Apple's llm-benchmark measurement
-# on the stock path: runs= timed trials after the warmup trial, printed as trial 0, cold). llama.cpp
-# and mlx-swift use --task native-benchmark-<P>x<D> and also write records on the device. The
-# console's YARDSTICK_NATIVE_OK lines are imported with
-# scripts/import_native_benchmark.py --schema-v1 into <campaign>/app-path-native/, --like = this
-# campaign's task record of the same arm and model (so a model's task row runs first; without
-# one the console is listed in NATIVE_IMPORT_PENDING.txt). No capture gate on them. A core-ai
-# row's backend=ane is arm identity only (records stamp core-ai-ane); nothing is passed for it.
+# Native llama.cpp, mlx-swift and litert-lm tasks write one device record per call.
+# Pull after each launch (even on a teardown abort) and once before reporting.
+# import_iphone_native.py fills individual missing runs from the console when their
+# provenance is available. Core AI's legacy flag still uses the same-model task template.
 #
 #   DRY_RUN=1 scripts/bench_matrix_iphone.sh run <cells>   # print every launch; no device call
 #     (the loop below runs with xcrun / gtimeout / sleep replaced by printers and the campaign
@@ -218,9 +212,8 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   local rt="$1" mid="$2" task="$3" runs="$4"; shift 4
   local flag="" arm="$rt" launch_task="$task" native_args=()
   case "$rt" in
-    litert-lm) flag=--litert-native-benchmark ;;
     core-ai)   flag=--coreai-native-benchmark; arm=core-ai-ane ;;
-    llama.cpp|mlx-swift) ;;
+    llama.cpp|mlx-swift|litert-lm) ;;
     *) echo "SKIPPED $rt $mid $task reason=no-native-benchmark-entry-on-ios" | tee -a "$OUT/SKIPPED.txt"; return 0 ;;
   esac
   if [ -n "$flag" ]; then
@@ -236,8 +229,8 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
     esac
     prev="$a"
   done
-  local console_rt="$rt"
-  [ "$rt" = llama.cpp ] && console_rt="$arm"
+  local console_rt="$arm"
+  [ "$rt" = core-ai ] && console_rt="$rt"
   local logf="$OUT/console_$(echo "${console_rt}_${mid}_${task}" | tr '/.' '__').txt"
   local ok0 fatal0 t0 t1 ok fatal
   ok0="$(count_lines YARDSTICK_NATIVE_OK "$logf")"; fatal0="$(count_lines YARDSTICK_FATAL "$logf")"
@@ -255,10 +248,15 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   # the importer counts launches from the lines (a LiteRT-LM run=1 or a Core AI trial that does
   # not go up starts one) and takes one start time per launch that printed any
   [ "$ok" -gt 0 ] && echo "$t0" >> "$logf.launch_times"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t0" "$t1" "$arm" "$mid" "$task" "$runs" "$ok" "$fatal" \
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t0" "$t1" "$arm" "$mid" "$task" "$runs" "$ok" "$fatal" "$(basename "$logf")" \
     >> "$OUT/native_launches.tsv"
   echo "native lines=$ok fatal=$fatal ($(basename "$logf"))"
-  native_import "$arm" "$mid" "$logf" "$task"
+  echo "pulled $(pull_new) new files after $arm $mid $task"
+  if [ "$rt" = core-ai ]; then
+    native_import "$arm" "$mid" "$logf" "$task"
+  else
+    reconcile_native --last
+  fi
   return 0
 }
 
@@ -304,9 +302,6 @@ native_import(){ # <arm> <model-id> <console log> <task> -> schema-v1 records in
   fi
   case "$arm" in
     core-ai-ane) instrument="core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via BenchmarkApp --coreai-native-benchmark" ;;
-    llama.cpp|llama.cpp-cpu) instrument="llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task $task" ;;
-    mlx-swift) instrument="mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task $task" ;;
-    *) instrument="litert-lm native benchmark() via BenchmarkApp --litert-native-benchmark" ;;
   esac
   # every launch of the console so far, again: the importer numbers a console's lines 1..N, so the
   # records of a later launch land beside the earlier ones (same files rewritten, new ids)
@@ -487,7 +482,14 @@ cmd_run(){
     fi
   done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
   [ "${DRY_RUN:-0}" = 1 ] && printf 'DRY-RUN clock at the end of the cells: %s\n' "$(clock_hms)" >&3
+  cmd_pull
   cmd_report
+}
+
+reconcile_native(){
+  [ -f "$OUT/native_launches.tsv" ] || return 0
+  python3 "$REPO/scripts/import_iphone_native.py" "$OUT" "$@" | tee -a "$OUT/native_pull.log" ||
+    echo "NATIVE_IMPORT_PENDING reconciliation failed for $OUT (see console)" | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
 }
 
 cmd_pull(){
@@ -495,6 +497,7 @@ cmd_pull(){
   mkdir -p "$OUT"
   [ -f "$(STAMP)" ] || touch -t 197001010000 "$(STAMP)"
   echo "pulled $(pull_new) new files -> $OUT/device-jsonl"
+  reconcile_native
 }
 
 cmd_report(){

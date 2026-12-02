@@ -1,0 +1,167 @@
+"""Attached matrix regression with a local ResultStore and a delayed final copy."""
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from import_iphone_native import console_name, reconcile
+
+SCRIPTS = Path(__file__).resolve().parent
+TASK = "native-benchmark-1024x256"
+
+# Stand-in for 'devicectl device': the app writes files while launched, while
+# host files only appear on copy. The last call's second file appears one pull late.
+FAKE_DEVICE = r'''
+from datetime import datetime, timezone
+import json, os, pathlib, shutil, sys, uuid
+args = sys.argv[1:]
+phone = pathlib.Path(os.environ["FAKE_RESULTS"])
+def arg(key):
+    return args[args.index(key) + 1]
+if "info" in args:
+    print("OS Version: fixture")
+elif "launch" in args:
+    rt, task, model = arg("--runtime"), arg("--task"), arg("--model-id")
+    assert "--litert-native-benchmark" not in args
+    if "cpu" in args:
+        rt += "-cpu"
+    n = int(arg("--runs"))
+    if task.startswith("native-"):
+        print(f"YARDSTICK_BEGIN native_benchmark runtime={rt} model={model} prefill=1024 decode=256 runs={n}")
+    for run in range(1, n+1):
+        now = datetime.now(timezone.utc)
+        stamp = now.isoformat(timespec="milliseconds").replace("+00:00", "Z").replace(":", "-")
+        file = phone / f"{rt}_{model.replace('/', '_')}_{task}_{stamp}.json"
+        prefill, decode = 1234 + run, 45 + run
+        row = dict(schemaVersion=1, id=str(uuid.uuid4()), runtime=rt, engineVersion=f"fixture-{rt}",
+                   model=dict(id=model, quantization="fixture recipe"), device=dict(modelIdentifier="iPhone19,2"),
+                   task=task, timestamp=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                   metrics=dict(coldRun=run == 1, promptTokenCount=1024, generatedTokenCount=256,
+                                promptTokensPerSecond=prefill, decodeTokensPerSecond=decode),
+                   conditions=dict(run=run, runs=n, instrument="fixture"))
+        if task.startswith("native-"):
+            print(f"YARDSTICK_NATIVE_OK runtime={rt} run={run} runs={n} cold={int(run == 1)} "
+                  f"prefill_tokens=1024 prefill_tok_s={prefill} decode_tokens=256 decode_tok_s={decode}")
+        if rt == "litert-lm-cpu" and run == 2:
+            file = file.with_suffix(".late")
+        file.write_text(json.dumps(row))
+        # ResultStore names its records at millisecond resolution.
+        import time
+        time.sleep(0.003)
+    if rt == "llama.cpp":
+        sys.exit(134)
+elif "copy" in args:
+    assert arg("--source") == "Documents/results"
+    for f in phone.glob("*.json"):
+        shutil.copy2(f, pathlib.Path(arg("--destination")) / f.name)
+    for f in phone.glob("*.late"):
+        f.rename(f.with_suffix(".json"))
+else:
+    sys.exit(2)
+'''
+
+
+class AttachedNative(unittest.TestCase):
+    def test_replay_partial_records_for_each_arm(self):
+        with tempfile.TemporaryDirectory() as temp:
+            campaign = Path(temp)
+            store = campaign / "device-jsonl"
+            store.mkdir()
+            journal = []
+            originals = []
+            arms = ("llama.cpp", "llama.cpp-cpu", "mlx-swift", "litert-lm", "litert-lm-cpu")
+            for index, arm in enumerate(arms):
+                start = f"2026-12-02T07:0{index}:00Z"
+                end = start.replace("00Z", "15Z")
+                log = console_name(arm, "org/m", TASK)
+                journal.append("\t".join((start, end, arm, "org/m", TASK, "2", "2", "0", log)))
+                (campaign / log).write_text(f"YARDSTICK_BEGIN native_benchmark runtime={arm} model=org/m "
+                    "prefill=1024 decode=256 runs=2\n" + "".join(
+                    f"YARDSTICK_NATIVE_OK runtime={arm} run={i} runs=2 cold={int(i == 1)} prefill_tokens=1024 "
+                    f"decode_tokens=256 prefill_tok_s={1700+i} decode_tok_s={60+i}\n" for i in (1, 2)))
+                for i in (1, 2):
+                    stamp = start.replace("00Z", f"0{i}Z")
+                    filename = stamp.replace(":", "-").replace("Z", ".012Z")
+                    path = store / f"{arm}_org_m_{TASK}_{filename}.json"
+                    record = dict(schemaVersion=1, id=f"fixture-{arm}-{i}", timestamp=stamp, runtime=arm,
+                                  engineVersion=f"pin-{arm}", model=dict(id="org/m", quantization="Q4"),
+                                  device=dict(modelIdentifier="iPhone19,2", batteryLevel=0.8),
+                                  task=TASK, conditions=dict(instrument="fixture", run=i, runs=2),
+                                  metrics=dict(coldRun=i == 1, promptTokenCount=1024, generatedTokenCount=256,
+                                               promptTokensPerSecond=1700+i, decodeTokensPerSecond=60+i))
+                    if i == 1:
+                        path.write_text(json.dumps(record))
+                    else:
+                        originals.append((path, record))
+            (campaign / "native_launches.tsv").write_text("\n".join(journal) + "\n")
+            with contextlib.redirect_stdout(io.StringIO()) as audit:
+                reconcile(campaign)
+            self.assertEqual(audit.getvalue().count("records=1/2 missing=1"), 5)
+            out = campaign / "app-path-native"
+            fallbacks = {p: p.read_bytes() for p in out.glob("*.json")}
+            self.assertEqual(len(fallbacks), 5)
+            for data in fallbacks.values():
+                row = json.loads(data)
+                self.assertEqual(row["engineVersion"], "pin-" + row["runtime"])
+                self.assertEqual(row["conditions"]["run"], 2)
+                self.assertEqual(row["metrics"]["decodeTokensPerSecond"], 62)
+                self.assertNotIn("batteryLevel", row["device"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                reconcile(campaign)
+                self.assertEqual({p: p.read_bytes() for p in out.glob("*.json")}, fallbacks)
+                for path, record in originals:
+                    path.write_text(json.dumps(record))
+                reconcile(campaign)
+            self.assertFalse(list(out.glob("*.json")))
+            self.assertEqual(len(list(store.glob("*.json"))), 10)
+
+    def test_last_native_cells_partial_fallback_and_final_pull(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            scripts = root / "scripts"
+            (scripts / "lib").mkdir(parents=True)
+            for f in ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
+                      "import_native_benchmark.py", "import_iphone_native.py"):
+                shutil.copy2(SCRIPTS / f, scripts / f)
+            phone = root / "phone"
+            phone.mkdir()
+            for exe, body in (("xcrun", f"#!{sys.executable}\n" + FAKE_DEVICE),
+                              ("gtimeout", "#!/bin/sh\nshift 2\nexec \"$@\"\n")):
+                path = root / exe
+                path.write_text(body)
+                path.chmod(0o755)
+            matrix = root / "test.cells"
+            matrix.write_text("ios mlx-swift org/m short-chat runs=1 anchor=1\n" +
+                              "".join(f"ios {rt} org/m {TASK} runs=2 {backend}\n" for rt, backend in
+                                      (("llama.cpp", ""), ("llama.cpp", "backend=cpu"), ("mlx-swift", ""),
+                                       ("litert-lm", ""), ("litert-lm", "backend=cpu"))))
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                       BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, DRY_RUN="0",
+                       BASE_COOLDOWN="0", THERMAL_COOLDOWN="0", FAKE_RESULTS=str(phone))
+            result = subprocess.run(["bash", str(scripts / "bench_matrix_iphone.sh"), "run", str(matrix)],
+                                    env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            out = root / "results/raw/fixture"
+            self.assertTrue((out / "native_pull.log").is_file(), result.stdout + result.stderr)
+            audit = (out / "native_pull.log").read_text()
+            self.assertIn("litert-lm-cpu org/m " + TASK + " records=1/2 missing=1", audit)
+            self.assertIn("NATIVE_IMPORTED", audit)
+            self.assertIn("litert-lm-cpu org/m " + TASK + " records=2/2 missing=0", audit)
+            self.assertFalse(list((out / "app-path-native").glob("*.json")))
+            rows = [json.loads(f.read_text()) for f in (out / "device-jsonl").glob("*_native-*.json")]
+            self.assertEqual(len(rows), 10)
+            self.assertEqual({(r["runtime"], r["conditions"]["run"]) for r in rows},
+                             {(rt, i) for rt in ("mlx-swift", "llama.cpp", "llama.cpp-cpu",
+                                                "litert-lm", "litert-lm-cpu") for i in (1, 2)})
+            for r in rows:
+                self.assertEqual(r["engineVersion"], "fixture-" + r["runtime"])
+
+
+if __name__ == "__main__":
+    unittest.main()

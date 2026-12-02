@@ -83,10 +83,10 @@ BEGIN_RE = re.compile(r"prefill=(\d+) decode=(\d+)")
 
 
 def parse(path: Path):
-    text = path.read_text(errors="replace").replace("\r", "\n")
+    text = path.read_text(errors="replace")
     model = None
     prefill_cfg = decode_cfg = None
-    for line in text.split("\n"):
+    for line_number, line in enumerate(text.splitlines(), 1):
         if m := MODEL_RE.search(line):
             model = m.group(1)
         if "native_benchmark" in line and (m := BEGIN_RE.search(line)):
@@ -108,6 +108,7 @@ def parse(path: Path):
             "model": model,
             "prefill_cfg": prefill_cfg,
             "decode_cfg": decode_cfg,
+            "line": line_number,
             "fields": f,
             "num": num,
         }
