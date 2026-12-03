@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 4,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12359-xcframework.zip",
+  "engineVersion" : "b12359",
+  "id" : "C5BB449B-F322-485E-AEB0-53FEA88F1C45",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 1056,
+    "decodeTokensPerSecond" : 29.979888719148995,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 810.1860284805298,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 457.2244644165039,
+    "memoryMedianResidentMB" : 4978.34375,
+    "memoryPeakDuringDecodeMB" : 460.7557144165039,
+    "memoryPeakResidentMB" : 4978.34375,
+    "memoryPostTeardownFootprintMB" : 456.0994644165039,
+    "memorySampleCount" : 90,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1263.9072558687162,
+    "wallSeconds" : 9.320587992668152
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Gemma 4 E4B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/gemma-4-E4B-it-GGUF",
+    "id" : "unsloth\/gemma-4-E4B-it-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 3300,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-02T22:00:57Z"
+}

@@ -1,0 +1,8 @@
+    • OS Build Update: 24B5099f
+    • OS Version: 27.2
+session start 2026-12-03 06:21:54
+cells: matrices/iphone18pro-gemma4-protocol.cells
+
+The original four llama.cpp configurations used context 1056 (native) or 2554 (text). Their ten records are preserved in device-jsonl-flagged/. The December 3 repetitions used context 2048. SESSION.json and summary.md describe the original capture.
+
+Each MLX 1K configuration had one cold launch and no warm run. The earlier warm result for the same task and context stays on the page.

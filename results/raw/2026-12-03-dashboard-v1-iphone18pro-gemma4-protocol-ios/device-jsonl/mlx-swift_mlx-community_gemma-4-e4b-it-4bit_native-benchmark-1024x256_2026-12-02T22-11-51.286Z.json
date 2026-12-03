@@ -1,0 +1,58 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "B9591E2F-F8BA-42BD-99E6-68BB4248F1DD",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 1056,
+    "decodeTokensPerSecond" : 36.72739924866542,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 936.7369413375854,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 2.017493963241577,
+    "memoryMedianMB" : 4618.552452087402,
+    "memoryMedianResidentMB" : 326.4375,
+    "memoryPeakDuringDecodeMB" : 5281.739929199219,
+    "memoryPeakResidentMB" : 726.34375,
+    "memoryPostTeardownFootprintMB" : 4617.505577087402,
+    "memorySampleCount" : 77,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1093.1564186395915,
+    "wallSeconds" : 7.915035963058472
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB" : 3000,
+    "parameterCountB" : 4,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-02T22:11:51Z"
+}

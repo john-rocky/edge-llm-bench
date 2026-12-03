@@ -1,0 +1,76 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "DED83C52-88C3-42D2-B7CD-E7D22F9529E9",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2554,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 65.558387645195,
+    "decodeTokensPerSecondWallClock" : 65.30481016790101,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 2689,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 15.32900333404541,
+    "interTokenLatencyP95MS" : 15.672922134399414,
+    "interTokenLatencyP99MS" : 15.755057334899902,
+    "loadTimeSeconds" : 113.93127596378326,
+    "memoryAfterGenerationMB" : 3056.863624572754,
+    "memoryAfterLoadMB" : 3017.019805908203,
+    "memoryBaselineMB" : 58.43932342529297,
+    "memoryFinalResidentMB" : 3277.59375,
+    "memoryMedianMB" : 3049.957374572754,
+    "memoryMedianResidentMB" : 3277.59375,
+    "memoryPeakDuringDecodeMB" : 3322.066749572754,
+    "memoryPeakResidentMB" : 3280.4375,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1124,
+    "promptTokensPerSecond" : 421.02958197763166,
+    "promptTokensPerSecondWallClock" : 417.9832445770163,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 6.601364970207214
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e2b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB" : 1330,
+    "parameterCountB" : 2,
+    "primaryFile" : "",
+    "quantization" : "INT4 (PTQ)"
+  },
+  "modelRevision" : "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "outputSample" : "Here are 25 distinct things an on-device AI can do that a cloud model might not, with two full sentences of explanation for each:\n\n1. **Real-time, offline processing of highly sensitive local data.** ",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-02T21:43:59Z"
+}

@@ -1,0 +1,78 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "A4808D21-04A9-4260-A769-ADB65F0FDDEA",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2554,
+    "decodeRateRollingWindow" : [
+      36.44233138149352,
+      36.41444504665995,
+      36.42559246502761
+    ],
+    "decodeTokensPerSecond" : 36.57296447975988,
+    "decodeTokensPerSecondWallClock" : 36.43102765830073,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1754,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 27.405977249145508,
+    "interTokenLatencyP95MS" : 27.85789966583252,
+    "interTokenLatencyP99MS" : 28.032898902893066,
+    "loadTimeSeconds" : 1.7693020105361938,
+    "memoryAfterGenerationMB" : 4597.896064758301,
+    "memoryAfterLoadMB" : 4574.052131652832,
+    "memoryBaselineMB" : 59.033119201660156,
+    "memoryFinalResidentMB" : 1481.765625,
+    "memoryMedianMB" : 4635.286689758301,
+    "memoryMedianResidentMB" : 1507.03125,
+    "memoryPeakDuringDecodeMB" : 5169.864814758301,
+    "memoryPeakResidentMB" : 1509.9375,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1124,
+    "promptTokensPerSecond" : 648.6472904336723,
+    "promptTokensPerSecondWallClock" : 640.7961316794286,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 8.760406017303467
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB" : 3000,
+    "parameterCountB" : 4,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "outputSample" : "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:\n\n1. **Real-time Voice Activity Detection (VAD):** The phone can instantly determine when speech begins and ends with",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-02T22:06:25Z"
+}
