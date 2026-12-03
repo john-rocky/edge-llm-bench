@@ -3,6 +3,7 @@ set -euo pipefail
 source "$(dirname "$0")/ios_common.sh"
 
 setup_ios_release
+export DEVELOPER_DIR="${DEVELOPER_DIR:-$(/usr/bin/xcode-select -p)}"
 archive="${1:-$(cat "$RUN/exports/latest-ios-archive.txt")}"
 release_python inside "$RUN/exports" "$archive" "$archive.sha256"
 release_python inside "$RUN" "$RESULTS/ios/verified-bundle.txt" "$RESULTS/ios/verify.log"
@@ -20,10 +21,10 @@ mkdir "$verify_dir/archive"
         "$LITERT_REV" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV"
     printf 'Outer bundle symlinks: 0\n'
     (cd "$bundle" && shasum -a 256 -c BUNDLE.sha256)
-    release_python check-private-paths "$bundle" "$RUN" "$SRC" "${HOME:?}" "${DEVELOPER_DIR:-$(xcode-select -p)}"
+    release_python check-private-paths "$bundle" "$RUN" "$SRC" "${HOME:?}" "$DEVELOPER_DIR"
     for engine in "${IOS_ENGINES[@]}"; do
         release_python ios-verify-pair "$engine" "$bundle/$engine" "$verify_dir/$engine" "$DOWNLOADS" \
-            "$RUN" "$SRC" "$HOME" "${DEVELOPER_DIR:-$(xcode-select -p)}"
+            "$RUN" "$SRC" "$HOME" "$DEVELOPER_DIR"
     done
     printf '%s\n' "$bundle" > "$RESULTS/ios/verified-bundle.txt"
 ) 2>&1 | tee "$RESULTS/ios/verify.log"

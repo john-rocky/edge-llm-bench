@@ -607,6 +607,30 @@ def ios_executable(bundle):
     return bundle / name
 
 
+def ios_toolchain_images(app, candidates):
+    if not candidates:
+        return {}
+    toolchain = (Path(os.environ["DEVELOPER_DIR"]) / "Toolchains/XcodeDefault.xctoolchain").resolve()
+    sizes = {binary: binary.stat().st_size for binary in sorted(candidates)}
+    candidate_sizes = set(sizes.values())
+    sources = {}
+    for source in sorted(toolchain.glob("usr/lib/swift*/iphoneos/**/*")):
+        if source.is_file() and source.resolve().is_relative_to(toolchain):
+            size = source.stat().st_size
+            if size in candidate_sizes:
+                sources.setdefault(size, {})[digest(source)] = source.relative_to(toolchain).as_posix()
+
+    matches = {}
+    for binary, size in sizes.items():
+        if size in sources:
+            sha = digest(binary)
+            source_path = sources[size].get(sha)
+            if source_path is not None:
+                matches[binary] = {"path": binary.relative_to(app).as_posix(),
+                                   "toolchain_path": source_path, "sha256": sha}
+    return matches
+
+
 def ios_images(pair, engine, downloads, tag):
     app, test = pair / IOS_APP, pair / IOS_TEST
     upstream = {}
@@ -616,10 +640,13 @@ def ios_images(pair, engine, downloads, tag):
         archive = asset.format(tag=tag)
         member = check_zip_member(downloads / archive, name, binary, "ios-arm64", exact_slice=True)
         upstream[binary] = {"asset": archive, "member": member, "sha256": digest(binary)}
-    images = set(machos(app)) | set(machos(test))
-    require({ios_executable(app), ios_executable(test), *upstream} <= images,
+    app_main = ios_executable(app)
+    app_images = set(machos(app))
+    images = app_images | set(machos(test))
+    require({app_main, ios_executable(test), *upstream} <= images,
             f"Missing Mach-O in {engine} app or test")
-    return sorted(images - upstream.keys()), upstream
+    toolchain = ios_toolchain_images(app, app_images - upstream.keys() - {app_main})
+    return sorted(images - upstream.keys() - toolchain.keys()), upstream, list(toolchain.values())
 
 
 def ios_assert_no_links(root):
@@ -648,7 +675,7 @@ def ios_prepare_pair(products, pair, engine, downloads, tag):
     shutil.copytree(host, pair / IOS_APP, symlinks=True, ignore=ignore)
     shutil.copytree(test, pair / IOS_TEST, symlinks=True, ignore=ignore)
     ios_assert_no_links(pair)
-    compiled, _ = ios_images(pair, engine, downloads, tag)
+    compiled, _, _ = ios_images(pair, engine, downloads, tag)
     for binary in compiled:
         subprocess.run(["/usr/bin/strip", "-S", binary], check=True)
         if binary.is_relative_to(pair / IOS_APP):
@@ -690,7 +717,7 @@ def ios_binary_witness(pair, engine, downloads, context):
     require(not (app / "PlugIns").exists() and not (app / "_CodeSignature").exists(),
             f"Unexpected plug-in or app bundle signature in {app}")
 
-    compiled, upstream = ios_images(pair, engine, downloads, context["llama_tag"])
+    compiled, upstream, toolchain = ios_images(pair, engine, downloads, context["llama_tag"])
     app_main = ios_executable(app)
     images = {}
     for binary in compiled:
@@ -704,6 +731,8 @@ def ios_binary_witness(pair, engine, downloads, context):
         print(f"{binary.relative_to(pair)} arm64 iOS minos {target}")
         images[binary.relative_to(pair).as_posix()] = {"sha256": digest(binary), "uuid": arm_uuid(binary)}
     print(f"{app.name} unsigned")
+    for image in toolchain:
+        print(f"{image['path']} matches toolchain {image['toolchain_path']} SHA-256 {image['sha256']}")
 
     signer = context["xctest_signing"]
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "--deep",
@@ -741,7 +770,7 @@ def ios_binary_witness(pair, engine, downloads, context):
         engine_image = {"symbols": names, "metal": {
             path.relative_to(pair).as_posix(): digest(path) for path in sorted(metal)}}
         print(f"MLX static symbols: {', '.join(names)}")
-    return {"images": images, "engine_image": engine_image}
+    return {"images": images, "engine_image": engine_image, "toolchain_images": toolchain}
 
 
 def ios_record_pair(engine, pair, downloads, context, linkmap, patch_inventory):
@@ -795,6 +824,10 @@ def ios_pair_info(bundle):
 
 def ios_manifest(bundle):
     pairs, context = ios_pair_info(bundle)
+    engines = {engine: dict(pair["pins"]) for engine, pair in pairs.items()}
+    for engine, pair in pairs.items():
+        if pair.get("toolchain_images"):
+            engines[engine]["toolchain_images"] = pair["toolchain_images"]
     return {
         "platform": "ios",
         "build_mode": "canonical",
@@ -806,7 +839,7 @@ def ios_manifest(bundle):
         "bench_commit": context["bench_commit"],
         "llama_tag": context["llama_tag"],
         "litertlm": context["litertlm"]["tag"],
-        "engines": {engine: pair["pins"] for engine, pair in pairs.items()},
+        "engines": engines,
         "ios_sdk": context["ios_sdk"],
         "min_ios": context["min_ios"],
         "macos": context["macos"],
@@ -880,8 +913,9 @@ def ios_verify_pair(engine, bundled_pair, destination, downloads, *private_roots
     print(f"{engine} symlinks: 0")
     info = read_json(bundled_pair / "BUILD_INFO")
     observed = ios_binary_witness(destination, engine, downloads, info["context"])
-    for key in observed:
-        require(observed[key] == info[key], f"{engine} extracted {key} disagree with BUILD_INFO")
+    for key, value in observed.items():
+        expected = info.get(key, []) if key == "toolchain_images" else info[key]
+        require(value == expected, f"{engine} extracted {key} disagree with BUILD_INFO")
     check_private_paths(destination, *private_roots)
 
 

@@ -4,7 +4,7 @@ Run from the edge-llm-bench checkout that contains this directory. Select Xcode 
 
 ```bash
 release=ios/BenchmarkApp/scripts/release
-export BENCH_RELEASE_COMMIT=a233edb1eab36a68d708e247dcf6727d2ce84746
+export BENCH_RELEASE_COMMIT="$(git rev-parse HEAD)"
 bash "$release/fetch.sh"
 bash "$release/build_release_mac.sh"
 bash "$release/package_mac.sh"
@@ -26,4 +26,4 @@ bash "$release/package_ios.sh"
 bash "$release/verify_ios.sh"
 ```
 
-Fetch stages three projects and resolves each SwiftPM graph. The Release arm64 build produces an unsigned iOS 18.0 host app and a hosted XCTest signed with a dedicated placeholder keychain. Packaging writes a UTC-dated archive and its SHA-256 under `exports/`. Each engine has an IPA, a test ZIP and a JSON `BUILD_INFO`. Verification uses a fresh extraction under `cache/` and the pinned vendor ZIPs from fetch. It records the extracted bundle path in `results/ios/verified-bundle.txt` after all checks pass.
+Fetch stages three projects and resolves each SwiftPM graph. The Release arm64 build produces an unsigned iOS 18.0 host app and a hosted XCTest signed with a dedicated placeholder keychain. Packaging writes a UTC-dated archive and its SHA-256 under `exports/`. Each engine has an IPA, a test ZIP and a JSON `BUILD_INFO`. Verification uses a fresh extraction under `cache/`, the pinned vendor ZIPs from fetch, and the selected Xcode toolchain to check any embedded Swift runtime libraries. It records the extracted bundle path in `results/ios/verified-bundle.txt` after all checks pass.
