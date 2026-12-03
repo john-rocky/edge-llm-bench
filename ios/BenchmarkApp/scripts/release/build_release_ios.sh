@@ -26,7 +26,7 @@ for engine in "${IOS_ENGINES[@]}"; do
     cp "$engine_log/fetch.Package.resolved" "$resolved"
     release_python ios-resolution "$engine" "$SCRIPT_DIR/Package.resolved" "$resolved" "$packages"
     rm -rf "$pair" "$dd"
-    ios_xcode_arguments
+    ios_xcode_arguments build-for-testing
     command=(/usr/bin/xcodebuild "${xcode_args[@]}"
         -disableAutomaticPackageResolution -skipPackageUpdates -jobs 4 ARCHS=arm64
         CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=
@@ -146,7 +146,8 @@ for engine in "${IOS_ENGINES[@]}"; do
     test_bundle="$pair/BenchmarkAppDDPTests.xctest"
     /usr/bin/codesign --force --sign "$fingerprint" --keychain "$keychain" --timestamp=none "$test_bundle"
     release_python ios-record-pair "$engine" "$pair" "$DOWNLOADS" "$build_context" \
-        "$engine_log/BenchmarkAppDDP.linkmap" "$engine_log/litert-patches.sha256" 2>&1 | tee "$engine_log/build.witness.log"
+        "$engine_log/BenchmarkAppDDP.linkmap" "$engine_log/litert-patches.sha256" \
+        "$engine_log/build.log" "$IOS_MLX_SWIFT_CONDITION" 2>&1 | tee "$engine_log/build.witness.log"
 done
 /usr/bin/security lock-keychain "$keychain"
 check_users_keychains after

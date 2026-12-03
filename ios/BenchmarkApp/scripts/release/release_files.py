@@ -773,7 +773,8 @@ def ios_binary_witness(pair, engine, downloads, context):
     return {"images": images, "engine_image": engine_image, "toolchain_images": toolchain}
 
 
-def ios_record_pair(engine, pair, downloads, context, linkmap, patch_inventory):
+def ios_record_pair(engine, pair, downloads, context, linkmap, patch_inventory,
+                    build_log="", swift_condition=""):
     pair, downloads = map(Path, (pair, downloads))
     context = read_json(Path(context))
     data = ios_binary_witness(pair, engine, downloads, context)
@@ -786,6 +787,10 @@ def ios_record_pair(engine, pair, downloads, context, linkmap, patch_inventory):
     if engine == "llamacpp":
         engine_pins = {"tag": context["llama_tag"], "archive_sha256": digest(downloads / data["engine_image"]["asset"])}
     if engine == "mlx":
+        require(build_log and swift_condition, "Missing MLX build conditions evidence")
+        conditions = build_setting(Path(build_log), "SWIFT_ACTIVE_COMPILATION_CONDITIONS")
+        require(swift_condition in conditions.split(), f"MLX build did not enable {swift_condition}")
+        data["swift_conditions"] = conditions
         linkmap = Path(linkmap).read_text(errors="replace").partition("# Sections:")[0]
         modules = ("Cmlx", "MLX", "MLXLLM", "MLXLMCommon")
         require(all(re.search(rf"/{name}\.o(?:\)|$)", linkmap, re.MULTILINE) for name in modules),
@@ -828,6 +833,8 @@ def ios_manifest(bundle):
     for engine, pair in pairs.items():
         if pair.get("toolchain_images"):
             engines[engine]["toolchain_images"] = pair["toolchain_images"]
+        if pair.get("swift_conditions"):
+            engines[engine]["swift_conditions"] = pair["swift_conditions"]
     return {
         "platform": "ios",
         "build_mode": "canonical",
