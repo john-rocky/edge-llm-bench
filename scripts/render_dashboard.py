@@ -317,7 +317,7 @@ def cap_mark(c):
         drop = c.get("cpu_capped_counted_max_drop")
         start_drop = c.get("cpu_capped_counted_start_drop")
         if drop is not None and start_drop is not None:
-            if abs(drop - start_drop) <= 0.5:
+            if c.get("cpu_capped_counted_static"):
                 return (f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), "
                         f"static {drop:.1f} % from start ({k} of {n} runs)")
             return (f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), "
@@ -466,6 +466,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         rec["cpu_capped_counted"] = f"{a['cpu_capped_counted_n']}/{would}"
                         rec["cpu_capped_counted_max_drop"] = a["cpu_capped_counted_max_drop"]
                         rec["cpu_capped_counted_start_drop"] = a["cpu_capped_counted_start_drop"]
+                        rec["cpu_capped_counted_static"] = a["cpu_capped_counted_static"]
                     if not dec and a["text_fail_n"]:
                         # text-check-rule: no headline because the text check emptied
                         # the pool — the reason is the datum, never the rate

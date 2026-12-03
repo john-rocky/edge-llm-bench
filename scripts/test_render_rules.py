@@ -1938,17 +1938,32 @@ class ReliabilityAdditions(unittest.TestCase):
         self.assertEqual(
             render_dashboard.cap_mark({
                 "arm": "llama.cpp", "cpu_capped_counted": "3/3",
-                "cpu_capped_counted_max_drop": 28.3, "cpu_capped_counted_start_drop": 28.3,
+                **a_static,
             }),
             "⚠ cpu-capped >15 %, counted (--include-cpu-capped), static 28.3 % from start (3 of 3 runs)",
         )
         self.assertEqual(
             render_dashboard.cap_mark({
                 "arm": "litert-lm-cpu-ynnpack", "cpu_capped_counted": "3/3",
-                "cpu_capped_counted_max_drop": 63.2, "cpu_capped_counted_start_drop": 28.3,
+                **a_midrun,
             }),
             "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop 63.2 % (start 28.3 %, 3 of 3 runs)",
         )
+
+    def test_deep_cap_label_uses_each_counted_run(self):
+        for starts, expected in (
+            (("30.0", "30.0"), "static 30.0 % from start (2 of 2 runs)"),
+            (("30.0", "0.0"), "max drop 30.0 % (start 30.0 %, 2 of 2 runs)"),
+            (("30.0", ""), "max drop 30.0 % (2 of 2 runs)"),
+        ):
+            with self.subTest(starts=starts):
+                rows = [dict(row(20.0, True, "PASS", False, "llama.cpp", "org/m", i),
+                             cpu_capped="true", cpu_cap_drop_pct="30.0", cpu_cap_start_drop_pct=start)
+                        for i, start in enumerate(starts, 1)]
+                pooled = arm_row(rows, include_cpu_capped=True)
+                cell = dict(pooled, arm="llama.cpp", cpu_capped_counted="2/2")
+                self.assertEqual(render_dashboard.cap_mark(cell),
+                                 "⚠ cpu-capped >15 %, counted (--include-cpu-capped), " + expected)
 
 
 class WindowsCudaRow(unittest.TestCase):

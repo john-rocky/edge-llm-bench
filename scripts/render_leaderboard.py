@@ -215,9 +215,10 @@ def arm_row(rows, include_cpu_capped=False):
     # number with how many there were and the largest fall among them
     capped_counted = [r for r in meas if shallow_cap(r, include_cpu_capped=include_cpu_capped)]
     counted_drops = [fnum(r.get("cpu_cap_drop_pct")) for r in capped_counted]
-    counted_drops = [v for v in counted_drops if v is not None]
     counted_start_drops = [fnum(r.get("cpu_cap_start_drop_pct")) for r in capped_counted]
-    counted_start_drops = [v for v in counted_start_drops if v is not None]
+    # A static cap is a property of each run. Two group maxima may come from
+    # different runs, and missing launch samples cannot establish a static cap.
+    starts_complete = bool(capped_counted) and None not in counted_start_drops
     warm = [fnum(r["decode_tps"]) for r in meas if r["cold_run"] == "False"]
     warm = [v for v in warm if v]
     cold = [fnum(r["decode_tps"]) for r in meas if r["cold_run"] == "True"]
@@ -308,8 +309,9 @@ def arm_row(rows, include_cpu_capped=False):
         # verdict)
         "cpu_capped_n": len(cpu_capped),
         "cpu_capped_counted_n": len(capped_counted),
-        "cpu_capped_counted_max_drop": max(counted_drops) if counted_drops else None,
-        "cpu_capped_counted_start_drop": max(counted_start_drops) if counted_start_drops else None,
+        "cpu_capped_counted_max_drop": max((v for v in counted_drops if v is not None), default=None),
+        "cpu_capped_counted_start_drop": max(counted_start_drops) if starts_complete else None,
+        "cpu_capped_counted_static": starts_complete and counted_start_drops == counted_drops,
         "cpu_read_n": cpu_read,
         # runs a side build's device lines kept out of the pool (backend-not-registered)
         "backend_off_n": len(backend_off),
