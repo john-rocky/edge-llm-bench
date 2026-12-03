@@ -17,6 +17,7 @@
 		0B4510FB020B80FF3AC9A029 /* VLMRunResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847FA8B566192976F5C1B37D /* VLMRunResult.swift */; };
 		145DE51ACE14612ABCE0FE17 /* MLXVLMRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCD8D5E8F3510E2DFEC8B61 /* MLXVLMRuntime.swift */; };
 		15BD0CDE4E9B6E87BC808D6F /* BenchmarkResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB98BD506119E4544A41970 /* BenchmarkResult.swift */; };
+		8E15DD9A742C80F955A9FB48 /* MLXNativePrefill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38488EB8908D82230592EAB2 /* MLXNativePrefill.swift */; };
 		17EB1E486A259A3CC94342DD /* ThermalMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B8064644296C34DA97C45D /* ThermalMonitor.swift */; };
 		19215A41AFC11C3554898A86 /* EnduranceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EFE4F1AC4B10F5A2F156EFF /* EnduranceSession.swift */; };
 		195C000A8320A09F41838C6E /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFA855549654575D4BC512CB /* HistoryView.swift */; };
@@ -100,6 +101,7 @@
 		DFA2F5124FEC02EA0B6797F3 /* MLXRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FD65400D01973F84CFF8C4A /* MLXRuntime.swift */; };
 		E16BA8D1E7857187224C3152 /* DeviceSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96EC451AC3B51CECFE36832F /* DeviceSnapshot.swift */; };
 		EE348BC5D2483A710F3A10BE /* BenchmarkResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB98BD506119E4544A41970 /* BenchmarkResult.swift */; };
+		04D90B3A2B4E20F58ACB0080 /* MLXNativePrefill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38488EB8908D82230592EAB2 /* MLXNativePrefill.swift */; };
 		F009A868D4F00FB594392A71 /* Transformers in Frameworks */ = {isa = PBXBuildFile; productRef = A1DFBCC49D5B158A4A780102 /* Transformers */; };
 		F0A5C93E7ABDCDBD122756D8 /* LongContextTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = E32B5B412965AE32B79FA8A7 /* LongContextTask.swift */; };
 		F1F539E88128D6FA1F20AA76 /* MediaPipeRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CBEE8C8D541D87AA74CC842 /* MediaPipeRuntime.swift */; };
@@ -177,6 +179,7 @@
 		E32B5B412965AE32B79FA8A7 /* LongContextTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LongContextTask.swift; sourceTree = "<group>"; };
 		E5C1E1C108F800733AA07BC2 /* CoreAIRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreAIRuntime.swift; sourceTree = "<group>"; };
 		EDB98BD506119E4544A41970 /* BenchmarkResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkResult.swift; sourceTree = "<group>"; };
+		38488EB8908D82230592EAB2 /* MLXNativePrefill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLXNativePrefill.swift; sourceTree = "<group>"; };
 		EDF913ADF853D7433292C104 /* CameraVLMView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraVLMView.swift; sourceTree = "<group>"; };
 		EFA855549654575D4BC512CB /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		F538500D6DB0D1E86EBA0602 /* EnginePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnginePins.swift; sourceTree = "<group>"; };
@@ -390,6 +393,7 @@
 			isa = PBXGroup;
 			children = (
 				EDB98BD506119E4544A41970 /* BenchmarkResult.swift */,
+				38488EB8908D82230592EAB2 /* MLXNativePrefill.swift */,
 				96EC451AC3B51CECFE36832F /* DeviceSnapshot.swift */,
 				F538500D6DB0D1E86EBA0602 /* EnginePins.swift */,
 				0FDFD177445B6A3F0F3A94CA /* ModelCatalog.swift */,
@@ -567,6 +571,7 @@
 				2C99F6D008DD527D0B75DCAC /* AppLifecycleTask.swift in Sources */,
 				4601924C97052E88120B5406 /* AppleFMRuntime.swift in Sources */,
 				EE348BC5D2483A710F3A10BE /* BenchmarkResult.swift in Sources */,
+				04D90B3A2B4E20F58ACB0080 /* MLXNativePrefill.swift in Sources */,
 				FBC22FE0AE189374B8920645 /* BenchmarkRunner.swift in Sources */,
 				7E2B1009B907A9F36741AA80 /* BenchmarkTask.swift in Sources */,
 				061C9C6CE449A3775C389B22 /* CactusParityTask.swift in Sources */,
@@ -609,6 +614,7 @@
 				FEFDED8114EED7A3D4CB5B64 /* AppleFMRuntime.swift in Sources */,
 				85CE47B1817B35CFE3555F47 /* BenchmarkApp.swift in Sources */,
 				15BD0CDE4E9B6E87BC808D6F /* BenchmarkResult.swift in Sources */,
+				8E15DD9A742C80F955A9FB48 /* MLXNativePrefill.swift in Sources */,
 				4B56C0F3490C5962A92CB138 /* BenchmarkRunner.swift in Sources */,
 				5B8E92F87FF9FC43E7AA7FE4 /* BenchmarkTask.swift in Sources */,
 				5014159428C1AE82F938A0C6 /* CactusParityTask.swift in Sources */,

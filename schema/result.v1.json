@@ -38,6 +38,8 @@
       "type": "object",
       "description": "everything a fairness reviewer asks first. The Android drivers write most keys; the Apple records (BenchmarkRunner: the iOS app and the Mac yardstick) carry the object since 2026-10-19 (RunConditions): llama.cpp with chatTemplate and thinking (and flashAttn since 2026-10-30), every arm with promptVersion on a task whose text has a version; other Apple records write none",
       "properties": {
+        "mlxModelClass": { "type": "string", "description": "MLX native benchmark: module-qualified concrete model type from the loaded context." },
+        "mlxPrefillSplit": { "type": "string", "pattern": "^[1-9][0-9]*(\\+[1-9][0-9]*)*$", "description": "MLX native benchmark: positions processed in order, from the package's prefill progress callbacks." },
         "contextBudget": { "type": "integer" },
         "maxOutputTokens": { "type": "integer" },
         "sampler": { "type": "string" },

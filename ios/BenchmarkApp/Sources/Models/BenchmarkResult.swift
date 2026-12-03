@@ -547,7 +547,13 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let run: Int
         public let runs: Int
 
-        public init(instrument: String, run: Int, runs: Int) {
+        public let mlxModelClass: String?
+        public let mlxPrefillSplit: String?
+
+        public init(instrument: String, run: Int, runs: Int,
+                    mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil) {
+            self.mlxModelClass = mlxModelClass
+            self.mlxPrefillSplit = mlxPrefillSplit
             self.instrument = instrument
             self.run = run
             self.runs = runs

@@ -44,6 +44,7 @@
 		859970B6E15587CA89888F8F /* ResultStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B0D2BFE7EA64AFA6935F09E /* ResultStore.swift */; };
 		85B4D5AA71B920596D9E16E0 /* CameraVLMTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B77EFAAF7FB40FABE965E4 /* CameraVLMTask.swift */; };
 		93FF7820A9FA76C7228560E5 /* BenchmarkResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13CB1C2963403C317092011 /* BenchmarkResult.swift */; };
+		A4DFD8A6F1AF9E98937A58B7 /* MLXNativePrefill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E12981D431425EDC35CAF15 /* MLXNativePrefill.swift */; };
 		94A1DCEF7D973AE882E3C6AD /* ExecuTorchRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5796491E452623E06E28E03D /* ExecuTorchRuntime.swift */; };
 		9CF067845FC66592E1B4DD8B /* ThermalMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17E3A2A1A75E34F46927BD89 /* ThermalMonitor.swift */; };
 		9EDCDE9A0DEB3C12F42097E5 /* MemoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 974742A43AD5DBC77BF1B10F /* MemoryMonitor.swift */; };
@@ -124,6 +125,7 @@
 		9BF3640AE1811511C0E152D2 /* EnergyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyMonitor.swift; sourceTree = "<group>"; };
 		9F1A34819FABEE4FF6B9335B /* QualityTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QualityTask.swift; sourceTree = "<group>"; };
 		A13CB1C2963403C317092011 /* BenchmarkResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkResult.swift; sourceTree = "<group>"; };
+		5E12981D431425EDC35CAF15 /* MLXNativePrefill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLXNativePrefill.swift; sourceTree = "<group>"; };
 		AD09B33052B04498B057FDFD /* CactusParityTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CactusParityTask.swift; sourceTree = "<group>"; };
 		B28F7C6C8FDC9D1EB5410B81 /* MediaPipeRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPipeRuntime.swift; sourceTree = "<group>"; };
 		B3E317103BAF50EF1459B031 /* CoreAIRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreAIRuntime.swift; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 			isa = PBXGroup;
 			children = (
 				A13CB1C2963403C317092011 /* BenchmarkResult.swift */,
+				5E12981D431425EDC35CAF15 /* MLXNativePrefill.swift */,
 				6F781CE30BEF29621CEEEA6D /* DeviceSnapshot.swift */,
 				870BAAAE3553DCA0BD264DAB /* EnginePins.swift */,
 				DC8FBE625D69AAD3616FC943 /* ModelCatalog.swift */,
@@ -447,6 +450,7 @@
 				0FEACEFDAA00F0E0F7F9FE30 /* AppleFMRuntime.swift in Sources */,
 				C7F5FE12A593A202514AE6F3 /* BenchmarkApp.swift in Sources */,
 				93FF7820A9FA76C7228560E5 /* BenchmarkResult.swift in Sources */,
+				A4DFD8A6F1AF9E98937A58B7 /* MLXNativePrefill.swift in Sources */,
 				8311BACB03DD07B0C4DF7DA3 /* BenchmarkRunner.swift in Sources */,
 				E848E5B98A127346EB107571 /* BenchmarkTask.swift in Sources */,
 				C7FF18C2A7253F06AEF1D6A8 /* CactusParityTask.swift in Sources */,

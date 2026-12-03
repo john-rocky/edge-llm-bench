@@ -251,6 +251,15 @@ class SchemaV1Import(unittest.TestCase):
             self.assertEqual((m["prefillSeconds"], m["decodeSeconds"]), (0.25, 1.2162))
             self.assertEqual((m["initialThermalState"], m["finalThermalState"]), ("nominal", "nominal"))
 
+    def test_mlx_observed_prefill_survives_console_import(self):
+        extra = "mlx_model_class=MLXLLM.Gemma4Model mlx_prefill_split=1023+1"
+        lines = MLX_LINES.replace("runtime=mlx-swift", f"runtime=mlx-swift {extra}")
+        lines = lines.replace("prefill_step=2048 prefill_chunks=1", "prefill_step=1023 prefill_chunks=2")
+        rc, records = self.run_mlx(lines, T1)
+        self.assertEqual(rc, 0)
+        self.assertEqual([(r["conditions"]["mlxModelClass"], r["conditions"]["mlxPrefillSplit"])
+                          for r in records], [("MLXLLM.Gemma4Model", "1023+1")] * 3)
+
     def test_mlx_lines_never_import_as_another_arm(self):
         self.assertEqual(self.run_mlx(MLX_LINES, T1, like="like.json")[0], 2)      # litert-lm --like
         self.assertEqual(self.run_mlx(NEW, f"{T1},{T2}")[0], 2)                   # LiteRT-LM lines, mlx --like

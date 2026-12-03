@@ -196,6 +196,9 @@ MLX_METRICS = (  # mlx-swift lines only: (metrics key, NATIVE_OK field, cast)
 
 def mlx_conditions(f, num) -> dict:
     out = {k: num(field, cast) for k, field, cast in MLX_CONDITIONS if num(field, cast) is not None}
+    for key, field in (("mlxModelClass", "mlx_model_class"), ("mlxPrefillSplit", "mlx_prefill_split")):
+        if field in f:
+            out[key] = f[field]
     if f.get("ids_head"):
         out["tokenIdsHead"] = [int(x) for x in f["ids_head"].split(",") if x.isdigit()]
     out.update({"kvCache": f.get("kv_cache"), "sampler": "greedy",

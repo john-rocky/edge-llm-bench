@@ -623,12 +623,12 @@ struct YardstickApp {
             let teardownFootprintMB = MemoryMonitor.footprintMB()
             let head = r.firstTokenIds.map(String.init).joined(separator: ",")
             let line = String(
-                format: "YARDSTICK_NATIVE_OK runtime=mlx-swift run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f prefill_step=%d prefill_chunks=%d vocab=%d seed=%llu ids_head=%@ kv_cache=dynamic thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
+                format: "YARDSTICK_NATIVE_OK runtime=mlx-swift run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f prefill_step=%d prefill_chunks=%d mlx_model_class=%@ mlx_prefill_split=%@ vocab=%d seed=%llu ids_head=%@ kv_cache=dynamic thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 run, runs, run == 1 ? 1 : 0,
                 r.prefillTokenCount, r.prefillTokensPerSecond,
                 r.decodeTokenCount, r.decodeTokensPerSecond,
                 r.prefillSeconds * 1000, initSeconds, r.prefillSeconds, r.decodeSeconds,
-                r.prefillStepSize, r.prefillChunks, r.vocabSize, r.seed, head,
+                r.prefillStepSize, r.prefillChunks.count, r.modelClass, r.prefillSplit, r.vocabSize, r.seed, head,
                 thermalInitial, thermalFinal, wallSeconds, BenchmarkRunner.harnessStamp)
             print(line)
             fflush(stdout)
@@ -660,7 +660,7 @@ struct YardstickApp {
                     memoryAccounting: accounting),
                 conditions: .init(
                     instrument: "mlx-swift MLXRuntime.nativeBenchmark via yardstick",
-                    run: run, runs: runs))
+                    run: run, runs: runs, mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
             if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
                 print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=mlx-swift run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")

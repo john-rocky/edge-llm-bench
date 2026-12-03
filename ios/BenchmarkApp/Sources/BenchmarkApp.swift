@@ -757,6 +757,13 @@ struct HeadlessRun {
             let ttftSeconds: Double
             let initSeconds: Double
             let instrument: String
+            var mlxModelClass: String? = nil
+            var mlxPrefillSplit: String? = nil
+
+            var mlxConsoleFields: String {
+                guard let mlxModelClass, let mlxPrefillSplit else { return "" }
+                return " mlx_model_class=\(mlxModelClass) mlx_prefill_split=\(mlxPrefillSplit)"
+            }
         }
         let contextTokens = contextTokensValue ?? (max(spec.prefill, spec.decode) + 32)
         if contextTokensValue == nil {
@@ -828,7 +835,8 @@ struct HeadlessRun {
                         decodeTokensPerSecond: r.decodeTokensPerSecond,
                         ttftSeconds: r.prefillSeconds,
                         initSeconds: run == 1 ? sharedLoadSeconds : 0,
-                        instrument: "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task \(recordTask ?? "native")")
+                        instrument: "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task \(recordTask ?? "native")",
+                        mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit)
                 }
                 #endif
                 #if canImport(llama)
@@ -870,7 +878,7 @@ struct HeadlessRun {
                     teardownFootprintMB,
                     thermalInitial, thermalFinal, wallSeconds,
                     BenchmarkRunner.harnessStamp
-                ))
+                ) + outcome.mlxConsoleFields)
                 if let recordTask, var device = deviceAtStart {
                     let battery = DeviceSnapshot.currentBattery()
                     device.batteryState = battery.state
@@ -902,7 +910,8 @@ struct HeadlessRun {
                             harnessStamp: BenchmarkRunner.harnessStamp),
                         conditions: .init(
                             instrument: outcome.instrument,
-                            run: run, runs: runs))
+                            run: run, runs: runs, mlxModelClass: outcome.mlxModelClass,
+                            mlxPrefillSplit: outcome.mlxPrefillSplit))
                     do {
                         _ = try await ResultStore.shared.save(record, runtime: record.runtime, modelId: model.id,
                                                               task: recordTask, timestamp: record.timestamp)

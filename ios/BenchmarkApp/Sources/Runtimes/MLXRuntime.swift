@@ -141,8 +141,10 @@ public actor MLXRuntime: LLMRuntime {
         public let decodeSeconds: Double
         /// the prefill window passed to prepare (prompt chunks above it)
         public let prefillStepSize: Int
-        /// forward passes over the prompt in prepare: ceil(P / prefillStepSize)
-        public let prefillChunks: Int
+        /// Positions in each completed prefill segment, from package progress callbacks.
+        public let prefillChunks: [Int]
+        public let modelClass: String
+        public var prefillSplit: String { prefillChunks.map(String.init).joined(separator: "+") }
         /// the first ids, for the record (the rest follow from the seed)
         public let firstTokenIds: [Int]
         public let seed: UInt64
@@ -155,10 +157,10 @@ public actor MLXRuntime: LLMRuntime {
 
     /// `native-benchmark-<P>x<D>` on the MLX Swift engine, after mlx-lm's own benchmark
     /// (mlx_lm/benchmark.py: random token ids below the config's vocab_size, EOS cleared,
-    /// `max_tokens` = D, prefill step 2048): P token ids below the model's vocab_size (its
+    /// `max_tokens` = D): P token ids below the model's vocab_size (its
     /// config.json, as mlx-lm reads it), drawn by SplitMix64 from seed 0 as Apple's llm-benchmark
     /// and the Core AI port here do (CoreAIRuntime.randomPrompt; no text, no tokenizer, no chat
-    /// template), go to one `TokenIterator`, whose `prepare` is the one prefill (one forward pass for P up to 2048), and
+    /// template), go to one `TokenIterator`, whose model prepares the prompt, and
     /// the iterator runs to `maxTokens` = D: `TokenIterator.next()` stops only there; the EOS check
     /// lives in `generate(...)`, which this path does not call, so the model's output cannot end
     /// the decode. Greedy (temperature 0), as mlx-lm's default sampler. The timing cut points are
@@ -178,11 +180,16 @@ public actor MLXRuntime: LLMRuntime {
             z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
             return Int32((z ^ (z >> 31)) % UInt64(vocab))
         }
-        let step = max(2048, prefillTokens)
-        struct Clocks: Sendable { let count: Int; let prefillSeconds: Double; let decodeSeconds: Double }
+        let prefill = MLXNativePrefill(promptCount: prefillTokens)
+        struct Clocks: Sendable {
+            let modelClass: String
+            let count: Int
+            let prefillSeconds: Double
+            let decodeSeconds: Double
+        }
         let clocks = try await container.perform { context in
             let input = LMInput(tokens: MLXArray(ids))
-            let parameters = GenerateParameters(maxTokens: decodeTokens, temperature: 0, prefillStepSize: step)
+            let parameters = GenerateParameters(maxTokens: decodeTokens, temperature: 0, prefill: prefill.parameters)
             var iterator = try TokenIterator(input: input, model: context.model, parameters: parameters)
             var start = Date.timeIntervalSinceReferenceDate
             var promptWait: TimeInterval = 0
@@ -200,13 +207,17 @@ public actor MLXRuntime: LLMRuntime {
             // The default stream of the default device: mlx-swift 0.33's `Stream()` is a new stream,
             // whose synchronize would not wait for that step (0.31.6's was the default stream).
             Stream.defaultStream(Device.defaultDevice()).synchronize()
-            return Clocks(count: count, prefillSeconds: iterator.promptPrefillTime + promptWait,
+            return Clocks(modelClass: String(reflecting: type(of: context.model)), count: count, prefillSeconds: iterator.promptPrefillTime + promptWait,
                           decodeSeconds: decodeSeconds)
+        }
+        let chunks = prefill.chunks
+        guard chunks.reduce(0, +) == ids.count else {
+            throw LLMRuntimeError.generationFailed("Incomplete MLX prefill progress for \(clocks.modelClass)")
         }
         return NativeBenchmarkResult(
             prefillTokenCount: ids.count, decodeTokenCount: clocks.count,
             prefillSeconds: clocks.prefillSeconds, decodeSeconds: clocks.decodeSeconds,
-            prefillStepSize: step, prefillChunks: (ids.count + step - 1) / step,
+            prefillStepSize: prefill.stepSize, prefillChunks: chunks, modelClass: clocks.modelClass,
             firstTokenIds: ids.prefix(8).map { Int($0) }, seed: seed, vocabSize: vocab)
     }
 
