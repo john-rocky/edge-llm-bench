@@ -1,0 +1,297 @@
+"""Exercise phone host admission without a quiet-window service or a phone."""
+
+import argparse
+import datetime
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import ExitStack, redirect_stderr
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import dashboard_job
+import phone_host_gate as gate
+
+REAL_DATETIME = datetime.datetime
+
+FAKE_WAIT = """
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+assert sys.argv[-2:] == ["--", "true"]
+lock = Path(os.environ["QUIET_LOCK"])
+assert lock.is_file()
+assert not list(lock.parent.glob(lock.name + ".transfers/[0-9]*"))
+window = json.loads(lock.read_text())
+Path(os.environ["WAIT_EVENTS"]).write_text(json.dumps({
+    "argv": sys.argv[1:], "class": os.environ.get("QUIET_CLASS"),
+    "lane": os.environ.get("QUIET_LANE"), "window": window,
+}))
+if window:
+    assert "--waiting-windows" in sys.argv
+    assert "--lane" in sys.argv and os.environ.get("QUIET_CLASS") == "bench"
+    if not os.environ.get("QUIET_LANE"):
+        time.sleep(window["wait_s"])
+    sys.exit(window.get("rc", 0))
+"""
+
+FAKE_XCRUN = """
+import json
+import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+lock = Path(os.environ["QUIET_LOCK"])
+marks = list(lock.parent.glob(lock.name + ".transfers/[0-9]*"))
+if args[:4] == ["devicectl", "device", "info", "files"]:
+    assert args[args.index("--subdirectory") + 1] == "Documents/results"
+    assert not marks
+    sizes = [1024, int(os.environ["FAKE_RESULTS_SIZE"]) - 1024]
+    entries = [{"relativePath": f"file{i}", "resources": {"isDirectory": False},
+                "metadata": {"size": size}} for i, size in enumerate(sizes)]
+    Path(args[args.index("-j") + 1]).write_text(json.dumps({"result": {"files": entries}}))
+elif args[:4] == ["devicectl", "device", "copy", "from"]:
+    assert Path(os.environ["WAIT_EVENTS"]).is_file()
+    assert args[args.index("--source") + 1] == "Documents/results"
+    result = Path(args[args.index("--destination") + 1]) / "copy-observed"
+    result.write_text(marks[0].read_text() if marks else "null")
+else:
+    sys.exit(2)
+"""
+
+
+class PhoneHostGateTest(unittest.TestCase):
+    def setUp(self):
+        contexts = ExitStack()
+        self.addCleanup(contexts.close)
+        temp = contexts.enter_context(tempfile.TemporaryDirectory())
+        self.root = Path(temp)
+        self.tool = self.root / "quiet_wait.py"
+        self.tool.write_text(FAKE_WAIT)
+        self.table = self.root / "ranks"
+        self.table.write_text("slot 6-10 0-60\nslot 19-21 0-60\n")
+        self.lock = self.root / "lock"
+        self.window(None)
+        self.events = self.root / "events"
+        self.marks = self.root / "lock.transfers"
+        self.log = contexts.enter_context(redirect_stderr(io.StringIO()))
+        contexts.enter_context(patch.dict(os.environ, {
+            gate.WAIT_TOOL: str(self.tool), gate.RELEASE_BY: "",
+            "BENCH_QUIET_TOOLS": str(self.root), "QUIET_LOCK": str(self.lock),
+            "QUIET_RANKS": str(self.table), "WAIT_EVENTS": str(self.events),
+        }))
+        self.clock = contexts.enter_context(patch.object(gate.datetime, "datetime"))
+        self.at(7)
+
+    def at(self, hour, minute=0):
+        self.clock.now.return_value = REAL_DATETIME(2026, 12, 3, hour, minute)
+
+    def window(self, value):
+        self.lock.write_text(json.dumps(value))
+
+    def test_waiting_window_delays_step(self):
+        self.window({"state": "waiting", "rank": 3, "wait_s": 0.2})
+        start = time.monotonic()
+        with gate.host_stage("summary"):
+            self.assertGreaterEqual(time.monotonic() - start, 0.2)
+            self.assertTrue(self.events.is_file())
+
+    def test_clear_window_does_not_poll(self):
+        start = time.monotonic()
+        with gate.host_stage("render"):
+            self.assertLess(time.monotonic() - start, 2)
+        self.assertIsNone(json.loads(self.events.read_text())["window"])
+
+    def test_outside_band_skips_wait_and_marks_large_stage(self):
+        self.at(10)
+        with gate.host_stage("model push", gate.MIN_TRANSFER):
+            mark = json.loads((self.marks / str(os.getpid())).read_text())
+            self.assertEqual(mark["bytes"], gate.MIN_TRANSFER)
+            self.assertEqual(mark["stage"], "model push")
+            self.assertEqual(mark["kind"], "hold")
+        self.assertFalse(list(self.marks.iterdir()))
+        self.assertFalse(self.events.exists())
+        self.assertIn("marked 67108864 bytes", self.log.getvalue())
+
+    def test_long_in_band_stage_warns_once_and_cleans_up_on_failure(self):
+        with patch.object(gate, "wait_for_step"), patch.object(gate.time, "monotonic", side_effect=[0, 300.1]):
+            with self.assertRaisesRegex(ValueError, "fixture"):
+                with gate.host_stage("model hash", gate.MIN_TRANSFER):
+                    self.assertTrue((self.marks / str(os.getpid())).is_file())
+                    raise ValueError("fixture")
+        self.assertFalse(list(self.marks.iterdir()))
+        warnings = [line for line in self.log.getvalue().splitlines() if line.startswith("WARN")]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("model hash: 67108864 bytes, 300.100 s, band 06:00-10:00", warnings[0])
+
+    def test_hand_run_gives_an_open_lower_ranked_window_its_turn(self):
+        self.window({"state": "open", "rank": 4, "wait_s": 0.2})
+        with patch.dict(os.environ, {"QUIET_LANE": "rank-one-hand-run"}):
+            start = time.monotonic()
+            with gate.host_stage("post"):
+                self.assertGreaterEqual(time.monotonic() - start, 0.2)
+        event = json.loads(self.events.read_text())
+        self.assertIsNone(event["lane"])
+        self.assertEqual(event["class"], "bench")
+        self.assertIn("--lane", event["argv"])
+
+    def test_release_deadline_ends_wait_and_stage_runs(self):
+        self.window({"state": "waiting", "rank": 2, "wait_s": 5})
+        with patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() + 1)}):
+            start = time.monotonic()
+            with gate.host_stage("model push", gate.MIN_TRANSFER):
+                self.assertTrue((self.marks / str(os.getpid())).is_file())
+            self.assertLess(time.monotonic() - start, 2)
+        self.assertFalse(list(self.marks.iterdir()))
+        self.assertIn("--max-wait", json.loads(self.events.read_text())["argv"])
+        self.assertEqual(self.log.getvalue().count("release_by ended wait"), 1)
+
+    def test_passed_deadline_runs_stage_without_starting_wait(self):
+        with patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() - 10)}):
+            with gate.host_stage("summary rebuild"):
+                self.assertFalse(self.events.exists())
+        self.assertEqual(self.log.getvalue(), "")
+
+    def test_wait_failure_warns_once_and_stage_runs(self):
+        self.window({"state": "waiting", "rank": 2, "wait_s": 0, "rc": 23})
+        with gate.host_stage("summary rebuild"):
+            self.assertTrue(self.events.exists())
+        warnings = self.log.getvalue().splitlines()
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("WARN phone host summary rebuild: wait failed (quiet_wait exit 23)", warnings[0])
+
+    def test_missing_tool_logs_once_and_disables_gate(self):
+        self.tool.unlink()
+        args = argparse.Namespace(dry_run=False)
+        dev = {"platform": "android"}
+        with patch.object(dashboard_job, "_quiet_tool_missing_logged", False), patch.object(dashboard_job, "log") as log:
+            settings = dashboard_job.phone_gate_env(dev, args)
+            with gate.host_stage("hash", gate.MIN_TRANSFER, env=settings):
+                pass
+            dashboard_job.phone_gate_env(dev, args)
+        log.assert_called_once()
+        self.assertIn("quiet tools unavailable", log.call_args.args[0])
+        self.assertEqual(settings, {})
+        self.assertFalse(self.events.exists())
+        self.assertFalse(self.marks.exists())
+
+    def test_configured_bands_and_fallback(self):
+        self.assertIsNone(gate.band_at(REAL_DATETIME(2026, 12, 3, 5, 59)))
+        self.assertEqual(gate.band_at(REAL_DATETIME(2026, 12, 3, 19)), "19:00-21:00")
+        self.table.write_text("slot off\n")
+        self.assertIsNone(gate.band_at(REAL_DATETIME(2026, 12, 3, 7)))
+        self.table.unlink()
+        self.assertEqual(gate.band_at(REAL_DATETIME(2026, 12, 3, 7)), "06:00-10:00")
+        self.assertEqual(gate.band_at(REAL_DATETIME(2026, 12, 3, 7), {}), "06:00-10:00")
+
+    def test_sitting_passes_tool_and_release_deadline(self):
+        args = argparse.Namespace(dry_run=False, started_at=REAL_DATETIME(2026, 12, 3, 5, 30))
+        dev = {"platform": "iphone", "release_by": "08:00"}
+        settings = dashboard_job.phone_gate_env(dev, args)
+        self.assertEqual(settings[gate.WAIT_TOOL], str(self.tool))
+        self.assertEqual(float(settings[gate.RELEASE_BY]), REAL_DATETIME(2026, 12, 3, 8).timestamp())
+
+    def test_sitting_resolves_table_and_lock_from_configured_rank_tool(self):
+        local_paths = self.root / "local-paths.json"
+        local_paths.write_text(json.dumps({"quiet_tools": str(self.root)}))
+        (self.root / "quiet_rank.py").write_text(f"TABLE = {str(self.table)!r}\nLOCK = {str(self.lock)!r}\n")
+        dev = {"platform": "android"}
+        args = argparse.Namespace(dry_run=False)
+        with (patch.dict(os.environ, {"QUIET_RANKS": "", "QUIET_LOCK": "", "BENCH_QUIET_TOOLS": ""}),
+              patch.object(dashboard_job, "LOCAL_PATHS", str(local_paths))):
+            settings = dashboard_job.phone_gate_env(dev, args)
+        self.assertEqual(settings["QUIET_RANKS"], str(self.table))
+        self.assertEqual(settings["QUIET_LOCK"], str(self.lock))
+
+    def test_post_wait_ignores_release_deadline_and_failure(self):
+        self.window({"state": "open", "rank": 3, "wait_s": 0, "rc": 23})
+        dev = {"platform": "iphone", "release_by": "08:00"}
+        args = argparse.Namespace(dry_run=False, started_at=REAL_DATETIME(2026, 12, 3, 5, 30))
+        ran = self.root / "post-ran"
+        post = self.root / "post.py"
+        post.write_text(f"from pathlib import Path\nPath({str(ran)!r}).touch()\n")
+        with (patch.object(dashboard_job, "ROOT", str(self.root)), patch.object(dashboard_job, "POST", str(post)),
+              patch.object(dashboard_job, "log") as log,
+              patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() - 10)})):
+            settings = dashboard_job.phone_gate_env(dev, args, after_release=True)
+            self.assertNotIn(gate.RELEASE_BY, settings)
+            dashboard_job.post_sitting(dashboard_job.EXIT_OK, ["fixture"], False, gate=settings)
+        self.assertTrue(ran.is_file())
+        self.assertNotIn("--max-wait", json.loads(self.events.read_text())["argv"])
+        self.assertEqual(sum(call.args[0].startswith("WARN phone host post-sitting") for call in log.call_args_list), 1)
+
+    def test_android_model_download_hash_and_push_are_marked_separately(self):
+        android = Path(__file__).resolve().parents[1] / "android" / "bench"
+        with patch.object(sys, "path", [str(android), *sys.path]):
+            import run_cell
+
+        model = self.root / "fixture.litertlm"
+        with model.open("wb") as file:
+            file.truncate(gate.MIN_TRANSFER)
+        ran = []
+
+        def record(stage, returned):
+            mark = json.loads((self.marks / str(os.getpid())).read_text())
+            self.assertEqual(mark["bytes"], gate.MIN_TRANSFER)
+            self.assertEqual(mark["stage"], f"{stage} fixture.litertlm")
+            ran.append(stage)
+            return returned
+
+        hub = SimpleNamespace(
+            list_repo_files=lambda repo: [model.name],
+            HfApi=lambda: SimpleNamespace(model_info=lambda *a, **k: SimpleNamespace(
+                siblings=[SimpleNamespace(rfilename=model.name, size=gate.MIN_TRANSFER)])),
+            hf_hub_download=lambda *a, **k: record("download", str(model)))
+        with (patch.dict(sys.modules, {"huggingface_hub": hub}),
+              patch.object(run_cell.ortgenai_recipe, "sha256", side_effect=lambda p: record("hash", "digest")),
+              patch.object(run_cell, "device_file_state", side_effect=[(None, None), ((gate.MIN_TRANSFER, 1), None)]),
+              patch.object(run_cell, "device_sha256", return_value="digest"),
+              patch.object(run_cell, "adb", side_effect=lambda args, *a, **k:
+                           record("push", "") if args[0] == "push" else "")):
+            run_cell.ensure_model("org/model", model.name, "litert-lm", "fixture")
+        self.assertEqual(ran, ["download", "hash", "push"])
+        self.assertFalse(list(self.marks.iterdir()))
+
+    def test_iphone_pull_marks_full_source_directory_only_at_threshold(self):
+        xcrun = self.root / "xcrun"
+        xcrun.write_text(f"#!{sys.executable}\n" + FAKE_XCRUN)
+        xcrun.chmod(0o755)
+        for size in (gate.MIN_TRANSFER - 1, gate.MIN_TRANSFER):
+            with self.subTest(size=size):
+                dest = self.root / str(size)
+                dest.mkdir()
+                with patch.dict(os.environ, {"PATH": str(self.root) + os.pathsep + os.environ["PATH"],
+                                             "FAKE_RESULTS_SIZE": str(size)}):
+                    self.assertEqual(gate.iphone_pull("fake", "org.fixture", str(dest)), 0)
+                observed = json.loads((dest / "copy-observed").read_text())
+                if size < gate.MIN_TRANSFER:
+                    self.assertIsNone(observed)
+                else:
+                    self.assertEqual(observed["bytes"], size)
+                    self.assertEqual(observed["stage"], "iPhone results pull")
+                    self.assertFalse(list(self.marks.iterdir()))
+
+    def test_timed_android_launch_and_sampler_do_not_use_host_gate(self):
+        android = Path(__file__).resolve().parents[1] / "android" / "bench"
+        with patch.object(sys, "path", [str(android), *sys.path]):
+            import run_cell
+
+        with patch.object(run_cell, "adb", return_value="VmRSS 1024\nEXIT_CODE=0") as adb:
+            _, rc, rss = run_cell.run_once("fixture-engine", "fixture-engine", "fixture", 10)
+        adb.assert_called_once()
+        self.assertEqual((rc, rss), (0, 1))
+        self.assertFalse(self.events.exists())
+        self.assertFalse(self.marks.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

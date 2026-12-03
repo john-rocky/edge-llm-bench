@@ -188,13 +188,13 @@ def source_note(commit):
     return f"PR #{m.group(1)} {commit['date']}" if m else f"commit {commit['id'][:8]} {commit['date']}"
 
 
-def folder_files(model_dir):
+def folder_files(model_dir, *, digest=sha256):
     """{name: {bytes, sha256}} of every file in the folder (symlinks into an HF cache resolved)."""
     out = {}
     for name in sorted(os.listdir(model_dir)):
         p = os.path.realpath(os.path.join(model_dir, name))
         if os.path.isfile(p):
-            out[name] = {"bytes": os.path.getsize(p), "sha256": sha256(p)}
+            out[name] = {"bytes": os.path.getsize(p), "sha256": digest(p)}
     return out
 
 

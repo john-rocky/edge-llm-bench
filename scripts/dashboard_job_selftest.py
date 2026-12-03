@@ -153,6 +153,7 @@ def main():
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
+    dj.ANDROID_LOCK_DIR = tmp
 
     # the Mac guard's heavy-pipeline rule is anchored at the program the process runs
     # (2026-10-08: two agent CLI sessions' prompt text named the coreai venv's python and
@@ -1126,7 +1127,7 @@ def main():
     os.remove(os.path.join(bin_dir, "gcloud"))
 
     dj.pgrep = real_pgrep
-    lock = "/tmp/edge-llm-bench-android-FAKE-S.lock"   # the preflight's campaign-lock probe
+    lock = os.path.join(dj.ANDROID_LOCK_DIR, "edge-llm-bench-android-FAKE-S.lock")
     if os.path.exists(lock):
         os.remove(lock)
 
@@ -1861,7 +1862,7 @@ def release_by_cases(tmp, dj):
         dj.ROOT, dj.load_rows, dj.load_admission, dj.admit = real
         dj.pgrep, dj.NO_POST = real_pgrep, False
         for s in ("FAKE-X", "FAKE-Y"):
-            lock = f"/tmp/edge-llm-bench-android-{s}.lock"   # the preflight's campaign-lock probe
+            lock = os.path.join(dj.ANDROID_LOCK_DIR, f"edge-llm-bench-android-{s}.lock")
             if os.path.exists(lock):
                 os.remove(lock)
 
@@ -2161,7 +2162,7 @@ def gate_deadline_cases(tmp, dj):
     finally:
         os.environ.pop("FAKE_DEFER_ROW", None)
         dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep = real
-        lock = "/tmp/edge-llm-bench-android-FAKE-Z.lock"   # the preflight's campaign-lock probe
+        lock = os.path.join(dj.ANDROID_LOCK_DIR, "edge-llm-bench-android-FAKE-Z.lock")
         if os.path.exists(lock):
             os.remove(lock)
 

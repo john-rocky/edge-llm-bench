@@ -38,6 +38,9 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from phone_host_gate import host_stage  # noqa: E402
+
 PY = sys.executable
 
 RUNNERS = {  # platform -> (runner argv builder)
@@ -68,11 +71,14 @@ def cells_platforms(cells_file):
 
 
 def postprocess():
-    rc = run([PY, os.path.join(ROOT, "scripts", "build_summary.py")])
+    with host_stage("summary rebuild"):
+        rc = run([PY, os.path.join(ROOT, "scripts", "build_summary.py")])
     rr = os.path.join(ROOT, "scripts", "render_results.py")
     if os.path.exists(rr):  # archive repo only; the harness repo has no RESULTS.md
-        rc |= run([PY, rr])
-    rc |= run([PY, os.path.join(ROOT, "scripts", "render_leaderboard.py")])
+        with host_stage("results render"):
+            rc |= run([PY, rr])
+    with host_stage("leaderboard render"):
+        rc |= run([PY, os.path.join(ROOT, "scripts", "render_leaderboard.py")])
     return rc
 
 
@@ -131,8 +137,7 @@ def do_matrix(args):
         if token not in present:
             continue
         # serialized on purpose: one queue per session; never overlap device work
-        rc |= run(RUNNERS[runner_name](args.cells),
-                  env={"CAMPAIGN": f"{campaign}-{token}"})
+        rc |= run(RUNNERS[runner_name](args.cells), env={"CAMPAIGN": f"{campaign}-{token}"})
         ran.append(runner_name)
     if not ran:
         # Without this, a platform/cells mismatch still rebuilt the summary and

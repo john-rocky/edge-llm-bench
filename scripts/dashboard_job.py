@@ -126,6 +126,7 @@ from render_dashboard import CSV_PLATFORM, REGIME, load_admission, load_cells  #
 import hold_eta  # noqa: E402
 import regression_watch  # noqa: E402
 import device_ids  # noqa: E402
+from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
 
 PY = sys.executable
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -146,6 +147,7 @@ ANCHOR_CAMPAIGN_RE = r"-dashboard-v1-.*-anchor-"
 # android rows (bench matrix --ddp writes <campaign>-android)
 PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android"}
 ANDROID_DEV_DIR = "/data/local/tmp/llmbench"
+ANDROID_LOCK_DIR = "/tmp"
 # the Mac runner's own guard (scripts/bench_matrix_mac.sh heavy_guard), replicated so the
 # job reports BUSY and polls instead of letting `bench matrix` fail once and give up the
 # slot. Every pattern is anchored at the program the process runs: its argv[0] (the coreai
@@ -639,7 +641,7 @@ def preflight_android(dev, dry, cells_files=()):
             continue
         raise Busy(f"host driver running: {ln.strip()[:160]}")
     # the campaign lock (run_campaign.py takes it for real; this is a probe)
-    lock_path = f"/tmp/edge-llm-bench-android-{serial}.lock"
+    lock_path = os.path.join(ANDROID_LOCK_DIR, f"edge-llm-bench-android-{serial}.lock")
     try:
         fh = open(lock_path, "w")
         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -1356,11 +1358,15 @@ def quiet_lock_others(path):
     return "; ".join(why) or None
 
 
+def quiet_tools_dir():
+    return os.path.expanduser(os.environ.get("BENCH_QUIET_TOOLS", "")) or local_path("quiet_tools")
+
+
 def quiet_rank_tool():
     """This machine's quiet_rank.py (the Mac priority's reader, kept outside the repo: BENCH_QUIET_TOOLS, else
     LOCAL_PATHS' "quiet_tools", the directory that holds it), loaded fresh; None when there is none or it
     does not load."""
-    d = os.path.expanduser(os.environ.get("BENCH_QUIET_TOOLS", "")) or local_path("quiet_tools")
+    d = quiet_tools_dir()
     f = os.path.join(d, "quiet_rank.py") if d else ""
     if not f or not os.path.isfile(f):
         return None
@@ -1391,6 +1397,38 @@ def priority_rank():
     if not m or m[2] != "QUIET_LANE":
         return None
     return qr, m[0], m[1]
+
+
+_quiet_tool_missing_logged = False
+
+
+def phone_gate_env(dev, args, *, after_release=False):
+    if dev["platform"] not in ("android", "iphone") or args.dry_run:
+        return {}
+    global _quiet_tool_missing_logged
+    directory = quiet_tools_dir()
+    tool = os.path.join(directory, "quiet_wait.py") if directory else ""
+    if not os.path.isfile(tool):
+        if not _quiet_tool_missing_logged:
+            log("phone host gate: quiet tools unavailable, skipping waits and transfer marks")
+            _quiet_tool_missing_logged = True
+        return {}
+    settings = {WAIT_TOOL: os.path.abspath(tool)}
+    rank_tool = quiet_rank_tool()
+    for key, attr in (("QUIET_RANKS", "TABLE"), ("QUIET_LOCK", "LOCK")):
+        path = os.environ.get(key) or getattr(rank_tool, attr, None)
+        if path:
+            settings[key] = os.path.abspath(os.path.expanduser(path))
+    if not after_release:
+        start = getattr(args, "started_at", None) or datetime.datetime.now()
+        deadline = release_deadline(dev, start, getattr(args, "release_by", None))
+        settings[RELEASE_BY] = str(deadline.timestamp()) if deadline else ""
+    return settings
+
+
+def phone_host_step(step, gate, func, *args, **kwargs):
+    with host_stage(step, env=gate, logger=log):
+        return func(*args, **kwargs)
 
 
 def quiet_lock_take(dev, label):
@@ -1828,7 +1866,7 @@ def post_args(args, dirs):
     return out
 
 
-def post_sitting(code, dirs, dry, extra=()):
+def post_sitting(code, dirs, dry, extra=(), *, gate=None):
     """Hand a sitting that exited 0 to scripts/dashboard_post.py over the campaign dirs it wrote
     SESSION.json in (docs/dashboard-autopilot-v1.md) -> the command, or None when there is
     nothing to hand over (another exit code, no dir). A dry run prints the command and runs
@@ -1844,8 +1882,9 @@ def post_sitting(code, dirs, dry, extra=()):
     if dry or NO_POST:
         return cmd
     try:
-        p = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
-                           timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1"))
+        with host_stage("post-sitting", env=gate or {}, logger=log):
+            p = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
+                               timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1"))
         rc = p.returncode
     except subprocess.TimeoutExpired:
         rc = 124
@@ -1886,6 +1925,8 @@ def attempt(schedule, key, dev, attempt_no, args):
     base = stem + (f"-r{n}" if n > 1 else "")
     env = device_env(dev)
     dry = args.dry_run
+    gate = phone_gate_env(dev, args)
+    env.update(gate)
     started = time.strftime("%F %T")
     log(f"=== slot {key} ({dev['display']}, {platform}) attempt {attempt_no} campaign base {base}"
         + (" [dry-run]" if dry else ""))
@@ -1977,7 +2018,8 @@ def attempt(schedule, key, dev, attempt_no, args):
                                            "device_key": key, "started": started,
                                            "ended": time.strftime("%F %T")})
                 return EXIT_TIMEOUT, "anchor phase timed out", anchor_rel, sitting_dirs()
-            admitted, reason, details = admit(schedule, dev, anchor_rel, platform, sitting=created)
+            admitted, reason, details = phone_host_step(
+                "admission scan", gate, admit, schedule, dev, anchor_rel, platform, sitting=created)
             write_session(anchor_rel, {"campaign": anchor_rel, "phase": "anchor",
                                        "cells": schedule["anchors"], "device_key": key,
                                        "device_display": dev["display"],
@@ -2115,7 +2157,8 @@ def attempt(schedule, key, dev, attempt_no, args):
                     f"{'s' if len(deferred) > 1 else ''} left for a later firing this week (the rerun run)")
             # the payload session runs its own anchor row first; re-judge it
             # so a contention that began after phase A is not admitted blindly
-            own_ok, own_reason, own_details = admit(schedule, dev, rel_path, platform, sitting=created)
+            own_ok, own_reason, own_details = phone_host_step(
+                "admission scan", gate, admit, schedule, dev, rel_path, platform, sitting=created)
             verdict = "TIMEOUT" if rc == 124 else "COMPLETED"
             # the iPhone runner ends a session whose phone stopped accepting
             # launches (two refusals in a row) and says so in DEVICE_LOST.txt:
@@ -2152,7 +2195,8 @@ def attempt(schedule, key, dev, attempt_no, args):
             elif not own_ok:
                 worst = max(worst, EXIT_ABORTED)
         if not dry:
-            rc = sh([PY, os.path.join(ROOT, "scripts", "render_dashboard.py")], timeout=300)[0]
+            rc = phone_host_step("dashboard render", gate, sh,
+                                 [PY, os.path.join(ROOT, "scripts", "render_dashboard.py")], timeout=300)[0]
             log(f"render_dashboard exit {rc}")
         reason = "ok" if worst == EXIT_OK else VERDICT_NAME[worst].lower()
         if no_build:
@@ -2235,7 +2279,8 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
                 "verdict": VERDICT_NAME.get(code, str(code)), "reason": f"retake {', '.join(ids)}: {reason}",
                 "exit": code, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
     log(f"=== retake done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
-    post_sitting(code, sitting, args.dry_run, post_args(args, sitting))
+    post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
+                 gate=phone_gate_env(dev, args, after_release=True) if code == EXIT_OK and sitting and not NO_POST else {})
     return code
 
 
@@ -3262,7 +3307,8 @@ def main():
     log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
     # after the ledger line and outside the hold (attempt() released it): the sitting's
     # campaign dirs to the post step; nothing it does changes `code` or the line above
-    post_sitting(code, sitting, args.dry_run, post_args(args, sitting))
+    post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
+                 gate=phone_gate_env(dev, args, after_release=True) if code == EXIT_OK and sitting and not NO_POST else {})
     if auto and not args.no_ddp:
         # the lab units after the attached device's sitting: that device is free again first
         if key:

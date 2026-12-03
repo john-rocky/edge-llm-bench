@@ -113,8 +113,12 @@ dry_plan(){ # "<runtime> <model-id> <task>" <field: 2 first seconds, 3 first ver
 STAMP(){ echo "$OUT/.campaign_start"; }
 pull_new(){ # records (*.json) + endurance turn sidecars (*.turns.ndjson, next to their record)
   local tmp; tmp="$(mktemp -d)"
-  xcrun devicectl device copy from --device "$DEV" --domain-type appDataContainer \
-    --domain-identifier "$APP" --source Documents/results --destination "$tmp" >/dev/null 2>&1
+  if [ "${DRY_RUN:-0}" != 1 ] && [ -n "${BENCH_PHONE_WAIT_TOOL:-}" ]; then
+    python3 "$REPO/scripts/phone_host_gate.py" iphone-pull "$DEV" "$APP" "$tmp" || true
+  else
+    xcrun devicectl device copy from --device "$DEV" --domain-type appDataContainer \
+      --domain-identifier "$APP" --source Documents/results --destination "$tmp" >/dev/null 2>&1
+  fi
   mkdir -p "$OUT/device-jsonl"
   local n=0 f base
   while IFS= read -r -d '' f; do
@@ -251,8 +255,11 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$t0" "$t1" "$arm" "$mid" "$task" "$runs" "$ok" "$fatal" "$(basename "$logf")" \
     >> "$OUT/native_launches.tsv"
   echo "native lines=$ok fatal=$fatal ($(basename "$logf"))"
-  echo "pulled $(pull_new) new files after $arm $mid $task"
+  local pulled
+  pulled="$(pull_new)"
+  echo "pulled $pulled new files after $arm $mid $task"
   if [ "$rt" = core-ai ]; then
+    host_step_wait "iPhone native record import"
     native_import "$arm" "$mid" "$logf" "$task"
   else
     reconcile_native --last
@@ -486,8 +493,15 @@ cmd_run(){
   cmd_report
 }
 
+host_step_wait(){
+  if [ "${DRY_RUN:-0}" != 1 ] && [ -n "${BENCH_PHONE_WAIT_TOOL:-}" ]; then
+    python3 "$REPO/scripts/phone_host_gate.py" wait-step "$1"
+  fi
+}
+
 reconcile_native(){
   [ -f "$OUT/native_launches.tsv" ] || return 0
+  host_step_wait "iPhone record reconciliation"
   python3 "$REPO/scripts/import_iphone_native.py" "$OUT" "$@" | tee -a "$OUT/native_pull.log" ||
     echo "NATIVE_IMPORT_PENDING reconciliation failed for $OUT (see console)" | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
 }
@@ -496,11 +510,14 @@ cmd_pull(){
   : "${DEV:?set BENCH_UDID or DEV to the devicectl identifier of the iPhone, from xcrun devicectl list devices}"
   mkdir -p "$OUT"
   [ -f "$(STAMP)" ] || touch -t 197001010000 "$(STAMP)"
-  echo "pulled $(pull_new) new files -> $OUT/device-jsonl"
+  local pulled
+  pulled="$(pull_new)"
+  echo "pulled $pulled new files -> $OUT/device-jsonl"
   reconcile_native
 }
 
 cmd_report(){
+  host_step_wait "iPhone results report"
   OUT="$OUT" python3 - <<'PY'
 import json, glob, os, statistics, collections
 out = os.environ["OUT"]

@@ -112,6 +112,7 @@ import parsers  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
+from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -430,11 +431,25 @@ def own_npu_bundle(sha):
 
 
 def sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    with host_stage(f"hash {os.path.basename(path)}", os.path.getsize(path)):
+        return ortgenai_recipe.sha256(path)
+
+
+def hub_files(model_id, revision=None):
+    """Best-effort source sizes for download marks and the cache size check."""
+    try:
+        from huggingface_hub import HfApi
+        return HfApi().model_info(model_id, revision=revision, files_metadata=True).siblings
+    except Exception:
+        return []  # Offline use of cached files is supported.
+
+
+def download_model_file(model_id, name, declared, **kwargs):
+    from huggingface_hub import hf_hub_download
+    if declared is None and os.environ.get(WAIT_TOOL):
+        report(f"phone host download {name}: source size unavailable")
+    with host_stage(f"download {name}", declared):
+        return hf_hub_download(model_id, name, **kwargs)
 
 
 def ensure_model(model_id, file_hint, runtime, serial):
@@ -453,7 +468,7 @@ def ensure_model(model_id, file_hint, runtime, serial):
         dev_path = f"{DEV_DIR}/models/{model_id.replace('/', '_')}_{os.path.basename(local)}"
         push_verified(local, dev_path, serial)
         return dev_path, local
-    from huggingface_hub import hf_hub_download, list_repo_files
+    from huggingface_hub import list_repo_files
     if file_hint:
         fname = file_hint
     else:
@@ -465,23 +480,21 @@ def ensure_model(model_id, file_hint, runtime, serial):
                 f"{model_id} holds {len(cands)} {ext} artifacts — pass file= in the "
                 f"cell (match the iOS ModelCatalog primaryFile):\n  " + "\n  ".join(sorted(cands)))
         fname = cands[0]
-    local = hf_hub_download(model_id, fname)
+    if os.environ.get(WAIT_TOOL):
+        declared = next((f.size for f in hub_files(model_id) if f.rfilename == fname), None)
+        local = download_model_file(model_id, fname, declared)
+    else:
+        local = download_model_file(model_id, fname, None)
+        declared = next((f.size for f in hub_files(model_id) if f.rfilename == fname), None)
     # Guard against cache poisoning: a DIFFERENT downloader's interrupted
     # attempt can leave a truncated blob that hf_hub_download then trusts
     # (measured: 188 MB of a 1833 MB .litertlm, planted by the Mac app's
     # HubBridge — both platforms then failed on 'bad magic' / engine-create,
     # which read as an engine incompatibility until the size was checked).
-    declared = None
-    try:
-        from huggingface_hub import HfApi
-        info = HfApi().model_info(model_id, files_metadata=True)
-        declared = next((f.size for f in info.siblings if f.rfilename == fname), None)
-    except Exception:
-        pass  # offline etc. — proceed on the cached file
     if declared and os.path.getsize(local) != declared:
         print(f"cached {fname} is {os.path.getsize(local)} bytes, HF declares "
               f"{declared} — re-downloading (poisoned cache)", file=sys.stderr)
-        local = hf_hub_download(model_id, fname, force_download=True)
+        local = download_model_file(model_id, fname, declared, force_download=True)
         if os.path.getsize(local) != declared:
             raise SystemExit(f"{fname}: size still mismatched after re-download")
     dev_path = f"{DEV_DIR}/models/{model_id.replace('/', '_')}_{fname}"
@@ -587,8 +600,10 @@ def push_verified(local, dev_path, serial, want_sha=None):
     # sha256 marker go with them.
     adb(["shell", f"rm -f {dev_path}.sha256 {dev_path}_* "
                   f"{DEV_DIR}/markers/{os.path.basename(dev_path)}.*.cachebuilt"], serial)
-    print(f"pushing {os.path.basename(local)} ({os.path.getsize(local) >> 20} MB) …", file=sys.stderr)
-    adb(["push", local, dev_path], serial, timeout=1800)
+    size = os.path.getsize(local)
+    print(f"pushing {os.path.basename(local)} ({size >> 20} MB) …", file=sys.stderr)
+    with host_stage(f"push {os.path.basename(local)}", size):
+        adb(["push", local, dev_path], serial, timeout=1800)
     have = device_sha256(dev_path, serial)
     stat, _ = device_file_state(dev_path, serial)
     if have != want_sha or not stat:
@@ -617,12 +632,20 @@ def resolve_ortgenai_folder(model_id, folder, revision):
             raise SystemExit("onnxruntime-genai: --revision <HF commit> is required for a folder in "
                              "an HF repo (cells revision=)")
         from huggingface_hub import snapshot_download
-        local = os.path.join(snapshot_download(model_id, revision=revision,
-                                               allow_patterns=[f"{folder}/*"]), folder)
+        declared = None
+        if os.environ.get(WAIT_TOOL):
+            sizes = [f.size for f in hub_files(model_id, revision) if f.rfilename.startswith(folder + "/")]
+            if sizes and all(isinstance(n, int) for n in sizes):
+                declared = sum(sizes)
+            else:
+                report(f"phone host download {folder}: source size unavailable")
+        with host_stage(f"download {folder}", declared):
+            local = os.path.join(snapshot_download(model_id, revision=revision,
+                                                   allow_patterns=[f"{folder}/*"]), folder)
     if not (os.path.isfile(os.path.join(local, "genai_config.json"))
             and os.path.isfile(os.path.join(local, "model.onnx"))):
         raise SystemExit(f"{local}: not a GenAI folder (genai_config.json and model.onnx expected)")
-    return local, ortgenai_recipe.folder_files(local)
+    return local, ortgenai_recipe.folder_files(local, digest=sha256_file)
 
 
 def push_ortgenai_folder(local, files, dev_dir, serial):
@@ -700,7 +723,8 @@ def push_prompt(task, serial):
             present = True
     if not present:
         adb(["shell", "mkdir", "-p", f"{DEV_DIR}/prompts"], serial)
-        adb(["push", local, dev_path], serial)
+        with host_stage(f"push {os.path.basename(local)}", os.path.getsize(local)):
+            adb(["push", local, dev_path], serial)
     budget = None
     for line in open(os.path.join(ROOT, "prompts", "text", "budgets.tsv")):
         t, b = line.split("\t")
@@ -1020,7 +1044,8 @@ def push_exact(local, dev_path, serial):
     if STRICT_SMOKE:
         raise SystemExit(f"strict smoke requires pre-staged matching input: {dev_path}")
     adb(["shell", "mkdir", "-p", os.path.dirname(dev_path)], serial)
-    adb(["push", local, dev_path], serial, timeout=600)
+    with host_stage(f"push {os.path.basename(local)}", os.path.getsize(local)):
+        adb(["push", local, dev_path], serial, timeout=600)
     have = adb(["shell", f"sha256sum {dev_path} 2>&1 || true"], serial).split()
     if have[:1] != [want]:
         raise SystemExit(f"push verification failed: {dev_path} (device {have[:1]}, local {want})")
