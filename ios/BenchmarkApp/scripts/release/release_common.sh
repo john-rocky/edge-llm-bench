@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+SRC="$(cd "$SCRIPT_DIR/../../../.." && pwd -P)"
+RUN="${BENCH_RELEASE_WORK_ROOT:-$SRC/.build/yardstick-release}"
+[[ "$RUN" = /* ]] || { printf 'BENCH_RELEASE_WORK_ROOT must be an absolute path.\n' >&2; exit 1; }
+CACHE="$RUN/cache"
+RESULTS="$RUN/results"
+STAGE="$CACHE/release-project"
+APP="$STAGE/ios/BenchmarkApp"
+PROJECT="$APP/YardstickRelease.xcodeproj"
+RESOLVED="$PROJECT/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+DD="$CACHE/dd-release"
+PACKAGES="$CACHE/SourcePackages"
+DOWNLOADS="$CACHE/downloads"
+PRODUCTS="$DD/Build/Products/Release"
+LITERT_TAG=v0.19.0
+LITERT_REV=83ce6067f2e2a3fb697556928f93936693ded971
+LITERT_IOS_SUM=b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d
+LITERT_MAC_SUM=1a9e283a99a119aefe21afda541a5308a7d88aa9cb12f58aa7974038e3369c7c
+LITERT_URL="https://github.com/google-ai-edge/LiteRT-LM/releases/download/$LITERT_TAG"
+LLAMA_TAG=b12110
+LLAMA_SUM=fca702506b04cba11c7f1226056371d16ddfa80e1248da979166a1eec36c415f
+LLAMA_ASSET="llama-$LLAMA_TAG-xcframework.zip"
+LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/$LLAMA_ASSET"
+MLX_VERSION=0.31.6
+MLX_REV=0bb916c67f4b9e5c682cbe02a42c701c93ab5021
+MLX_LM_REV=60bd0d7880c82980f9481f8be78862e9b63c58a3
+DEPLOYMENT=27.0
+
+die() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+release_python() {
+    /usr/bin/python3 -I -B "$SCRIPT_DIR/release_files.py" "$@"
+}
+
+setup_environment() {
+    release_python inside "$RUN" "$CACHE" "$RESULTS" "$RUN/exports" \
+        "$CACHE/tmp" "$CACHE/user" "$CACHE/xdg-cache" "$CACHE/xdg-config" \
+        "$CACHE/xdg-data" "$CACHE/xdg-state" "$CACHE/clang" "$CACHE/empty.gitconfig"
+    mkdir -p "$CACHE"/{tmp,user,xdg-cache,xdg-config,xdg-data,xdg-state,clang} "$RESULTS" "$RUN/exports"
+    touch "$CACHE/empty.gitconfig"
+    export TMPDIR="$CACHE/tmp/"
+    export CFFIXED_USER_HOME="$CACHE/user"
+    export XDG_CACHE_HOME="$CACHE/xdg-cache" XDG_CONFIG_HOME="$CACHE/xdg-config"
+    export XDG_DATA_HOME="$CACHE/xdg-data" XDG_STATE_HOME="$CACHE/xdg-state"
+    export CLANG_MODULE_CACHE_PATH="$CACHE/clang"
+    export GIT_CONFIG_GLOBAL="$CACHE/empty.gitconfig" GIT_CONFIG_NOSYSTEM=1
+    export GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1
+    export PYTHONDONTWRITEBYTECODE=1 LC_ALL=C
+    export COPYFILE_DISABLE=1
+    unset DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH DYLD_FALLBACK_LIBRARY_PATH \
+        DYLD_FALLBACK_FRAMEWORK_PATH DYLD_INSERT_LIBRARIES DYLD_VERSIONED_LIBRARY_PATH \
+        DYLD_VERSIONED_FRAMEWORK_PATH DYLD_IMAGE_SUFFIX
+}
+
+select_xcode() {
+    export DEVELOPER_DIR="${DEVELOPER_DIR:-$(/usr/bin/xcode-select -p)}"
+    [[ "$DEVELOPER_DIR" = /* && -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]] ||
+        die "Set DEVELOPER_DIR to an installed Xcode 27 developer directory."
+    xcode_version="$(/usr/bin/xcodebuild -version)"
+    [[ "$xcode_version" =~ ^Xcode\ 27([.]|$) ]] || die "Xcode 27 required. Found: $xcode_version"
+    xcodegen_version="$(xcodegen --version)"
+    [[ "$xcodegen_version" = "Version: 2.44.1" ]] ||
+        die "XcodeGen 2.44.1 required. Found: $xcodegen_version"
+}
+
+sha256() {
+    shasum -a 256 "$1" | cut -d ' ' -f 1
+}
+
+check_sha256() {
+    local actual
+    actual="$(sha256 "$2")"
+    [[ "$actual" = "$1" ]] || die "SHA-256 mismatch for $2 (expected $1, observed $actual)."
+}
+
+prepare_project() {
+    bench_commit="$(git -C "$SRC" rev-parse --verify "${BENCH_RELEASE_COMMIT:-HEAD}^{commit}")"
+    git -C "$SRC" merge-base --is-ancestor "$bench_commit" HEAD ||
+        die "BENCH_RELEASE_COMMIT must be an ancestor of the script checkout."
+    [[ -z "$(git -C "$SRC" status --porcelain)" ]] || die "Release checkout has uncommitted changes."
+    release_python inside "$RUN" "$STAGE" "$APP/Vendored" "$PROJECT" "$RESOLVED" "$DD" "$PACKAGES"
+    if [[ ! -f "$STAGE/.bench-commit" ]]; then
+        mkdir "$STAGE"
+        git -C "$SRC" archive "$bench_commit" \
+            ios/BenchmarkApp/project-yardstick-release.yml ios/BenchmarkApp/Sources \
+            ios/BenchmarkApp/scripts/bootstrap.sh ios/BenchmarkApp/scripts/stamp_engine_pins.sh \
+            ios/BenchmarkApp/patches apple/YardstickCLI/Sources | tar -xf - -C "$STAGE"
+        printf '%s\n' "$bench_commit" > "$STAGE/.bench-commit"
+    fi
+    [[ "$(cat "$STAGE/.bench-commit")" = "$bench_commit" ]] ||
+        die "The staging project belongs to a different bench commit."
+    mkdir -p "$APP/Vendored"
+}
+
+prepare_vendors() {
+    local vendor="$APP/Vendored" zip="$DOWNLOADS/$LLAMA_ASSET" unpack
+    release_python inside "$RUN" "$DOWNLOADS" "$zip" "$zip.sha256" \
+        "$vendor/llama.xcframework" "$vendor/llama.xcframework.tag" "$vendor/LiteRT-LM"
+    [[ "$(cat "$zip.sha256")" = "$LLAMA_SUM" ]] || die "Unexpected llama.cpp release archive digest."
+    check_sha256 "$LLAMA_SUM" "$zip"
+    check_sha256 "$LITERT_IOS_SUM" "$DOWNLOADS/CLiteRTLM.xcframework.zip"
+    check_sha256 "$LITERT_MAC_SUM" "$DOWNLOADS/CLiteRTLM_mac.xcframework.zip"
+    if [[ ! -d "$vendor/llama.xcframework" ]]; then
+        unpack="$(mktemp -d "$CACHE/llama-unpack.XXXXXXXX")"
+        ditto -x -k "$zip" "$unpack"
+        if [[ -d "$unpack/llama.xcframework" ]]; then
+            mv "$unpack/llama.xcframework" "$vendor/"
+        else
+            mv "$unpack/build-apple/llama.xcframework" "$vendor/"
+        fi
+        printf '%s\n' "$LLAMA_TAG" > "$vendor/llama.xcframework.tag"
+        printf '%s\n' "$(cat "$zip.sha256")" > "$vendor/llama.xcframework.sha256"
+    fi
+    [[ "$(cat "$vendor/llama.xcframework.sha256")" = "$(cat "$zip.sha256")" ]] ||
+        die "The staged llama framework came from a different archive."
+    [[ -d "$vendor/LiteRT-LM/.git" ]] || die "Stage the local LiteRT-LM clone with scripts/fetch.sh."
+    [[ "$(git -C "$vendor/LiteRT-LM" rev-parse HEAD)" = "$LITERT_REV" &&
+       "$(git -C "$vendor/LiteRT-LM" rev-parse "refs/tags/$LITERT_TAG^{commit}")" = "$LITERT_REV" ]] ||
+        die "Unexpected LiteRT-LM tag or commit."
+    local patch
+    for patch in litert-lm-swift-benchmark-maxnumtokens.patch \
+        litert-lm-v0.19.0-package-release-zips.patch litert-lm-swift-benchmarkinfo-turns.patch; do
+        shasum -a 256 "$APP/patches/$patch"
+    done
+    BOOTSTRAP_YARDSTICK_RELEASE=1 LLAMA_TAG="$LLAMA_TAG" LITERTLM_TAG="$LITERT_TAG" \
+        /bin/bash "$APP/scripts/bootstrap.sh"
+    grep -Fq "$LITERT_IOS_SUM" "$vendor/LiteRT-LM/Package.swift" &&
+        grep -Fq "$LITERT_MAC_SUM" "$vendor/LiteRT-LM/Package.swift" ||
+        die "The LiteRT-LM wrapper does not name the expected release zips."
+}
+
+generate_project() {
+    local saved="$CACHE/release.Package.resolved"
+    if [[ -f "$RESOLVED" ]]; then
+        cp "$RESOLVED" "$saved"
+    fi
+    (cd "$APP" && xcodegen generate --spec project-yardstick-release.yml --project "$APP")
+    if [[ -f "$saved" ]]; then
+        mkdir -p "$(dirname "$RESOLVED")"
+        cp "$saved" "$RESOLVED"
+    fi
+}
+
+require_pinned_resolution() {
+    release_python resolution "$RESOLVED" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$PACKAGES" \
+        "$SCRIPT_DIR/Package.resolved"
+}
