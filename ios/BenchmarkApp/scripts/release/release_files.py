@@ -736,7 +736,7 @@ def ios_binary_witness(pair, engine, downloads, context):
 
     signer = context["xctest_signing"]
     subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "--deep",
-                    "-R", f'certificate leaf[subject.CN] = "{signer}"', test], check=True)
+                    "-R", f'=certificate leaf[subject.CN] = "{signer}"', test], check=True)
     print(f"{test.name} signature verified: {signer}")
     stamp = read_json(app / "engine-pins.json")
     _, _, dependencies, _ = load_commands(app_main)
