@@ -10,7 +10,6 @@ IOS_PROJECTS="$CACHE/ios-projects"
 IOS_MIN=18.0
 IOS_ENGINES=(litert llamacpp mlx)
 IOS_SIGNER='Yardstick Lab Placeholder'
-IOS_PATCHES=(litert-lm-swift-benchmark-maxnumtokens.patch litert-lm-swift-benchmarkinfo-turns.patch)
 
 setup_ios_release() {
     setup_environment
@@ -75,25 +74,12 @@ ios_generate_project() {
     mkdir -p "$(dirname "$resolved")"
 }
 
-ios_check_litert() {
-    local lite="$vendor/LiteRT-LM" patch
-    [[ "$(git -C "$lite" rev-parse HEAD)" = "$LITERT_REV" &&
-       "$(git -C "$lite" rev-parse "refs/tags/$LITERT_TAG^{commit}")" = "$LITERT_REV" ]] ||
-        die "Expected LiteRT-LM $LITERT_TAG at $LITERT_REV."
-    grep -Fq "$LITERT_IOS_SUM" "$lite/Package.swift" &&
-        grep -Fq "$LITERT_MAC_SUM" "$lite/Package.swift" ||
-        die "Unexpected LiteRT-LM binary targets."
-    for patch in "${IOS_PATCHES[@]}"; do
-        git -C "$lite" apply --reverse --check "$app_dir/patches/$patch"
-    done
-}
-
 ios_check_inputs() {
     case "$engine" in
         litert)
-            ios_check_litert
             check_sha256 "$LITERT_IOS_SUM" "$DOWNLOADS/CLiteRTLM.xcframework.zip"
             check_sha256 "$LITERT_MAC_SUM" "$DOWNLOADS/CLiteRTLM_mac.xcframework.zip"
+            prepare_litert_vendor "$app_dir" "$engine_log/litert-patches.sha256"
             ;;
         llamacpp)
             [[ "$(cat "$vendor/llama.xcframework.tag")" = "$LLAMA_TAG" ]] ||

@@ -146,7 +146,7 @@ for engine in "${IOS_ENGINES[@]}"; do
     test_bundle="$pair/BenchmarkAppDDPTests.xctest"
     /usr/bin/codesign --force --sign "$fingerprint" --keychain "$keychain" --timestamp=none "$test_bundle"
     release_python ios-record-pair "$engine" "$pair" "$DOWNLOADS" "$build_context" \
-        "$engine_log/BenchmarkAppDDP.linkmap" "$app_dir/patches" 2>&1 | tee "$engine_log/build.witness.log"
+        "$engine_log/BenchmarkAppDDP.linkmap" "$engine_log/litert-patches.sha256" 2>&1 | tee "$engine_log/build.witness.log"
 done
 /usr/bin/security lock-keychain "$keychain"
 check_users_keychains after

@@ -744,15 +744,16 @@ def ios_binary_witness(pair, engine, downloads, context):
     return {"images": images, "engine_image": engine_image}
 
 
-def ios_record_pair(engine, pair, downloads, context, linkmap, patch_dir):
-    pair, downloads, patch_dir = map(Path, (pair, downloads, patch_dir))
+def ios_record_pair(engine, pair, downloads, context, linkmap, patch_inventory):
+    pair, downloads = map(Path, (pair, downloads))
     context = read_json(Path(context))
     data = ios_binary_witness(pair, engine, downloads, context)
     engine_pins = {}
     if engine == "litert":
-        engine_pins = dict(context["litertlm"], patches={
-            path.name: digest(path) for path in sorted(patch_dir.glob("litert-lm-swift-benchmark*.patch"))})
-        require(len(engine_pins["patches"]) == 2, "Expected two LiteRT-LM Swift patches")
+        candidates = (line.split("  ", 1) for line in Path(patch_inventory).read_text().splitlines())
+        patches = {Path(name).name: sha for sha, name in candidates}
+        require(patches, "Missing shared LiteRT-LM patch inventory")
+        engine_pins = dict(context["litertlm"], patches=patches)
     if engine == "llamacpp":
         engine_pins = {"tag": context["llama_tag"], "archive_sha256": digest(downloads / data["engine_image"]["asset"])}
     if engine == "mlx":

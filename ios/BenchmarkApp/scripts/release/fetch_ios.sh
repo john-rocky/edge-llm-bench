@@ -45,16 +45,6 @@ for engine in "${IOS_ENGINES[@]}"; do
             if [[ ! -d "$lite/.git" ]]; then
                 git clone --no-local --depth 1 --branch "$LITERT_TAG" "$litert_repo" "$lite"
             fi
-            [[ "$(git -C "$lite" rev-parse HEAD)" = "$LITERT_REV" ]] ||
-                die "Expected LiteRT-LM $LITERT_TAG at $LITERT_REV."
-            for patch in "${IOS_PATCHES[@]}"; do
-                if ! git -C "$lite" apply --reverse --check "$app_dir/patches/$patch" 2>/dev/null; then
-                    git -C "$lite" apply "$app_dir/patches/$patch"
-                fi
-                printf '%s\t%s\tbench@%s\n' "$patch" "$(sha256 "$app_dir/patches/$patch")" "$bench_commit" \
-                    >> "$RESULTS/ios/fetch-inputs.tsv"
-            done
-            printf '%s\t%s\t%s\n' "$lite" "$LITERT_REV" "$litert_repo@$LITERT_REV" >> "$RESULTS/ios/fetch-inputs.tsv"
             ;;
         llamacpp)
             if [[ ! -d "$vendor/llama.xcframework" ]]; then
@@ -70,6 +60,14 @@ for engine in "${IOS_ENGINES[@]}"; do
             ;;
     esac
     ios_check_inputs
+    if [[ "$engine" = litert ]]; then
+        {
+            printf '%s\t%s\t%s\n' "$lite" "$LITERT_REV" "$litert_repo@$LITERT_REV"
+            while IFS=' ' read -r sum patch; do
+                printf '%s\t%s\tbench@%s\n' "${patch##*/}" "$sum" "$bench_commit"
+            done < "$engine_log/litert-patches.sha256"
+        } >> "$RESULTS/ios/fetch-inputs.tsv"
+    fi
     ios_generate_project
     release_python ios-seed-lock "$engine" "$SCRIPT_DIR/Package.resolved" "$resolved"
     ios_xcode_arguments

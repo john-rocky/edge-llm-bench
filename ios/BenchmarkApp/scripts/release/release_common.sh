@@ -89,13 +89,27 @@ prepare_project() {
         mkdir "$STAGE"
         git -C "$SRC" archive "$bench_commit" \
             ios/BenchmarkApp/project-yardstick-release.yml ios/BenchmarkApp/Sources \
-            ios/BenchmarkApp/scripts/bootstrap.sh ios/BenchmarkApp/scripts/stamp_engine_pins.sh \
+            ios/BenchmarkApp/scripts/stamp_engine_pins.sh \
             ios/BenchmarkApp/patches apple/YardstickCLI/Sources | tar -xf - -C "$STAGE"
         printf '%s\n' "$bench_commit" > "$STAGE/.bench-commit"
     fi
     [[ "$(cat "$STAGE/.bench-commit")" = "$bench_commit" ]] ||
         die "The staging project belongs to a different bench commit."
     mkdir -p "$APP/Vendored"
+}
+
+prepare_litert_vendor() {
+    local app="$1" inventory="$2" lite="$1/Vendored/LiteRT-LM"
+    release_python inside "$RUN" "$lite" "$inventory"
+    [[ -d "$lite/.git" ]] || die "Stage the local LiteRT-LM clone with the release fetch script."
+    [[ "$(git -C "$lite" rev-parse HEAD)" = "$LITERT_REV" &&
+       "$(git -C "$lite" rev-parse "refs/tags/$LITERT_TAG^{commit}")" = "$LITERT_REV" ]] ||
+        die "Unexpected LiteRT-LM tag or commit."
+    BOOTSTRAP_YARDSTICK_RELEASE=1 LITERTLM_TAG="$LITERT_TAG" LITERTLM_PATCH_INVENTORY="$inventory" \
+        /bin/bash "$SCRIPT_DIR/../bootstrap.sh" "$app"
+    grep -Fq "$LITERT_IOS_SUM" "$lite/Package.swift" &&
+        grep -Fq "$LITERT_MAC_SUM" "$lite/Package.swift" ||
+        die "The LiteRT-LM wrapper does not name the expected release zips."
 }
 
 prepare_vendors() {
@@ -117,22 +131,10 @@ prepare_vendors() {
         printf '%s\n' "$LLAMA_TAG" > "$vendor/llama.xcframework.tag"
         printf '%s\n' "$(cat "$zip.sha256")" > "$vendor/llama.xcframework.sha256"
     fi
-    [[ "$(cat "$vendor/llama.xcframework.sha256")" = "$(cat "$zip.sha256")" ]] ||
+    [[ "$(cat "$vendor/llama.xcframework.tag")" = "$LLAMA_TAG" &&
+       "$(cat "$vendor/llama.xcframework.sha256")" = "$(cat "$zip.sha256")" ]] ||
         die "The staged llama framework came from a different archive."
-    [[ -d "$vendor/LiteRT-LM/.git" ]] || die "Stage the local LiteRT-LM clone with scripts/fetch.sh."
-    [[ "$(git -C "$vendor/LiteRT-LM" rev-parse HEAD)" = "$LITERT_REV" &&
-       "$(git -C "$vendor/LiteRT-LM" rev-parse "refs/tags/$LITERT_TAG^{commit}")" = "$LITERT_REV" ]] ||
-        die "Unexpected LiteRT-LM tag or commit."
-    local patch
-    for patch in litert-lm-swift-benchmark-maxnumtokens.patch \
-        litert-lm-v0.19.0-package-release-zips.patch litert-lm-swift-benchmarkinfo-turns.patch; do
-        shasum -a 256 "$APP/patches/$patch"
-    done
-    BOOTSTRAP_YARDSTICK_RELEASE=1 LLAMA_TAG="$LLAMA_TAG" LITERTLM_TAG="$LITERT_TAG" \
-        /bin/bash "$APP/scripts/bootstrap.sh"
-    grep -Fq "$LITERT_IOS_SUM" "$vendor/LiteRT-LM/Package.swift" &&
-        grep -Fq "$LITERT_MAC_SUM" "$vendor/LiteRT-LM/Package.swift" ||
-        die "The LiteRT-LM wrapper does not name the expected release zips."
+    prepare_litert_vendor "$APP" "$RESULTS/litert-patches.sha256"
 }
 
 generate_project() {

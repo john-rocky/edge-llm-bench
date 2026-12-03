@@ -8,9 +8,8 @@
 #   xcodegen generate --spec project-ddp.yml   (writes BenchmarkApp-ddp.xcodeproj)
 #
 # The release stages Vendored/LiteRT-LM at v0.19.0 (83ce6067f2e2a3fb697556928f93936693ded971)
-# with the benchmark-maxnumtokens and benchmarkinfo-turns Swift patches via scripts/release/fetch_ios.sh.
-# The other arms are not compiled: their
-# adapters and the app shell (BenchmarkApp's @main, AppSession, HeadlessRunnerView) are left out by
+# using the same guarded bootstrap patches as the macOS release. The other arms' adapters
+# and the app shell (BenchmarkApp's @main, AppSession, HeadlessRunnerView) are left out by
 # the source list and by BENCH_DDP_LAB; CoreAIRuntime.swift compiles to its canImport stub.
 name: BenchmarkApp-ddp
 options:
