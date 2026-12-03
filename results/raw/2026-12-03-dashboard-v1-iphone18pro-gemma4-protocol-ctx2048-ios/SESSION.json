@@ -1,0 +1,102 @@
+{
+ "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-ios",
+ "phase": "payload",
+ "cells": "matrices/iphone18pro-gemma4-protocol-ctx2048.cells",
+ "device_key": "iphone18pro",
+ "device_display": "iPhone 18 Pro",
+ "device_identifier": "iPhone19,2",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-03 07:24:26",
+ "ended": "2026-12-03 07:41:24",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 1.003 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 214.44506802730496,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+     "median": 213.81783396439062,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+     "median": 213.81783396439062,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+     "median": 213.81783396439062,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 1.0029334974135917
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": 46.09873697967278,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.19.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+     "median": 46.100324519615924,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+     "median": 46.100324519615924,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+     "median": 46.100324519615924,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "ratio": 0.9999655633672933
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-03-dashboard-v1-iphone18pro-gemma4-protocol-ctx2048-anchor-ios",
+ "runner_exit": 0,
+ "cells_expected": 4,
+ "cells_with_records": 4,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
