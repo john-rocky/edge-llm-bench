@@ -34,6 +34,18 @@ LITERTLM_DIR="${VENDORED_DIR}/LiteRT-LM"
 # rehearsal). Bump this WITH the lock, per release, never casually.
 LITERTLM_TAG="${LITERTLM_TAG:-v0.19.0}"
 
+# A release build receives the verified inputs in its private staging checkout.
+if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ]; then
+    if [ ! -d "${LLAMA_FRAMEWORK}" ] || [ ! -f "${LLAMA_FRAMEWORK}.tag" ] ||
+       [ "$(cat "${LLAMA_FRAMEWORK}.tag")" != "${LLAMA_TAG}" ] ||
+       [ ! -d "${LITERTLM_DIR}/.git" ]; then
+        echo "ERROR: stage the verified llama.cpp and LiteRT-LM release inputs first." >&2
+        exit 1
+    fi
+    SKIP_ORTGENAI=1
+    SKIP_ANEMLL=1
+fi
+
 mkdir -p "${VENDORED_DIR}"
 
 # 1. llama.xcframework
@@ -138,6 +150,10 @@ fi
 if ! grep -q "prefillTokenCounts" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
     echo "Applying litert-lm-swift-benchmarkinfo-turns.patch …"
     git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/litert-lm-swift-benchmarkinfo-turns.patch"
+fi
+
+if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ]; then
+    exit 0
 fi
 
 # 4. CoreML-LLM (john-rocky). Local SwiftPM package (CoreMLLLM product) for the CoreML/ANE

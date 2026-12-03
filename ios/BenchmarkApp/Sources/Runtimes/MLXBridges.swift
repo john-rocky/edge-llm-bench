@@ -33,6 +33,11 @@ public struct HubDownloaderBridge: MLXLMCommon.Downloader {
             print("[HubBridge] using staged directory \(staged.path)")
             return staged
         }
+        #if YARDSTICK_MAC_RELEASE
+        if ProcessInfo.processInfo.environment["BENCH_MODELS_DIR"] != nil {
+            throw LLMRuntimeError.loadFailed("Missing staged MLX model at \(staged.path)")
+        }
+        #endif
         guard let repoID = HuggingFace.Repo.ID(rawValue: id) else {
             print("[HubBridge] invalid repo id")
             throw NSError(domain: "MLXBridges", code: -1,
