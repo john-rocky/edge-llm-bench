@@ -1166,6 +1166,17 @@ public enum ModelCatalog {
             hfFilePatterns: ["LFM2.5-350M_int4.litertlm"],
             primaryFile: "LFM2.5-350M_int4.litertlm"
         ),
+        // GPU-composite export for LiteRT-LM 0.19.x.
+        ModelInfo(
+            id: "litert-community/LFM2.5-350M/int4_gpu_composite_v0190",
+            displayName: "LFM2.5-350M (.litertlm, int4, GPU composites for LiteRT-LM 0.19)",
+            quantization: "int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding, GPU composites",
+            parameterCountB: 0.35,
+            onDiskSizeMB: 249,
+            hfRepoId: "litert-community/LFM2.5-350M",
+            hfFilePatterns: ["LFM2.5-350M_int4_gpu_composite_v0190.litertlm"],
+            primaryFile: "LFM2.5-350M_int4_gpu_composite_v0190.litertlm"
+        ),
         ModelInfo(
             id: "litert-community/LFM2-700M",
             displayName: "LFM2-700M (.litertlm, int4)",
@@ -1175,6 +1186,17 @@ public enum ModelCatalog {
             hfRepoId: "litert-community/LFM2-700M",
             hfFilePatterns: ["LFM2-700M_int4.litertlm"],
             primaryFile: "LFM2-700M_int4.litertlm"
+        ),
+        // GPU-composite export for LiteRT-LM 0.19.x.
+        ModelInfo(
+            id: "litert-community/LFM2-700M/int4_gpu_composite_v0190",
+            displayName: "LFM2-700M (.litertlm, int4, GPU composites for LiteRT-LM 0.19)",
+            quantization: "int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding, convs float, GPU composites",
+            parameterCountB: 0.7,
+            onDiskSizeMB: 482,
+            hfRepoId: "litert-community/LFM2-700M",
+            hfFilePatterns: ["LFM2-700M_int4_gpu_composite_v0190.litertlm"],
+            primaryFile: "LFM2-700M_int4_gpu_composite_v0190.litertlm"
         ),
         ModelInfo(
             id: "litert-community/LFM2-2.6B",
@@ -1186,6 +1208,17 @@ public enum ModelCatalog {
             hfFilePatterns: ["LFM2-2.6B_int4.litertlm"],
             primaryFile: "LFM2-2.6B_int4.litertlm"
         ),
+        // GPU-composite export for LiteRT-LM 0.19.x.
+        ModelInfo(
+            id: "litert-community/LFM2-2.6B/int4_gpu_composite_v0190",
+            displayName: "LFM2 2.6B (.litertlm, int4, GPU composites for LiteRT-LM 0.19)",
+            quantization: "int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding, GPU composites",
+            parameterCountB: 2.6,
+            onDiskSizeMB: 1532,
+            hfRepoId: "litert-community/LFM2-2.6B",
+            hfFilePatterns: ["LFM2-2.6B_int4_gpu_composite_v0190.litertlm"],
+            primaryFile: "LFM2-2.6B_int4_gpu_composite_v0190.litertlm"
+        ),
         ModelInfo(
             id: "litert-community/LFM2-2.6B-Exp",
             displayName: "LFM2-2.6B-Exp (.litertlm, int4)",
@@ -1195,6 +1228,17 @@ public enum ModelCatalog {
             hfRepoId: "litert-community/LFM2-2.6B-Exp",
             hfFilePatterns: ["LFM2-2.6B-Exp_int4.litertlm"],
             primaryFile: "LFM2-2.6B-Exp_int4.litertlm"
+        ),
+        // GPU-composite export for LiteRT-LM 0.19.x.
+        ModelInfo(
+            id: "litert-community/LFM2-2.6B-Exp/int4_gpu_composite_v0190",
+            displayName: "LFM2-2.6B-Exp (.litertlm, int4, GPU composites for LiteRT-LM 0.19)",
+            quantization: "int4 blockwise-32 + OCTAV on linears, int8 lm_head + embedding, GPU composites",
+            parameterCountB: 2.6,
+            onDiskSizeMB: 1532,
+            hfRepoId: "litert-community/LFM2-2.6B-Exp",
+            hfFilePatterns: ["LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm"],
+            primaryFile: "LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm"
         ),
         ModelInfo(
             id: "litert-community/G9v3-3B",
