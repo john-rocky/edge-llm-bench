@@ -1,4 +1,4 @@
-"""File and Mach-O checks shared by the macOS yardstick release scripts."""
+"""File and Mach-O checks shared by the Apple yardstick release scripts."""
 import gzip
 import hashlib
 import json
@@ -9,6 +9,7 @@ import plistlib
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -64,6 +65,12 @@ def resolution(resolved, version, core_rev, lm_rev, packages, locked):
         pin = observed[name]
         require(pin["revision"] == rev and (tag is None or pin.get("version") == tag),
                 f"Unexpected {name} resolution: {pin}")
+    check_resolved_checkouts(pins, packages)
+    print(f"Verified {len(pins)} SwiftPM checkout revisions against {resolved}")
+
+
+def check_resolved_checkouts(pins, packages):
+    observed = {pin["identity"]: pin["state"] for pin in pins}
     for identity, state in sorted(observed.items()):
         checkout = Path(packages) / "checkouts"
         candidates = [path for path in checkout.iterdir() if path.name.lower() == identity]
@@ -77,7 +84,6 @@ def resolution(resolved, version, core_rev, lm_rev, packages, locked):
             submodules = tool("git", "-C", candidates[0], "submodule", "status", "--recursive")
             require(all(line.startswith(" ") for line in submodules.splitlines()),
                     f"Submodules are missing or differ from the locked checkout: {identity}")
-    print(f"Verified {len(pins)} SwiftPM checkout revisions against {resolved}")
 
 
 def resolved_inventory(resolved, destination, packages, submodule_destination):
@@ -125,13 +131,15 @@ def load_commands(binary):
     return libraries, commands, deps, rpaths
 
 
-def check_zip_member(archive, filename, binary):
+def check_zip_member(archive, filename, binary, slice_prefix="macos-", exact_slice=False):
     expected = digest(binary)
     size = binary.stat().st_size
     with zipfile.ZipFile(archive) as package:
         for member in package.infolist():
             name = PurePosixPath(member.filename)
-            if name.name != filename or not any(part.startswith("macos-") for part in name.parts):
+            matches_slice = (slice_prefix in name.parts if exact_slice else
+                             any(part.startswith(slice_prefix) for part in name.parts))
+            if name.name != filename or not matches_slice:
                 continue
             if member.file_size != size:
                 continue
@@ -141,7 +149,7 @@ def check_zip_member(archive, filename, binary):
                     result.update(chunk)
                 if result.hexdigest() == expected:
                     return member.filename
-    raise ValueError(f"No matching macOS binary for {filename} in {archive}")
+    raise ValueError(f"No matching {slice_prefix} binary for {filename} in {archive}")
 
 
 def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev, lm_rev, target):
@@ -534,6 +542,348 @@ def check_private_paths(bundle, *roots):
     print("Build path check PASS", flush=True)
 
 
+
+IOS_ENGINES = ("litert", "llamacpp", "mlx")
+IOS_APP = "BenchmarkAppDDP.app"
+IOS_TEST = "BenchmarkAppDDPTests.xctest"
+IOS_BUNDLE_FILES = ("BenchmarkAppDDP.ipa", "BenchmarkAppDDPTests.zip", "BUILD_INFO")
+IOS_BUNDLE_KEYS = {
+    "platform", "build_mode", "deviations", "app_signing", "xctest_signing", "entitlements",
+    "bench_repo", "bench_commit", "llama_tag", "litertlm", "engines", "ios_sdk", "min_ios",
+    "macos", "xcode",
+}
+IOS_FRAMEWORKS = {
+    "litert": ("CLiteRTLM", "CLiteRTLM.xcframework.zip"),
+    "llamacpp": ("llama", "llama-{tag}-xcframework.zip"),
+}
+IOS_TEST_SUPPORT = {
+    "libXCTestSwiftSupport.dylib", "libXCTestBundleInject.dylib",
+    "XCTest.framework", "XCTestCore.framework", "XCTestSupport.framework",
+    "XCUnit.framework", "XCUITest.framework", "XCUIAutomation.framework",
+    "XCTAutomationSupport.framework", "Testing.framework",
+}
+
+
+def ios_release_asset(metadata, tag, asset, url, sha):
+    release = read_json(Path(metadata))
+    entries = [entry for entry in release["assets"] if entry["name"] == asset]
+    require(release["tag_name"] == tag and len(entries) == 1 and
+            entries[0]["browser_download_url"] == url and entries[0]["digest"] == f"sha256:{sha}",
+            f"Unexpected published digest for {asset}")
+
+
+def ios_lock_pins(engine, shared):
+    pins = read_json(Path(shared))["pins"]
+    mac_only_for_engine = {
+        "litert": {"mlx-swift", "mlx-swift-lm", "swift-argument-parser", "swift-numerics",
+                   "swift-syntax", "swift-collections", "swift-jinja", "swift-transformers", "yyjson"},
+        "llamacpp": {"mlx-swift", "mlx-swift-lm", "swift-argument-parser", "swift-numerics", "swift-syntax"},
+        "mlx": set(),
+    }
+    return [pin for pin in pins if pin["identity"] not in mac_only_for_engine[engine]]
+
+
+def ios_seed_lock(engine, shared, destination):
+    write_json(Path(destination), {"version": 2, "pins": ios_lock_pins(engine, shared)})
+
+
+def ios_resolution(engine, shared, resolved, packages):
+    pins = read_json(Path(resolved))["pins"]
+    order = lambda item: item["identity"]
+    require(sorted(pins, key=order) == sorted(ios_lock_pins(engine, shared), key=order),
+            f"{engine} resolution differs from the corresponding macOS release pins")
+    check_resolved_checkouts(pins, packages)
+    print(f"{engine}: {len(pins)} pinned SwiftPM checkouts")
+
+
+def ios_plist(bundle):
+    with (bundle / "Info.plist").open("rb") as stream:
+        return plistlib.load(stream)
+
+
+def ios_executable(bundle):
+    name = ios_plist(bundle)["CFBundleExecutable"]
+    require(Path(name).name == name, f"Unsafe executable name in {bundle}")
+    return bundle / name
+
+
+def ios_images(pair, engine, downloads, tag):
+    app, test = pair / IOS_APP, pair / IOS_TEST
+    upstream = {}
+    if engine in IOS_FRAMEWORKS:
+        name, asset = IOS_FRAMEWORKS[engine]
+        binary = app / "Frameworks" / f"{name}.framework" / name
+        archive = asset.format(tag=tag)
+        member = check_zip_member(downloads / archive, name, binary, "ios-arm64", exact_slice=True)
+        upstream[binary] = {"asset": archive, "member": member, "sha256": digest(binary)}
+    images = set(machos(app)) | set(machos(test))
+    require({ios_executable(app), ios_executable(test), *upstream} <= images,
+            f"Missing Mach-O in {engine} app or test")
+    return sorted(images - upstream.keys()), upstream
+
+
+def ios_assert_no_links(root):
+    links = [path for path in root.rglob("*") if path.is_symlink()]
+    require(not links, f"Symlinks in {root}: {links}")
+
+
+def ios_prepare_pair(products, pair, engine, downloads, tag):
+    products, pair, downloads = map(Path, (products, pair, downloads))
+    host = products / IOS_APP
+    test = products / IOS_TEST
+    if not test.is_dir():
+        test = host / "PlugIns" / IOS_TEST
+    inside(products, host, test)
+    require(not host.is_symlink() and not test.is_symlink(), "Unexpected product bundle symlink")
+
+    def ignore(directory, names):
+        base = Path(directory)
+        ignored = {name for name in names if name.endswith(".dSYM") or name == ".DS_Store"}
+        if base == host:
+            ignored.add("PlugIns")
+        if base == host / "Frameworks":
+            ignored.update(IOS_TEST_SUPPORT)
+        return ignored
+
+    shutil.copytree(host, pair / IOS_APP, symlinks=True, ignore=ignore)
+    shutil.copytree(test, pair / IOS_TEST, symlinks=True, ignore=ignore)
+    ios_assert_no_links(pair)
+    compiled, _ = ios_images(pair, engine, downloads, tag)
+    for binary in compiled:
+        subprocess.run(["/usr/bin/strip", "-S", binary], check=True)
+        if binary.is_relative_to(pair / IOS_APP):
+            commands = tool("/usr/bin/otool", "-l", binary)
+            if re.search(r"\bcmd LC_CODE_SIGNATURE\b", commands):
+                signature = subprocess.run(["/usr/bin/codesign", "-dv", binary],
+                                           capture_output=True, text=True, check=True).stderr
+                require("Signature=adhoc" in signature, f"Unexpected signed app image: {binary}")
+                subprocess.run(["/usr/bin/codesign", "--remove-signature", binary], check=True)
+
+
+def ios_build_context(destination, commit, date, sdk, sdk_build, macos, macos_build, xcode,
+                      target, llama, litert, litert_rev, ios_sum, mlx, mlx_rev, lm_rev, signer):
+    version, build = xcode.splitlines()
+    write_json(Path(destination), {
+        "bench_commit": commit,
+        "date": date,
+        "ios_sdk": {"version": sdk, "build": sdk_build},
+        "macos": {"version": macos, "build": macos_build},
+        "xcode": {"version": version.removeprefix("Xcode "), "build": build.removeprefix("Build version ")},
+        "min_ios": target,
+        "llama_tag": llama,
+        "litertlm": {"tag": litert, "commit": litert_rev, "ios_archive_sha256": ios_sum},
+        "mlx-swift": {"version": mlx, "revision": mlx_rev, "mlx-swift-lm_revision": lm_rev},
+        "xctest_signing": signer,
+    })
+
+
+def ios_binary_witness(pair, engine, downloads, context):
+    app, test = pair / IOS_APP, pair / IOS_TEST
+    app_plist, test_plist = ios_plist(app), ios_plist(test)
+    target = context["min_ios"]
+    for bundle, info in ((app, app_plist), (test, test_plist)):
+        require(info["MinimumOSVersion"] == target, f"Unexpected minimum iOS in {bundle}/Info.plist")
+        require(not (bundle / "embedded.mobileprovision").exists(), f"Provisioning profile in {bundle}")
+        print(f"{bundle.name} MinimumOSVersion {info['MinimumOSVersion']}")
+    require(test_plist["CFBundleIdentifier"] == app_plist["CFBundleIdentifier"] + ".tests",
+            "App and hosted test bundle identifiers disagree")
+    require(not (app / "PlugIns").exists() and not (app / "_CodeSignature").exists(),
+            f"Unexpected plug-in or app bundle signature in {app}")
+
+    compiled, upstream = ios_images(pair, engine, downloads, context["llama_tag"])
+    app_main = ios_executable(app)
+    images = {}
+    for binary in compiled:
+        libs, commands, _, _ = load_commands(binary)
+        require(tool("/usr/bin/lipo", "-archs", binary).strip() == "arm64" and
+                re.search(rf"\bplatform (?:IOS|2)\s+minos {re.escape(target)}(?:\.0)?\s", commands),
+                f"Expected arm64 iPhoneOS Mach-O with minos {target}: {binary}")
+        if binary.is_relative_to(app):
+            require(not re.search(r"\bcmd LC_CODE_SIGNATURE\b", commands), f"App code is signed: {binary}")
+        print(libs, end="")
+        print(f"{binary.relative_to(pair)} arm64 iOS minos {target}")
+        images[binary.relative_to(pair).as_posix()] = {"sha256": digest(binary), "uuid": arm_uuid(binary)}
+    print(f"{app.name} unsigned")
+
+    signer = context["xctest_signing"]
+    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "--deep",
+                    "-R", f'certificate leaf[subject.CN] = "{signer}"', test], check=True)
+    print(f"{test.name} signature verified: {signer}")
+    stamp = read_json(app / "engine-pins.json")
+    _, _, dependencies, _ = load_commands(app_main)
+    if engine in IOS_FRAMEWORKS:
+        name, _ = IOS_FRAMEWORKS[engine]
+        require(f"@rpath/{name}.framework/{name}" in dependencies,
+                f"App does not link its embedded {name} framework")
+        binary, entry = next(iter(upstream.items()))
+        print(tool("/usr/bin/otool", "-L", binary), end="")
+        print(f"{entry['asset']}!{entry['member']} SHA-256 {entry['sha256']}")
+        if engine == "litert":
+            lite = context["litertlm"]
+            artifact = f"CLiteRTLM.xcframework.zip@{lite['tag']} sha256:{lite['ios_archive_sha256']}"
+            require(set(stamp) == {"litert-lm"} and stamp["litert-lm"]["version"] == lite["tag"]
+                    and stamp["litert-lm"]["artifact"] == artifact, "LiteRT-LM app stamp disagrees")
+        else:
+            tag = context["llama_tag"]
+            require(stamp == {"llama.cpp": {"version": tag, "artifact": entry["asset"]}},
+                    "llama.cpp app stamp disagrees with the fetched tag")
+        engine_image = entry
+        engine_image["uuid"] = arm_uuid(binary)
+        engine_image["path"] = binary.relative_to(pair).as_posix()
+    else:
+        mlx = context["mlx-swift"]
+        require(stamp == {"mlx-swift": {"version": mlx["mlx-swift-lm_revision"]}}, "MLX app stamp disagrees")
+        symbols = tool("/usr/bin/nm", "-arch", "arm64", "-U", app_main)
+        names = ["_mlx_array", "_$s3MLX", "_$s6MLXLLM", "_$s11MLXLMCommon"]
+        require(all(name in symbols for name in names), "MLX and MLX LM compiled symbols are missing")
+        metal = list(app.glob("mlx-swift_Cmlx.bundle/**/*.metallib"))
+        require(metal, "Missing the bundled Cmlx Metal library")
+        engine_image = {"symbols": names, "metal": {
+            path.relative_to(pair).as_posix(): digest(path) for path in sorted(metal)}}
+        print(f"MLX static symbols: {', '.join(names)}")
+    return {"images": images, "engine_image": engine_image}
+
+
+def ios_record_pair(engine, pair, downloads, context, linkmap, patch_dir):
+    pair, downloads, patch_dir = map(Path, (pair, downloads, patch_dir))
+    context = read_json(Path(context))
+    data = ios_binary_witness(pair, engine, downloads, context)
+    engine_pins = {}
+    if engine == "litert":
+        engine_pins = dict(context["litertlm"], patches={
+            path.name: digest(path) for path in sorted(patch_dir.glob("litert-lm-swift-benchmark*.patch"))})
+        require(len(engine_pins["patches"]) == 2, "Expected two LiteRT-LM Swift patches")
+    if engine == "llamacpp":
+        engine_pins = {"tag": context["llama_tag"], "archive_sha256": digest(downloads / data["engine_image"]["asset"])}
+    if engine == "mlx":
+        linkmap = Path(linkmap).read_text(errors="replace").partition("# Sections:")[0]
+        modules = ("Cmlx", "MLX", "MLXLLM", "MLXLMCommon")
+        require(all(re.search(rf"/{name}\.o(?:\)|$)", linkmap, re.MULTILINE) for name in modules),
+                "App link map does not contain all MLX modules")
+        engine_pins = context["mlx-swift"]
+    write_json(pair / "BUILD_INFO", {"engine": engine, "context": context, "pins": engine_pins, **data})
+
+
+def ios_zip_tree(source, archive_path, prefix=""):
+    ios_assert_no_links(source)
+    with zipfile.ZipFile(archive_path, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, path in payload(source).items():
+            member = zipfile.ZipInfo(f"{prefix}{source.name}/{name}")
+            member.create_system = 3
+            member.external_attr = (stat.S_IFREG | stat.S_IMODE(path.stat().st_mode)) << 16
+            member.compress_type = zipfile.ZIP_DEFLATED
+            with archive.open(member, "w") as out, path.open("rb") as stream:
+                shutil.copyfileobj(stream, out)
+
+
+def ios_package_pair(pair, destination):
+    pair, destination = map(Path, (pair, destination))
+    destination.mkdir()
+    ios_zip_tree(pair / IOS_APP, destination / IOS_BUNDLE_FILES[0], "Payload/")
+    ios_zip_tree(pair / IOS_TEST, destination / IOS_BUNDLE_FILES[1])
+    shutil.copyfile(pair / "BUILD_INFO", destination / "BUILD_INFO")
+
+
+def ios_pair_info(bundle):
+    pairs = {engine: read_json(bundle / engine / "BUILD_INFO") for engine in IOS_ENGINES}
+    context = pairs["litert"]["context"]
+    require(all(pair["engine"] == engine and pair["context"] == context for engine, pair in pairs.items()),
+            "The engine build information does not describe one release")
+    return pairs, context
+
+
+def ios_manifest(bundle):
+    pairs, context = ios_pair_info(bundle)
+    return {
+        "platform": "ios",
+        "build_mode": "canonical",
+        "deviations": [],
+        "app_signing": "unsigned",
+        "xctest_signing": context["xctest_signing"],
+        "entitlements": [],
+        "bench_repo": "https://github.com/john-rocky/edge-llm-bench",
+        "bench_commit": context["bench_commit"],
+        "llama_tag": context["llama_tag"],
+        "litertlm": context["litertlm"]["tag"],
+        "engines": {engine: pair["pins"] for engine, pair in pairs.items()},
+        "ios_sdk": context["ios_sdk"],
+        "min_ios": context["min_ios"],
+        "macos": context["macos"],
+        "xcode": context["xcode"],
+    }
+
+
+def ios_write_manifest(bundle):
+    bundle = Path(bundle)
+    write_json(bundle / "BUNDLE.json", ios_manifest(bundle))
+    (bundle / "BUNDLE.sha256").write_text("".join(
+        f"{digest(path)}  ./{name}\n" for name, path in payload(bundle).items() if name != "BUNDLE.sha256"))
+
+
+def ios_check_manifest(bundle, target, signer, llama, litert, litert_rev, ios_sum, mlx, mlx_rev, lm_rev):
+    bundle = Path(bundle)
+    ios_assert_no_links(bundle)
+    pairs, context = ios_pair_info(bundle)
+    manifest = read_json(bundle / "BUNDLE.json")
+    require(set(manifest) == IOS_BUNDLE_KEYS and manifest == ios_manifest(bundle), "Invalid iOS manifest")
+    require(manifest["min_ios"] == target and manifest["xctest_signing"] == signer and
+            manifest["llama_tag"] == llama and context["litertlm"] == {
+                "tag": litert, "commit": litert_rev, "ios_archive_sha256": ios_sum} and
+            pairs["llamacpp"]["pins"]["tag"] == llama and pairs["mlx"]["pins"] == {
+                "version": mlx, "revision": mlx_rev, "mlx-swift-lm_revision": lm_rev},
+            "iOS manifest disagrees with the release pins")
+    files = payload(bundle)
+    expected = {f"{engine}/{name}" for engine in IOS_ENGINES for name in IOS_BUNDLE_FILES}
+    require(set(files) == expected | {"BUNDLE.json", "BUNDLE.sha256"}, "Unexpected iOS bundle layout")
+    lines = [line.split("  ", 1) for line in (bundle / "BUNDLE.sha256").read_text().splitlines()]
+    require(all(len(line) == 2 and re.fullmatch(r"[0-9a-f]{64}", line[0]) for line in lines) and
+            [line[1] for line in lines] == [f"./{name}" for name in files if name != "BUNDLE.sha256"],
+            "BUNDLE.sha256 must cover all bundle files in bytewise sorted order")
+    suffix = digest(bundle / "BUNDLE.sha256")[:12]
+    date, commit = context["date"], manifest["bench_commit"]
+    require(re.fullmatch(r"\d{8}", date) and re.fullmatch(r"[0-9a-f]{40}", commit) and
+            bundle.name == f"{date}-yardstick-ios-{commit[:12]}-{'_'.join(IOS_ENGINES)}-{suffix}",
+            "Bundle directory does not match the content name")
+
+
+def ios_extract_zip(archive, destination, prefix):
+    with zipfile.ZipFile(archive) as source:
+        seen = set()
+        for member in source.infolist():
+            name = PurePosixPath(member.filename)
+            mode = member.external_attr >> 16
+            require(name.is_relative_to(PurePosixPath(prefix)) and ".." not in name.parts
+                    and name not in seen, f"Unexpected ZIP entry: {member.filename}")
+            seen.add(name)
+            target = destination / name
+            if member.is_dir():
+                require(not mode or stat.S_IFMT(mode) in (0, stat.S_IFDIR), f"ZIP link: {name}")
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                require(stat.S_IFMT(mode) == stat.S_IFREG, f"ZIP link or special file: {name}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with source.open(member) as stream, target.open("xb") as output:
+                    shutil.copyfileobj(stream, output)
+                target.chmod(stat.S_IMODE(mode) & 0o777)
+        require(seen, f"Empty ZIP: {archive}")
+
+
+def ios_verify_pair(engine, bundled_pair, destination, downloads, *private_roots):
+    bundled_pair, destination, downloads = map(Path, (bundled_pair, destination, downloads))
+    destination.mkdir()
+    ios_extract_zip(bundled_pair / IOS_BUNDLE_FILES[0], destination, f"Payload/{IOS_APP}")
+    ios_extract_zip(bundled_pair / IOS_BUNDLE_FILES[1], destination, IOS_TEST)
+    (destination / "Payload" / IOS_APP).rename(destination / IOS_APP)
+    (destination / "Payload").rmdir()
+    ios_assert_no_links(destination)
+    print(f"{engine} symlinks: 0")
+    info = read_json(bundled_pair / "BUILD_INFO")
+    observed = ios_binary_witness(destination, engine, downloads, info["context"])
+    for key in observed:
+        require(observed[key] == info[key], f"{engine} extracted {key} disagree with BUILD_INFO")
+    check_private_paths(destination, *private_roots)
+
+
 if __name__ == "__main__":
     command, *args = sys.argv[1:]
     try:
@@ -549,6 +899,16 @@ if __name__ == "__main__":
             "verify-images": verify_images,
             "verify-trace": verify_trace,
             "check-private-paths": check_private_paths,
+            "ios-release-asset": ios_release_asset,
+            "ios-seed-lock": ios_seed_lock,
+            "ios-resolution": ios_resolution,
+            "ios-prepare-pair": ios_prepare_pair,
+            "ios-build-context": ios_build_context,
+            "ios-record-pair": ios_record_pair,
+            "ios-package-pair": ios_package_pair,
+            "ios-write-manifest": ios_write_manifest,
+            "ios-check-manifest": ios_check_manifest,
+            "ios-verify-pair": ios_verify_pair,
         }[command](*args)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         sys.exit(f"{command}: {error}")
