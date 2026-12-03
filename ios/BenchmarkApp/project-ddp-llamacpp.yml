@@ -6,8 +6,8 @@
 #
 #   xcodegen generate --spec project-ddp-llamacpp.yml   (writes BenchmarkApp-ddp-llamacpp.xcodeproj)
 #
-# Needs Vendored/llama.xcframework: the release zip (scripts/bootstrap.sh step 1) or one built
-# from source (llama.cpp's build-xcframework.sh); its .tag sidecar names the ref.
+# The release stages Vendored/llama.xcframework from the b12110 release ZIP via
+# scripts/release/fetch_ios.sh. Its .tag sidecar identifies the downloaded release.
 name: BenchmarkApp-ddp-llamacpp
 options:
   bundleIdPrefix: com.iosllmbenchmark
@@ -131,6 +131,7 @@ targets:
         CODE_SIGN_IDENTITY: $(DDP_CODE_SIGN_IDENTITY)
         PROVISIONING_PROFILE_SPECIFIER: $(DDP_PROVISIONING_PROFILE)
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_MinimumOSVersion: "$(IPHONEOS_DEPLOYMENT_TARGET)"
 
 schemes:
   BenchmarkAppDDP:
