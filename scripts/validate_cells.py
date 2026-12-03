@@ -384,12 +384,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     plat in ("android", "windows")
                     or (plat in ("mac", "ios") and rt in ("litert-lm", "onnxruntime-genai", "core-ai"))
                     or (plat == "mac" and rt == "llama.cpp" and opts["backend"] == "cpu")
-                    or (plat == "ios" and rt == "llama.cpp" and NATIVE_TASK.match(task)
-                        and opts["backend"] in CPU_GPU)
+                    or (plat == "ios" and rt == "llama.cpp" and opts["backend"] in CPU_GPU)
                     or rt == "executorch"):
                 errors.append(f"{where}: backend= is for android / windows cells and mac / ios "
                               "litert-lm, onnxruntime-genai and core-ai cells, plus executorch, mac llama.cpp rows (backend=cpu) and "
-                              "ios llama.cpp native-benchmark rows (backend=cpu|gpu)")
+                              "ios llama.cpp rows (backend=cpu|gpu)")
             if plat == "windows":
                 if rt not in ("litert-lm", "llama.cpp"):
                     errors.append(f"{where}: windows v1 rows are litert-lm or llama.cpp "

@@ -1,4 +1,4 @@
-"""Attached matrix regression with a local ResultStore and a delayed final copy."""
+"""Attached iPhone matrix runner and record reconciliation regressions."""
 import contextlib
 import io
 import json
@@ -65,6 +65,31 @@ elif "copy" in args:
 else:
     sys.exit(2)
 '''
+
+
+class TaskBackend(unittest.TestCase):
+    def test_llama_backend_arguments_and_record_runtime(self):
+        with tempfile.TemporaryDirectory() as temp:
+            matrix = Path(temp) / "test.cells"
+            matrix.write_text(
+                "ios llama.cpp org/m short-chat runs=3 backend=cpu\n"
+                "ios llama.cpp org/m short-chat runs=3\n"
+                "ios llama.cpp org/m short-chat runs=3 backend=gpu\n"
+            )
+            env = dict(os.environ, BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp,
+                       DRY_RUN="1", DRY_RUN_PLAN="", BENCH_GATE_DEADLINE="", CATALOG_JSON="")
+            result = subprocess.run(["bash", str(SCRIPTS / "bench_matrix_iphone.sh"), "run", str(matrix)],
+                                    env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            lines = result.stdout.splitlines()
+            app_args = [line.split(" -- ", 1)[1].split() for line in lines
+                        if line.startswith("DRY-RUN xcrun devicectl device process launch ")]
+            record_runtimes = [line.removeprefix("DRY-RUN record runtime: ") for line in lines
+                               if line.startswith("DRY-RUN record runtime: ")]
+            base_args = "--yardstick-autorun --runtime llama.cpp --model-id org/m --task short-chat --runs 3".split()
+            self.assertEqual(app_args, [base_args + ["--llama-backend", "cpu"], base_args,
+                                        base_args + ["--llama-backend", "gpu"]])
+            self.assertEqual(record_runtimes, ["llama.cpp-cpu", "llama.cpp", "llama.cpp"])
 
 
 class AttachedNative(unittest.TestCase):

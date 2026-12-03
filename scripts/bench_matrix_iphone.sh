@@ -405,6 +405,7 @@ cmd_run(){
     # XCFramework is CPU-only (no flag) and its records carry onnxruntime-genai-<backend> the
     # same way (docs/ortgenai-arm-v1.md "iPhone").
     [ -n "$be" ] && [ "$rt" = litert-lm ] && extra+=(--litert-backend "$be")
+    [ -n "$be" ] && [ "$rt" = llama.cpp ] && extra+=(--llama-backend "$be")
     local rec_rt="$rt"
     [ "$rt" = executorch ] && [ -n "$be" ] && rec_rt="executorch-$be"
     [ "$rt" = onnxruntime-genai ] && [ -n "$be" ] && rec_rt="onnxruntime-genai-$be"
@@ -412,6 +413,7 @@ cmd_run(){
     # their files; gated as litert-lm, the cell found no files (SHORT 0) and its runs went ungated (2026-10-19 13:10:
     # the 18 Pro's Qwen3 0.6B CPU 1K cell, warm runs 48 / 29 / 27 tok/s with no verdict)
     [ "$rt" = litert-lm ] && [ "$be" = cpu ] && rec_rt="litert-lm-cpu"
+    [ "$rt" = llama.cpp ] && [ "$be" = cpu ] && rec_rt="llama.cpp-cpu"
 
     [ "$first" = 1 ] && first=0 || { log "cooldown ${cool}s"; sleep "$cool"; }
     if [ "${serious_wait:-0}" -gt 0 ]; then
@@ -420,7 +422,6 @@ cmd_run(){
     fi
     case "$task" in native-benchmark-*)
       # the engine's own benchmark: one launch, its console lines imported, no capture gate
-      [ -n "$be" ] && [ "$rt" = llama.cpp ] && extra+=(--llama-backend "$be")
       # The app pauses before each call, up to twice as long while thermal state stays elevated.
       local coolwait; coolwait="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
       case "$rt" in litert-lm|llama.cpp|mlx-swift)
@@ -431,6 +432,9 @@ cmd_run(){
     esac
     local t0 span
     t0="$(now_s)"; CELL_LABEL="$rt $mid $task"; CELL_ATTEMPT=1
+    if [ "${DRY_RUN:-0}" = 1 ]; then
+      printf 'DRY-RUN record runtime: %s\n' "$rec_rt" >&3
+    fi
     run_cell "$rt" "$mid" "$task" "$runs" ${extra[@]+"${extra[@]}"}
     local pulled verdict
     pulled="$(pull_new)"; verdict="$(cell_verdict "$rec_rt" "$mid" "$task" "$runs")"

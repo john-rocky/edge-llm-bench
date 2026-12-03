@@ -577,18 +577,19 @@ class ExecuTorchArm(unittest.TestCase):
         self.assertEqual(got, {"executorch-xnnpack": ("measured", 124.5, 3), "executorch-qnn": ("missing", None, 0)})
 
 
-class IPhoneNativeBackend(unittest.TestCase):
-    def test_validate_iphone_native_backend(self):
+class IPhoneBackend(unittest.TestCase):
+    def test_validate_iphone_llama_backend(self):
         native = "native-benchmark-1024x256"
-        backend_rule = "ios llama.cpp native-benchmark rows (backend=cpu|gpu)"
+        backend_rule = "ios llama.cpp rows (backend=cpu|gpu)"
         cases = (
             (f"ios llama.cpp org/model {native}", None),
             (f"ios llama.cpp org/model {native} backend=cpu", None),
             (f"ios llama.cpp org/model {native} backend=gpu", None),
             (f"ios llama.cpp org/model {native} backend=npu", backend_rule),
             ("ios llama.cpp org/model short-chat", None),
-            ("ios llama.cpp org/model short-chat backend=cpu", backend_rule),
-            ("ios llama.cpp org/model short-chat backend=gpu", backend_rule),
+            ("ios llama.cpp org/model short-chat backend=cpu", None),
+            ("ios llama.cpp org/model short-chat backend=gpu", None),
+            ("ios llama.cpp org/model short-chat backend=npu", backend_rule),
             (f"ios mlx-swift org/model {native}", None),
             (f"ios mlx-swift org/model {native} backend=cpu", backend_rule),
             (f"ios mlx-swift org/model {native} backend=gpu", backend_rule),
@@ -597,7 +598,7 @@ class IPhoneNativeBackend(unittest.TestCase):
             (f"android llama.cpp org/model {native}", None),
             (f"android llama.cpp org/model {native} backend=cpu", "android llama.cpp takes backend=npu|gpu"),
         )
-        with tempfile.TemporaryDirectory(prefix="validate-ios-native-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="validate-ios-backend-") as tmp:
             cells = pathlib.Path(tmp, "iphone.cells")
             for row, error in cases:
                 with self.subTest(row=row):
@@ -1910,8 +1911,7 @@ class ReliabilityAdditions(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="render-rules-apple-llama-") as tmp:
             cells = pathlib.Path(tmp, "apple.cells")
             cells.write_text("ios llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat backend=cpu\n")
-            errors, _ = validate_cells.validate_file(cells)
-            self.assertTrue(any("ios llama.cpp native-benchmark rows" in err for err in errors), errors)
+            self.assertEqual(validate_cells.validate_file(cells), ([], []))
             for task in ("short-chat", "native-benchmark-1024x256"):
                 cells.write_text(f"mac llama.cpp LiquidAI/LFM3-1.7B-GGUF {task} backend=cpu\n")
                 self.assertEqual(validate_cells.validate_file(cells), ([], []))
