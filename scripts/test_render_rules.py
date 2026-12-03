@@ -69,6 +69,7 @@ BACKEND_FIELDS = ["backend_registered"]
 DROP_FIELDS = ["cpu_cap_drop_pct"]
 MEMORY_FIELDS = ["mem_total_median_mb", "mem_total_peak_mb", "mem_external_median_mb", "mem_external_peak_mb",
                  "mem_overlap_at_total_peak_mb"]
+CAP_START_FIELDS = ["cpu_cap_start_drop_pct"]
 
 
 def setUpModule():
@@ -181,8 +182,8 @@ class SummaryColumn(unittest.TestCase):
                 header = next(csv.reader(fh))
         self.assertEqual(n, 4)
         # appended: every earlier column keeps its place (text_check, then the CPU cap pair,
-        # then backend_registered, then the cap's drop)
-        self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS)
+        # then backend_registered, then the cap's drop, then memory, then initial cap drop)
+        self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS)
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate,text-off-task-screen",
@@ -404,6 +405,8 @@ class Dashboard(unittest.TestCase):
         for plat in ("mac", "ios"):
             self.assertEqual(render_dashboard.arm_of(plat, "litert-lm", {"backend": "cpu"}), "litert-lm-cpu")
             self.assertEqual(render_dashboard.arm_of(plat, "litert-lm", {}), "litert-lm")
+            self.assertEqual(render_dashboard.arm_of(plat, "llama.cpp", {"backend": "cpu"}), "llama.cpp-cpu")
+            self.assertEqual(render_dashboard.arm_of(plat, "llama.cpp", {}), "llama.cpp")
         self.assertEqual(
             render_dashboard.arm_of("ios", "litert-lm", {"backend": "cpu", "ynnpack": "1"}),
             "litert-lm-cpu-ynnpack",
@@ -1871,6 +1874,81 @@ class WindowsSshWait(unittest.TestCase):
         self.assertEqual(got, ["WAITING x"])
         self.assertIn("nothing came for 0.5 s", str(cm.exception))
         self.assertIsNotNone(procs[0].poll())
+
+
+class ReliabilityAdditions(unittest.TestCase):
+    def test_logical_models_apple_llama_cpu_windows_tags_and_start_cap(self):
+        # 1) Logical model grouping collapses org-specific LFM3 1.7B and Qwen 3.8 27B IDs
+        self.assertEqual(bench_common.logical_model("litert-community/LFM3-1.7B"), "LFM3 1.7B")
+        self.assertEqual(bench_common.logical_model("LiquidAI/LFM3-1.7B-GGUF"), "LFM3 1.7B")
+        self.assertEqual(bench_common.logical_model("mlx-community/LFM3-1.7B-4bit"), "LFM3 1.7B")
+        self.assertEqual(bench_common.logical_model("litert-community/Qwen3.8-27B"), "Qwen 3.8 27B")
+        self.assertEqual(bench_common.logical_model("unsloth/Qwen3.8-27B-GGUF"), "Qwen 3.8 27B")
+
+        # 2) Apple llama.cpp CPU rows must select the requested backend in the runner.
+        with tempfile.TemporaryDirectory(prefix="render-rules-apple-llama-") as tmp:
+            cells = pathlib.Path(tmp, "apple.cells")
+            cells.write_text("ios llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat backend=cpu\n")
+            errors, _ = validate_cells.validate_file(cells)
+            self.assertTrue(any("ios llama.cpp native-benchmark rows" in err for err in errors), errors)
+            for task in ("short-chat", "native-benchmark-1024x256"):
+                cells.write_text(f"mac llama.cpp LiquidAI/LFM3-1.7B-GGUF {task} backend=cpu\n")
+                self.assertEqual(validate_cells.validate_file(cells), ([], []))
+
+        # 3) Windows pinned_label defaults to b12110 and supports explicit --llama-tag / BENCH_WIN_LLAMA_TAG
+        pins = run_windows_matrix.load_pins()
+        self.assertEqual(run_windows_matrix.pinned_label(pins, ""), "b12110-win-cpu-x64")
+        self.assertEqual(run_windows_matrix.pinned_label(pins, "gpu"), "b12110-win-vulkan-x64")
+        self.assertEqual(run_windows_matrix.pinned_label(pins, "cuda"), "b12110-win-cuda-13.4-x64")
+        self.assertEqual(run_windows_matrix.pinned_label(pins, "gpu", llama_tag="b11721"), "b11721-win-vulkan-x64")
+        with patch.dict(os.environ, {"BENCH_WIN_LLAMA_TAG": "b11721"}):
+            self.assertEqual(run_windows_matrix.pinned_label(pins, ""), "b11721-win-cpu-x64")
+        with self.assertRaises(ValueError):
+            run_windows_matrix.pinned_label(pins, "gpu", llama_tag="b00000")
+
+        # 4) cpu_cap_start_drop_of + cap_mark distinguish static-from-start vs mid-run throttle
+        rec_static = {"conditions": {
+            "cpuMaxFreqMHz": {"policy6": {"min": 3398.4, "start": 3398.4, "hw": 4742.4, "cpus": "6-7"}},
+            "cpusAllowedList": "6-7", "protocolFlags": ["cpu-capped"],
+        }}
+        rec_midrun = {"conditions": {
+            "cpuMaxFreqMHz": {"policy6": {"min": 1747.2, "start": 3398.4, "hw": 4742.4, "cpus": "6-7"}},
+            "cpusAllowedList": "6-7", "protocolFlags": ["cpu-capped"],
+        }}
+        self.assertEqual(build_summary.cpu_cap_drop_of(rec_static), "28.3")
+        self.assertEqual(build_summary.cpu_cap_start_drop_of(rec_static), "28.3")
+        self.assertEqual(build_summary.cpu_cap_drop_of(rec_midrun), "63.2")
+        self.assertEqual(build_summary.cpu_cap_start_drop_of(rec_midrun), "28.3")
+        self.assertEqual(build_summary.cpu_cap_start_drop_of({"conditions": {
+            "cpuMaxFreqMHz": {"policy6": {"min": 3398.4, "hw": 4742.4, "cpus": "6-7"}},
+        }}), "")
+
+        static_rows = [dict(row(30.0, True, "PASS", False, "llama.cpp", "org/m", m),
+                            cpu_capped="true", cpu_cap_drop_pct="28.3", cpu_cap_start_drop_pct="28.3")
+                       for m in (1, 2, 3)]
+        midrun_rows = [dict(row(20.0, True, "PASS", False, "litert-lm-cpu-ynnpack", "org/m", m),
+                            cpu_capped="true", cpu_cap_drop_pct="63.2", cpu_cap_start_drop_pct="28.3")
+                       for m in (4, 5, 6)]
+        a_static = arm_row(static_rows, include_cpu_capped=True)
+        a_midrun = arm_row(midrun_rows, include_cpu_capped=True)
+        self.assertEqual((a_static["cpu_capped_counted_max_drop"], a_static["cpu_capped_counted_start_drop"]),
+                         (28.3, 28.3))
+        self.assertEqual((a_midrun["cpu_capped_counted_max_drop"], a_midrun["cpu_capped_counted_start_drop"]),
+                         (63.2, 28.3))
+        self.assertEqual(
+            render_dashboard.cap_mark({
+                "arm": "llama.cpp", "cpu_capped_counted": "3/3",
+                "cpu_capped_counted_max_drop": 28.3, "cpu_capped_counted_start_drop": 28.3,
+            }),
+            "⚠ cpu-capped >15 %, counted (--include-cpu-capped), static 28.3 % from start (3 of 3 runs)",
+        )
+        self.assertEqual(
+            render_dashboard.cap_mark({
+                "arm": "litert-lm-cpu-ynnpack", "cpu_capped_counted": "3/3",
+                "cpu_capped_counted_max_drop": 63.2, "cpu_capped_counted_start_drop": 28.3,
+            }),
+            "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop 63.2 % (start 28.3 %, 3 of 3 runs)",
+        )
 
 
 class WindowsCudaRow(unittest.TestCase):

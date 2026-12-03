@@ -26,6 +26,7 @@
 
 RUNS=1
 COOLDOWN=0
+LAUNCH_COOLDOWN=""
 MASK=none
 ENV="LD_LIBRARY_PATH=."
 ENV_SET=0
@@ -40,6 +41,7 @@ BUDGET=0
 CELL=""
 PRINT_SHELL=0
 CMD=""
+CMD2=""
 IN_CMD=0
 UNKNOWN=""
 for ARG in "$@"; do
@@ -47,9 +49,16 @@ for ARG in "$@"; do
     CMD="$CMD $ARG"
     continue
   fi
+  if [ "$IN_CMD" = 2 ]; then
+    case "$ARG" in
+      --command=*) CMD="${ARG#--command=}"; IN_CMD=1; continue ;;
+      *) CMD2="$CMD2 $ARG"; continue ;;
+    esac
+  fi
   case "$ARG" in
     --runs=*) RUNS="${ARG#*=}" ;;
     --cooldown=*) COOLDOWN="${ARG#*=}" ;;
+    --launch_cooldown=*) LAUNCH_COOLDOWN="${ARG#*=}" ;;
     --mask=*) MASK="${ARG#*=}" ;;
     --env=*)
       if [ "$ENV_SET" = 0 ]; then
@@ -69,11 +78,13 @@ for ARG in "$@"; do
     --budget=*) BUDGET="${ARG#*=}" ;;
     --cell=*) CELL="${ARG#*=}" ;;
     --print_shell=*) PRINT_SHELL="${ARG#*=}" ;;
+    --command2=*) CMD2="${ARG#--command2=}"; IN_CMD=2 ;;
     --command=*) CMD="${ARG#--command=}"; IN_CMD=1 ;;
     *) UNKNOWN="$UNKNOWN $ARG" ;;
   esac
 done
 [ -n "$OUTPUT_DIR" ] || OUTPUT_DIR="$DIR/ddp-out"
+[ -n "$LAUNCH_COOLDOWN" ] || LAUNCH_COOLDOWN="$COOLDOWN"
 
 # run_cell.sampler_shell(cmd, binname, f"{DEV_DIR}/run_out.txt", env, taskset_prefix, timeout_prefix),
 # piece for piece (android/ddp/selftest.py compares the two strings byte for byte)
@@ -87,11 +98,16 @@ CPUFREQ=/sys/devices/system/cpu/cpufreq
 CPU_HEAD='for p in '"$CPUFREQ"'/policy*; do h=; r=; read h <$p/cpuinfo_max_freq; read r <$p/related_cpus; echo "CPUPOLICY ${p##*/} ${h:--} $r"; done; '
 CPU_TICK='c=CPUMAX; for f in '"$CPUFREQ"'/policy*/scaling_max_freq; do m=; read m <$f; c="$c ${m:--}"; done; [ "$c" = "$pc" ] || echo "$c"; pc=$c; '
 RSS_COMMAND="grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
-if [ -z "$ERR_FILE" ]; then
-  SHELL_STR="cd $DIR && $ENV $TASKSET_PREFIX$TIMEOUT_PREFIX$CMD >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $BINNAME); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
-else
-  SHELL_STR="cd $DIR && $ENV $TASKSET_PREFIX$TIMEOUT_PREFIX$CMD >$OUT_FILE 2>$ERR_FILE </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $BINNAME); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $ERR_FILE 2>/dev/null; rm -f $ERR_FILE"
-fi
+build_shell() {
+  if [ -z "$ERR_FILE" ]; then
+    printf '%s' "cd $DIR && $ENV $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>&1 </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $BINNAME); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec"
+  else
+    printf '%s' "cd $DIR && $ENV $TASKSET_PREFIX$TIMEOUT_PREFIX$1 >$OUT_FILE 2>$ERR_FILE </dev/null & pid=\$!; $CPU_HEAD${CPU_TICK}sleep 1; epid=\$(pgrep -n -f $BINNAME); [ -z \"\$epid\" ] && epid=\$pid; sk=; while kill -0 \$pid 2>/dev/null; do $RSS_COMMAND /proc/\$epid/status 2>/dev/null; ${CPU_TICK}sleep 0.5; done; wait \$pid; ec=\$?; echo ===ENGINE_OUTPUT===; cat $OUT_FILE; echo EXIT_CODE=\$ec; echo ===ENGINE_STDERR===; cat $ERR_FILE 2>/dev/null; rm -f $ERR_FILE"
+  fi
+}
+SHELL_STR=$(build_shell "$CMD")
+SHELL_STR2=""
+[ -n "$CMD2" ] && SHELL_STR2=$(build_shell "$CMD2")
 
 if [ "$PRINT_SHELL" = 1 ]; then
   printf '%s\n' "$SHELL_STR"
@@ -233,9 +249,42 @@ spare() {
   echo "$1"
 }
 
+run_one_launch() {
+  STEM="$1"
+  SH="$2"
+  LABEL="$3"
+  gate_thermal "$(spare "$THERMAL_WAIT")"
+  wait_cpucap "$(spare "$CPUCAP_WAIT")"
+  ST="$OUTPUT_DIR/${STEM}.state"
+  {
+    echo "run=$I"
+    echo "thermal_gate_waited_s=$GATE_WAITED"
+    echo "thermal_gate_timed_out=$GATE_TIMED_OUT"
+    echo "cpucap_waited_s=$CAP_WAITED"
+    echo "cpucap_timed_out=$CAP_TIMED_OUT"
+    echo "cpucap_caps=$CAP_LAST"
+    state_block start
+  } > "$ST"
+  logcat -c 2>/dev/null
+  say "$LABEL start"
+  sh -c "$SH" > "$OUTPUT_DIR/${STEM}.log" 2> "$OUTPUT_DIR/${STEM}.err"
+  EC=$(grep '^EXIT_CODE=' "$OUTPUT_DIR/${STEM}.log" | tail -n 1)
+  EC=${EC#EXIT_CODE=}
+  [ -n "$EC" ] || EC=missing
+  echo "$EC" > "$OUTPUT_DIR/${STEM}.exit"
+  cp "$OUT_FILE" "$OUTPUT_DIR/${STEM}.engine.txt" 2>/dev/null
+  logcat -d > "$OUTPUT_DIR/${STEM}_logcat.txt" 2>/dev/null
+  state_block end >> "$ST"
+  say "$LABEL end exit=$EC"
+}
+
 I=1
 while [ "$I" -le "$RUNS" ]; do
-  NEED=$((TIMEOUT + 60))
+  if [ -n "$CMD2" ]; then
+    NEED=$((TIMEOUT * 2 + LAUNCH_COOLDOWN + 60))
+  else
+    NEED=$((TIMEOUT + 60))
+  fi
   [ "$I" -gt 1 ] && NEED=$((NEED + COOLDOWN))
   LEFT=$((BUDGET - ($(date +%s) - T0)))
   if [ "$BUDGET" -gt 0 ] && [ "$LEFT" -lt "$NEED" ]; then
@@ -247,29 +296,29 @@ while [ "$I" -le "$RUNS" ]; do
     say "cooldown $COOLDOWN s"
     sleep "$COOLDOWN"
   fi
-  gate_thermal "$(spare "$THERMAL_WAIT")"
-  wait_cpucap "$(spare "$CPUCAP_WAIT")"
-  ST="$OUTPUT_DIR/run$I.state"
-  {
-    echo "run=$I"
-    echo "thermal_gate_waited_s=$GATE_WAITED"
-    echo "thermal_gate_timed_out=$GATE_TIMED_OUT"
-    echo "cpucap_waited_s=$CAP_WAITED"
-    echo "cpucap_timed_out=$CAP_TIMED_OUT"
-    echo "cpucap_caps=$CAP_LAST"
-    state_block start
-  } > "$ST"
-  logcat -c 2>/dev/null
-  say "run $I start"
-  sh -c "$SHELL_STR" > "$OUTPUT_DIR/run$I.log" 2> "$OUTPUT_DIR/run$I.err"
-  EC=$(grep '^EXIT_CODE=' "$OUTPUT_DIR/run$I.log" | tail -n 1)
-  EC=${EC#EXIT_CODE=}
-  [ -n "$EC" ] || EC=missing
-  echo "$EC" > "$OUTPUT_DIR/run$I.exit"
-  cp "$OUT_FILE" "$OUTPUT_DIR/run$I.engine.txt" 2>/dev/null
-  logcat -d > "$OUTPUT_DIR/run${I}_logcat.txt" 2>/dev/null
-  state_block end >> "$ST"
-  say "run $I end exit=$EC"
+  if [ -z "$CMD2" ]; then
+    run_one_launch "run$I" "$SHELL_STR" "run $I"
+  else
+    run_one_launch "run${I}_p1" "$SHELL_STR" "run $I p1 (prefill)"
+    EC1="$EC"
+    if [ "$LAUNCH_COOLDOWN" -gt 0 ]; then
+      say "launch cooldown $LAUNCH_COOLDOWN s"
+      sleep "$LAUNCH_COOLDOWN"
+    fi
+    run_one_launch "run${I}_p2" "$SHELL_STR2" "run $I p2 (decode)"
+    EC2="$EC"
+    {
+      echo "===LAUNCH 1/2 prefill==="
+      cat "$OUTPUT_DIR/run${I}_p1.log"
+      echo "===LAUNCH 2/2 decode==="
+      cat "$OUTPUT_DIR/run${I}_p2.log"
+    } > "$OUTPUT_DIR/run$I.log"
+    if [ "$EC1" != "0" ]; then
+      echo "$EC1" > "$OUTPUT_DIR/run$I.exit"
+    else
+      echo "$EC2" > "$OUTPUT_DIR/run$I.exit"
+    fi
+  fi
   I=$((I + 1))
 done
 

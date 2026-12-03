@@ -392,7 +392,7 @@ class LongContextTests(unittest.TestCase):
         self.assertEqual([x["cpuMaxFreqMHz"]["policy6"]["min"] for x in c["launches"]], [4742.4, 4000])
         self.assertEqual([bool(x["cpuCapped"]) for x in c["launches"]], [False, True])
         self.assertEqual([x["llamaBenchTests"][0]["n_depth"] for x in c["launches"]], [0, 1024])
-        self.assertEqual(c["cpuMaxFreqMHz"]["policy6"], {"min": 4000, "hw": 4742.4, "cpus": "6-7"})
+        self.assertEqual(c["cpuMaxFreqMHz"]["policy6"], {"min": 4000, "start": 4000, "hw": 4742.4, "cpus": "6-7"})
         self.assertEqual(c["cpusAllowedList"], "0-7")
         self.assertIn("cpu-capped", c["protocolFlags"])
         self.assertEqual((m["initialThermalState"], c["thermalRawStatus"]), ("light", 1))

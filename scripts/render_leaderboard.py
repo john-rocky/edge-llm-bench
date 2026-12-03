@@ -216,6 +216,8 @@ def arm_row(rows, include_cpu_capped=False):
     capped_counted = [r for r in meas if shallow_cap(r, include_cpu_capped=include_cpu_capped)]
     counted_drops = [fnum(r.get("cpu_cap_drop_pct")) for r in capped_counted]
     counted_drops = [v for v in counted_drops if v is not None]
+    counted_start_drops = [fnum(r.get("cpu_cap_start_drop_pct")) for r in capped_counted]
+    counted_start_drops = [v for v in counted_start_drops if v is not None]
     warm = [fnum(r["decode_tps"]) for r in meas if r["cold_run"] == "False"]
     warm = [v for v in warm if v]
     cold = [fnum(r["decode_tps"]) for r in meas if r["cold_run"] == "True"]
@@ -307,6 +309,7 @@ def arm_row(rows, include_cpu_capped=False):
         "cpu_capped_n": len(cpu_capped),
         "cpu_capped_counted_n": len(capped_counted),
         "cpu_capped_counted_max_drop": max(counted_drops) if counted_drops else None,
+        "cpu_capped_counted_start_drop": max(counted_start_drops) if counted_start_drops else None,
         "cpu_read_n": cpu_read,
         # runs a side build's device lines kept out of the pool (backend-not-registered)
         "backend_off_n": len(backend_off),

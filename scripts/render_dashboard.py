@@ -110,10 +110,9 @@ def arm_of(plat, runtime, opts):
         return f"{runtime}-{opts.get('backend', 'gpu')}-{opts['adapter']}"
     if plat in ("android", "windows") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend"):
         return f"{runtime}-{opts['backend']}"
-    if plat in ("mac", "ios") and runtime == "litert-lm" and opts.get("backend") == "cpu":
-        # the iPhone app stamps litert-lm-cpu as the Mac CLI does (BenchmarkApp --litert-backend cpu);
-        # without the ios branch a backend=cpu row was keyed as the bare GPU arm and its records were
-        # never counted (2026-10-19: the 18 Pro's Qwen3 0.6B CPU cells, "4 of 6 cells")
+    if plat in ("mac", "ios") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend") == "cpu":
+        # the iPhone app and Mac yardstick stamp litert-lm-cpu / llama.cpp-cpu when
+        # --litert-backend cpu / --llama-backend cpu is passed; without backend=cpu they stay the bare GPU arm
         return f"{runtime}-cpu"
     # executorch carries its delegate on every platform (executorch-xnnpack, …;
     # docs/executorch-arm-v1.md)
@@ -316,8 +315,15 @@ def cap_mark(c):
         return f"◇ cpu-capped, counted (accelerator arm), max drop {drop} ({k} of {n} runs)"
     if _is_deep_cpu_cap_counted(c):
         drop = c.get("cpu_capped_counted_max_drop")
-        drop = "not recorded" if drop is None else f"{drop:.1f} %"
-        return f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), max drop {drop} ({k} of {n} runs)"
+        start_drop = c.get("cpu_capped_counted_start_drop")
+        if drop is not None and start_drop is not None:
+            if abs(drop - start_drop) <= 0.5:
+                return (f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), "
+                        f"static {drop:.1f} % from start ({k} of {n} runs)")
+            return (f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), "
+                    f"max drop {drop:.1f} % (start {start_drop:.1f} %, {k} of {n} runs)")
+        drop_s = "not recorded" if drop is None else f"{drop:.1f} %"
+        return f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), max drop {drop_s} ({k} of {n} runs)"
     return f"◇ cpu-capped ≤{CAP_LINE} ({k} of {n} runs)"
 
 
@@ -419,6 +425,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "cpu_capped_counted": "",
                     # the largest fall (%) among those runs; None = none, or not recorded
                     "cpu_capped_counted_max_drop": None,
+                    # the largest initial fall (%) at launch start among those runs; None = not recorded
+                    "cpu_capped_counted_start_drop": None,
                     # a protocol cell that headlines warm: the cold (first-call) median of the
                     # same session beside it, first use reported separately (headline_regime)
                     "cold_tps": None,
@@ -457,6 +465,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         rec["cpu_capped"] = f"{a['cpu_capped_n']}/{would}"
                         rec["cpu_capped_counted"] = f"{a['cpu_capped_counted_n']}/{would}"
                         rec["cpu_capped_counted_max_drop"] = a["cpu_capped_counted_max_drop"]
+                        rec["cpu_capped_counted_start_drop"] = a["cpu_capped_counted_start_drop"]
                     if not dec and a["text_fail_n"]:
                         # text-check-rule: no headline because the text check emptied
                         # the pool — the reason is the datum, never the rate

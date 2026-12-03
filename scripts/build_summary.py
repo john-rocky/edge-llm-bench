@@ -233,18 +233,10 @@ def cpu_set(text):
     return cpus
 
 
-def cpu_cap_drop_of(d):
-    """How far the clock ceiling of the CPUs the engine ran on fell during the run, as the
-    summary's cpu_cap_drop_pct (cpu-cap-rule line, 2026-10-08): the largest
-    (1 - min / hw) x 100 over the cpufreq policies of the engine's CPUs in
-    conditions.cpuMaxFreqMHz, one decimal ("0.0" = read, none fell); "" when the caps were
-    not read. The engine's CPUs are chosen in run_cell.cpu_conditions's order:
-    conditions.cpusAllowedList, else the launch mask (conditions.cpuAffinity
-    "taskset <hex>"), else every CPU. The runner flags against every Cpus_allowed_list it
-    read and the record keeps the last one, so a flagged run whose last list shows no fall
-    (an engine that narrowed its own affinity mid-run) reads its fall over every policy.
-    render_leaderboard.arm_row pools a flagged run whose drop is at most
-    CPU_CAP_MAX_DROP_PCT, counted, and keeps a deeper one out."""
+def _cpu_cap_drop(d, field="min"):
+    """Largest (1 - value / hw) x 100 over the engine CPUs' cpufreq policies for `field`
+    ("min" = lowest ceiling during the run, "start" = initial ceiling at launch). Returns
+    "" when no policy carries `field`."""
     c = d.get("conditions")
     if not isinstance(c, dict) or not isinstance(c.get("cpuMaxFreqMHz"), dict):
         return ""
@@ -259,7 +251,7 @@ def cpu_cap_drop_of(d):
     drops = []   # (fall %, the policy is one of the engine's CPUs)
     for v in c["cpuMaxFreqMHz"].values():
         try:
-            low, hw = float(v["min"]), float(v["hw"])
+            low, hw = float(v[field]), float(v["hw"])
         except (KeyError, TypeError, ValueError):
             continue
         if hw > 0:
@@ -269,9 +261,31 @@ def cpu_cap_drop_of(d):
         return ""
     drop = max((x for x, mine in drops if mine), default=0.0)
     flags = c.get("protocolFlags") if isinstance(c.get("protocolFlags"), list) else []
-    if "cpu-capped" in flags and round(drop, 1) <= 0:
+    if field == "min" and "cpu-capped" in flags and round(drop, 1) <= 0:
         drop = max(x for x, _ in drops)
     return f"{max(drop, 0.0):.1f}"
+
+
+def cpu_cap_drop_of(d):
+    """How far the clock ceiling of the CPUs the engine ran on fell during the run, as the
+    summary's cpu_cap_drop_pct (cpu-cap-rule line, 2026-10-08): the largest
+    (1 - min / hw) x 100 over the cpufreq policies of the engine's CPUs in
+    conditions.cpuMaxFreqMHz, one decimal ("0.0" = read, none fell); "" when the caps were
+    not read. The engine's CPUs are chosen in run_cell.cpu_conditions's order:
+    conditions.cpusAllowedList, else the launch mask (conditions.cpuAffinity
+    "taskset <hex>"), else every CPU. The runner flags against every Cpus_allowed_list it
+    read and the record keeps the last one, so a flagged run whose last list shows no fall
+    (an engine that narrowed its own affinity mid-run) reads its fall over every policy.
+    render_leaderboard.arm_row pools a flagged run whose drop is at most
+    CPU_CAP_MAX_DROP_PCT, counted, and keeps a deeper one out."""
+    return _cpu_cap_drop(d, "min")
+
+
+def cpu_cap_start_drop_of(d):
+    """How far the clock ceiling of the engine's CPUs was already capped at launch start:
+    the largest (1 - start / hw) x 100 over the engine's cpufreq policies when
+    conditions.cpuMaxFreqMHz records `start`, else "" (pre-start records)."""
+    return _cpu_cap_drop(d, "start")
 
 
 def backend_registered_of(d):
@@ -318,6 +332,7 @@ DEVICE_FIELDS = [
     "mem_resident_peak_mb", "text_check", "cpu_capped", "cpu_max_freq",
     "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb",
     "mem_external_median_mb", "mem_external_peak_mb", "mem_overlap_at_total_peak_mb",
+    "cpu_cap_start_drop_pct",
 ]
 
 
@@ -509,6 +524,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "mem_external_median_mb": m.get("memoryMedianExternalMB"),
         "mem_external_peak_mb": m.get("memoryPeakExternalMB"),
         "mem_overlap_at_total_peak_mb": (m.get("memoryAtTotalPeak") or {}).get("overlapMB"),
+        # initial CPU frequency cap at launch start (empty on pre-start records)
+        "cpu_cap_start_drop_pct": cpu_cap_start_drop_of(d),
     }
 
 

@@ -64,7 +64,7 @@ INPUTS = "automation/inputs/edge-llm-bench"
 OUTPUT_DIR = f"{run_cell.DEV_DIR}/ddp-out"
 # D12: the pulled logcats (per run and per execution), scrubbed in place; the originals under
 # <campaign>/RAW_DIR/<the same path below ddp/> (.gitignore results/raw/*/ddp-raw/)
-LOGCAT = re.compile(r"^(?:run[0-9]+_logcat|logcat)\.txt$")
+LOGCAT = re.compile(r"^(?:run[0-9]+(?:_p[12])?_logcat|logcat)\.txt$")
 RAW_DIR = "ddp-raw"
 # job displayName / session displayName: <= 63 bytes, ^[A-Za-z0-9][A-Za-z0-9-_ ]*$ (REST reference,
 # docs/ddp-integration.md; the SDK contract's docstring prints the regex without its brackets)
@@ -137,11 +137,6 @@ def select_cells(cells_file, device_id, key, all_runtimes=False):
         opts = cell["opts"]
         if cell["runtime"] not in wired:
             skips.append((cell, "runtime-not-wired-on-ddp", None))
-        elif run_cell.llama_bench_two_launch(cell["runtime"], cell["task"]):
-            # the attached runner times a llama-bench run in two launches (run_cell.py: the
-            # prefill launch, then the decode launch at the prefill's depth); a job here runs one
-            # command per run (run_campaign.planned_command's one-process form)
-            skips.append((cell, "llama-bench-two-launch-not-wired-on-ddp", None))
         elif opts.get("backend") == "npu" or (not all_runtimes and opts.get("engine-build")):
             skips.append((cell, "side-build-not-wired-on-ddp", None))
         elif opts.get("anchor"):
@@ -397,12 +392,13 @@ def plan(cells_file, device_id, campaign, args):
         prompt_dev = f"{run_cell.DEV_DIR}/prompts/{cell['task']}.txt"
         engine_dir = (f"{run_cell.ENGINES_DIR}/{opts['engine-build']}"
                       if opts.get("engine-build") and rt != "executorch" else None)
-        # own_link=False: a row-level LiteRT-LM side build reads the flat model path here (one job = one unit)
-        full, binname, sampler = run_campaign.planned_command(cell, own_link=False)
         env = run_cell.launch_env(engine_dir, opts.get("backend"), rt)
         err_file = None
         et = None
+        two_launch = run_cell.llama_bench_two_launch(rt, cell["task"])
+        core2 = None
         if rt == "executorch":
+            full, binname, sampler = run_campaign.planned_command(cell, own_link=False)
             et = run_cell.parsers.executorch_inputs(
                 run_cell.EXECUTORCH_MODEL_DIR, raw_file, cell["task"], opts.get("recipe"), ROOT)
             tokenizer_dev, rendered_dev = run_cell.executorch_device_paths(model_dev, cell["task"])
@@ -412,7 +408,16 @@ def plan(cells_file, device_id, campaign, args):
                     f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}")
             ctx_note = ctx or "export-fixed"
             err_file = run_cell.EXECUTORCH_STDERR
+        elif two_launch:
+            core, binname, sampler, ctx_note = run_cell.engine_command(
+                rt, opts.get("backend"), model_dev, cell["task"],
+                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase="prefill")
+            core2, _, _, _ = run_cell.engine_command(
+                rt, opts.get("backend"), model_dev, cell["task"],
+                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase="decode")
         else:
+            # own_link=False: a row-level LiteRT-LM side build reads the flat model path here (one job = one unit)
+            full, binname, sampler = run_campaign.planned_command(cell, own_link=False)
             head = f"cd {run_cell.DEV_DIR} && {env} "
             affinity = f"taskset {run_cell.CPU_MASK} " if run_cell.CPU_MASK else ""
             if not full.startswith(head + affinity):
@@ -421,15 +426,18 @@ def plan(cells_file, device_id, campaign, args):
             _, _, _, ctx_note = run_cell.engine_command(
                 rt, opts.get("backend"), model_dev, cell["task"],
                 prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir)
-        if not SAFE_COMMAND.match(core) or not all(SAFE_ENV.match(tok) for tok in env.split()):
-            raise SystemExit(f"{run_campaign.cell_id(cell)}: command or env holds a character the job args "
-                             f"cannot carry ({core!r}, {env!r})")
-        model_flag = f"-m {model_dev} " if rt == "llama.cpp" else f"--model_path={model_dev} "
-        if model_flag not in core + " ":
-            raise SystemExit(f"{run_campaign.cell_id(cell)}: the command's model path is not {model_dev}")
-        per_run = min(RUN_TIMEOUT_CAP, (args.job_timeout - cooldown * (runs - 1) - PULL_MARGIN) // runs)
+        for c_cmd in (core,) + ((core2,) if core2 else ()):
+            if not SAFE_COMMAND.match(c_cmd) or not all(SAFE_ENV.match(tok) for tok in env.split()):
+                raise SystemExit(f"{run_campaign.cell_id(cell)}: command or env holds a character the job args "
+                                 f"cannot carry ({c_cmd!r}, {env!r})")
+            model_flag = f"-m {model_dev} " if rt == "llama.cpp" else f"--model_path={model_dev} "
+            if model_flag not in c_cmd + " ":
+                raise SystemExit(f"{run_campaign.cell_id(cell)}: the command's model path is not {model_dev}")
+        launches_total = runs * (2 if two_launch else 1)
+        cooldowns_total = launches_total - 1
+        per_run = min(RUN_TIMEOUT_CAP, (args.job_timeout - cooldown * cooldowns_total - PULL_MARGIN) // launches_total)
         if per_run < 60:
-            raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per run "
+            raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in --job-timeout {args.job_timeout}")
         # ynnpack=1 (a litert-lm cpu row on a side build): the command carries --enable_ynnpack=true
         # (run_campaign.planned_command), so the arm and the capture stem say so, as in run_cell.py
@@ -470,19 +478,20 @@ def plan(cells_file, device_id, campaign, args):
                              "object": f"{INPUTS}/prompts/{psha}/{cell['task']}.txt"})
         env_args = [f"--env={env}"] if " " not in env else [f"--env={tok}" for tok in env.split()]
         err_args = [f"--err_file={err_file}"] if err_file else []
+        cmd2_args = [f"--launch_cooldown={cooldown}", f"--command2={core2}"] if core2 else []
         wargs = ([f"--runs={runs}", f"--cooldown={cooldown}", f"--mask={mask or 'none'}"]
                  + env_args + err_args +
                  [f"--binname={binname}", f"--dir={run_cell.DEV_DIR}", f"--output_dir={OUTPUT_DIR}",
                   f"--timeout={per_run}", f"--thermal_wait={run_campaign.THERMAL_WAIT}",
                   f"--cpucap_wait={dev['cpucapWait']}", f"--budget={args.job_timeout - PULL_MARGIN}",
-                  f"--cell={stem}", f"--command={core}"])
+                  f"--cell={stem}"] + cmd2_args + [f"--command={core}"])
         labels = {"harness": "edge-llm-bench", "campaign": label_value(campaign), "cell": label_value(stem),
                   "runtime": label_value(arm), "model": label_value(cell["model_id"].replace("/", "--")),
                   "task": label_value(cell["task"]), "backend": label_value(opts.get("backend")),
                   "devicekey": label_value(key or "none"), "deviceid": label_value(device_id),
                   "engine": label_value(cell_etag)}
         elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), cell_etag)
-        estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * (runs - 1) + CACHE_BUILD_S)
+        estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * cooldowns_total + CACHE_BUILD_S)
         jobs.append({
             "index": n, "displayName": display_name(f"j{n:02d}-{arm}-"
                                                     f"{cell['model_id'].split('/')[-1]}-{cell['task']}"
@@ -497,7 +506,9 @@ def plan(cells_file, device_id, campaign, args):
             # the version of the pushed prompt's text (prompts/text/versions.tsv); record.py writes it
             "promptVersion": run_cell.prompt_version(cell["task"]),
             "paired": run_cell.context_prompt(rt, cell["task"], ctx),
-            "binname": binname, "sampler": sampler, "command": core, "env": env, "mask": mask,
+            "twoLaunch": two_launch,
+            "binname": binname, "sampler": sampler, "command": core,
+            **({"command2": core2} if core2 else {}), "env": env, "mask": mask,
             "runs": runs, "cooldown": cooldown, "perRunTimeout": per_run, "cpucapWait": dev["cpucapWait"],
             "executionTimeout": args.job_timeout, "deviceId": device_id, "deviceKey": key,
             "engineTag": cell_etag, "args": wargs, "labels": labels, "push": push, "wrapper": wrapper,
