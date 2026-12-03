@@ -482,7 +482,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # the cell's file and the session's date pick a dated registry entry (a Hub file
                     # replaced in place: bench_common.artifact_entry)
                     u = bandwidth_utilization(dec, c["arm"], c["model_id"], ident, plat,
-                                              os.path.basename(c["opts"].get("file") or ""), captured)
+                                              c["opts"].get("file") or "", captured)
                     if u:
                         rec.update(artifact_bytes=u["artifact_bytes"], stream_bytes=u["bytes"],
                                    bw_ceiling_gbps=u["gbps"], bw_basis=u["basis"],

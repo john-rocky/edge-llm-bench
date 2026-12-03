@@ -1876,6 +1876,27 @@ class WindowsSshWait(unittest.TestCase):
         self.assertIsNotNone(procs[0].poll())
 
 
+class ArtifactRegistry(unittest.TestCase):
+    def test_gguf_lookup_requires_the_registered_file_on_each_backend(self):
+        model = "unsloth/Qwen3.5-0.8B-GGUF"
+        registered = "Qwen3.5-0.8B-Q4_0.gguf"
+        for arm in ("llama.cpp", "llama.cpp-gpu", "llama.cpp-npu"):
+            for name in (registered, f"/data/local/tmp/{model.replace('/', '_')}_{registered}"):
+                with self.subTest(arm=arm, name=name):
+                    self.assertEqual(bench_common.artifact_entry(arm, model, "android", name)["bytes"], 507154688)
+            for name in ("Qwen3.5-0.8B-Q4_K_M.gguf", "another-" + registered):
+                with self.subTest(arm=arm, name=name):
+                    self.assertIsNone(bench_common.artifact_entry(arm, model, "android", name))
+                    self.assertIsNone(bench_common.bandwidth_utilization(64.583804, arm, model,
+                                                                         "SM-S942Q", "android", name))
+
+    def test_onnx_directory_selects_its_registered_components(self):
+        folder = "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128"
+        args = ("onnxruntime-genai-cpu", "onnx-community/Qwen3-4B-ONNX", "android")
+        self.assertIsNotNone(bench_common.artifact_entry(*args, folder))
+        self.assertIsNone(bench_common.artifact_entry(*args, folder + "-other"))
+
+
 class ReliabilityAdditions(unittest.TestCase):
     def test_logical_models_apple_llama_cpu_windows_tags_and_start_cap(self):
         # 1) Logical model grouping collapses org-specific LFM3 1.7B and Qwen 3.8 27B IDs

@@ -197,12 +197,25 @@ def file_is(model_file: str, files) -> bool:
     return bool(base) and any(base.endswith(f) for f in files or [])
 
 
+def _artifact_matches(model_file, model_id, files):
+    """Match a registry file, a runner-prefixed filename, or a registered model directory."""
+    path = model_file.replace("\\", "/").rstrip("/")
+    base = _os.path.basename(path)
+    prefix = model_id.replace("/", "_") + "_"
+    for name in files:
+        if path == name or path.endswith("/" + name) or base == prefix + name:
+            return True
+    # ONNX Runtime's matrix selects the directory containing the ONNX and external data.
+    return bool(files and path) and all(name.startswith(path + "/") for name in files)
+
+
 def artifact_entry(arm: str, model_id: str, platform: str = "",
                    model_file: str = "", captured: str = ""):
     """The registry entry for (arm, model id), or None. `arm` is the
     device-runs.csv runtime string (Android LiteRT carries its backend:
     litert-lm-cpu / litert-lm-gpu). An entry with a `platform` wins over a
-    platform-less one for that platform.
+    platform-less one for that platform. When a file is supplied, both dated
+    and undated entries must identify that artifact.
 
     An entry with `since` (a UTC date) is one content of a Hub file that was
     replaced in place under the same name (litert-community/Qwen3-0.6B, -1.7B,
@@ -219,9 +232,12 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
         plat = e.get("platform") or ""
         if plat and plat != platform:
             continue
+        files = e.get("resolved_files") or e.get("files") or []
+        if model_file and not _artifact_matches(model_file, model_id, files):
+            continue
         since = e.get("since") or ""
         if since:
-            if (captured and captured[:10] >= since and file_is(model_file, e.get("files"))
+            if (model_file and captured and captured[:10] >= since
                     and (dated is None or since > dated["since"])):
                 dated = e
             continue
