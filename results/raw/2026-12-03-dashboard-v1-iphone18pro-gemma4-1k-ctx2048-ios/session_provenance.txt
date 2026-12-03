@@ -1,0 +1,6 @@
+    • OS Build Update: 24B5099f
+    • OS Version: 27.2
+session start 2026-12-03 07:45:15
+cells: matrices/iphone18pro-gemma4-1k-ctx2048.cells
+
+Each llama.cpp 1K configuration had one cold launch and no warm run. The earlier warm result for the same task and context stays on the page.
