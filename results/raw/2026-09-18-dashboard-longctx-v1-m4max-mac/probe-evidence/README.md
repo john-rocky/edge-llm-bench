@@ -1,8 +1,8 @@
-Pre-session probes, 2026-09-18 05:01-05:12 (yardstick built 05:00 from this tree, v0.16.0 pin), one launch each,
-`--runs 2`. `.jsonl.probe` = the records (suffix keeps them out of build_summary's `*.jsonl` glob — probes are
-not session rows); `.log` = full yardstick stderr. What each one established:
+Preliminary checks ran on 2026-09-18 from 05:01-05:12 (the yardstick benchmark tool was built at 05:00 from this checkout with LiteRT-LM on v0.16.0). Each check used one launch with
+`--runs 2`. The `.jsonl.probe` suffix keeps these records outside build_summary's `*.jsonl` file search.
+Each `.log` file contains the benchmark tool's complete standard error output.
 
-| tag | cell | result |
+| tag | benchmark configuration | result |
 |---|---|---|
 | p1 | Qwen3-0.6B wi4b32, litert cpu, ctx 4096 | runs; `runtime: litert-lm-cpu` stamped; prompt 1,986 tokens; decode 34 tok/s (log not kept — first probe ran without one) |
 | p2 | same file, litert gpu, ctx 4096 | runs; decode 284 |

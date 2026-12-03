@@ -1,6 +1,6 @@
 # hold-eta fixtures (scripts/dashboard_job_selftest.py, `hold_estimate_cases`)
 
-The 2026-10-26 Galaxy S26 dashboard sitting, for the hold's release estimate
+The 2026-10-26 Galaxy S26 set of dashboard runs, used for the hold's release estimate
 (`scripts/hold_eta.py`, docs/dashboard-recurring-job-v1.md §10). Its hold was
 released at 12:47:58; that morning it was read as free at 09:40, 09:30 and
 12:00.
@@ -17,7 +17,7 @@ released at 12:47:58; that morning it was read as free at 09:40, 09:30 and
   line gave), and the `gate plan:` line after each run's
   `--- round 3/3 complete` (the main run's names those four cells in the order
   they were re-run; the ONNX Runtime and NPU runs re-ran none).
-- `matrices/*.cells`: the `android` rows of the four cells files that sitting
+- `matrices/*.cells`: the `android` rows of the four cells files that set of runs
   ran, as they were on 2026-10-26 (unchanged since 2026-10-19).
 - `history-s26-before-2026-10-26.json`: the lengths the estimate reads from the
   S26's job logs before that day,
@@ -31,7 +31,7 @@ Replay by hand:
 
 ## 2026-11-02: the gate's deadline (`gate_deadline_cases`)
 
-The 2026-11-02 Galaxy S26 sitting under release_by 08:00 (design §11): a and
+The 2026-11-02 set of Galaxy S26 runs with release_by 08:00 (design §11): a and
 b1 ran, b1 finished its last round at 07:45, the gate re-ran two collapsed
 cells to 08:07, and the hold was released at 08:07:52.
 
@@ -58,7 +58,7 @@ cells to 08:07, and the hold was released at 08:07:52.
 
 ## 2026-11-07: the iPhone gate's deadline (`ios_gate_cases`)
 
-The 2026-11-07 iPhone 18 Pro sitting of part a (05:30 firing, release_by
+The 2026-11-07 set of iPhone 18 Pro runs for part a (05:30 firing, release_by
 08:00): the gate re-ran eight cells right after each, and the hold was
 released at 08:06:21.
 

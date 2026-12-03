@@ -1,6 +1,6 @@
 # DDP runbook run, `m1q-36`, 2026-11-07
 
-The record behind `docs/ddp-integration.md`, "Measure a model on a lab phone with gcloud and LiteRT CLI". It proves a route and holds no `result.v1` record, so the summary layer ignores it. The same run on `akita-35`: `results/raw/2026-11-07-ddp-runbook-akita-35-android/`.
+These logs show how to measure a model on a Developer Device Platform phone with gcloud and the LiteRT CLI. See `docs/ddp-integration.md`. The logs contain no `result.v1` record, so they do not appear in the benchmark summary. The same run on `akita-35`: `results/raw/2026-11-07-ddp-runbook-akita-35-android/`.
 
 | Session | Command | Job here | Result |
 |---|---|---|---|
@@ -17,4 +17,4 @@ The record behind `docs/ddp-integration.md`, "Measure a model on a lab phone wit
 
 Left out: the executions' `logcat.txt`, the unit's whole log. The CPU rows carry the mark `lab-capped` in the doc: the CLI reads no CPU clock ceilings.
 
-Replaced in these files: the Cloud project id (`$PROJECT`), the bucket (`$BUCKET`), the account, the local paths, the lab network's identifiers (`android/ddp/scrub.py`). Otherwise verbatim.
+Replaced in these files: the Cloud project id (`$PROJECT`), the bucket (`$BUCKET`), the account, the local paths, the Developer Device Platform network's identifiers (`android/ddp/scrub.py`). Otherwise verbatim.

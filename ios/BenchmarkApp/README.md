@@ -1,6 +1,6 @@
 # BenchmarkApp
 
-The iOS app that drives `ios-llm-benchmark` runs.
+This iOS app runs `ios-llm-benchmark` tests on an iPhone.
 
 ## What it does
 
@@ -24,7 +24,7 @@ In Xcode:
 3. Select your physical iPhone as the run destination. (Simulator builds work for compile validation only — never for performance numbers; see [`../../methodology/fairness-rules.md`](../../methodology/fairness-rules.md).)
 4. ⌘R.
 
-First build resolves SwiftPM dependencies (`mlx-swift-lm`, `swift-huggingface`, `swift-transformers`, `executorch`, `Anemll`, `CoreMLLLM`). Takes several minutes.
+The first build takes several minutes while Swift Package Manager resolves `mlx-swift-lm`, `swift-huggingface`, `swift-transformers`, `executorch`, `Anemll`, and `CoreMLLLM`.
 
 ### What `bootstrap.sh` does
 
@@ -36,10 +36,10 @@ The `Vendored/` directory is git-ignored and re-fetched on demand.
 
 ### LiteRT-LM
 
-Wired via SPM — `xcodegen generate` picks it up from `project.yml`
+The project uses Swift Package Manager for LiteRT-LM. The `xcodegen generate` command reads the dependency from `project.yml`
 (`google-ai-edge/LiteRT-LM` ≥ 0.13, product `LiteRTLM`, macOS 12 / iOS 15).
-The adapter (`MediaPipeRuntime.swift`) is `#if canImport(LiteRTLM)`-gated, so it
-lights up automatically once the package resolves; no Xcode-UI or CocoaPods step.
+The adapter (`MediaPipeRuntime.swift`) uses `#if canImport(LiteRTLM)` to enable LiteRT-LM
+automatically once the package resolves. Swift Package Manager handles the setup.
 
 If the link fails with duplicate symbols, the package's `-all_load` is colliding
 with the vendored `llama`/`executorch` static libs — swap it for a scoped

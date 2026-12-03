@@ -1,8 +1,8 @@
 # ios/ddp — the bench app's LiteRT-LM rows on a Developer Device Platform iPhone
 
 [Developer Device Platform](https://docs.cloud.google.com/developer-device-platform/device-run/ios) (DDP)
-runs iOS as XCTest. This directory builds the lab build of the bench app with an XCTest, submits one
-session per cell with `gcloud beta device-run sessions submit xctest`, and writes the app's own records
+runs iOS tests through XCTest. The scripts here build the benchmark app for the service with an XCTest and submit one
+session per benchmark configuration with `gcloud beta device-run sessions submit xctest`. They write the app's records
 the way the attached-iPhone runner (`scripts/bench_matrix_iphone.sh`) does.
 
 ## What is built
@@ -36,9 +36,9 @@ DEVELOPMENT_TEAM=<team id> BUNDLE_ID=<app id> DEVELOPER_DIR=/Applications/Xcode.
 LiteRT-LM version and artifact the app carries, the Xcode, the commit and the tree of
 `ios/BenchmarkApp` as built) into `ios/ddp/out/BenchmarkApp-ddp-xctest.zip`. The app needs the two
 memory entitlements of `BenchmarkApp.entitlements` for the 2-2.6 GB models, so `BUNDLE_ID` must be an
-App ID whose provisioning profile carries them (a wildcard profile does not). The lab's default Xcode
+App ID whose provisioning profile carries them (a wildcard profile does not). The Developer Device Platform's default Xcode version
 is 26.2; build with Xcode 26 (the project resolves with it: no MLX package), which needs its iOS
-platform component installed (`xcodebuild -downloadPlatform iOS`). The lab re-signs the app.
+platform component installed (`xcodebuild -downloadPlatform iOS`). The service re-signs the app.
 
 ## What is submitted
 
@@ -66,7 +66,7 @@ names it.
 | `--test` | the archive, uploaded once to `<bucket>/automation/inputs/edge-llm-bench/ios-xctest/<sha256>/` |
 | `--other-files-to-push` | the model from `<bucket>/automation/inputs/edge-llm-bench/models/<sha256>/<file>` (uploaded from the local HF cache when missing) to `<app>:/Documents/models/litert-lm/<org>__<repo>/<file>`; the argv file to `<app>:/Documents/yardstick_args.json` |
 | `--paths-to-pull` | `<app>:/Documents/results`, `<app>:/Documents/out` |
-| `--xctest-timeout` | 15m for gpu, 30m for cpu (`--timeout`); the lab takes 1m to 1h, preparation and cleanup not included |
+| `--xctest-timeout` | 15m for gpu, 30m for cpu (`--timeout`). The Developer Device Platform allows 1m to 1h for the test, excluding preparation and cleanup. |
 | `--xcode-version` | `xcode-26-2` (`gcloud beta device-run software-versions list`) |
 | `--labels` | harness, campaign, runtime, model, task, backend, deviceid, engine, run (the session is found by `run`) |
 
@@ -85,12 +85,12 @@ interrupted.
 | `results/raw/<campaign>/device-jsonl/<record>.json` | the app's record, plus `device.ddp` (catalog id, name, OS) and `conditions.ddp` (session, job, execution, timeout, Xcode, result, run index, model object and sha256, the archive's sha256 and `BUILD_INFO`, the argv) |
 | `results/raw/<campaign>/console_<runtime>_<model>_<task>.txt` | the run's console, one header per session (the attached-iPhone runner's file name) |
 | `results/raw/<campaign>/ddp/<session>/` | `plan.json`, `ddp_session.json`, `args.json`, `console.txt`, `records.txt`, `yardstick.done` |
-| `results/raw/<campaign>/ddp-raw/<session>/` | the pulled tree as the lab returned it, with its `system.log` and `junit.xml` (gitignored) |
+| `results/raw/<campaign>/ddp-raw/<session>/` | the files downloaded from the Developer Device Platform, with its `system.log` and `junit.xml` (gitignored) |
 
-Before a commit, the home directory in `ddp/<session>/plan.json` (the argv file, the campaign directory and the argv push source are absolute host paths there) is written as `~`, and `ddp-raw/` stays out: the lab's `system.log` is the unit's whole syslog, with its UDID, MAC and IP addresses and Wi-Fi network names.
+Before a commit, the home directory in `ddp/<session>/plan.json` (the argv file, the campaign directory and the argv push source are absolute host paths there) is written as `~`, and `ddp-raw/` stays out: the Developer Device Platform's `system.log` contains the device's full system log, with its UDID, MAC and IP addresses and Wi-Fi network names.
 
 `scripts/build_summary.py` reads `device-jsonl/` and names the device `<modelIdentifier> (DDP <catalog
-id>)`, so a lab unit never pools with an attached phone.
+id>)`, so the summary keeps Developer Device Platform results separate from results for a locally attached iPhone.
 
 The records are gated as the attached-iPhone runner gates its own (`scripts/cell_gate.py`): the four first
 captures of 2026-10-16 (`results/raw/2026-10-16-ddp-iphone16pro-18-3-ios/`) are HOT, so they sit in

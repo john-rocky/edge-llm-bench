@@ -1,9 +1,9 @@
-# litert-mac-verify — the Mac GSM8K quality instrument ("yardstick" surface)
+# litert-mac-verify — Mac tool for scoring LiteRT-LM on GSM8K
 
-The Swift/xcframework surface that produced the published LiteRT GSM8K rows. It loads a
-`.litertlm` through `LiteRTChat` (GPU; the same wrapper surface as the iOS app's engine
-route) and prints the generation as a single greppable `OUTPUT: [...]` line, which
-`scripts/parity_gsm8k.py --which int4` scores with the canonical extractor.
+This Swift program uses the LiteRT-LM framework to reproduce the published GSM8K scores. It loads a
+`.litertlm` file on the GPU through `LiteRTChat`, the same wrapper the iOS app uses.
+It prints each generated response on one `OUTPUT: [...]` line.
+`scripts/parity_gsm8k.py --which int4` extracts the answer and scores it.
 
 ## Build
 

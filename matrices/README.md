@@ -1,9 +1,9 @@
 # Matrix cell files
 
-One line per benchmark cell, shared by every platform runner (Mac, iPhone, Android, Windows)
-and by the regression tooling. This is the model-agnostic replacement for the
-per-campaign cell lists in `scripts/cells_*.txt` (those stay frozen as provenance
-for their published campaigns).
+Each line defines one benchmark configuration. The platform runners (Mac, iPhone, Android, Windows)
+and regression tools read the same format. It replaces the lists in
+`scripts/cells_*.txt` without tying the format to particular models. Those older files record
+which configurations the published runs used.
 
 ## Grammar
 
@@ -46,7 +46,7 @@ for their published campaigns).
 | `context-tokens=N` | forwarded to the harness `--context-tokens` |
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |
 | `cooldown=S` | seconds of cooldown BEFORE this cell (default: runner's `BASE_COOLDOWN`) |
-| `anchor=1` | session-anchor cell: runners execute it first; `regression_diff.py --anchors` normalizes cross-session deltas through it |
+| `anchor=1` | reference benchmark that runs first in each set. `regression_diff.py --anchors` uses it to normalize changes between sets |
 | `exclude=<slug>` | structurally impossible / known-fail cell. Runners skip it; the leaderboard renders it as `— (<slug>)`. Keeping the row is deliberate (fairness rule: failed runs stay in the table) |
 | `manual=1` | never run by automated runners (energy cells: the unplug discipline is a human step). `energy` task REQUIRES this flag |
 | `local=1` | model is side-loaded, not in the HF catalog — catalog preflight skips it |
@@ -72,7 +72,7 @@ for their published campaigns).
 
 - `apple-warm-matrix.cells` — the standing iPhone warm matrix (migrated from
   `scripts/cells_full_warm_matrix.txt`).
-- `anchors.cells` — session-anchor cells, one (or two) per platform.
+- `anchors.cells` — reference benchmarks for each set of runs, one (or two) per platform.
 - `release-regression-litert.cells` — the cells re-measured when a LiteRT-LM
   release ships.
 - `dashboard-text-v1.cells` — the dashboard's initial text-only model set
@@ -84,11 +84,11 @@ for their published campaigns).
   job (`docs/dashboard-recurring-job-v1.md`, `./bench dashboard-job`).
 - `asr-rtf-v1.cells` — the ASR real-time-factor cells (Moonshine tiny, Whisper
   tiny, Parakeet TDT 0.6B v3, Qwen3-ASR-0.6B × litert-lm cpu / gpu on the Mac)
-  plus the Mac session anchor; the task family, its audio set and the
+  plus the reference benchmark for the Mac runs; the task family, its audio set and the
   instrument (LiteRT-LM `main` `omni/asr` CLI) are defined in `docs/asr-rtf-v1.md`.
 - `dashboard-text-v1-android-{a,b1,b2}.cells` — the same Android rows split
   into storage halves for phones that cannot hold the whole set (each half
-  carries the session anchor; rows byte-identical to the parent). The
+  includes the reference benchmark for the set; rows byte-identical to the parent). The
   recurring job picks them when the phone's free space is below the whole
   set's requirement and rotates pushed copies out between halves.
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
@@ -101,7 +101,7 @@ for their published campaigns).
 - `dashboard-coreai-v1-{ios,mac}.cells` — the Core AI stock arm (2026-10-08): Apple's own exports
   (apple/coreai-models bd3c539, each model's default recipe, context 2048) of the dashboard model set
   on the Neural Engine, `backend=ane`, the 1K text task and the protocol 1024/256 beside the same
-  models' LiteRT-LM rows, one sitting for both; not in the weekly set; `docs/coreai-arm-v1.md`.
+  models' LiteRT-LM rows, both measured in the same set of runs outside the weekly schedule. `docs/coreai-arm-v1.md`.
 - `tts-rtf-v1.cells` — the TTS real-time-factor cells (Qwen3-TTS-12Hz-0.6B-Base
   through its public LiteRT reference pipeline on the Mac CPU and, since 2026-09-27,
   the sample's own Android app on the Galaxy S26 CPU, ASR round trip as the audio

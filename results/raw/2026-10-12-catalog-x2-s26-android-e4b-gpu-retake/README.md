@@ -1,12 +1,12 @@
-# Catalog X2, Galaxy S26: Gemma 4 E4B GPU ladder, second sitting (2026-10-12, 08:07–08:48 JST)
+# Catalog X2, Galaxy S26: Gemma 4 E4B GPU benchmark at three context sizes, second set of runs (2026-10-12, 08:07–08:48 JST)
 
-The second sitting of the E4B leg of catalog X2's S26 cell: LiteRT-LM v0.16.0 on the OpenCL GPU, a filled
-≈2K-token prompt (task `long-context-2048-gen256-noref`, 1,654 prompt tokens) answered with a constant
-256-token answer, at allocated KV 2304 / 4096 / 8192 (`--max_num_tokens`). The first sitting is
-`../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (06:51–07:31, four complete rounds). The two sittings are read
-side by side and never pooled: devices drift between sittings, and each sitting carries its own anchor.
+This second set of E4B runs for the catalog's X2 entry on the S26 used LiteRT-LM v0.16.0 on the OpenCL GPU. It used a
+≈2K-token prompt (task `long-context-2048-gen256-noref`, 1,654 prompt tokens) and a fixed
+256-token answer, with key-value (KV) cache capacity set to 2304 / 4096 / 8192 (`--max_num_tokens`). The first set of runs is in
+`../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (06:51–07:31, four complete rounds). The results are shown
+side by side because device performance can drift between sets of runs. Each set has its own reference measurement.
 
-**PARTIAL: 4 complete rounds of the 6 asked.** Round 5 stopped at the session deadline (hold start + 2,520 s):
+**PARTIAL: 4 complete rounds of the 6 asked.** Round 5 stopped at the deadline for this set of runs (hold start + 2,520 s):
 launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a failed launch (see Exclusions).
 
 ## Protocol and environment
@@ -17,12 +17,12 @@ launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a faile
 - Engine: `litert_lm_advanced_main` v0.16.0 (sha256 e5de2d90…, the `android/engine-pins.json` pin; every record's
   witness), the flat engine directory's eight v0.16.0 files and llama-cli hashed equal to the pins at the hold's head
   and end. Bundle: `litert-community/gemma-4-E4B-it-litert-lm` `gemma-4-E4B-it.litertlm` (wNa8o8, sha256 0b2a8980ce…,
-  3,659,530,240 B; the same bytes as the first sitting), pushed by the harness at the first E4B launch.
+  3,659,530,240 B; the same bytes as the first set of runs), pushed by the harness at the first E4B launch.
 - Launch: `--backend=gpu --input_prompt_file=… --max_num_tokens=<2304|4096|8192> --max_output_tokens=256
   --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0
   --use_session=false`: one engine per launch, two Conversations in it (iteration 1 = cold, 2 = warm),
   engine-default sampler.
-- Driver (the first sitting's protocol, unchanged):
+- Driver (the procedure used for the first set of runs, unchanged):
 
   ```
   CAMPAIGN=2026-10-12-catalog-x2-s26-android-e4b-gpu-retake ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= \
@@ -34,8 +34,8 @@ launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a faile
   the thermal gate (status 0, up to 600 s, bounded by the deadline), run_cell's CPU-cap gate (up to 300 s).
 - Anchor: llama.cpp b8999 Qwen3-0.6B Q4_K_M short-chat once per round, against the 2026-09-14 S26 reference
   105.6 tok/s (5 % rule).
-- Screen: off for the whole sitting (`stay_on_while_plugged_in 0`, KEYCODE_SLEEP; every record `conditions.screen`
-  Dozing, every round's mWakefulness Dozing). Restored to stay_on 15 / Awake after the sitting.
+- Screen: off for the whole set of runs (`stay_on_while_plugged_in 0`, KEYCODE_SLEEP; every record `conditions.screen`
+  Dozing, every round's mWakefulness Dozing). Restored to stay_on 15 / Awake after the set of runs.
 - Start: the hold's head read Thermal Status 0 with HAL Current BAT 36.2 / SKIN 37.0 / AP 38.1 °C and capped CPU
   ceilings (policy0 3302.4 / 3628.8, policy6 3648.0 / 4742.4 MHz; the previous holder had just released). After the
   screen went off, the cool-start check (Thermal Status 0 and HAL Current BAT ≤ 36.0 °C) passed at its first read,
@@ -56,8 +56,8 @@ allocation, so all three cold iterations of round 1 are apart, n = 3).
 
 - Change of the decode median from 2304: warm −2.5 % (4096), −4.0 % (8192); cold +0.3 %, −3.9 %.
 - Prefill tok/s medians: warm 1077.9 / 1009.9 / 875.0, cold 1106.1 / 1029.0 / 768.0 (2304 / 4096 / 8192).
-- The 2304 warm cell's spread is above the 15 % bar: it is owed a re-take. Its 13.22 is round 4's; the three
-  lowest warm values of the sitting (13.22 / 13.66 / 13.93) are the three E4B launches of round 4, each of which
+- The warm runs at 2304 exceeded the 15 % spread limit and need to be repeated. The lowest value, 13.22, came from round 4. The three
+  lowest warm values of the set of runs (13.22 / 13.66 / 13.93) are the three E4B launches of round 4, each of which
   ended at thermal status 2 with the policy6 ceiling down to 1747.2 MHz (`rounds.md`). That is an observation,
   not an established cause.
 - Anchor: 106.8 / 107.5 / 106.8 / 107.5 tok/s, median 107.15 = 1.015 of the reference: admitted (`anchor.md`).
@@ -79,7 +79,7 @@ Tables: `ladder-warm.md|csv`, `ladder-cold.md|csv`, `ladder-first-ever.md|csv` (
 
 All 26 records of complete launches hold 256 tokens, the lexical screen PASS, 0 `Invalid decode` lines. The
 decoded text is identical within each allocation (SHA-256 7c8fcf25… at 2304, 131fe348… at 4096, 3f23c1e8… at 8192)
-and identical to the first sitting's text at the same allocation: a numbered list of things on-device AI does,
+and identical to the text from the first set of runs at the same allocation: a numbered list of things on-device AI does,
 two sentences per item, cut at 256 tokens inside item 5 (8192) — on task, coherent (`text_check.md`).
 
 ## Exclusions
@@ -107,6 +107,6 @@ python3 $T/session_tables.py $C --rounds 1,2,3,4  # temperature_log.md, spread.m
 python3 $T/round_table.py $C --log $C/driver.log  # rounds.md
 ```
 
-`driver.log` is the driver's own output for the sitting (home path replaced by `/Users/USER/`); `round_table.py` reads
+`driver.log` is the driver's own output for the set of runs (home path replaced by `/Users/USER/`); `round_table.py` reads
 its `=== <cell> (HH:MM:SS)` lines to split each wait into the thermal gate and the rest. Re-run on 2026-10-12, these
 commands reproduce every table here byte for byte.

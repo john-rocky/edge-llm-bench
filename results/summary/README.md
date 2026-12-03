@@ -22,31 +22,31 @@ excluded); `mem_resident_peak_mb` = `memoryPeakResidentMB`, the resident
 high-water as each writer records it (Android `run_cell.py`: the largest VmHWM
 read of the launch). Android `run_cell.py` reads VmHWM on every launch only
 from 2026-10-06; its earlier rows carry a peak only from the
-`BENCH_STRICT_SMOKE=1` sittings. Definitions and windows:
+`BENCH_STRICT_SMOKE=1` sets of runs. Definitions and windows:
 `methodology/memory.md` "Peak memory".
 
 `engine_version` is the engine the row ran on; `engine_stamped` (after it, 2026-10-19) the record's own
-`engineVersion`. They differ only for the Mac LiteRT-LM rows of the 2026-10-12..10-19 dashboard sittings, whose
+`engineVersion`. They differ only for the Mac LiteRT-LM rows of the 2026-10-12..10-19 dashboard sets of runs, whose
 yardstick loaded the v0.16.0 dylib while the pins file stamped v0.18.0 (bench_common.corrected_engine).
 `model_file` (after `model_id`, 2026-10-19) is the artifact file the run loaded (the record's `model.file`, or
 `model.primaryFile` on the Apple native path; empty before): one model id can ship several files, and the
-session checker keys the prompt-token history by it (quant-label-rule: the recipe is visible in every row).
+run checker indexes the prompt-token history by it (quant-label-rule: the recipe is visible in every row).
 `prompt_version` (after `task`, 2026-10-19) is the version of the task's prompt text (the record's
 `conditions.promptVersion`, `prompts/text/versions.tsv`), empty where the record names none:
 `long-context-1024-gen256` reads `noref-2026-10-19` from the filler tail on, empty before (the "passage above"
 tail); `long-context-2048-gen256-noref` reads `noref-2026-10-12` from 2026-10-19 on, empty before with the same
-text. The session checker keys the prompt-token history by it, and a regression series across two versions is
+text. The run checker indexes the prompt-token history by it, and a regression series across two versions is
 marked, never compared (`scripts/regression_watch.py` prompt_changed; `docs/dashboard-cells-v1.md` "1K task tail").
 `text_check` (after the peaks, 2026-10-06) is the record's `conditions.textCheck`:
 `PASS`, `FAIL:<flags>`, or empty where the run's decoded text was not checked; a
 `FAIL` run stays a row here and in raw but pools into no number
 (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` text-check-rule).
 A Mac or iPhone record carries no `conditions.textCheck`: its `text_check` comes from
-the campaign dir's `text_screen.json` (2026-10-19), the session checker's screen of each
+the campaign dir's `text_screen.json` (2026-10-19), the run checker's review of each
 run's reply (`scripts/session_check.py`): `FAIL:<rules>` (`reply-empty`, `reply-loop`,
 `reply-off-task`) or `PASS:screen` per record id, empty for a run the file does not name.
 Unlike the Android runner's check, written into the record at capture time from the
-stored decoded text, the screen runs on the sitting's dir before its commit and is kept
+stored decoded text, the screen runs on the directory for the set of runs before its commit and is kept
 beside the records (the same lexical tests, `android/bench/parsers.text_integrity`,
 and the cell gate's loop test).
 
@@ -87,5 +87,5 @@ minus their measured overlaps with the first two); `mem_external_*` =
 
 Release-regression diffing over this layer: `scripts/regression_diff.py`
 (quality joins on tag; device cells join on device/runtime/model/task/cold-warm
-with budget-mode-rule/spread-rule/cross-session guardrails). The capture+diff loop is
+under budget-mode-rule and spread-rule, with checks across sets of runs). The capture+diff loop is
 `./reproduce <platform> <table> --regress` (continuous-bench condition 3).
