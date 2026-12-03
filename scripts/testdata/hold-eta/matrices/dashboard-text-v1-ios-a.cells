@@ -1,0 +1,39 @@
+# iPhone 18 Pro part A on 2026-11-07, paired with ../2026-11-07-iphone18pro-a-plan.tsv.
+# Rows from matrices/dashboard-text-v1-ios-a.cells at 42e60d37.
+
+# --- Qwen3-0.6B ---
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat
+ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 long-context-1024-gen256 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 backend=cpu context-tokens=2048
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+
+# --- Qwen3-1.7B ---
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat
+ios litert-lm litert-community/Qwen3-1.7B short-chat
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat
+ios core-ai core-ai/qwen3-1.7b-gpu short-chat
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+
+# --- Gemma 4 E4B ---
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300
+ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=300 exclude=app-killed-at-model-load-sigkill
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300
+ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-unpublished-engine-patch
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300 exclude=app-killed-at-model-load-sigkill
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
+
+# --- ONNX Runtime GenAI ---
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048

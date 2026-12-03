@@ -2168,6 +2168,8 @@ def gate_deadline_cases(tmp, dj):
 
 IOS_PLAN = os.path.join(HOLD_ETA_DATA, "2026-11-07-iphone18pro-a-plan.tsv")
 IOS_PART_A = "matrices/dashboard-text-v1-ios-a.cells"
+# Replay the matrix recorded with IOS_PLAN, even when the weekly part changes.
+IOS_REPLAY_CELLS = os.path.join(HOLD_ETA_DATA, IOS_PART_A)
 
 
 def ios_gate_cases(tmp, dj):
@@ -2184,7 +2186,7 @@ def ios_gate_cases(tmp, dj):
     tz = zoneinfo.ZoneInfo("Asia/Tokyo")
     T = lambda hh, mm, ss=0: datetime.datetime(2026, 11, 7, hh, mm, ss, tzinfo=tz)  # noqa: E731
 
-    def runner(deadline=None, plan=IOS_PLAN, cells=IOS_PART_A, start=T(5, 33, 1), frac=""):
+    def runner(deadline=None, plan=IOS_PLAN, cells=IOS_REPLAY_CELLS, start=T(5, 33, 1), frac=""):
         env = dict(os.environ, DRY_RUN="1", DRY_RUN_PLAN=plan, DRY_RUN_START=str(int(start.timestamp())),
                    TZ="Asia/Tokyo", CAMPAIGN="selftest-ios-gate", DEV="SELFTEST-IPHONE")  # a stand-in id: the
         env.pop("BENCH_UDID", None)                                  # script has no default id (scripts/device_ids.py)
@@ -2222,7 +2224,7 @@ def ios_gate_cases(tmp, dj):
 
     rc1, out1, end1, f1 = runner(deadline=T(7, 58))
     d_lines = [ln for ln in f1["GATE_DEFERRED.txt"].splitlines() if ln.strip()]
-    with open(os.path.join(ROOT, IOS_PART_A)) as fh:
+    with open(IOS_REPLAY_CELLS) as fh:
         part_rows = [ln.split("#", 1)[0].strip() for ln in fh]
     rows_def = [ln.split(": row=", 1)[1] for ln in d_lines]
     ok(rc1 == 0 and end1 and end1 <= "07:58:00" and end1 == "07:54:52" and out1.count("re-run once ===") == 6
