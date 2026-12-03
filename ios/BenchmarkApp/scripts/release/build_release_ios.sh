@@ -44,29 +44,73 @@ for engine in "${IOS_ENGINES[@]}"; do
         2>&1 | tee "$engine_log/prepare.log"
 done
 
-# security and codesign always receive the explicit keychain file when changing or using it.
-# Read the real user domain for these snapshots, outside the private CFFIXED_USER_HOME override.
-snapshot_users_keychains() {
-    env -u CFFIXED_USER_HOME /usr/bin/security list-keychains -d user > "$RESULTS/ios/keychains.$1"
-    env -u CFFIXED_USER_HOME /usr/bin/security default-keychain -d user > "$RESULTS/ios/default-keychain.$1"
+# Only snapshots and restoration use the real user domain. Signing uses the explicit work keychain.
+user_security() {
+    env -u CFFIXED_USER_HOME /usr/bin/security "$@"
 }
+
+snapshot_users_keychains() {
+    local phase="$1" status=0
+    user_security list-keychains -d user > "$RESULTS/ios/keychains.$phase" || status=1
+    user_security default-keychain -d user > "$RESULTS/ios/default-keychain.$phase" || status=1
+    return "$status"
+}
+
 compare_users_keychains() {
     cmp "$RESULTS/ios/keychains.before" "$RESULTS/ios/keychains.$1" &&
         cmp "$RESULTS/ios/default-keychain.before" "$RESULTS/ios/default-keychain.$1"
 }
 
+keychain_restore_args() {
+    local snapshot="$1" line
+    local quoted_path='^[[:blank:]]*"(/.*)"$'
+    shift
+    restore_args=("$@")
+    # security prints the literal path between quotes. Preserve its contents as one argument.
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ $quoted_path ]] || return 1
+        restore_args+=("${BASH_REMATCH[1]}")
+    done < "$snapshot"
+}
+
+check_users_keychains() {
+    local phase="$1" status=0
+    snapshot_users_keychains "$phase" || status=1
+    if compare_users_keychains "$phase"; then
+        return "$status"
+    fi
+    printf 'User keychain settings differ at %s. Restoring both from the before snapshots.\n' "$phase" >&2
+    user_security "${restore_search_list[@]}" || printf 'Could not set the search list.\n' >&2
+    user_security "${restore_default_keychain[@]}" || printf 'Could not set the default keychain.\n' >&2
+    if snapshot_users_keychains "restored-$phase" && compare_users_keychains "restored-$phase"; then
+        printf 'Keychain restore matched both before snapshots at %s.\n' "$phase" >&2
+    else
+        printf 'Keychain restore did not match both before snapshots at %s.\n' "$phase" >&2
+    fi
+    return 1
+}
+
 snapshot_users_keychains before
+keychain_restore_args "$RESULTS/ios/keychains.before" list-keychains -d user -s ||
+    die "Cannot parse the original user keychain search list."
+restore_search_list=("${restore_args[@]}")
+keychain_restore_args "$RESULTS/ios/default-keychain.before" default-keychain -d user -s &&
+    [[ "${#restore_args[@]}" -eq 5 ]] || die "Cannot parse exactly one original default keychain."
+restore_default_keychain=("${restore_args[@]}")
+
 umask 077
 signing="$(mktemp -d "$CACHE/ios-signing.XXXXXXXX")"
 keychain="$signing/ys.keychain-db"
+signing_completed=0
 finish_signing() {
     local status="$?"
-    rm -f "$signing/key.pem" "$signing/identity.p12" "$signing/openssl.rnd"
-    if ! snapshot_users_keychains after || ! compare_users_keychains after; then
-        printf 'User keychain search list or default keychain differs.\n' >&2
-        exit 1
+    rm -f "$signing/key.pem" "$signing/identity.p12" "$signing/openssl.rnd" || status=1
+    check_users_keychains exit || status=1
+    [[ "$signing_completed" -eq 1 ]] || status=1
+    if [[ "$status" -eq 0 ]]; then
+        printf 'User keychain search list and default keychain equal before and after.\n'
+        printf '%s\n' "$bench_commit" > "$RESULTS/ios/built-commit" || status=1
     fi
-    printf 'User keychain search list and default keychain equal before and after.\n'
     exit "$status"
 }
 trap finish_signing EXIT
@@ -95,8 +139,7 @@ fingerprint="$(/usr/bin/openssl x509 -in "$signing/cert.pem" -noout -sha1 -finge
 /usr/bin/security unlock-keychain -p "$password" "$keychain"
 /usr/bin/security import "$signing/identity.p12" -k "$keychain" -f pkcs12 -P "$password" -x -T /usr/bin/codesign
 /usr/bin/security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
-snapshot_users_keychains imported
-compare_users_keychains imported || die "Creating or importing into the isolated keychain changed user keychain preferences."
+check_users_keychains imported
 
 for engine in "${IOS_ENGINES[@]}"; do
     ios_engine "$engine"
@@ -106,6 +149,5 @@ for engine in "${IOS_ENGINES[@]}"; do
         "$engine_log/BenchmarkAppDDP.linkmap" "$app_dir/patches" 2>&1 | tee "$engine_log/build.witness.log"
 done
 /usr/bin/security lock-keychain "$keychain"
-snapshot_users_keychains after
-compare_users_keychains after || die "Signing changed user keychain preferences."
-printf '%s\n' "$bench_commit" > "$RESULTS/ios/built-commit"
+check_users_keychains after
+signing_completed=1
