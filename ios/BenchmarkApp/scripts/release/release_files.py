@@ -909,6 +909,14 @@ def ios_extract_zip(archive, destination, prefix):
         require(seen, f"Empty ZIP: {archive}")
 
 
+def ios_check_test_zip(archive, *private_roots):
+    archive = Path(archive)
+    print(f"Checking build paths in {archive}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="ios-test-paths.", dir=archive.parent) as directory:
+        ios_extract_zip(archive, Path(directory), IOS_TEST)
+        check_private_paths(directory, *private_roots)
+
+
 def ios_verify_pair(engine, bundled_pair, destination, downloads, *private_roots):
     bundled_pair, destination, downloads = map(Path, (bundled_pair, destination, downloads))
     destination.mkdir()
@@ -948,6 +956,7 @@ if __name__ == "__main__":
             "ios-build-context": ios_build_context,
             "ios-record-pair": ios_record_pair,
             "ios-package-pair": ios_package_pair,
+            "ios-check-test-zip": ios_check_test_zip,
             "ios-write-manifest": ios_write_manifest,
             "ios-check-manifest": ios_check_manifest,
             "ios-verify-pair": ios_verify_pair,

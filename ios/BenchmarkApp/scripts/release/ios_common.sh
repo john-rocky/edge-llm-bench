@@ -95,7 +95,10 @@ ios_xcode_arguments() {
         -destination 'generic/platform=iOS' -derivedDataPath "$dd" -clonedSourcePackagesDirPath "$packages"
         -disablePackageRepositoryCache -onlyUsePackageVersionsFromResolvedFile
         -skipPackagePluginValidation -skipMacroValidation)
-    if [[ "${1:-}" = build-for-testing && "$engine" = mlx ]]; then
-        xcode_args+=("DDP_SWIFT_CONDITIONS=$IOS_MLX_SWIFT_CONDITION")
+    if [[ "${1:-}" = build-for-testing ]]; then
+        xcode_args+=(DDP_TEST_SWIFT_CONDITIONS=YARDSTICK_RELEASE_TEST_SOURCE_LOCATION)
+        if [[ "$engine" = mlx ]]; then
+            xcode_args+=("DDP_SWIFT_CONDITIONS=$IOS_MLX_SWIFT_CONDITION")
+        fi
     fi
 }

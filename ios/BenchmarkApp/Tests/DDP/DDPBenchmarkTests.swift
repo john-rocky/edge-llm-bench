@@ -24,17 +24,24 @@ final class DDPBenchmarkTests: XCTestCase {
         guard XCTWaiter.wait(for: [finished], timeout: 3_600) == .completed,
               let outcome = result else {
             run.cancel()
-            XCTFail("the headless run did not finish within 60 minutes")
+            XCTFail("the headless run did not finish within 60 minutes", file: ddpTestSourceFile)
             return
         }
         if let failure = outcome.failure {
-            XCTFail(failure)
+            XCTFail(failure, file: ddpTestSourceFile)
             return
         }
         XCTAssertEqual(outcome.code, 0,
-                       "the headless run ended with \(outcome.code.map { String($0) } ?? "no code"); see Documents/out/console.txt")
+                       "the headless run ended with \(outcome.code.map { String($0) } ?? "no code"); see Documents/out/console.txt", file: ddpTestSourceFile)
         let records = outcome.newFiles.filter { $0.hasSuffix(".json") }
         XCTAssertGreaterThanOrEqual(records.count, outcome.runs,
-                                    "\(outcome.runs) runs added \(records.count) records: \(outcome.newFiles)")
+                                    "\(outcome.runs) runs added \(records.count) records: \(outcome.newFiles)", file: ddpTestSourceFile)
     }
 }
+
+// XCTest defaults to #filePath. Keep the normal diagnostics and use a module-relative file ID in releases.
+#if YARDSTICK_RELEASE_TEST_SOURCE_LOCATION
+private let ddpTestSourceFile: StaticString = #fileID
+#else
+private let ddpTestSourceFile: StaticString = #filePath
+#endif

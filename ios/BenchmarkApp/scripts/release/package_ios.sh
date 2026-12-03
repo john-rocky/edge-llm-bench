@@ -10,9 +10,12 @@ rm -f "$RUN/exports/latest-ios-archive.txt"
 staging="$(mktemp -d "$CACHE/ios-package.XXXXXXXX")"
 bundle="$staging/payload"
 mkdir "$bundle"
+developer_dir="${DEVELOPER_DIR:-$(/usr/bin/xcode-select -p)}"
 for engine in "${IOS_ENGINES[@]}"; do
     ios_engine "$engine"
     release_python ios-package-pair "$pair" "$bundle/$engine"
+    release_python ios-check-test-zip "$bundle/$engine/BenchmarkAppDDPTests.zip" \
+        "$RUN" "$SRC" "${HOME:?}" "$developer_dir"
 done
 release_python ios-write-manifest "$bundle"
 build_date="$(/usr/bin/python3 -I -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["context"]["date"])' "$bundle/litert/BUILD_INFO")"
