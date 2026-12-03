@@ -509,6 +509,36 @@ public enum ModelCatalog {
             hfFilePatterns: ["LFM2.5-350M-Q4_K_M.gguf"],
             primaryFile: "LFM2.5-350M-Q4_K_M.gguf"
         ),
+        ModelInfo(
+            id: "LiquidAI/LFM2-700M-GGUF/Q4_K_M",
+            displayName: "LFM2-700M Q4_K_M (GGUF)",
+            quantization: "Q4_K_M",
+            parameterCountB: 0.7,
+            onDiskSizeMB: 469,
+            hfRepoId: "LiquidAI/LFM2-700M-GGUF",
+            hfFilePatterns: ["LFM2-700M-Q4_K_M.gguf"],
+            primaryFile: "LFM2-700M-Q4_K_M.gguf"
+        ),
+        ModelInfo(
+            id: "LiquidAI/LFM2-2.6B-GGUF/Q4_K_M",
+            displayName: "LFM2-2.6B Q4_K_M (GGUF)",
+            quantization: "Q4_K_M",
+            parameterCountB: 2.6,
+            onDiskSizeMB: 1564,
+            hfRepoId: "LiquidAI/LFM2-2.6B-GGUF",
+            hfFilePatterns: ["LFM2-2.6B-Q4_K_M.gguf"],
+            primaryFile: "LFM2-2.6B-Q4_K_M.gguf"
+        ),
+        ModelInfo(
+            id: "LiquidAI/LFM2-2.6B-Exp-GGUF/Q4_K_M",
+            displayName: "LFM2-2.6B-Exp Q4_K_M (GGUF)",
+            quantization: "Q4_K_M",
+            parameterCountB: 2.6,
+            onDiskSizeMB: 1640,
+            hfRepoId: "LiquidAI/LFM2-2.6B-Exp-GGUF",
+            hfFilePatterns: ["LFM2-2.6B-Exp-Q4_K_M.gguf"],
+            primaryFile: "LFM2-2.6B-Exp-Q4_K_M.gguf"
+        ),
         // MiniCPM5-2B, OpenBMB's official GGUFs (2026-09-11): the two rungs that sit
         // beside the litert-community int8 / int4 files and the MLX 8-bit / 4-bit builds.
         // One repo, two ids — `primaryFile` picks the quant (the unsloth entries above
