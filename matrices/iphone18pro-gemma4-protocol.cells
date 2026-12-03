@@ -1,0 +1,11 @@
+# iPhone 18 Pro only. Every row needs the device check on 2b2195dd.
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat anchor=1 runs=3
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 runs=1 cooldown=300
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 runs=1 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 runs=1 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 runs=1 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300

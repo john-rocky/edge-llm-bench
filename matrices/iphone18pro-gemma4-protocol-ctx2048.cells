@@ -1,0 +1,5 @@
+# iPhone 18 Pro only. The two llama.cpp native-benchmark-1024x256 rows at the protocol context (methodology/protocol-gemma4.md line 12).
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat anchor=1 runs=3
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 context-tokens=2048 runs=4 cooldown=300
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 context-tokens=2048 runs=4 cooldown=300
