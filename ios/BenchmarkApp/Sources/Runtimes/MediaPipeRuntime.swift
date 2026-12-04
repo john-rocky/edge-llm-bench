@@ -151,7 +151,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// ids are too long`), so the runner passes prompt+output here; a 128-token short-chat still
     /// gets a small KV, while a long-context task gets one sized to its prompt. (Still not
     /// directly comparable to a dynamic-KV runtime like MLX — disclosed — but no longer wrong.)
-    public func prepareContext(maxContextTokens: Int) {
+    public func prepareContext(maxContextTokens: Int) async {
         contextBudget = max(256, maxContextTokens)
     }
 

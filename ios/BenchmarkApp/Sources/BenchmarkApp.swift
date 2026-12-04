@@ -775,6 +775,7 @@ struct HeadlessRun {
         let pauseNote = coolWaitSeconds.map { "before every call a pause of \($0) s, up to \(2 * $0) s until thermal nominal" } ?? "no pause between calls"
         await log("YARDSTICK_NOTE native_benchmark cold=run 1 warm=\(warmRuns) (\(pauseNote))")
 
+        var contextTokensAllocated: Int?
         var sharedLoadSeconds: Double = 0
         do {
             #if canImport(MLXLLM)
@@ -790,6 +791,7 @@ struct HeadlessRun {
                 let t0 = CFAbsoluteTimeGetCurrent()
                 try await llama.loadModel(model) { _ in }
                 sharedLoadSeconds = CFAbsoluteTimeGetCurrent() - t0
+                contextTokensAllocated = await llama.recordConditions?.contextTokensAllocated
             }
             #endif
         } catch {
@@ -878,7 +880,7 @@ struct HeadlessRun {
                     teardownFootprintMB,
                     thermalInitial, thermalFinal, wallSeconds,
                     BenchmarkRunner.harnessStamp
-                ) + outcome.mlxConsoleFields)
+                ) + outcome.mlxConsoleFields + (contextTokensAllocated.map { " context_tokens_allocated=\($0)" } ?? ""))
                 if let recordTask, var device = deviceAtStart {
                     let battery = DeviceSnapshot.currentBattery()
                     device.batteryState = battery.state
@@ -911,7 +913,7 @@ struct HeadlessRun {
                         conditions: .init(
                             instrument: outcome.instrument,
                             run: run, runs: runs, mlxModelClass: outcome.mlxModelClass,
-                            mlxPrefillSplit: outcome.mlxPrefillSplit))
+                            mlxPrefillSplit: outcome.mlxPrefillSplit, contextTokensAllocated: contextTokensAllocated))
                     do {
                         _ = try await ResultStore.shared.save(record, runtime: record.runtime, modelId: model.id,
                                                               task: recordTask, timestamp: record.timestamp)

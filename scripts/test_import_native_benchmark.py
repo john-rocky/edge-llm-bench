@@ -143,6 +143,19 @@ class SchemaV1Import(unittest.TestCase):
         self.assertEqual([r["model"]["id"] for r in recs], [MODEL])
         self.assertEqual([r["task"] for r in recs], ["native-benchmark-1024x256"])
 
+    def test_llama_allocated_context_is_optional_and_independent_of_request(self):
+        for arm in ("llama.cpp", "llama.cpp-cpu"):
+            with self.subTest(arm=arm):
+                (self.dir / "llama.json").write_text(json.dumps(dict(LIKE, runtime=arm)))
+                lines = BEGIN + "".join(
+                    f"YARDSTICK_NATIVE_OK runtime={arm} run={i} runs=2 {BASE.format(tps=80)}{extra}\n"
+                    for i, extra in ((1, " context_tokens_allocated=4096"), (2, "")))
+                rc, records = self.run_import(lines, T1, like="llama.json")
+                self.assertEqual(rc, 0)
+                self.assertEqual([r["metrics"]["contextTokensConfigured"] for r in records], [2048, 2048])
+                self.assertEqual(records[0]["conditions"]["contextTokensAllocated"], 4096)
+                self.assertNotIn("contextTokensAllocated", records[1]["conditions"])
+
     def test_new_line_keeps_thermal_wall_and_regime(self):
         rc, recs = self.run_import(NEW, f"{T1},{T2}", "--first-ever", "1")
         self.assertEqual(rc, 0)
