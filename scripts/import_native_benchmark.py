@@ -472,6 +472,9 @@ def to_schema_v1(rec, source: Path, like: dict, launch_time: str, index: int, in
             conditions[key] = v
     if core_ai:
         conditions.update({"warmupTrials": 1, "sampler": "greedy"})
+    if family_of(rec) in ("llama.cpp", "llama.cpp-cpu"):
+        if (allocated := num("context_tokens_allocated", int)) is not None:
+            conditions["contextTokensAllocated"] = allocated
     if family_of(rec) == "mlx-swift":
         conditions.update(mlx_conditions(f, num))
         for key, field, cast in MLX_METRICS:

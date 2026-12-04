@@ -33,7 +33,7 @@ public actor LlamaCppRuntime: LLMRuntime {
     /// `enable_thinking` handed to that template (`ModelInfo.chatTemplateThinking`).
     private var templateThinking: Bool?
     /// How the last `generate` built its prompt, carried into its record.
-    private var lastConditions: RunConditions?
+    private var lastPrompt: (path: String, thinking: RunConditions.Thinking?)?
     /// The loaded context's flash attention setting, for the record (`conditions.flashAttn`): the
     /// `flash_attn_type` handed to `llama_init_from_model`, by llama.cpp's own name, and for `auto`
     /// what llama.cpp set it to ("auto, set to enabled", from its log line: `flashAttnLogged`).
@@ -104,11 +104,17 @@ public actor LlamaCppRuntime: LLMRuntime {
         backend = Self.launchBackend
     }
 
-    public func prepareContext(maxContextTokens: Int) {
+    public func prepareContext(maxContextTokens: Int) async {
         contextBudget = Int32(max(256, maxContextTokens))
     }
 
-    public var recordConditions: RunConditions? { lastConditions }
+    public var recordConditions: RunConditions? {
+        get async {
+            guard let context else { return nil }
+            return RunConditions(chatTemplate: lastPrompt?.path, thinking: lastPrompt?.thinking,
+                                 flashAttn: flashAttn, contextTokensAllocated: Int(llama_n_ctx(context)))
+        }
+    }
 
     public func loadModel(
         _ model: ModelInfo,
@@ -196,7 +202,7 @@ public actor LlamaCppRuntime: LLMRuntime {
         renderChatTemplate = nil
         jinjaUnavailable = nil
         templateThinking = nil
-        lastConditions = nil
+        lastPrompt = nil
         flashAttn = nil
         loadedModelId = nil
     }
@@ -245,7 +251,7 @@ public actor LlamaCppRuntime: LLMRuntime {
         // <|im_start|> tokenize as special tokens, not literal text; addBOS adds the vocab's
         // BOS once (the jinja render's own leading <bos> is dropped, the built-in set writes none).
         let built = buildPrompt(prompt)
-        lastConditions = RunConditions(chatTemplate: built.path, thinking: built.thinking, flashAttn: flashAttn)
+        lastPrompt = (built.path, built.thinking)
         let promptTokens = tokenize(text: built.text, addBOS: true, parseSpecial: built.path != "bare")
 
         var b = batch ?? llama_batch_init(Int32(max(promptTokens.count, 2048)), 0, 1)

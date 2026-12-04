@@ -686,6 +686,7 @@ struct YardstickApp {
         let loadStart = CFAbsoluteTimeGetCurrent()
         try await llama.loadModel(model) { _ in }
         let initSeconds = CFAbsoluteTimeGetCurrent() - loadStart
+        let contextTokensAllocated = await llama.recordConditions?.contextTokensAllocated
         let runtimeLabel = await runtime.recordRuntimeLabel
         let taskName = "native-benchmark-\(spec.prefill)x\(spec.decode)"
         FileHandle.standardError.write(Data(
@@ -723,6 +724,7 @@ struct YardstickApp {
                 r.prefillSeconds * 1000, initSeconds, r.prefillSeconds, r.decodeSeconds,
                 r.vocabSize, r.seed, head, ctx,
                 thermalInitial, thermalFinal, wallSeconds, BenchmarkRunner.harnessStamp)
+                + (contextTokensAllocated.map { " context_tokens_allocated=\($0)" } ?? "")
             print(line)
             fflush(stdout)
             let record = NativeBenchmarkRecord(
@@ -753,7 +755,7 @@ struct YardstickApp {
                     memoryAccounting: accounting),
                 conditions: .init(
                     instrument: "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick",
-                    run: run, runs: runs))
+                    run: run, runs: runs, contextTokensAllocated: contextTokensAllocated))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
             if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
                 print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")

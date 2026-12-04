@@ -93,7 +93,12 @@ public struct RunConditions: Codable, Sendable {
     /// `BenchmarkTask.promptVersion` of the run's task; `nil` (no key) = the id's first text.
     public let promptVersion: String?
 
-    public init(chatTemplate: String?, thinking: Thinking?, flashAttn: String? = nil, promptVersion: String? = nil) {
+    /// Number of tokens in the context allocated by llama.cpp.
+    public let contextTokensAllocated: Int?
+
+    public init(chatTemplate: String?, thinking: Thinking?, flashAttn: String? = nil,
+                promptVersion: String? = nil, contextTokensAllocated: Int? = nil) {
+        self.contextTokensAllocated = contextTokensAllocated
         self.chatTemplate = chatTemplate
         self.thinking = thinking
         self.flashAttn = flashAttn
@@ -106,7 +111,8 @@ public struct RunConditions: Codable, Sendable {
     static func record(_ runtime: RunConditions?, promptVersion: String?) -> RunConditions? {
         guard runtime != nil || promptVersion != nil else { return nil }
         return RunConditions(chatTemplate: runtime?.chatTemplate, thinking: runtime?.thinking,
-                             flashAttn: runtime?.flashAttn, promptVersion: promptVersion)
+                             flashAttn: runtime?.flashAttn, promptVersion: promptVersion,
+                             contextTokensAllocated: runtime?.contextTokensAllocated)
     }
 
     /// `true` / `false` in the JSON when `enable_thinking` was passed, `"template-default"`
@@ -549,9 +555,12 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
 
         public let mlxModelClass: String?
         public let mlxPrefillSplit: String?
+        public let contextTokensAllocated: Int?
 
         public init(instrument: String, run: Int, runs: Int,
-                    mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil) {
+                    mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil,
+                    contextTokensAllocated: Int? = nil) {
+            self.contextTokensAllocated = contextTokensAllocated
             self.mlxModelClass = mlxModelClass
             self.mlxPrefillSplit = mlxPrefillSplit
             self.instrument = instrument

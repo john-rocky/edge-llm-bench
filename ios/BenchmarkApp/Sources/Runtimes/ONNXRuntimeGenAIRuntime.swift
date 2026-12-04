@@ -62,7 +62,7 @@ public actor ONNXRuntimeGenAIRuntime: LLMRuntime {
         Self.disableTelemetryEnvironment()
     }
 
-    public func prepareContext(maxContextTokens: Int) {
+    public func prepareContext(maxContextTokens: Int) async {
         maxLength = maxContextTokens
     }
 
