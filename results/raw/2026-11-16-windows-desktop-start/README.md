@@ -19,7 +19,7 @@ Tool: `litert_lm_advanced_main_windows.exe` in `<root>\engines\litert`, where th
 
 Three ways of starting the engine, the `arm` column of `runs.tsv`:
 
-| arm | how the engine was started | set on the engine process |
+| launch configuration | how the engine was started | set on the engine process |
 |---|---|---|
 | D | the script started `cmd.exe /d /s /c` with no new window, so the engine ran under the console in the foreground | nothing |
 | H | as D | High QoS with the job's value (`ControlMask` 1, `StateMask` 0), set 0.07 to 0.082 s after the engine started and read back: `qos` reads `ok-read-1/0` |
@@ -46,7 +46,7 @@ Speed` lines. Each conversation has 20 prompt tokens and 128 output tokens. The 
 the tool's own figure over both conversations and is not used. Medians of the six counted runs per arm, with the lowest
 and highest:
 
-| arm | cold decode | warm decode | warm prefill | cold prefill |
+| launch configuration | cold decode | warm decode | warm prefill | cold prefill |
 |---|---|---|---|---|
 | D | 29.59 (29.25 to 29.66) | 30.01 (29.68 to 30.16) | 70.935 (68.32 to 71.95) | 55.44 (54.54 to 55.91) |
 | H | 29.54 (29.27 to 29.60) | 29.825 (29.75 to 29.99) | 71.45 (70.19 to 71.81) | 55.17 (54.89 to 56.00) |

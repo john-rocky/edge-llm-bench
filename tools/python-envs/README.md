@@ -1,22 +1,22 @@
-# python-envs — observed specs of the venvs behind published rows
+# python-envs — Python environments used for published benchmarks
 
-`pip list --format=freeze` snapshots taken 2026-08-05 (continuous-bench gap ①-2: the
-Python side of every published number must be reproducible from the repo). These are
-records of the environments **as they were when the rows were captured** — including
-`pip` itself and, in lt092run's case, the whole conversion stack that shared the venv.
+The `pip list --format=freeze` snapshots were taken on 2026-08-05.
+They make the Python environments for published benchmarks reproducible. The files
+record the versions that were installed when the measurements were taken, including
+`pip` and, for lt092run, the model conversion packages installed in the same environment.
 
 | spec | venv it snapshots | python | role in published rows |
 |---|---|---|---|
 | `venv-litert015.requirements.txt` | `.venv-litert015` (repo root, git-ignored) | 3.14.6 | `scripts/gsm8k_litert_pip_thinking.py` — released-0.15.0-dylib cross-validation of the ctx4096 yardstick pair (89/92), per-question agreement |
-| `lt0150run.requirements.txt` | `~/venvs/lt0150run` | 3.14.6 | 0.15 side of the same-instrument version delta + resident A/B (`litert-lm` CLI; `scripts/bench_litert_015_mac_speed.sh`) |
-| `lt092run.requirements.txt` | `~/venvs/lt092run` | 3.10.13 | 0.14 contrast side of that delta (litert-lm 0.14.0). The venv doubles as the model-conversion env — litert-torch **0.9.1 release** (the version int4 conversion requires; dev checkouts produce iOS-delegate-dead artifacts), ai-edge-litert 2.1.6 — so the freeze is 83 packages, most of them conversion-only. |
+| `lt0150run.requirements.txt` | `$VENV_ROOT/lt0150run` | 3.14.6 | 0.15 runs for the version comparison on the same tool, plus the paired resident memory measurements (`litert-lm` CLI, `scripts/bench_litert_015_mac_speed.sh`) |
+| `lt092run.requirements.txt` | `$VENV_ROOT/lt092run` | 3.10.13 | 0.14 runs for the same comparison (litert-lm 0.14.0). This environment also converts models with litert-torch **0.9.1 release** (required for int4 conversion because development checkouts produced artifacts that failed to delegate on iOS) and ai-edge-litert 2.1.6. Most of the 83 listed packages support conversion. |
 
-Recreate (spec = observed state, so install from the file, not by name):
+To recreate the environments, install the versions in the requirements files. Set VENV_ROOT to the absolute path to the parent directory for the virtual environments listed with that variable.
 
 ```bash
 python3.14 -m venv .venv-litert015 && .venv-litert015/bin/pip install -r tools/python-envs/venv-litert015.requirements.txt
-python3.14 -m venv ~/venvs/lt0150run && ~/venvs/lt0150run/bin/pip install -r tools/python-envs/lt0150run.requirements.txt
-python3.10 -m venv ~/venvs/lt092run  && ~/venvs/lt092run/bin/pip install -r tools/python-envs/lt092run.requirements.txt
+python3.14 -m venv "$VENV_ROOT/lt0150run" && "$VENV_ROOT/lt0150run/bin/pip" install -r tools/python-envs/lt0150run.requirements.txt
+python3.10 -m venv "$VENV_ROOT/lt092run"  && "$VENV_ROOT/lt092run/bin/pip" install -r tools/python-envs/lt092run.requirements.txt
 ```
 
 Pin registry: `environment.lock.json` → `python_instruments` (update both in the same

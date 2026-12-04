@@ -1,7 +1,7 @@
 # 2026-10-12 — Catalog X2 on the Galaxy S26: LiteRT-LM GPU decode across the allocated KV at a constant 256-token answer (Gemma 4 E4B, E2B), and a per-op profile of the CPU path across the allocation (Gemma 4 E2B)
 
 Status: closed. Four holds of the shared phone, 06:12–08:48 JST (no reboot). E2B GPU ladder: 6 of 6 rounds. E4B GPU
-ladder: two sittings of 4 complete rounds each (6 asked; the hold deadline came first, see Conditions), read side by
+ladder: two sets of runs of 4 complete rounds each (6 asked; the hold deadline came first, see Conditions), read side by
 side and never pooled. CPU per-op profile: allocations 2304 / 4096 / 8192 (the planned 1280 is refused by the
 engine). Every number below comes from the stored records; every table names the records it reads.
 
@@ -34,7 +34,7 @@ catalog K5's S26 leg (2026-09-20..24):
   `…-prompt-probe-e2b.cells` (E2B gpu 8192); PASS = both iterations 254–256 generated tokens, coherent on-task
   text, 0 × `Invalid decode`. All three passed with 256 / 256 tokens:
   `../2026-10-12-catalog-x2-s26-android-prompt-probe/`.
-- Ladders, one session per model and sitting: `matrices/catalog-x2-s26-e2b-gpu.cells`,
+- The context-size benchmarks use a separate configuration file for each model and a separate set of runs each time: `matrices/catalog-x2-s26-e2b-gpu.cells`,
   `matrices/catalog-x2-s26-e4b-gpu.cells` = the S26 anchor (llama.cpp b8999 Qwen3-0.6B Q4_K_M short-chat, once per
   round) + LiteRT-LM gpu × 2304 / 4096 / 8192. One launch per cell per round, the whole order reversed on even
   rounds. Each LiteRT launch = `litert_lm_advanced_main` v0.16.0 (sha256 e5de2d9054695632…, the
@@ -42,11 +42,11 @@ catalog K5's S26 leg (2026-09-20..24):
   `--backend=gpu --input_prompt_file=… --max_num_tokens=<alloc> --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false`:
   iteration 1 = cold, iteration 2 = warm (one engine, a fresh Conversation each). Engine-default sampler.
 - Env: `ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> BENCH_SITTING=1
-  BENCH_DRIVER_START_EPOCH=<hold start> BENCH_SESSION_DEADLINE=<hold start + 2400>` (E4B sitting 2: + 2520);
+  BENCH_DRIVER_START_EPOCH=<hold start> BENCH_SESSION_DEADLINE=<hold start + 2400>` (E4B set of runs 2: + 2520);
   drivers under `nice -n 19`.
 - Holds (`s2_npu_sweep/.device_hold`, one keeper each): 1 = 06:12:38–06:51:04 (probes 06:13–06:19, E2B ladder
-  06:20:04–06:50:45); 2 = 06:51:22–07:31:34 (E4B sitting 1, 06:51:38–07:31:22); 3 = 07:31:35–07:46:05 (CPU profile,
-  07:31:51–07:45:26); 4 = 08:06:24–08:48:33 (E4B sitting 2, 08:07:03–08:48:24).
+  06:20:04–06:50:45); 2 = 06:51:22–07:31:34 (E4B set of runs 1, 06:51:38–07:31:22); 3 = 07:31:35–07:46:05 (CPU profile,
+  07:31:51–07:45:26); 4 = 08:06:24–08:48:33 (E4B set of runs 2, 08:07:03–08:48:24).
 - Screen off for every GPU hold (`stay_on_while_plugged_in 0`, `input keyevent 223`, `mWakefulness` Dozing), as in
   the 2026-09-24 re-take; restored at the end (`device-state/SCREEN.md`). Every GPU ladder record reads `Dozing`.
 - Files: `gemma-4-E4B-it.litertlm` (3,659,530,240 B, sha256
@@ -69,7 +69,7 @@ catalog K5's S26 leg (2026-09-20..24):
   `tools/prof_ctx_ladder.py profiles --out profiles/ctx-ladder.md` → per Run Order node type (the XNNPACK kernel
   string with its dtypes) the ms per recorded decode step at each allocation, the ratio, the group totals, the GEMV
   clock witness (flat ≤ 10 % or moved) and the CPU clock ceiling of each run.
-- KV tensors of the bundle: `tools/kv_inputs.py <bundle>` (static read of the `.litertlm`'s `tf_lite_prefill_decode`
+- To list the key-value (KV) cache tensors, run `tools/kv_inputs.py <file.litertlm>` with the path to your model file (static read of the `.litertlm`'s `tf_lite_prefill_decode`
   section, nothing executed) → `profiles/kv-inputs.txt`.
 
 ## Results
@@ -91,13 +91,13 @@ one text per allocation (numbered lists on the asked topic, cut at the budget). 
 107.6 / 90.4, median 105.9 = 1.003 of the reference: admitted. Thermal status 0 at the start and end of all 24
 launches; battery 35.1–37.0 °C.
 
-### (a) Gemma 4 E4B, GPU — two sittings side by side (never pooled)
+### (a) Gemma 4 E4B, GPU — two sets of runs side by side (never pooled)
 
-Sitting 1 = `../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (hold 2, rounds 1–4 of 6, 31 records); sitting 2 =
+Set of runs 1 = `../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (hold 2, rounds 1–4 of 6, 31 records); set of runs 2 =
 `../2026-10-12-catalog-x2-s26-android-e4b-gpu-retake/` (hold 4, rounds 1–4 of 6, 33 records; its `README.md`,
-`rounds.md`). Decode tok/s median [min–max], n, spread, Δ from the sitting's own 2304.
+`rounds.md`). Decode tok/s median [min–max], n, spread, Δ from the 2304 result in the same set of runs.
 
-| regime | ctx | sitting 1 | sitting 2 |
+| regime | ctx | set of runs 1 | set of runs 2 |
 |---|---:|---|---|
 | warm | 2304 | 14.9 [13.4–15.4] n=4, 14.6 % | 15.1 [13.2–15.4] n=4, **16.4 % (over the bar)** |
 | warm | 4096 | 15.0 [14.7–15.2] n=4, 3.2 %, +0.4 % | 14.8 [13.7–14.9] n=4, 9.3 %, −2.5 % |
@@ -108,13 +108,13 @@ Sitting 1 = `../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (hold 2, rounds 1–
 | warm prefill | 2304 / 4096 / 8192 | 1076 / 1017 / 869 (−5.6 / −19.3 %) | 1078 / 1010 / 875 (−6.3 / −18.8 %) |
 | cold prefill | 2304 / 4096 / 8192 | 1088 / 1018 / 815 (−6.4 / −25.1 %) | 1106 / 1029 / 768 (−7.0 / −30.6 %) |
 
-First-ever cold iterations, kept apart: sitting 1 at 4096 (14.55; the first two allocations had run in the probe),
-sitting 2 at all three (14.64 / 14.76 / 14.50). Every record of the complete rounds: 1,654 prompt / 256 output
-tokens, lexical screen PASS, 0 × `Invalid decode`; one text per allocation, byte-identical across the two sittings
-and the probe. Sitting 1's warm 8192 cell spreads 31 % (three of its four launches ended at thermal status 2; the warm
-iteration is the second answer of the hottest launches); sitting 2's warm 2304 cell spreads 16.4 %, its low value
+First-ever cold iterations, kept apart: set of runs 1 at 4096 (14.55; the first two allocations had run in the probe),
+set of runs 2 at all three (14.64 / 14.76 / 14.50). Every record of the complete rounds: 1,654 prompt / 256 output
+tokens, lexical screen PASS, 0 × `Invalid decode`; one text per allocation, byte-identical across the two sets of runs
+and the probe. Set of runs 1's warm 8192 cell spreads 31 % (three of its four launches ended at thermal status 2; the warm
+iteration is the second answer of the hottest launches); set of runs 2's warm 2304 cell spreads 16.4 %, its low value
 (13.22) one of round 4's three launches, which all ended at status 2 with the policy6 (cpus 6–7) ceiling at 1747.2 MHz. Anchors:
-sitting 1 106.2 / 103.9 / 104.9 / 109.5, median 105.55 = 1.000; sitting 2 106.8 / 107.5 / 106.8 / 107.5, median
+set of runs 1 106.2 / 103.9 / 104.9 / 109.5, median 105.55 = 1.000; set of runs 2 106.8 / 107.5 / 106.8 / 107.5, median
 107.15 = 1.015 — both admitted. The 24 E4B launches of the complete rounds all started at status 0 and ended at 1 (12)
 or 2 (12); the 8 anchors 0 → 0; battery 34.9–41.1 °C.
 
@@ -155,11 +155,11 @@ committed) did not run (hold time).
 - E2B GPU decode at a constant 256-token answer stays within ±1.2 % from 2304 to 8192 (warm +0.7 / −1.2 %, cold
   +0.1 / −1.0 %).
 - E4B GPU decode is within ±3 % at 4096 (cold +0.7 / +0.3 %, warm +0.4 / −2.5 %) and 3.9–5.0 % lower at 8192 (cold,
-  both sittings; warm −4.0 % in sitting 2), about the size of the cold cells' spread (2.8–7.2 %).
+  both sets of runs; warm −4.0 % in set of runs 2), about the size of the cold cells' spread (2.8–7.2 %).
 - GPU prefill falls with the allocation: E2B −11.6 / −30.7 % (warm, 4096 / 8192), E4B −5.6 / −19.3 % and
-  −6.3 / −18.8 % (warm, sittings 1 and 2).
+  −6.3 / −18.8 % (warm, sets of runs 1 and 2).
 - Every ladder answer is 256 tokens with 0 `Invalid decode`; the text depends on the allocation only (one per
-  allocation, the same in both E4B sittings and the probe).
+  allocation, the same in both E4B sets of runs and the probe).
 - On the CPU path the attention batch matmul `Batch Matrix Multiply (NC, F32, QC8W)` (F32 activations against the
   INT8 cache) grows × 1.38 at 4096 and × 3.59 at 8192; Softmax (F32, × 4.75), the mask's `SELECT_V2` (× 4.05), the
   INT8 conversion `Convert (NC, QS8, QC8)` (× 3.98) and the cache write `DYNAMIC_UPDATE_SLICE` (× 2.46) grow beside it.
@@ -169,36 +169,36 @@ committed) did not run (hold time).
 - The cache the batch matmul reads is 30 rank-4 INT8 tensors whose sequence axis is the allocation.
 - `--max_num_tokens=1280` (= the 1,024-token prefill + 256) is refused at prepare on the v0.16.0 CPU path (exit 13).
 - Every GPU launch was `cpu-capped`: the engine CPUs' ceilings fell 34–39 % (E2B) and 58–63 % (E4B) during the launch,
-  screen Dozing, thermal status 0 at the start; a GPU arm's capped run pools, marked ◇
-  (`methodology/fairness-rules.md` §13), which `scripts/longctx_ab_report.py` does since this lane (it used to drop
+  screen Dozing, thermal status 0 at the start; capped GPU runs are included in the aggregate and marked ◇
+  (`methodology/fairness-rules.md` §13). Starting with this benchmark, `scripts/longctx_ab_report.py` includes these runs (it used to drop
   every flagged record's rates).
-- Anchors: the E2B sitting's rounds 3 and 6 read 90.4 (uncapped, status 0; not explained); the other twelve anchors of
-  the three ladder sittings read 103.9–109.5.
-- The four holds' drivers ran on the Mac while the Mac's own dashboard sitting `2026-10-12-dashboard-v1-m4max-mac`
+- Anchors: in the E2B set of runs, rounds 3 and 6 read 90.4 (uncapped, status 0; not explained); the other twelve anchors of
+  the three sets of context-size runs read 103.9–109.5.
+- The four holds' drivers ran on the Mac while the Mac's own set of dashboard runs `2026-10-12-dashboard-v1-m4max-mac`
   measured (05:30:11–08:34:06; hold 4 overlapped it until 08:34).
 
 ## Not measured
 
-- File-cache-cold rows: they need a reboot, and this lane rebooted nothing (`device-state/UPTIME.txt`). "Cold" here
+- File-cache-cold rows: these require a reboot, and the phone stayed on throughout these tests (`device-state/UPTIME.txt`). "Cold" here
   is the first answer of a fresh engine process with the bundle in the page cache.
-- An E4B sitting of ≥ 5 complete rounds (two sittings of 4, see Conditions); the per-op profile of the GPU path; the
+- An E4B set of runs of ≥ 5 complete rounds (two sets of runs of 4, see Conditions); the per-op profile of the GPU path; the
   Qwen3-0.6B wi4b32 profile pair.
 
 ## Conditions
 
-Thermal, battery °C, screen, CPU clock ceiling per launch: each campaign's `temperature_log.md`; sitting 2 also per
+Thermal, battery °C, screen, CPU clock ceiling per launch: each campaign's `temperature_log.md`; set of runs 2 also per
 round and launch in `rounds.md`. Anchors: `anchor.md`; spreads: `spread.md`; per-record table: `records.md|csv`;
 text: `text_check.md`. Device state at the head and tail of every hold: `device-state/` (`UPTIME.txt` =
 `/proc/uptime` at each: 162,247 → 171,593 s over the eight reads, monotonic = no reboot).
 
-E4B rounds took 6–12 min (`rounds.md`; sitting 1 by the same script): a launch (≈ 45 s, two 256-token answers) ended at thermal status 1 or 2 and the
+E4B rounds took 6–12 min (`rounds.md`; set of runs 1 by the same script): a launch (≈ 45 s, two 256-token answers) ended at thermal status 1 or 2 and the
 thermal gate waited for status 0 (30–121 s) before the next launch, so the hold deadline (start + 40 / 42 min) stopped
-both sittings in round 5. Round 5 of each sitting is outside every table; in sitting 2 its launch 19 cleared the gate
+both sets of runs in round 5. Round 5 of each set of runs is outside every table; in set of runs 2 its launch 19 cleared the gate
 10 s before the deadline and was cut by the deadline's `timeout` after 1.6 s (exit 124, `app-path-android/FAILURES.txt`;
 not an engine failure).
 
 Host side: the drivers ran under `nice -n 19`; the host's share of a phone launch is the bundle's sha256 (2.6 / 3.7 GB,
-one core for a few seconds) and the adb I/O; nothing else of this lane ran on the Mac.
+one core for a few seconds) and the adb I/O. Those are the Mac's only tasks during a phone launch.
 
 ## Reproduction
 
@@ -241,5 +241,5 @@ tie). The e2b-gpu and e4b-gpu dirs carry no `ladder-first-ever.md` (their first-
 - `../2026-10-12-catalog-x2-s26-android-prompt-probe/` — the n = 1 probes (`probe-records/`, never pooled).
 - `../2026-10-12-catalog-x2-s26-android-e2b-gpu/`, `../2026-10-12-catalog-x2-s26-android-e4b-gpu/`,
   `../2026-10-12-catalog-x2-s26-android-e4b-gpu-retake/` — the ladders (`app-path-android/`, `ladder-*.md|csv`,
-  `text_check.md`, `temperature_log.md`, `spread.md`, `anchor.md`, `records.md|csv`; sitting 2 also `README.md`,
+  `text_check.md`, `temperature_log.md`, `spread.md`, `anchor.md`, `records.md|csv`; set of runs 2 also `README.md`,
   `rounds.md`, `driver.log`).

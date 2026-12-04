@@ -1,8 +1,8 @@
 # Runs behind `windows/NOTES-v0.19.0.md`
 
-Engine logs of one-off runs on the PC of `2026-11-05-windows`, on the evening of 2026-11-05 (JST). A hand-written script
-started them, not the executor, so they are not schema records and pool into no number. Each log holds the tool's settings
-echo and its rates; the engine's INFO lines carry the epoch. The user name in paths is scrubbed.
+These engine logs come from one-off runs on the PC used for `2026-11-05-windows`, on the evening of 2026-11-05 (JST). A hand-written script
+started them. It produced no standard benchmark records, so the summary excludes these runs. Each log contains the tool's settings
+and measured rates. The engine's INFO lines include Unix timestamps. User names in paths are redacted.
 
 Tool: `litert_lm_advanced_main_windows.exe`, `v0.19.0` in `windows/engine-pins.json`. Flags on every tool run:
 

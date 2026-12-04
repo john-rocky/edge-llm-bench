@@ -1,7 +1,7 @@
 # Prompt hash check — the Swift task against the generated prompt file
 
 `stub.swift` declares the two types `LongContextTask.swift` needs (the `BenchmarkTask` protocol, `GenerationParameters`)
-so the real task source compiles alone on the Mac; `main.swift` prints the byte count and SHA-256 of the
+so the benchmark task compiles on a Mac without the rest of the iPhone app. The `main.swift` program prints the byte count and SHA-256 of the
 `long-context-2048-gen256-noref` and `long-context-2048-gen256` prompts the task builds. Run from the repository root:
 
 ```bash

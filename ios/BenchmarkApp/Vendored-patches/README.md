@@ -1,8 +1,8 @@
 # Patches applied to the vendored LiteRT-LM Swift package
 
-`ios/BenchmarkApp/Vendored/` is gitignored, so anything patched there is invisible to git and
-is lost the moment the package is re-vendored. These patch files are the tracked copy. Re-apply
-them after any re-vendor:
+`ios/BenchmarkApp/Vendored/` is outside Git's tracking, so replacing the local package copy
+discards any patches applied there. Git tracks the patch files in this directory. Reapply
+them each time you replace the local package copy.
 
 ```bash
 cd ios/BenchmarkApp/Vendored/LiteRT-LM
@@ -25,8 +25,8 @@ cannot express together:
 - context length forced to **2048** — `benchmark()` does not take it, and hardcodes
   `maxNumTokens: max(prefillTokens, decodeTokens) + 32`, i.e. **1056** at 1024x256.
 
-KV is pre-allocated to `maxNumTokens`, so this is not a cosmetic difference: it is most of what
-a memory cell measures, and it is why our footprints sat far under the model card's 1,450 MB.
+The engine reserves the key-value (KV) cache at `maxNumTokens`, which accounts for most of the
+measured memory use. The smaller cache explains why the measurements were well below the model card's 1,450 MB.
 `Engine.initializeForBenchmark` is module-internal, so the override cannot be written from
 outside the package — hence a patch rather than a wrapper in our own sources.
 

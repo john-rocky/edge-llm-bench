@@ -1,6 +1,6 @@
 # DDP runbook run, `akita-35`, 2026-11-07
 
-The record behind `docs/ddp-integration.md`, "Measure a model on a lab phone with gcloud and LiteRT CLI". It proves a route and holds no `result.v1` record, so the summary layer ignores it. The same run on `m1q-36`: `results/raw/2026-11-07-ddp-runbook-m1q-36-android/`.
+These logs show how to measure a model on a Developer Device Platform phone with gcloud and the LiteRT CLI. See `docs/ddp-integration.md`. The logs contain no `result.v1` record, so they do not appear in the benchmark summary. The same run on `m1q-36`: `results/raw/2026-11-07-ddp-runbook-m1q-36-android/`.
 
 | Session | Command | Job here | Result |
 |---|---|---|---|
@@ -17,9 +17,9 @@ The record behind `docs/ddp-integration.md`, "Measure a model on a lab phone wit
 - `cpu-akita-35/`, `gpu-akita-35/`: `provenance.txt` and `metrics.pb` as the CLI pulled them.
 - `*.attempt1`: the GPU capture the spread rule threw out, kept as audit trail.
 - `reply-check/`: the script, gcloud's output, the session resource, and `replies.txt`, each process's backend line and reply from the execution's logcat.
-- `tflite-cpu/`: the `.tflite` session.
+- `tflite-cpu/`: the Device Run session for the `.tflite` benchmark.
 - `failures/`: `f1` a device id that does not exist (CLI, gcloud); `f2` the Device Run API off on the project (gcloud asking, gcloud with no answer, `--quiet`, CLI); `f3` and `f4` a bucket that does not exist (gcloud refuses, the CLI creates it).
 
 Left out: the executions' `logcat.txt`, the unit's whole log. The CPU rows carry the mark `lab-capped` in the doc: the CLI reads no CPU clock ceilings.
 
-Replaced in these files: the Cloud project id (`$PROJECT`, and `$PROJECT_NO_API` for the project with the API off), the project numbers, the bucket (`$BUCKET`), the account, the local paths, the lab network's identifiers (`android/ddp/scrub.py`). Otherwise verbatim.
+Replaced in these files: the Cloud project id (`$PROJECT`, and `$PROJECT_NO_API` for the project with the API off), the project numbers, the bucket (`$BUCKET`), the account, the local paths, the Developer Device Platform network's identifiers (`android/ddp/scrub.py`). Otherwise verbatim.

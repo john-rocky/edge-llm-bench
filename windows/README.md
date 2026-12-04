@@ -1,7 +1,7 @@
-# Windows lane
+# Windows benchmarks
 
 Runs the `windows` rows of a cells file on a Windows PC reached over SSH, one fresh engine process per run, and
-writes the same `schema/result.v1.json` records as the other lanes.
+writes the same `schema/result.v1.json` records as benchmarks on the other platforms.
 
 | file | what it does |
 |---|---|
@@ -43,7 +43,7 @@ engine a person starts by hand has not been measured.
 
 For the build, the host needs what the build script's header lists: Visual Studio 2022 or its Build Tools with the C++
 workload, Git for Windows with LFS, Python 3.13 for all users, Bazelisk, a JDK with `JAVA_HOME`, LongPathsEnabled, and an
-elevated shell or Developer Mode for symlinks. `./bench doctor` has no Windows lane. The build script checks for MSVC,
+elevated shell or Developer Mode for symlinks. `./bench doctor` does not check Windows hosts. The build script checks for MSVC,
 Git Bash, Python 3.13 (`C:\Program Files\Python313`), `JAVA_HOME` and Bazelisk before anything else and stops at the
 first one missing, with `ERROR: <what>` as the log's last line; Git LFS, LongPathsEnabled and the symlink right are not
 among those checks. They read on the host as:
@@ -173,10 +173,10 @@ when the label is in neither registry or when the files in `<root>\engines\liter
 job it exits 1 when a run is not clean (its record's `conditions.exitCode`, `textCheck` or `protocolFlags` says why),
 when the job failed on the host, or when fewer runs came back than the cells file plans
 (`== N of M planned runs did not run on the host`): on 2026-11-06 Windows Update restarted the PC one run into a
-sitting, and the stopped job's `job.done` still read `OK`. Retake such a sitting under a new `--campaign`, because the
+set of runs. The stopped job's `job.done` still read `OK`. Repeat an interrupted set of runs under a new `--campaign`, because the
 same campaign appends to its records.
 `BENCH_WINDOWS_DEVICE_MODEL` is the record's `device.modelIdentifier`, which the summary's `device` column carries as
-written: it names the hardware, as the other lanes' model codes do (`SM-S942Q`, `Mac16,9`), and another spelling is
+written. It identifies the hardware, just as model codes do on other platforms (`SM-S942Q`, `Mac16,9`), and another spelling is
 another device there. Build it from the host's own names
 (`ssh <host> '(Get-CimInstance Win32_ComputerSystem).Model; (Get-CimInstance Win32_Processor).Name; (Get-CimInstance Win32_VideoController).Name'`),
 by the rule the 2026-11-05 rows followed: `<Win32_ComputerSystem model> (<CPU> / <GPU>)`, the CPU's name without
@@ -184,8 +184,8 @@ by the rule the 2026-11-05 rows followed: `<Win32_ComputerSystem model> (<CPU> /
 `NVIDIA GeForce ` and its last word `GPU`; the Intel GPU's line is not used. An `adapter=igpu` row runs on the same PC and
 carries the same string: its arm says which GPU. On the 2026-11-05 PC the rule gives
 `Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)`; a PC of the same model and parts gives the same string. The
-rule is written for the one PC the lane has run, an Intel CPU with an NVIDIA GPU: on other parts, choose one string of
-the same form and keep it for every sitting of that PC. Unset, it is the `Win32_ComputerSystem` model alone, which names
+rule is based on the PC used for these benchmarks, which has an Intel CPU and an NVIDIA GPU. For other hardware, choose one string of
+the same form and keep it for every set of runs on that PC. Unset, it is the `Win32_ComputerSystem` model alone, which names
 neither the CPU nor the GPU. The executor does not rebuild `results/summary/`; the `build_summary.py` line does.
 
 A stopped job picks up again with `BENCH_WINDOWS_INVOCATION=<invocation>` and keeps the runs it has.
@@ -247,7 +247,7 @@ the engine runs, and the one after it exits) and the `Performance Limit Flags` a
 fewer than two were, in which case both come from the read after the engine exits. Every iteration record of a run
 carries the run's values. `host.json` lists each logical processor's efficiency class, core, last-level cache index
 (`llc`: processors with the same index share that cache) and `maxMhz` (`cpuSets`), by which to read the keys of
-`hostCpu`. Records from the sittings up to `2026-11-07-windows-igpu` carry neither key: the job read neither then.
+`hostCpu`. Records from the sets of runs up to `2026-11-07-windows-igpu` carry neither key: the job read neither then.
 
 Right after the job finds a run's engine process, it sets that process to High QoS (`SetProcessInformation`,
 `ProcessPowerThrottling`: `ControlMask` `PROCESS_POWER_THROTTLING_EXECUTION_SPEED`, `StateMask` 0) and reads the value
@@ -261,7 +261,7 @@ set nothing for that run; `no-pid` when the job found no engine process, so noth
 failed); the `error` key (the failed call and Windows' error code, `Add-Type:` and the compiler's message when
 `Add-Type` could not compile the call's code, or an exception's message); `engineStartToSetSeconds`, from the engine
 process's start to the set; and the masks read back (`readBack`; a `high` whose read back failed carries `error` in its
-place). Nothing in the harness judges it. Records from the sittings that ran the job before `-EngineQos` lack the key.
+place). Nothing in the harness judges it. Records from the sets of runs that ran the job before `-EngineQos` lack the key.
 
 Each run's host log (`host-logs/<invocation>/r<NN>_run<N>.json`) also holds the NVIDIA GPU's state, one `nvidia-smi`
 read each (name, driver, P-state, temperature, graphics and memory clocks, power, utilization, memory used), taken
@@ -270,15 +270,15 @@ before the engine starts (`before.gpu`, which the record carries as `conditions.
 row (an `adapter=igpu` one too) the job waits 2 s after `before.gpu` before it starts the engine (the job's
 `-AfterGpuReadSeconds`, default 2, which the executor does not set); each run's host log holds the seconds measured from
 that read's end to the run's start, when the job launches the engine (`gpuReadToStartSeconds`; on a CPU row, the same
-span with no wait). The sittings before `2026-11-07-windows-gpuwait-on-a1` and the `2026-11-07-windows-gpuwait-off-*`
+span with no wait). The sets of runs before `2026-11-07-windows-gpuwait-on-a1` and the `2026-11-07-windows-gpuwait-off-*`
 ones ran the job without the wait; their host logs lack the key (Reproducibility). While
 the engine runs the job takes none, unless `BENCH_WINDOWS_GPU_SAMPLE_SECONDS=N` asks for one every N s on a GPU row (an
 `adapter=igpu` one too): `gpuSamples`, with each read's start and end in seconds from the run's start in
 `gpuSampleWindows`. Each run's host log names the N it ran with (`gpuSampleSeconds`) and when the engine's process
 started (`engineStartSeconds`). The job's loop, which reads the engine's peak memory about every 500 ms and the CPU
 counters every 5 s, stops while each read runs (36 to 77 ms in most reads of the `2026-11-07-windows-gpuread-on-*`
-sittings, up to 0.86 s). The harness checks none of these values, and graphics clocks no GPU runs at appear among them
-(up to 41767 MHz in the committed 2026-11-05 host logs). The sittings up to `2026-11-07-windows-wait-session-2` ran a
+sets of runs, up to 0.86 s). The harness checks none of these values, and graphics clocks no GPU runs at appear among them
+(up to 41767 MHz in the committed 2026-11-05 host logs). The sets of runs up to `2026-11-07-windows-wait-session-2` ran a
 job that took one every 5 s while a GPU row's engine ran (none for a run of about 5 s), and their host logs have neither
 `gpuSampleWindows` nor `engineStartSeconds`.
 
@@ -377,35 +377,35 @@ job that took one every 5 s while a GPU row's engine ran (none for a run of abou
   the block has no `backend=npu` row. Both files were replaced on the Hub under the same names before these rows were
   added: the `.litertlm` on 2026-05-04 (its card asks anyone who downloaded it before 2026-05-05 to download it again
   for speculative decoding), the GGUF on 2026-05-04 and 2026-07-17 (commits titled as chat template updates). The
-  sittings ran the content the Hub served on 2026-11-07, each file's sha256 checked on the host against the Hub's
+  runs used the content the Hub served on 2026-11-07, each file's sha256 checked on the host against the Hub's
   before the first run. The `.litertlm`'s label (`wNa8o8`) is the one the 2026-07-17 audit set for Gemma 4 `.litertlm`
   bundles (`corrected_quant` in `scripts/bench_common.py`), after this file's replacement, and the GGUF's is the
   `Q4_K_M` of its name, so `REPLACED_FILE_LABELS` has no row for them.
 
 ## Reproducibility
 
-The column was measured in seven sittings on the one PC: two back to back on 2026-11-05 (21:29 and 21:42 JST) and five
+The column was measured in seven sets of runs on the one PC: two back to back on 2026-11-05 (21:29 and 21:42 JST) and five
 on 2026-11-06 (17:18, 18:39, 18:55, 21:32 and 21:46). Each ran `matrices/dashboard-windows-v1.cells` through the
-invocation of the Run section, with the same engine files (each sitting's `host.json` lists the sha256 of every `.exe`
+invocation of the Run section, with the same engine files (the `host.json` for each set lists the sha256 of every `.exe`
 and `.dll` in the engine folders under `<root>\engines`: 133 files, equal in all seven) and the same model files (sha256
 equal to the Hub's), on AC power with Windows' balanced plan, with no LiteRT-LM cache present at its start (the job
-removes any it finds; the 21:29 and 17:18 sittings found none), and every run clean (exit 0, text check passed, no
+removes any it finds; the 21:29 and 17:18 sets of runs found none), and every run clean (exit 0, text check passed, no
 protocol flag) and quiet (`hostBefore.quietGate`: before the run, the host's CPU read under 25 % in three reads a second
-apart and NVIDIA memory in use under 800 MiB). Each sitting stands alone (`render_leaderboard.arm_row` per campaign).
-The figures below are the change of a row's cold decode median from one sitting to another, the later sitting against
-the earlier. `n` is the cold runs a sitting counts: 2, and 3 on the llama.cpp CPU row (run 1 of the other rows is the
-row's first process in the sitting, `firstEver`, and is not counted). A row whose cold spread ((max - min) / median)
-passes 5 % in a sitting is not counted there (the spread rule) and reads `out`.
+apart and NVIDIA memory in use under 800 MiB). Each set of runs stands alone (`render_leaderboard.arm_row` per campaign).
+The figures below are the change of a row's cold decode median between sets of runs, comparing the later set against
+the earlier. `n` is the number of cold runs counted in the set: 2, and 3 on the llama.cpp CPU row (run 1 of the other rows is the
+row's first process in the set of runs, `firstEver`, and is not counted). A row whose cold spread ((max - min) / median)
+passes 5 % in a set of runs is not counted there (the spread rule) and reads `out`.
 
-Windows Update restarted the PC for KB5127648 after the 17:18 sitting: it initiated the restart at 17:29, before that
-sitting's last run (with `TiWorker` in the run's `hostBefore.topProcesses`), the PC restarted three times between 17:31
+Windows Update restarted the PC for KB5127648 after the 17:18 set of runs: it initiated the restart at 17:29, before that
+set's last run (with `TiWorker` in the run's `hostBefore.topProcesses`), the PC restarted three times between 17:31
 and 17:35, and the update reported installed at 17:36: build 26200.6899 to 26200.9711, with the same GPU and NPU
-drivers. `device.systemVersion` names that build from the 18:39 sitting on.
+drivers. `device.systemVersion` names that build from the 18:39 set of runs on.
 
-The two pairs taken at the same hour, a day apart (the four differences: each 2026-11-06 sitting of the pair against
-each 2026-11-05 sitting):
+The two pairs were measured at the same hour a day apart. The four differences compare each 2026-11-06 set of runs against
+each 2026-11-05 set of runs.
 
-| row | n | same night, 2026-11-05 | same night, 2026-11-06 | the 2026-11-06 pair against the 2026-11-05 pair, four differences | cold spread of the four sittings (21:29, 21:42, 21:32, 21:46) |
+| row | n | same night, 2026-11-05 | same night, 2026-11-06 | the 2026-11-06 pair against the 2026-11-05 pair, four differences | cold spread of the four sets of runs (21:29, 21:42, 21:32, 21:46) |
 |---|---|---|---|---|---|
 | `litert-lm-cpu` | 2 | -0.7 % | 0.0 % | -13.0 to -13.7 % | 0.91, 1.74, 1.28, 1.55 % |
 | `litert-lm-gpu` | 2 | +1.8 % | out | out | 3.75, 2.08, 5.09, 5.89 % |
@@ -413,7 +413,7 @@ each 2026-11-05 sitting):
 | `llama.cpp` | 3 | -0.6 % | -0.5 % | +5.1 to +6.2 % | 0.28, 1.69, 0.27, 3.21 % |
 | `llama.cpp-gpu` | 2 | -0.3 % | +1.8 % | -18.6 to -20.3 % | 0.21, 0.37, 0.39, 3.61 % |
 
-The other three 2026-11-06 sittings, each against 2026-11-05 21:42:
+The other three 2026-11-06 sets of runs, each against 2026-11-05 21:42:
 
 | row | 17:18, before the restart | 18:39 | 18:55 |
 |---|---|---|---|
@@ -423,73 +423,73 @@ The other three 2026-11-06 sittings, each against 2026-11-05 21:42:
 | `llama.cpp` | out | out | +6.8 % |
 | `llama.cpp-gpu` | out | -20.3 % | -20.7 % |
 
-Two sittings taken back to back agreed within 2 % on every counted row, on both days. A day apart at the same hour, four
-of the five rows moved by more than their own pair's same-night differences and by more than any of the four sittings'
-spreads, each in one direction, from -20 % to +6 %. The GPU row's spread passed 5 % in three of the four sittings after
-the update, and the eight cold runs after run 1 in those four sittings each read lower than each of the four in the
-2026-11-05 sittings. Within 2026-11-06, the pair at 18:39 and 18:55 and the pair at 21:32 and 21:46 agreed within 3 % on
-each row counted in all four of those sittings. What moved the rows is not established: the 17:18 sitting, taken before
-the restart, read +28.4 % on the LiteRT-LM CPU row against 2026-11-05 21:42. In that sitting both llama.cpp rows read
+Back-to-back sets of runs agreed within 2 % on every counted row on both days. A day apart at the same hour, four
+of the five rows moved by more than their own pair's same-night differences and by more than any of the four sets'
+spreads, each in one direction, from -20 % to +6 %. The GPU row's spread passed 5 % in three of the four sets of runs after
+the update, and the eight cold runs after run 1 in those four sets of runs each read lower than each of the four in the
+2026-11-05 sets of runs. Within 2026-11-06, the pair at 18:39 and 18:55 and the pair at 21:32 and 21:46 agreed within 3 % on
+each row counted in all four of those sets of runs. What moved the rows is not established: the 17:18 set of runs, taken before
+the restart, read +28.4 % on the LiteRT-LM CPU row against 2026-11-05 21:42. In that set of runs both llama.cpp rows read
 `out`, with `OneDriveSetup` and `TiWorker` near one core in those runs' `hostBefore.topProcesses`. The cold prefill
-rate, which the tables leave out, moved as well: in the four sittings after the update, seven of the eight
+rate, which the tables leave out, moved as well: in the four sets of runs after the update, seven of the eight
 `llama.cpp-gpu` runs after run 1 read 35.9 to 52.0 % below the lowest of that row's four on 2026-11-05 (the eighth read
 2.6 % above their highest), and all eight `litert-lm-cpu` runs read 10.6 to 13.2 % above that row's highest, while its
-decode fell. Peak memory (`arm_row`'s median for the sitting) stayed within 2.4 % of either 2026-11-05 sitting on the
-LiteRT-LM GPU row and within 0.3 % on the other rows, in every sitting. So on this PC a row's figure from one sitting
-did not carry to a sitting taken on another day: set figures side by side only within one sitting, or across sittings
+decode fell. Peak memory (`arm_row`'s median for the set of runs) stayed within 2.4 % of either 2026-11-05 set of runs on the
+LiteRT-LM GPU row and within 0.3 % on the other rows, in every set of runs. On this PC a row's figure from one set of runs
+could differ on another day. Compare figures within a set of runs or across sets of runs
 taken back to back.
 
-Two more sittings, `2026-11-06-windows-cuda-s1` and `2026-11-06-windows-cuda`, ran the column with the CUDA row added,
+Two more sets of runs, `2026-11-06-windows-cuda-s1` and `2026-11-06-windows-cuda`, included the additional CUDA row and ran
 back to back at 00:02 and 00:19 JST on 2026-11-07 (2026-11-06 in UTC, the date of the records' `timestamp` and of their
-names). Their `host.json` lists the seven sittings' 133 engine files unchanged plus the 54 of
+names). Their `host.json` lists the 133 engine files from the seven sets of runs unchanged plus the 54 of
 `<root>\engines\llama-cuda` (187 in all); the model files and the invocation were the same, and every run was clean and
 quiet. From the first to the second, the cold decode median moved by -1.0 % on `litert-lm-cpu`, -0.7 % on
 `litert-lm-npu`, +1.9 % on `llama.cpp-gpu` and +0.4 % on `llama.cpp-cuda` (cold spreads 4.26 and 0.58 %, 1.08 and
 0.11 %, 2.16 and 3.34 %, 0.34 and 1.69 %). `litert-lm-gpu` read `out` in the first (13.88 %) and `llama.cpp` in both
-(21.07 and 16.26 %), so those two rows have no change figure. During both sittings SSH sessions opened on the host about
+(21.07 and 16.26 %), so those two rows have no change figure. During both sets of runs SSH sessions opened on the host about
 17 times a minute (the host's `OpenSSH/Operational` log): two of them a minute were the executor's own poll (one every
 30 s), the rest other SSH clients. In the llama.cpp CPU row, whose 16 threads (llama-cli's default here, "CPU threads"
 above) take every logical CPU, the three runs during which three or four sessions opened read 9 to 19 % below the mean
 of the three with two or none: six runs, a correlation, the cause not established. Keep other SSH clients off the host
-during a sitting.
+during a set of runs.
 
-Two more sittings, `2026-11-07-windows-qwen3-s1` and `2026-11-07-windows-qwen3`, ran the column with the Qwen3 rows added
+Two more sets of runs, `2026-11-07-windows-qwen3-s1` and `2026-11-07-windows-qwen3`, added the Qwen3 rows to the benchmark
 (21 rows, 63 runs each), back to back at 02:56 and 03:57 JST on 2026-11-07 (2026-11-06 in UTC, the date of the records'
-`timestamp`). Their `host.json` lists the CUDA sittings' 187 engine files unchanged; the sha256 of the ten model files,
+`timestamp`). Their `host.json` lists the 187 engine files from the CUDA sets of runs unchanged; the sha256 of the ten model files,
 read on the host before the first, equal the Hub's; the invocation was the Run section's, and every run was clean and
 quiet. From the first to the second, the cold decode median of the 16 rows counted in both moved by -3.6 to +3.3 %
 (Gemma 4 E2B's `litert-lm-gpu` -3.6 %, Qwen3 4B's `llama.cpp-gpu` +3.3 %, the other 14 within 2.3 %). Five rows read
 `out` in one of the two: in the first, Qwen3 0.6B's `llama.cpp-cuda` (7.29 %) and Gemma 4 E2B's `llama.cpp` (11.63 %);
 in the second, Qwen3 0.6B's `litert-lm-cpu` (5.40 %) and `llama.cpp` (12.61 %) and Qwen3 1.7B's `llama.cpp` (5.22 %).
-Against the second CUDA sitting, which started 3 h 38 min before the second of these the same night, Gemma 4 E2B's rows
+Against the second set of CUDA runs, which started 3 h 38 min before the second of these the same night, Gemma 4 E2B's rows
 moved by +5.1 % (`litert-lm-cpu`), -4.9 % (`litert-lm-gpu`), +0.7 % (`litert-lm-npu`), -2.7 % (`llama.cpp-gpu`) and
--1.0 % (`llama.cpp-cuda`); `llama.cpp` read `out` in the CUDA sitting. During both sittings SSH sessions opened on the
+-1.0 % (`llama.cpp-cuda`); `llama.cpp` read `out` in the CUDA set of runs. During both sets of runs SSH sessions opened on the
 host about twice a minute (the host's `OpenSSH/Operational` log), the executor's own poll, plus one every 5 minutes from
-a reachability check on the driving machine. Beyond those, the minute each sitting's job was staged (02:56 and 03:57)
+a reachability check on the driving machine. Beyond those, the minute the job for each set was staged (02:56 and 03:57)
 had 14 and 12 sessions in all, one opened at 04:09 to rewrite the marker file (see Run), and one at 04:46 came from the
 driving machine by a process not identified. In 78 of the 126 runs no session opened, in 38 one did, and in ten
 LiteRT-LM CPU runs of 19 to 133 s two to six did.
 
-Two more sittings, `2026-11-07-windows-e4b-s1` and `2026-11-07-windows-e4b`, ran the column with the Gemma 4 E4B rows
+Two more sets of runs, `2026-11-07-windows-e4b-s1` and `2026-11-07-windows-e4b`, ran the column with the Gemma 4 E4B rows
 added (26 rows, 78 runs each), back to back at 06:51 and 08:10 JST on 2026-11-07 (in UTC, the date of the records'
 `timestamp`, 2026-11-06 until 09:00 JST and 2026-11-07 for the second's last 38 records). Their `host.json` lists the
-Qwen3 sittings' 187 engine files unchanged; the sha256 of the twelve model files, read on the host before the first,
+Qwen3 sets' 187 engine files unchanged. The sha256 values of the twelve model files, read on the host before the first set,
 equal the Hub's; the invocation was the Run section's, and every run was clean and quiet. From the first to the second,
 the cold decode median of the 21 rows counted in both moved by -2.5 to +3.7 % (Gemma 4 E4B's `litert-lm-gpu` -2.5 %,
 Qwen3 0.6B's `litert-lm-cpu` +3.7 %, the other 19 within 3.1 %). Five rows read `out` in one or both: in the first,
 Gemma 4 E2B's `litert-lm-gpu` (5.91 %) and Qwen3 1.7B's `llama.cpp` (10.67 %); in the second, Qwen3 0.6B's
 `llama.cpp-cuda` (6.18 %) and `llama.cpp` (12.26 %); in both, Gemma 4 E4B's `llama.cpp` (11.17 and 12.83 %), whose
-first run read 9.0 to 13.2 % above each of its other two in each sitting. Against the second Qwen3 sitting, which
+first run read 9.0 to 13.2 % above each of its other two in each set of runs. Against the second set of Qwen3 runs, which
 started 4 h 13 min before the second of these, the 17 rows counted in both (the other four read `out` in one or both)
-moved by -1.0 to +4.6 % (Gemma 4 E2B's `litert-lm-gpu` +4.6 %, the other 16 within 2.5 %). During both sittings SSH
+moved by -1.0 to +4.6 % (Gemma 4 E2B's `litert-lm-gpu` +4.6 %, the other 16 within 2.5 %). During both sets of runs SSH
 sessions opened on the host about twice a minute, the executor's own poll, plus one every 5 minutes from the
-reachability check. Beyond those, the minute each sitting's job was staged (06:51 and 08:10) had 13 sessions each, and
+reachability check. Beyond those, the minute the job for each set was staged (06:51 and 08:10) had 13 sessions each, and
 one opened at 08:14 to rewrite the marker file. In 97 of the 156 runs no session opened, in 47 one did, and in twelve
 LiteRT-LM runs of 27 to 135 s two to five did.
 
-Two more sittings, `2026-11-07-windows-igpu-s1` and `2026-11-07-windows-igpu`, ran the five `adapter=igpu` rows alone
+Two more sets of runs, `2026-11-07-windows-igpu-s1` and `2026-11-07-windows-igpu`, ran the five `adapter=igpu` rows alone
 (a cells file of those five lines, 15 runs each), back to back at 13:26 and 13:43 JST on 2026-11-07. Their `host.json`
-lists the E4B sittings' 187 engine files unchanged, the five model files' sha256 (read on the host beforehand) equal
+lists the E4B sets' 187 engine files unchanged. The five model files' sha256 values (read on the host beforehand) equal
 the Hub's, and every run was clean and quiet. Every record's `gpuAdapter` and every run's `Selected adapter:` line show
 `Intel(R) Graphics` with `adapterType=Integrated GPU`; every `gpuPreference` reads `GpuPreference=1;`. Each job removed
 the preference value after every run and, at its end, the ten cache files its runs wrote. From the first to the second,
@@ -498,112 +498,112 @@ the cold decode median moved by +0.2 % on Qwen3 1.7B (cold spreads 0.18 and 0.52
 in both (36.16 and 60.32 %), Gemma 4 E4B in the second (7.06 %). SSH sessions opened about twice a minute (the
 executor's poll) plus one every 5 minutes: none during 11 of the 30 runs, one during 17, two during the other two.
 
-Four more sittings ran Gemma 4 E2B's five rows (a cells file of those five lines, 15 runs each) back to back at 16:17,
+Four more sets covered Gemma 4 E2B's five rows (a cells file of those five lines, 15 runs each) back to back at 16:17,
 16:32, 16:46 and 17:02 JST on 2026-11-07, alternating the executor's two ways of waiting for the job:
 `2026-11-07-windows-wait-poll-1` and `2026-11-07-windows-wait-poll-2` with its earlier wait, a new SSH connection every
 30 s that read `job.log` and `job.done`, and `2026-11-07-windows-wait-session-1` and `2026-11-07-windows-wait-session-2`
-with the one session of the Run section. Their `host.json` lists the `adapter=igpu` sittings' 187 engine files
-unchanged, and every run was clean and quiet. In the two poll sittings the executor opened 39 and 41 SSH connections, 5
-and 6 of them during runs. In the two session sittings it opened 10 each, none during a run: nine before the first run,
+with the one session of the Run section. Their `host.json` lists the 187 engine files from the `adapter=igpu` sets of runs
+unchanged, and every run was clean and quiet. In the two sets of runs that polled over SSH the executor opened 39 and 41 SSH connections, 5
+and 6 of them during runs. In the two sets of runs that reused an SSH connection it opened 10 each, none during a run: nine before the first run,
 which stage and start the job and open the wait's session, and one after the last, which copies the logs. The wait's
 session stayed open until the job ended (816 and 786 s), and its loop's process used 0.69 and 0.64 s of CPU. The other
-sessions that opened during a run, one in each of the first, second and fourth sittings, came from the reachability
-check. The cold decode medians of `litert-lm-cpu` and `litert-lm-npu`, counted in all four sittings, and of `llama.cpp`,
-counted in the last three, each stayed within 2.2 %. Where the wait changed from one sitting to the next they moved by
--0.93 to +1.91 %, and between the two sittings of the same wait by +0.97 to +2.16 %. In the first sitting a connection
-of the poll opened 5.3 s into `llama.cpp`'s second run of 6.8 s, which read 5.5 % below the mean of the sitting's other
+sessions that opened during a run, one in each of the first, second and fourth sets of runs, came from the reachability
+check. The cold decode medians of `litert-lm-cpu` and `litert-lm-npu`, counted in all four sets of runs, and of `llama.cpp`,
+counted in the last three, each stayed within 2.2 %. Where the wait changed from one set of runs to the next they moved by
+-0.93 to +1.91 %, and between the two sets of runs that used the same wait by +0.97 to +2.16 %. In the first set of runs a connection
+of the poll opened 5.3 s into `llama.cpp`'s second run of 6.8 s, which read 5.5 % below the mean of the set's other
 two and put the row's cold spread at 6.17 % (`out`); the other eleven `llama.cpp` runs, none with a connection, lay
-within 2.5 % of one another. The GPU rows read `out` with either wait: `litert-lm-gpu` in the second and third sittings
+within 2.5 % of one another. The GPU rows read `out` with either wait: `litert-lm-gpu` in the second and third sets of runs
 (8.26 and 12.28 %), `llama.cpp-gpu` in the first, second and fourth (12.15, 10.82 and 12.61 %). Of `llama.cpp-gpu`'s
 second and third runs, the three that took about 4.2 s, ending before the job's first reading inside a run at 5 s (the
 CPU counters, and `nvidia-smi` on a GPU row), read 9.0 to 14.0 % above the five that took about 6.3 s, each with one
 such reading; what makes the difference is not established.
 
-Four more sittings ran Gemma 4 E2B's four GPU rows (a cells file of those four lines, 20 runs each) back to back at
+Four more sets covered Gemma 4 E2B's four GPU rows (a cells file of those four lines, 20 runs each) back to back at
 18:17, 18:37, 18:54 and 19:12 JST on 2026-11-07, alternating the job's NVIDIA reads while a GPU row's engine ran:
 `2026-11-07-windows-gpuread-on-1` and `2026-11-07-windows-gpuread-on-2` with one every 5 s, the job's default until
 then, and `2026-11-07-windows-gpuread-off-1` and `2026-11-07-windows-gpuread-off-2` with none
 (`BENCH_WINDOWS_GPU_SAMPLE_SECONDS=0`). Their `host.json` lists the same 187 engine files as the
-`2026-11-07-windows-wait-*` sittings above, and every run was clean and quiet. The on sittings took 31 and 24 reads
+`2026-11-07-windows-wait-*` sets of runs above, and every run was clean and quiet. The sets with sampling enabled took 31 and 24 reads
 inside runs: 48 of the 55 took 36 to 77 ms (`gpuSampleWindows`), five 82 to 388 ms, and the two longest 0.86 s, each in
 a row's first run. No read fell inside the cold conversation's decode of a counted `litert-lm-gpu` or `llama.cpp-gpu`
 run (the closest two, both `llama.cpp-gpu`'s, started 0.03 and 0.04 s after the decode's last line, on the engine log's
 clock); `litert-lm-gpu-igpu`'s 5 s read fell inside its cold prefill in all eight counted runs and its 10 s read within
 the last 0.3 s of its cold decode in five; `llama.cpp-cuda`'s runs all ended before 5 s, so neither of its arms took
-one, and it read `out` in the first sitting (10.10 %). Where the reads changed from one sitting to the next, the cold
-decode medians of the rows whose cold spread stayed within 5 % in both sittings moved by -1.34 to +2.17 %, and between
-the two sittings of the same arm by -1.11 to +0.82 %; `llama.cpp-cuda`, with no read in either arm (the control), moved
+one, and it read `out` in the first set of runs (10.10 %). Where the reads changed from one set of runs to the next, the cold
+decode medians of the rows whose cold spread stayed within 5 % in both sets of runs moved by -1.34 to +2.17 %, and between
+the two sets of runs of the same arm by -1.11 to +0.82 %; `llama.cpp-cuda`, with no read in either arm (the control), moved
 by -0.12 and +0.94 % where the reads changed. `litert-lm-gpu-igpu` read 2.17 % higher in `-off-1` than in `-on-1` and
 1.34 % lower in `-on-2` than in `-off-1`, and `-off-2` reads `out` (13.02 %), its median 3.02 % below that of `-on-2`.
 Of `llama.cpp-gpu`'s counted runs, the 14 that took 5.7 to 8.4 s, seven with a read and seven without, lay within 3.2 %
 of one another; of the two that ended before 5 s, neither with a read, the one of 4.2 s (in `-on-2`) read 12.8 % above
 their median and the one of 4.7 s (in `-off-1`) 1.4 % above it. So the `nvidia-smi` read at 5 s is not what sets the
-4.2 s runs of the `2026-11-07-windows-wait-*` sittings apart; the CPU counter read at 5 s stayed in both arms and is not
+4.2 s runs of the `2026-11-07-windows-wait-*` sets of runs apart; the CPU counter read at 5 s stayed in both arms and is not
 tested here. `litert-lm-gpu`'s warm decode median (the median of its five runs' second conversations, run 1's included)
 read 2.64 % higher in `-off-1` than in `-on-1`, 3.27 % lower in `-on-2` than in `-off-1` and 3.66 % higher in `-off-2`
-than in `-on-2`, against -0.71 and +0.27 % between the two sittings of the same arm (over runs 2 to 5 alone +1.81, -3.09
+than in `-on-2`, against -0.71 and +0.27 % between the two sets of runs of the same arm (over runs 2 to 5 alone +1.81, -3.09
 and +2.53 %, against -1.34 and -0.64 %), though in those runs each read started 0.13 to 0.25 s after the engine logged
 that conversation's output, the decode's end (in `-on-1`'s run 1, the row's first process, one fell inside it); what
 makes that difference is not established. Since then the job takes no read while the engine runs unless asked (Run).
 
-Eight more sittings ran two of Gemma 4 E2B's GPU rows at a time (a cells file of those two lines, runs=5, 10 runs
+Eight more sets tested two of Gemma 4 E2B's GPU rows at a time (a cells file of those two lines, runs=5, 10 runs
 each) in four back-to-back pairs on 2026-11-08 JST (2026-11-07 in UTC, the date of the records' `timestamp` and of
-their names). Each pair is one off sitting, of the job as of commit 54a835f8, which starts the engine with no wait
-after the read before a GPU row's run (`before.gpu`), and one on sitting, of the job that waits 2 s after that read
+their names). Each pair is one set of runs with the wait disabled, using the job as of commit 54a835f8, which starts the engine with no wait
+after the read before a GPU row's run (`before.gpu`), and one set of runs using the job that waits 2 s after that read
 before it starts the engine (Run): `litert-lm-gpu` and `llama.cpp-gpu` in `2026-11-07-windows-gpuwait-off-a1` and
 `-on-a1` at 01:47 and 01:56, then in `-on-a2` and `-off-a2` at 03:58 and 04:07; `litert-lm-gpu-igpu` and
 `llama.cpp-cuda` in `-off-b1` and `-on-b1` at 06:04 and 06:13, then in `-on-b2` and `-off-b2` at 06:50 and 07:00.
-Their `host.json` lists the same 187 engine files as the `2026-11-07-windows-gpuread-*` sittings, every run was clean
-and quiet, and no run took a GPU read while its engine ran. In the on sittings every run's `gpuReadToStartSeconds`
+Their `host.json` lists the same 187 engine files as the `2026-11-07-windows-gpuread-*` sets of runs, every run was clean
+and quiet, and no run took a GPU read while its engine ran. In the sets with the wait enabled, each run's `gpuReadToStartSeconds`
 reads 1.996 to 2.080 s on the NVIDIA rows and 2.372 to 2.477 s on `litert-lm-gpu-igpu`, whose job also reads Windows'
-GPU Engine counters and sets the tool's GPU preference in that time; the off sittings' host logs have no such key. One
+GPU Engine counters and sets the tool's GPU preference in that time; the host logs for the sets with the wait disabled have no such key. One
 SSH connection opened during a run, 1.4 s into `-on-a1`'s fourth `litert-lm-gpu` run, from the driving machine's
 reachability check (one every 5 minutes).
 
-Against the off sitting of its pair, the on sitting read `litert-lm-gpu`'s cold decode median 24.7 and 27.2 % lower
-and its warm decode median 8.1 and 4.4 % higher, all four sittings `out` (cold spreads 34.74 and 27.25 % off, 11.62
+Compared with the set that skipped the wait, the set that waited measured `litert-lm-gpu`'s cold decode median 24.7 and 27.2 % lower
+and its warm decode median 8.1 and 4.4 % higher, all four sets of runs `out` (cold spreads 34.74 and 27.25 % off, 11.62
 and 10.90 % on); `llama.cpp-cuda`'s cold decode median 13.6 and 11.1 % lower (cold spreads 7.24 and 1.11 % off, the
 first `out`, 2.63 and 3.26 % on); `llama.cpp-gpu`'s cold decode median 2.7 % lower and 0.4 % higher (cold spreads
-4.81 and 3.29 % off, 1.65 and 1.77 % on); and `litert-lm-gpu-igpu`'s 1.6 and 3.6 % lower, all four sittings `out`
+4.81 and 3.29 % off, 1.65 and 1.77 % on); and `litert-lm-gpu-igpu`'s 1.6 and 3.6 % lower, all four sets of runs `out`
 (cold spreads 17.00 and 26.25 % off, 11.73 and 12.82 % on). The cold prefill medians read lower in every pair: 27.9
 and 32.4 % on `litert-lm-gpu`, 4.1 and 10.8 % on `llama.cpp-gpu`, 14.8 and 10.1 % on `litert-lm-gpu-igpu`, and 46.8
-and 48.0 % on `llama.cpp-cuda`. Each of `llama.cpp-cuda`'s eight counted runs in the off sittings read its cold
-decode above each of the eight in the on sittings. In each of its two off sittings one of `litert-lm-gpu`'s four
+and 48.0 % on `llama.cpp-cuda`. Each of `llama.cpp-cuda`'s eight counted runs in the sets that skipped the wait measured its cold
+decode above each of the eight in the sets that waited. In each of its two sets that skipped the wait, one of `litert-lm-gpu`'s four
 counted runs read its cold decode 29.0 and 25.8 % below the median of the other three, in each the run whose engine's
 `Selected adapter:` line came latest after its first log line (1.54 and 0.87 s, against 0.46 to 0.51 s in the other
-six); in the on sittings that line came at 1.20 to 1.27 s in all eight counted runs. In each of its two off sittings
+six); in the sets that waited, that line came at 1.20 to 1.27 s in all eight counted runs. In each of its two sets that skipped the wait
 one of `llama.cpp-gpu`'s four counted runs read its cold prefill 64.0 and 74.9 % above the median of the other three;
-in the on sittings none read it more than 5.0 % above its sitting's median. Since then the job waits 2 s after the
+in the sets that waited, none measured it more than 5.0 % above the median for its set. Since then the job waits 2 s after the
 read before it starts a GPU row's engine (Run).
 
-Two more sittings ran Gemma 4 E2B's `litert-lm-gpu` row alone (a cells file of that one line, runs=5) with the job's
+Two more sets covered only Gemma 4 E2B's `litert-lm-gpu` row (a cells file of that one line, runs=5) with the job's
 2 s wait: `2026-11-08-windows-gpuwait-on-c1` and `2026-11-08-windows-gpuwait-on-c2`, at 12:08 and 12:18 JST on
 2026-11-08, with five runs of the same engine and model outside the job between them (diagnostic runs, not records).
 `BENCH_WINDOWS_MODEL_DIR` named a folder of its own that held the column's model file by a second path (an NTFS hard
 link to the file in the default model folder, `%USERPROFILE%\models`: the same file, so the same bytes), so that the
 job's cache purge and the runs' cache writes touched only that folder. Each job removed the model's two GPU cache files
-it found there (12 and 742 MB) before its first run; in each sitting run 1 started with none and wrote them (its host
+it found there (12 and 742 MB) before its first run; in each set of runs run 1 started with none and wrote them (its host
 log's `gpuCacheWrite` reads true), and runs 2 to 5 started with them in place (false). Their `host.json` lists the
-same 187 engine files as the `2026-11-07-windows-gpuwait-*` sittings, every run was clean and quiet, no run took a GPU
+same 187 engine files as the `2026-11-07-windows-gpuwait-*` sets of runs, every run was clean and quiet, no run took a GPU
 read while its engine ran, no SSH connection opened during a run (`sshConnections`), and every run's
 `gpuReadToStartSeconds` reads 1.996 to 2.041 s.
 `litert-lm-gpu` read `out` in both (cold spreads 11.04 and 6.04 %): the cold decode of 128 tokens took 1.506 to 1.678 s
-in the first sitting's four counted runs and 1.494 to 1.587 s in the second's, and in all eight the engine's `Selected
+in the four counted runs of the first set and 1.494 to 1.587 s in the second's, and in all eight the engine's `Selected
 adapter:` line came 1.21 to 1.30 s after its first log line (1.20 to 1.27 s in `-on-a1` and `-on-a2`). Its warm decode
 medians (the five runs' second conversations, run 1's included) lay 0.05 % apart, with warm spreads of 8.51 and
-12.10 %. All four sittings of this row with the wait read `out` (cold spreads 11.62, 10.90, 11.04 and 6.04 %); what
+12.10 %. This row read `out` in all four sets with the wait enabled (cold spreads 11.62, 10.90, 11.04 and 6.04 %). What
 moves its cold decode from run to run with the wait is not established.
 
-Five more sittings each ran one model's four GPU rows of the column (a cells file of that model's four GPU lines of
+Five more sets each covered one model's four GPU rows in the column (a cells file of that model's four GPU lines of
 `matrices/dashboard-windows-v1.cells`, runs=3, 12 runs each) with the job's 2 s wait, on 2026-11-08 JST:
 `2026-11-08-windows-gpu-q06` (Qwen3 0.6B) at 14:57, `-q17` (Qwen3 1.7B) at 16:00, `-e2b` (Gemma 4 E2B) at 16:12, `-q4b`
-(Qwen3 4B) at 16:51 and `-e4b` (Gemma 4 E4B) at 17:58; the column's 20 GPU cells showed them until the sittings below.
+(Qwen3 4B) at 16:51 and `-e4b` (Gemma 4 E4B) at 17:58. The 20 GPU configurations in the Windows dashboard showed these results until the sets of runs below.
 As in `-on-c1` and `-on-c2`, `BENCH_WINDOWS_MODEL_DIR` named a folder of its own that held the ten model files of these
 rows by a second path (NTFS hard links to the files in `%USERPROFILE%\models`); the ten files' sha256, read on the
-machine after the first sitting, equal the ones the Hub lists for them. Their `host.json` lists the same 187 engine
+machine after the first set of runs, equal the ones the Hub lists for them. Their `host.json` lists the same 187 engine
 files as `-on-c2`, every run was clean and quiet, no run took a GPU read while its engine ran, and every run's
 `gpuReadToStartSeconds` reads 1.997 to 2.044 s on the NVIDIA rows and 2.369 to 2.404 s on `litert-lm-gpu-igpu`. In each
-sitting run 1 of each LiteRT-LM row started without the model's GPU cache files and wrote them (`gpuCacheWrite` true;
+set, run 1 of each LiteRT-LM row started without the model's GPU cache files and wrote them (`gpuCacheWrite` true;
 before the `litert-lm-gpu-igpu` row's run 1 the job removed the two the NVIDIA row had written, `gpuCachePurge`, and at
 the job's end the two that row wrote), and runs 2 and 3 started with them in place (false). Three SSH connections opened
 during runs, each from the driving machine's reachability check (one every 5 minutes): 10.6 s into `-q4b`'s second
@@ -613,32 +613,32 @@ of the two counted runs read the lower cold decode of its row's two counted runs
 other cells that read `out` (below) had no connection in their runs, so whether a connection moved a run is not
 established.
 
-The sitting the column's cell showed before these was, for the Qwen3 and Gemma 4 E4B cells, `2026-11-07-windows-e4b`
+For Qwen3 and Gemma 4 E4B, the dashboard previously showed results from `2026-11-07-windows-e4b`
 (`2026-11-07-windows-igpu` on `litert-lm-gpu-igpu`), a day earlier and without the wait, and for Gemma 4 E2B `-on-c2` on
 `litert-lm-gpu` (with the wait, about four hours earlier), `-off-a2` on `llama.cpp-gpu` and `-off-b2` on
 `litert-lm-gpu-igpu` and `llama.cpp-cuda` (without it, about 12 and 9 hours earlier). Against it, the cold decode median
 moved by -12.07 to +0.30 % in the 11 cells whose cold spreads stayed within 5 % in both: on `litert-lm-gpu` by -3.45,
 +0.30 and +0.24 % (Qwen3 1.7B, Qwen3 4B, Gemma 4 E4B), on `litert-lm-gpu-igpu` by -0.51 % (Qwen3 1.7B), on
 `llama.cpp-gpu` by -1.26, -11.96 and -0.30 % (Qwen3 0.6B, Qwen3 1.7B, Gemma 4 E2B) and on `llama.cpp-cuda` by -2.08,
--12.07, -5.93 and -2.14 % (Qwen3 1.7B, Gemma 4 E2B, Qwen3 4B, Gemma 4 E4B). Six cells read `out` in the new sittings:
+-12.07, -5.93 and -2.14 % (Qwen3 1.7B, Gemma 4 E2B, Qwen3 4B, Gemma 4 E4B). Six cells read `out` in the new sets of runs:
 Qwen3 0.6B's `litert-lm-gpu` (cold spread 21.59 %) and `llama.cpp-cuda` (5.87 %), Qwen3 4B's `litert-lm-gpu-igpu` (12.02
 %) and `llama.cpp-gpu` (20.39 %), and Gemma 4 E4B's `litert-lm-gpu-igpu` (9.29 %) and `llama.cpp-gpu` (18.04 %); five
-had read `out` in the sitting before: Qwen3 0.6B's `litert-lm-gpu-igpu` and `llama.cpp-cuda`, Gemma 4 E2B's
+had read `out` in the set of runs before: Qwen3 0.6B's `litert-lm-gpu-igpu` and `llama.cpp-cuda`, Gemma 4 E2B's
 `litert-lm-gpu` and `litert-lm-gpu-igpu`, and Gemma 4 E4B's `litert-lm-gpu-igpu` (two cells, Qwen3 0.6B's
 `llama.cpp-cuda` and Gemma 4 E4B's `litert-lm-gpu-igpu`, read `out` in both). The cold prefill medians, which the spread
-rule does not gate, moved by -47.27 to +29.70 % over the 20 cells. The wait alone can make a GPU row's later sitting
-read lower on the same machine (the eight `2026-11-07-windows-gpuwait-*` sittings above); how much of each difference
+rule does not gate, moved by -47.27 to +29.70 % over the 20 cells. The wait alone can lower a GPU configuration's result in a later
+set of runs on the same machine (the eight `2026-11-07-windows-gpuwait-*` sets of runs above); how much of each difference
 the wait, the day or anything else made is not established.
 
-Three more sittings retook, once each, the six cells that read `out` in those five, under a rule set before they ran:
-one retake per cell, runs=3, and the retake becomes the cell's latest sitting whatever its spread reads, with no second
+Three more sets of runs retook, once each, the six cells that read `out` in those five, under a rule set before they ran:
+one retake per cell, runs=3, and the retake becomes the cell's latest set of runs whatever its spread reads, with no second
 retake on its spread. Each ran only one model's two `out` rows (a cells file of those two lines of
 `matrices/dashboard-windows-v1.cells`, in that order, 6 runs and 9 records), so each `litert-lm-gpu-igpu` row ran first
-in its sitting, where in the five it ran after the model's `litert-lm-gpu` row. They ran with the job's 2 s wait, on
+in its set of runs, where in the five it ran after the model's `litert-lm-gpu` row. They ran with the job's 2 s wait, on
 2026-11-09 JST: `2026-11-08-windows-gpu-q06-r2` (Qwen3 0.6B's `litert-lm-gpu` and `llama.cpp-cuda`) at 00:15 and
 `-q4b-r2` (Qwen3 4B's `litert-lm-gpu-igpu` and `llama.cpp-gpu`) at 00:20 in one hold of the machine, and `-e4b-r2`
 (Gemma 4 E4B's `litert-lm-gpu-igpu` and `llama.cpp-gpu`) at 01:34 in a second, there being less time left in the first
-hold than that sitting needed (each is named for the UTC date of its records). As in the five, `BENCH_WINDOWS_MODEL_DIR`
+hold than that set of runs needed (each is named for the UTC date of its records). As in the five, `BENCH_WINDOWS_MODEL_DIR`
 named a folder of its own that held the six model files of these rows by a second path, and their sha256, read on the
 machine at the start of each hold, equal the ones the Hub lists for them. Their `host.json` lists the same 187 engine
 files as `-on-c2`, every run was clean and quiet, no run took a GPU read while its engine ran, and every run's
@@ -648,7 +648,7 @@ place. Two SSH connections opened during runs, both from the driving machine's r
 30.1 s into `-q4b-r2`'s second `litert-lm-gpu-igpu` run and 8.9 s into `-e4b-r2`'s third; the first of these runs read
 the lower cold decode of its row's two counted runs, the second the higher.
 
-| cell | cold spread, the earlier sitting | cold spread, the retake |
+| cell | cold spread, the earlier set of runs | cold spread, the retake |
 |---|---|---|
 | Qwen3 0.6B `litert-lm-gpu` | 21.59 % | 1.08 % |
 | Qwen3 0.6B `llama.cpp-cuda` | 5.87 % | 1.80 % |
@@ -659,48 +659,48 @@ the lower cold decode of its row's two counted runs, the second the higher.
 
 Four of the six read within 5 % in the retake, and the column shows their retake without the column's spread mark;
 Qwen3 4B's two cells read `out` again, and the column shows their retake with it (`⚠ N%`, N the cold spread). Since
-every one of these cells read `out` in its earlier sitting, no change of a cold decode median is given against it (as
-above, a median is compared only where both sittings stayed within 5 %). The cold prefill medians, which the spread
-rule does not gate, moved by -32.90 to +30.77 % against the earlier sittings.
+every one of these cells read `out` in its earlier set of runs, no change of a cold decode median is given against it (as
+above, a median is compared only where both sets of runs stayed within 5 %). The cold prefill medians, which the spread
+rule does not gate, moved by -32.90 to +30.77 % against the earlier sets of runs.
 
-Three more sittings ran the five Gemma 4 E2B rows that the seven sittings above ran (a cells file of those five lines of
+Three more sets covered the same five Gemma 4 E2B rows as the seven sets above (a cells file of those five lines of
 `matrices/dashboard-windows-v1.cells`, runs=3, 15 runs each), at the hour of the two pairs above:
 `2026-11-08-windows-drift4-s1` at 21:27 JST on 2026-11-08, with the job and the executor as of commit 54b5940c, and
 `2026-11-10-windows-drift4-s1` and `2026-11-10-windows-drift4` back to back at 21:27 and 21:41 JST on 2026-11-10,
-with those as of commit 1289e714 and `BENCH_WINDOWS_ENGINE_QOS=off` (the 2026-11-08 sitting was the first of a pair
+with those as of commit 1289e714 and `BENCH_WINDOWS_ENGINE_QOS=off` (the 2026-11-08 set of runs was the first of a pair
 whose second did not start: the first ran longer than the time left before the machine's reservation ended at 21:57).
-So, as in the sittings these are set against, the job set no High QoS on the engine processes (Run: `off`; each
+As in the earlier sets used for comparison, the job did not set High QoS on the engine processes (Run: `off`; each
 2026-11-10 record's `conditions.engineQos` reads `mode` `off`, `state` `none`) and its quiet gate read the `_Total`
 `% Processor Time` counter (the earlier job of the Run section; the records carry no `hostBefore.processorTimePercent`).
-Since those seven sittings were taken, the executor waits for the job in one SSH session instead of a new connection
+Since those seven sets of runs were taken, the executor waits for the job in one SSH session instead of a new connection
 every 30 s, the job takes no NVIDIA read while a GPU row's engine runs and waits 2 s after its read before it starts a
 GPU row's engine (`gpuReadToStartSeconds` 1.998 to 2.015 s on `litert-lm-gpu` and `llama.cpp-gpu`, 0.002 to 0.057 s on
 the other three rows), and the records carry `sshConnections` and `hostCpu`.
 
-No record or host log carries MSI Center's mode (Run); it was read on the machine. No sitting of this set ran on
+No record or host log carries MSI Center's mode (Run); it was read on the machine. None of these sets ran on
 2026-11-09. MSI Center was set to Extreme Performance (`Mode` 1 in the 21:06 read) at 20:12 JST on 2026-11-09, and at
 21:06 that evening Windows' power mode overlay
 (`ActiveOverlayAcPowerScheme` and `ActiveOverlayDcPowerScheme` under
 `HKLM\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes`) read Best Performance
 (`ded574b5-45a0-4f42-8737-46345c09c238`). MSI Center was set to Balanced
-in its window at 20:42 JST on 2026-11-10 and the desktop locked; at the hold's start, right before the first sitting
+in its window at 20:42 JST on 2026-11-10 and the desktop locked; at the hold's start, right before the first set of runs
 and after the second, MSI Center's `User Scenario` `Mode` value read 2, as it had on 2026-11-07, and the overlay read
 none (all zeros), as it had in every read from 17:17 JST on 2026-11-06 to 14:36 on 2026-11-07, one of them at 21:25 on
 2026-11-06, seven minutes before `2026-11-06-windows-drift3-s1`. Neither was read on 2026-11-05 or 2026-11-08. In all
-of the sittings set side by side here the desktop was locked and the machine in Modern Standby (the idle state the
+of the sets compared here, the desktop was locked and the machine was in Modern Standby (the idle state the
 Kernel-Power log names, entered on `Idle Timeout`; the job ran on through it), as Windows' Kernel-Power and Winlogon
 events show.
 
 As in `-on-c1` and `-on-c2`, `BENCH_WINDOWS_MODEL_DIR` named a folder of its own that held the three model files by a
 second path (NTFS hard links to the files in `%USERPROFILE%\models`); the files' sha256, read on the machine before each
-night's first sitting, equal the Hub's. Their `host.json` lists the same 187 engine files as `-on-c2`, the seven
-sittings' 133 among them with the same sha256; every run was clean and quiet, no LiteRT-LM cache was present at a
-sitting's start (the job removes any it finds; the two `-s1` sittings found none), and one SSH connection opened during
+night's first set of runs, equal the Hub's. Their `host.json` lists the same 187 engine files as `-on-c2`, the seven
+sets of runs accounting for 133 of those files with the same sha256; every run was clean and quiet, no LiteRT-LM cache was present at a
+set's start (the job removes any it finds; the two `-s1` sets of runs found none), and one SSH connection opened during
 a run, from the driving machine's reachability check (one every 5 minutes): 7.6 s into `2026-11-10-windows-drift4-s1`'s
 third `litert-lm-cpu` run, which read the higher cold decode of its row's two counted runs.
 
-The 2026-11-10 pair set against the two pairs above (the four differences: each 2026-11-10 sitting against each
-sitting of the other pair):
+The 2026-11-10 pair set against the two pairs above (the four differences: each 2026-11-10 set of runs against each
+set of runs of the other pair):
 
 | row | n | same night, 2026-11-10 | against the 2026-11-06 pair, four differences | against the 2026-11-05 pair, four differences | cold spread, 21:27 and 21:41 |
 |---|---|---|---|---|---|
@@ -711,46 +711,46 @@ sitting of the other pair):
 | `llama.cpp-gpu` | 2 | 0.0 % | -1.0 to -2.8 % | -20.9 to -21.2 % | 1.13, 0.40 % |
 
 On the two CPU rows and the NPU row, the four differences against the 2026-11-06 pair stayed within the larger of two
-bars set before these sittings ran, the two pairs' same-night differences and the four sittings' cold spreads (1.55,
+thresholds defined before these runs, the two pairs' same-night differences and the cold spreads of the four sets (1.55,
 1.28 and 3.21 % on
 `litert-lm-cpu`, `litert-lm-npu` and `llama.cpp`), and the four against the 2026-11-05 pair passed both bars (0.69 and
 1.74, 0.60 and 1.28, 0.80 and 1.69 %, in the same order), each in the direction the 2026-11-06 pair had moved from the
 2026-11-05 one: on those three rows the 2026-11-10 pair read at the level of 2026-11-06, not of 2026-11-05. The two GPU
 rows ran with the job's 2 s wait after the NVIDIA read in the 2026-11-10 pair and without it in the other two (Run), so
 their differences carry that change as well. `2026-11-08-windows-drift4-s1`, with no pair of its own, read within 1.2 %
-of each 2026-11-06 and 2026-11-10 sitting on those three rows (its `litert-lm-gpu` row read `out`, cold spread
-9.19 %). The 2026-11-10 sittings' peak memory stayed within 1.1 % of the 2026-11-05 21:42 and 2026-11-06 21:46
-sittings on every row. What keeps the three rows at the 2026-11-06 level is not established: between the pairs the
+of each 2026-11-06 and 2026-11-10 set of runs on those three rows (its `litert-lm-gpu` row read `out`, cold spread
+9.19 %). Peak memory for the 2026-11-10 sets of runs stayed within 1.1 % of the 2026-11-05 21:42 and 2026-11-06 21:46
+sets of runs on every row. What keeps the three rows at the 2026-11-06 level is not established: between the pairs the
 night, the job and the executor (Run) and how much of the machine's mode was read (Mode and overlay before and after
 the 2026-11-10 pair, the overlay alone before the 2026-11-06 pair, nothing for the 2026-11-05 pair) all differ.
 
-Ten more sittings, `2026-11-10-windows-qos-q06-litert`, `-q06-llama`, `-q17-litert`, `-q17-llama`, `-e2b-litert`,
+Ten more sets of runs, `2026-11-10-windows-qos-q06-litert`, `-q06-llama`, `-q17-litert`, `-q17-llama`, `-e2b-litert`,
 `-e2b-llama`, `-q4b-litert`, `-q4b-llama`, `-e4b-litert` and `-e4b-llama`, took every cell of the column again with
 the job and the executor of commit 9ffa57be: the job sets High QoS on each engine process (its default; Setup and Run)
 and its quiet gate reads the CPU time of all processes, not the `_Total` `% Processor Time` counter (Run). Each ran
 one model's LiteRT-LM rows (`-litert`) or llama.cpp rows (`-llama`), those lines of
 `matrices/dashboard-windows-v1.cells` in that file's order, runs=3, 93 runs and 141 records in all. They ran from 23:13
 JST on 2026-11-10 to 00:51 JST on 2026-11-11 (2026-11-10 in UTC, the date of their names), in five holds of the machine
-of at most 30 minutes each, no sitting crossing a hold. At each
+of at most 30 minutes each, no set of runs crossing a hold. At each
 hold's start the model files' sha256, read on the machine, equal the Hub's, and at each hold's start and end MSI
 Center's scenario read Balanced (User Scenario Mode 2, the power mode overlay all zeros) with the desktop locked. Their
 `host.json` lists the same 187 engine files as `-on-c2`; every run was clean and quiet, and every record carries
 `conditions.engineQos` with mode `on` and state `high`, set 0.056 to 0.437 s after the engine process started. Each GPU
 row's run started 1.998 to 2.025 s after the NVIDIA read on the NVIDIA rows and 2.358 to 2.408 s after it on
-`litert-lm-gpu-igpu` (the job's 2 s wait; every GPU cell's previous sitting below ran with it as well). Two SSH
+`litert-lm-gpu-igpu` (the job's 2 s wait, which the earlier runs for each GPU configuration below also used). Two SSH
 connections opened during runs: 0.4 s into `-e2b-litert`'s second `litert-lm-gpu-igpu` run and 1.8 s into
-`-e4b-llama`'s third `llama.cpp-cuda` run. These sittings differ from the ones before them in the job's High QoS (the
-earlier sittings ran the job before `-EngineQos`, except `2026-11-10-windows-drift4`, which ran it with `off`), in
+`-e4b-llama`'s third `llama.cpp-cuda` run. These sets of runs differ from the ones before them in the job's High QoS (the
+earlier sets of runs ran the job before `-EngineQos`, except `2026-11-10-windows-drift4`, which ran it with `off`), in
 the quiet gate, in the day (`2026-11-10-windows-drift4` ran the same night, about two hours earlier) and in which rows
-shared a sitting. The eight cells set against `2026-11-07-windows-e4b` also differ in the executor's wait for the
+shared a set of runs. The eight cells set against `2026-11-07-windows-e4b` also differ in the executor's wait for the
 job (a new SSH connection every 30 s then, one session held open now) and in the job's reads of the logical
 processors' counters every 5 s while the engine runs (`hostCpu`; Run). Which of these moved a cell is not established.
 
-Each cell's change from its previous sitting, its latest before these ten (each sitting stands alone, never pooled):
-the cold decode median where both sittings' cold spread stayed within 5 %
+Each cell's change from its previous set of runs, its latest before these ten (each set of runs stands alone, never pooled):
+the cold decode median where both sets of runs' cold spread stayed within 5 %
 (`out` where either passed it), and the cold prefill median for every cell, which the spread rule does not gate:
 
-| cell | previous sitting | cold spread, previous / this | cold decode | cold prefill |
+| cell | previous set of runs | cold spread, previous / this | cold decode | cold prefill |
 |---|---|---|---|---|
 | Qwen3 0.6B `litert-lm-cpu` | `2026-11-07-windows-e4b` | 2.60 % / 0.86 % | +122.69 % | -3.20 % |
 | Qwen3 0.6B `litert-lm-gpu` | `2026-11-08-windows-gpu-q06-r2` | 1.08 % / 0.41 % | -1.43 % | -0.16 % |
@@ -788,7 +788,7 @@ Twenty-six cells were compared on decode. Their cold decode medians moved by +64
 `litert-lm-cpu` cells, -1.43 to +128.73 % on the five `litert-lm-gpu` cells, +0.68 to +44.29 % on the four
 `litert-lm-gpu-igpu` cells compared, +0.68 % on `litert-lm-npu`, -0.37 and +2.35 % on the two `llama.cpp` cells
 compared, -0.96 to +27.69 % on the four `llama.cpp-gpu` cells compared and -3.05 to +16.63 % on the five
-`llama.cpp-cuda` cells. Two cells read `out` in these sittings (Gemma 4 E2B's `llama.cpp`, 12.47 %, and Qwen3 4B's
-`llama.cpp-gpu`, 32.24 %) and four read `out` in their previous sitting; the cold prefill medians moved by -11.18 to
+`llama.cpp-cuda` cells. Two cells read `out` in these sets of runs (Gemma 4 E2B's `llama.cpp`, 12.47 %, and Qwen3 4B's
+`llama.cpp-gpu`, 32.24 %) and four read `out` in their previous set of runs; the cold prefill medians moved by -11.18 to
 +325.96 % over the 31 cells. Since these ten, `render_leaderboard.latest_session` gives one of them for every cell of
 the column.

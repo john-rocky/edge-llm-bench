@@ -1,9 +1,9 @@
-# 2026-10-21 — Gemma 4 E2B on the iPhone 18 Pro GPU: LiteRT-LM v0.18.0's `benchmark()` at 1024 / 256 with four KV allocations (1312, 2048, 4096, 8192), one sitting
+# 2026-10-21 — Gemma 4 E2B on the iPhone 18 Pro GPU: LiteRT-LM v0.18.0's `benchmark()` at 1024 / 256 with four KV allocations (1312, 2048, 4096, 8192), one set of runs
 
 Status: closed. Two holds of the bench iPhone (iPhone 18 Pro, A20 Pro), 14:01:29–14:35:32 and 14:35:47–15:04:05 JST, no
 reboot, no install. Every number below comes from the records in `app-path-native/` (imported from the console's
 `YARDSTICK_NATIVE_OK` lines by `scripts/import_native_benchmark.py --schema-v1`) and the console itself. A hand-run
-experiment, not a weekly sitting (the campaign name carries no `dashboard`).
+experiment, not a weekly set of runs (the campaign name carries no `dashboard`).
 
 ## What this answers
 
@@ -32,7 +32,7 @@ prefill + decode + 32 = 1312; this repo's protocol rows and the model card use 2
   calls 2–4 = warm (same process and on-disk caches; `benchmark()` builds a new engine per call). 300 s between
   launches. Order 2048 → 4096 → 2048 (hold 1, `matrices/e2b-ctx-ab-ios.cells` + `matrices/e2b-ctx-ab-ios-repeat.cells`),
   1312 → 8192 → 2048 (hold 2, `matrices/e2b-ctx-ab-ios-more.cells` + the repeat file): every other allocation sits
-  between two 2048 launches. Hold 1 starts with the iOS session anchor (`matrices/anchors.cells` line 18) and one E2B
+  between two 2048 launches. Hold 1 starts with the reference benchmark for the iOS runs (`matrices/anchors.cells` line 18) and one E2B
   short-chat run (the importer's `--like` record and a text check).
 - Drivers: `scripts/bench_matrix_iphone.sh` under the phone's hold, `device-state/hold1.log`, `device-state/hold2.log`.
 
@@ -66,7 +66,7 @@ The 18 Pro's 2026-10-17 task-path ladder (`../2026-10-17-catalog-x2-iphone18pro-
 256-token answer) moved the same way: warm prefill −15.1 % / −35.1 % and decode −2.3 % / −9.3 % at 4096 / 8192
 against 2304.
 
-Session anchor (mlx-swift Qwen3-0.6B-4bit short-chat, runs 3): 222.5 / 221.4 / 221.9 tok/s, all nominal; warm median
+Reference benchmark (mlx-swift Qwen3-0.6B-4bit short-chat, runs 3): 222.5 / 221.4 / 221.9 tok/s, all nominal; warm median
 221.7 = 0.996 of the phone's newest admitted anchor (`../2026-10-19-dashboard-v1-iphone18pro-q06cand-anchor-ios/SESSION.json`,
 222.56). E2B short-chat (GPU, 1 run): 85.2 tok/s decode, 20 prompt / 128 output tokens, an on-topic answer.
 

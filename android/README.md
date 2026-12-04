@@ -1,11 +1,11 @@
-# Android lane — adb-driven CLI benchmarks (Pixel 8a first)
+# Android benchmarks — adb-driven CLI benchmarks (Pixel 8a first)
 
 Engines with Android support: **LiteRT-LM** (cpu/gpu; on the Galaxy S26 also npu,
 from this repo's own runtime build) and **llama.cpp** (cpu; on Snapdragon phones also
 npu and gpu, from the release's official Snapdragon asset) — "Side builds" below —
 and **ONNX Runtime GenAI** (cpu, the official release AAR — "ONNX Runtime GenAI"
 below). MLX and Core AI are Apple-only (n/a rows); Cactus is a phase-2 slot.
-Measurement semantics and every disclosed difference from the Apple lane:
+How the harness measures Android runs and how they differ from benchmarks on Apple devices:
 `methodology/android.md`. Device notes: `devices/pixel-8a.md`.
 
 ## Prerequisites (one-time, host Mac)
@@ -98,7 +98,7 @@ BENCH_ANDROID_BIN_DIR=<dir> ./bench matrix <cells> --ddp <id> --engine-build <la
 `pins_add.py` refuses (exit 2, nothing written) a directory without both
 tools or without a `.so` file, a git-lfs pointer file in place of a binary,
 and a label the file already holds (`--replace` writes it again). The
-attached-phone route's sitting check refuses a build that is not
+check before running benchmarks on an attached phone refuses a build that is not
 `android_pins`' tag: a non-pin build on an attached phone is pushed by hand
 into the flat dir and put back ("Push runtime to the device" below).
 
@@ -138,11 +138,11 @@ another build prints `unknown (… with lib <name> …)`.
 
 Models are HF-downloaded on the host and pushed on first use by the driver.
 
-## DDP lab phones (`android/ddp/`, no adb)
+## Developer Device Platform phones (`android/ddp/`, no adb)
 
 `./bench matrix <cells> --ddp <device id> --project <p> --bucket gs://<b>` runs
 the file's LiteRT-LM rows (the flat build above, no side build) on a Developer
-Device Platform lab phone instead of an attached one: `android/ddp/run_ddp.py`
+Device Platform phone instead of an attached one: `android/ddp/run_ddp.py`
 uploads the same 9 engine files (from `android/bin/<tag>/` or
 `$BENCH_ANDROID_BIN_DIR/<tag>/`, each checked against `android/engine-pins.json`),
 the model and the prompt to the bucket, and submits Device Run sessions whose job
@@ -214,7 +214,7 @@ The runner sets `LD_LIBRARY_PATH=$E` and
 and passes `--litert_dispatch_lib_dir=$E`; the witness reads
 `$E/litert_lm_advanced_main` and the libs its pin lists, under the names the
 pin gives them (`dsp/…` for the skel). Until the pin is written, the records
-stamp `unknown (…)` and a sitting stops the cell before it launches.
+stamp `unknown (…)` and the runner stops that benchmark configuration before launch.
 
 `v0.19.1-qnn247` (since 2026-11-09; the forced-count row
 `matrices/native-benchmark-1024x256-litert-npu-v1-android-s26.cells`) is
@@ -346,7 +346,7 @@ python3 android/bench/run_cell.py --runtime litert-lm --backend gpu \
 CAMPAIGN=$(date +%F)-android python3 android/bench/run_campaign.py \
     matrices/release-regression-litert.cells
 
-# or the top-level driver (runs mac/iphone/android lanes that appear in the file)
+# or the top-level driver (runs the mac/iphone/android configurations listed in the file)
 ./bench matrix matrices/release-regression-litert.cells --platform android
 ```
 
@@ -356,7 +356,7 @@ next to each record (stored-report-rule). `python3 scripts/build_summary.py`
 then folds them into `results/summary/device-runs.csv` with `platform=android`,
 and the leaderboard renders the android section automatically.
 
-The campaign runner applies the full session discipline unattended: thermal
+The campaign runner applies the same checks to each set of runs automatically: thermal
 gate, ≥`COOLDOWN` between runs, one-driver-per-device lock, capture gate with
 quarantine + one retry (`methodology/android.md`), and automatic `firstEver`
 labelling of engine-cache-build runs via an on-device marker. Verify the whole
@@ -376,8 +376,8 @@ ROUNDS=2 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<seri
 
 The dry-run only prints JSON launch plans and exclusions; it does not probe a
 device, acquire a lock, download, or write a campaign. Actual captures need a
-fresh campaign and an explicit serial. Choose the per-model cells for separate
-sittings; do not pool sittings or split allocation partners across them.
+fresh campaign and an explicit serial. Choose the per-model files for separate
+sets of runs. Keep each set separate and keep the paired allocations in the same set.
 Every cell launches once per round, the whole order reverses on even rounds,
 the anchor appears once per round, and automatic gate retries are disabled.
 The round-mode cooldown is COOLDOWN (30 s for this leg), without the legacy
@@ -400,16 +400,16 @@ records cold-process, with no warm partner. Run longctx_ab_report.py separately
 with --regime cold, warm, or cold-process; Android files are loaded only from
 the selected campaign's app-path-android directory. Quarantines are excluded,
 protocol-invalid rates are suppressed, and non-nominal starts remain visible
-for the session reviewer's admission. No per-iteration temperature or memory is inferred
+so the reviewer can decide whether to include the set of runs. No per-iteration temperature or memory is inferred
 from the per-launch samples.
 
-## Endurance sessions (endurance-chat-<N>m)
+## Endurance runs (endurance-chat-<N>m)
 
-30-minute multi-turn chat sessions — one engine process, one conversation
+30-minute multi-turn chat runs — one engine process, one conversation
 whose KV accumulates, rollover instead of silent widening, per-turn
 decode/memory/thermal/degeneracy series (`methodology/endurance.md`,
 Android section). The stock CLIs cannot run this (one message per process /
-interactive-only `--multi_turns`), so the lane ships a harness driver built
+interactive-only `--multi_turns`), so the Android benchmarks use a driver built
 against the pinned tag:
 
 ```bash
@@ -420,7 +420,7 @@ CAMPAIGN=$(date +%F)-s26-endurance BENCH_CPU_MASK= \
   python3 android/bench/run_campaign.py matrices/endurance-android.cells
 ```
 
-Each cell is ONE session (runs=1; sessions are never pooled). Per cell the
+Each configuration runs once (runs=1). Keep its results separate. For each configuration the
 campaign dir gets the schema-v1 record, a `.turns.ndjson` per-turn sidecar
 written as turns complete (a crash keeps its evidence), and the raw console
 log. The selftest covers this path too — the endurance wiring is proven in
