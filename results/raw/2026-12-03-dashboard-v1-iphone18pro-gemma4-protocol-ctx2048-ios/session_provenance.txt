@@ -2,3 +2,5 @@
     • OS Version: 27.2
 session start 2026-12-03 07:27:10
 cells: matrices/iphone18pro-gemma4-protocol-ctx2048.cells
+
+The run used a 4096-token context instead of the requested 2048 tokens.
