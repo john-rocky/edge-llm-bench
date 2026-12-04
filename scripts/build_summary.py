@@ -332,11 +332,30 @@ DEVICE_FIELDS = [
     "mem_resident_peak_mb", "text_check", "cpu_capped", "cpu_max_freq",
     "backend_registered", "cpu_cap_drop_pct", "mem_total_median_mb", "mem_total_peak_mb",
     "mem_external_median_mb", "mem_external_peak_mb", "mem_overlap_at_total_peak_mb",
-    "cpu_cap_start_drop_pct",
+    "cpu_cap_start_drop_pct", "source_record",
 ]
 
 
-def iter_device_records(raw_dirs=None):
+def keyed_jsonl(path):
+    """Map each original object to its ID, or to its physical line if IDs cannot identify this file."""
+    with open(path, encoding="utf-8") as stream:
+        text = stream.read()
+    if not text.strip():
+        return {}
+    try:
+        record = json.loads(text)  # some historical files contain one pretty-printed object
+    except json.JSONDecodeError:
+        entries = [(n, json.loads(line)) for n, line in enumerate(text.splitlines(), 1) if line.strip()]
+    else:
+        first = next(n for n, line in enumerate(text.splitlines(), 1) if line.strip())
+        entries = [(first, record)]
+    ids = [record.get("id") for _, record in entries]
+    if all(ids) and len(set(ids)) == len(ids):
+        return {record["id"]: record for _, record in entries}
+    return {f"line:{n}": record for n, record in entries}
+
+
+def iter_device_records(raw_dirs=None, *, with_source_key=False):
     """Yield (path, record) across the three raw shapes, campaign shapes first
     so UUID dedup drops the flat re-imports, not the campaign originals."""
     seen_ids = set()
@@ -358,7 +377,7 @@ def iter_device_records(raw_dirs=None):
             if rid in seen_ids:
                 continue
             seen_ids.add(rid)
-        yield f, d
+        yield (f, d, "") if with_source_key else (f, d)
     # flat top-level jsonl (RESULTS.md pipeline) + campaign-dir jsonl (the Mac
     # and Windows matrix/protocol runners append one JSONL per cell inside the campaign dir)
     jsonl_files = []
@@ -371,17 +390,11 @@ def iter_device_records(raw_dirs=None):
     if raw_dirs is not None:
         jsonl_files = list(dict.fromkeys(jsonl_files))
     for f in jsonl_files:
-        txt = open(f).read().strip()
-        if not txt:
-            continue
         try:
-            records = [json.loads(txt)]           # single pretty-printed record
+            records = keyed_jsonl(f)
         except json.JSONDecodeError:
-            try:
-                records = [json.loads(line) for line in txt.splitlines() if line.strip()]
-            except json.JSONDecodeError:
-                continue
-        for d in records:
+            continue
+        for key, d in records.items():
             rid = d.get("id")
             if rid:
                 if rid in seen_ids:
@@ -405,7 +418,7 @@ def iter_device_records(raw_dirs=None):
                 label = os.path.basename(f).split("-", 1)[0]
                 if label:
                     dev["modelIdentifier"] = label
-            yield f, d
+            yield (f, d, key) if with_source_key else (f, d)
 
 
 def _source_and_campaign(f, raw_dirs):
@@ -545,10 +558,10 @@ def build_device(raw_dirs=None, out_dir=None):
     os.makedirs(target_out, exist_ok=True)
     rows = []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
-    records = iter_device_records() if raw_dirs is None else iter_device_records(raw_dirs=raw_dirs)
-    for f, d in records:
+    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
+            row["source_record"] = key
             rows.append(row)
     rows.sort(key=lambda r: (r["campaign"], r["timestamp"] or ""))
     path = os.path.join(target_out, "device-runs.csv")
