@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "FDF9F242-CE4B-40AE-B6ED-1FD974BAFEB2",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 31.678092610395062,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 804.6339750289917,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 3.0311700105667114,
+    "memoryMedianMB" : 364.8494415283203,
+    "memoryMedianResidentMB" : 5061.046875,
+    "memoryPeakDuringDecodeMB" : 392.9900665283203,
+    "memoryPeakResidentMB" : 5079.234375,
+    "memoryPostTeardownFootprintMB" : 362.8494415283203,
+    "memorySampleCount" : 86,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1272.6283400636971,
+    "wallSeconds" : 8.855767011642456
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Gemma 4 E4B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/gemma-4-E4B-it-GGUF",
+    "id" : "unsloth\/gemma-4-E4B-it-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 3300,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T12:56:32Z"
+}

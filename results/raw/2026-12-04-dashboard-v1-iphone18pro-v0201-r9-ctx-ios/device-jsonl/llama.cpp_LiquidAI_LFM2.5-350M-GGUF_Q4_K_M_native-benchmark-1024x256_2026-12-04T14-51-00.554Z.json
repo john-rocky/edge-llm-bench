@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "9D977DC8-BE52-4C55-A155-64E9ADBFE12A",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 339.07140726293875,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 103.88410091400146,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 150.20540618896484,
+    "memoryMedianResidentMB" : 466.796875,
+    "memoryPeakDuringDecodeMB" : 150.22103118896484,
+    "memoryPeakResidentMB" : 466.8125,
+    "memoryPostTeardownFootprintMB" : 142.93978118896484,
+    "memorySampleCount" : 9,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 9857.138782456224,
+    "wallSeconds" : 0.8561739921569824
+  },
+  "model" : {
+    "displayName" : "LFM2.5-350M Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2.5-350M-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2.5-350M-GGUF",
+    "id" : "LiquidAI\/LFM2.5-350M-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 230,
+    "parameterCountB" : 0.35,
+    "primaryFile" : "LFM2.5-350M-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "657e078c94084481950a2d555a941481f715536b",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T14:51:00Z"
+}

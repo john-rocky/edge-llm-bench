@@ -1,0 +1,58 @@
+{
+  "conditions" : {
+    "instrument" : "litert-lm native benchmark() via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 2,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.20.1 sha256:f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28",
+  "engineVersion" : "v0.20.1",
+  "id" : "D954E65B-8C8B-4F56-B04A-B6FEBAE595A8",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 40.4634452823572,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 461.793039,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.483015125,
+    "memoryMedianMB" : 542.0982971191406,
+    "memoryMedianResidentMB" : 871.671875,
+    "memoryPeakDuringDecodeMB" : 596.7701950073242,
+    "memoryPeakResidentMB" : 924.15625,
+    "memoryPostTeardownFootprintMB" : 174.1118621826172,
+    "memorySampleCount" : 70,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 2342.8238863936326,
+    "wallSeconds" : 7.296885967254639
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB" : 3750,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it.litertlm",
+    "quantization" : "INT4 (QAT)"
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T12:44:56Z"
+}

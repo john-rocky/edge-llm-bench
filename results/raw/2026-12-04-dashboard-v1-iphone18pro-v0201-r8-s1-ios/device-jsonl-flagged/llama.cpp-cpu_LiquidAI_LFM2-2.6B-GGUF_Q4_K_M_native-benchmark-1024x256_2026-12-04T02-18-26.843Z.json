@@ -1,0 +1,59 @@
+{
+  "conditions" : {
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 2,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "4F4E2088-2A52-418A-8A56-C1832B2482C0",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 30.951083226760133,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 3196.8770027160645,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 321.83141326904297,
+    "memoryMedianResidentMB" : 1938.859375,
+    "memoryPeakDuringDecodeMB" : 336.06581115722656,
+    "memoryPeakResidentMB" : 1951.359375,
+    "memoryPostTeardownFootprintMB" : 317.48766326904297,
+    "memorySampleCount" : 110,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 320.31260481088583,
+    "wallSeconds" : 11.438699007034302
+  },
+  "model" : {
+    "displayName" : "LFM2-2.6B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2-2.6B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2-2.6B-GGUF",
+    "id" : "LiquidAI\/LFM2-2.6B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1564,
+    "parameterCountB" : 2.6,
+    "primaryFile" : "LFM2-2.6B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "a759abdc5955d4ca97763e5cb7ff3940589ba898",
+  "runtime" : "llama.cpp-cpu",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T02:18:26Z"
+}

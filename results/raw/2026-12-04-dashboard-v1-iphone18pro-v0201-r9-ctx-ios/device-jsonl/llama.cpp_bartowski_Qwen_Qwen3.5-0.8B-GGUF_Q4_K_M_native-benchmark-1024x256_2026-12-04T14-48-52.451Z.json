@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "7B1CD1D8-0F52-4E7E-8FBA-8FD4723F2852",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 138.86733305742874,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 273.811936378479,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.39191198348999023,
+    "memoryMedianMB" : 232.50257873535156,
+    "memoryMedianResidentMB" : 853.859375,
+    "memoryPeakDuringDecodeMB" : 232.50257873535156,
+    "memoryPeakResidentMB" : 853.921875,
+    "memoryPostTeardownFootprintMB" : 227.98695373535156,
+    "memorySampleCount" : 21,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 3739.7931351851907,
+    "wallSeconds" : 2.1105129718780518
+  },
+  "model" : {
+    "displayName" : "Qwen 3.5 0.8B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "bartowski\/Qwen_Qwen3.5-0.8B-GGUF",
+    "id" : "bartowski\/Qwen_Qwen3.5-0.8B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 560,
+    "parameterCountB" : 0.8,
+    "primaryFile" : "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T14:48:52Z"
+}

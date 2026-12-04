@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "7F44EEB6-8C66-44C1-9C82-AB085D7CDEB2",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 31.041814528363297,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 3288.685917854309,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 1.1184829473495483,
+    "memoryMedianMB" : 285.28456115722656,
+    "memoryMedianResidentMB" : 1971.703125,
+    "memoryPeakDuringDecodeMB" : 350.69087982177734,
+    "memoryPeakResidentMB" : 2031.859375,
+    "memoryPostTeardownFootprintMB" : 285.22206115722656,
+    "memorySampleCount" : 112,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 311.3705673262058,
+    "wallSeconds" : 11.506931066513062
+  },
+  "model" : {
+    "displayName" : "LFM2-2.6B-Exp Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2-2.6B-Exp-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2-2.6B-Exp-GGUF",
+    "id" : "LiquidAI\/LFM2-2.6B-Exp-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1640,
+    "parameterCountB" : 2.6,
+    "primaryFile" : "LFM2-2.6B-Exp-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "7d9bef941a2642e1d00967564fd55e1dcecf0d6a",
+  "runtime" : "llama.cpp-cpu",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T13:22:02Z"
+}
