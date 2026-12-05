@@ -479,10 +479,11 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # the rate
                         rec.update(status="cpu-capped", spread_pct=None,
                                    reason=f"cpu-capped >{CAP_LINE} ({a['cpu_capped_n']} of {would} runs)")
-                    # the cell's file and the session's date pick a dated registry entry (a Hub file
-                    # replaced in place: bench_common.artifact_entry)
+                    # Mac LiteRT-LM matrices can name just the catalog model. Use the
+                    # session file for a dated entry when the matrix has no file=.
+                    session_file = a["model_file"] if plat == "mac" and c["arm"] == "litert-lm" else ""
                     u = bandwidth_utilization(dec, c["arm"], c["model_id"], ident, plat,
-                                              c["opts"].get("file") or "", captured)
+                                              c["opts"].get("file") or "", captured, session_file=session_file)
                     if u:
                         rec.update(artifact_bytes=u["artifact_bytes"], stream_bytes=u["bytes"],
                                    bw_ceiling_gbps=u["gbps"], bw_basis=u["basis"],

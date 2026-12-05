@@ -927,6 +927,29 @@
   },
   {
    "arm": "litert-lm",
+   "platform": "mac",
+   "device": "Mac16,9",
+   "model_id": "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32",
+   "since": "2026-10-31",
+   "source": "hf:litert-community/Qwen3-0.6B",
+   "files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "note": "Mac Studio rows captured since 2026-10-31 (UTC) carry revisions bd472017, 8768ea43 or 8d42ab5f, whose snapshots resolve to the GPU-composite export with external weights (Hub 2670e142, 2026-10-31T04:49Z). SHA-256 bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0 was verified in the local Hugging Face cache on 2026-12-06. Streamed bytes reuse the 2026-11-03 measurement of the same content in the Android entries.",
+   "bytes": 343490560,
+   "checked": "2026-12-06",
+   "revision": "2670e142a0d16a1b685be6604e5b4f2b31a826d7",
+   "resolved_files": [
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+   ],
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+   "streamed_bytes": 335504520,
+   "streamed_basis": "litertlm: the TFLiteModel section's tensor bytes, 335,504,520 B, weights in the TFLiteWeights section counted once per (group, offset); no separate lookup table matched",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-11-03"
+  },
+  {
+   "arm": "litert-lm",
    "model_id": "litert-local/qwen3-0.6b-wi4b32-gpuopt9",
    "source": "local:~/Documents/models/litert-lm/litert-local__Qwen3-0.6B-wi4b32-gpuopt9",
    "files": [

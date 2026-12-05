@@ -1244,7 +1244,7 @@ class WindowsRunnerRows(unittest.TestCase):
                 self.assertEqual(bench_common.corrected_quant(arm, mid, old, row), (new, True))
                 for outside in (dict(row, timestamp="2026-11-30T23:59:59Z"),
                                 dict(row, device="iPhone18,1"),
-                                dict(row, platform="mac", device="Mac16,9"),
+                                dict(row, platform="mac", device="Mac15,7"),
                                 dict(row, model_file="Qwen3-0.6B.litertlm")):
                     self.assertEqual(bench_common.corrected_quant(arm, mid, old, outside), (old, False))
                 self.assertEqual(bench_common.corrected_quant(arm, mid, "", row), ("", False))
@@ -1252,6 +1252,18 @@ class WindowsRunnerRows(unittest.TestCase):
         self.assertEqual(bench_common.corrected_quant("litert-lm-gpu", mid, old, row), (old, False))
         self.assertEqual(bench_common.corrected_quant("litert-lm-cpu", mid, old, dict(row, platform="windows")),
                          (old, False))
+
+    def test_the_hub_int4_label_on_the_mac_studio(self):
+        mid = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
+        fname = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+        old = "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export, external weights; Hub file of 2026-10-31)"
+        row = {"platform": "mac", "device": "Mac16,9", "timestamp": "2026-12-05T04:00:00Z", "model_file": fname}
+        self.assertEqual(bench_common.corrected_quant("litert-lm", mid, old, row), (new, True))
+        self.assertEqual(bench_common.corrected_quant("litert-lm-cpu", mid, old, row), (old, False))
+        for outside in (dict(row, timestamp="2026-10-27T04:00:00Z"), dict(row, device="Mac15,7"),
+                        dict(row, model_file="Qwen3-0.6B.litertlm")):
+            self.assertEqual(bench_common.corrected_quant("litert-lm", mid, old, outside), (old, False))
 
     def test_a_runs_host_reads_pass_into_each_of_its_records(self):
         # run_job.ps1 (2026-11-07) writes the SSH connections sshd accepted during the engine process and the logical
@@ -1878,6 +1890,30 @@ class WindowsSshWait(unittest.TestCase):
 
 
 class ArtifactRegistry(unittest.TestCase):
+    def test_the_mac_studio_dated_entry_requires_its_device_and_file(self):
+        model = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
+        file = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+        args = ("litert-lm", model, "mac")
+        new = bench_common.artifact_entry(*args, file, "2026-12-05", device="Mac16,9")
+        self.assertEqual((new["bytes"], new["streamed_bytes"]), (343490560, 335504520))
+        self.assertEqual(bench_common.artifact_entry(*args, "", "2026-12-05", device="Mac16,9",
+                                                     session_file=file), new)
+        old = bench_common.artifact_entry(*args, file, "2026-10-27", device="Mac16,9")
+        self.assertEqual(old["bytes"], 344437808)
+        self.assertNotIn("since", old)
+        self.assertEqual(bench_common.artifact_entry(*args, file, "2026-12-05", device="Mac15,7"), old)
+        self.assertEqual(bench_common.artifact_entry(*args, file, "2026-12-05"), old)
+        self.assertEqual(bench_common.artifact_entry(*args, "", "2026-12-05", device="Mac16,9",
+                                                     session_file="another.litertlm"), old)
+
+    def test_a_dated_entry_without_device_applies_as_before(self):
+        args = ("litert-lm-gpu", "litert-community/Qwen3-0.6B", "android",
+                "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "2026-12-05")
+        entry = bench_common.artifact_entry(*args)
+        self.assertEqual(entry["bytes"], 343490560)
+        self.assertEqual(bench_common.artifact_entry(*args, device="SM-S942Q"), entry)
+        self.assertEqual(bench_common.artifact_entry(*args, device="Pixel 8a"), entry)
+
     def test_gguf_lookup_requires_the_registered_file_on_each_backend(self):
         model = "unsloth/Qwen3.5-0.8B-GGUF"
         registered = "Qwen3.5-0.8B-Q4_0.gguf"
