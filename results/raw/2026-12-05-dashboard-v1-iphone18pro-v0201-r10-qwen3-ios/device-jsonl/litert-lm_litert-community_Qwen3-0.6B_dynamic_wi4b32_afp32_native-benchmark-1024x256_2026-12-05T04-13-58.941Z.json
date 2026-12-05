@@ -1,0 +1,58 @@
+{
+  "conditions" : {
+    "instrument" : "litert-lm native benchmark() via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 4,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.20.1 sha256:f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28",
+  "engineVersion" : "v0.20.1",
+  "id" : "140A96CC-EEFA-4DA8-89FE-CAB5132009A1",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 189.65122879735378,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 168.02204575000002,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.332046791,
+    "memoryMedianMB" : 478.67431640625,
+    "memoryMedianResidentMB" : 588.484375,
+    "memoryPeakDuringDecodeMB" : 567.9868392944336,
+    "memoryPeakResidentMB" : 616.875,
+    "memoryPostTeardownFootprintMB" : 405.8305435180664,
+    "memorySampleCount" : 19,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 6291.889258890345,
+    "wallSeconds" : 1.8852930068969727
+  },
+  "model" : {
+    "displayName" : "Qwen3 0.6B (.litertlm, dynamic wi4b32 GPU build)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-0.6B",
+    "id" : "litert-community\/Qwen3-0.6B\/dynamic_wi4b32_afp32",
+    "onDiskSizeMB" : 344,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "quantization" : "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-05T04:13:58Z"
+}

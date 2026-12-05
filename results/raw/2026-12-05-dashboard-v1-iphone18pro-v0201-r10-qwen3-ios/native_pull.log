@@ -1,0 +1,6 @@
+NATIVE_PULL 2026-12-05T04:13:49Z litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-05T04:19:18Z mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-05T04:24:48Z llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-05T04:13:49Z litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-05T04:19:18Z mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-05T04:24:48Z llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0

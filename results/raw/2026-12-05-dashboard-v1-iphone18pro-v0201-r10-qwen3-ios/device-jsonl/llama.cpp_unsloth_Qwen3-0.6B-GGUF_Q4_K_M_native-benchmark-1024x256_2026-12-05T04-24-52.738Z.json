@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 2,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "872B2BB9-9A10-4E66-8FCE-268B301072BB",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 167.36939703217715,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 193.94004344940186,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 366.5806350708008,
+    "memoryMedianResidentMB" : 838.140625,
+    "memoryPeakDuringDecodeMB" : 376.8931350708008,
+    "memoryPeakResidentMB" : 845.265625,
+    "memoryPostTeardownFootprintMB" : 366.2056350708008,
+    "memorySampleCount" : 17,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 5279.982317149255,
+    "wallSeconds" : 1.7219890356063843
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/Qwen3-0.6B-GGUF",
+    "id" : "unsloth\/Qwen3-0.6B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 397,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "Qwen3-0.6B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-05T04:24:52Z"
+}

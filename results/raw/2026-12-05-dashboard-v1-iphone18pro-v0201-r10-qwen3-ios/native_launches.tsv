@@ -1,0 +1,3 @@
+2026-12-05T04:13:49Z	2026-12-05T04:13:59Z	litert-lm	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256.txt
+2026-12-05T04:19:18Z	2026-12-05T04:19:27Z	mlx-swift	mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_Qwen3-0_6B-4bit_native-benchmark-1024x256.txt
+2026-12-05T04:24:48Z	2026-12-05T04:24:56Z	llama.cpp	unsloth/Qwen3-0.6B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_Qwen3-0_6B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
