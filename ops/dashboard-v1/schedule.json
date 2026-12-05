@@ -21,7 +21,8 @@
     "2026-12-02-s26-llama-protocol-g-android",
     "2026-12-02-s26-llama-protocol-opencl-android",
     "2026-12-03-m4max-protocol-mac",
-    "2026-12-04-m4max-protocol-v0201-mac-eve2"
+    "2026-12-04-m4max-protocol-v0201-mac-eve2",
+    "2026-12-05-m4max-protocol-v0201ctx-mac-am"
   ],
   "admission": {
     "min_anchor_runs": 2,
