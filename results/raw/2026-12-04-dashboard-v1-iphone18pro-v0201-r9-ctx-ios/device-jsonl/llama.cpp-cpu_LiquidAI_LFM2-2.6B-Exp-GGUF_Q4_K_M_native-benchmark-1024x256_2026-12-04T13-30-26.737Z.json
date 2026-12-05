@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "318F0CC1-6A89-4AF8-B515-4F2918C4ACDE",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 30.816845672794702,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 3219.2230224609375,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 290.72206115722656,
+    "memoryMedianResidentMB" : 1979.0625,
+    "memoryPeakDuringDecodeMB" : 303.30018615722656,
+    "memoryPeakResidentMB" : 1991.5625,
+    "memoryPostTeardownFootprintMB" : 286.39393615722656,
+    "memorySampleCount" : 111,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 318.0891764427065,
+    "wallSeconds" : 11.495515942573547
+  },
+  "model" : {
+    "displayName" : "LFM2-2.6B-Exp Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2-2.6B-Exp-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2-2.6B-Exp-GGUF",
+    "id" : "LiquidAI\/LFM2-2.6B-Exp-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1640,
+    "parameterCountB" : 2.6,
+    "primaryFile" : "LFM2-2.6B-Exp-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "7d9bef941a2642e1d00967564fd55e1dcecf0d6a",
+  "runtime" : "llama.cpp-cpu",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T13:30:26Z"
+}

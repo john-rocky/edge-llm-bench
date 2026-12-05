@@ -1,0 +1,12 @@
+NATIVE_PULL 2026-12-04T06:25:54Z litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:31:25Z mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:37:00Z llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:42:40Z litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:48:28Z mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:54:18Z llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:25:54Z litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:31:25Z mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:37:00Z llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:42:40Z litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:48:28Z mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-04T06:54:18Z llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0

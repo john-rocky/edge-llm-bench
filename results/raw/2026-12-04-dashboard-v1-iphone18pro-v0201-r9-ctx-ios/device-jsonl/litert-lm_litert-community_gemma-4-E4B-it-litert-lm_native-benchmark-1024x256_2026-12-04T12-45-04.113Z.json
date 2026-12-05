@@ -1,0 +1,58 @@
+{
+  "conditions" : {
+    "instrument" : "litert-lm native benchmark() via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.20.1 sha256:f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28",
+  "engineVersion" : "v0.20.1",
+  "id" : "5753729C-1D76-44F4-8D56-0E137BDEB79E",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 40.37865159396797,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 463.77581200000003,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.478885625,
+    "memoryMedianMB" : 495.2076721191406,
+    "memoryMedianResidentMB" : 872.515625,
+    "memoryPeakDuringDecodeMB" : 547.3483428955078,
+    "memoryPeakResidentMB" : 924.984375,
+    "memoryPostTeardownFootprintMB" : 202.4087371826172,
+    "memorySampleCount" : 70,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 2332.5195710122944,
+    "wallSeconds" : 7.303038954734802
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "id" : "litert-community\/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB" : 3750,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it.litertlm",
+    "quantization" : "INT4 (QAT)"
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T12:45:04Z"
+}

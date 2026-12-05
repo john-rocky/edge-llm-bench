@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "A1E07069-76F7-4254-842A-7EEB47B1D851",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 190.55875777245194,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 224.24304485321045,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.5043680667877197,
+    "memoryMedianMB" : 158.18987274169922,
+    "memoryMedianResidentMB" : 689.375,
+    "memoryPeakDuringDecodeMB" : 158.18987274169922,
+    "memoryPeakResidentMB" : 689.375,
+    "memoryPostTeardownFootprintMB" : 148.56487274169922,
+    "memorySampleCount" : 15,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 4566.473848365334,
+    "wallSeconds" : 1.5627059936523438
+  },
+  "model" : {
+    "displayName" : "LFM2-700M Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2-700M-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2-700M-GGUF",
+    "id" : "LiquidAI\/LFM2-700M-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 469,
+    "parameterCountB" : 0.7,
+    "primaryFile" : "LFM2-700M-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "fd39e80d7a5ac61494ffff577e61bbbfddbd0d02",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T14:46:47Z"
+}

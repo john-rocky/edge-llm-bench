@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "7DE00CFE-189D-40A8-B69A-FC1C670347F9",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 72.76711872463788,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1223.5299348831177,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0.7036280632019043,
+    "memoryMedianMB" : 284.04945373535156,
+    "memoryMedianResidentMB" : 927.453125,
+    "memoryPeakDuringDecodeMB" : 294.04945373535156,
+    "memoryPeakResidentMB" : 927.453125,
+    "memoryPostTeardownFootprintMB" : 274.79945373535156,
+    "memorySampleCount" : 46,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 836.9227190978547,
+    "wallSeconds" : 4.730194091796875
+  },
+  "model" : {
+    "displayName" : "Qwen 3.5 0.8B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "bartowski\/Qwen_Qwen3.5-0.8B-GGUF",
+    "id" : "bartowski\/Qwen_Qwen3.5-0.8B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 560,
+    "parameterCountB" : 0.8,
+    "primaryFile" : "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+  "runtime" : "llama.cpp-cpu",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T14:27:38Z"
+}

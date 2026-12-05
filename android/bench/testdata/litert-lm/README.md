@@ -1,8 +1,8 @@
 # LiteRT-LM console fixtures (android/bench/selftest.py)
 
-LiteRT-LM v0.18.0's console output for the parser checks of `android/bench/parsers.py`
-(the forms per path and release: its module doc). Excerpts from `===ENGINE_OUTPUT===` to
-the end of the stored launch log, verbatim; not measurements of record.
+These examples of LiteRT-LM v0.18.0 console output test `android/bench/parsers.py`.
+Its module documentation describes the formats for each execution mode and release. The excerpts run from `===ENGINE_OUTPUT===` to
+the end of the stored launch log, with the original text preserved for the tests.
 
 | file | what |
 |---|---|

@@ -4,3 +4,5 @@ BuildVersion:		26A428
 session start 2026-12-03 06:00:00
 cells: matrices/m4max-protocol-gemma4-mac.cells
 Warm prefill for MLX Gemma 4 E2B and E4B was slower than text-task prefill with the same build on this Mac and slower than protocol prefill on the iPhone 18 Pro. These measurements stay off the page until the cause is known.
+
+The run used a 4096-token context instead of the requested 2048 tokens.

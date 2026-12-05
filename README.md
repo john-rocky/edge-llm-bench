@@ -44,7 +44,7 @@ android litert-lm litert-community/LFM2.5-1.2B-Instruct short-chat backend=gpu f
 
 Every run writes a JSON record and its raw console log under `results/raw/<campaign>/`. The operating manual is [`docs/OPERATIONS.md`](docs/OPERATIONS.md), and [`skills/`](skills/) has playbooks for coding agents.
 
-## Quickstart: the Android cells on a DDP lab phone
+## Quickstart for Android on the Developer Device Platform
 
 If you have no phone of your own, this route runs the Android cells on a phone in Google's Developer Device Platform (DDP), with no adb. You need gcloud signed in, a Cloud project with the Device Run API enabled, a bucket in it you can read and write, and python3 >= 3.10 with `huggingface_hub`.
 
@@ -76,7 +76,7 @@ The [full steps](docs/ddp-phone.md) include a dry run and what it costs.
 - Every row names its quantization recipe and engine version.
 - Trials that disagree too much come back UNRELIABLE instead of scored.
 - A crash, an out-of-memory run or an unsupported configuration stays in the table with its reason.
-- Devices drift between sessions, so each session measures an anchor first and changes are normalized through it.
+- Device performance can drift between sets of runs. Each set starts with a reference benchmark. The harness uses changes in the reference to adjust comparisons between sets.
 - Two runs with different token budgets or modes are not scored against each other.
 
 See the [full rules](methodology/fairness-rules.md) and [how records are kept](docs/background.md).
@@ -87,7 +87,7 @@ See the [full rules](methodology/fairness-rules.md) and [how records are kept](d
 
 ## Endurance
 
-`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decode rate, KV occupancy, memory and thermal state. It runs on a Mac and a Galaxy S26, with LiteRT-LM only for now ([protocol](methodology/endurance.md)).
+`endurance-chat-30m` holds one conversation in one engine process for 30 minutes and records every turn: decoding speed, how much of the key-value (KV) cache is in use, memory usage and thermal state. It runs on a Mac and a Galaxy S26, with LiteRT-LM only for now ([protocol](methodology/endurance.md)).
 
 ## Provenance
 

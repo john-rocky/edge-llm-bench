@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 2,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "11D957E9-FA7B-40A0-AC4D-8D70A5C5A5EA",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 340.4198260991897,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 103.67298126220703,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 157.92415618896484,
+    "memoryMedianResidentMB" : 472.125,
+    "memoryPeakDuringDecodeMB" : 157.92415618896484,
+    "memoryPeakResidentMB" : 472.125,
+    "memoryPostTeardownFootprintMB" : 149.56478118896484,
+    "memorySampleCount" : 9,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 9877.211859183692,
+    "wallSeconds" : 0.8532980680465698
+  },
+  "model" : {
+    "displayName" : "LFM2.5-350M Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2.5-350M-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2.5-350M-GGUF",
+    "id" : "LiquidAI\/LFM2.5-350M-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 230,
+    "parameterCountB" : 0.35,
+    "primaryFile" : "LFM2.5-350M-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "657e078c94084481950a2d555a941481f715536b",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T14:50:59Z"
+}

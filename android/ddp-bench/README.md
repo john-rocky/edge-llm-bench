@@ -1,12 +1,12 @@
 # ddp-bench — the Route B instrumentation-test APK (LiteRT-LM via the Maven AAR)
 
 One Android instrumentation test that downloads a `.litertlm` from the Hugging Face Hub, runs the
-8-question correctness gate, measures the repo's `short-chat` task N times through the official
+8-question correctness check, measures the repo's `short-chat` task N times through the official
 `litertlm-android` Kotlin API, and writes one `schema/result.v1.json` record per run where adb or the
 Developer Device Platform (DDP) can pull it. Design, DDP submission runbook and what is still
 unverified: `docs/ddp-integration.md`.
 
-Everything the native Android lane discloses (`methodology/android.md`) is disclosed here the same
+This test records the same details as the native Android runner (`methodology/android.md`) in the same
 way, in the record: the AAR is the engine (`engineVersion: litertlm-android:<v>`, `engineArtifact`
 = the resolved AAR's sha256, both generated at build time from the classpath, never typed), the
 prompt and budget are copied from `prompts/text/` at build time, the sampler is the engine default
@@ -48,7 +48,7 @@ The script refuses to start on a phone another driver holds, installs both APKs,
 | `task` | `short-chat` | or `native-benchmark-<P>x<D>` (the Kotlin `benchmark()`: fixed prefill/decode token counts) |
 | `runs` / `cooldown_s` | `3` / `60` | fresh `Engine` per run; seconds between runs |
 | `max_output_tokens` | task budget (`prompts/text/budgets.tsv`) | `ConversationConfig.maxOutputToken`; the record carries the real generated count |
-| `gate` | `true` | run the 8-question gate first (`prompts/correctness-gate-8.jsonl`); the bar follows the size class: sub-1B = form ok on every answer + ≥3/8 correct, 1B+ (or size unknown) = ≥6/8 correct |
+| `gate` | `true` | run the 8-question check first (`prompts/correctness-gate-8.jsonl`). For models with fewer than 1B parameters, every answer must use the required format and ≥3/8 must be correct. For models with 1B+ parameters (or an unknown size), ≥6/8 must be correct |
 | `model_params` | parsed from the repo/file name (`270m`, `0.6B`, `E2B`…) | override when the name does not state the size; picks the gate's size class |
 | `campaign` | `ddp-apk` | output subdirectory + `provenance.campaign` |
 | `context_tokens` | bundle default | `EngineConfig.maxNumTokens` |

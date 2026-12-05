@@ -183,7 +183,7 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(n, 4)
         # appended: every earlier column keeps its place (text_check, then the CPU cap pair,
         # then backend_registered, then the cap's drop, then memory, then initial cap drop)
-        self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS)
+        self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS + ["source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate,text-off-task-screen",

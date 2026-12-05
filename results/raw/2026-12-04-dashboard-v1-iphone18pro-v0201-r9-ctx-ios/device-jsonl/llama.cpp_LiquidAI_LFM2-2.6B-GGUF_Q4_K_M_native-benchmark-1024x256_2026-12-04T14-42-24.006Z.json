@@ -1,0 +1,60 @@
+{
+  "conditions" : {
+    "contextTokensAllocated" : 2048,
+    "instrument" : "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "8AE798AD-2D8F-4A70-872C-AE750A250D6F",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeTokensPerSecond" : 62.47058522554238,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 799.4039058685303,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 155.9250946044922,
+    "memoryMedianResidentMB" : 1710.609375,
+    "memoryPeakDuringDecodeMB" : 156.9875946044922,
+    "memoryPeakResidentMB" : 1710.609375,
+    "memoryPostTeardownFootprintMB" : 154.9094696044922,
+    "memorySampleCount" : 47,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1280.9544617966963,
+    "wallSeconds" : 4.881644010543823
+  },
+  "model" : {
+    "displayName" : "LFM2-2.6B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM2-2.6B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM2-2.6B-GGUF",
+    "id" : "LiquidAI\/LFM2-2.6B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1564,
+    "parameterCountB" : 2.6,
+    "primaryFile" : "LFM2-2.6B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "a759abdc5955d4ca97763e5cb7ff3940589ba898",
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-04T14:42:24Z"
+}

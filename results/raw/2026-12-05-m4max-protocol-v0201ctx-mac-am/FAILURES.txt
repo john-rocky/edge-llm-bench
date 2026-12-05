@@ -1,0 +1,2 @@
+FAIL llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 round=1
+FAIL llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 round=1

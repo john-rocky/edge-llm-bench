@@ -4,7 +4,7 @@
  "prepared": "2026-09-19",
  "source": "LibriSpeech dev-clean (Panayotov, Chen, Povey, Khudanpur 2015), speaker 1272, chapters 128104 / 135031 / 141231",
  "license": "CC BY 4.0 (LibriSpeech)",
- "audio_format": "WAV, 16 kHz, mono, 16-bit PCM; files inherited from the 2026-08-07 moonshine card work (~/Downloads/depthanything-android/moonshine_card_work/wavs), conversion tool not recorded there \u2014 the sha256 here is the pin",
+ "audio_format": "WAV, 16 kHz, mono, 16-bit PCM; conversion tool not recorded \u2014 the sha256 here is the pin",
  "stream": {
   "order": [
    "1272-128104-0001",

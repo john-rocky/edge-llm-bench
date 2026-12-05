@@ -1,7 +1,7 @@
 # Diagnostics behind the 2026-09-01 upstream issues (not campaign rows)
 
-Post-baseline probes — DIAGNOSTIC runs, off the standing protocol; never
-pool them with campaign records.
+These diagnostic runs followed the baseline runs and used a different test procedure.
+Keep their results separate from the regular benchmark records.
 
 - `granite_5m_cap1024.{jsonl,turns.ndjson}` — endurance-chat-5m with
   `ENDURANCE_TURN_CAP=1024` (protocol cap is 256). The refutation test for

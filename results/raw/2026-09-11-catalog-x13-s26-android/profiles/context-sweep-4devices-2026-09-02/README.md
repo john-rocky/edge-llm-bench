@@ -7,7 +7,7 @@ from LiteRT-LM main `c363e172` (2026-09-01), XNNPACK path = the "A" side of
 each pair (`--enable_ynnpack` off); the "B" side is the experimental YNNPACK
 delegate. `--benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256`,
 8 paired reps, driver `bench_ab.py`; each directory holds `runs.jsonl` (per-rep speeds + flags; the per-rep engine logs stay in the
-lab tree, 23 MB). `*_maxtokNNNN` = 1024-token prefill under `--max_num_tokens=NNNN`;
+original benchmark workspace, 23 MB). `*_maxtokNNNN` = 1024-token prefill under `--max_num_tokens=NNNN`;
 `*_prefillNNNN` = the cache filled by an NNNN-token prefill. `prof_m4/` = the
 M4 Max `--enable_profiling` runs, parsed by `prof_summarize.py`.
 

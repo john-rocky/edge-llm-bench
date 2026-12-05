@@ -1,7 +1,7 @@
 # ExecuTorch runner output fixtures (android/bench/selftest.py)
 
-Verbatim output of ExecuTorch v1.5.1's runners, kept for the parser and runner checks of the
-executorch arm (docs/executorch-arm-v1.md). Not measurements: smoke launches.
+These files contain verbatim output from ExecuTorch v1.5.1. The tests use them to check the parser and runner for the
+ExecuTorch benchmarks (docs/executorch-arm-v1.md). The output came from basic launch checks.
 
 | file | what |
 |---|---|

@@ -1,0 +1,7 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-04 20:12:25
+cells: /Users/USER/code/standup/drafts/2026-12-04-mac-protocol-gemma4-v019/m4max-protocol-gemma4-v019-llama.cells
+
+The run used a 4096-token context instead of the requested 2048 tokens.
