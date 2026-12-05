@@ -386,6 +386,40 @@
         "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
       },
       "built": "android/scripts/build_litert_lm_main.sh at v0.20.0-pregpu (bazel source build, 2026-11-30; commit 95df4c2a932b4917ace66fcfef6c154e8d2a6699); LITERTLM_GPU_ACCELERATOR=prebuilt: runtime/executor:default_static_gpu_accelerator's Android branch emptied, the GPU accelerator = libLiteRtClGlAccelerator.so, com.google.ai.edge.litert:litert-gpu:2.4.0 (Google Maven; AAR sha256 9bf935660d3ba33c45e43345fe77b7f4cc0d8f63ec8e007e45994863254385b2), its jni/arm64-v8a/libLiteRtClGlAccelerator.so: the GPU accelerator that com.google.ai.edge.litertlm:litertlm-android:0.20.0 depends on (Google's build, in so_files), loaded at run time; top-k sampler: static"
+    },
+    "v0.20.0": {
+      "requested_tag": "v0.20.0",
+      "observed": "v0.20.0",
+      "litert_lm_main_sha256": "81ee4707d04201d5ff1203e2ca8497dcfb438425e13aa1fbb535b57e44bc5dfb",
+      "litert_lm_advanced_main_sha256": "f36935e9ea1a30497a77e7b187f68864407952946bfa7d642616bc32acd7ef0f",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.0 (bazel source build, 2026-11-30; commit 95df4c2a932b4917ace66fcfef6c154e8d2a6699)"
+    },
+    "v0.20.1-pregpu": {
+      "requested_tag": "v0.20.1",
+      "observed": "v0.20.1",
+      "litert_lm_main_sha256": "cfab2045991da71687b03a736aef54abecddb0637b4d59f9694a1480de06273f",
+      "litert_lm_advanced_main_sha256": "2e8f5203d6c763aec39198842fcad88b863c2c82f1fa0ee0fed6914ebe51e2df",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libLiteRtClGlAccelerator.so": "89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.1-pregpu (bazel source build, 2026-12-04; commit 12e5b6543934ee7a8707dbf8b8093dd232ce52d9) with an include path for ml_drift flatc in the build files; LITERTLM_GPU_ACCELERATOR=prebuilt: the GPU accelerator = libLiteRtClGlAccelerator.so of com.google.ai.edge.litert:litert-gpu:2.4.1 (Google Maven; AAR sha256 6364a5376c5e5634730dd3b937fc15826e3942ef5ceb7587be2a8b4b06fe6481), the one com.google.ai.edge.litertlm:litertlm-android:0.20.1 depends on"
+    },
+    "v0.20.1": {
+      "requested_tag": "v0.20.1",
+      "observed": "v0.20.1",
+      "litert_lm_main_sha256": "453349d0229df0591e60653104ca82659fb83121b3d3baad157c4065dfa6d1a2",
+      "litert_lm_advanced_main_sha256": "dd7300c3cce08444e2cdac7429bdd3f81899ad22b06479258f94552c5082f0f2",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.1 (bazel source build, 2026-12-04; commit 12e5b6543934ee7a8707dbf8b8093dd232ce52d9) with an include path for ml_drift flatc in the build files"
     }
   },
   "litertlm-android": {
