@@ -3081,10 +3081,14 @@ def main():
        f"executorch native row of a Gemma 4 export stops before any launch "
        f"(rc {g4_native.returncode}, {g4_native.stderr.strip()[-160:]!r})")
     # the summary row of an executorch record, and its pool (build_summary, arm_row)
+    def iter_executorch_records(raw_dirs=None, *, with_source_key=False):
+        # Each fixture record comes from a campaign JSON file, with no per-file source key.
+        for path, record in recs_et:
+            yield (path, record, "") if with_source_key else (path, record)
+
     with patch.object(build_summary, "ROOT", raw_root.rsplit(os.sep + "raw", 1)[0]), \
          patch.object(build_summary, "OUT", os.path.join(tmp, "summary-et")), \
-         patch.object(build_summary, "iter_device_records",
-                      lambda: [(f, r) for f, r in recs_et]):
+         patch.object(build_summary, "iter_device_records", iter_executorch_records):
         os.makedirs(build_summary.OUT, exist_ok=True)
         path, _ = build_summary.build_device()
     rows_et = list(csv.DictReader(open(path)))
