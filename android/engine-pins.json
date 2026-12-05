@@ -401,6 +401,7 @@
     "v0.20.1-pregpu": {
       "requested_tag": "v0.20.1",
       "observed": "v0.20.1",
+      "engine_version": "v0.20.1",
       "litert_lm_main_sha256": "cfab2045991da71687b03a736aef54abecddb0637b4d59f9694a1480de06273f",
       "litert_lm_advanced_main_sha256": "2e8f5203d6c763aec39198842fcad88b863c2c82f1fa0ee0fed6914ebe51e2df",
       "so_files": {
