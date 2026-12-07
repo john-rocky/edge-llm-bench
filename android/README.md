@@ -284,8 +284,8 @@ LITERTLM_TAG=v0.20.0 LITERTLM_GPU_ACCELERATOR=prebuilt \
 
 After any LiteRT-LM Android build, read one GPU
 launch's log: unless it says `Dynamically loaded GPU
-accelerator(libLiteRtGpuAccelerator.so) registered` (on `v0.20.0-pregpu`:
-`accelerator(libLiteRtClGlAccelerator.so)`), measure no GPU row on that
+accelerator(libLiteRtGpuAccelerator.so) registered` (on `v0.20.0-pregpu`
+and `v0.20.1-pregpu`: `accelerator(libLiteRtClGlAccelerator.so)`), measure no GPU row on that
 build. Every GPU record names it in `conditions.gpuAccelerator` (with
 `gpuAcceleratorLine`), and the post holds a GPU row that is not
 `prebuilt-dynamic` (`gpu-accelerator-static`, docs/session-check-v1.md).
