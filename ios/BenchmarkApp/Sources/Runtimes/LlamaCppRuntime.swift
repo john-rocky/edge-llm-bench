@@ -269,6 +269,11 @@ public actor LlamaCppRuntime: LLMRuntime {
         guard llama_decode(context, b) == 0 else {
             throw LLMRuntimeError.generationFailed("llama_decode (prefill) failed")
         }
+        // Sample the first token before ending the prefill timer: llama_decode() submits
+        // Metal work asynchronously, so llama_sampler_sample() is the barrier that waits
+        // for the final prefill ubatch's logits (matching nativeBenchmark and MLX's
+        // promptTime = prepare + wait for first token).
+        var newToken = llama_sampler_sample(sampler, context, -1)
         let prefillEnd = CFAbsoluteTimeGetCurrent()
 
         var nCur = Int32(promptTokens.count)
@@ -279,7 +284,6 @@ public actor LlamaCppRuntime: LLMRuntime {
         while generatedCount < parameters.maxTokens {
             try Task.checkCancellation()
 
-            let newToken = llama_sampler_sample(sampler, context, -1)
             if llama_vocab_is_eog(vocab, newToken) {
                 stopReason = .stop
                 break
@@ -293,6 +297,10 @@ public actor LlamaCppRuntime: LLMRuntime {
             generatedCount += 1
             nCur += 1
 
+            if generatedCount >= parameters.maxTokens {
+                break
+            }
+
             // Re-prepare batch for one new token.
             b.n_tokens = 0
             llama_batch_add(&b, newToken, nCur - 1, [0], true)
@@ -301,6 +309,7 @@ public actor LlamaCppRuntime: LLMRuntime {
                 stopReason = .error
                 break
             }
+            newToken = llama_sampler_sample(sampler, context, -1)
         }
         let decodeEnd = CFAbsoluteTimeGetCurrent()
 
