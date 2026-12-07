@@ -1,0 +1,4 @@
+Mac Studio M4 Max (Mac16,9), macOS 27.0 (26A428), 2026-12-07 JST.
+Short-chat records span 22:49:10–22:49:37. Each model was already cached. Long prompts were measured at 22:20–22:23.
+Each configuration ran four times in one process. The first call was cold. There was no cooldown between configurations and no separate reference run.
+The Mac llama.cpp framework matched the b12973 xcframework. The engineVersion field was added on import. The benchmark used the runGenerate implementation at blob 25f906eb, as merged in 8e72dcef (edge-llm-bench PR #13).
