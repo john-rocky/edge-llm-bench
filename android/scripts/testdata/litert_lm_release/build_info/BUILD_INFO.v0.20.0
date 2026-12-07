@@ -1,0 +1,15 @@
+requested=v0.20.0
+label=v0.20.0
+commit=95df4c2a932b4917ace66fcfef6c154e8d2a6699
+describe=v0.20.0
+commit_date=2026-11-23T22:57:04Z
+subject=Update LiteRT-LM Swift package binaries to v0.20.0.
+remote=https://github.com/google-ai-edge/LiteRT-LM.git
+ndk=29.0.13113456
+bazel=7.6.1
+bazelisk=1.29.0
+built=2026-11-30T04:48:52Z
+host_arch=arm64
+gpu_accelerator=as built (static from source on main of 2026-10-23)
+bazel_startup=--batch
+bazel_args=--jobs=5

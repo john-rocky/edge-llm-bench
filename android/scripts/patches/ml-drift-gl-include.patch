@@ -1,0 +1,10 @@
+--- a/WORKSPACE
++++ b/WORKSPACE
+@@ -542,6 +542,7 @@
+     # "@//ml_drift_delegate/...", which only resolves when LiteRT is the main
+     # repository; point it at @litert instead.
+     patch_cmds = [
++        "perl -pi -e 's|-I [.]|-I . -I external/ml_drift|' ml_drift/gl/BUILD",
+         "sed -i -e 's|\"@//ml_drift_delegate/|\"@litert//ml_drift_delegate/|g' ml_drift/common/task/BUILD ml_drift/common/kernels/BUILD",
+     ],
+     repo_mapping = {

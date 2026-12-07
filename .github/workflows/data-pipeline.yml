@@ -85,6 +85,16 @@ jobs:
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
 
+  release-day-selftest:
+    name: LiteRT-LM Android release selftest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python scripts/test_release_litert_lm_android.py
+
   scripts-compile:
     name: every script parses
     runs-on: ubuntu-latest
@@ -94,7 +104,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: py_compile all python
-        run: python -m py_compile scripts/*.py android/bench/*.py android/ddp/*.py android/scripts/pins_add.py ios/ddp/*.py bench
+        run: python -m py_compile scripts/*.py android/bench/*.py android/ddp/*.py android/scripts/pins_add.py android/scripts/release_litert_lm_android.py ios/ddp/*.py bench
       - name: bash -n all shell scripts
         run: for f in scripts/*.sh android/scripts/*.sh android/ddp/*.sh ios/BenchmarkApp/scripts/*.sh; do bash -n "$f" || exit 1; done
 

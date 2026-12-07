@@ -1,0 +1,1 @@
+The tag's `prebuilt/android_arm64` folder has no GPU accelerator library, so this build takes `$aar_member` from `com.google.ai.edge.litert:litert-gpu:$gpu_version` on Google Maven, the version that `com.google.ai.edge.litertlm:litertlm-android:$engine_version` depends on.

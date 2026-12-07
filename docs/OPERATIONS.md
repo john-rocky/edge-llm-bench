@@ -51,6 +51,7 @@ loudly instead of rebuilding the summary and looking like a capture.
      SHA256SUMS) to a GitHub release `android-litert-lm-<tag>` — upstream
      ships no Android binary, so the release asset is what lets anyone else
      skip the bazel+NDK build.
+   - For the two LiteRT-LM Android release assets, use the [release script](../android/scripts/release_litert_lm_android.py) and its [README](../android/scripts/README-release-litert-lm-android.md).
    - Before the first sitting on the new tag, run one launch of each Android
      runner path (short chat, the 1024-token text task, the 1024/256 protocol
      pair) on one phone, add its console to `android/bench/testdata/litert-lm/`
