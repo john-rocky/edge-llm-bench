@@ -1,0 +1,81 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 2048,
+    "flashAttn" : "auto, set to enabled",
+    "promptVersion" : "noref-2026-10-19",
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "9F8F2EF8-B8B3-42FD-9A24-A157148EB9CC",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 60.403200778027276,
+    "decodeTokensPerSecondWallClock" : 60.16874008008809,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 282,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 16.460895538330078,
+    "interTokenLatencyP95MS" : 17.968058586120605,
+    "interTokenLatencyP99MS" : 18.245935440063477,
+    "memoryAfterGenerationMB" : 276.7699890136719,
+    "memoryAfterLoadMB" : 276.6762390136719,
+    "memoryBaselineMB" : 276.6606140136719,
+    "memoryFinalResidentMB" : 3291.390625,
+    "memoryMedianMB" : 278.7699890136719,
+    "memoryMedianResidentMB" : 3291.390625,
+    "memoryPeakDuringDecodeMB" : 281.8481140136719,
+    "memoryPeakResidentMB" : 3291.4375,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1123,
+    "promptTokensPerSecond" : 4056.8899484771387,
+    "promptTokensPerSecondWallClock" : 3978.6726943911585,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 4.5203399658203125
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Gemma 4 E2B Q4_K_M (GGUF, PTQ)",
+    "hfFilePatterns" : [
+      "gemma-4-E2B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/gemma-4-E2B-it-GGUF",
+    "id" : "unsloth\/gemma-4-E2B-it-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1700,
+    "parameterCountB" : 2,
+    "primaryFile" : "gemma-4-E2B-it-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M (PTQ)"
+  },
+  "modelRevision" : "0314792d7f1f7e229411f620751375812bb9faf2",
+  "outputSample" : "Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:\n\n1. **Real-time, ultra-low-latency sensor processing:** On-device AI can process raw data streams from the camer",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-07T17:31:41Z"
+}

@@ -1,0 +1,79 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 768,
+    "flashAttn" : "auto, set to enabled",
+    "thinking" : "template-default"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "496C3F7A-3B9A-492B-8FD5-5A8AC5B30B81",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 193.13115589449768,
+    "decodeTokensPerSecondWallClock" : 191.65268863435617,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 37,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.061984062194824,
+    "interTokenLatencyP95MS" : 5.993962287902832,
+    "interTokenLatencyP99MS" : 6.201982498168945,
+    "memoryAfterGenerationMB" : 222.6899185180664,
+    "memoryAfterLoadMB" : 230.5180435180664,
+    "memoryBaselineMB" : 230.5180435180664,
+    "memoryFinalResidentMB" : 695.15625,
+    "memoryMedianMB" : 230.5180435180664,
+    "memoryMedianResidentMB" : 695.15625,
+    "memoryPeakDuringDecodeMB" : 230.5649185180664,
+    "memoryPeakResidentMB" : 695.15625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 19,
+    "promptTokensPerSecond" : 578.1930943415391,
+    "promptTokensPerSecondWallClock" : 519.2255508789304,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 0.6992520093917847
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/Qwen3-0.6B-GGUF",
+    "id" : "unsloth\/Qwen3-0.6B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 397,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "Qwen3-0.6B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+  "outputSample" : "<think>\nOkay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remember, it's about using AI models that run on",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-07T23:17:47Z"
+}
