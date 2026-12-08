@@ -1,0 +1,6 @@
+# iPhone 18 Pro Qwen3-0.6B protocol configurations for December 5, 2026.
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 cooldown=300
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048

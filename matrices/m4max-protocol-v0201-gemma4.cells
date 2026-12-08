@@ -1,0 +1,9 @@
+# Mac Studio M4 Max Gemma 4 protocol configurations for December 4 and 5, 2026.
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=300
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300

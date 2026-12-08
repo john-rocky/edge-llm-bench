@@ -1,7 +1,7 @@
 {
  "campaign": "results/raw/2026-12-04-dashboard-v1-iphone18pro-v0201-r8-s1-ios",
  "phase": "payload",
- "cells": "/Users/USER/code/standup/drafts/2026-12-02-iphone18pro-5-device/iphone18pro-r8-s1.cells",
+ "cells": "matrices/iphone18pro-protocol-v0201-gemma4-cpu-gpu.cells",
  "device_key": "iphone18pro",
  "device_display": "iPhone 18 Pro",
  "device_identifier": "iPhone19,2",

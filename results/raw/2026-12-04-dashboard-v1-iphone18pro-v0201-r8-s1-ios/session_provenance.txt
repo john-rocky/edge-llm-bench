@@ -1,6 +1,6 @@
     • OS Build Update: 24B5099f
     • OS Version: 27.2
 session start 2026-12-04 10:31:32
-cells: /Users/USER/code/standup/drafts/2026-12-02-iphone18pro-5-device/iphone18pro-r8-s1.cells
+cells: matrices/iphone18pro-protocol-v0201-gemma4-cpu-gpu.cells
 
 The run used a 4096-token context instead of the requested 2048 tokens.
