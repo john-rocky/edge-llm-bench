@@ -461,11 +461,50 @@ def android_free_gb(serial):
         return None
 
 
+# A phone may hang on the Windows PC instead of this Mac (2026-12-08: the two Pixels). The PC's
+# adb server is reached through a local port that ssh forwards to the PC (BENCH_PC_ADB_SOCKET
+# overrides it); write 127.0.0.1, never localhost. The Mac's own server is tried first.
+PC_ADB_SOCKET = os.environ.get("BENCH_PC_ADB_SOCKET", "tcp:127.0.0.1:5038")
+_LOCAL_ADB_SOCKET = os.environ.get("ADB_SERVER_SOCKET")
+
+
+def _adb_devices(socket):
+    env = dict(os.environ)
+    if socket:
+        env["ADB_SERVER_SOCKET"] = socket
+    else:
+        env.pop("ADB_SERVER_SOCKET", None)
+    rc, out = sh(["adb", "devices"], timeout=20, env=env)
+    return {ln.split()[0]: ln.split()[1] for ln in out.splitlines()[1:]
+            if len(ln.split()) >= 2} if rc == 0 else {}
+
+
+def android_server(serial):
+    """(adb server socket or None for the Mac's own, state word) for the serial; (None, None) when
+    neither server lists it."""
+    for socket in (_LOCAL_ADB_SOCKET, PC_ADB_SOCKET):
+        state = _adb_devices(socket).get(serial)
+        if state:
+            return socket, state
+    return None, None
+
+
+def use_adb_server(serial):
+    """Point this process and every tool it starts (run_campaign, run_cell, adb) at the server that
+    lists the serial. One device per firing, so a process-wide setting is safe."""
+    socket, _ = android_server(serial)
+    if socket:
+        os.environ["ADB_SERVER_SOCKET"] = socket
+        if socket != _LOCAL_ADB_SOCKET:
+            log(f"{serial}: reached through the PC's adb server ({socket})")
+    else:
+        os.environ.pop("ADB_SERVER_SOCKET", None)
+
+
 def android_state(serial):
-    """adb's state word for the serial ('device', 'unauthorized', ...) or None."""
-    rc, out = sh(["adb", "devices"])
-    return next((ln.split()[1] for ln in out.splitlines()[1:]
-                 if ln.strip() and ln.split()[0] == serial), None)
+    """adb's state word for the serial ('device', 'unauthorized', ...) or None, from the Mac's
+    server or the PC's."""
+    return android_server(serial)[1]
 
 
 def android_uptime_hours(serial):
@@ -630,6 +669,7 @@ def preflight_android(dev, dry, cells_files=()):
         raise NotReady(f"{serial} not visible to adb — plug it in")
     if state != "device":
         raise NotReady(f"{serial} adb state {state!r} — authorize USB debugging")
+    use_adb_server(serial)
     for ln in pgrep("run_campaign.py|run_cell.py"):
         # run_cell.py names its phone in argv (--serial); a campaign driver names it only
         # in its environment (driver_serial), so the job's own sitting on another phone
