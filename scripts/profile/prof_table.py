@@ -62,7 +62,10 @@ def group(node_type):
     s = node_type.lower()
     if "fully connected" in s or "fc1x1" in s or "fully_connected" in s or "convolution" in s:
         return "gemv"
-    if any(k in s for k in ("batch matrix", "batched_mat_mul", "softmax", "slice",
+    # "sdpa" (2026-12-08): ML Drift's flash_decode_sdpa_split / _combine kernels on the
+    # OpenCL GPU are the decode attention; before this they fell into "other". Tables
+    # written before that date keep the old grouping.
+    if any(k in s for k in ("batch matrix", "batched_mat_mul", "softmax", "slice", "sdpa",
                             "add_values_to_cache", "dynamic_update", "concat")):
         return "attn+kv"
     if "upload" in s or "download" in s:
