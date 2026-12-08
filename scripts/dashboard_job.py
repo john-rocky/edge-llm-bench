@@ -1813,6 +1813,30 @@ def android_rotate(serial, previous_files, next_file, dry):
     return sorted(drop)
 
 
+def android_drop_stale(serial, keep_files, dry):
+    """Delete pushed model copies that no file in `keep_files` uses (the device's halves and the
+    anchors): copies left by other matrices or older weeks, with their engine caches and
+    firstEver markers. android_rotate never drops these, so they piled up (2026-12-09, Pixel 8a:
+    14 old copies, 13 GB, half a skipped). The host HF cache re-pushes a file when a cells file
+    needs it again."""
+    keep = set()
+    for f in keep_files:
+        keep |= android_models_of(f)
+    rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/models"), timeout=60)
+    if rc != 0:
+        return []
+
+    def kept(name):
+        return any(name == k or name.startswith(k + "_") or name.startswith(k + ".") for k in keep)
+    drop = sorted(n for n in (ln.strip() for ln in out.splitlines()) if n and "/" not in n and not kept(n))
+    for name in drop:
+        cmd = f"rm -rf {ANDROID_DEV_DIR}/models/{name} {ANDROID_DEV_DIR}/markers/{name}.*.cachebuilt"
+        log(("[dry-run] " if dry else "") + f"adb shell {cmd}")
+        if not dry:
+            sh(adb_cmd(serial, "shell", cmd), timeout=120)
+    return drop
+
+
 def android_footprint_gb(serial, cells_file):
     """On-device size of one half's pushed copies with the caches beside them
     (same globs as android_rotate): the free space that half needs on a phone
@@ -2158,6 +2182,13 @@ def attempt(schedule, key, dev, attempt_no, args):
                     free = android_free_gb(dev["serial"]) if not dry else free
                     log(f"rotated out {len(dropped)} pushed copies; free now "
                         f"{free:.1f} GB" if free is not None else "rotated; free unknown")
+                if free is not None and free < floor:
+                    # then the copies no half of this device and no anchor uses
+                    keep_files = [h["cells"] for h in dev["split"]] + [cells_file, schedule["anchors"]]
+                    stale = android_drop_stale(dev["serial"], keep_files, dry)
+                    free = android_free_gb(dev["serial"]) if not dry else free
+                    log(f"dropped {len(stale)} copies no half or anchor uses; free now "
+                        f"{free:.1f} GB" if free is not None else "dropped; free unknown")
                 if free is not None and free < floor and not dry:
                     log(f"still {free:.1f} GB < floor {floor} GB for {cells_file} — "
                         "skipping this half (needs a human look at the device storage)")
