@@ -115,15 +115,27 @@ def profiled_run(cell, ctx, serial, timeout, prof_dir, control_path, tag, backen
     pins = run_cell.load_pins()
     model_dev, model_local = run_cell.ensure_model(cell["model_id"], cell["opts"].get("file"),
                                                    cell["runtime"], serial)
+    # The cell's engine-build= side build, as the control ran it (run_campaign.planned_command):
+    # until 2026-12-08 the twin always ran the flat pinned build, so a GPU cell whose control ran
+    # v0.19.0-pregpu (the prebuilt accelerator .so) was profiled on the flat build's statically
+    # linked accelerator instead.
+    engine_build = cell["opts"].get("engine-build")
+    engine_dir = f"{run_cell.ENGINES_DIR}/{engine_build}" if engine_build else None
+    model_cmd = model_dev
+    if engine_dir:
+        model_cmd = run_cell.side_model_path(engine_dir, model_dev)
+        run_cell.adb(["shell", f"mkdir -p {os.path.dirname(model_cmd)} && ln -sf {model_dev} {model_cmd}"], serial)
     cmd, binname, sampler, ctx_note = run_cell.engine_command(
-        cell["runtime"], backend, model_dev, cell["task"], None, None, None, ctx)
+        cell["runtime"], backend, model_cmd, cell["task"], None, None, None, ctx,
+        engine_dir=engine_dir, engine_build=engine_build)
     cmd += " --enable_profiling"
-    engine_version, engine_artifact = run_cell.observed_engine(binname, pins, serial)
+    engine_version, engine_artifact = run_cell.observed_engine(binname, pins, serial, engine_dir)
     raw_status, thermal_name = thermal_status(serial)
     batt = battery(serial)
     screen = screen_conditions(serial)
     t0 = time.time()
-    console, exit_code, rss_mb = run_cell.run_once(cmd, binname, serial, timeout)
+    console, exit_code, rss_mb = run_cell.run_once(
+        cmd, binname, serial, timeout, env=run_cell.launch_env(engine_dir, backend, cell["runtime"]))
     elapsed = time.time() - t0
     end_status, end_name = thermal_status(serial)
     metrics = parsers.parse_litert(console)
@@ -140,6 +152,7 @@ def profiled_run(cell, ctx, serial, timeout, prof_dir, control_path, tag, backen
         "runtime": f"litert-lm-{backend}",
         "engineVersion": engine_version,
         "engineArtifact": engine_artifact,
+        "engineBuild": engine_build,
         "model": {"id": cell["model_id"], "quantization": run_cell.guess_quant(model_dev),
                   "file": os.path.basename(model_dev),
                   "sha256": control.get("model", {}).get("sha256") or run_cell.sha256_file(model_local)},
