@@ -23,12 +23,11 @@ mkdir -p "$app/scripts"
 cp "$repo/ios/BenchmarkApp/scripts/stamp_engine_pins.sh" "$app/scripts/"
 cp "$repo/ios/BenchmarkApp/project-yardstick-release.yml" "$app/"
 resolved=project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-lock="$repo/ios/BenchmarkApp/BenchmarkApp.xcodeproj/$resolved"
 python3 "$repo/scripts/prepare_mac_side.py" "$repo" "$tag" "$app" "$work/cache"
 (cd "$app" && xcodegen generate --spec project-side.yml)
 project="$app/YardstickRelease.xcodeproj"
 mkdir -p "$(dirname "$project/$resolved")"
-cp "$lock" "$project/$resolved"
+cp "$app/Package.resolved" "$project/$resolved"
 packages="$dd/SourcePackages"
 xcodebuild -project "$project" -scheme yardstick -configuration Release \
     -destination 'platform=macOS,arch=arm64' -derivedDataPath "$dd" \
@@ -36,8 +35,12 @@ xcodebuild -project "$project" -scheme yardstick -configuration Release \
     -onlyUsePackageVersionsFromResolvedFile -disablePackageRepositoryCache \
     -scmProvider system -skipPackagePluginValidation -skipMacroValidation \
     ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
-rev="$(git -C "$packages/checkouts/mlx-swift-lm" rev-parse HEAD)"
-[[ "$rev" == "$(cat "$stage/mlx.revision")" ]] || { echo "Unexpected MLX checkout $rev" >&2; exit 1; }
+for package in swift-jinja swift-transformers; do
+    actual="$(git -C "$packages/checkouts/$package" rev-parse HEAD)"
+    expected="$(python3 -c 'import json, sys; print(next(p["state"]["revision"] for p in json.load(open(sys.argv[1]))["pins"] if p["identity"] == sys.argv[2]))' "$app/Package.resolved" "$package")"
+    [[ "$actual" == "$expected" ]] || { echo "Unexpected $package revision $actual" >&2; exit 1; }
+    echo "$package $actual"
+done
 mkdir -p "$products/Frameworks"
 ditto "$app/Vendored/llama.xcframework/macos-arm64_x86_64/llama.framework" "$products/Frameworks/llama.framework"
 "$products/yardstick" version | grep -Fx "engine-build=$tag"

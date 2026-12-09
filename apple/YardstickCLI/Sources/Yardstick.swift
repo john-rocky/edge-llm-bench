@@ -62,6 +62,21 @@ struct YardstickApp {
             print("engine-build=\(MacSideBuild.tag)")
             #endif
             print("yardstick flavor=\(buildFlavor) harness=\(BenchmarkRunner.harnessStamp)")
+        #if YARDSTICK_MAC_SIDE
+        case "mlx-answer-ids":
+            guard argv.count >= 4, let limit = Int(argv[2]), limit > 0,
+                  let model = ModelCatalog.mlx.first(where: { $0.id == "mlx-community/Qwen4-35B-A3B-4bit-text" }),
+                  ProcessInfo.processInfo.environment["BENCH_MODELS_DIR"] != nil else {
+                throw CLIError.invalidArgument("Set BENCH_MODELS_DIR and pass mlx-answer-ids OUTPUT MAX_TOKENS PROMPT...")
+            }
+            let runtime = MLXRuntime()
+            try await runtime.loadModel(model) { _ in }
+            var answers = [MLXRuntime.AnswerIDs]()
+            for prompt in argv.dropFirst(3) {
+                answers.append(try await runtime.answerIDs(prompt: prompt, maxTokens: limit))
+            }
+            try JSONEncoder().encode(answers).write(to: URL(fileURLWithPath: argv[1]), options: .atomic)
+        #endif
         case "debug-render":
             // Diagnostic: show EXACTLY what the engine renders for a short
             // scripted conversation — preface, per-message render, and the

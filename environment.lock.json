@@ -6,7 +6,7 @@
     "qwen4-side-20261209": {
       "since": "2026-12-09",
       "yardstick_dir": ".build/dd-mac-qwen4-side-20261209",
-      "note": "By hand only. LiteRT-LM uses a nightly build. MLX awaits qwen4_moe support.",
+      "note": "By hand only. LiteRT-LM uses a nightly build. MLX uses a Qwen4 development revision.",
       "arms": {
         "llama.cpp": {
           "version": "b13095",
@@ -20,9 +20,27 @@
           "artifact_sha256": "fe928cd0a77a59e0e1d026b9405622e5b851c17118e9ec35e44cda929a2da319"
         },
         "mlx-swift": {
-          "version": "ca661dc6885f8603e911746838b60d312439a368",
-          "artifact_url": "https://api.github.com/repos/ml-explore/mlx-swift-lm/tarball/3.33.0",
-          "artifact_sha256": "c77a1a4a61915fda6990f24c84de6946047c2016df84ada8e592ec089f3b6471"
+          "version": "76f0bb553b19c3d861b515cffefd1056218650ce",
+          "artifact_url": "https://api.github.com/repos/ml-explore/mlx-swift-lm/tarball/76f0bb553b19c3d861b515cffefd1056218650ce",
+          "artifact_sha256": "1b2c568fa222ec4c98611d9ff165d30d9af22eb96c3852bd19db548824d9b68e",
+          "source_url": "https://github.com/ml-explore/mlx-swift-lm/pull/870",
+          "packages": {
+            "swift-jinja": {
+              "version": "3.3.0",
+              "revision": "cf4b7a9ede19e5475c211986c03fe0ac5a5b2abb",
+              "source_url": "https://github.com/huggingface/swift-jinja/tree/cf4b7a9ede19e5475c211986c03fe0ac5a5b2abb"
+            },
+            "swift-transformers": {
+              "version": "1.4.0",
+              "revision": "402a8a1105f52038b0949d9596981fc9e32bed17",
+              "source_url": "https://github.com/huggingface/swift-transformers/tree/402a8a1105f52038b0949d9596981fc9e32bed17"
+            },
+            "yyjson": {
+              "version": "0.13.0",
+              "revision": "6447536015f3d600f3d65323b10976103b337ca7",
+              "source_url": "https://github.com/huggingface/swift-transformers/blob/402a8a1105f52038b0949d9596981fc9e32bed17/Package%40swift-6.1.swift"
+            }
+          }
         }
       }
     }

@@ -85,7 +85,12 @@ def prepare(repo, tag, app, cache):
     subprocess.run(["patch", "--batch", "-F", "0", "-p1", "-i",
                     patches / "litert-lm-nightly-20261208-benchmarkinfo-turns.patch"], cwd=package, check=True)
 
-    fetch(mlx["artifact_url"], cache / "mlx-swift-lm.tar.gz", mlx["artifact_sha256"])
+    archive = cache / "mlx-swift-lm.tar.gz"
+    fetch(mlx["artifact_url"], archive, mlx["artifact_sha256"])
+    # A pull request head need not be reachable from any upstream release or branch.
+    source = vendor / "mlx-swift-lm"
+    source.mkdir()
+    subprocess.run(["tar", "-xzf", archive, "--strip-components=1", "-C", source], check=True)
     # Compile the witness into the executable. Renaming or copying the binary,
     # or setting BENCH_ENGINE_PINS_FILE, cannot turn it into a pinned yardstick.
     lines = [f'    static let tag = "{tag}"', '    static let pins: [String: [String: String]] = [']
@@ -94,21 +99,25 @@ def prepare(repo, tag, app, cache):
         artifact = f'{pin["artifact_url"]} sha256:{pin["artifact_sha256"]}'
         lines.append(f'        "{arm}": ["version": "{version}", "artifact": "{artifact}"],')
     (app / "Sources/Models/MacSideBuild.swift").write_text("enum MacSideBuild {\n" + "\n".join(lines) + "\n    ]\n}\n")
-    (app.parents[1] / "mlx.revision").write_text(mlx["version"] + "\n")
-
-    # Inherit the existing three-engine project; use the dashboard's locked MLX
-    # packages and its current prefill implementation. The generated project lives here.
     resolved = repo / "ios/BenchmarkApp/BenchmarkApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-    pins = {p["identity"]: p["state"] for p in json.loads(resolved.read_text())["pins"]}
-    if pins["mlx-swift-lm"]["revision"] != mlx["version"]:
-        sys.exit("The resolved MLX revision differs from this side build")
+    lock = json.loads(resolved.read_text())
+    lock["pins"] = [p for p in lock["pins"] if p["identity"] != "mlx-swift-lm"]
+    pins = {p["identity"]: p for p in lock["pins"]}
+    for identity, pin in mlx["packages"].items():
+        pins[identity]["state"] = {"version": pin["version"], "revision": pin["revision"]}
+    (app / "Package.resolved").write_text(json.dumps(lock, indent=2) + "\n")
     (app / "project-side.yml").write_text(f"""include:
   - project-yardstick-release.yml
 packages:
   mlx-swift:
-    exactVersion: "{pins['mlx-swift']['version']}"
+    exactVersion: "{pins['mlx-swift']['state']['version']}"
   mlx-swift-lm:
-    revision: {mlx['version']}
+    path: Vendored/mlx-swift-lm
+  swift-jinja:
+    url: https://github.com/huggingface/swift-jinja.git
+    exactVersion: "{mlx['packages']['swift-jinja']['version']}"
+  swift-transformers:
+    exactVersion: "{mlx['packages']['swift-transformers']['version']}"
 targets:
   yardstick:
     sources:

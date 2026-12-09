@@ -133,6 +133,31 @@ public actor MLXRuntime: LLMRuntime {
         }
     }
 
+    #if YARDSTICK_MAC_SIDE
+    struct AnswerIDs: Encodable, Sendable {
+        let prompt: String
+        let inputIDs: [Int]
+        let generatedIDs: [Int]
+    }
+
+    func answerIDs(prompt: String, maxTokens: Int) async throws -> AnswerIDs {
+        guard let container else { throw LLMRuntimeError.modelNotLoaded }
+        return try await container.perform { context in
+            let input = try await context.processor.prepare(input: UserInput(prompt: prompt))
+            let inputIDs = input.text.tokens.asArray(Int.self)
+            let stream = try MLXLMCommon.generateTokens(
+                input: input, parameters: GenerateParameters(maxTokens: maxTokens, temperature: 0, topP: 1),
+                context: context, includeStopToken: true
+            )
+            var ids = [Int]()
+            for await event in stream {
+                if case .token(let id) = event { ids.append(id) }
+            }
+            return AnswerIDs(prompt: prompt, inputIDs: inputIDs, generatedIDs: ids)
+        }
+    }
+    #endif
+
     /// The counts and clocks of one `nativeBenchmark` call.
     public struct NativeBenchmarkResult: Sendable {
         /// token ids handed to the one prefill (the LMInput's length)
