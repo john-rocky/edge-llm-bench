@@ -230,7 +230,7 @@ struct YardstickApp {
         // Gated to a legacy gemma4 PLE id (bundle folder `gemma4_*`) so it never leaks into
         // another cell — the stock Gemma 4 ids contain "gemma4" too and must not get it.
         // CoreAIRuntime is not in the SwiftPM build, which has no core-ai runtime at all.
-        #if !YARDSTICK_SPM
+        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
         if (runtimeID == "core-ai" || runtimeID == "coreai"),
            CoreAIRuntime.needsEarlySingleStepPrefill(modelId: modelID ?? ""),
            getenv("COREAI_CHUNK_THRESHOLD") == nil {
@@ -780,7 +780,7 @@ struct YardstickApp {
         runtime: any LLMRuntime, runtimeID: String, model: ModelInfo,
         spec: (prefill: Int, decode: Int), trials: Int, contextTokens: Int?, outputPath: String?
     ) async throws {
-        #if !YARDSTICK_SPM
+        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
         guard let coreAI = runtime as? CoreAIRuntime else {
             throw CLIError.invalidArgument(
                 "--coreai-native-benchmark requires --runtime core-ai (got '\(runtimeID)') — it measures the Core AI stock path")
@@ -815,12 +815,14 @@ struct YardstickApp {
         }
         #else
         throw CLIError.invalidArgument(
-            "--coreai-native-benchmark unavailable: the SwiftPM build has no core-ai runtime")
+            "--coreai-native-benchmark unavailable in this build")
         #endif
     }
 
     static var buildFlavor: String {
-        #if YARDSTICK_SPM
+        #if YARDSTICK_MAC_RELEASE
+        return "mac-release"
+        #elseif YARDSTICK_SPM
         return "spm-lite"
         #else
         return "full"
@@ -829,24 +831,37 @@ struct YardstickApp {
 
     // MARK: - `yardstick list`
 
+    static var runtimeCatalogs: [(RuntimeKind, [ModelInfo])] {
+        #if YARDSTICK_MAC_RELEASE
+        return [
+            (.mlxSwift, ModelCatalog.mlx),
+            (.llamaCpp, ModelCatalog.llamaCpp),
+            (.mediaPipe, ModelCatalog.liteRTLM),
+        ]
+        #else
+        return [
+            (.mlxSwift, ModelCatalog.mlx),
+            (.coreMLLLM, ModelCatalog.coreML),
+            (.executorch, ModelCatalog.executorch),
+            (.llamaCpp, ModelCatalog.llamaCpp),
+            (.anemll, ModelCatalog.anemll),
+            (.appleFM, ModelCatalog.appleFM),
+            (.mediaPipe, ModelCatalog.liteRTLM),
+            (.coreAI, ModelCatalog.coreAI),
+        ]
+        #endif
+    }
+
     /// Machine-readable catalog for cell-file preflight (scripts/validate_cells.py
     /// --catalog). Keys are RuntimeKind raw values, matching the cells grammar.
     static func listCatalogJSON() {
+        var catalogs = runtimeCatalogs
+        #if !YARDSTICK_MAC_RELEASE
+        // Include the iPhone-only arms for cell-file validation.
+        catalogs += [(.cactus, ModelCatalog.cactus), (.onnxRuntimeGenAI, ModelCatalog.onnxRuntimeGenAI)]
+        #endif
         var models: [String: [[String: String]]] = [:]
-        for (kind, catalog) in [
-            (RuntimeKind.mlxSwift, ModelCatalog.mlx),
-            (RuntimeKind.coreMLLLM, ModelCatalog.coreML),
-            (RuntimeKind.executorch, ModelCatalog.executorch),
-            (RuntimeKind.llamaCpp, ModelCatalog.llamaCpp),
-            (RuntimeKind.anemll, ModelCatalog.anemll),
-            (RuntimeKind.appleFM, ModelCatalog.appleFM),
-            (RuntimeKind.mediaPipe, ModelCatalog.liteRTLM),
-            (RuntimeKind.coreAI, ModelCatalog.coreAI),
-            (RuntimeKind.cactus, ModelCatalog.cactus),
-            // The iPhone app's arm (no Mac adapter: the Mac rows run scripts/ortgenai_mac.py);
-            // listed so validate_cells --catalog can check the ios rows against the app catalog.
-            (RuntimeKind.onnxRuntimeGenAI, ModelCatalog.onnxRuntimeGenAI),
-        ] {
+        for (kind, catalog) in catalogs {
             models[kind.rawValue] = catalog.map {
                 ["id": $0.id, "hfRepoId": $0.hfRepoId,
                  "quantization": $0.quantization, "displayName": $0.displayName]
@@ -867,13 +882,19 @@ struct YardstickApp {
     static func listCatalog() {
         print("Available runtimes (Mac CLI):")
         print("  mlx-swift    — MLX Swift LM (default, MLX GPU)")
+        #if !YARDSTICK_MAC_RELEASE
         print("  coreml-llm   — CoreML via swift-transformers / CoreMLLLM (ANE / GPU)")
         print("  executorch   — PyTorch ExecuTorch (XNNPACK / CoreML delegate)")
+        #endif
         print("  llama-cpp    — llama.cpp via vendored xcframework (CPU + Metal)")
+        #if !YARDSTICK_MAC_RELEASE
         print("  anemll       — ANEMLL via vendored anemll-swift-cli (ANE)")
         print("  apple-fm     — Apple Foundation Models (macOS 26+, Apple-Intelligence-eligible Macs)")
+        #endif
         print("  litert-lm    — LiteRT-LM (google-ai-edge/LiteRT-LM, Metal GPU; `--litert-backend cpu` = CPU arm (XNNPACK; `--litert-ynnpack on` = YNNPACK), stamped litert-lm-cpu)")
+        #if !YARDSTICK_MAC_RELEASE
         print("  core-ai      — Apple Core AI (apple/coreai-models, macOS 27; side-loaded .aimodel bundles under BENCH_COREAI_MODELS_DIR)")
+        #endif
         print("")
         print("Available tasks:")
         print("  short-chat   — 128-token reply, measures TTFT + decode tok/s")
@@ -884,17 +905,9 @@ struct YardstickApp {
         print("  lifecycle    — short generation x N, mimics chat session reuse")
         print("")
         print("Available models per runtime — pass `--model <id-or-hf-repo>`.")
-        for (label, models) in [
-            ("mlx-swift", ModelCatalog.mlx),
-            ("coreml-llm", ModelCatalog.coreML),
-            ("executorch", ModelCatalog.executorch),
-            ("llama-cpp", ModelCatalog.llamaCpp),
-            ("anemll", ModelCatalog.anemll),
-            ("apple-fm", ModelCatalog.appleFM),
-            ("litert-lm", ModelCatalog.liteRTLM),
-            ("core-ai", ModelCatalog.coreAI),
-        ] {
+        for (kind, models) in runtimeCatalogs {
             guard !models.isEmpty else { continue }
+            let label = kind == .llamaCpp ? "llama-cpp" : kind.rawValue
             print("\n  [\(label)]")
             for m in models {
                 let size = m.onDiskSizeMB.map { "\($0) MB" } ?? "?"
@@ -915,12 +928,14 @@ struct YardstickApp {
         // xcodebuild target still ships them. YARDSTICK_SPM is defined only for the
         // SwiftPM CLI, where their sources are excluded from YardstickKit.
         #if !YARDSTICK_SPM
+        case "llama-cpp", "llama.cpp", "llamacpp":
+            return LlamaCppRuntime()
+        #endif
+        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
         case "coreml-llm", "coreml":
             return CoreMLRuntime()
         case "executorch", "et":
             return ExecuTorchRuntime()
-        case "llama-cpp", "llama.cpp", "llamacpp":
-            return LlamaCppRuntime()
         case "anemll":
             return AnemllRuntime()
         // Apple Core AI (CoreAILM, macOS 27): the same CoreAIRuntime the iOS app
@@ -930,14 +945,20 @@ struct YardstickApp {
         case "core-ai", "coreai":
             return CoreAIRuntime()
         #endif
+        #if !YARDSTICK_MAC_RELEASE
         case "apple-fm", "apple", "fm", "foundation-models":
             return AppleFMRuntime()
+        #endif
         case "litert-lm", "mediapipe":
             return MediaPipeRuntime(backend: litertBackend)
         default:
+            #if YARDSTICK_MAC_RELEASE
+            throw CLIError.invalidArgument("unknown runtime '\(id)' — supported: mlx-swift, llama-cpp, litert-lm")
+            #else
             throw CLIError.invalidArgument(
                 "unknown runtime '\(id)' — supported on Mac: mlx-swift, coreml-llm, executorch, llama-cpp, anemll, apple-fm, litert-lm, core-ai"
             )
+            #endif
         }
     }
 

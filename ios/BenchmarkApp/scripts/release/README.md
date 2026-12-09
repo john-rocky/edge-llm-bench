@@ -1,0 +1,29 @@
+# Canonical macOS yardstick bundle
+
+Run from the edge-llm-bench checkout that contains this directory. Select Xcode 27 with the Metal toolchain and make XcodeGen 2.44.1 available on PATH. The default work directory is `.build/yardstick-release`. Set `BENCH_RELEASE_WORK_ROOT` to an absolute path to use a different directory.
+
+```bash
+release=ios/BenchmarkApp/scripts/release
+export BENCH_RELEASE_COMMIT="$(git rev-parse HEAD)"
+bash "$release/fetch.sh"
+bash "$release/build_release_mac.sh"
+bash "$release/package_mac.sh"
+bash "$release/verify_mac.sh"
+```
+
+The selected source commit must be an ancestor of the script checkout. Fetch requires network access and prepares the pinned SwiftPM graph and vendor inputs. The build uses that resolution for the Release arm64 executable. Packaging uses the build's recorded date in UTC and writes the archive and its SHA-256 under the work directory's `exports/`. Verification checks a fresh extraction under `cache/` and records it in `results/verified-bundle.txt`.
+
+# Canonical iOS DDP bundle
+
+Run from the release checkout with Xcode 27, the iPhoneOS SDK, the Metal toolchain and XcodeGen 2.44.1. The default work directory is `.build/yardstick-ios-release`. Set `BENCH_RELEASE_WORK_ROOT` to an absolute path to use a different directory.
+
+```bash
+release=ios/BenchmarkApp/scripts/release
+export BENCH_RELEASE_COMMIT="$(git rev-parse HEAD)"
+bash "$release/fetch_ios.sh"
+bash "$release/build_release_ios.sh"
+bash "$release/package_ios.sh"
+bash "$release/verify_ios.sh"
+```
+
+Fetch stages three projects and resolves each SwiftPM graph. The Release arm64 build produces an unsigned iOS 18.0 host app and a hosted XCTest signed with a dedicated placeholder keychain. Packaging writes a UTC-dated archive and its SHA-256 under `exports/`. Each engine has an IPA, a test ZIP and a JSON `BUILD_INFO`. Verification uses a fresh extraction under `cache/`, the pinned vendor ZIPs from fetch, and the selected Xcode toolchain to check any embedded Swift runtime libraries. It records the extracted bundle path in `results/ios/verified-bundle.txt` after all checks pass.

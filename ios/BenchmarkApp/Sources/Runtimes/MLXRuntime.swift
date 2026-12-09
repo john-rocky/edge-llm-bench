@@ -39,6 +39,7 @@ public actor MLXRuntime: LLMRuntime {
                     progress(p.fractionCompleted)
                 }
             )
+            #if !YARDSTICK_MAC_RELEASE && !MLX_LM_PREFILL_STEP_SIZE_API
             // mlx-swift-lm 3.33.0 sends the text a model frames as reasoning (Qwen3's <think>
             // block; Gemma 4's thought channel) as `.reasoning` events, delimiters removed, and
             // leaves it out of `.chunk`; 60bd0d78 sent every decoded token as `.chunk`. A row
@@ -47,6 +48,7 @@ public actor MLXRuntime: LLMRuntime {
             // every token reaches `.chunk` again. The counts and clocks of `.info` do not
             // depend on it.
             await container.update { $0.configuration.reasoningConfig = nil }
+            #endif
             self.container = container
             self.loadedModelId = model.id
             let dt = CFAbsoluteTimeGetCurrent() - t0
@@ -100,11 +102,13 @@ public actor MLXRuntime: LLMRuntime {
                             )))
                         case .toolCall:
                             break
+                        #if !YARDSTICK_MAC_RELEASE && !MLX_LM_PREFILL_STEP_SIZE_API
                         default:
                             // 3.33.0's other events (reasoning, rejected tool calls,
                             // steering); none carries text once the reasoning protocol is
                             // cleared at load.
                             break
+                        #endif
                         }
                     }
 
@@ -141,7 +145,7 @@ public actor MLXRuntime: LLMRuntime {
         public let decodeSeconds: Double
         /// the prefill window passed to prepare (prompt chunks above it)
         public let prefillStepSize: Int
-        /// Positions in each completed prefill segment, from package progress callbacks.
+        /// Positions in each prefill segment. The release uses one legacy prefill window.
         public let prefillChunks: [Int]
         public let modelClass: String
         public var prefillSplit: String { prefillChunks.map(String.init).joined(separator: "+") }
@@ -180,7 +184,12 @@ public actor MLXRuntime: LLMRuntime {
             z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
             return Int32((z ^ (z >> 31)) % UInt64(vocab))
         }
+        #if YARDSTICK_MAC_RELEASE || MLX_LM_PREFILL_STEP_SIZE_API
+        let step = max(2048, prefillTokens)
+        #else
         let prefill = MLXNativePrefill(promptCount: prefillTokens)
+        let step = prefill.stepSize
+        #endif
         struct Clocks: Sendable {
             let modelClass: String
             let count: Int
@@ -189,7 +198,11 @@ public actor MLXRuntime: LLMRuntime {
         }
         let clocks = try await container.perform { context in
             let input = LMInput(tokens: MLXArray(ids))
+            #if YARDSTICK_MAC_RELEASE || MLX_LM_PREFILL_STEP_SIZE_API
+            let parameters = GenerateParameters(maxTokens: decodeTokens, temperature: 0, prefillStepSize: step)
+            #else
             let parameters = GenerateParameters(maxTokens: decodeTokens, temperature: 0, prefill: prefill.parameters)
+            #endif
             var iterator = try TokenIterator(input: input, model: context.model, parameters: parameters)
             var start = Date.timeIntervalSinceReferenceDate
             var promptWait: TimeInterval = 0
@@ -204,20 +217,29 @@ public actor MLXRuntime: LLMRuntime {
             }
             let decodeSeconds = Date.timeIntervalSinceReferenceDate - start
             // TokenIterator keeps one step in flight (asyncEval); finish it before returning.
+            #if YARDSTICK_MAC_RELEASE || MLX_LM_PREFILL_STEP_SIZE_API
+            Stream().synchronize()
+            #else
             // The default stream of the default device: mlx-swift 0.33's `Stream()` is a new stream,
             // whose synchronize would not wait for that step (0.31.6's was the default stream).
             Stream.defaultStream(Device.defaultDevice()).synchronize()
+            #endif
             return Clocks(modelClass: String(reflecting: type(of: context.model)), count: count, prefillSeconds: iterator.promptPrefillTime + promptWait,
                           decodeSeconds: decodeSeconds)
         }
+        #if YARDSTICK_MAC_RELEASE || MLX_LM_PREFILL_STEP_SIZE_API
+        // The old API has no progress callback. Its prefill window covers the full prompt.
+        let chunks = [ids.count]
+        #else
         let chunks = prefill.chunks
         guard chunks.reduce(0, +) == ids.count else {
             throw LLMRuntimeError.generationFailed("Incomplete MLX prefill progress for \(clocks.modelClass)")
         }
+        #endif
         return NativeBenchmarkResult(
             prefillTokenCount: ids.count, decodeTokenCount: clocks.count,
             prefillSeconds: clocks.prefillSeconds, decodeSeconds: clocks.decodeSeconds,
-            prefillStepSize: prefill.stepSize, prefillChunks: chunks, modelClass: clocks.modelClass,
+            prefillStepSize: step, prefillChunks: chunks, modelClass: clocks.modelClass,
             firstTokenIds: ids.prefix(8).map { Int($0) }, seed: seed, vocabSize: vocab)
     }
 

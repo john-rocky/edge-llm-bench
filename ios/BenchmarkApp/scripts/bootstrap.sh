@@ -14,7 +14,11 @@
 # xcodegen — the .xcodeproj is committed.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ]; then
+    cd "${1:?Supply the staged BenchmarkApp directory.}"
+else
+    cd "$(dirname "$0")/.."
+fi
 
 # = environment.lock.json arms.llama.cpp.mac.tag: the Mac yardstick's pin (b12359, the build the llama.cpp
 # v1.0.0 release names; b11721 before, b8999 before that). The iPhone 18 Pro's weekly app links
@@ -33,6 +37,48 @@ LITERTLM_DIR="${VENDORED_DIR}/LiteRT-LM"
 # fresh users an engine three releases behind the leaderboard; 2026-08-26
 # rehearsal). Bump this WITH the lock, per release, never casually.
 LITERTLM_TAG="${LITERTLM_TAG:-v0.19.0}"
+
+apply_litertlm_patches() {
+    local max_tokens=litert-lm-swift-benchmark-maxnumtokens.patch
+    local release_zips="litert-lm-${LITERTLM_TAG}-package-release-zips.patch"
+    local benchmark_turns=litert-lm-swift-benchmarkinfo-turns.patch
+
+    if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ] && [ -n "${LITERTLM_PATCH_INVENTORY:-}" ]; then
+        # Record the shared candidates in application order, including fixes already upstream.
+        shasum -a 256 "patches/${max_tokens}" "patches/${release_zips}" "patches/${benchmark_turns}" |
+            tee "${LITERTLM_PATCH_INVENTORY}"
+    fi
+
+    # Old releases compute the context size internally. New releases expose the argument upstream.
+    if ! grep -Fq "maxNumTokens: Int? = nil" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
+        echo "Applying ${max_tokens} …"
+        git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${max_tokens}"
+    fi
+    # Some tag revisions name older binary assets. Update both targets when the tag URL is missing.
+    if ! grep -Fq "releases/download/${LITERTLM_TAG}/CLiteRTLM.xcframework.zip" "${LITERTLM_DIR}/Package.swift"; then
+        if [ ! -f "patches/${release_zips}" ]; then
+            echo "ERROR: ${LITERTLM_DIR}/Package.swift does not name the ${LITERTLM_TAG} release zips, and there is no patches/${release_zips}." >&2
+            exit 1
+        fi
+        echo "Applying ${release_zips} …"
+        git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${release_zips}"
+    fi
+    # Record every prefill and decode turn so the harness can report the turn that ran the prompt.
+    if ! grep -Fq "prefillTokenCounts" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
+        echo "Applying ${benchmark_turns} …"
+        git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${benchmark_turns}"
+    fi
+}
+
+# Release staging supplies the pinned LiteRT-LM checkout and handles other vendors separately.
+if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ]; then
+    if [ ! -d "${LITERTLM_DIR}/.git" ]; then
+        echo "ERROR: stage the verified LiteRT-LM release checkout first." >&2
+        exit 1
+    fi
+    apply_litertlm_patches
+    exit 0
+fi
 
 mkdir -p "${VENDORED_DIR}"
 
@@ -105,40 +151,7 @@ if [ ! -d "${LITERTLM_DIR}" ]; then
 else
     echo "${LITERTLM_DIR} already present."
 fi
-# Local API patch (committed: patches/litert-lm-swift-benchmark-maxnumtokens.patch):
-# upstream benchmark() computes maxNumTokens internally (prefill+decode+32 = ctx
-# 1056 at the defaults) and cannot express e.g. ctx 2048; the harness passes it
-# explicitly (MediaPipeRuntime native-benchmark cells). This used to live ONLY
-# inside a working Vendored/ dir — a clean clone could not compile the yardstick
-# (found 2026-08-26, fresh-clone rehearsal stumble #9). Guarded = idempotent; if
-# a future tag ships the parameter upstream, the grep sees it and skips.
-if ! grep -q "maxNumTokens: Int? = nil" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
-    echo "Applying litert-lm-swift-benchmark-maxnumtokens.patch …"
-    git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/litert-lm-swift-benchmark-maxnumtokens.patch"
-fi
-# Release-zip patch (committed: patches/litert-lm-<tag>-package-release-zips.patch): the v0.19.0
-# tag's Package.swift still names the v0.18.1 CLiteRTLM zips (url + checksum of both binaryTargets),
-# so a clean v0.19.0 clone links the v0.18.1 engine (found 2026-10-31). The patch points both at the
-# tag's own release assets (checksum = the release's sha256). A Package.swift that names another
-# release's zips with no patch for this tag stops here.
-if ! grep -q "releases/download/${LITERTLM_TAG}/CLiteRTLM.xcframework.zip" "${LITERTLM_DIR}/Package.swift"; then
-    PKG_PATCH="$(pwd)/patches/litert-lm-${LITERTLM_TAG}-package-release-zips.patch"
-    if [ ! -f "${PKG_PATCH}" ]; then
-        echo "ERROR: ${LITERTLM_DIR}/Package.swift does not name the ${LITERTLM_TAG} release zips, and there is no ${PKG_PATCH}." >&2
-        exit 1
-    fi
-    echo "Applying $(basename "${PKG_PATCH}") …"
-    git -C "${LITERTLM_DIR}" apply "${PKG_PATCH}"
-fi
-# Local API patch (committed: patches/litert-lm-swift-benchmarkinfo-turns.patch): from v0.19.0 one
-# message can run more than one prefill turn, and BenchmarkInfo's last* fields read the last one,
-# not the prompt's (the Mac's 1K task read 392 of its 1,355 tokens, 2026-10-31). The patch adds every
-# turn's counts and speeds; MediaPipeRuntime reads the turn the prompt ran in. Written against
-# v0.19.0's swift/ sources. Guarded = idempotent.
-if ! grep -q "prefillTokenCounts" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
-    echo "Applying litert-lm-swift-benchmarkinfo-turns.patch …"
-    git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/litert-lm-swift-benchmarkinfo-turns.patch"
-fi
+apply_litertlm_patches
 
 # 4. CoreML-LLM (john-rocky). Local SwiftPM package (CoreMLLLM product) for the CoreML/ANE
 #    runtime. Tracks the latest default branch; pin a commit if you need exact reproduction.
