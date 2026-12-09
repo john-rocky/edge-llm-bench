@@ -3,6 +3,24 @@
   "description": "Machine-readable pin registry: every engine, instrument, and model behind the published tables, plus the per-capture overrides. Continuous-bench condition 1 (one-command reproduction). Update this file in the same commit as any capture that changes a pin.",
   "updated": "2026-09-24",
   "mac_side_builds": {
+    "omlx-qwen4-20261209": {
+      "since": "2026-12-09",
+      "arms": {
+        "omlx": {
+          "version": "0.8.6rc1",
+          "revision": "8afab1cf8927a5cfc965b9f1b5e5c0efc3bcbcb0",
+          "source_url": "https://github.com/jundot/omlx",
+          "mlx": "0.32.5",
+          "freeze_sha256": "435b341558c32ebbbc118d8ec49e2725040641374c99cbc4139ee73876a3d114",
+          "model": {
+            "id": "mlx-community/Qwen4-35B-A3B-oQ4e-mtp",
+            "hfRevision": "b2ba2a33a33b9885ec2795ad418bcf54735499d1",
+            "config_sha256": "bdbe3b2d72d1a5b32b0b11a5a71ab9330631c150ce9cdf7b1cbd3731efed9066",
+            "quantization": "oQ4e affine: 4-bit g64 default, PLE n-gram shards 4-bit g32, LM head 6-bit g64, shared experts 8-bit g128, embedding, attention, PLE projections, shared gates and hyper-connections 8-bit g64 (including MTP projections)"
+          }
+        }
+      }
+    },
     "qwen4-side-20261209": {
       "since": "2026-12-09",
       "yardstick_dir": ".build/dd-mac-qwen4-side-20261209",

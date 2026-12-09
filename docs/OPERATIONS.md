@@ -662,8 +662,11 @@ outputs under `automation/sessions/`).
 Run the Qwen4 Mac part by hand with a fresh campaign name for each sitting, for example:
 
 ```sh
-YS_BIN=.build/dd-mac-qwen4-side-20261209/Build/Products/Release/yardstick ./bench matrix matrices/dashboard-text-v1-mac-qwen4.cells --campaign 2026-12-09-qwen4-s1
+OMLX_PYTHON=/path/to/omlx/venv/bin/python \
+OMLX_MODEL_DIR=/path/to/Qwen4-35B-A3B-oQ4e-mtp \
+YS_BIN=.build/dd-mac-qwen4-side-20261209/Build/Products/Release/yardstick \
+./bench matrix matrices/dashboard-text-v1-mac-qwen4.cells --campaign 2026-12-09-qwen4-s1
 ```
 
-The runner reserves a new campaign directory and checks the two linked engine binaries before capture and again with the record stamps before the summary rebuild.
+The runner verifies the registered oMLX environment and model metadata before starting any row. It reserves a new campaign directory and checks the two linked engine binaries before capture and again with the record stamps before the summary rebuild.
 Until the checks pass the capture stays under `results/.mac-side-pending/`; a later summary rebuild reads only completed captures from `results/raw/`.

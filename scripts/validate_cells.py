@@ -22,7 +22,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 PLATFORMS = {"ios", "mac", "android", "windows"}
-RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
+RUNTIMES = {"omlx", "mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",
             # the LiteRT runtime itself (ai-edge-litert CompiledModel) driven by a
             # model's public host-side pipeline — the tts-rtf-* instrument in v1
@@ -203,6 +203,15 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "native-benchmark rows only")
             elif "cool-wait" in opts and int(opts["cool-wait"]) < 1:
                 errors.append(f"{where}: cool-wait must be positive")
+            if rt == "omlx":
+                if plat != "mac" or task not in ("short-chat", "long-context-1024-gen256"):
+                    errors.append(f"{where}: omlx supports the two Mac dashboard text tasks")
+                if not opts.get("engine-build"):
+                    errors.append(f"{where}: omlx needs engine-build=<registered Mac side build>")
+                if int(opts.get("runs", "1")) < 1 or int(opts.get("context-tokens", "1")) < 1:
+                    errors.append(f"{where}: omlx needs positive runs and context-tokens")
+                if task == "long-context-1024-gen256" and opts.get("context-tokens") != "2048":
+                    errors.append(f"{where}: omlx long-context-1024-gen256 needs context-tokens=2048")
             if rt == "uzu":
                 if plat != "mac":
                     errors.append(f"{where}: uzu v1 is Mac-only")
@@ -462,10 +471,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             if opts.get("engine-build") and not (
                     (plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch"))
-                    or (plat == "mac" and rt in ("llama.cpp", "litert-lm", "mlx-swift")
+                    or (plat == "mac" and rt in ("llama.cpp", "litert-lm", "mlx-swift", "omlx")
                         and task in ("short-chat", "long-context-1024-gen256")
                         and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", opts["engine-build"]))):
-                errors.append(f"{where}: unsupported engine-build= for {plat} {rt} {task}")
+                errors.append(f"{where}: engine-build= is read for android llama.cpp, litert-lm and executorch rows only, "
+                              f"and for mac side-build rows (llama.cpp, litert-lm, mlx-swift, omlx; short-chat and "
+                              f"long-context-1024-gen256); not for {plat} {rt} {task}")
             if opts.get("ynnpack") and not (plat == "android" and rt == "litert-lm"):
                 # mac: a litert-lm backend=cpu row (bench_matrix_mac.sh -> yardstick
                 # --litert-ynnpack on; a yardstick built with YS_SWIFT_CONDITIONS=LITERTLM_YNNPACK
@@ -527,7 +538,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             # uzu and the Mac onnxruntime-genai driver resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
             if (catalog is not None and plat not in ("android", "windows") and rt != "uzu"
-                    and not (plat == "mac" and rt == "onnxruntime-genai")
+                    and not (plat == "mac" and rt in ("onnxruntime-genai", "omlx"))
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):
                     errors.append(f"{where}: model id {mid!r} not in the "

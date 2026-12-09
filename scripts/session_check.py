@@ -63,7 +63,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from bench_common import mac_side_build  # noqa: E402
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, platform_of, prompt_version_of)
-from mac_side_build import WITNESS, binary_witness  # noqa: E402
+from mac_side_build import WITNESS, campaign_witness  # noqa: E402
 from cell_gate import degenerate  # noqa: E402
 from dashboard_job import anchor_cells, session_stats  # noqa: E402
 from parsers import (GPU_ACCELERATOR_PREBUILT, RE_LLAMA_BRACKET, RE_LLAMA_LOG,  # noqa: E402
@@ -811,20 +811,35 @@ def first_record_time(records):
     return min((t for t in times if t), default=None)
 
 
-def side_pin_errors(directory, records, tag, yardstick, lock, day):
-    """Verify both loaded-library inputs and the tag/version of the yardstick records."""
+def side_pin_errors(directory, records, tag, yardstick, lock, day, omlx_tag=""):
+    """Check the reserved builds, linked yardstick binaries and each driver's record stamps."""
     try:
         witness = json.loads((Path(directory) / WITNESS).read_text())
-        if witness != binary_witness(tag, yardstick, lock):
-            return [f"{WITNESS} differs from the linked binaries for {tag}"]
+        if witness != campaign_witness(tag, yardstick, omlx_tag, lock):
+            return [f"{WITNESS} differs from the requested builds or their linked binaries"]
     except (ValueError, OSError) as exc:
         return [str(exc)]
     versions = set()
+    saw_omlx = False
     for path, record in records:
         if record is None:
             return [f"unreadable record in {os.path.basename(path)}"]
         rt = record.get("runtime", "")
         version = record.get("engineVersion") or ""
+        if rt == "omlx":
+            pin = lock.get("mac_side_builds", {}).get(omlx_tag, {}).get("arms", {}).get("omlx")
+            stamp, _ = registry_pin("mac", rt, {}, lock, day, engine_build=omlx_tag)
+            if not pin or platform_of(record) != "mac" or version != stamp:
+                return [f"unexpected oMLX stamp {version!r} for build {omlx_tag!r}"]
+            provenance = record.get("provenance")
+            if not isinstance(provenance, dict):
+                return [f"missing oMLX provenance in {os.path.basename(path)}"]
+            for field, key in (("version", "version"), ("revision", "revision"),
+                               ("mlx", "mlx"), ("freezeSha256", "freeze_sha256")):
+                if not pin.get(key) or provenance.get(field) != pin[key]:
+                    return [f"oMLX {field} in {os.path.basename(path)} differs from {omlx_tag}"]
+            saw_omlx = True
+            continue
         # Own-driver rows can accompany tagged rows in the same input matrix.
         task = record.get("task") or ""
         own_driver = (rt.startswith(("uzu", "executorch", "onnxruntime-genai"))
@@ -833,12 +848,16 @@ def side_pin_errors(directory, records, tag, yardstick, lock, day):
         if own_driver and " [engine-build=" not in version:
             continue
         versions.add((platform_of(record), rt, version))
-    if not versions:
+    if omlx_tag and not saw_omlx:
+        return [f"no oMLX records for {omlx_tag}"]
+    if tag and not versions:
         return [f"no yardstick records for {tag}"]
     errors = []
     for platform, rt, version in sorted(versions):
+        if not tag and " [engine-build=" not in version:
+            continue  # ordinary yardstick rows have their regular registry check
         pin, _ = registry_pin("mac", rt, {}, lock, day, engine_build=tag)
-        if platform != "mac" or version != pin or not pin:
+        if not tag or platform != "mac" or version != pin or not pin:
             errors.append(f"{platform} {rt}: stamp {version!r}, expected {pin!r} on mac")
     return errors
 
@@ -919,20 +938,25 @@ class Check:
     # ------------------------------------------------------------ rules: every kind
     def check_side_pins(self, recs):
         tags = {mac_side_build(r.get("engineVersion")) for _, r in recs
-                if platform_of(r) == "mac" and " [engine-build=" in (r.get("engineVersion") or "")}
-        if not tags and not (Path(self.path) / WITNESS).exists():
+                if platform_of(r) == "mac" and r.get("runtime") != "omlx"
+                and " [engine-build=" in (r.get("engineVersion") or "")}
+        omlx_tags = {mac_side_build(r.get("engineVersion")) for _, r in recs if r.get("runtime") == "omlx"}
+        if not tags and not omlx_tags and not (Path(self.path) / WITNESS).exists():
             return
-        if len(tags) != 1 or "" in tags:
-            self.add("side-build-pin", "expected one Mac side build in this campaign")
+        if not (tags or omlx_tags) or len(tags) > 1 or len(omlx_tags) > 1 or "" in (tags | omlx_tags):
+            self.add("side-build-pin", "expected one registered build per Mac side driver")
             return
-        tag, = tags
+        tag = next(iter(tags), "")
+        omlx_tag = next(iter(omlx_tags), "")
         when = first_record_time(recs)
         day = sitting_day(self.name, when)
         _, lock, _ = self.repo.registry_at(when, day)
-        block = lock.get("mac_side_builds", {}).get(tag, {})
-        default = Path(self.repo.top or ROOT) / block.get("yardstick_dir", "") / "Build/Products/Release/yardstick"
-        yardstick = Path(self.ctx.get("yardstick") or os.environ.get("YS_BIN") or default).resolve()
-        for error in side_pin_errors(self.path, self.records, tag, yardstick, lock, day):
+        yardstick = None
+        if tag:
+            block = lock.get("mac_side_builds", {}).get(tag, {})
+            default = Path(self.repo.top or ROOT) / block.get("yardstick_dir", "") / "Build/Products/Release/yardstick"
+            yardstick = Path(self.ctx.get("yardstick") or os.environ.get("YS_BIN") or default).resolve()
+        for error in side_pin_errors(self.path, self.records, tag, yardstick, lock, day, omlx_tag):
             self.add("side-build-pin", error)
 
     def check_files(self, files):
@@ -1750,6 +1774,7 @@ def main(argv=None):
     ap.add_argument("dirs", nargs="+", help="campaign dirs (results/raw/<campaign>)")
     ap.add_argument("--yardstick", help="side yardstick to check (default: YS_BIN or the registered build directory)")
     ap.add_argument("--side-pins", metavar="TAG", help="check only this hand-run campaign's side engine pins")
+    ap.add_argument("--omlx-pins", metavar="TAG", help="check this hand-run campaign's oMLX record pins")
     ap.add_argument("--json", help="write every finding, note and sample here")
     ap.add_argument("--markdown", help="write the table, the findings and the samples here")
     ap.add_argument("--allow-list", default=ALLOW_LIST)
@@ -1767,19 +1792,22 @@ def main(argv=None):
     missing = [d for d in args.dirs if not os.path.isdir(d)]
     if missing:
         ap.error("not a directory: " + ", ".join(missing))
-    if args.side_pins:
-        if not args.yardstick or len(args.dirs) != 1:
-            ap.error("--side-pins requires --yardstick and one campaign directory")
+    if args.side_pins or args.omlx_pins:
+        if (args.side_pins and not args.yardstick) or len(args.dirs) != 1:
+            ap.error("side pin checks require one campaign directory and --yardstick for --side-pins")
         directory, = args.dirs
         records = load_records(directory)
         when = first_record_time(records)
         day = sitting_day(Path(directory).name, when)
         lock = json.loads((Path(ROOT) / "environment.lock.json").read_text())
-        errors = side_pin_errors(directory, records, args.side_pins, args.yardstick, lock, day)
+        errors = side_pin_errors(directory, records, args.side_pins, args.yardstick, lock, day, args.omlx_pins)
         for error in errors:
             print(f"FAIL side-build-pin: {error}", file=sys.stderr)
         if not errors:
-            print(f"PASS {args.side_pins} record stamps and linked binary hashes")
+            if args.side_pins:
+                print(f"PASS {args.side_pins} record stamps and linked binary hashes")
+            if args.omlx_pins:
+                print(f"PASS {args.omlx_pins} record stamps and environment pins")
         return int(bool(errors))
     try:
         ctx = make_context(args, {os.path.basename(os.path.abspath(d.rstrip("/"))) for d in args.dirs})

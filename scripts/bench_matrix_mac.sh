@@ -68,12 +68,14 @@ YS="${YS_BIN:-$DD_MAC/Build/Products/Release/yardstick}"
 export BENCH_ENGINE_PINS_FILE="${BENCH_ENGINE_PINS_FILE:-$REPO/ios/BenchmarkApp/Vendored/engine-pins.json}"
 DEFAULT_RUNS="${RUNS:-4}"
 BASE_COOLDOWN="${BASE_COOLDOWN:-30}"
+EXPLICIT_CAMPAIGN="${CAMPAIGN:-}"
 CAMPAIGN="${CAMPAIGN:-$(date +%F)-mac-matrix}"
 OUT="$REPO/results/raw/$CAMPAIGN"
 UZU_PYTHON="${UZU_PYTHON:-python3}"
 UZU_MODEL_DIR="${UZU_MODEL_DIR:-$REPO/models/uzu}"
 ET_PYTHON="${ET_PYTHON:-python3}"
 ORTGENAI_PYTHON="${ORTGENAI_PYTHON:-$HOME/.venvs/ortgenai-0.17.1/bin/python}"
+OMLX_PYTHON="${OMLX_PYTHON:-$HOME/.venvs/omlx/bin/python}"
 DRY_RUN=0
 # Core AI bundles are side-loaded, one folder per catalog id (CoreAIRuntime.bundleSpec):
 # <BENCH_COREAI_MODELS_DIR>/<folder>/{metadata.json, <name>.aimodel | .aimodelc, tokenizer/}.
@@ -258,7 +260,11 @@ run_ort_cell(){
 }
 
 run_capture(){
-  if [ "$rt" = "onnxruntime-genai" ]; then run_ort_cell; else run_ys_cell; fi
+  case "$rt" in
+    omlx) "$OMLX_PYTHON" "$REPO/scripts/omlx_mac.py" "${omlx_args[@]}" --output "$OUT/${slug}.jsonl" ;;
+    onnxruntime-genai) run_ort_cell ;;
+    *) run_ys_cell ;;
+  esac
 }
 
 guard(){
@@ -293,7 +299,7 @@ running(){ # <ERE> -> 0 when a live process's command line (argv joined by space
 }
 
 uses_yardstick(){ # runtime model task, following the dispatch in run_cell
-  case "$1" in uzu|executorch|onnxruntime-genai|cactus) return 1 ;; esac
+  case "$1" in omlx|uzu|executorch|onnxruntime-genai|cactus) return 1 ;; esac
   case "$3" in
     asr-rtf-*|vl-*|tts-rtf-*) return 1 ;;
     native-benchmark-*) if [ "$1" = core-ai ]; then coreai_is_stock "$2"; return; fi ;;
@@ -352,6 +358,17 @@ run_cell(){
   local row_tag
   row_tag="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
   [ -n "$row_tag" ] && slug="${slug}_${row_tag}"
+
+  if [ "$rt" = omlx ]; then
+    local -a omlx_args=(--model-id "$mid" --engine-build "$row_tag" --model-dir "$OMLX_MODEL_DIR" --task "$task" --runs "$runs")
+    [ -n "$ctx" ] && omlx_args+=(--context-tokens "$ctx")
+    if [ "$DRY_RUN" = 1 ]; then
+      printf 'DRY-RUN %q ' "$OMLX_PYTHON"
+      printf '%q ' "$REPO/scripts/omlx_mac.py" "${omlx_args[@]}"
+      printf '%q %q\n' --output "$OUT/${slug}.jsonl"
+      return
+    fi
+  fi
 
   if [ "$rt" = "uzu" ]; then
     local uzu_file recipe thinking
@@ -537,7 +554,7 @@ run_cell(){
     return ;;
   esac
 
-  if [ "$rt" = "onnxruntime-genai" ]; then
+  if [ "$rt" = "onnxruntime-genai" ] || [ "$rt" = omlx ]; then
     log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
     if ! run_capture; then
       echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt"
@@ -629,12 +646,25 @@ cmd_run(){
     *) echo "unknown option: $2" >&2; exit 1 ;;
   esac
   python3 "$REPO/scripts/validate_cells.py" "$cells_file" || exit 1
-  local binary_tag="" checked=0 rt mid task rest requested
+  local binary_tag="" omlx_tag="" checked=0 rt mid task rest requested
   local -a options
   while read -r rt mid task rest; do
-    uses_yardstick "$rt" "$mid" "$task" || continue
     read -r -a options <<<"$rest"
     requested="$(cell_opt engine-build "" ${options[@]+"${options[@]}"})"
+    if [ "$rt" = omlx ]; then
+      if [[ ! -x "$OMLX_PYTHON" || ! -d "${OMLX_MODEL_DIR:-}" ]]; then
+        echo "refusing oMLX: set OMLX_PYTHON and OMLX_MODEL_DIR to the registered environment and model" >&2
+        return 1
+      fi
+      if [[ -n "$omlx_tag" && "$omlx_tag" != "$requested" ]]; then
+        echo "refusing mixed oMLX builds in one campaign" >&2; return 1
+      fi
+      omlx_tag="$requested"
+      "$OMLX_PYTHON" "$REPO/scripts/omlx_mac.py" --check --engine-build "$omlx_tag" \
+        --model-dir "$OMLX_MODEL_DIR" --model-id "$mid" --task "$task" </dev/null || return 1
+      continue
+    fi
+    uses_yardstick "$rt" "$mid" "$task" || continue
     # Untagged plans still work before a yardstick has been built.
     if [[ "$DRY_RUN" = 1 && ! -x "$YS" && -z "$requested" ]]; then continue; fi
     if [ "$checked" = 0 ]; then check_binary; checked=1; fi
@@ -648,13 +678,17 @@ cmd_run(){
     while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(cells_for mac "$cells_file")
     return
   fi
-  guard
   local campaign_dir="$OUT"
-  if [[ -n "$binary_tag" ]]; then
-    OUT="$(python3 "$REPO/scripts/mac_side_build.py" "$campaign_dir" "$binary_tag" "$YS")" || exit 1
-  else
-    OUT="$(python3 "$REPO/scripts/mac_side_build.py" "$campaign_dir")" || exit 1
+  local -a pin_args=()
+  if [[ -n "$binary_tag" ]]; then pin_args+=(--side-pins "$binary_tag" --yardstick "$YS"); fi
+  if [[ -n "$omlx_tag" ]]; then pin_args+=(--omlx-pins "$omlx_tag"); fi
+  if [[ -n "$binary_tag$omlx_tag" ]]; then
+    case "$EXPLICIT_CAMPAIGN" in ""|.|..|*/*)
+      echo "refusing Mac side capture: specify a fresh campaign name" >&2; return 1 ;;
+    esac
   fi
+  guard
+  OUT="$(python3 "$REPO/scripts/mac_side_build.py" "$campaign_dir" "$binary_tag" "$YS" "$omlx_tag")" || exit 1
   { sw_vers; date "+session start %F %T"; echo "cells: $cells_file"; } >> "$OUT/session_provenance.txt"
 
   local -a cell_lines=()
@@ -693,8 +727,11 @@ cmd_run(){
     done
   done
 
-  if [[ -n "$binary_tag" ]]; then
-    python3 "$REPO/scripts/session_check.py" --side-pins "$binary_tag" --yardstick "$YS" "$OUT" || exit 1
+  if [[ -n "$binary_tag$omlx_tag" ]]; then
+    if [[ -n "$omlx_tag" && -f "$OUT/FAILURES.txt" ]] && grep '^FAIL omlx ' "$OUT/FAILURES.txt" >/dev/null; then
+      echo "refusing to promote campaign after an oMLX capture failed" >&2; exit 1
+    fi
+    python3 "$REPO/scripts/session_check.py" "${pin_args[@]}" "$OUT" || exit 1
     # Only complete, verified captures become visible to build_summary's raw globs.
     python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$OUT" "$campaign_dir" || exit 1
     OUT="$campaign_dir"

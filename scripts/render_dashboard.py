@@ -65,7 +65,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_ceiling,  # noqa: E402
                           bandwidth_utilization, fmt_bw, logical_model, mac_side_build,
-                          regular_view_path, side_view_directory)
+                          regular_view_path, runtime_display, side_view_build, side_view_directory)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
@@ -601,7 +601,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
         for task, arms, grid in grid_sections(dcells):
             L.append(f"### `{task}`")
             L.append("")
-            L.append("| model | " + " | ".join(f"{a} ({REGIME[plat]} tok/s)" for a in arms) + " |")
+            L.append("| model | " + " | ".join(f"{runtime_display(a)} ({REGIME[plat]} tok/s)" for a in arms) + " |")
             L.append("|---|" + "---|" * len(arms))
             for (m, ctx), slots in grid:
                 line = [f"**{m}**" + (f" · ctx {ctx}" if ctx else "")]
@@ -628,7 +628,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
             for c in dcells:
                 if c["task"] != task:
                     continue
-                head = [c["model"], c["arm"], c["context_tokens"] or "—", f"`{c['model_id']}`"]
+                head = [c["model"], runtime_display(c["arm"]), c["context_tokens"] or "—", f"`{c['model_id']}`"]
                 if c["status"] in ("excluded", "missing"):
                     why = f"— ({c['reason']})" if c["status"] == "excluded" else "not yet measured"
                     row = head + ["", "", why] + [""] * (len(header) - len(head) - 3)
@@ -738,10 +738,8 @@ def main(argv=None):
                              summary_csv=args.summary_csv, raw_dirs=args.raw_dir,
                              include_cpu_capped=args.include_cpu_capped)
     tags = {c["opts"].get("engine-build", "") if c["platform"] == "mac" else "" for c in cells}
-    side = next(iter(tags)) if len(tags) == 1 else ""
-    if len(tags) > 1:
-        ap.error("render one Mac side build at a time, in its own view")
     try:
+        side = side_view_build(tags)
         base = side_view_directory(ROOT, side) if side else ROOT
     except ValueError as error:
         ap.error(str(error))

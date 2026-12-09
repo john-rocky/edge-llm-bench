@@ -39,7 +39,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import mac_side_build, regular_view_path, side_view_directory  # noqa: E402
+from bench_common import mac_side_build, regular_view_path, runtime_display, side_view_directory  # noqa: E402
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, grid_sections, load_admission, rel)
 from render_leaderboard import SPREAD_FLAG, arm_row  # noqa: E402
@@ -363,7 +363,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
         rng = f"{dates[0]} … {dates[-1]}" if dates else "—"
         L.append(f"<tr><td>{esc(display)} <span class=\"gap\">({esc(ident)})</span></td><td>{esc(dc[0]['regime'])}</td>"
                  f"<td class=\"n\">{len(meas)} / {len(dc)}</td><td class=\"n\">{sum(1 for c in meas if c['stale'])}</td>"
-                 f"<td>{esc(rng)}</td><td>{esc(', '.join(sorted({c['arm'] for c in dc})))}</td></tr>")
+                 f"<td>{esc(rng)}</td><td>{esc(', '.join(sorted({runtime_display(c['arm']) for c in dc})))}</td></tr>")
     L.append("</tbody></table>")
 
     for key in shown:
@@ -407,7 +407,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
             L.append(f"<div class=\"head-grid\"><h3>task <code>{esc(task)}</code></h3>")
             L.append("<table class=\"grid\"><thead><tr><th class=\"model\">model</th>")
             for a in arms:
-                L.append(f"<th>{esc(a)} <span class=\"gap\">({esc(regime)} tok/s)</span></th>")
+                L.append(f"<th>{esc(runtime_display(a))} <span class=\"gap\">({esc(regime)} tok/s)</span></th>")
             L.append("</tr></thead><tbody>")
             for (m, ctx), slots in grid:
                 ctx_label = f"<span class=\"ctx\">ctx {esc(ctx)}</span>" if ctx else ""
@@ -439,7 +439,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                      "<th>session</th><th class=\"n\">sessions</th></tr></thead><tbody>")
             for c in tcells:
                 ns = len(sessions.get((c["device"], c["model_id"], c["arm"], c["task"], c["context_tokens"]), ()))
-                lead = (f"<tr><td>{esc(c['model'])}</td><td>{esc(c['arm'])}</td><td>{esc(c['context_tokens'] or '—')}</td>"
+                lead = (f"<tr><td>{esc(c['model'])}</td><td>{esc(runtime_display(c['arm']))}</td><td>{esc(c['context_tokens'] or '—')}</td>"
                         f"<td><code>{esc(c['model_id'])}</code></td>")
                 if c["status"] in ("measured", "text-fail", "cpu-capped"):
                     # a text-fail or cpu-capped row keeps its recipe and session (the runs

@@ -456,12 +456,20 @@ class MacSideBuild(unittest.TestCase):
 
     def test_catalog_ids_and_runner_pairing(self):
         cells = render_dashboard.load_cells(self.part)
-        self.assertEqual(len(cells), 6)
+        self.assertEqual(len(cells), 8)
+        self.assertEqual(sum(c["arm"] == "omlx" for c in cells), 2)
         for c in cells:
             self.assertEqual(bench_common.logical_model(c["model_id"]), "Qwen 4 35B-A3B (MoE)")
-            self.assertEqual(c["opts"]["engine-build"], self.tag)
+            tag = "omlx-qwen4-20261209" if c["arm"] == "omlx" else self.tag
+            self.assertEqual(c["opts"]["engine-build"], tag)
         with tempfile.TemporaryDirectory() as tmp:
             binary = pathlib.Path(tmp) / "yardstick"
+            # The oMLX preflight is exercised separately. Its interpreter must
+            # only receive a metadata check during a mixed-matrix dry run.
+            interpreter = pathlib.Path(tmp) / "python"
+            interpreter.write_text('#!/bin/sh\n[ "$2" = --check ]\n')
+            interpreter.chmod(0o755)
+            runner_env = dict(os.environ, YS_BIN=str(binary), OMLX_PYTHON=str(interpreter), OMLX_MODEL_DIR=tmp)
             pinned = pathlib.Path(tmp) / "pinned.cells"
             pinned.write_text("mac llama.cpp org/gguf short-chat\n")
             for tag, matrix, ok in ((self.tag, self.part, True), ("", self.part, False),
@@ -471,14 +479,14 @@ class MacSideBuild(unittest.TestCase):
                                   + (f"echo 'engine-build={tag}'\n" if tag else ""))
                 binary.chmod(0o755)
                 result = subprocess.run([sys.executable, self.root / "scripts/run_mac_matrix.py",
-                                         matrix, "--dry-run"], env=dict(os.environ, YS_BIN=str(binary)),
+                                         matrix, "--dry-run"], env=runner_env,
                                         text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 self.assertEqual(result.returncode == 0, ok, result.stdout)
                 if not ok:
                     self.assertIn("refusing", result.stdout)
                 elif tag:
                     self.assertEqual(result.stdout.count("reason=mlx-swift-lm-missing-qwen4_moe"), 2)
-                    self.assertEqual(result.stdout.count("--context-tokens 2048"), 2)
+                    self.assertEqual(result.stdout.count("--context-tokens 2048"), 3)
 
     def test_version_must_identify_the_yardstick(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -547,6 +555,58 @@ class MacSideBuild(unittest.TestCase):
                 path.unlink()
                 self.assertTrue(errors())
                 path.write_bytes(arm.encode())
+
+    def test_omlx_only_campaign_and_record_pins(self):
+        import mac_side_build as side
+        import session_check
+        tag = "omlx-qwen4-20261209"
+        lock = json.loads((self.root / "environment.lock.json").read_text())
+        pin = lock["mac_side_builds"][tag]["arms"]["omlx"]
+        provenance = {key: pin[key] for key in ("revision", "version", "mlx")}
+        provenance["freezeSha256"] = pin["freeze_sha256"]
+        record = {"runtime": "omlx", "engineVersion": f"{pin['version']} [engine-build={tag}]",
+                  "device": {"systemName": "macOS"}, "provenance": provenance}
+        with tempfile.TemporaryDirectory() as tmp:
+            campaign = pathlib.Path(tmp) / "results/raw/omlx"
+            pending = side.start_campaign(campaign, omlx_tag=tag)
+            def errors(recs):
+                return session_check.side_pin_errors(pending, recs, "", None, lock, datetime.date(2026, 12, 9), tag)
+            self.assertEqual(errors([("record", record)]), [])
+            self.assertTrue(errors([]))
+            for field in provenance:
+                with self.subTest(field=field), patch.dict(provenance, {field: "wrong"}):
+                    self.assertTrue(errors([("record", record)]))
+            self.assertTrue(errors([("record", dict(record, engineVersion=pin["version"]))]))
+            with self.assertRaisesRegex(ValueError, "fresh campaign"):
+                side.start_campaign(campaign, omlx_tag=tag)
+            pending.rename(campaign)
+            with self.assertRaisesRegex(ValueError, "fresh campaign"):
+                side.start_campaign(campaign, omlx_tag=tag)
+            with self.assertRaisesRegex(ValueError, "side build"):
+                side.start_campaign(campaign)
+
+    def test_omlx_only_dispatch_and_explicit_campaign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            cells = root / "omlx.cells"
+            cells.write_text(next(s for s in self.part.read_text().splitlines() if s.startswith("mac omlx ")) + "\n")
+            marker = root / "yardstick-called"
+            ys = root / "yardstick"
+            ys.write_text(f'#!/bin/sh\ntouch "{marker}"\nexit 1\n')
+            ys.chmod(0o755)
+            interpreter = root / "python"
+            interpreter.write_text('#!/bin/sh\n[ "$2" = --check ]\n')
+            interpreter.chmod(0o755)
+            env = dict(os.environ, YS_BIN=str(ys), OMLX_PYTHON=str(interpreter), OMLX_MODEL_DIR=tmp, CAMPAIGN="")
+            cmd = [sys.executable, self.root / "scripts/run_mac_matrix.py", cells]
+            plan = subprocess.run(cmd + ["--dry-run"], env=env, capture_output=True, text=True)
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertIn("omlx_mac.py", plan.stdout)
+            for entry in (cmd, ["bash", self.root / "scripts/bench_matrix_mac.sh", "run", cells]):
+                result = subprocess.run(entry, env=env, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("fresh campaign", result.stderr)
+            self.assertFalse(marker.exists())
 
     def test_side_view_outputs_are_separate(self):
         with tempfile.TemporaryDirectory() as tmp:

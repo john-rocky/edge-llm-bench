@@ -71,16 +71,16 @@ def cells_platforms(cells_file):
     return toks
 
 
-def postprocess(side_build=None):
+def postprocess(side_builds=()):
     with host_stage("summary rebuild"):
         rc = run([PY, os.path.join(ROOT, "scripts", "build_summary.py")])
     rr = os.path.join(ROOT, "scripts", "render_results.py")
-    if not side_build and os.path.exists(rr):  # archive repo only; the harness repo has no RESULTS.md
+    if not side_builds and os.path.exists(rr):  # archive repo only; the harness repo has no RESULTS.md
         with host_stage("results render"):
             rc |= run([PY, rr])
     with host_stage("leaderboard render"):
         rc |= run([PY, os.path.join(ROOT, "scripts", "render_leaderboard.py")]
-                  + (["--engine-build", side_build] if side_build else []))
+                  + [arg for tag in side_builds for arg in ("--engine-build", tag)])
     return rc
 
 
@@ -131,7 +131,7 @@ def do_matrix(args):
     if run([PY, os.path.join(ROOT, "scripts", "validate_cells.py"), args.cells]):
         return 2
     present = cells_platforms(args.cells)
-    side_build = None
+    side_builds = set()
     if "mac" in present and (not args.platform or "mac" in args.platform):
         with open(args.cells) as fh:
             for raw in fh:
@@ -139,9 +139,8 @@ def do_matrix(args):
                 if line:
                     plat, _, _, _, opts = parse_line(line)
                     if plat == "mac" and opts.get("engine-build") and not opts.get("exclude") and opts.get("manual") != "1":
-                        side_build = opts["engine-build"]
-                        break
-        if side_build and (not args.campaign or os.path.basename(args.campaign) != args.campaign):
+                        side_builds.add(opts["engine-build"])
+        if side_builds and (not args.campaign or os.path.basename(args.campaign) != args.campaign):
             print("error: a Mac side build requires --campaign with a fresh campaign name", file=sys.stderr)
             return 2
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-matrix"
@@ -153,7 +152,7 @@ def do_matrix(args):
             continue
         # serialized on purpose: one queue per session; never overlap device work
         rc |= run(RUNNERS[runner_name](args.cells), env={"CAMPAIGN": f"{campaign}-{token}"})
-        if runner_name == "mac" and side_build and rc:
+        if runner_name == "mac" and side_builds and rc:
             return rc  # the capture or its linked-engine check failed; keep it out of this rebuild
         ran.append(runner_name)
     if not ran:
@@ -165,7 +164,7 @@ def do_matrix(args):
               f"nothing was measured (file has: {', '.join(sorted(present))})",
               file=sys.stderr)
         return 2
-    rc |= postprocess(side_build)
+    rc |= postprocess(sorted(side_builds))
     return rc
 
 

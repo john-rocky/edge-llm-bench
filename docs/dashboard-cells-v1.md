@@ -1895,8 +1895,7 @@ not change.
 ## Qwen4-35B-A3B on a Mac side build (2026-12-09)
 
 Run `matrices/dashboard-text-v1-mac-qwen4.cells` by hand. It covers short-chat and
-long-context-1024-gen256. The latter requests a 2,048-token context for llama.cpp
-and LiteRT-LM. Like the Qwen3 4B rows in Mac part b, this part groups arms by prompt and completes each arm's cold and warm runs in one launch to preserve the dashboard's warm-run protocol.
+long-context-1024-gen256. The latter requests a 2,048-token context for llama.cpp, LiteRT-LM and oMLX. Like the Qwen3 4B rows in Mac part b, this part completes each arm's cold and warm runs in one launch to preserve the dashboard's warm-run protocol.
 
 Choose a fresh campaign name for each sitting (`docs/OPERATIONS.md`). The regular leaderboard
 and weekly dashboard select pinned Mac rows. Render the side view with:
@@ -1904,7 +1903,7 @@ and weekly dashboard select pinned Mac rows. Render the side view with:
 ```sh
 python3 scripts/render_dashboard.py --cells matrices/dashboard-text-v1-mac-qwen4.cells
 python3 scripts/render_dashboard_html.py --json .dashboard-side/qwen4-side-20261209/dashboard-v1.json
-python3 scripts/render_leaderboard.py --engine-build qwen4-side-20261209
+python3 scripts/render_leaderboard.py --engine-build qwen4-side-20261209 --engine-build omlx-qwen4-20261209
 ```
 
 All three commands write under `.dashboard-side/qwen4-side-20261209/`.
@@ -1917,9 +1916,23 @@ All three commands write under `.dashboard-side/qwen4-side-20261209/`.
 
 Build the side yardstick with `scripts/build_yardstick_mac_side.sh qwen4-side-20261209`.
 Its executable declares the build tag in `yardstick version` and writes the engine version,
-build tag and artifact identity into each record. The Mac runner checks each runnable row
+build tag and artifact identity into each record. The Mac runner checks each runnable yardstick row
 against that declaration before capture. The binary inputs and their digests are registered
 under `mac_side_builds` in `environment.lock.json`.
 
 LiteRT-LM measurements from this part must be labeled **nightly** and must not be published
 as release measurements. The MLX rows stay excluded pending verification of the registered revision. Run those rows with the corresponding binary.
+
+The two `omlx` rows use a separate Python driver. Set `OMLX_PYTHON` to the
+registered oMLX venv's Python executable and `OMLX_MODEL_DIR` to the staged
+`mlx-community/Qwen4-35B-A3B-oQ4e-mtp` directory with its full Hub commit in
+`REVISION`. Run the same Mac matrix command with the side yardstick. The runner
+checks the interpreter's oMLX release, Git revision, MLX version and pip freeze digest before
+the first capture. Each oMLX record retains its own build tag, `omlx-qwen4-20261209`, in the combined side view. The model revision and config digest select its oQ4e recipe.
+
+Each oMLX process loads the model once with MTP off. It renders one user
+message with the model's own chat template on every generation. Run 1 is cold
+and the remaining runs are warm. EOS can end the response before the task's
+budget. Records carry the generated token count, the full reply's path and the
+first 200 characters for the Mac text screen. The two clock readings are
+described in `scripts/omlx_mac.py`.

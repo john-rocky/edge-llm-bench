@@ -95,6 +95,16 @@ def mac_side_build(version):
     return (version or "").partition(" [engine-build=")[2].removesuffix("]")
 
 
+def side_view_build(tags):
+    """Select the output directory without changing any record's build identity."""
+    tags = set(tags)
+    if len(tags) <= 1:
+        return next(iter(tags), "")
+    if tags == {"qwen4-side-20261209", "omlx-qwen4-20261209"}:
+        return "qwen4-side-20261209"
+    raise ValueError("render unrelated Mac builds in separate views")
+
+
 def side_view_directory(root, tag):
     import re
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", tag):
@@ -122,6 +132,7 @@ def logical_model(model_id: str) -> str:
 def runtime_display(runtime: str) -> str:
     return {
         "mlx-swift": "mlx-swift",
+        "omlx": "oMLX",
         "llama.cpp": "llama.cpp",
         "coreml-llm": "coreml-llm",
         "executorch": "executorch",

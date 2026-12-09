@@ -39,7 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_utilization,  # noqa: E402
-                          corrected_quant, fmt_bw, logical_model, mac_side_build, regular_view_path, side_view_directory)
+                          corrected_quant, fmt_bw, logical_model, mac_side_build, regular_view_path, runtime_display, side_view_build, side_view_directory)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
@@ -333,7 +333,7 @@ def quality_lookup(quality_rows):
     return out
 
 
-def structural_exclusions(engine_build=""):
+def structural_exclusions(engine_build="", *other_builds):
     """exclude= cells from matrices/*.cells, grouped by platform."""
     out = {}
     for path in sorted(glob.glob(os.path.join(ROOT, "matrices", "*.cells"))):
@@ -347,7 +347,7 @@ def structural_exclusions(engine_build=""):
             reason = next((p.split("=", 1)[1] for p in parts[4:]
                            if p.startswith("exclude=")), None)
             tag = next((p.partition("=")[2] for p in parts[4:] if p.startswith("engine-build=")), "") if parts[0] == "mac" else ""
-            if reason and tag == engine_build:
+            if reason and tag in (engine_build, *other_builds):
                 out.setdefault(parts[0], set()).add(
                     (parts[1], parts[2], parts[3], reason))
     return out
@@ -359,10 +359,11 @@ def fmt(v, unit=""):
     return f"{v:.1f}{unit}"
 
 
-def generate(engine_build=""):
+def generate(engine_build="", *other_builds):
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
-    excl = structural_exclusions(engine_build)
+    excl = structural_exclusions(engine_build, *other_builds)
+    builds = {engine_build, *other_builds}
 
     # (platform, device) -> logical model -> (runtime, model_id) -> rows
     tree = {}
@@ -372,12 +373,12 @@ def generate(engine_build=""):
             continue
         plat = r.get("platform") or "?"
         tag = mac_side_build(r["engine_version"]) if plat == "mac" else ""
-        if tag != engine_build:
+        if tag not in builds:
             continue
         latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
-            .setdefault((r["runtime"], r["model_id"]), []).append(r)
+            .setdefault((r["runtime"], r["model_id"], tag), []).append(r)
 
     lines = [
         BEGIN,
@@ -434,7 +435,7 @@ def generate(engine_build=""):
                 lines.append("| runtime | artifact | quant | engine | warm tok/s | cold tok/s | bw util | prefill tok/s | TTFT ms | mem MB | GSM8K | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
                 entries = []
-                for (rt, mid), rows in arms.items():
+                for (rt, mid, tag), rows in arms.items():
                     a = arm_row(rows)
                     q = qlook.get((mid, rt)) if not engine_build else None
                     if q:
@@ -443,15 +444,15 @@ def generate(engine_build=""):
                         qtxt = f"{float(qbest['acc'])*100:.1f}% (n={qbest['n']}, thinking {thinking})"
                     else:
                         qtxt = "—"
-                    entries.append((a["warm"] or 0, rt, mid, a, qtxt))
-                for _, rt, mid, a, qtxt in sorted(entries, reverse=True):
+                    entries.append((a["warm"] or 0, rt, mid, tag, a, qtxt))
+                for _, rt, mid, _, a, qtxt in sorted(entries, reverse=True):
                     warm_txt = fmt(a["warm"])
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
                     headline = a["warm"] if plat != "android" else a["cold_median"]
                     bw = fmt_bw(bandwidth_utilization(headline, rt, mid, dev, plat, a["model_file"], a["date"]))
                     lines.append(
-                        f"| {rt} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
+                        f"| {runtime_display(rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{fmt(a['cold'])} | {bw} | {fmt(a['prefill'])} | {fmt(a['ttft'])} | "
                         f"{fmt(a['mem'])} | {qtxt} | {a['date']} |")
                 lines.append("")
@@ -461,7 +462,7 @@ def generate(engine_build=""):
                 lines.append("| model | runtime | artifact | quant | engine | warm tok/s | cold tok/s | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|")
                 for model in sorted(single):
-                    for (rt, mid), rows in single[model].items():
+                    for (rt, mid, _), rows in single[model].items():
                         a = arm_row(rows)
                         # same ⚠ as the comparison branch — a wide cell is no
                         # less wide for lacking a rival (audited 2026-08-27:
@@ -469,7 +470,7 @@ def generate(engine_build=""):
                         warm_txt = fmt(a["warm"])
                         if a["warm"] and a["spread"] > SPREAD_FLAG:
                             warm_txt += f" ⚠spread {a['spread']:.0f}%"
-                        lines.append(f"| {model} | {rt} | `{mid}` | {a['quant']} | {a['engine']} | "
+                        lines.append(f"| {model} | {runtime_display(rt)} | `{mid}` | {a['quant']} | {a['engine']} | "
                                      f"{warm_txt} | {fmt(a['cold'])} | {a['date']} |")
                 lines.append("")
                 lines.append("</details>")
@@ -498,17 +499,18 @@ Regenerate: `python3 scripts/build_summary.py && python3 scripts/render_leaderbo
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--engine-build", default="", help="render one Mac side build in .dashboard-side/<tag>/")
+    ap.add_argument("--engine-build", action="append", default=[],
+                    help="select a Mac side build (repeat for the paired Qwen4 drivers)")
     args = ap.parse_args()
     target = TARGET
     if args.engine_build:
         try:
-            target = os.path.join(side_view_directory(ROOT, args.engine_build), "LEADERBOARD.md")
+            target = os.path.join(side_view_directory(ROOT, side_view_build(args.engine_build)), "LEADERBOARD.md")
             if regular_view_path(ROOT, target):
                 ap.error("side output would overwrite the regular leaderboard")
         except ValueError as error:
             ap.error(str(error))
-    block = generate(args.engine_build)
+    block = generate(*args.engine_build)
     if os.path.exists(target):
         current = open(target).read()
         if BEGIN in current and END in current:

@@ -36,14 +36,24 @@ def binary_witness(tag, yardstick, lock):
     return {"engine_build": tag, "binary_sha256": digests}
 
 
-def start_campaign(directory, tag=None, yardstick=None):
+def campaign_witness(tag, yardstick, omlx_tag, lock):
+    witness = binary_witness(tag, yardstick, lock) if tag else {}
+    if omlx_tag:
+        pin = lock.get("mac_side_builds", {}).get(omlx_tag, {}).get("arms", {}).get("omlx")
+        if not pin:
+            raise ValueError(f"unknown oMLX build {omlx_tag!r}")
+        witness["omlx_build"] = omlx_tag
+    return witness
+
+
+def start_campaign(directory, tag=None, yardstick=None, omlx_tag=None):
     import fcntl  # Mac campaign startup only
 
     pending = directory.parent.parent / ".mac-side-pending" / directory.name
     witness = None
-    if tag:
+    if tag or omlx_tag:
         lock = json.loads((ROOT / "environment.lock.json").read_text())
-        witness = binary_witness(tag, yardstick, lock)
+        witness = campaign_witness(tag, yardstick, omlx_tag, lock)
     # Serialize just directory creation and the marker, including racing regular starts.
     directory.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(directory.parent, os.O_RDONLY)

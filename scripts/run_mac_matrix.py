@@ -60,7 +60,9 @@ def run_local(cells: list, campaign: str, campaign_dir: Path, args) -> int:
         print(f"run_mac_matrix: the local runner writes {REPO / 'results' / 'raw' / campaign}, "
               f"not BENCH_RAW_ROOT ({campaign_dir})", file=sys.stderr)
         return 2
-    env = dict(os.environ, CAMPAIGN=campaign)
+    env = os.environ.copy()
+    if args.campaign:
+        env["CAMPAIGN"] = campaign
     for cells_file in cells:
         cmd = ["bash", str(RUNNER), "run", str(cells_file)] + (["--dry-run"] if args.dry_run else [])
         rc = subprocess.run(cmd, env=env, check=False).returncode
