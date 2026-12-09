@@ -36,7 +36,7 @@ Path(os.environ["WAIT_EVENTS"]).write_text(json.dumps({
     "lane": os.environ.get("QUIET_LANE"), "window": window,
 }))
 if window:
-    assert "--waiting-windows" in sys.argv
+    assert "--waiting-windows" not in sys.argv
     assert "--lane" in sys.argv and os.environ.get("QUIET_CLASS") == "bench"
     if not os.environ.get("QUIET_LANE"):
         time.sleep(window["wait_s"])
