@@ -697,8 +697,12 @@ def litert_side_off_device(lines, backend, ynnpack, counts):
     if chose and chose[-1] != backend:
         return f"chose backend {chose[-1]}"
     if backend == "gpu":
+        # the embedding-lookup subgraphs (decode_embedder, prefill_per_layer_embedder_<n>: a table
+        # gather and a few casts) run on the CPU delegate by design in every GPU export; only the
+        # decoder's signatures say where the model ran (2026-12-09: an own Gemma 4 E2B export whose
+        # decoder took LITERT_CL in full was flagged by its per-layer embedder)
         cpu = sorted({m.group(1) for ln in lines for m in [RE_SIDE_DELEGATE.search(ln)]
-                      if m and m.group(1) in CPU_DELEGATES})
+                      if m and m.group(1) in CPU_DELEGATES and "embedder" not in ln})
         return f"a signature on {', '.join(cpu)}" if cpu else None
     seen = counts["ops"] + counts["partitions"]
     if ynnpack and not seen:
