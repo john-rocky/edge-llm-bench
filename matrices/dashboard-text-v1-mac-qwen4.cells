@@ -1,0 +1,7 @@
+# By hand on the tagged Mac yardstick. MLX awaits qwen4_moe support.
+mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit-text short-chat cooldown=300 engine-build=qwen4-side-20261209 exclude=mlx-swift-lm-missing-qwen4_moe
+mac llama.cpp unsloth/Qwen4-35B-A3B-GGUF/UD-Q4_K_M short-chat cooldown=300 engine-build=qwen4-side-20261209
+mac litert-lm litert-community/Qwen4-35B-A3B short-chat cooldown=300 engine-build=qwen4-side-20261209
+mac mlx-swift mlx-community/Qwen4-35B-A3B-4bit-text long-context-1024-gen256 cooldown=300 engine-build=qwen4-side-20261209 exclude=mlx-swift-lm-missing-qwen4_moe
+mac llama.cpp unsloth/Qwen4-35B-A3B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048 engine-build=qwen4-side-20261209
+mac litert-lm litert-community/Qwen4-35B-A3B long-context-1024-gen256 cooldown=300 context-tokens=2048 engine-build=qwen4-side-20261209

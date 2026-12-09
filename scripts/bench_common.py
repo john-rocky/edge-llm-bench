@@ -58,6 +58,7 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
     # Gemma 3
     ("gemma-3-270m",    "Gemma 3 270M"),
     ("gemma-3-1b",      "Gemma 3 1B"),
+    ("qwen4-35b-a3b",   "Qwen 4 35B-A3B (MoE)"),
     # Qwen 3.8 / 3.5
     ("qwen3.8-27b",     "Qwen 3.8 27B"),
     ("qwen3.5-35b-a3b", "Qwen 3.5 35B-A3B (MoE)"),
@@ -87,6 +88,11 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
     ("llama-3.3-3b",    "Llama 3.3 3B"),
     ("smollm3-3b",      "SmolLM 3B"),
 ]
+
+
+def mac_side_build(version):
+    """The build tag embedded by a Mac side yardstick, or empty for an ordinary stamp."""
+    return (version or "").partition(" [engine-build=")[2].removesuffix("]")
 
 
 def logical_model(model_id: str) -> str:

@@ -82,6 +82,14 @@ public enum ModelCatalog {
             hfRepoId: "mlx-community/Qwen3-1.7B-4bit"
         ),
         ModelInfo(
+            id: "mlx-community/Qwen4-35B-A3B-4bit-text",
+            displayName: "Qwen4-35B-A3B (MLX, text only)",
+            quantization: "4-bit affine, group 64, BF16 router",
+            parameterCountB: 55.518000128,
+            onDiskSizeMB: 31286,
+            hfRepoId: "mlx-community/Qwen4-35B-A3B-4bit-text"
+        ),
+        ModelInfo(
             id: "mlx-community/Qwen3-4B-4bit",
             displayName: "Qwen3-4B (4-bit)",
             quantization: "Q4",
@@ -457,6 +465,19 @@ public enum ModelCatalog {
             hfRepoId: "unsloth/Qwen3-1.7B-GGUF",
             hfFilePatterns: ["Qwen3-1.7B-Q4_K_M.gguf"],
             primaryFile: "Qwen3-1.7B-Q4_K_M.gguf"
+        ),
+        ModelInfo(
+            id: "unsloth/Qwen4-35B-A3B-GGUF/UD-Q4_K_M",
+            displayName: "Qwen4-35B-A3B (GGUF)",
+            quantization: "UD-Q4_K_M",
+            parameterCountB: 56.37669056,
+            onDiskSizeMB: 35185,
+            hfRepoId: "unsloth/Qwen4-35B-A3B-GGUF",
+            hfFilePatterns: [
+                "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+                "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+            ],
+            primaryFile: "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"
         ),
         ModelInfo(
             id: "unsloth/Qwen3-4B-GGUF/Q4_K_M",
@@ -989,6 +1010,16 @@ public enum ModelCatalog {
         // Qwen3 4B / 8B — same mixed-INT4 .litertlm line as 0.6B, for a size-scaling
         // curve (0.6B → 4B → 8B). 8B (~4.4 GB) is desktop/Mac-tier; on phones it can
         // exceed the per-app memory ceiling (gemma-3n-style jetsam), so it stays Mac-only.
+        ModelInfo(
+            id: "litert-community/Qwen4-35B-A3B",
+            displayName: "Qwen4-35B-A3B (LiteRT-LM)",
+            quantization: "Quantized (weight recipe unspecified by publisher)",
+            parameterCountB: 35.0,
+            onDiskSizeMB: 29402,
+            hfRepoId: "litert-community/Qwen4-35B-A3B",
+            hfFilePatterns: ["qwen4-35b-a3b.litertlm"],
+            primaryFile: "qwen4-35b-a3b.litertlm"
+        ),
         ModelInfo(
             id: "litert-community/Qwen3-4B",
             displayName: "Qwen3 4B (.litertlm)",

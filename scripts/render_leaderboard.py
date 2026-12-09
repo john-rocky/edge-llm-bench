@@ -39,7 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_utilization,  # noqa: E402
-                          corrected_quant, fmt_bw, logical_model)
+                          corrected_quant, fmt_bw, logical_model, mac_side_build)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
@@ -145,6 +145,12 @@ def latest_session(rows):
     A cell that mixes version tags and labels keeps its tag rows first: a build
     registered under a label (`bench matrix --ddp --engine-build`) never crowns
     a standing cell; its rows stay in the summary."""
+    # Single-value consumers prefer the standing build. If there are only side
+    # builds, select the newest one's records before calculating any medians.
+    if any(mac_side_build(r["engine_version"]) for r in rows):
+        pinned = [r for r in rows if not mac_side_build(r["engine_version"])]
+        newest = max(rows, key=lambda r: r["timestamp"] or "")
+        rows = pinned or [r for r in rows if r["engine_version"] == newest["engine_version"]]
     engines = {r["engine_version"] or "" for r in rows}
     tags = {e for e in engines if _VERSION_TAG.match(e)}
     if tags and tags != engines:
@@ -367,7 +373,7 @@ def generate():
         plat = r.get("platform") or "?"
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
-            .setdefault((r["runtime"], r["model_id"]), []).append(r)
+            .setdefault((r["runtime"], r["model_id"], mac_side_build(r["engine_version"])), []).append(r)
 
     lines = [
         BEGIN,
@@ -424,17 +430,17 @@ def generate():
                 lines.append("| runtime | artifact | quant | engine | warm tok/s | cold tok/s | bw util | prefill tok/s | TTFT ms | mem MB | GSM8K | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
                 entries = []
-                for (rt, mid), rows in arms.items():
+                for (rt, mid, build), rows in arms.items():
                     a = arm_row(rows)
-                    q = qlook.get((mid, rt))
+                    q = qlook.get((mid, rt)) if not build else None
                     if q:
                         qbest = q[-1]
                         thinking = qbest.get("thinking") or "off"
                         qtxt = f"{float(qbest['acc'])*100:.1f}% (n={qbest['n']}, thinking {thinking})"
                     else:
                         qtxt = "—"
-                    entries.append((a["warm"] or 0, rt, mid, a, qtxt))
-                for _, rt, mid, a, qtxt in sorted(entries, reverse=True):
+                    entries.append((a["warm"] or 0, rt, mid, build, a, qtxt))
+                for _, rt, mid, _, a, qtxt in sorted(entries, reverse=True):
                     warm_txt = fmt(a["warm"])
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
@@ -451,7 +457,7 @@ def generate():
                 lines.append("| model | runtime | artifact | quant | engine | warm tok/s | cold tok/s | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|")
                 for model in sorted(single):
-                    for (rt, mid), rows in single[model].items():
+                    for (rt, mid, _), rows in single[model].items():
                         a = arm_row(rows)
                         # same ⚠ as the comparison branch — a wide cell is no
                         # less wide for lacking a rival (audited 2026-08-27:

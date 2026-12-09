@@ -58,6 +58,9 @@ struct YardstickApp {
             // The only reliable probe of build flavor: the SPM build compiles out
             // four runtimes (YARDSTICK_SPM) but `list` prints all of them statically.
             // Runners hard-fail on spm-lite (scripts/bench_matrix_mac.sh).
+            #if YARDSTICK_MAC_SIDE
+            print("engine-build=\(MacSideBuild.tag)")
+            #endif
             print("yardstick flavor=\(buildFlavor) harness=\(BenchmarkRunner.harnessStamp)")
         case "debug-render":
             // Diagnostic: show EXACTLY what the engine renders for a short

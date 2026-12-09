@@ -449,6 +449,69 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")
 
 
+class MacSideBuild(unittest.TestCase):
+    tag = "qwen4-side-20261209"
+    root = pathlib.Path(__file__).resolve().parents[1]
+    part = root / "matrices/dashboard-text-v1-mac-qwen4.cells"
+
+    def test_catalog_ids_and_runner_pairing(self):
+        cells = render_dashboard.load_cells(self.part)
+        self.assertEqual(len(cells), 6)
+        for c in cells:
+            self.assertEqual(bench_common.logical_model(c["model_id"]), "Qwen 4 35B-A3B (MoE)")
+            self.assertEqual(c["opts"]["engine-build"], self.tag)
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = pathlib.Path(tmp) / "yardstick"
+            pinned = pathlib.Path(tmp) / "pinned.cells"
+            pinned.write_text("mac llama.cpp org/gguf short-chat\n")
+            for tag, matrix, ok in ((self.tag, self.part, True), ("", self.part, False),
+                                    (self.tag, pinned, False), ("wrong-tag", self.part, False),
+                                    ("", pinned, True)):
+                binary.write_text("#!/bin/sh\n[ \"$1\" = version ] || exit 2\necho 'yardstick flavor=full'\n"
+                                  + (f"echo 'engine-build={tag}'\n" if tag else ""))
+                binary.chmod(0o755)
+                result = subprocess.run([sys.executable, self.root / "scripts/run_mac_matrix.py",
+                                         matrix, "--dry-run"], env=dict(os.environ, YS_BIN=str(binary)),
+                                        text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(result.returncode == 0, ok, result.stdout)
+                if not ok:
+                    self.assertIn("refusing", result.stdout)
+                elif tag:
+                    self.assertEqual(result.stdout.count("reason=mlx-swift-lm-missing-qwen4_moe"), 2)
+                    self.assertEqual(result.stdout.count("--context-tokens 2048"), 2)
+
+    def test_summary_and_dashboard_do_not_mix_the_two_builds(self):
+        import session_check
+        lock = json.loads((self.root / "environment.lock.json").read_text())
+        pin = lock["arms"]["llama.cpp"]["mac"]["tag"]
+        side, _ = session_check.registry_pin("mac", "llama.cpp", {}, lock, engine_build=self.tag)
+        self.assertEqual(side, f"b13095 [engine-build={self.tag}]")
+        self.assertIsNone(session_check.registry_pin("mac", "llama.cpp", {}, lock,
+                          datetime.date(2026, 12, 8), self.tag)[0])
+        self.assertIsNone(session_check.registry_pin("mac", "llama.cpp", {}, lock, engine_build="unknown")[0])
+        self.assertEqual(session_check.registry_pin("mac", "llama.cpp", {}, lock)[0], pin)
+        base = dict(row(20, cold=False, runtime="llama.cpp"), platform="mac", engine_version=pin)
+        other = dict(base, engine_version=side, decode_tps="90")
+        record = {"runtime": "llama.cpp", "engineVersion": side, "metrics": {"decodeTokensPerSecond": 90},
+                  "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS"}}
+        self.assertEqual(build_summary.device_row("results/raw/fixture-mac/device-jsonl/r.json", record, {})["engine_version"], side)
+        self.assertEqual(arm_row([base, other])["warm"], 20)
+        with tempfile.TemporaryDirectory() as tmp:
+            matrix = pathlib.Path(tmp) / "fixture.cells"
+            line = "mac llama.cpp org/model long-context-1024-gen256"
+            matrix.write_text(f"{line}\n{line} engine-build={self.tag}\n")
+            csv_path = pathlib.Path(tmp) / "summary.csv"
+            with csv_path.open("w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=list(base))
+                writer.writeheader()
+                writer.writerows([base, other])
+            cells, _ = render_dashboard.build(matrix, pathlib.Path(tmp) / "schedule.json", 10, TODAY,
+                                              summary_csv=csv_path, raw_dirs=[])
+            self.assertEqual([(c["engine"], c["decode_tps"]) for c in cells], [(pin, 20), (side, 90)])
+            history = render_dashboard_html.history_rows(cells, summary_csv=csv_path, raw_dirs=[])
+            self.assertEqual([(h["engine"], h["decode_tps"]) for h in history], [(pin, 20), (side, 90)])
+
+
 class SideBuild(unittest.TestCase):
     """A llama.cpp side build on the NPU / GPU (arms llama.cpp-npu / llama.cpp-gpu): the
     summary's backend_registered column, arm_row leaving a run whose device lines did not

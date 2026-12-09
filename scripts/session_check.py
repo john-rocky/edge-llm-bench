@@ -59,6 +59,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
+from bench_common import mac_side_build  # noqa: E402
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, platform_of, prompt_version_of)
 from cell_gate import degenerate  # noqa: E402
@@ -614,7 +615,7 @@ def llama_before(arms, day):
     return None
 
 
-def registry_pin(platform, runtime, pins, lock, day=None):
+def registry_pin(platform, runtime, pins, lock, day=None, engine_build=""):
     """(pin, registry key) the registry names for a record's arm, or (None, why). The Mac's LiteRT-LM
     is arms.litert-lm.mac and the iPhone's arms.litert-lm.ios when the lock has that block and the
     sitting's day (sitting_day) is on or after its since day; without it, default_tag. llama.cpp
@@ -624,6 +625,14 @@ def registry_pin(platform, runtime, pins, lock, day=None):
     since day on and previous.tag before it. MLX: the Mac's and the iPhones' arms.mlx-swift-lm.mac /
     .ios revision when that block applies, else arms.mlx-swift-lm.revision."""
     arms = (lock or {}).get("arms") or {}
+    if platform == "mac" and engine_build:
+        block = (lock or {}).get("mac_side_builds", {}).get(engine_build, {})
+        arm = runtime.removesuffix("-cpu")
+        version = block.get("arms", {}).get(arm, {}).get("version")
+        source = f"environment.lock.json mac_side_builds.{engine_build}.arms.{arm}"
+        if version and (not day or day.isoformat() >= block["since"]):
+            return f"{version} [engine-build={engine_build}]", source
+        return None, source
     if platform == "android":
         ap = (pins or {}).get("android_pins") or {}
         if runtime in ("llama.cpp-npu", "llama.cpp-gpu", "litert-lm-npu"):
@@ -1091,6 +1100,7 @@ class Check:
         for p, r in recs:
             by_cell[cell_of(r)].append((p, r))
         stamps = collections.defaultdict(collections.Counter)
+        side_stamps = collections.defaultdict(collections.Counter)
         sha_fix = self.ctx["sha_fix"]
         raw_missing, debug = [], []
         for cell, items in by_cell.items():
@@ -1098,7 +1108,11 @@ class Check:
             rt, task = r0.get("runtime") or "", r0.get("task") or ""
             plat = platform_of(r0)
             for p, r in items:
-                stamps[(plat, rt)][r.get("engineVersion") or "(none)"] += 1
+                version = r.get("engineVersion") or "(none)"
+                if plat == "mac" and " [engine-build=" in version:
+                    side_stamps[(rt, mac_side_build(version))][version] += 1
+                else:
+                    stamps[(plat, rt)][version] += 1
                 dev = r.get("device") or {}
                 if "debug" in str(dev.get("buildConfiguration") or "").lower():
                     debug.append(os.path.basename(p))
@@ -1131,6 +1145,10 @@ class Check:
                 self.note(f"engine {plat} {rt}: {have}; registry: {src}")
             elif not all(stamp_matches(v, pin) for v in c):
                 self.add("engine-stamp", f"{plat} {rt}: stamps {have}; registry {pin} ({src} at {where})")
+        for (rt, tag), counts in sorted(side_stamps.items()):
+            pin, src = registry_pin("mac", rt, pins, lock, day, engine_build=tag)
+            if not pin or set(counts) != {pin}:
+                self.add("engine-stamp", f"mac {rt}: stamps {', '.join(counts)}; expected {pin} ({src} at {where})")
         self.check_pin_drift(stamps, pins, lock, where, day)
         self.note_caps(recs)
         if self.kind == JOB_DDP:

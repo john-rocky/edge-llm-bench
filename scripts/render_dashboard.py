@@ -64,7 +64,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, logical_model)
+                          bandwidth_utilization, fmt_bw, logical_model, mac_side_build)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
@@ -394,6 +394,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
                        and r["task"] == c["task"]
+                       and (plat != "mac" or mac_side_build(r["engine_version"]) == c["opts"].get("engine-build", ""))
                        and (not c["context_tokens"]
                             or ctx_key(r.get("context_tokens")) == c["context_tokens"])]
                 rec = {
@@ -431,6 +432,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # same session beside it, first use reported separately (headline_regime)
                     "cold_tps": None,
                 }
+                if plat == "mac" and c["opts"].get("engine-build"):
+                    rec["engine_build"] = c["opts"]["engine-build"]
                 if why:
                     rec.update(status="excluded", reason=why)
                 elif sel:

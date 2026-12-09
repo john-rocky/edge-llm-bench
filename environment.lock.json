@@ -2,6 +2,31 @@
   "lockfile_schema": 1,
   "description": "Machine-readable pin registry: every engine, instrument, and model behind the published tables, plus the per-capture overrides. Continuous-bench condition 1 (one-command reproduction). Update this file in the same commit as any capture that changes a pin.",
   "updated": "2026-09-24",
+  "mac_side_builds": {
+    "qwen4-side-20261209": {
+      "since": "2026-12-09",
+      "yardstick_dir": ".build/dd-mac-qwen4-side-20261209",
+      "note": "By hand only. LiteRT-LM uses a nightly build. MLX awaits qwen4_moe support.",
+      "arms": {
+        "llama.cpp": {
+          "version": "b13095",
+          "artifact_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13095/llama-b13095-xcframework.zip",
+          "artifact_sha256": "ed67f8e415312d190ee9f798cce1c3b81f7f15445d4a8e2c5def881196b80400"
+        },
+        "litert-lm": {
+          "version": "0.21.0-20261208",
+          "revision": "5ba830efa2d57516ea60651c1f34bf8bd561f020",
+          "artifact_url": "https://storage.googleapis.com/litert/litert_lm/swift/nightly/20261208/CLiteRTLM_mac_0.21.0-20261208.xcframework.zip",
+          "artifact_sha256": "fe928cd0a77a59e0e1d026b9405622e5b851c17118e9ec35e44cda929a2da319"
+        },
+        "mlx-swift": {
+          "version": "ca661dc6885f8603e911746838b60d312439a368",
+          "artifact_url": "https://api.github.com/repos/ml-explore/mlx-swift-lm/tarball/3.33.0",
+          "artifact_sha256": "c77a1a4a61915fda6990f24c84de6946047c2016df84ada8e592ec089f3b6471"
+        }
+      }
+    }
+  },
   "arms": {
     "litert-lm": {
       "source": "https://github.com/google-ai-edge/LiteRT-LM",

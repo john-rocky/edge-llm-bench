@@ -39,6 +39,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bench_common import mac_side_build  # noqa: E402
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, grid_sections, load_admission, rel)
 from render_leaderboard import SPREAD_FLAG, arm_row  # noqa: E402
@@ -77,6 +78,8 @@ def short_quant(q):
 
 def short_engine(e):
     e = (e or "").strip()
+    if mac_side_build(e):
+        return e
     return e[:8] if len(e) >= 32 else e  # a bare git sha -> 8 chars, tags stay whole
 
 
@@ -106,6 +109,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                if r["platform"] == c["platform"] and r["device"] == c["device"]
                and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
                and r["task"] == c["task"]
+               and (c["platform"] != "mac" or mac_side_build(r["engine_version"]) == c.get("engine_build", ""))
                and (not ctx or ctx_key(r.get("context_tokens")) == ctx)]
         by_campaign = {}
         for r in sel:

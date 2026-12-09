@@ -1891,3 +1891,26 @@ those rows keep these numbers until measured again. On DDP a llama.cpp `native-b
 `llama-bench-two-launch-not-wired-on-ddp`: a job there runs one command per run; `docs/ddp-integration.md`). The weekly
 set (`ops/dashboard-v1/schedule.json`) holds no llama.cpp `native-benchmark-*` row, so the recurring job's time does
 not change.
+
+## Qwen4-35B-A3B on a Mac side build (2026-12-09)
+
+Run `matrices/dashboard-text-v1-mac-qwen4.cells` by hand. It covers short-chat and
+long-context-1024-gen256. The latter requests a 2,048-token context for llama.cpp
+and LiteRT-LM. To render this part, pass its path to `scripts/render_dashboard.py --cells`.
+
+| Runtime | Model files | Engine in `qwen4-side-20261209` |
+| --- | --- | --- |
+| llama.cpp | Both shards under `unsloth/Qwen4-35B-A3B-GGUF/UD-Q4_K_M` | b13095, with the Qwen4 pre-tokenizer |
+| LiteRT-LM | `litert-community/Qwen4-35B-A3B/qwen4-35b-a3b.litertlm` | Nightly 0.21.0-20261208, with the Qwen4 data processor |
+| MLX | `mlx-community/Qwen4-35B-A3B-4bit-text` | mlx-swift-lm 3.33.0, excluded pending support for `qwen4_moe` |
+
+Build the side yardstick with `scripts/build_yardstick_mac_side.sh qwen4-side-20261209`.
+Its executable declares the build tag in `yardstick version` and writes the engine version,
+build tag and artifact identity into each record. The Mac runner checks each runnable row
+against that declaration before capture. The binary inputs and their digests are registered
+under `mac_side_builds` in `environment.lock.json`.
+
+LiteRT-LM measurements from this part must be labeled **nightly** and must not be published
+as release measurements. To enable MLX after the runtime port is verified, register a new side
+build with the supported revision, build its yardstick and update the MLX rows to that tag,
+removing their `exclude=` reason. Run those rows with the corresponding binary.

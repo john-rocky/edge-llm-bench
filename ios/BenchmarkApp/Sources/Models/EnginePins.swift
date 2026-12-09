@@ -35,6 +35,9 @@ public enum EnginePins {
     }
 
     private static let pins: [String: [String: String]] = {
+        #if YARDSTICK_MAC_SIDE
+        return MacSideBuild.pins
+        #else
         var path = Bundle.main.path(forResource: "engine-pins", ofType: "json")
         if path == nil {
             path = ProcessInfo.processInfo.environment["BENCH_ENGINE_PINS_FILE"]
@@ -45,5 +48,6 @@ public enum EnginePins {
             return obj
         }
         return [:]
+        #endif
     }()
 }

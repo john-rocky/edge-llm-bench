@@ -294,8 +294,20 @@ running(){ # <ERE> -> 0 when a live process's command line (argv joined by space
 
 check_binary(){
   [ -x "$YS" ] || { echo "no yardstick at $YS — run scripts/build_yardstick_mac.sh" >&2; exit 1; }
-  local ver flavor
+  local ver flavor line rt mid task rest requested
+  local -a options
   ver="$("$YS" version 2>/dev/null || true)"
+  # Check every runnable row before starting a campaign. The tag comes from
+  # the executable itself, even when YS_BIN is a renamed copy or a symlink.
+  binary_tag="$(sed -n 's/^engine-build=//p' <<<"$ver")"
+  while read -r rt mid task rest; do
+    read -r -a options <<<"$rest"
+    requested="$(cell_opt engine-build "" ${options[@]+"${options[@]}"})"
+    if [[ "$requested" != "$binary_tag" ]]; then
+      echo "refusing $rt $mid $task: row requests ${requested:-pinned}, $YS declares ${binary_tag:-pinned}" >&2
+      exit 1
+    fi
+  done < <(cells_for mac "$1" 2>/dev/null)
   flavor="$(sed -n 's/.*flavor=\([a-z-]*\).*/\1/p' <<<"$ver")"
   if [ -z "$flavor" ]; then
     echo "WARNING: $YS predates 'yardstick version' — cannot verify build flavor" >&2
@@ -333,6 +345,7 @@ run_cell(){
   [ -n "$backend" ] && slug="${slug}_${backend}"
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
+  [ -n "${binary_tag:-}" ] && slug="${slug}_${binary_tag}"
 
   if [ "$rt" = "uzu" ]; then
     local uzu_file recipe thinking
@@ -611,13 +624,17 @@ cmd_run(){
   esac
   python3 "$REPO/scripts/validate_cells.py" "$cells_file" || exit 1
   if [ "$DRY_RUN" = 1 ]; then
+    # Untagged plans still work before a yardstick has been built.
+    if [[ -x "$YS" ]] || cells_for mac "$cells_file" 2>/dev/null | grep ' engine-build=' >/dev/null; then
+      check_binary "$cells_file"
+    fi
     local first=1 dry_line
     while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(cells_for mac "$cells_file")
     return
   fi
   # The yardstick runs every mac row but the uzu and onnxruntime-genai ones (own drivers).
-  if cells_for mac "$cells_file" 2>/dev/null | awk '{print $1}' | grep -qvxE 'uzu|onnxruntime-genai'; then
-    check_binary
+  if [[ -x "$YS" ]] || cells_for mac "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai' >/dev/null; then
+    check_binary "$cells_file"
   else
     echo "yardstick: not needed (every mac cell is uzu / onnxruntime-genai)"
   fi

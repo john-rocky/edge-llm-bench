@@ -461,9 +461,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                   "are checked against the engine's BenchmarkInfo)")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             if opts.get("engine-build") and not (
-                    plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch")):
-                errors.append(f"{where}: engine-build= is read for android llama.cpp, litert-lm and "
-                              "executorch rows only (android/bench/run_cell.py --engine-build)")
+                    (plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch"))
+                    or (plat == "mac" and rt in ("llama.cpp", "litert-lm", "mlx-swift")
+                        and task in ("short-chat", "long-context-1024-gen256")
+                        and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", opts["engine-build"]))):
+                errors.append(f"{where}: unsupported engine-build= for {plat} {rt} {task}")
             if opts.get("ynnpack") and not (plat == "android" and rt == "litert-lm"):
                 # mac: a litert-lm backend=cpu row (bench_matrix_mac.sh -> yardstick
                 # --litert-ynnpack on; a yardstick built with YS_SWIFT_CONDITIONS=LITERTLM_YNNPACK
@@ -486,7 +488,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             key = (plat, rt, mid, task, opts.get("backend", ""),
                    opts.get("context-tokens", ""), opts.get("file", ""), opts.get("recipe", ""),
                    opts.get("thinking", "model-default") if rt == "uzu" else "",
-                   opts.get("ynnpack", ""), opts.get("adapter", ""))
+                   opts.get("ynnpack", ""), opts.get("adapter", ""),
+                   opts.get("engine-build", "") if plat == "mac" else "")
             if key in seen:
                 errors.append(f"{where}: duplicate cell (first at line {seen[key]})")
             else:
