@@ -1,0 +1,5 @@
+Okay, the user wants me to list 25 things on-device AI can do that a cloud model can't, each with two sentences of explanation. Let me start by recalling what on-device AI can do. On-device AI usually refers to using the device's own processing power, like in devices that have sensors or other processing modules. 
+
+First, I need to think of common tasks that AI can't do on its own. Let me brainstorm: maybe things like real-time data processing, which requires cloud resources. Wait, but AI can process data in real time. Hmm, maybe that's the same. Wait, but the user wants things that a cloud model can't do. So perhaps tasks that require local processing, like in devices, which can't leverage the cloud's resources.
+
+Wait, but the user said "on-device AI lets a phone do that a cloud model cannot". So the device is the one doing it, not the cloud. Let me think of examples: maybe things like image recognition, which requires AI. Wait, image recognition is on-device AI. But if the device is the AI, then image recognition is on-device. But the user wants the device to be doing something that the cloud can't. Wait, maybe the cloud can

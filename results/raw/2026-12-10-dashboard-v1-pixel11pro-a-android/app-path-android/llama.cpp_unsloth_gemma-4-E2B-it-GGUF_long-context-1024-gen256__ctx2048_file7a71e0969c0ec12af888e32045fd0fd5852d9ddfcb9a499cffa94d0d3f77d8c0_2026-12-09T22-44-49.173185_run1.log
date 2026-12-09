@@ -1,0 +1,338 @@
+CPUPOLICY policy0 2649000 0 1
+CPUPOLICY policy2 3379000 2 3 4 5
+CPUPOLICY policy6 4109000 6
+CPUMAX 2649000 3379000 4109000
+VmHWM:	  128244 kB
+VmRSS:	   79160 kB
+Cpus_allowed_list:	2-6
+VmHWM:	  128244 kB
+VmRSS:	  127868 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 3415988 kB
+VmRSS:	 3415988 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4207580 kB
+VmRSS:	 4207580 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4474144 kB
+VmRSS:	 4471956 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4476956 kB
+VmRSS:	 4476956 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4544476 kB
+VmRSS:	 4544476 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4544476 kB
+VmRSS:	 4544476 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4550104 kB
+VmRSS:	 4550104 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4602564 kB
+VmRSS:	 4602564 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4604088 kB
+VmRSS:	 4604088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4604088 kB
+VmRSS:	 4604088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4604088 kB
+VmRSS:	 4604088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4604088 kB
+VmRSS:	 4604088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4604088 kB
+VmRSS:	 4604088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4604088 kB
+VmRSS:	 4604088 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4610296 kB
+VmRSS:	 4610296 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619524 kB
+VmRSS:	 4619524 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619596 kB
+VmRSS:	 4619596 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619600 kB
+VmRSS:	 4619600 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619600 kB
+VmRSS:	 4619600 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619600 kB
+VmRSS:	 4619600 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619664 kB
+VmRSS:	 4619664 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619672 kB
+VmRSS:	 4619672 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619676 kB
+VmRSS:	 4619676 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619676 kB
+VmRSS:	 4619676 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619740 kB
+VmRSS:	 4619740 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619744 kB
+VmRSS:	 4619744 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619748 kB
+VmRSS:	 4619748 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619760 kB
+VmRSS:	 4619760 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619764 kB
+VmRSS:	 4619764 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619772 kB
+VmRSS:	 4619772 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619776 kB
+VmRSS:	 4619776 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619784 kB
+VmRSS:	 4619784 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619788 kB
+VmRSS:	 4619788 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619796 kB
+VmRSS:	 4619796 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619816 kB
+VmRSS:	 4619816 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619820 kB
+VmRSS:	 4619820 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619828 kB
+VmRSS:	 4619828 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619832 kB
+VmRSS:	 4619832 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619836 kB
+VmRSS:	 4619836 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619844 kB
+VmRSS:	 4619844 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4619660 kB
+VmRSS:	 2956148 kB
+Cpus_allowed_list:	2-6
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b11721-ff5a23376
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+Here are 25 distinct things an on-device AI can do that a cloud model generally cannot:
+
+1. **Real-time, offline voice transcription:** On-device models can process live audio streams directly on the phone, providing instant transcription without needing to upload the audio data to a remote server. This is crucial for immediate accessibility features like live captioning during a conversation.
+
+2. **Ultra-low latency sensor fusion:** The device can combine data from multiple sensors (camera, gyroscope, microphone) instantly to make decisions, which is essential for immediate augmented reality or navigation adjustments. This speed is impossible when data must travel to the cloud and back.
+
+3. **Complete local biometric authentication:** On-device AI can securely analyze facial scans or fingerprint data locally to verify identity without transmitting sensitive personal information over the network. This ensures maximum privacy for security features.
+
+4. **Private, context-aware personalization:** The AI can learn user habits and preferences based on local interactions (e.g., which apps are used when, local environment) without exposing this behavioral data to external servers. This creates a highly personalized experience that respects user privacy.
+
+5. **Instantaneous on-device image editing:** Complex image manipulation tasks, such as advanced object removal or style
+
+[ Prompt: 31.5 t/s | Generation: 18.3 t/s ]
+
+
+Exiting...
+EXIT_CODE=0
