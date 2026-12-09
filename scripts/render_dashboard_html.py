@@ -474,7 +474,9 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              f"results/raw/&lt;campaign&gt;/). Dates are the record's UTC date. Machine-readable copies of this page: {esc(view_dir)}/dashboard-v1.csv / .json (latest session per cell) "
              f"and {esc(view_dir)}/dashboard-v1-history.csv (one row per cell per admitted session).</p>")
     L.append("<p>Rules the numbers follow: methodology/fairness-rules.md (recipe per arm, no cross-session pooling, spread rule, stored-report rule). "
-             "Local render — the public repository ships the harness and the raw records, not runtime-versus-runtime standings.</p>")
+             + ("Local render of a side build — the harness is in the public repository; this page's records are not published.</p>"
+                if any(c.get("platform") == "mac" and c.get("engine_build") for c in cells) else
+                "Local render — the public repository ships the harness and the raw records, not runtime-versus-runtime standings.</p>"))
     L.append("</footer></main></body></html>")
     return "\n".join(L)
 
