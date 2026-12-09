@@ -1013,7 +1013,7 @@ public enum ModelCatalog {
         ModelInfo(
             id: "litert-community/Qwen4-35B-A3B",
             displayName: "Qwen4-35B-A3B (LiteRT-LM)",
-            quantization: "Quantized (weight recipe unspecified by publisher)",
+            quantization: "INT4 symmetric blockwise, FP16 scales (block 32 attention and GDN, 128-2048 experts); INT8 per-channel router, lm_head and gated residual",
             parameterCountB: 35.0,
             onDiskSizeMB: 29402,
             hfRepoId: "litert-community/Qwen4-35B-A3B",
