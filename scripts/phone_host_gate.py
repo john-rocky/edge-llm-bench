@@ -54,7 +54,11 @@ def band_at(now, settings=None):
 def wait_as_bench(tool, deadline, step):
     # quiet_wait resolves the --lane rank from its parent. This process was
     # started with QUIET_CLASS=bench, including when the sitting has its own key.
-    cmd = [sys.executable, tool, "--lane", "bench", "--waiting-windows"]
+    # Only a window that is open is waited for, not one that waits to open: with the
+    # measurement band all day and the band queue rarely empty, waiting for queued windows
+    # held a daytime phone sitting's host step until its run timed out (2026-12-09). A host
+    # step is adb, file copies or small Python; the transfer mark below covers any overlap.
+    cmd = [sys.executable, tool, "--lane", "bench"]
     remaining = None
     if deadline:
         remaining = float(deadline) - time.time()
