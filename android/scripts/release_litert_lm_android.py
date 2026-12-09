@@ -767,7 +767,8 @@ def dry_run(args, fixes, labels):
     def build_commands(settings):
         show([*build_vars, *settings, "bash", bench / BUILDER])
         print("  The helper runs these Bazel commands through the wrapper:")
-        show([*startup, "build", "--config=android_arm64", "--enable_platform_specific_config", *jobs,
+        show([*startup, "build", "--config=android_arm64", "--enable_platform_specific_config",
+              "--copt=-ULITERT_DISABLE_OPENCL_SUPPORT", *jobs,
               "//runtime/engine:litert_lm_main", "//runtime/engine:litert_lm_advanced_main"])
         show([*startup, "version"])
         print("  The helper copies the tools and libraries, writes SHA256SUMS and BUILD_INFO, and records the pin.")

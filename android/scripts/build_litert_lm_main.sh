@@ -380,7 +380,13 @@ if [[ "$GPU_ACCEL" == "prebuilt" ]]; then
       echo "ERROR: $b: the Android static GPU line was not found to empty" >&2; exit 1; }
   done
 fi
+# --copt=-ULITERT_DISABLE_OPENCL_SUPPORT after it: on a Linux host the platform config is build:linux, whose
+# -DLITERT_DISABLE_OPENCL_SUPPORT=1 then lands after build:android's -U and wins, so the engine leaves
+# libLiteRtClGlAccelerator.so / libLiteRtOpenClAccelerator.so out of its GPU accelerator list and a -pregpu build
+# finds no GPU ("No GPU accelerator is registered"; v0.20.1 built on Linux x86_64, Pixel 8a, 2026-12-09). On a
+# macOS host nothing defines it, so the flag changes nothing there.
 run_in "$SRC" bazelisk ${BAZEL_STARTUP[@]+"${BAZEL_STARTUP[@]}"} build --config=android_arm64 --enable_platform_specific_config \
+  --copt=-ULITERT_DISABLE_OPENCL_SUPPORT \
   ${BAZEL_ARGS[@]+"${BAZEL_ARGS[@]}"} //runtime/engine:litert_lm_main //runtime/engine:litert_lm_advanced_main
 
 run mkdir -p "$OUT"
