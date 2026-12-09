@@ -86,6 +86,8 @@ results/raw/*/ddp/*/*/execution-*/logcat.txt
 # the dashboard table (scripts/render_dashboard.py) is the same kind of surface
 /DASHBOARD.md
 /.dashboard/
+/.dashboard-side/
+/results/.mac-side-pending/
 
 # recurring-job logs and ledger (scripts/dashboard_job.py) — operational state,
 # not measurements; the measurements are the campaign dirs + SESSION.json

@@ -51,7 +51,7 @@
 # folder, the revision and both options are capture identity. ORTGENAI_SMOKE=<note>
 # stamps the records as a smoke (conditions.capturePurpose smoke) instead of a
 # measurement; ORTGENAI_QUIET_LABEL names the quiet window the session runs in.
-# A cells file whose mac rows are all uzu / onnxruntime-genai needs no yardstick.
+# Rows dispatched to their own drivers need no yardstick.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -292,25 +292,29 @@ running(){ # <ERE> -> 0 when a live process's command line (argv joined by space
   [ "$(ps -Awwo command= | grep -Ec "$1")" -gt 0 ]
 }
 
+uses_yardstick(){ # runtime model task, following the dispatch in run_cell
+  case "$1" in uzu|executorch|onnxruntime-genai|cactus) return 1 ;; esac
+  case "$3" in
+    asr-rtf-*|vl-*|tts-rtf-*) return 1 ;;
+    native-benchmark-*) if [ "$1" = core-ai ]; then coreai_is_stock "$2"; return; fi ;;
+  esac
+  return 0
+}
+
 check_binary(){
+  local ver flavor tag_count
+  # Resolve even a relative symlink before version: run_ys_cell uses this same path.
+  YS="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$YS")" || exit 1
   [ -x "$YS" ] || { echo "no yardstick at $YS — run scripts/build_yardstick_mac.sh" >&2; exit 1; }
-  local ver flavor line rt mid task rest requested
-  local -a options
-  ver="$("$YS" version 2>/dev/null || true)"
-  # Check every runnable row before starting a campaign. The tag comes from
-  # the executable itself, even when YS_BIN is a renamed copy or a symlink.
+  if ! ver="$("$YS" version </dev/null)"; then
+    echo "refusing $YS: version failed" >&2; exit 1
+  fi
+  flavor="$(sed -En 's/^yardstick flavor=([a-z-]+)( .*)?$/\1/p' <<<"$ver")"
+  tag_count="$(grep -c '^engine-build=' <<<"$ver")"
   binary_tag="$(sed -n 's/^engine-build=//p' <<<"$ver")"
-  while read -r rt mid task rest; do
-    read -r -a options <<<"$rest"
-    requested="$(cell_opt engine-build "" ${options[@]+"${options[@]}"})"
-    if [[ "$requested" != "$binary_tag" ]]; then
-      echo "refusing $rt $mid $task: row requests ${requested:-pinned}, $YS declares ${binary_tag:-pinned}" >&2
-      exit 1
-    fi
-  done < <(cells_for mac "$1" 2>/dev/null)
-  flavor="$(sed -n 's/.*flavor=\([a-z-]*\).*/\1/p' <<<"$ver")"
-  if [ -z "$flavor" ]; then
-    echo "WARNING: $YS predates 'yardstick version' — cannot verify build flavor" >&2
+  if [[ -z "$flavor" || "$flavor" == *$'\n'* || "$tag_count" -gt 1 ]] ||
+     { [[ "$tag_count" -eq 1 ]] && ! [[ "$binary_tag" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; }; then
+    echo "refusing $YS: invalid yardstick version or engine-build declaration" >&2; exit 1
   elif [ "$flavor" = "spm-lite" ] && [ "${YS_ALLOW_SPM:-0}" != "1" ]; then
     echo "refusing spm-lite yardstick ($YS): llama-cpp/coreml/executorch/anemll are" >&2
     echo "compiled out of the SwiftPM build. Use scripts/build_yardstick_mac.sh" >&2
@@ -345,7 +349,9 @@ run_cell(){
   [ -n "$backend" ] && slug="${slug}_${backend}"
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
-  [ -n "${binary_tag:-}" ] && slug="${slug}_${binary_tag}"
+  local row_tag
+  row_tag="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
+  [ -n "$row_tag" ] && slug="${slug}_${row_tag}"
 
   if [ "$rt" = "uzu" ]; then
     local uzu_file recipe thinking
@@ -623,23 +629,32 @@ cmd_run(){
     *) echo "unknown option: $2" >&2; exit 1 ;;
   esac
   python3 "$REPO/scripts/validate_cells.py" "$cells_file" || exit 1
-  if [ "$DRY_RUN" = 1 ]; then
+  local binary_tag="" checked=0 rt mid task rest requested
+  local -a options
+  while read -r rt mid task rest; do
+    uses_yardstick "$rt" "$mid" "$task" || continue
+    read -r -a options <<<"$rest"
+    requested="$(cell_opt engine-build "" ${options[@]+"${options[@]}"})"
     # Untagged plans still work before a yardstick has been built.
-    if [[ -x "$YS" ]] || cells_for mac "$cells_file" 2>/dev/null | grep ' engine-build=' >/dev/null; then
-      check_binary "$cells_file"
+    if [[ "$DRY_RUN" = 1 && ! -x "$YS" && -z "$requested" ]]; then continue; fi
+    if [ "$checked" = 0 ]; then check_binary; checked=1; fi
+    if [[ "$requested" != "$binary_tag" ]]; then
+      echo "refusing $rt $mid $task: row requests ${requested:-pinned}, $YS declares ${binary_tag:-pinned}" >&2
+      exit 1
     fi
+  done < <(cells_for mac "$cells_file" 2>/dev/null)
+  if [ "$DRY_RUN" = 1 ]; then
     local first=1 dry_line
     while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(cells_for mac "$cells_file")
     return
   fi
-  # The yardstick runs every mac row but the uzu and onnxruntime-genai ones (own drivers).
-  if [[ -x "$YS" ]] || cells_for mac "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai' >/dev/null; then
-    check_binary "$cells_file"
-  else
-    echo "yardstick: not needed (every mac cell is uzu / onnxruntime-genai)"
-  fi
   guard
-  mkdir -p "$OUT"
+  local campaign_dir="$OUT"
+  if [[ -n "$binary_tag" ]]; then
+    OUT="$(python3 "$REPO/scripts/mac_side_build.py" "$campaign_dir" "$binary_tag" "$YS")" || exit 1
+  else
+    OUT="$(python3 "$REPO/scripts/mac_side_build.py" "$campaign_dir")" || exit 1
+  fi
   { sw_vers; date "+session start %F %T"; echo "cells: $cells_file"; } >> "$OUT/session_provenance.txt"
 
   local -a cell_lines=()
@@ -678,6 +693,12 @@ cmd_run(){
     done
   done
 
+  if [[ -n "$binary_tag" ]]; then
+    python3 "$REPO/scripts/session_check.py" --side-pins "$binary_tag" --yardstick "$YS" "$OUT" || exit 1
+    # Only complete, verified captures become visible to build_summary's raw globs.
+    python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$OUT" "$campaign_dir" || exit 1
+    OUT="$campaign_dir"
+  fi
   log "campaign dir: $OUT"
   [ -f "$OUT/FAILURES.txt" ] && { echo "failures (failed-runs-stay — keep in the table):"; cat "$OUT/FAILURES.txt"; }
   [ -f "$OUT/SKIPPED.txt" ] && { echo "skipped:"; cat "$OUT/SKIPPED.txt"; }

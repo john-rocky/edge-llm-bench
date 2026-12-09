@@ -64,7 +64,8 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, logical_model, mac_side_build)
+                          bandwidth_utilization, fmt_bw, logical_model, mac_side_build,
+                          regular_view_path, side_view_directory)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
@@ -387,7 +388,10 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
         plat_cells = [c for c in cells if c["platform"] == plat]
         if not plat_cells:
             continue
-        for ident, display in devices_for(plat, schedule, rows):
+        cell_tags = {c["opts"].get("engine-build", "") for c in plat_cells}
+        device_rows = ([r for r in rows if mac_side_build(r["engine_version"]) in cell_tags]
+                       if plat == "mac" else rows)
+        for ident, display in devices_for(plat, schedule, device_rows):
             for c in plat_cells:
                 why = exclusion(c, keys_of.get(ident, ()))
                 sel = [r for r in rows
@@ -678,7 +682,7 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "cold_tps"]
 
 
-def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
+def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False, engine_build=""):
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(md_path)) or ".", exist_ok=True)
     with atomic_write(md_path, "w") as fh:
@@ -696,6 +700,8 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
             w.writerow(row)
     payload = {"generated": datetime.datetime.now().isoformat(timespec="seconds"),
                "cells": out_cells}
+    if engine_build:
+        payload["engine_build"] = engine_build
     if include_cpu_capped:
         payload["include_cpu_capped"] = True
     with atomic_write(os.path.join(out_dir, "dashboard-v1.json"), "w") as fh:
@@ -716,8 +722,8 @@ def main(argv=None):
     ap.add_argument("--schedule", default=os.path.join(ROOT, DEFAULT_SCHEDULE))
     ap.add_argument("--stale-days", type=int, default=None,
                     help="default: schedule.json stale_days, else 10")
-    ap.add_argument("--md", default=os.path.join(ROOT, "DASHBOARD.md"))
-    ap.add_argument("--out-dir", default=os.path.join(ROOT, ".dashboard"))
+    ap.add_argument("--md", help="Markdown output (default: DASHBOARD.md in the selected view)")
+    ap.add_argument("--out-dir", help="CSV and JSON directory (default: .dashboard or .dashboard-side/<tag>)")
     ap.add_argument("--check", action="store_true",
                     help="render into a temp dir only (CI: the script runs on the shipped raw)")
     args = ap.parse_args(argv)
@@ -731,16 +737,29 @@ def main(argv=None):
     out_cells, cells = build(cells_arg, args.schedule, stale_days, today,
                              summary_csv=args.summary_csv, raw_dirs=args.raw_dir,
                              include_cpu_capped=args.include_cpu_capped)
+    tags = {c["opts"].get("engine-build", "") if c["platform"] == "mac" else "" for c in cells}
+    side = next(iter(tags)) if len(tags) == 1 else ""
+    if len(tags) > 1:
+        ap.error("render one Mac side build at a time, in its own view")
+    try:
+        base = side_view_directory(ROOT, side) if side else ROOT
+    except ValueError as error:
+        ap.error(str(error))
+    args.md = args.md or os.path.join(base, "DASHBOARD.md")
+    args.out_dir = args.out_dir or (base if side else os.path.join(ROOT, ".dashboard"))
+    targets = [args.md] + [os.path.join(args.out_dir, "dashboard-v1." + ext) for ext in ("csv", "json")]
+    if side and any(regular_view_path(ROOT, p) for p in targets):
+        ap.error("side output would overwrite the regular dashboard")
     md = render_md(out_cells, cells_arg, stale_days, today,
                    include_cpu_capped=args.include_cpu_capped)
     if args.check:
         tmp = tempfile.mkdtemp(prefix="dashboard-check-")
         write_outputs(out_cells, md, os.path.join(tmp, "DASHBOARD.md"), tmp,
-                      include_cpu_capped=args.include_cpu_capped)
+                      include_cpu_capped=args.include_cpu_capped, engine_build=side)
         print(f"rendered {len(out_cells)} device-cells from {len(cells)} file cells into {tmp}")
         return 0
     write_outputs(out_cells, md, args.md, args.out_dir,
-                  include_cpu_capped=args.include_cpu_capped)
+                  include_cpu_capped=args.include_cpu_capped, engine_build=side)
     n_meas = sum(1 for c in out_cells if c["status"] == "measured")
     n_stale = sum(1 for c in out_cells if c["stale"])
     print(f"wrote {rel(args.md)} and {rel(args.out_dir)}/dashboard-v1.{{csv,json}}: "

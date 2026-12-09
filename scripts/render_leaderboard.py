@@ -39,7 +39,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_utilization,  # noqa: E402
-                          corrected_quant, fmt_bw, logical_model, mac_side_build)
+                          corrected_quant, fmt_bw, logical_model, mac_side_build, regular_view_path, side_view_directory)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
@@ -333,7 +333,7 @@ def quality_lookup(quality_rows):
     return out
 
 
-def structural_exclusions():
+def structural_exclusions(engine_build=""):
     """exclude= cells from matrices/*.cells, grouped by platform."""
     out = {}
     for path in sorted(glob.glob(os.path.join(ROOT, "matrices", "*.cells"))):
@@ -346,7 +346,8 @@ def structural_exclusions():
                 continue
             reason = next((p.split("=", 1)[1] for p in parts[4:]
                            if p.startswith("exclude=")), None)
-            if reason:
+            tag = next((p.partition("=")[2] for p in parts[4:] if p.startswith("engine-build=")), "") if parts[0] == "mac" else ""
+            if reason and tag == engine_build:
                 out.setdefault(parts[0], set()).add(
                     (parts[1], parts[2], parts[3], reason))
     return out
@@ -358,10 +359,10 @@ def fmt(v, unit=""):
     return f"{v:.1f}{unit}"
 
 
-def generate():
+def generate(engine_build=""):
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
-    excl = structural_exclusions()
+    excl = structural_exclusions(engine_build)
 
     # (platform, device) -> logical model -> (runtime, model_id) -> rows
     tree = {}
@@ -369,11 +370,14 @@ def generate():
     for r in device_rows:
         if r["task"] != HEADLINE_TASK or not r["model_id"] or not r["device"]:
             continue
-        latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
         plat = r.get("platform") or "?"
+        tag = mac_side_build(r["engine_version"]) if plat == "mac" else ""
+        if tag != engine_build:
+            continue
+        latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
-            .setdefault((r["runtime"], r["model_id"], mac_side_build(r["engine_version"])), []).append(r)
+            .setdefault((r["runtime"], r["model_id"]), []).append(r)
 
     lines = [
         BEGIN,
@@ -430,17 +434,17 @@ def generate():
                 lines.append("| runtime | artifact | quant | engine | warm tok/s | cold tok/s | bw util | prefill tok/s | TTFT ms | mem MB | GSM8K | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
                 entries = []
-                for (rt, mid, build), rows in arms.items():
+                for (rt, mid), rows in arms.items():
                     a = arm_row(rows)
-                    q = qlook.get((mid, rt)) if not build else None
+                    q = qlook.get((mid, rt)) if not engine_build else None
                     if q:
                         qbest = q[-1]
                         thinking = qbest.get("thinking") or "off"
                         qtxt = f"{float(qbest['acc'])*100:.1f}% (n={qbest['n']}, thinking {thinking})"
                     else:
                         qtxt = "—"
-                    entries.append((a["warm"] or 0, rt, mid, build, a, qtxt))
-                for _, rt, mid, _, a, qtxt in sorted(entries, reverse=True):
+                    entries.append((a["warm"] or 0, rt, mid, a, qtxt))
+                for _, rt, mid, a, qtxt in sorted(entries, reverse=True):
                     warm_txt = fmt(a["warm"])
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
@@ -457,7 +461,7 @@ def generate():
                 lines.append("| model | runtime | artifact | quant | engine | warm tok/s | cold tok/s | captured |")
                 lines.append("|---|---|---|---|---|---|---|---|")
                 for model in sorted(single):
-                    for (rt, mid, _), rows in single[model].items():
+                    for (rt, mid), rows in single[model].items():
                         a = arm_row(rows)
                         # same ⚠ as the comparison branch — a wide cell is no
                         # less wide for lacking a rival (audited 2026-08-27:
@@ -494,10 +498,19 @@ Regenerate: `python3 scripts/build_summary.py && python3 scripts/render_leaderbo
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--engine-build", default="", help="render one Mac side build in .dashboard-side/<tag>/")
     args = ap.parse_args()
-    block = generate()
-    if os.path.exists(TARGET):
-        current = open(TARGET).read()
+    target = TARGET
+    if args.engine_build:
+        try:
+            target = os.path.join(side_view_directory(ROOT, args.engine_build), "LEADERBOARD.md")
+            if regular_view_path(ROOT, target):
+                ap.error("side output would overwrite the regular leaderboard")
+        except ValueError as error:
+            ap.error(str(error))
+    block = generate(args.engine_build)
+    if os.path.exists(target):
+        current = open(target).read()
         if BEGIN in current and END in current:
             head, _, rest = current.partition(BEGIN)
             _, _, tail = rest.partition(END)
@@ -508,14 +521,15 @@ def main():
     else:
         new = HEADER + block
     if args.check:
-        if not os.path.exists(TARGET) or open(TARGET).read() != new:
+        if not os.path.exists(target) or open(target).read() != new:
             print("LEADERBOARD.md is stale — run scripts/render_leaderboard.py", file=sys.stderr)
             return 1
         print("LEADERBOARD.md is up to date.")
         return 0
-    with atomic_write(TARGET) as fh:
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with atomic_write(target) as fh:
         fh.write(new)
-    print(f"wrote {os.path.relpath(TARGET, ROOT)}")
+    print(f"wrote {os.path.relpath(target, ROOT)}")
     return 0
 
 

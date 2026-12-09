@@ -54,6 +54,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -62,6 +63,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from bench_common import mac_side_build  # noqa: E402
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, platform_of, prompt_version_of)
+from mac_side_build import WITNESS, binary_witness  # noqa: E402
 from cell_gate import degenerate  # noqa: E402
 from dashboard_job import anchor_cells, session_stats  # noqa: E402
 from parsers import (GPU_ACCELERATOR_PREBUILT, RE_LLAMA_BRACKET, RE_LLAMA_LOG,  # noqa: E402
@@ -154,9 +156,9 @@ PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",
               "big-file", "secret", "pair-broken", "pin-drift", "protocol-off",
-              "gpu-accelerator-static"}
+              "gpu-accelerator-static", "side-build-pin"}
 # these rules take no allow-list line: the fix is the pin bump and a re-measurement
-NO_ALLOW_RULES = ("pin-drift", "protocol-off")
+NO_ALLOW_RULES = ("pin-drift", "protocol-off", "side-build-pin")
 # platform blocks of environment.lock.json registered after the fact: the newest registry's block,
 # with the date it became true (`since`), covers a sitting on or after that date that the registry
 # of its day did not know (arms.litert-lm.mac: the Mac yardstick stamps v0.18.0 from the
@@ -779,8 +781,7 @@ def load_allow_list(path):
                 raise ValueError(f"{path}:{n}: want 5 tab-separated fields (rule, dir, match, commit, reason)")
             rule, dirglob, match, commit, reason = (p.strip() for p in parts)
             if rule in NO_ALLOW_RULES:
-                raise ValueError(f"{path}:{n}: rule {rule}: pin-drift and protocol-off are never "
-                                 f"allow-listed; the fix is the pin bump and a re-measurement")
+                raise ValueError(f"{path}:{n}: rule {rule} is never allow-listed")
             if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
                 raise ValueError(f"{path}:{n}: commit {commit!r} is not a hash")
             if match.startswith("re:"):
@@ -803,6 +804,43 @@ def allowed(finding, name, entries):
         if e["rule"] == finding["rule"] and fnmatch.fnmatch(name, e["dir"]) and hit:
             return e
     return None
+
+
+def first_record_time(records):
+    times = (parse_time(r.get("timestamp")) for _, r in records if r)
+    return min((t for t in times if t), default=None)
+
+
+def side_pin_errors(directory, records, tag, yardstick, lock, day):
+    """Verify both loaded-library inputs and the tag/version of the yardstick records."""
+    try:
+        witness = json.loads((Path(directory) / WITNESS).read_text())
+        if witness != binary_witness(tag, yardstick, lock):
+            return [f"{WITNESS} differs from the linked binaries for {tag}"]
+    except (ValueError, OSError) as exc:
+        return [str(exc)]
+    versions = set()
+    for path, record in records:
+        if record is None:
+            return [f"unreadable record in {os.path.basename(path)}"]
+        rt = record.get("runtime", "")
+        version = record.get("engineVersion") or ""
+        # Own-driver rows can accompany tagged rows in the same input matrix.
+        task = record.get("task") or ""
+        own_driver = (rt.startswith(("uzu", "executorch", "onnxruntime-genai"))
+                      or task.startswith(("asr-rtf-", "vl-", "tts-rtf-"))
+                      or (rt == "core-ai" and task.startswith("native-benchmark-")))
+        if own_driver and " [engine-build=" not in version:
+            continue
+        versions.add((platform_of(record), rt, version))
+    if not versions:
+        return [f"no yardstick records for {tag}"]
+    errors = []
+    for platform, rt, version in sorted(versions):
+        pin, _ = registry_pin("mac", rt, {}, lock, day, engine_build=tag)
+        if platform != "mac" or version != pin or not pin:
+            errors.append(f"{platform} {rt}: stamp {version!r}, expected {pin!r} on mac")
+    return errors
 
 
 # ---------------------------------------------------------------- the check
@@ -857,6 +895,7 @@ class Check:
                       + ", ".join(left[:3]) + (f" and {len(left) - 3} more" if len(left) > 3 else ""))
         self.check_files(files)
         self.check_stopped()
+        self.check_side_pins(recs)
         for p, r in self.records:
             if r is None:
                 self.add("record-unreadable", f"{os.path.relpath(p, self.path)} does not parse")
@@ -878,6 +917,24 @@ class Check:
         return self
 
     # ------------------------------------------------------------ rules: every kind
+    def check_side_pins(self, recs):
+        tags = {mac_side_build(r.get("engineVersion")) for _, r in recs
+                if platform_of(r) == "mac" and " [engine-build=" in (r.get("engineVersion") or "")}
+        if not tags and not (Path(self.path) / WITNESS).exists():
+            return
+        if len(tags) != 1 or "" in tags:
+            self.add("side-build-pin", "expected one Mac side build in this campaign")
+            return
+        tag, = tags
+        when = first_record_time(recs)
+        day = sitting_day(self.name, when)
+        _, lock, _ = self.repo.registry_at(when, day)
+        block = lock.get("mac_side_builds", {}).get(tag, {})
+        default = Path(self.repo.top or ROOT) / block.get("yardstick_dir", "") / "Build/Products/Release/yardstick"
+        yardstick = Path(self.ctx.get("yardstick") or os.environ.get("YS_BIN") or default).resolve()
+        for error in side_pin_errors(self.path, self.records, tag, yardstick, lock, day):
+            self.add("side-build-pin", error)
+
     def check_files(self, files):
         user = self.ctx["user"]
         user_res = [re.compile(re.escape(form)) for form in
@@ -1092,7 +1149,7 @@ class Check:
     def check_records(self, recs):
         if not recs:
             return
-        when = min((t for t in (parse_time(r.get("timestamp")) for _, r in recs) if t), default=None)
+        when = first_record_time(recs)
         day = sitting_day(self.name, when)
         pins, lock, where = self.repo.registry_at(when, day)
         hist = self.history_index()
@@ -1100,7 +1157,6 @@ class Check:
         for p, r in recs:
             by_cell[cell_of(r)].append((p, r))
         stamps = collections.defaultdict(collections.Counter)
-        side_stamps = collections.defaultdict(collections.Counter)
         sha_fix = self.ctx["sha_fix"]
         raw_missing, debug = [], []
         for cell, items in by_cell.items():
@@ -1109,9 +1165,7 @@ class Check:
             plat = platform_of(r0)
             for p, r in items:
                 version = r.get("engineVersion") or "(none)"
-                if plat == "mac" and " [engine-build=" in version:
-                    side_stamps[(rt, mac_side_build(version))][version] += 1
-                else:
+                if plat != "mac" or " [engine-build=" not in version:
                     stamps[(plat, rt)][version] += 1
                 dev = r.get("device") or {}
                 if "debug" in str(dev.get("buildConfiguration") or "").lower():
@@ -1145,10 +1199,6 @@ class Check:
                 self.note(f"engine {plat} {rt}: {have}; registry: {src}")
             elif not all(stamp_matches(v, pin) for v in c):
                 self.add("engine-stamp", f"{plat} {rt}: stamps {have}; registry {pin} ({src} at {where})")
-        for (rt, tag), counts in sorted(side_stamps.items()):
-            pin, src = registry_pin("mac", rt, pins, lock, day, engine_build=tag)
-            if not pin or set(counts) != {pin}:
-                self.add("engine-stamp", f"mac {rt}: stamps {', '.join(counts)}; expected {pin} ({src} at {where})")
         self.check_pin_drift(stamps, pins, lock, where, day)
         self.note_caps(recs)
         if self.kind == JOB_DDP:
@@ -1698,6 +1748,8 @@ def render_markdown(results):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dirs", nargs="+", help="campaign dirs (results/raw/<campaign>)")
+    ap.add_argument("--yardstick", help="side yardstick to check (default: YS_BIN or the registered build directory)")
+    ap.add_argument("--side-pins", metavar="TAG", help="check only this hand-run campaign's side engine pins")
     ap.add_argument("--json", help="write every finding, note and sample here")
     ap.add_argument("--markdown", help="write the table, the findings and the samples here")
     ap.add_argument("--allow-list", default=ALLOW_LIST)
@@ -1715,10 +1767,25 @@ def main(argv=None):
     missing = [d for d in args.dirs if not os.path.isdir(d)]
     if missing:
         ap.error("not a directory: " + ", ".join(missing))
+    if args.side_pins:
+        if not args.yardstick or len(args.dirs) != 1:
+            ap.error("--side-pins requires --yardstick and one campaign directory")
+        directory, = args.dirs
+        records = load_records(directory)
+        when = first_record_time(records)
+        day = sitting_day(Path(directory).name, when)
+        lock = json.loads((Path(ROOT) / "environment.lock.json").read_text())
+        errors = side_pin_errors(directory, records, args.side_pins, args.yardstick, lock, day)
+        for error in errors:
+            print(f"FAIL side-build-pin: {error}", file=sys.stderr)
+        if not errors:
+            print(f"PASS {args.side_pins} record stamps and linked binary hashes")
+        return int(bool(errors))
     try:
         ctx = make_context(args, {os.path.basename(os.path.abspath(d.rstrip("/"))) for d in args.dirs})
     except ValueError as e:
         ap.error(str(e))
+    ctx["yardstick"] = args.yardstick
     results = [Check(d, ctx).run().result() for d in args.dirs]
     for r in results:
         live = [f for f in r["findings"] if not f["allowed_by"]]

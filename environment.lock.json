@@ -11,13 +11,15 @@
         "llama.cpp": {
           "version": "b13095",
           "artifact_url": "https://github.com/ggml-org/llama.cpp/releases/download/b13095/llama-b13095-xcframework.zip",
-          "artifact_sha256": "ed67f8e415312d190ee9f798cce1c3b81f7f15445d4a8e2c5def881196b80400"
+          "artifact_sha256": "ed67f8e415312d190ee9f798cce1c3b81f7f15445d4a8e2c5def881196b80400",
+          "macos_binary_sha256": "9d1092258eb3c3b78cef4216809e8476f6e84ca02ff212643c1fd1e7eb8f7db1"
         },
         "litert-lm": {
           "version": "0.21.0-20261208",
           "revision": "5ba830efa2d57516ea60651c1f34bf8bd561f020",
           "artifact_url": "https://storage.googleapis.com/litert/litert_lm/swift/nightly/20261208/CLiteRTLM_mac_0.21.0-20261208.xcframework.zip",
-          "artifact_sha256": "fe928cd0a77a59e0e1d026b9405622e5b851c17118e9ec35e44cda929a2da319"
+          "artifact_sha256": "fe928cd0a77a59e0e1d026b9405622e5b851c17118e9ec35e44cda929a2da319",
+          "macos_binary_sha256": "d5b231f42963426fac58b624de5227f4e41d93af2fc04491512254eb0000725b"
         },
         "mlx-swift": {
           "version": "76f0bb553b19c3d861b515cffefd1056218650ce",

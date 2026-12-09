@@ -480,6 +480,98 @@ class MacSideBuild(unittest.TestCase):
                     self.assertEqual(result.stdout.count("reason=mlx-swift-lm-missing-qwen4_moe"), 2)
                     self.assertEqual(result.stdout.count("--context-tokens 2048"), 2)
 
+    def test_version_must_identify_the_yardstick(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            binary = root / "yardstick"
+            binary.touch(mode=0o755)
+            matrix = root / "pinned.cells"
+            matrix.write_text("mac llama.cpp org/gguf short-chat\n")
+            for output in ("exit 1", "exit 0", "echo 'usage: yardstick'", "echo engine-build=" + self.tag,
+                           "echo 'yardstick flavor=full'; exit 1",
+                           "echo 'yardstick flavor=full'; echo engine-build=",
+                           "echo 'yardstick flavor=full'; echo engine-build=" + self.tag + "; echo engine-build=" + self.tag):
+                binary.write_text("#!/bin/sh\n" + output + "\n")
+                for cells in (matrix, self.part):
+                    with self.subTest(output=output, cells=cells):
+                        cmd = ["bash", self.root / "scripts/bench_matrix_mac.sh", "run", cells, "--dry-run"]
+                        result = subprocess.run(cmd, env=dict(os.environ, YS_BIN=str(binary)), capture_output=True)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(b"refusing", result.stderr)
+            marker = root / "version-called"
+            binary.write_text(f'#!/bin/sh\ntouch "{marker}"\nexit 1\n')
+            own = self.root / "matrices/dashboard-ortgenai-v1.cells"
+            cmd = ["bash", self.root / "scripts/bench_matrix_mac.sh", "run", own, "--dry-run"]
+            result = subprocess.run(cmd, env=dict(os.environ, YS_BIN=str(binary)), capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(marker.exists())
+
+    def test_side_pins_and_fresh_campaign(self):
+        import mac_side_build as side
+        import session_check
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            binary = root / "products/yardstick"
+            binary.parent.mkdir()
+            binary.touch()
+            lock = json.loads((self.root / "environment.lock.json").read_text())
+            arms = lock["mac_side_builds"][self.tag]["arms"]
+            for arm, library in side.LIBRARIES.items():
+                path = binary.parent / ("Frameworks" if arm == "llama.cpp" else "") / library
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(arm.encode())
+                arms[arm]["macos_binary_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+            (root / "environment.lock.json").write_text(json.dumps(lock))
+            campaign = root / "results/raw/capture"
+            stamp = f"b13095 [engine-build={self.tag}]"
+            record = {"runtime": "llama.cpp", "engineVersion": stamp, "device": {"systemName": "macOS"}}
+
+            def errors():
+                return session_check.side_pin_errors(pending, [("record", record)], self.tag, binary, lock, datetime.date(2026, 12, 9))
+
+            with patch.object(side, "ROOT", root):
+                pending = side.start_campaign(campaign, self.tag, binary)
+                self.assertFalse(campaign.exists())
+                self.assertEqual(errors(), [])
+                with self.assertRaisesRegex(ValueError, "fresh campaign"):
+                    side.start_campaign(campaign, self.tag, binary)
+                with self.assertRaisesRegex(ValueError, "side build"):
+                    side.start_campaign(campaign)
+            record["engineVersion"] = "b13095"
+            self.assertIn("stamp", errors()[0])
+            record["engineVersion"] = stamp
+            for arm, library in side.LIBRARIES.items():
+                path = binary.parent / ("Frameworks" if arm == "llama.cpp" else "") / library
+                path.write_bytes(b"swapped")
+                self.assertIn("sha256", errors()[0])
+                path.unlink()
+                self.assertTrue(errors())
+                path.write_bytes(arm.encode())
+
+    def test_side_view_outputs_are_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            regular = [root / "DASHBOARD.md", root / "LEADERBOARD.md",
+                       root / ".dashboard/dashboard-v1.json", root / ".dashboard/dashboard-v1.html"]
+            (root / ".dashboard").mkdir()
+            for path in regular:
+                path.write_bytes(b"weekly")
+            side = root / ".dashboard-side" / self.tag
+            schedule = root / "schedule.json"
+            schedule.write_text(json.dumps({"devices": {"test": {"platform": "mac", "identifier": "MacFixture"}}}))
+            with patch.object(render_dashboard, "ROOT", tmp), patch.object(render_dashboard_html, "ROOT", tmp), \
+                    patch.object(render_leaderboard, "ROOT", tmp), patch.object(render_leaderboard, "TARGET", str(regular[1])):
+                self.assertEqual(render_dashboard.main(["--cells", str(self.part), "--schedule", str(schedule),
+                                                        "--summary-csv", str(root / "empty.csv")]), 0)
+                self.assertEqual(render_dashboard_html.main(["--json", str(side / "dashboard-v1.json"),
+                                                             "--summary-csv", str(root / "empty.csv")]), 0)
+                with patch.object(sys, "argv", ["render_leaderboard.py", "--engine-build", self.tag]):
+                    self.assertEqual(render_leaderboard.main(), 0)
+            self.assertEqual(sorted(p.name for p in side.iterdir()),
+                             sorted(["DASHBOARD.md", "LEADERBOARD.md", "dashboard-v1.csv", "dashboard-v1.json",
+                                     "dashboard-v1.html", "dashboard-v1-history.csv"]))
+            self.assertTrue(all(p.read_bytes() == b"weekly" for p in regular))
+
     def test_summary_and_dashboard_do_not_mix_the_two_builds(self):
         import session_check
         lock = json.loads((self.root / "environment.lock.json").read_text())

@@ -39,7 +39,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import mac_side_build  # noqa: E402
+from bench_common import mac_side_build, regular_view_path, side_view_directory  # noqa: E402
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, grid_sections, load_admission, rel)
 from render_leaderboard import SPREAD_FLAG, arm_row  # noqa: E402
@@ -288,7 +288,7 @@ def grid_entry(c, dmax):
 
 
 def render(cells, bandwidth, generated, stale_days, history, open_details, head,
-           include_cpu_capped=False):
+           include_cpu_capped=False, view_dir=".dashboard"):
     for c in cells:
         # a JSON written before 2026-10-06 lacks these (one task, no allocation)
         c.setdefault("context_tokens", "")
@@ -471,8 +471,8 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
 
     L.append("<footer>")
     L.append("<p>Source: results/summary/device-runs.csv (one row per run; every run has its stored log and JSON record under "
-             "results/raw/&lt;campaign&gt;/). Dates are the record's UTC date. Machine-readable copies of this page: .dashboard/dashboard-v1.csv / .json (latest session per cell) "
-             "and .dashboard/dashboard-v1-history.csv (one row per cell per admitted session).</p>")
+             f"results/raw/&lt;campaign&gt;/). Dates are the record's UTC date. Machine-readable copies of this page: {esc(view_dir)}/dashboard-v1.csv / .json (latest session per cell) "
+             f"and {esc(view_dir)}/dashboard-v1-history.csv (one row per cell per admitted session).</p>")
     L.append("<p>Rules the numbers follow: methodology/fairness-rules.md (recipe per arm, no cross-session pooling, spread rule, stored-report rule). "
              "Local render — the public repository ships the harness and the raw records, not runtime-versus-runtime standings.</p>")
     L.append("</footer></main></body></html>")
@@ -488,14 +488,24 @@ def main(argv=None):
                     help="raw campaign directory for SESSION.json admission (repeatable)")
     ap.add_argument("--include-cpu-capped", action="store_true",
                     help="pool CPU-arm runs capped >15 %% in history CSV (auto-enabled when JSON carries include_cpu_capped)")
-    ap.add_argument("--out", default=DEFAULT_OUT)
-    ap.add_argument("--history", default=DEFAULT_HISTORY, help="history CSV path ('' to skip)")
+    ap.add_argument("--out", help="HTML path (default: in the selected view)")
+    ap.add_argument("--history", help="history CSV path ('' to skip)")
     ap.add_argument("--stale-days", type=int, default=10)
     ap.add_argument("--open-details", action="store_true", help="expand every detail table (print / PDF)")
     args = ap.parse_args(argv)
 
     d = json.load(open(args.json))
     cells = d["cells"]
+    side = d.get("engine_build") or next((c["engine_build"] for c in cells if c.get("engine_build")), "")
+    try:
+        base = side_view_directory(ROOT, side) if side else os.path.dirname(DEFAULT_OUT)
+    except ValueError as error:
+        ap.error(str(error))
+    args.out = args.out or os.path.join(base, os.path.basename(DEFAULT_OUT))
+    if args.history is None:
+        args.history = os.path.join(base, os.path.basename(DEFAULT_HISTORY))
+    if side and any(regular_view_path(ROOT, p) for p in (args.out, args.history) if p):
+        ap.error("side output would overwrite the regular dashboard")
     inc_cap = bool(args.include_cpu_capped or d.get("include_cpu_capped"))
     bandwidth = json.load(open(BANDWIDTH_JSON)) if os.path.exists(BANDWIDTH_JSON) else {}
     hist = history_rows(cells, summary_csv=args.summary_csv, raw_dirs=args.raw_dir,
@@ -509,7 +519,7 @@ def main(argv=None):
             w.writerows(hist)
     page = render(cells, bandwidth, d.get("generated", datetime.datetime.now().isoformat()),
                   args.stale_days, hist, args.open_details, git_head(),
-                  include_cpu_capped=inc_cap)
+                  include_cpu_capped=inc_cap, view_dir=rel(base))
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w") as fh:
         fh.write(page)

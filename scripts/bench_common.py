@@ -95,6 +95,21 @@ def mac_side_build(version):
     return (version or "").partition(" [engine-build=")[2].removesuffix("]")
 
 
+def side_view_directory(root, tag):
+    import re
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", tag):
+        raise ValueError(f"invalid Mac engine build tag {tag!r}")
+    return _os.path.join(root, ".dashboard-side", tag)
+
+
+def regular_view_path(root, path):
+    """Also protect the weekly files when an output override uses a symlink or .."""
+    resolved = _os.path.realpath(path)
+    weekly = _os.path.realpath(_os.path.join(root, ".dashboard"))
+    return (_os.path.commonpath([weekly, resolved]) == weekly
+            or resolved in {_os.path.realpath(_os.path.join(root, name)) for name in ("DASHBOARD.md", "LEADERBOARD.md")})
+
+
 def logical_model(model_id: str) -> str:
     """Canonical display name for a model, collapsing per-runtime HF IDs."""
     needle = model_id.lower()
