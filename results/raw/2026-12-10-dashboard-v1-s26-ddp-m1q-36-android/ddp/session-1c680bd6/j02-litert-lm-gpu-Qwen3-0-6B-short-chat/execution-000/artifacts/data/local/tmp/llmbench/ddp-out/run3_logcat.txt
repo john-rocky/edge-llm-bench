@@ -1,0 +1,659 @@
+--------- beginning of system
+12-09 14:52:22.378  1260  1260 D io_stats: !@   8,0 r 335932 23051980 w 219677 22885504 d 17672 17595936 f 6021 31297 iot 47908 0 th 0 0 0 pt 0 inp 0 0 2449.415
+12-09 14:52:22.378  1260  1260 D io_stats: !@ Read_top(KB): litert_lm_main:normal(10664) 7764 c.android.sdhms:normal(7787) 328 ndroid.systemui:high(6094) 200
+12-09 14:52:22.378  1260  1260 D io_stats: !@ Write_top(KB): kworker/u33:1:/(3565) 236
+--------- beginning of main
+12-09 14:52:22.466 10664 10664 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-09 14:52:22.466 10664 10664 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-09 14:52:22.466 10664 10664 I litert  : [gpu_registry.cc:138] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-09 14:52:22.468 10664 10664 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007b9e211600, name=LiteRT GPU
+12-09 14:52:22.468 10664 10664 I litert  : [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+12-09 14:52:22.468 10664 10664 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007b9e211130, name=CpuAccelerator
+12-09 14:52:22.468 10664 10664 I litert  : [cpu_registry.cc:73] XNNPACK CPU accelerator registered.
+12-09 14:52:22.481 10664 10664 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-09 14:52:22.481 10664 10664 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-09 14:52:22.481 10664 10664 I litert  : [gpu_registry.cc:138] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-09 14:52:22.481 10664 10664 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007b9e210c60, name=LiteRT GPU
+12-09 14:52:22.481 10664 10664 I litert  : [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+12-09 14:52:22.481 10664 10664 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007b9e211c20, name=CpuAccelerator
+12-09 14:52:22.481 10664 10664 I litert  : [cpu_registry.cc:73] XNNPACK CPU accelerator registered.
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=510, num_signatures=3
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:109]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:109]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:109]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-09 14:52:22.483 10664 10664 I litert  : [magic_number_utils.cc:536] 534 tensors of signature prefill_128 have been updated for magic number  32771 to target number 4096
+12-09 14:52:22.484 10664 10664 I litert  : [magic_number_utils.cc:536] 534 tensors of signature prefill_1024 have been updated for magic number  32771 to target number 4096
+12-09 14:52:22.484 10664 10664 I litert  : [magic_number_utils.cc:536] 534 tensors of signature decode have been updated for magic number  32771 to target number 4096
+12-09 14:52:22.484 10664 10664 I litert  : [compiled_model.cc:963] Flatbuffer model initialized directly from incoming litert model.
+12-09 14:52:22.485 10664 10664 I tflite  : Initialized TensorFlow Lite runtime.
+12-09 14:52:22.488 10664 10664 W libc    : Access denied finding property "ro.mediatek.platform"
+12-09 14:52:22.488 10664 10664 W libc    : Access denied finding property "ro.chipname"
+12-09 14:52:22.508 10664 10664 I native  : I0000 00:00:1796856742.508356   10664 delegate_opencl.cc:655] options->hint_waiting_for_completion: false
+12-09 14:52:22.508 10664 10664 I native  : I0000 00:00:1796856742.508404   10664 delegate_opencl.cc:657] options->kernel_batch_size: 0
+12-09 14:52:22.508 10664 10664 W libc    : Access denied finding property "ro.mediatek.platform"
+12-09 14:52:22.508 10664 10664 W libc    : Access denied finding property "ro.chipname"
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: QUALCOMM build                   : bacff47b1e, I498f01ff61
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Build Date                       : 11/20/25
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: OpenGL ES Shader Compiler Version: E031.50.19.13
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Local Branch                     : 
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.16.2.0.R1.11.00.00.1277.089
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Remote Branch                    : NONE
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Reconstruct Branch               : NOTHING
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Build Config                     : C P 20.0.0 AArch64
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Driver Version                   : 0842.19.3
+12-09 14:52:22.535 10664 10664 I AdrenoGLES-0: Process Name                     : litert_lm_main
+12-09 14:52:22.535 10664 10664 W libbinder.BackendUnifiedServiceManager: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-09 14:52:22.538 10664 10664 D qdgralloc: Fetching IMapper5 from QtiMapper5
+12-09 14:52:22.541 10664 10664 I SnapAlloc: Graphics lib is available
+12-09 14:52:22.543 10664 10664 I AdrenoGLES-0: PFP: 0x01510594, ME: 0x01510025
+12-09 14:52:22.543 10664 10664 E Adreno-AppProfiles: QSPM AIDL service doesn't exist
+12-09 14:52:22.544 10664 10664 I AdrenoUtils: <ReadGpuID:1333>: Reading chip ID through GSL
+12-09 14:52:22.544 10664 10664 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-09 14:52:22.545 10664 10664 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-09 14:52:22.546 10664 10664 I litert  : [gpu_environment.cc:257] Created OpenCL device from provided device id and platform id.
+12-09 14:52:22.546 10664 10664 I litert  : [gpu_environment.cc:315] Reusing provided EGL environment.
+12-09 14:52:22.546 10664 10664 I litert  : [gpu_environment.h:155] Created LiteRT GpuEnvironment.
+12-09 14:52:22.546 10664 10664 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-09 14:52:22.546 10664 10664 I tflite  : Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_128).
+12-09 14:52:22.573  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:22.605  2183  3122 I thermal_core: pivot(AP) : 260, skin : 274
+12-09 14:52:22.605  2183  3122 I vendor.samsung.hardware.thermal-service: index = -15.400000
+12-09 14:52:22.605  2183  3122 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-09 14:52:22.756  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:22.759  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:22.763  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:22.763  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:22.764  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:22.765  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:23.001  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:23.005  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:23.009  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:23.009  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:23.010  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:23.010  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:23.074  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:23.081  2165  2433 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-09 14:52:23.190  2248  2292 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-09 14:52:23.191  2248  2292 D HeatmapThread: ECT: running ectMain for 10 samples
+12-09 14:52:23.196  2248  2292 D HeatmapThread: Heatmap currtime: 29947612 , prevtime: 29947604 , plugstarttime: 29471649 , prevv_dsoh_update_time: 29947604
+12-09 14:52:23.196  2248  2292 D HeatmapThread: cam(heatmap) updating
+12-09 14:52:23.196  2248  2292 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-09 14:52:23.575  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:23.606  2183  3122 I thermal_core: pivot(AP) : 265, skin : 274
+12-09 14:52:23.606  2183  3122 I vendor.samsung.hardware.thermal-service: index = -14.000000
+12-09 14:52:23.606  2183  3122 I vendor.samsung.hardware.thermal-service: 7 / 10
+12-09 14:52:23.752  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:23.756  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:23.760  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:23.761  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:23.762  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:23.762  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:23.781  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-09 14:52:23.785  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:24.003  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:24.006  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:24.010  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:24.011  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:24.011  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:24.012  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:24.075  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:24.082  2165  2433 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-09 14:52:24.373 10664 10664 I native  : I0000 00:00:1796856744.372988   10664 delegate_kernel.cc:360] Total 58 external tensors are used for delegate inputs and outputs
+12-09 14:52:24.373 10664 10664 I native  : I0000 00:00:1796856744.373140   10664 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-09 14:52:24.379  1260  1260 D io_stats: !@   8,64 r 1049 268548 w 1514 389120 d 0 0 f 0 0 iot 3268 0 th 0 0 0 pt 0 inp 0 0 2451.415
+12-09 14:52:24.379  1260  1260 D io_stats: !@   8,0 r 336123 23055984 w 219682 22885576 d 17673 17595940 f 6021 31299 iot 47944 0 th 0 0 0 pt 0 inp 0 0 2451.415
+12-09 14:52:24.445 10664 10664 I native  : I0000 00:00:1796856744.445350   10664 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-09 14:52:24.490 10664 10664 I tflite  : Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).
+12-09 14:52:24.493 10664 10664 I native  : I0000 00:00:1796856744.493385   10664 delegate_kernel.cc:360] Total 58 external tensors are used for delegate inputs and outputs
+12-09 14:52:24.493 10664 10664 I native  : I0000 00:00:1796856744.493415   10664 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-09 14:52:24.555 10664 10664 I native  : I0000 00:00:1796856744.555188   10664 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-09 14:52:24.556 10664 10664 I tflite  : Replacing 406 out of 406 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (decode).
+12-09 14:52:24.560 10664 10664 I native  : I0000 00:00:1796856744.560485   10664 delegate_kernel.cc:360] Total 58 external tensors are used for delegate inputs and outputs
+12-09 14:52:24.560 10664 10664 I native  : I0000 00:00:1796856744.560504   10664 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-09 14:52:24.576  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:24.578 10664 10664 I native  : I0000 00:00:1796856744.578426   10664 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-09 14:52:24.605 10664 10664 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-09 14:52:24.605 10664 10664 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-09 14:52:24.605 10664 10664 I litert  : [gpu_registry.cc:138] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-09 14:52:24.606 10664 10664 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007b9e228970, name=LiteRT GPU
+12-09 14:52:24.606 10664 10664 I litert  : [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+12-09 14:52:24.606 10664 10664 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007b9e228c80, name=CpuAccelerator
+12-09 14:52:24.606 10664 10664 I litert  : [cpu_registry.cc:73] XNNPACK CPU accelerator registered.
+12-09 14:52:24.607  2183  3122 I thermal_core: pivot(AP) : 271, skin : 274
+12-09 14:52:24.608  2183  3122 I vendor.samsung.hardware.thermal-service: index = -11.200000
+12-09 14:52:24.608  2183  3122 I vendor.samsung.hardware.thermal-service: 8 / 10
+12-09 14:52:24.710  3149 21198 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 752, isSameBssidAndFreq true
+12-09 14:52:24.754  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:24.758  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:24.762  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:24.762  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:24.762  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:24.762  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:24.783  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-09 14:52:24.787  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:24.900  7787  7787 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:0:1386240:3398400:883200:993023:3033600:787200:276:902:222
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+12-09 14:52:24.906 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+12-09 14:52:24.907 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+12-09 14:52:24.908 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+12-09 14:52:24.984 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+12-09 14:52:24.984 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+12-09 14:52:24.985 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+12-09 14:52:24.985 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+12-09 14:52:24.985 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+12-09 14:52:24.985 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+12-09 14:52:24.986 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-09 14:52:24.987 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+12-09 14:52:24.988 10664 10687 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+12-09 14:52:25.005  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:25.008  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:25.012  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:25.012  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:25.012  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:25.013  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:25.077  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:25.084  2165  2433 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-09 14:52:25.281 10664 10687 I tflite  : Loaded OpenCL library with dlopen.
+12-09 14:52:25.579  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:25.609  2183  3122 I thermal_core: pivot(AP) : 278, skin : 274
+12-09 14:52:25.609  2183  3122 I vendor.samsung.hardware.thermal-service: index = -7.400000
+12-09 14:52:25.609  2183  3122 I vendor.samsung.hardware.thermal-service: 9 / 10
+12-09 14:52:25.756  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:25.759  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:25.763  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:25.764  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:25.764  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:25.765  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:25.784  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-09 14:52:25.788  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:25.976  2111  6484 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:32,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):105,u(bl):100,if:105,sm:0,si:0,ps:0(N:8)
+12-09 14:52:26.006  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:26.009  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:26.013  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:26.013  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:26.014  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:26.014  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:26.074  2111  5539 I sensors-hal: qsh_conn_event_cb:930, event[0] sensor:activities  Wakeup, msg_id=1025, ts=47212799172
+12-09 14:52:26.074  2111  5539 I sensors-hal: handle_sns_client_event:57, activities_event: msgid:1025
+12-09 14:52:26.074  2111  5539 I sensors-hal: handle_sns_client_event:67, activities_event index 1 number 1 total 10
+12-09 14:52:26.074  2111  5539 I sensors-hal: submit_data:121, Activities -19.863289 ts 47212799172
+12-09 14:52:26.074  2111  5539 I sensors-hal: insert_awaking_events:876, smp2p_event, 17.activities, msgid:1025026
+12-09 14:52:26.076  3149  5537 D CAE     : onGetSensorHubData(SensorHubParserProvider.java:92) - onGetSensorHubData Event [event buffer len :10], AP_WAKEUP
+12-09 14:52:26.076  3149  5537 I CAE     : parse(SensorHubParserProvider.java:188) - buffer size = 10
+12-09 14:52:26.076  3149  5537 I CAE     : parse(SensorHubParserProvider.java:199) - 1, 1, 26, 2, 4, -24, -98, -63, 1, 2,
+12-09 14:52:26.076  3149  5537 D CAE     : display(ContextProvider.java:375) - ================= ACTIVITY_TRACKER_INTERRUPT =================
+12-09 14:52:26.076  3149  5537 I CAE     : display(ContextProvider.java:391) - Accuracy=[2], OperationMode=[1], ActivityType=[1], TimeStamp=[1796856746076]
+12-09 14:52:26.077  3149  5534 D SemContextService: Service.updateContext() : service = Activity Notification
+12-09 14:52:26.077  3149  3149 D SemContextManager: onSemContextChanged() : event = Activity Notification
+12-09 14:52:26.077  3149  5952 D SemContextManager: onSemContextChanged() : event = Activity Notification
+12-09 14:52:26.080  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:26.080 20247 20269 I [CE]_ContextEngineReceiver: onReceive - action: com.samsung.android.mocca.ACTION_MOBILE_ACTIVITY_NOTIFICATION_EVENT
+12-09 14:52:26.081 20247 20269 I [CE]_MovingContextProvider: Event - Activity: 1 Confidence: 2
+12-09 14:52:26.082 20247 20269 I [CE]_MovingContextProvider: Phone Activity - event: 1, 2
+12-09 14:52:26.082 20247 20269 I [CE]_MovingContextProvider: Phone Activity - Current Status already: 1
+12-09 14:52:26.082 20247 20269 I [CE]_RealtimeMovingContextProvider: onReceive - Not started
+12-09 14:52:26.085  2165  2433 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-09 14:52:26.137  2111  5539 I sensors-hal: qsh_conn_event_cb:930, event[0] sensor:activities  Wakeup, msg_id=1025, ts=47214012328
+12-09 14:52:26.137  2111  5539 I sensors-hal: handle_sns_client_event:57, activities_event: msgid:1025
+12-09 14:52:26.137  2111  5539 I sensors-hal: handle_sns_client_event:67, activities_event index 1 number 1 total 14
+12-09 14:52:26.137  2111  5539 I sensors-hal: submit_data:121, Activities 0.000000 ts 47214012328
+12-09 14:52:26.138  3149  5537 D CAE     : onGetSensorHubData(SensorHubParserProvider.java:92) - onGetSensorHubData Event [event buffer len :14], AP_WAKEUP
+12-09 14:52:26.138  3149  5537 I CAE     : parse(SensorHubParserProvider.java:188) - buffer size = 14
+12-09 14:52:26.138  3149  5537 I CAE     : parse(SensorHubParserProvider.java:199) - 1, 1, 26, 4, 4, -25, -109, 47, 1, 4, 0, 1, 11, -110,
+12-09 14:52:26.139  3149  5537 W CAE     : parse(ActivityTrackerBatchRunner.java:239) - parse start
+12-09 14:52:26.139  3149  5537 I CAE     : getMostActivity(ActivityTrackerBatchRunner.java:324) - size:2
+12-09 14:52:26.139  3149  5537 D CAE     : display(ContextProvider.java:375) - ================= ACTIVITY_TRACKER_BATCH =================
+12-09 14:52:26.139  3149  5537 I CAE     : display(ContextProvider.java:391) - Accuracy=[0], Duration=[68498], Count=[1], OperationMode=[2], ActivityType=[4], MostActivity=[1], TimeStamp=[1796856685359]
+12-09 14:52:26.139  3149  5537 W CAE     : parse(ActivityTrackerBatchRunner.java:310) - parse end
+12-09 14:52:26.140  3149  5534 D SemContextService: Service.updateContext() : service = Activity Batch
+12-09 14:52:26.380  1260  1260 D io_stats: !@ Read_top(KB): litert_lm_main:normal(10664) 3840 kworker/u33:2:/(7201) 108 pgrep:normal(10672) 52
+12-09 14:52:26.380  1260  1260 D io_stats: !@ Write_top(KB): jbd2/sda7-8:/(1245) 68 kworker/u33:2:/(7201) 48 droid.rubin.app:low(27443) 16
+12-09 14:52:26.580  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:26.610  2183  3122 I thermal_core: pivot(AP) : 287, skin : 274
+12-09 14:52:26.610  2183  3122 I vendor.samsung.hardware.thermal-service: index = -1.800000
+12-09 14:52:26.610  2183  3122 I vendor.samsung.hardware.thermal-service: 10 / 10
+12-09 14:52:26.629  7787  9222 I SDHMS:x : SIOP:: AP:287 BAT:250 USB:251 CHG:263 PA:285 WIFI:260 CF:257 BLK:0 SUBBAT:0 LRPTHM:261 SKIN:277 SKINF:277 SKINB:273 LRP:277 LRF:277 LRB:273 APT:276 APR:272 RCV:270 SPK:260 CHGF:275 CHGR:264 MEMF:277 MEMR:273 WIFIF:271 WIFIR:271 VAP:267 VWIFI:262 AMB2:223 NNP:269 OOD:66 AVGCUR:2 AVGSYS:71 POWER:8
+12-09 14:52:26.629  7787  9222 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=26
+12-09 14:52:26.630  2218 19117 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=26
+12-09 14:52:26.631  2114  2154 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-09 14:52:26.631  2114  2154 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-09 14:52:26.631  2114  2154 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 26
+12-09 14:52:26.631  2114  2154 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-09 14:52:26.631  2114  2154 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-09 14:52:26.631  2218 19117 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-09 14:52:26.631  2218 19117 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-09 14:52:26.632  7787  9222 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=27
+12-09 14:52:26.632  2218 19117 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=27
+12-09 14:52:26.632  2114  2154 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-09 14:52:26.632  2114  2154 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-09 14:52:26.633  2114  2154 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 27
+12-09 14:52:26.633  2114  2154 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-09 14:52:26.633  2114  2154 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-09 14:52:26.633  2218 19117 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-09 14:52:26.633  2218 19117 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-09 14:52:26.758  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:26.760  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:26.765  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:26.765  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:26.765  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:26.766  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:26.807  2111  6484 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,-9.490,1.670,1.905, ar,255, ver,15, pedo,1,e,1,i,3
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.google.testing.helium.utp.android.companion.backdrop) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.831  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.832  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.833  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:26.834  3149  3390 W NotifHistoryProto: notification package name (com.samsung.android.app.omcagent) not found in string cache
+12-09 14:52:27.003  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:27.006  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:27.010  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:27.011  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:27.012  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:27.013  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:27.081  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:27.084  2165  2433 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-09 14:52:27.581  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:27.630  2183  3122 I thermal_core: pivot(AP) : 292, skin : 277
+12-09 14:52:27.630  2183  3122 I vendor.samsung.hardware.thermal-service: index = 4.000000
+12-09 14:52:27.630  2183  3122 I vendor.samsung.hardware.thermal-service: 1 / 10
+12-09 14:52:27.737  3149 21198 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 753, isSameBssidAndFreq true
+12-09 14:52:27.754  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:27.758  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:27.762  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:27.762  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:27.762  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:27.763  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:28.001  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:28.004  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:28.008  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:28.009  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:28.010  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:28.011  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:28.081  2165  2433 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-09 14:52:28.081  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:28.582  3149  5673 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-09 14:52:28.631  2183  3122 I thermal_core: pivot(AP) : 296, skin : 277
+12-09 14:52:28.631  2183  3122 I vendor.samsung.hardware.thermal-service: index = 9.600000
+12-09 14:52:28.631  2183  3122 I vendor.samsung.hardware.thermal-service: 2 / 10
+12-09 14:52:28.640  3149  5689 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:6
+12-09 14:52:28.640  3149  5689 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
+12-09 14:52:28.641  3149  5689 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:4
+12-09 14:52:28.642  3149  5689 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
+12-09 14:52:28.642  3149  5689 I SemWifiIntelligentTrainingManager: Tr. cond. check: false / 2 (2) / true / 0 (1)
+12-09 14:52:28.642  3149  5689 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:6
+12-09 14:52:28.642  3149  5689 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
+12-09 14:52:28.752  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:28.755  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-09 14:52:28.759  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 239
+12-09 14:52:28.759  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: NoPreference
+12-09 14:52:28.760  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:28.761  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-09 14:52:28.780  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-09 14:52:28.784  2268  6242 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-09 14:52:28.812  3149 13691 I AfterimageCompensationService: AfcThread mLuminance : 1 , AfpcPeriodCount : 80 , rotation : 0 , AOD : false
+12-09 14:52:28.812  3149 13691 D mAFPC_ABC: [READ] Start nativeDataRead : size : 1
+12-09 14:52:28.813  3149 13691 I SurfaceComposerClient: captureDisplay:Display-4630946778867403923
+12-09 14:52:28.813  2164  2300 I SnapAlloc: Using graphics libs for alignment calculations
+12-09 14:52:28.814  2268  2352 I SurfaceFlinger: Capture layer list: 	 com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246(preserveDisplayColors:0)
+12-09 14:52:28.814  2268  2352 I SurfaceFlinger: Capture layer list: 	 StatusBar$_6094#95(preserveDisplayColors:0)
+12-09 14:52:28.814  2268  2352 I SurfaceFlinger: Capture layer list: 	 com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6659#195(preserveDisplayColors:0)
+12-09 14:52:28.814  2268  2352 I SurfaceFlinger: Capture layer list: 	 NavigationBar0$_6094#94(preserveDisplayColors:0)
+12-09 14:52:28.814  2268  2449 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer ScreenCaptureFillLayer at index 0
+12-09 14:52:28.814  2268  2449 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246 at index 1
+12-09 14:52:28.814  2268  2449 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer StatusBar$_6094#95 at index 2
+12-09 14:52:28.814  2268  2449 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6659#195 at index 3
+12-09 14:52:28.814  2268  2449 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer NavigationBar0$_6094#94 at index 4
+12-09 14:52:28.816  3149 13691 D mAFPC_ABC: [READ] luminance = 1
+12-09 14:52:28.816  3149 13691 D mAFPC_ABC: [READ] w = 1080, h = 2340, s = 8, f = 4, s_size = 10183680, luminance = 1, count = 80, captureOrientation = 0
+12-09 14:52:28.841  3149 13691 E mAFPC_ABC: [READ] [TYPE : 0] saProcess : 0
+12-09 14:52:28.841  3149 13691 D mAFPC_ABC: [READ] END nativeDataRead
+12-09 14:52:28.932 10664 10664 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b9e211c20, name=CpuAccelerator
+12-09 14:52:28.932 10664 10664 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b9e210c60, name=LiteRT GPU
+12-09 14:52:28.957 10664 10664 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b9e228c80, name=CpuAccelerator
+12-09 14:52:28.957 10664 10664 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b9e228970, name=LiteRT GPU
+12-09 14:52:29.003  8967  8967 I VRI[BackdropActivity]@3eb2005: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@3eb2005
+12-09 14:52:29.009  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-09 14:52:29.011  2268  2268 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_8967#246] setFrameRateCategory: Normal
+12-09 14:52:29.012  3149  3392 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-09 14:52:29.013  3149  3392 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-09 14:52:29.014  2268  2352 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
