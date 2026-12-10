@@ -1,0 +1,72 @@
+{
+  "device" : {
+    "batteryLevel" : 0.3,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone18,1",
+    "physicalMemoryMB" : 11722,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "F1A05B61-4357-4D35-AE18-999127EF9FBB",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 153.76853188063032,
+    "decodeTokensPerSecondWallClock" : 152.60845517191194,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 43,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 6.520986557006836,
+    "interTokenLatencyP95MS" : 7.277011871337891,
+    "interTokenLatencyP99MS" : 8.311033248901367,
+    "memoryAfterGenerationMB" : 518.2991790771484,
+    "memoryAfterLoadMB" : 518.4866790771484,
+    "memoryBaselineMB" : 518.4866790771484,
+    "memoryFinalResidentMB" : 607.046875,
+    "memoryMedianMB" : 518.4866790771484,
+    "memoryMedianResidentMB" : 607.140625,
+    "memoryPeakDuringDecodeMB" : 518.5335540771484,
+    "memoryPeakResidentMB" : 607.25,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 19,
+    "promptTokensPerSecond" : 458.8055776250187,
+    "promptTokensPerSecondWallClock" : 446.7653875262789,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 0.8779629468917847
+  },
+  "model" : {
+    "displayName" : "Qwen3-0.6B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3-0.6B-4bit",
+    "id" : "mlx-community\/Qwen3-0.6B-4bit",
+    "onDiskSizeMB" : 350,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "73e3e38d981303bc594367cd910ea6eb48349da8",
+  "outputSample" : "<think>\nOkay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained on data from the user's device, not extern",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-10T17:15:29Z"
+}

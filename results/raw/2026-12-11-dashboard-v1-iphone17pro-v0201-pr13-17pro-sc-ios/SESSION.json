@@ -1,0 +1,106 @@
+{
+ "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-ios",
+ "phase": "payload",
+ "cells": "matrices/dashboard-text-v1-ios-pr13-sc-iphone17pro.cells",
+ "device_key": "iphone17pro",
+ "device_display": "iPhone 17 Pro",
+ "device_identifier": "iPhone18,1",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-11 02:03:26",
+ "ended": "2026-12-11 04:26:31",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.908 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 153.76824560999543,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+     "median": 169.4335395820656,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+     "median": 169.4335395820656,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+     "median": 169.4335395820656,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9075431345487377
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": 33.17286176739348,
+    "n": 2,
+    "thermal": [
+     "fair"
+    ],
+    "engine_version": "v0.20.1",
+    "reference": {
+     "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+     "median": 32.44798349490954,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.20.1"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+     "median": 32.44798349490954,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.20.1"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+     "median": 32.44798349490954,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.20.1"
+    },
+    "ratio": 1.0223397017135951
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+ "runner_exit": 0,
+ "cells_expected": 7,
+ "cells_with_records": 7,
+ "flagged": [
+  "GATE_FAIL litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat retry='HOT fair,fair,fair' (retry kept; flagged capture in device-jsonl-flagged/)",
+  "GATE_FAIL llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat retry='SPREAD 20.4' (retry kept; flagged capture in device-jsonl-flagged/)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

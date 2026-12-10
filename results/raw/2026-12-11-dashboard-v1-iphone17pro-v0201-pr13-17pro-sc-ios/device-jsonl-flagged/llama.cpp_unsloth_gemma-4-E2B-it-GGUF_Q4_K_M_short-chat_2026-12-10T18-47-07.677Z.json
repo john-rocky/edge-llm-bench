@@ -1,0 +1,80 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 768,
+    "flashAttn" : "auto, set to enabled",
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 0.95,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "fair",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone18,1",
+    "physicalMemoryMB" : 11722,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "233E1D2A-4F75-4141-BD8B-5DD579CB8801",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 39.3613144707957,
+    "decodeTokensPerSecondWallClock" : 39.05511276201829,
+    "finalThermalState" : "fair",
+    "firstTokenLatencyMS" : 63,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "fair",
+    "interTokenLatencyP50MS" : 25.062084197998047,
+    "interTokenLatencyP95MS" : 27.976036071777344,
+    "interTokenLatencyP99MS" : 32.25100040435791,
+    "memoryAfterGenerationMB" : 199.67623901367188,
+    "memoryAfterLoadMB" : 199.67623901367188,
+    "memoryBaselineMB" : 199.67623901367188,
+    "memoryFinalResidentMB" : 3171.9375,
+    "memoryMedianMB" : 199.67623901367188,
+    "memoryMedianResidentMB" : 3171.9375,
+    "memoryPeakDuringDecodeMB" : 199.69186401367188,
+    "memoryPeakResidentMB" : 3171.9375,
+    "peakThermalState" : "fair",
+    "promptTokenCount" : 20,
+    "promptTokensPerSecond" : 324.9546963551775,
+    "promptTokensPerSecondWallClock" : 318.71489849962575,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 3.314571976661682
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Gemma 4 E2B Q4_K_M (GGUF, PTQ)",
+    "hfFilePatterns" : [
+      "gemma-4-E2B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/gemma-4-E2B-it-GGUF",
+    "id" : "unsloth\/gemma-4-E2B-it-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1700,
+    "parameterCountB" : 2,
+    "primaryFile" : "gemma-4-E2B-it-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M (PTQ)"
+  },
+  "modelRevision" : "0314792d7f1f7e229411f620751375812bb9faf2",
+  "outputSample" : "Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assista",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-10T18:47:07Z"
+}

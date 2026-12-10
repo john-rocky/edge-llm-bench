@@ -1,0 +1,2 @@
+GATE_FAIL litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat retry='HOT fair,fair,fair' (retry kept; flagged capture in device-jsonl-flagged/)
+GATE_FAIL llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat retry='SPREAD 20.4' (retry kept; flagged capture in device-jsonl-flagged/)

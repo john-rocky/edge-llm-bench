@@ -1,0 +1,109 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-11T05:03:48+09:00",
+ "written_by": "scripts/session_check.py e33a8ff1",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat (v0.20.1)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI is. From what I remember, it's a type …",
+   "run_rules": {
+    "2E3B7B69-A5A4-43BD-BE4C-895E2151F5C0": [],
+    "7EDC012D-78EC-4CB2-86A9-FF1C96985F7C": [],
+    "E0D78274-C70B-4DEB-A4D1-2ECE5B24B0DE": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat (b12973)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remembe…",
+   "run_rules": {
+    "8FF8A303-9E8B-495F-8D1A-687B65DE62D0": [],
+    "B971F8CB-F369-41D8-9C09-6E54B096E2F1": [],
+    "ED75738D-5DA0-4678-9CA8-301E7C341B29": [],
+    "F0E94E97-0FA9-490D-AD31-FC1C913C5CB3": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat (b12973)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key components. On-device AI refers to AI model…",
+   "run_rules": {
+    "14BD7AA3-E5F3-4754-931F-C13FD13D07A2": [],
+    "678C4C80-AD0B-4567-992E-4C1D4E764451": [],
+    "B619A150-0FBF-49FA-B4B8-4CD5AFB660F6": [],
+    "B888D2EA-9AA3-43A4-A3CE-F8DBC85991FB": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat (b12973)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I r…",
+   "run_rules": {
+    "7DE948FA-1AAC-4564-A5F3-40AB209BFA4D": [],
+    "953EDF60-7C9F-4740-97C5-D3C4702C6E55": [],
+    "D7BC315F-974E-491C-A443-D12CBB71DFFE": [],
+    "F9FDD71B-83B3-400A-BF55-C6120F5CFB02": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat (b12973)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big ser…",
+   "run_rules": {
+    "03205636-5EF2-45F1-95A0-A178FA8E9BAC": [],
+    "1B75C0CE-2135-4572-A4B6-E38E28F62DAE": [],
+    "648C15AB-1A91-4154-A2AF-4A4C0101EC4E": [],
+    "BF099104-2871-4F8B-99B8-E9D46EE13C2B": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat (b12973)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a smart assistant on your phone, like Siri or Google Assistant. **In the old way (Cloud AI):** When you ask a question, your phone has to send…",
+   "run_rules": {
+    "397CC1DD-B35F-46EC-B93B-7D7617717A65": [],
+    "3E518608-DF1A-4567-BC96-DF9BB930ECEF": [],
+    "D9F4DEA4-7B1E-41FC-A536-EEA75F65DE48": [],
+    "ED991ADF-6C1C-4102-B664-7474FB5679F3": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "85B5D0EA-9113-4A1B-AF25-A4BE0374C75D": [],
+    "A7F01A84-BA32-41F0-B949-BB30325DD662": [],
+    "F1A05B61-4357-4D35-AE18-999127EF9FBB": []
+   }
+  }
+ }
+}

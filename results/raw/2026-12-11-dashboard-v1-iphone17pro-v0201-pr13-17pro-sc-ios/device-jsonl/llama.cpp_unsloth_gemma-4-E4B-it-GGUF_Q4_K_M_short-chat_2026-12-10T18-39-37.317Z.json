@@ -1,0 +1,82 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 768,
+    "flashAttn" : "auto, set to enabled",
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 0.95,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone18,1",
+    "physicalMemoryMB" : 11722,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12973-xcframework.zip",
+  "engineVersion" : "b12973",
+  "id" : "3E518608-DF1A-4567-BC96-DF9BB930ECEF",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+      17.22340636641707,
+      16.8845749618401,
+      16.98173839667003
+    ],
+    "decodeTokensPerSecond" : 17.206310741143103,
+    "decodeTokensPerSecondWallClock" : 17.072021856993537,
+    "finalThermalState" : "fair",
+    "firstTokenLatencyMS" : 160,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 57.07395076751709,
+    "interTokenLatencyP95MS" : 62.07704544067383,
+    "interTokenLatencyP99MS" : 87.97097206115723,
+    "memoryAfterGenerationMB" : 235.30249786376953,
+    "memoryAfterLoadMB" : 235.27124786376953,
+    "memoryBaselineMB" : 235.27124786376953,
+    "memoryFinalResidentMB" : 986.390625,
+    "memoryMedianMB" : 235.30249786376953,
+    "memoryMedianResidentMB" : 985.59375,
+    "memoryPeakDuringDecodeMB" : 235.30249786376953,
+    "memoryPeakResidentMB" : 986.390625,
+    "peakThermalState" : "fair",
+    "promptTokenCount" : 20,
+    "promptTokensPerSecond" : 127.13912980876708,
+    "promptTokensPerSecondWallClock" : 125.0797981989397,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 7.599002957344055
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Gemma 4 E4B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "gemma-4-E4B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "unsloth\/gemma-4-E4B-it-GGUF",
+    "id" : "unsloth\/gemma-4-E4B-it-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 3300,
+    "parameterCountB" : 4,
+    "primaryFile" : "gemma-4-E4B-it-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+  "outputSample" : "Imagine you have a smart assistant on your phone, like Siri or Google Assistant.\n\n**In the old way (Cloud AI):** When you ask a question, your phone has to send that question *over the internet* to a ",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-10T18:39:37Z"
+}

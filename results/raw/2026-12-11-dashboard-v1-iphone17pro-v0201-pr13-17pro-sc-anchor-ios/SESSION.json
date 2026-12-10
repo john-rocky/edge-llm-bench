@@ -1,0 +1,67 @@
+{
+ "campaign": "results/raw/2026-12-11-dashboard-v1-iphone17pro-v0201-pr13-17pro-sc-anchor-ios",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "iphone17pro",
+ "device_display": "iPhone 17 Pro",
+ "device_identifier": "iPhone18,1",
+ "platform": "iphone",
+ "attempt": 1,
+ "started": "2026-12-11 02:03:26",
+ "ended": "2026-12-11 02:15:25",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, first session with engine version ca661dc6885f8603e911746838b60d312439a368 on this device (newest admitted session ran 60bd0d7880c82980f9481f8be78862e9b63c58a3)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 169.4335395820656,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": null,
+    "reference_nominal": null,
+    "reference_any_version": {
+     "campaign": "results/raw/2026-10-23-dashboard-v1-iphone17pro-0180-aa-i8c-ios",
+     "median": 179.47702899743803,
+     "n": 2,
+     "thermal": [
+      "fair"
+     ],
+     "engine_version": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+    },
+    "ratio": null
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat",
+    "primary": false,
+    "median": 32.44798349490954,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.20.1",
+    "reference": null,
+    "reference_nominal": null,
+    "reference_any_version": {
+     "campaign": "results/raw/2026-10-23-dashboard-v1-iphone17pro-0180-aa-i8c-ios",
+     "median": 33.070040946099326,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.18.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

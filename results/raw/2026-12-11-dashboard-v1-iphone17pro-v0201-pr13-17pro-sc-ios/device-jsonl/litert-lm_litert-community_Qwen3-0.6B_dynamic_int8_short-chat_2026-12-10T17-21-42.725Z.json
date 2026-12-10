@@ -1,0 +1,73 @@
+{
+  "device" : {
+    "batteryLevel" : 0.35,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "fair",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone18,1",
+    "physicalMemoryMB" : 11722,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.20.1 sha256:f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28",
+  "engineVersion" : "v0.20.1",
+  "id" : "7EDC012D-78EC-4CB2-86A9-FF1C96985F7C",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 33.107548543001556,
+    "decodeTokensPerSecondWallClock" : 33.353967716399154,
+    "finalThermalState" : "fair",
+    "firstTokenLatencyMS" : 398,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "fair",
+    "interTokenLatencyP50MS" : 30.0520658493042,
+    "interTokenLatencyP95MS" : 31.939983367919922,
+    "interTokenLatencyP99MS" : 32.28199481964111,
+    "memoryAfterGenerationMB" : 1116.9869995117188,
+    "memoryAfterLoadMB" : 1116.3307495117188,
+    "memoryBaselineMB" : 1116.3307495117188,
+    "memoryFinalResidentMB" : 404.796875,
+    "memoryMedianMB" : 1116.9713745117188,
+    "memoryMedianResidentMB" : 404.78125,
+    "memoryPeakDuringDecodeMB" : 1116.9869995117188,
+    "memoryPeakResidentMB" : 404.796875,
+    "peakThermalState" : "fair",
+    "promptTokenCount" : 19,
+    "promptTokensPerSecond" : 123.28796011958933,
+    "promptTokensPerSecondWallClock" : 47.75610114192007,
+    "stopReason" : "length",
+    "streamedChunkCount" : 126,
+    "totalGenerationTimeSeconds" : 4.145983934402466
+  },
+  "model" : {
+    "displayName" : "Qwen3 0.6B (.litertlm, dynamic INT8)",
+    "hfFilePatterns" : [
+      "Qwen3-0.6B.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-0.6B",
+    "id" : "litert-community\/Qwen3-0.6B\/dynamic_int8",
+    "onDiskSizeMB" : 614,
+    "parameterCountB" : 0.6,
+    "primaryFile" : "Qwen3-0.6B.litertlm",
+    "quantization" : "INT8 (dynamic weights, float KV; metadata for 0.18.0, 2026-10-12)"
+  },
+  "modelRevision" : "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+  "outputSample" : "Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI is. From what I remember, it's a type of AI that runs on a device without needi",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-10T17:21:42Z"
+}
