@@ -421,6 +421,30 @@
         "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
       },
       "built": "android/scripts/build_litert_lm_main.sh at v0.20.1 (bazel source build, 2026-12-04; commit 12e5b6543934ee7a8707dbf8b8093dd232ce52d9) with an include path for ml_drift flatc in the build files"
+    },
+    "v0.20.2": {
+      "requested_tag": "v0.20.2",
+      "observed": "v0.20.2",
+      "litert_lm_main_sha256": "7ae398cf8362dd5bde424328dd5a5d4a6e102430793ddd1e1041a3f56aadd13b",
+      "litert_lm_advanced_main_sha256": "064cb841d89b20e469fb889c1e01578bb412fab74d5ae1ff00a25163548cab9e",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.2 (bazel source build, 2026-12-10; commit 5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83)"
+    },
+    "v0.20.2-pregpu": {
+      "requested_tag": "v0.20.2",
+      "observed": "v0.20.2",
+      "engine_version": "v0.20.2",
+      "litert_lm_main_sha256": "5a6feb1a3f35c15da1f0f6f5564ffd6b4e35cd70bcb45a700ad8c0c6e22638a3",
+      "litert_lm_advanced_main_sha256": "9e4526ade96acac85198427fedbe1008aba0127a5d01c04767a6ba2b00cbf4e3",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libLiteRtClGlAccelerator.so": "89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.2-pregpu (bazel source build, 2026-12-10; commit 5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83); GPU accelerator: libLiteRtClGlAccelerator.so sha256 89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859 (https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.20.1/litertlm-android-0.20.1.pom -> https://dl.google.com/android/maven2/com/google/ai/edge/litert/litert-gpu/2.4.1/litert-gpu-2.4.1.aar sha256 6364a5376c5e5634730dd3b937fc15826e3942ef5ceb7587be2a8b4b06fe6481, jni/arm64-v8a/libLiteRtClGlAccelerator.so); top-k sampler: static"
     }
   },
   "litertlm-android": {
