@@ -126,6 +126,15 @@ public actor MediaPipeRuntime: LLMRuntime {
     public var harnessSuffix: String {
         "+litert-cap-\(Self.engineOutputCap ? "engine" : "drain")-kvfilter-off"
     }
+    private var cacheDirectory: String {
+        #if YARDSTICK_MAC_RELEASE
+        if let directory = ProcessInfo.processInfo.environment["BENCH_LITERT_CACHE_DIR"] {
+            return directory
+        }
+        #endif
+        return NSTemporaryDirectory()
+    }
+
     private var engineBackend: Backend { backend == .cpu ? .cpu() : .gpu }
 
     private var engine: Engine?
@@ -186,7 +195,7 @@ public actor MediaPipeRuntime: LLMRuntime {
                 modelPath: modelFile.path,
                 backend: engineBackend,
                 maxNumTokens: contextBudget,
-                cacheDir: NSTemporaryDirectory()
+                cacheDir: cacheDirectory
             )
             // An OSS-built framework has no built-in GPU accelerator; give the registry the
             // embedded prebuilt dylib (no-op with the released framework, see the type doc).
@@ -254,7 +263,7 @@ public actor MediaPipeRuntime: LLMRuntime {
             backend: engineBackend,
             prefillTokens: prefillTokens,
             decodeTokens: decodeTokens,
-            cacheDir: NSTemporaryDirectory(),
+            cacheDir: cacheDirectory,
             maxNumTokens: maxNumTokens  // last, as upstream added it (and the patch for older tags)
         )
         // One benchmark() call sends one message: its first prefill turn is the synthetic prompt.

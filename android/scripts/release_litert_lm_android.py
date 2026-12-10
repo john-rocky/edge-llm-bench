@@ -96,8 +96,30 @@ def direct_gpu_version(pom):
     return version
 
 
+def read_maven_versions(scripts=SCRIPTS):
+    table = scripts / "litert_lm_maven_versions.tsv"
+    versions = {}
+    for number, line in enumerate(table.read_text(encoding="utf-8").splitlines(), 1):
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        where = f"{table}:{number}"
+        require(len(fields) == 3, f"{where}: expected tag, Maven version and reason")
+        tag, version, reason = fields
+        require(TAG.fullmatch(tag) and re.fullmatch(MAVEN_VERSION, version) and reason.strip(),
+                f"{where}: invalid tag, version or empty reason")
+        require(tag not in versions, f"{where}: duplicate tag {tag}")
+        versions[tag] = (version, reason.strip())
+    return versions
+
+
+def engine_version(tag):
+    """The litertlm-android version on Google Maven whose GPU dependency this tag's -pregpu build takes."""
+    return read_maven_versions().get(tag, (tag[1:], ""))[0]
+
+
 def pom_url(tag):
-    version = tag[1:]
+    version = engine_version(tag)
     return f"{MAVEN}/litertlm/litertlm-android/{version}/litertlm-android-{version}.pom"
 
 
@@ -311,7 +333,7 @@ def accelerator_provenance(facts, sums, tag):
     coordinate = re.fullmatch(rf"com\.google\.ai\.edge\.litert:litert-gpu:({MAVEN_VERSION}) "
                               rf"\(Google Maven; AAR sha256 {DIGEST}\), its {AAR_MEMBER}: "
                               rf"the GPU accelerator that com\.google\.ai\.edge\.litertlm:"
-                              rf"litertlm-android:{re.escape(tag[1:])} depends on", origin)
+                              rf"litertlm-android:{re.escape(engine_version(tag))} depends on", origin)
     require(url or coordinate, f"BUILD_INFO: unrecognized Maven provenance for {tag}")
     return name, url[2] if url else coordinate[1]
 
@@ -359,7 +381,9 @@ def render_body(tag, cpu_sums, facts, sums, fixes, device_note=CHECKED):
         values["dashboard_build_note"] = (release_template("dashboard-other-build").rstrip("\n")
                                           if dashboard_build != label else "")
         values["accelerator_paragraph"] = Template(release_template("maven-accelerator")).substitute(
-            aar_member=AAR_MEMBER, gpu_version=version, engine_version=tag[1:]).rstrip("\n")
+            aar_member=AAR_MEMBER, gpu_version=version, engine_version=engine_version(tag)).rstrip("\n")
+        if reason := read_maven_versions().get(tag, ("", ""))[1]:
+            values["accelerator_paragraph"] += " " + reason
         values["accelerator_name"] = name
         values["license_sentence"] = release_template("maven-license").rstrip("\n")
     kind = "pregpu" if gpu else "cpu"
@@ -767,7 +791,8 @@ def dry_run(args, fixes, labels):
     def build_commands(settings):
         show([*build_vars, *settings, "bash", bench / BUILDER])
         print("  The helper runs these Bazel commands through the wrapper:")
-        show([*startup, "build", "--config=android_arm64", "--enable_platform_specific_config", *jobs,
+        show([*startup, "build", "--config=android_arm64", "--enable_platform_specific_config",
+              "--copt=-ULITERT_DISABLE_OPENCL_SUPPORT", *jobs,
               "//runtime/engine:litert_lm_main", "//runtime/engine:litert_lm_advanced_main"])
         show([*startup, "version"])
         print("  The helper copies the tools and libraries, writes SHA256SUMS and BUILD_INFO, and records the pin.")

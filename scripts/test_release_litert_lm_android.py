@@ -57,6 +57,14 @@ class ReleaseDayTest(unittest.TestCase):
         self.assertIn("-I external/ml_drift", fix.patch.read_text())
         self.assertIn("GL schema", fix.reason)
 
+    def test_maven_versions_table(self):
+        self.assertEqual(release.engine_version(TAG), "0.20.1")
+        self.assertEqual(release.engine_version("v0.20.2"), "0.20.1")
+        self.assertIn("/litertlm-android/0.20.1/litertlm-android-0.20.1.pom", release.pom_url("v0.20.2"))
+        version, reason = release.read_maven_versions()["v0.20.2"]
+        self.assertEqual(version, "0.20.1")
+        self.assertIn("no litertlm-android 0.20.2", reason)
+
     @patch.object(release, "dashboard_gpu_build", return_value="v0.19.0-pregpu")
     def test_four_release_bodies(self, _dashboard_gpu_build):
         fixtures = FIXTURES / "build_info"

@@ -24,6 +24,11 @@ public enum HFDownloader {
             return target
         }
 
+        #if YARDSTICK_MAC_RELEASE
+        if ProcessInfo.processInfo.environment["BENCH_MODELS_DIR"] != nil {
+            throw LLMRuntimeError.loadFailed("Missing staged model at \(target.path)")
+        }
+        #endif
         // A side-loaded id is never asked of the Hub: its missing file is reported here, with the
         // place it goes (as ExecuTorchRuntime does for own-export/), not as the Hub's HTTP error.
         if sideLoadedNamespaces.contains(where: { model.hfRepoId.hasPrefix($0) }) {
@@ -59,6 +64,10 @@ public enum HFDownloader {
     /// Best-effort: `nil` when the model did not come through a hub cache (sideloaded
     /// .litertlm / GGUF / CQ / .aimodelc bundles, whose identity is the file itself).
     public static func resolvedRevision(hfRepoId: String) -> String? {
+        #if YARDSTICK_MAC_RELEASE
+        // The gate stages exact files independently of the user's Hub refs.
+        if ProcessInfo.processInfo.environment["BENCH_MODELS_DIR"] != nil { return nil }
+        #endif
         let cacheName = "models--" + hfRepoId.replacingOccurrences(of: "/", with: "--")
         var bases = [
             FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
@@ -84,6 +93,13 @@ public enum HFDownloader {
     }
 
     public static func modelDirectory(runtime: RuntimeKind, hfRepoId: String) -> URL {
+        #if YARDSTICK_MAC_RELEASE
+        if let root = ProcessInfo.processInfo.environment["BENCH_MODELS_DIR"] {
+            return URL(fileURLWithPath: root, isDirectory: true)
+                .appendingPathComponent(runtime.rawValue, isDirectory: true)
+                .appendingPathComponent(hfRepoId.replacingOccurrences(of: "/", with: "__"), isDirectory: true)
+        }
+        #endif
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
         return docs
             .appendingPathComponent("models", isDirectory: true)

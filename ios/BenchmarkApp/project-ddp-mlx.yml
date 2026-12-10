@@ -6,8 +6,8 @@
 #
 #   xcodegen generate --spec project-ddp-mlx.yml   (writes BenchmarkApp-ddp-mlx.xcodeproj)
 #
-# mlx-swift and mlx-swift-lm are pinned as in project.yml; mlx-swift 0.33.0 needs Swift tools 6.3
-# (Xcode 26.4 or later) and the Metal toolchain (xcodebuild -downloadComponent MetalToolchain).
+# The engine pins match scripts/release/Package.resolved. mlx-swift 0.31.6 needs Swift tools 6.3
+# and the Metal toolchain.
 name: BenchmarkApp-ddp-mlx
 options:
   bundleIdPrefix: com.iosllmbenchmark
@@ -43,10 +43,10 @@ packages:
     from: "0.8.1"
   mlx-swift-lm:
     url: https://github.com/ml-explore/mlx-swift-lm
-    revision: ca661dc6885f8603e911746838b60d312439a368
+    revision: 60bd0d7880c82980f9481f8be78862e9b63c58a3
   mlx-swift:
     url: https://github.com/ml-explore/mlx-swift
-    exactVersion: 0.33.0
+    exactVersion: 0.31.6
   swift-transformers:
     url: https://github.com/huggingface/swift-transformers
     from: "1.0.0"
@@ -136,10 +136,12 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(DDP_BUNDLE_ID).tests
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(DDP_TEST_SWIFT_CONDITIONS)"
         CODE_SIGN_STYLE: $(DDP_CODE_SIGN_STYLE)
         CODE_SIGN_IDENTITY: $(DDP_CODE_SIGN_IDENTITY)
         PROVISIONING_PROFILE_SPECIFIER: $(DDP_PROVISIONING_PROFILE)
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_MinimumOSVersion: "$(IPHONEOS_DEPLOYMENT_TARGET)"
 
 schemes:
   BenchmarkAppDDP:
