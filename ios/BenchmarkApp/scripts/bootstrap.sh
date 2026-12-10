@@ -45,8 +45,14 @@ apply_litertlm_patches() {
 
     if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ] && [ -n "${LITERTLM_PATCH_INVENTORY:-}" ]; then
         # Record the shared candidates in application order, including fixes already upstream.
-        shasum -a 256 "patches/${max_tokens}" "patches/${release_zips}" "patches/${benchmark_turns}" |
-            tee "${LITERTLM_PATCH_INVENTORY}"
+        # A tag whose Package.swift already names its own release zips has no release-zips patch.
+        local candidates=() patch
+        for patch in "${max_tokens}" "${release_zips}" "${benchmark_turns}"; do
+            if [ -f "patches/${patch}" ]; then
+                candidates+=("patches/${patch}")
+            fi
+        done
+        shasum -a 256 "${candidates[@]}" | tee "${LITERTLM_PATCH_INVENTORY}"
     fi
 
     # Old releases compute the context size internally. New releases expose the argument upstream.
