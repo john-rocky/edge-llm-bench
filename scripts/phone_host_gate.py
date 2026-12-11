@@ -51,6 +51,19 @@ def band_at(now, settings=None):
     return None
 
 
+def legs_declared(tool):
+    """True when the open window's sitting marks each of its legs (leg_mark.py beside the wait tool, declared())."""
+    folder = str(Path(tool).resolve().parent)
+    sys.path.insert(0, folder)
+    try:
+        import leg_mark
+        return bool(leg_mark.declared())
+    except Exception:
+        return False
+    finally:
+        sys.path.remove(folder)
+
+
 def wait_as_bench(tool, deadline, step):
     # quiet_wait resolves the --lane rank from its parent. This process was
     # started with QUIET_CLASS=bench, including when the sitting has its own key.
@@ -59,6 +72,9 @@ def wait_as_bench(tool, deadline, step):
     # held a daytime phone sitting's host step until its run timed out (2026-12-09). A host
     # step is adb, file copies or small Python; the transfer mark below covers any overlap.
     cmd = [sys.executable, tool, "--lane", "bench"]
+    if legs_declared(tool):
+        # A sitting that marks every leg lets a host step start between its legs: wait for the running leg only.
+        cmd = [sys.executable, tool, "--legs"]
     remaining = None
     if deadline:
         remaining = float(deadline) - time.time()

@@ -144,6 +144,24 @@ class PhoneHostGateTest(unittest.TestCase):
         self.assertEqual(event["class"], "bench")
         self.assertIn("--lane", event["argv"])
 
+    def test_declared_leg_marks_wait_for_legs_only(self):
+        (self.root / "leg_mark.py").write_text("def declared():\n    return True\n")
+        with gate.host_stage("results pull"):
+            pass
+        argv = json.loads(self.events.read_text())["argv"]
+        self.assertIn("--legs", argv)
+        self.assertNotIn("--lane", argv)
+
+    def test_undeclared_or_broken_leg_marks_keep_window_wait(self):
+        for body in ("def declared():\n    return False\n", "def declared():\n    raise OSError('fixture')\n"):
+            with self.subTest(body=body):
+                (self.root / "leg_mark.py").write_text(body)
+                with gate.host_stage("results pull"):
+                    pass
+                argv = json.loads(self.events.read_text())["argv"]
+                self.assertIn("--lane", argv)
+                self.assertNotIn("--legs", argv)
+
     def test_release_deadline_ends_wait_and_stage_runs(self):
         self.window({"state": "waiting", "rank": 2, "wait_s": 5})
         with patch.dict(os.environ, {gate.RELEASE_BY: str(time.time() + 1)}):
