@@ -1,0 +1,75 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "27F42C57-0D93-4FD6-A3BF-6981E24C530E",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2554,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 80.03579250256256,
+    "decodeTokensPerSecondWallClock" : 79.72300412599462,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 563,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 12.560009956359863,
+    "interTokenLatencyP95MS" : 12.79604434967041,
+    "interTokenLatencyP99MS" : 13.128995895385742,
+    "memoryAfterGenerationMB" : 1521.3153076171875,
+    "memoryAfterLoadMB" : 1521.1903076171875,
+    "memoryBaselineMB" : 1521.1903076171875,
+    "memoryFinalResidentMB" : 1230.125,
+    "memoryMedianMB" : 1522.2996826171875,
+    "memoryMedianResidentMB" : 1230.109375,
+    "memoryPeakDuringDecodeMB" : 1851.6434326171875,
+    "memoryPeakResidentMB" : 1230.15625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 2465.0075295456595,
+    "promptTokensPerSecondWallClock" : 2405.535937444777,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 3.766983985900879
+  },
+  "model" : {
+    "displayName" : "Qwen3-1.7B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3-1.7B-4bit",
+    "id" : "mlx-community\/Qwen3-1.7B-4bit",
+    "onDiskSizeMB" : 1000,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "3b1b1768f8f8cf8351c712464f906e86c2b8269e",
+  "outputSample" : "<think>\nOkay, the user wants a list of 25 things that on-device AI on a phone can do that a cloud model can't. Let me think about this.\n\nFirst, I need to recall what on-device AI means. It's processin",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-11T04:04:06Z"
+}

@@ -1,0 +1,77 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.20.1 sha256:f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28",
+  "engineVersion" : "v0.20.1",
+  "id" : "F3CA4D0B-CC4E-4F2E-91A6-F5359A90ABD5",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+      40.469858997610686,
+      40.304671159044986
+    ],
+    "decodeTokensPerSecond" : 40.404939566994784,
+    "decodeTokensPerSecondWallClock" : 40.55923039817218,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1690,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 24.788975715637207,
+    "interTokenLatencyP95MS" : 25.087952613830566,
+    "interTokenLatencyP99MS" : 25.448918342590332,
+    "memoryAfterGenerationMB" : 890.254020690918,
+    "memoryAfterLoadMB" : 890.035270690918,
+    "memoryBaselineMB" : 890.035270690918,
+    "memoryFinalResidentMB" : 888.421875,
+    "memoryMedianMB" : 890.238395690918,
+    "memoryMedianResidentMB" : 888.40625,
+    "memoryPeakDuringDecodeMB" : 890.254020690918,
+    "memoryPeakResidentMB" : 888.421875,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1355,
+    "promptTokensPerSecond" : 880.8593331853372,
+    "promptTokensPerSecondWallClock" : 801.7243935787643,
+    "stopReason" : "length",
+    "streamedChunkCount" : 254,
+    "totalGenerationTimeSeconds" : 7.92838191986084
+  },
+  "model" : {
+    "displayName" : "Qwen3 4B (.litertlm)",
+    "hfFilePatterns" : [
+      "qwen3_4b_mixed_int4.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3-4B",
+    "id" : "litert-community\/Qwen3-4B",
+    "onDiskSizeMB" : 2300,
+    "parameterCountB" : 4,
+    "primaryFile" : "qwen3_4b_mixed_int4.litertlm",
+    "quantization" : "INT4 (mixed, blockwise gs32)"
+  },
+  "modelRevision" : "69b011704fdc6859cee4413087e4b6487537afbc",
+  "outputSample" : "Okay, the user wants a list of 25 distinct things that on-device AI can do that cloud models can't. Let me start by recalling what on-device AI entails. It's processing data locally on the phone, righ",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-11T03:30:56Z"
+}
