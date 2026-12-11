@@ -7,7 +7,8 @@
 
 Design decisions (methodology/android.md):
   - one engine process per run = COLD by the repo's definition; the very first
-    run per (model, backend) builds engine caches and is labelled firstEver.
+    run per (model, backend) builds engine caches and is labelled firstEver
+    (metrics.firstEver true; false on every other run).
     Detection is a marker file on the DEVICE ({DEV_DIR}/markers/): the caches
     live there, so host-side state cannot know whether this device already
     compiled this (model, backend). litert-lm (its NPU arm too, by the same
@@ -551,6 +552,74 @@ def device_sha256(dev_path, serial):
     return out[0] if out and is_sha256(out[0]) else None
 
 
+def device_bytes(dev_path, serial):
+    """The phone's byte count of one file (the record's model.bytes), None when stat prints
+    no number."""
+    out = adb(["shell", f"stat -c %s {dev_path}"], serial).strip()
+    return int(out) if out.isdigit() else None
+
+
+RESERVATION_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def parse_reservation(value):
+    """BENCH_RESERVATION "<startedAt>/<endedAt>", each like 2026-12-11T14:00:00Z, ->
+    {"startedAt", "endedAt"} (conditions.deviceReservation); None when value is None (the
+    variable is unset). ValueError for anything else, an end not after its start included."""
+    if value is None:
+        return None
+    parts = value.split("/")
+    try:
+        times = [datetime.datetime.strptime(part, RESERVATION_FORMAT) for part in parts]
+        valid = (len(times) == 2 and times[0] < times[1]
+                 and [t.strftime(RESERVATION_FORMAT) for t in times] == parts)
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError(f"BENCH_RESERVATION {value!r}: expected <startedAt>/<endedAt> in UTC, like "
+                         "2026-12-11T14:00:00Z/2026-12-11T16:00:00Z, the end after the start")
+    return {"startedAt": parts[0], "endedAt": parts[1]}
+
+
+def load_accuracy_witness(path):
+    """BENCH_ACCURACY_WITNESS: the JSON file {"reference_model_sha256": <64 hex>, "scores":
+    {<model sha256>: {"yardstick": str, "score": int, "n": int}}} -> that object. ValueError
+    when it cannot be read or is not of this form (n > 0, 0 <= score <= n)."""
+    def check(test, why):
+        if not test:
+            raise ValueError(f"BENCH_ACCURACY_WITNESS {path!r}: {why}")
+
+    try:
+        with open(path) as fh:
+            witness = json.load(fh)
+    except (OSError, ValueError) as e:
+        check(False, f"{type(e).__name__}: {e}")
+    check(isinstance(witness, dict), "not a JSON object")
+    reference = witness.get("reference_model_sha256")
+    check(isinstance(reference, str) and is_sha256(reference),
+          "reference_model_sha256 is not 64 lowercase hex digits")
+    scores = witness.get("scores")
+    check(isinstance(scores, dict), "scores is not an object")
+    for sha, entry in scores.items():
+        check(is_sha256(sha), f"scores key {sha!r} is not 64 lowercase hex digits")
+        check(isinstance(entry, dict), f"scores[{sha}] is not an object")
+        yardstick, score, n = (entry.get(k) for k in ("yardstick", "score", "n"))
+        check(isinstance(yardstick, str) and yardstick.strip(), f"scores[{sha}].yardstick is not a name")
+        check(type(score) is int and type(n) is int and n > 0 and 0 <= score <= n,
+              f"scores[{sha}]: score and n must be integers with n > 0 and 0 <= score <= n")
+    return witness
+
+
+def record_accuracy(witness, model_sha):
+    """The record's accuracy block for the model of this sha256, None when no witness file was
+    given or it holds no score for that model."""
+    entry = witness["scores"].get(model_sha) if witness else None
+    if entry is None:
+        return None
+    return {"reference_model_sha256": witness["reference_model_sha256"],
+            **{k: entry[k] for k in ("yardstick", "score", "n")}}
+
+
 def push_verified(local, dev_path, serial, want_sha=None):
     """Push unless the phone already holds the LOCAL BYTES (sha256); returns that sha256,
     the one checked on the phone, and keeps it in DEVICE_SHA for the record.
@@ -832,6 +901,22 @@ def llama_bench_counts(task, phase=None):
     raise ValueError(f"llama-bench launch {phase!r}: one of {LLAMA_BENCH_PHASES}")
 
 
+LLAMA_BENCH_CONTEXT_BASIS = "llama-bench n_prompt + n_gen + n_depth (largest test)"
+
+
+def llama_bench_context(task, phase=None):
+    """The context llama-bench sizes for llama_bench_counts(task, phase): n_prompt + n_gen +
+    n_depth of its largest test."""
+    p, d = (int(n) for n in task[len("native-benchmark-"):].split("x"))
+    if phase is None:
+        return max(p, d)
+    if phase == "prefill":
+        return p
+    if phase == "decode":
+        return p + d
+    raise ValueError(f"llama-bench launch {phase!r}: one of {LLAMA_BENCH_PHASES}")
+
+
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=False, engine_build=None, bench_phase=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
@@ -921,7 +1006,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             tool_dir = f"{engine_dir}/bin"
             if task.startswith("native-benchmark-"):
                 return (f"{tool_dir}/llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} "
-                        "-o json"), "llama-bench", "n/a (llama-bench)", "llama-bench-managed"
+                        "-o json"), "llama-bench", "n/a (llama-bench)", llama_bench_context(task, bench_phase)
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
             return (f"{tool_dir}/llama-cli -m {model_dev} -t 4 -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
@@ -939,15 +1024,15 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 ub = f" -ub {SIDE_UBATCH}" if backend == "npu" else ""
                 return (f"{tool_dir}/llama-bench -m {model_dev} -t {SIDE_THREADS} "
                         f"{llama_bench_counts(task, bench_phase)} -o json -ngl 99{ub} --device {device}"), \
-                    "llama-bench", "n/a (llama-bench)", "llama-bench-managed"
-            flags = f" {SNAPDRAGON_CHAT_FLAGS}" if SNAPDRAGON_CHAT_FLAGS else ""
+                    "llama-bench", "n/a (llama-bench)", llama_bench_context(task, bench_phase)
+            flags =f" {SNAPDRAGON_CHAT_FLAGS}" if SNAPDRAGON_CHAT_FLAGS else ""
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
             return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {SIDE_THREADS} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
                     f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, "greedy", ctx
         if task.startswith("native-benchmark-"):
             return (f"./llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} -o json"), \
-                "llama-bench", "n/a (llama-bench)", "llama-bench-managed"
+                "llama-bench", "n/a (llama-bench)", llama_bench_context(task, bench_phase)
         # -st (single-turn): b8999's llama-cli REJECTS --no-conversation ("not
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
@@ -1522,6 +1607,14 @@ def main():
             ap.error("executorch needs --file <the .pte, under ET_MODEL_DIR> and --recipe <alias>")
     elif args.backend in EXECUTORCH_BACKENDS or args.recipe:
         ap.error("--backend xnnpack|vulkan|qnn and --recipe belong to --runtime executorch")
+    # the witnesses the operator supplies for a pair comparison (pairs/README.md): a bad value
+    # stops here, before any device call
+    try:
+        reservation = parse_reservation(os.environ.get("BENCH_RESERVATION"))
+        witness_path = os.environ.get("BENCH_ACCURACY_WITNESS")
+        accuracy_witness = None if witness_path is None else load_accuracy_witness(witness_path)
+    except ValueError as e:
+        raise SystemExit(str(e))
     if args.dry_run:
         return dry_run(args, arm, engine_dir)
 
@@ -1582,6 +1675,9 @@ def main():
     model_sha_source = "device"
     if model_sha is None:
         model_sha, model_sha_source = (ort_model["sha256"] if ort else sha256_file(model_local)), "host"
+    # model.bytes = the size of the copy on the phone, read once, where its sha256 was checked
+    # there (an ORT folder's record has its own, ort_model)
+    model_bytes = device_bytes(model_dev, args.serial) if not ort and model_sha_source == "device" else None
     prompt_dev = budget = prompt_text = prompt_ver = None
     if not args.task.startswith("native-benchmark-"):
         prompt_dev, budget = push_prompt(args.task, args.serial)
@@ -1608,6 +1704,9 @@ def main():
         args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
         args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
         bench_phase=phase)[0]) for phase in LLAMA_BENCH_PHASES] if two_launch else [(None, cmd)])
+    if binname == "llama-bench":
+        # one record per run: the largest context any of its launches sizes
+        ctx_note = max(llama_bench_context(args.task, phase) for phase, _ in phase_cmds)
     litert_npu = args.runtime == "litert-lm" and bool(engine_dir) and args.backend == "npu"
     quantization = None
     if litert_npu:  # the label and the KV cache of an own NPU export, by its sha256
@@ -1900,8 +1999,7 @@ def main():
                 metrics["memoryPeakResidentMB"] = engine_peak
         # every run until the first clean exit is (or may be finishing) the
         # cache build; the first run that exits 0 writes the marker
-        if (args.first_ever and i == 1) or not cache_built:
-            metrics["firstEver"] = True
+        metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built)
         if (exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags")
                 and not backend_flags):
             adb(["shell", f"mkdir -p {DEV_DIR}/markers && touch {marker}"], args.serial)
@@ -1928,15 +2026,22 @@ def main():
             "engineVersion": engine_version,
             "engineArtifact": engine_artifact,
             "model": ort_model or {"id": args.model_id, "quantization": quantization or guess_quant(model_dev),
-                                   "file": os.path.basename(model_dev), "sha256": model_sha},
+                                   "file": os.path.basename(model_dev), "sha256": model_sha,
+                                   **({"bytes": model_bytes} if model_bytes is not None else {})},
             "task": args.task,
             "timestamp": iso,
+            # the serial as its sha256 only: a raw serial never goes into a record
             "device": {**dev, "batteryLevel": batt["batteryLevel"],
-                       "batteryState": batt["batteryState"]},
+                       "batteryState": batt["batteryState"],
+                       **({"serialSha256": hashlib.sha256(args.serial.encode()).hexdigest()}
+                          if args.serial else {})},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {CPU_MASK}" if CPU_MASK else "none",
                            **cpu_cond,
                            "contextTokens": ctx_note,
+                           **({"contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}
+                              if binname == "llama-bench" else {}),
+                           **({"deviceReservation": reservation} if reservation else {}),
                            **({"promptVersion": prompt_ver} if prompt_ver else {}),
                            **(llama_chat_conditions(model_dev)
                               if args.runtime == "llama.cpp"
@@ -1961,6 +2066,9 @@ def main():
             rec["outputSample"] = (et_fields["text"] or "")[:200]
             if launch_checks.get("protocolFlags"):
                 rec["conditions"]["protocolFlags"] = list(launch_checks["protocolFlags"])
+        accuracy = record_accuracy(accuracy_witness, rec["model"]["sha256"])
+        if accuracy:
+            rec["accuracy"] = accuracy
         if ort and native:
             sockets = engine_sockets(console)
             if sockets is not None:
@@ -2074,7 +2182,7 @@ def main():
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
                 if iteration > 1:
-                    row["metrics"].pop("firstEver", None)
+                    row["metrics"]["firstEver"] = False
             if extended:
                 row["conditions"]["iterationIndex"] = iteration
                 row["conditions"]["regime"] = ("cold" if iteration == 1 else "warm") if paired else "cold-process"

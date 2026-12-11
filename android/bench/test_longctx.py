@@ -98,7 +98,7 @@ class LongContextTests(unittest.TestCase):
               "--max_num_tokens=4096", "litert_lm_advanced_main", "engine-default", 4096)),
             (("llama.cpp", None, "native-benchmark-128x256", 4096),
              ("./llama-bench -m MODEL -t 4 -p 128 -n 256 -o json", "llama-bench",
-              "n/a (llama-bench)", "llama-bench-managed")),
+              "n/a (llama-bench)", 256)),  # the largest test's n_ctx: max(-p 128, -n 256)
         ]
         for (runtime, backend, task, ctx), expected in frozen:
             self.assertEqual(cell.engine_command(runtime, backend, "MODEL", task, "PROMPT", 128, None, ctx), expected)
@@ -301,7 +301,9 @@ class LongContextTests(unittest.TestCase):
             got = [cell.engine_command("llama.cpp", backend, "MODEL", task, None, None, None, None,
                                        engine_dir=engine_dir, bench_phase=phase) for phase in cell.LLAMA_BENCH_PHASES]
             self.assertEqual(tuple(g[0] for g in got), launches)
-            self.assertEqual({g[1:] for g in got}, {("llama-bench", "n/a (llama-bench)", "llama-bench-managed")})
+            # prefill launch: n_ctx = -p 1024; decode launch: -n 256 at depth -d 1024 = 1280
+            self.assertEqual([g[1:] for g in got], [("llama-bench", "n/a (llama-bench)", 1024),
+                                                    ("llama-bench", "n/a (llama-bench)", 1280)])
             one = cell.engine_command("llama.cpp", backend, "MODEL", task, None, None, None, None, engine_dir=engine_dir)
             self.assertEqual(one[0], launches[0].replace(" -p 1024 -n 0 ", " -p 1024 -n 256 "))
         with self.assertRaises(ValueError):

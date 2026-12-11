@@ -783,12 +783,14 @@ NPU_REGISTERED = [
     "subgraph 1 (decode)."]
 # The key layout of a CPU llama.cpp record (no backend=) as the runner wrote it at 3d5655c,
 # before the side builds: top-level keys and one level below, in order — a legacy cell, and
-# a round-mode launch. The side-build wiring must not move a key of the CPU arm. Two keys
-# were added on purpose: provenance.modelShaSource at the end (2026-10-15, push_verified) and
-# conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family).
+# a round-mode launch. The side-build wiring must not move a key of the CPU arm. Keys
+# added on purpose: provenance.modelShaSource at the end (2026-10-15, push_verified),
+# conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family), and
+# the pair witnesses model.bytes and metrics.firstEver (device.serialSha256, present only
+# under --serial, is left out by key_layout).
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
-              "model.file model.sha256 task timestamp device.modelIdentifier device.systemName "
+              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
               "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
@@ -796,10 +798,10 @@ CPU_LLAMA_KEYS = {
               "conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
               "conditions.exitCode metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
               "metrics.coldRun metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
-              "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB provenance.rawLog "
+              "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
-             "model.file model.sha256 task timestamp device.modelIdentifier device.systemName "
+             "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
@@ -813,7 +815,7 @@ CPU_LLAMA_KEYS = {
              "conditions.protocolFlags conditions.iterationIndex conditions.regime "
              "metrics.promptTokensPerSecond metrics.decodeTokensPerSecond metrics.coldRun "
              "metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
-             "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB provenance.rawLog "
+             "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
              "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
 }
 
@@ -822,7 +824,7 @@ def key_layout(rec):
     """A record's keys, top level and one level below, in order ("conditions.screen")."""
     out = []
     for k, v in rec.items():
-        out += [f"{k}.{sub}" for sub in v] if isinstance(v, dict) else [k]
+        out += [f"{k}.{sub}" for sub in v if sub != "serialSha256"] if isinstance(v, dict) else [k]
     return out
 
 _fails = []
@@ -946,10 +948,70 @@ def check_gpu_accelerator_parser():
        "windows npu lines: the dispatch loaded and no partition does not")
 
 
+def check_pair_witness_helpers():
+    """run_cell's pure helpers behind the pair gate's witnesses: BENCH_RESERVATION's parsing,
+    BENCH_ACCURACY_WITNESS's loading and lookup, llama-bench's context per launch phase."""
+    sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+    import run_cell
+
+    def refused(function, arg):
+        try:
+            function(arg)
+        except ValueError:
+            return True
+        return False
+
+    start, end = "2026-12-11T14:00:00Z", "2026-12-11T16:00:00Z"
+    ok(run_cell.parse_reservation(f"{start}/{end}") == {"startedAt": start, "endedAt": end}
+       and run_cell.parse_reservation(None) is None,
+       "reservation: <startedAt>/<endedAt> parsed, an unset variable gives none")
+    bad = ["", start, f"{start}/{end}/{end}", f"{end}/{start}", f"{start}/{start}", f"{start}/soon",
+           f"2026-12-11T14:00:00+00:00/{end}", f"2026-12-11T14:00:00/{end}", f"2026-12-1T14:00:00Z/{end}",
+           f"2026-13-11T14:00:00Z/{end}", f" {start}/{end}"]
+    passed = [value for value in bad if not refused(run_cell.parse_reservation, value)]
+    ok(not passed, f"reservation: malformed values refused (accepted: {passed})")
+
+    top = tempfile.mkdtemp(prefix="accuracy-witness-")
+    try:
+        path = os.path.join(top, "accuracy.json")
+        score = {"yardstick": "greedy", "score": 2, "n": 3}
+        good = {"reference_model_sha256": "c" * 64, "scores": {"a" * 64: score}}
+
+        def load(content):
+            with open(path, "w") as fh:
+                fh.write(content if isinstance(content, str) else json.dumps(content))
+            return run_cell.load_accuracy_witness(path)
+
+        witness = load(good)
+        ok(run_cell.record_accuracy(witness, "a" * 64) == {"reference_model_sha256": "c" * 64, **score}
+           and run_cell.record_accuracy(witness, "b" * 64) is None
+           and run_cell.record_accuracy(None, "a" * 64) is None,
+           "accuracy: the model's score with the reference sha; nothing for an unlisted model or no file")
+        bad = ["not json", [], {"scores": {}}, dict(good, reference_model_sha256="c" * 63),
+               dict(good, scores=[]), dict(good, scores={"short": score}),
+               dict(good, scores={"a" * 64: None})]
+        bad += [dict(good, scores={"a" * 64: dict(score, **change)}) for change in
+                ({"yardstick": ""}, {"yardstick": 1}, {"score": "2"}, {"score": True}, {"score": 4},
+                 {"score": -1}, {"n": 0, "score": 0}, {"n": 3.0})]
+        passed = [content for content in bad if not refused(load, content)]
+        ok(not passed, f"accuracy: malformed files refused (accepted: {passed})")
+        ok(refused(run_cell.load_accuracy_witness, os.path.join(top, "absent.json")),
+           "accuracy: an absent file refused")
+    finally:
+        shutil.rmtree(top)
+
+    task = "native-benchmark-1024x256"
+    got = [run_cell.llama_bench_context(task, phase) for phase in (None, "prefill", "decode")]
+    ok(got == [1024, 1024, 1280], f"llama-bench context: max(P, D), P, P + D (got {got})")
+    got = run_cell.llama_bench_context("native-benchmark-128x512")
+    ok(got == 512, f"llama-bench context, both tests in one process with D > P: D (got {got})")
+
+
 def main():
     check_gpu_accelerator_parser()
     check_hub_blob_sha()
-    tmp = tempfile.mkdtemp(prefix="android-lane-selftest-")
+    check_pair_witness_helpers()
+    tmp =tempfile.mkdtemp(prefix="android-lane-selftest-")
     state = os.path.join(tmp, "state")
     dev = os.path.join(state, "dev")
     bin_dir = os.path.join(tmp, "bin")
@@ -983,6 +1045,8 @@ def main():
     env.pop("ROUNDS", None)  # inherited round mode must not alter legacy fixtures
     env.pop("BENCH_ROUND_WAKEFULNESS", None)  # nor an inherited sitting-mode screen state
     env.pop("BENCH_TEXT_CHECK", None)  # the default (on for context-prompt cells) is under test
+    env.pop("BENCH_RESERVATION", None)  # nor an operator's pair witnesses
+    env.pop("BENCH_ACCURACY_WITNESS", None)
 
     def schedule(vals):
         json.dump(vals, open(os.path.join(state, "schedule.json"), "w"))
@@ -1010,7 +1074,7 @@ def main():
     if len(lit) == 2:
         r1, r2 = lit[0][1], lit[1][1]
         ok(r1["metrics"].get("firstEver") is True, "litert run 1 labelled firstEver")
-        ok("firstEver" not in r2["metrics"], "litert run 2 not labelled")
+        ok(r2["metrics"].get("firstEver") is False, "litert run 2 labelled firstEver false")
         ok(r1["runtime"] == "litert-lm-gpu", "backend is part of arm identity")
         ok(str(r1["engineVersion"]).startswith("unknown"),
            "unmatched binary sha stamps 'unknown', never a guessed tag")
@@ -1037,7 +1101,7 @@ def main():
         and r["conditions"].get("stayOnWhilePluggedIn") == "0" for _, r in lit + lla),
        "screen read before every launch: Awake -> on-usb, screenSource measured, Stay awake setting beside it")
     if len(lla) == 2:
-        ok(all("firstEver" not in r["metrics"] for _, r in lla),
+        ok(all(r["metrics"].get("firstEver") is False for _, r in lla),
            "llama.cpp never labelled firstEver (no persistent compile cache)")
         ok(lla[0][1]["metrics"]["decodeTokensPerSecond"] == 20.6, "llama bracket summary parsed")
     marker = glob.glob(os.path.join(dev, "markers", "*.gpu.cachebuilt"))
@@ -1125,12 +1189,32 @@ def main():
        and recs[0][1]["provenance"].get("modelShaSource") == "device",
        "the record's model.sha256 is the sha checked on the phone (= host), modelShaSource device")
 
-    # (b) the marker matches stat: no sha256sum, no push
+    # (b) the marker matches stat: no sha256sum, no push. The operator's pair witnesses are set
+    # for this launch.
+    witness_file = os.path.join(tmp, "accuracy.json")
+    score = {"yardstick": "greedy", "score": 2, "n": 3}
+    with open(witness_file, "w") as fh:
+        json.dump({"reference_model_sha256": "c" * 64, "scores": {sha_want: score}}, fh)
+    env.update(BENCH_RESERVATION="2026-12-11T14:00:00Z/2026-12-11T16:00:00Z", BENCH_ACCURACY_WITNESS=witness_file)
     rc, recs, hashed, pushed = sha_cell("b")
     ok(rc == 0 and hashed == [] and pushed == [] and len(recs) == 1
        and recs[0][1]["model"]["sha256"] == sha_want and recs[0][1]["provenance"].get("modelShaSource") == "device",
        f"push_verified: a marker that matches size and mtime is trusted, no sha256sum, no push "
        f"(sha256sum calls {len(hashed)}, pushes {len(pushed)})")
+    r = recs[0][1] if len(recs) == 1 else {}
+    ok(r.get("model", {}).get("bytes") == os.path.getsize(sha_model)
+       and r.get("device", {}).get("serialSha256") == hashlib.sha256(b"FAKESELF").hexdigest()
+       and "FAKESELF" not in json.dumps(r),
+       "pair witnesses: model.bytes, the serial as its sha256 and never raw")
+    ok(r.get("conditions", {}).get("deviceReservation")
+       == {"startedAt": "2026-12-11T14:00:00Z", "endedAt": "2026-12-11T16:00:00Z"}
+       and r.get("accuracy") == {"reference_model_sha256": "c" * 64, **score},
+       f"pair witnesses: the reservation and the model's accuracy from the environment (got "
+       f"{r.get('conditions', {}).get('deviceReservation')}, {r.get('accuracy')})")
+    env["BENCH_RESERVATION"] = "tomorrow"
+    rc, recs_bad, _, pushed = sha_cell("bad-reservation")
+    ok(rc != 0 and not recs_bad and not pushed, f"a malformed BENCH_RESERVATION stops before any record (rc {rc})")
+    del env["BENCH_RESERVATION"], env["BENCH_ACCURACY_WITNESS"]
 
     # (c) the marker's mtime is not the file's: one sha256sum, equal -> marker rewritten, no push
     size_s, mtime_s = sha_stat()
@@ -1175,7 +1259,7 @@ def main():
     if len(kept) == 2:
         ok([r["metrics"]["decodeTokensPerSecond"] for _, r in kept] == [24.0, 24.8],
            "kept records are the retry, not the flagged pair")
-        ok(all("firstEver" not in r["metrics"] for _, r in kept),
+        ok(all(r["metrics"].get("firstEver") is False for _, r in kept),
            "marker survives across invocations — no re-label on a warm cache")
     prov = os.path.join(out_b, "session_provenance.txt")
     ok(os.path.exists(prov) and "gate retry" in open(prov).read(),
@@ -1200,7 +1284,7 @@ def main():
     if len(again) == 2:
         ok(again[0][1]["metrics"].get("firstEver") is True,
            "run 1 after a re-push is labelled firstEver (cache rebuilt, marker invalidated)")
-        ok("firstEver" not in again[1][1]["metrics"], "run 2 after the re-push not labelled")
+        ok(again[1][1]["metrics"].get("firstEver") is False, "run 2 after the re-push not labelled")
 
     # --- campaign B3: a collapse the slowest/median test cannot see, then a
     # uniformly slow retry (Pixel 8a 2026-09-08/09: 4.9 then 1.6 / 1.4 in one
@@ -1723,7 +1807,7 @@ def main():
        and all(r["metrics"]["promptTokenCount"] == 19 and r["metrics"]["generatedTokenCount"] == 128
                and abs(r["metrics"]["promptTokensPerSecond"] - 19 / 50.0 * 1000) < 1e-9
                and r["metrics"]["firstTokenLatencyMS"] == 50.25 and r["metrics"]["stopReason"] == "length"
-               and r["metrics"]["coldRun"] is True and "firstEver" not in r["metrics"] for r in short),
+               and r["metrics"]["coldRun"] is True and r["metrics"].get("firstEver") is False for r in short),
        "ORT metrics: decode_tps, prompt tokens / prefill_ms, ttft_ms, budget -> length, cold, no firstEver")
     env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai/"
                    "libonnxruntime.so ORT_DISABLE_TELEMETRY=1")
@@ -1963,7 +2047,7 @@ def main():
         ok(c.get("textCheck", {}).get("status") == "PASS" and ON_TASK[:60] in text and ON_TASK[60:] in text
            and "print_timing" not in text,
            f"npu chat: the reply is text-checked (PASS), the -lv 4 log line taken out of it: {text!r}")
-        ok("firstEver" not in r["metrics"] and r["metrics"].get("decodeTokensPerSecond") == 73.1
+        ok(r["metrics"].get("firstEver") is False and r["metrics"].get("decodeTokensPerSecond") == 73.1
            and "the host process only" in r["provenance"]["rssBasis"],
            "npu chat: no cache build on the NPU, decode parsed, rssBasis says the HTP0 buffers are outside RSS")
     else:
@@ -1985,6 +2069,10 @@ def main():
            and "protocolFlags" not in c and "textCheck" not in c,
            f"npu llama-bench: backendRegistered = its JSON's device fields, not flagged, no text check "
            f"(got {c.get('backendRegistered')})")
+        ok((c.get("contextTokens"), c.get("contextTokensBasis"))
+           == (1280, "llama-bench n_prompt + n_gen + n_depth (largest test)"),
+           f"npu llama-bench: contextTokens = the decode launch's 256 tokens at depth 1024, with its basis "
+           f"(got {c.get('contextTokens')!r})")
         # a llama-bench run = two launches (run_cell.LLAMA_BENCH_PHASES), the wrapper's flags on both
         want_ends = (" -t 6 -p 1024 -n 0 -o json -ngl 99 -ub 1024 --device HTP0",
                      " -t 6 -p 0 -n 256 -d 1024 -o json -ngl 99 -ub 1024 --device HTP0")
@@ -2122,7 +2210,7 @@ def main():
     rc = run_campaign(dict(env, CAMPAIGN="selftest-g4", BENCH_RAW_ROOT=side_raw), cells_g4)
     ok(rc == 0, f"campaign G4 exits 0 (got {rc})")
     gpu = [r for _, r in records(os.path.join(side_raw, "selftest-g4", "app-path-android"), "llama.cpp-gpu_")]
-    ok([r["metrics"].get("firstEver") for r in gpu] == [True, None]
+    ok([r["metrics"].get("firstEver") for r in gpu] == [True, False]
        and all(r["conditions"].get("ggmlDevice") == "GPUOpenCL" and not r["conditions"].get("protocolFlags")
                and "GGML_HEXAGON_DEVICES" not in r["conditions"]["engineCommand"] for r in gpu)
        and glob.glob(os.path.join(dev, "markers", "*.llama.cpp-gpu.*.cachebuilt")),
@@ -2133,7 +2221,7 @@ def main():
     schedule([88.1, 88.6])
     rc = run_campaign(dict(env, CAMPAIGN="selftest-g5", BENCH_RAW_ROOT=side_raw), cells_g4)
     gpu5 = [r for _, r in records(os.path.join(side_raw, "selftest-g5", "app-path-android"), "llama.cpp-gpu_")]
-    ok(rc == 0 and [r["metrics"].get("firstEver") for r in gpu5] == [True, None],
+    ok(rc == 0 and [r["metrics"].get("firstEver") for r in gpu5] == [True, False],
        "gpu: an emptied program cache relabels the next launch firstEver even with the marker on the device")
 
     # the witness reads the libs: a side build whose libggml-hexagon.so is not the pin's
@@ -2329,7 +2417,7 @@ def main():
            and r["provenance"]["rssBasis"].endswith("the NPU's buffers (Hexagon, through the Qualcomm dispatch "
                                                     "and QNN) are not in VmRSS / VmHWM"),
            f"litert npu: BenchmarkInfo parsed, rssBasis says the NPU's buffers are outside RSS (got {m})")
-        ok([x["metrics"].get("firstEver") for x in lnpu] == [True, None]
+        ok([x["metrics"].get("firstEver") for x in lnpu] == [True, False]
            and os.path.exists(os.path.join(dev, "markers", os.path.basename(model_l) + ".npu.cachebuilt")),
            f"litert npu: litert's cache marker: run 1 firstEver, run 2 not "
            f"(got {[x['metrics'].get('firstEver') for x in lnpu]})")
@@ -3329,7 +3417,7 @@ def main():
                == ("prebuilt-dynamic", GPU_DYNAMIC_LINE) for x in gpu_s),
            f"side gpu: gpuAccelerator prebuilt-dynamic with the engine's Dynamically loaded line "
            f"(got {[(x['conditions'].get('gpuAccelerator'), x['conditions'].get('gpuAcceleratorLine')) for x in gpu_s]})")
-        ok([x["metrics"].get("firstEver") for x in gpu_s] == [True, None]
+        ok([x["metrics"].get("firstEver") for x in gpu_s] == [True, False]
            and os.path.exists(os.path.join(dev, "markers", os.path.basename(sb_model) + f".gpu.{sb_tag}.sidecache.cachebuilt"))
            and r["provenance"]["rssBasis"] == gpu_s[1]["provenance"]["rssBasis"]
            and "not in VmRSS" not in r["provenance"]["rssBasis"],
@@ -3387,7 +3475,7 @@ def main():
         run_campaign(dict(env_s, CAMPAIGN=camp), cells_s)
         got = [r for _, r in records(os.path.join(raw_root, camp, "app-path-android"), "litert-lm-gpu_")]
         warm_cold.append([x["metrics"].get("firstEver") for x in got])
-    ok(warm_cold == [[None], [True]],
+    ok(warm_cold == [[False], [True]],
        f"side gpu: marker + cache = warm, marker without the cache (side dir removed) = firstEver "
        f"(got {warm_cold})")
     open(os.path.join(state, "ynn_silent"), "w").close()

@@ -7,7 +7,8 @@ even within a single rule. --pins adds entries in android/engine-pins.json
 format. Plan binds release freshness to a dated upstream snapshot.
 
 The Android reservation witness is conditions.deviceReservation.{startedAt,endedAt}.
-device.serial is compared with the environment key in the definition.
+device.serialSha256 is compared with the SHA-256 of the planned serial, or of
+the environment key in the definition. A raw device.serial is not a witness.
 model.bytes and model.bits describe the captured file. A bits manifest
 relative to the pair file can supply {model_sha256, groups, source} if its
 bytes match manifest_sha256. Score files carry {model_sha256, yardstick,
@@ -647,11 +648,13 @@ def check_run(audit, run, arm, pair, registry):
             ("provenance.modelShaSource", r.get("provenance", {}).get("modelShaSource"), "device")]:
         eq("file-sha", run, field, value, expected)
     eq("device-off", run, "device.modelIdentifier", dev.get("modelIdentifier"), pair["device"]["modelIdentifier"])
-    serial = dev.get("serial")
+    serial = dev.get("serialSha256")
+    # Only a digest is shown or compared, so a raw serial never reaches a report.
+    serial = serial if isinstance(serial, str) and SHA.fullmatch(serial) else None
     wanted = pair.get("planned_serial") or os.environ.get(pair["device"]["serial_key"])
-    audit.add("device-off", run, "device.serial / " + pair["device"]["serial_key"],
-              digest(str(serial).encode()) if serial else None, "resolved serial (SHA-256)",
-              serial == wanted if not missing(serial) and not missing(wanted) else None,
+    audit.add("device-off", run, "device.serialSha256 / " + pair["device"]["serial_key"],
+              serial, "resolved serial (SHA-256)",
+              serial == digest(wanted.encode()) if serial and not missing(wanted) else None,
               required="planned_serial" in pair)
     if "planned_serial" in pair or not missing(m.get("firstEver")):
         eq("regime-mixed", run, "metrics.firstEver", m.get("firstEver"), False,
@@ -2060,25 +2063,24 @@ RUNNER_REGIMES = {
 DEVICE_VARIABLE = {"android": "BENCH_ANDROID_SERIAL", "ios": "BENCH_UDID"}
 
 
-# run_cell.py:1903-1953, device_probe.py:62-70: normal captures omit these
-# fields. firstEver is written only when true. llama-bench returns the string
-# "llama-bench-managed" for context (run_cell.py:922-946).
-ANDROID_MISSING = ("model.bytes", "device.serial", "conditions.deviceReservation",
-                   "accuracy.reference_model_sha256", "accuracy.yardstick", "accuracy.score",
-                   "accuracy.n", "metrics.firstEver=false")
+# Android's run_cell.py writes model.bytes, device.serialSha256, metrics.firstEver
+# (true or false) and an integer context for llama-bench. It writes
+# conditions.deviceReservation only when BENCH_RESERVATION is set, and accuracy.*
+# only when BENCH_ACCURACY_WITNESS is set and scores the model (pairs/README.md).
+# Preflight does not read those variables; check and table report absent fields.
+# Its LiteRT-LM and llama.cpp prompt captures omit the fields below.
 PROMPT_MISSING = ("provenance.promptFile", "provenance.promptSha256")
 # bench_matrix_iphone.sh:291-310,382-438 imports catalog/app records. Neither
 # that launcher nor the app's BenchmarkResult.swift binds a local file or reservation.
 APPLE_MISSING = ("model.file", "model.bytes", "model.sha256", "provenance.modelShaSource",
-                 "device.serial", "conditions.deviceReservation", "conditions.engineBuild",
+                 "device.serialSha256", "conditions.deviceReservation", "conditions.engineBuild",
                  "conditions.cpuMaxFreqMHz", "conditions.elapsedSeconds", "metrics.firstEver=false",
                  "accuracy.reference_model_sha256",
                  "accuracy.yardstick", "accuracy.score", "accuracy.n")
 RUNNER_MISSING = {
-    ("android", "llama.cpp"): {"synthetic": (*ANDROID_MISSING, "conditions.contextTokens"),
-                               "prompt": (*ANDROID_MISSING, *PROMPT_MISSING)},
-    ("android", "litert-lm"): {"synthetic": ANDROID_MISSING, "prompt": (
-        *ANDROID_MISSING, *PROMPT_MISSING, "conditions.sampler", "conditions.chatTemplate", "conditions.thinking")},
+    ("android", "llama.cpp"): {"synthetic": (), "prompt": PROMPT_MISSING},
+    ("android", "litert-lm"): {"synthetic": (), "prompt": (
+        *PROMPT_MISSING, "conditions.sampler", "conditions.chatTemplate", "conditions.thinking")},
     ("ios", "llama.cpp"): {"synthetic": APPLE_MISSING, "prompt": (*APPLE_MISSING, *PROMPT_MISSING)},
     ("ios", "litert-lm"): {"synthetic": APPLE_MISSING, "prompt": (*APPLE_MISSING, *PROMPT_MISSING)},
 }

@@ -82,7 +82,8 @@ def fixture(directory):
         quality = {"reference_model_sha256": "c" * 64, "yardstick": "fixture-greedy", "score": 2, "n": 3}
         record = {"schemaVersion": 1, "runtime": name, "id": f"trial-{i}",
                   "timestamp": f"2026-01-01T00:0{i}:10Z", "task": "native-benchmark-1024x256",
-                  "device": {"modelIdentifier": "fixture", "serial": "fixture", "batteryState": "unplugged"},
+                  "device": {"modelIdentifier": "fixture", "serialSha256": hashlib.sha256(b"fixture").hexdigest(),
+                             "batteryState": "unplugged"},
                   "model": {"id": "fixture/model", "quantization": "fixture", "file": file["name"],
                             "sha256": file["sha256"], "bytes": 64, "bits": bits},
                   "engineVersion": engine, "engineArtifact": sha, "accuracy": quality,
@@ -1885,23 +1886,28 @@ def foreign_labels(f):
     f.retired()
 
 
-@cases("serial-plan serial-mismatch serial-absent first-run-absent")
+@cases("serial-plan serial-mismatch serial-absent serial-raw first-run-absent")
 def planned_device(f, name):
     f.plan()
     with patch.dict(os.environ, PAIR_TEST_SERIAL="different"):
         if name == "serial-plan":
+            # The records' serialSha256 matches the planned serial.
             f.table()
             return
         for i, r in enumerate(f.records):
             if name == "serial-absent":
-                del r["device"]["serial"]
+                del r["device"]["serialSha256"]
             elif name == "serial-mismatch":
-                r["device"]["serial"] = "different"
+                r["device"]["serialSha256"] = hashlib.sha256(b"different").hexdigest()
+            elif name == "serial-raw":
+                # The right serial, unhashed, is not a witness.
+                del r["device"]["serialSha256"]
+                r["device"]["serial"] = "fixture"
             else:
                 del r["metrics"]["firstEver"]
             write(f.campaign / f"trial-{i}.json", r)
         expected = {"serial-absent": "UNWITNESSED:device-off", "serial-mismatch": "MISMATCH:device-off",
-                    "first-run-absent": "UNWITNESSED:regime-mixed"}[name]
+                    "serial-raw": "UNWITNESSED:device-off", "first-run-absent": "UNWITNESSED:regime-mixed"}[name]
         assert expected in f.table(rc=1)
         assert json.loads(f.prov.read_text())["blocked"] == [expected]
 
@@ -1923,6 +1929,12 @@ def real_writer(f, name):
         f.pair = f.mixed
         f.pair["device"]["platform"] = "ios"
     f.definition()
+    written = {"model.bytes", "conditions.deviceReservation", "device.serialSha256", "accuracy.reference_model_sha256",
+               "accuracy.yardstick", "accuracy.score", "accuracy.n", "metrics.firstEver=false"}
+    if name == "writer-android-native":
+        # The Android runner now writes every field a synthetic row needs.
+        assert "runner-witness-missing" not in f.plan()["checks"]
+        return
     finding = "UNWITNESSED:runner-witness-missing"
     output = f.call("plan", f.path, "--upstream", f.snapshot, "--files-dir", f.pairs, "--pins", f.pins, rc=1)
     assert finding in output and not (f.out / "QUEUE.txt").exists() and not list(f.out.glob("*.cells"))
@@ -1931,13 +1943,13 @@ def real_writer(f, name):
         entries = [e for e in checks if e["arms"] == [arm["runtime"]]]
         assert len(entries) == 1 and entries[0]["required"]
         fields = set(entries[0]["expected"])
-        assert {"model.bytes", "conditions.deviceReservation", "device.serial", "accuracy.reference_model_sha256"} <= fields
-        if name == "writer-android-native":
-            assert {"conditions.contextTokens", "metrics.firstEver=false"} <= fields
-        elif name == "writer-android-prompt":
+        if name == "writer-android-prompt":
             assert {"provenance.promptFile", "provenance.promptSha256"} <= fields
+            assert not fields & (written | {"conditions.contextTokens"})
+            if arm["runtime"].startswith("litert-lm"):
+                assert {"conditions.sampler", "conditions.chatTemplate", "conditions.thinking"} <= fields
         else:
-            assert "provenance.modelShaSource" in fields
+            assert written | {"provenance.modelShaSource"} <= fields
 
 
 @cases("digit-file digit-capture acceptance-words")

@@ -4,7 +4,8 @@ The pair tool guards against stale, moved or misspelled inputs and leftover repo
 
 Copy example.pair.json into pairs/local/ and replace both runtime IDs throughout.
 The basis applies to every counted run. Set the serial environment key to the
-device identifier. A real-text basis names a prompt file relative to the pair
+device identifier. Records carry only its SHA-256, as device.serialSha256; a
+raw device.serial does not count as a witness. A real-text basis names a prompt file relative to the pair
 and its SHA-256. Each capture must record provenance.promptFile and promptSha256.
 
     ./bench pair check PAIR CAMPAIGN [CAMPAIGN ...] --json check.json
@@ -52,17 +53,39 @@ the repository root. It calls `./bench pair run-cell-guard PLAN -- ./bench matri
 The guard verifies the plan, release snapshot, stale mark, registry, queue, cells
 and local model bytes again. On refusal it prints the finding and exits 3.
 On success it starts the recorded command with the planned serial and supplementary
-pins. Each counted record must carry that serial, including when the serial
-environment variable has changed since planning.
+pins. Each counted record must carry that serial's SHA-256, including when the
+serial environment variable has changed since planning.
+
+Android captures take two witnesses from the operator. Set both variables in
+front of the QUEUE.txt line:
+
+    BENCH_RESERVATION=2026-12-11T14:00:00Z/2026-12-11T16:00:00Z
+    BENCH_ACCURACY_WITNESS=/absolute/path/accuracy.json
+
+BENCH_RESERVATION is the start and end, in UTC, of the time the device is
+reserved for this sitting. It must cover every run. The accuracy file is:
+
+    {"reference_model_sha256": "<64 hex>",
+     "scores": {"<model sha256>": {"yardstick": "<name>", "score": 2, "n": 3}}}
+
+Give each arm's model an entry that agrees with its score file. The runner stops
+at startup on a malformed value. Preflight does not check these variables.
+Records captured without them get UNWITNESSED:out-of-band (reservation), or
+UNWITNESSED:accuracy-missing and UNWITNESSED:accuracy-limit (accuracy).
 
 Preflight compares the requested basis with the fields each runner can record.
 `UNWITNESSED:runner-witness-missing` lists missing fields per runtime in
-PLAN.md. Current Android LiteRT-LM and llama.cpp captures omit the model byte
-count, serial, reservation interval and accuracy witnesses. Their first-run
-flag is stamped only when true. Native llama-bench also reports a managed
-context in place of the actual token count. Native LiteRT-LM launches cold,
-while llama-bench repeats in process. The iOS launcher selects a catalog model
-and lacks a binding to the checked local file. These paths stop before queueing.
+PLAN.md. Android captures record the model byte count, the serial's SHA-256 and
+the first-run flag (true or false); the reservation interval and accuracy come
+from the variables below. Prompt-input captures of LiteRT-LM and llama.cpp omit
+provenance.promptFile and promptSha256, and LiteRT-LM's also omit the sampler,
+chat template and thinking setting. Native llama-bench records as its context
+the largest n_prompt + n_gen + n_depth of its tests: prefill_tokens +
+decode_tokens, so basis.context_tokens must equal that sum for a llama.cpp
+synthetic arm. Native LiteRT-LM launches cold, while llama-bench repeats in
+process. The iOS launcher selects a catalog model and lacks a binding to the
+checked local file. Missing fields and a regime the runner cannot honor stop a
+plan before queueing.
 
 Use one home for the plan, table, queue, snapshot, diagnostics and drafts.
 The default is results/pairs/<id>/. For a custom home, repeat --out DIR on
