@@ -1,0 +1,101 @@
+{
+  "basis": {
+    "prefill_tokens": 1024,
+    "decode_tokens": 256,
+    "context_tokens": 2048,
+    "input": {
+      "kind": "synthetic"
+    },
+    "sampler": "greedy",
+    "chat_template": "bare",
+    "thinking": false,
+    "regime": "warm",
+    "runs": 3,
+    "order": "alternate",
+    "cooldown_s": 0,
+    "max_gap_s": 300,
+    "max_spread_pct": 5,
+    "sitting_tolerance_pct": 5
+  },
+  "device": {
+    "modelIdentifier": "example-device",
+    "serial_key": "PAIR_TEST_SERIAL"
+  },
+  "arms": [
+    {
+      "runtime": "runtime-a",
+      "version": {
+        "fixed": "v8.0.0",
+        "why": "Example release."
+      },
+      "file": {
+        "name": "sample.litertlm",
+        "bytes": 64,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "backend": "prebuilt-dynamic"
+    },
+    {
+      "runtime": "runtime-b",
+      "version": {
+        "fixed": "b99999-snapdragon",
+        "why": "Example release."
+      },
+      "file": {
+        "name": "sample.gguf",
+        "bytes": 64,
+        "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "backend": "GPUOpenCL"
+    }
+  ],
+  "bits": {
+    "runtime-a": {
+      "source": "fixture-quant-report",
+      "groups": {
+        "text_decoder_blocks": 4.5
+      },
+      "manifest": null,
+      "manifest_sha256": null
+    },
+    "runtime-b": {
+      "source": "fixture-quant-report",
+      "groups": {
+        "text_decoder_blocks": 4.5
+      },
+      "manifest": null,
+      "manifest_sha256": null
+    }
+  },
+  "accuracy": {
+    "yardstick": "fixture-greedy",
+    "reference": {
+      "score": 3,
+      "n": 3,
+      "source": "fixture-score",
+      "path": "scores/reference.json",
+      "sha256": null
+    },
+    "max_loss": 1,
+    "arms": {
+      "runtime-a": {
+        "score": 2,
+        "n": 3,
+        "source": "fixture-score",
+        "path": "scores/runtime-a.json",
+        "sha256": null
+      },
+      "runtime-b": {
+        "score": 2,
+        "n": 3,
+        "source": "fixture-score",
+        "path": "scores/runtime-b.json",
+        "sha256": null
+      }
+    }
+  },
+  "audience": "internal",
+  "held": false,
+  "held_reason": "",
+  "accepted": []
+}

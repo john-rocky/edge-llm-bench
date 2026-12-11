@@ -13,6 +13,7 @@
   ./bench profile <cells-file> [--campaign NAME] [--max-num-tokens A,B,C] [--allow-large-context]
                   # LiteRT-LM per-op profiling: control + --enable_profiling pair per cell
                   # -> <campaign>/profiles/PROFILE.md (android/bench/run_profile.py)
+  ./bench pair check|table|quote-check ...
   ./bench release-watch
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench dashboard-job <device-key|auto>   # one slot of the recurring job (docs/dashboard-recurring-job-v1.md)
@@ -225,6 +226,12 @@ def main():
     r.add_argument("--baseline", required=True, help="campaign:<substr> or engine:<prefix>")
     r.add_argument("--platform", action="append", choices=list(RUNNERS))
     r.add_argument("--campaign")
+
+    sub.add_parser("pair", help="check a two-runtime comparison and trace its numbers")
+    pair_args = sys.argv[2:] if sys.argv[1:2] == ["--"] else sys.argv[1:]
+    if pair_args[:1] == ["pair"]:
+        from pair import main as pair_main
+        return pair_main(pair_args[1:])
 
     sub.add_parser("release-watch", help="compare upstream releases vs environment.lock.json pins")
 

@@ -61,6 +61,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python android/bench/selftest.py
+      - run: python scripts/pair_selftest.py
       - run: python android/bench/test_longctx1024.py
       - name: pinned LiteRT-LM Android binaries from the release asset (the README's lines; the DDP selftest checks them against android/engine-pins.json)
         run: |
