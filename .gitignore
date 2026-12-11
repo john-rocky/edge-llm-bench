@@ -110,3 +110,7 @@ ios/AsrBench/Frameworks/
 
 # this machine's paths to tools kept outside the repo (scripts/dashboard_job.py LOCAL_PATHS); never commit
 /ops/local-paths.json
+
+# Local cross-runtime comparisons
+/results/pairs/
+/pairs/local/
