@@ -1,0 +1,11 @@
+# iPhone 18 Pro Qwen3 4B and 1.7B on LiteRT-LM v0.20.1 and MLX Swift side by side in one session (short chat and the 1K task) and two anchors, measured on 2026-12-11 with an app built from this repository at c9591085; payload lines as matrices/dashboard-text-v1-ios-b.cells:31,32,35,36 and -a.cells:29,30,33,34 (cooldown added to the 1.7B rows).
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_int8 short-chat anchor=1 runs=3
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300
+ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300
+ios mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=300
+ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat cooldown=300
+ios litert-lm litert-community/Qwen3-1.7B short-chat cooldown=300
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 cooldown=300
+ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 cooldown=300 context-tokens=2048
