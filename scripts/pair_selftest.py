@@ -19,6 +19,22 @@ ROOT = Path(__file__).resolve().parents[1]
 PAIR = ROOT / "scripts/pair.py"
 ARMS = ("litert-lm-gpu", "llama.cpp-gpu")
 NATIVE_ARMS = ("llama.cpp-npu", "llama.cpp-gpu")
+sys.path.insert(0, str(ROOT / "android/bench"))
+from parsers import LLAMA_BENCH_CONTEXT_BASIS  # noqa: E402  (run_cell.py's llama-bench context basis)
+
+# What android/bench/run_cell.py writes for the fixture's two arms of a 1024 x 256 synthetic row:
+# llama-bench sizes its cache per test, P + D = 1280 with its basis; a LiteRT-LM row on --regime warm
+# says so in conditions.regime, and its console holds the warmup and the measured BenchmarkInfo.
+LLAMA_BENCH_CONTEXT = {"contextTokens": 1024 + 256, "contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}
+
+
+def litert_warm_log(prefill=1024, decode=256, iterations=2):
+    """A LiteRT-LM --regime warm console: one BenchmarkInfo per iteration, then v0.18.0's Aggregated
+    block (a median with the per-iteration labels, never an iteration)."""
+    block = f"BenchmarkInfo:\nPrefill Turn 1: Processed {prefill} tokens\nDecode Turn 1: Processed {decode} tokens\n"
+    return ("Choose backend: gpu\nDynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.\n"
+            + block * iterations
+            + "Aggregated BenchmarkInfo (median):\nPrefill Turn 1: Processed 9 tokens\nDecode Turn 1: Processed 9 tokens\n")
 
 
 def write(path, value):
@@ -63,6 +79,10 @@ def fixture(directory):
         arm["file"]["sha256"] = hashlib.sha256(model.read_bytes()).hexdigest()
         pin_score(directory, pair["accuracy"]["arms"][runtime], arm["file"]["sha256"])
     pin_score(directory, pair["accuracy"]["reference"], "c" * 64)
+    # the A-vs-A spread file the example's basis.noise names, pinned beside the definition
+    noise = pair["basis"]["noise"]
+    pin(directory, noise, {"device": "fixture", "build": "fixture", "decode_pct": noise["decode_pct"],
+                           "prefill_pct": noise["prefill_pct"]}, "source", "sha256")
     pair["device"] = {"modelIdentifier": "fixture", "serial_key": "PAIR_TEST_SERIAL"}
     pair["basis"].update(cooldown_s=0, max_gap_s=300)
     records, logs = [], []
@@ -99,12 +119,13 @@ def fixture(directory):
                                  "cpuMaxFreqMHz": {"policy0": {"min": 200, "hw": 200}}}}
         records.append(record)
         if side:
+            record["conditions"].update(LLAMA_BENCH_CONTEXT)
             tests = [{"n_prompt": p, "n_gen": n, "n_depth": d, "devices": "GPUOpenCL",
                       "backends": "OpenCL,HTP", "n_gpu_layers": 99} for p, n, d in ((1024, 0, 0), (0, 256, 1024))]
             log = json.dumps(tests)
         else:
-            log = ("Choose backend: gpu\nDynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.\n"
-                   "BenchmarkInfo:\nPrefill Turn 1: Processed 1024 tokens\nDecode Turn 1: Processed 256 tokens\n")
+            record["conditions"]["regime"] = "warm"
+            log = litert_warm_log()
         logs.append(log + f"\ntrial {i}\n")
     write(directory / "pins.json", pins)
     return pair, records, logs
@@ -131,6 +152,9 @@ def native_pair(directory, base, records, logs):
         r = captures[i]
         r.update(runtime=rt, engineVersion=tag, engineArtifact=captures[i + 1]["engineArtifact"])
         r["conditions"]["engineBuild"] = tag
+        # a llama-bench capture, as the other arm's: P + D with its basis, no LiteRT-LM regime field
+        r["conditions"].pop("regime", None)
+        r["conditions"].update(LLAMA_BENCH_CONTEXT)
         r["model"]["file"] = new_file
         raw[i] = logs[i + 1].replace("GPUOpenCL", "HTP0").replace(f"trial {i + 1}", f"trial {i}")
     return pair, captures, raw
@@ -307,6 +331,9 @@ def run_tests(tmp):
     for r in recs:
         r["conditions"].update(inputKind="prompt", textCheck={"status": "PASS"}, engineCommand="engine --prompt")
         r["provenance"].update(promptSha256=prompt_sha, promptFile="sample.txt")
+        # a llama-cli prompt capture sizes the basis context (-c), with no llama-bench basis
+        if r["conditions"].pop("contextTokensBasis", None):
+            r["conditions"]["contextTokens"] = 2048
     prompt_logs = [("load: using device GPUOpenCL (fixture)\nload: OpenCL model buffer size = 10 MiB\n"
                     "load: offloaded 4/4 layers to GPU" if i % 2 else log.split("BenchmarkInfo:")[0])
                    + f"\ntrial {i}" for i, log in enumerate(raw)]
@@ -651,6 +678,102 @@ def run_tests(tmp):
     files(base, original, raw)
     draft.write_text("The real text is faster.")
     assert "real-text provenance" in execute(PAIR, "quote-check", draft, provenance, "--claim", "real-text", rc=1)
+
+    import pair as commands
+    print("Testing the llama-bench context rule")
+    rule = f"({commands.LLAMA_BENCH_CACHE_RULE})"
+    check([])  # the llama.cpp records carry P + D = 1280 with the llama-bench basis; the basis says 2048
+    for i, change, field in ((1, {"contextTokens": 2048}, f"conditions.contextTokens {rule}"),
+                             (1, {"contextTokensBasis": None}, "conditions.contextTokens"),
+                             (0, {"contextTokens": 1280, "contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS},
+                              "conditions.contextTokens")):
+        # a llama-bench record off P + D; P + D without the basis (exact equality); a LiteRT-LM record
+        # at 1280, even with the llama-bench basis, keeps the exact equality
+        recs = copy.deepcopy(original)
+        recs[i]["conditions"].update(change)
+        if recs[i]["conditions"].get("contextTokensBasis", "") is None:
+            del recs[i]["conditions"]["contextTokensBasis"]
+        check(["MISMATCH:context-off"], records=recs, field=field)
+    p = copy.deepcopy(base)
+    p["basis"]["context_tokens"] = 1024  # P + D = 1280 no longer fits
+    recs = copy.deepcopy(original)
+    for r in recs[::2]:
+        r["conditions"]["contextTokens"] = 1024
+    check(["MISMATCH:context-off"], pair=p, records=recs, field=f"P + D within basis.context_tokens {rule}")
+    files(base, original, raw)
+    execute(PAIR, "table", *args, "--out", out)
+    assert "llama.cpp-gpu ran llama-bench, which sizes its cache per test" in (out / "TABLE.md").read_text()
+    assert json.loads(provenance.read_text())["context_disclosure"] == [
+        {"arm": ARMS[1], "rule": commands.LLAMA_BENCH_CACHE_RULE, "recorded_context_tokens": [1280],
+         "prefill_plus_decode": 1280, "basis_context_tokens": 2048}]
+    execute(PAIR, "quote-check", out / "TABLE.md", provenance)
+
+    print("Testing the LiteRT-LM warm witness")
+    for iterations in (1, 3):
+        logs = raw.copy()
+        logs[0] = litert_warm_log(iterations=iterations) + "\ntrial 0\n"
+        check(["MISMATCH:regime-mixed"], logs=logs, field="BenchmarkInfo iterations (warmup, measured)")
+    recs = copy.deepcopy(original)
+    recs[0]["conditions"]["regime"] = "cold-process"
+    check(["MISMATCH:regime-mixed"], records=recs, field="conditions.regime")
+
+    print("Testing the noise width")
+    for change in ({"decode_pct": 0}, {"prefill_pct": -1}, {"decode_pct": "2"}, {"sha256": "e" * 64},
+                   {"source": "absent.json"}, {"sha256": None}):
+        p = copy.deepcopy(base)
+        p["basis"]["noise"].update(change)
+        check(["UNWITNESSED:noise-unwitnessed"], pair=p, field="basis.noise")
+    p = copy.deepcopy(base)
+    p["basis"]["noise"]["other"] = 1
+    write(path, p)
+    assert "invalid-input" in execute(PAIR, "check", *args, rc=1)
+    for audience in ("team", "public"):
+        p = copy.deepcopy(public)
+        p["audience"] = audience
+        del p["basis"]["noise"]
+        check(["UNWITNESSED:noise-missing", "UNWITNESSED:one-sitting-only", "UNWITNESSED:plan-missing"],
+              pair=p, records=captures, logs=public_logs)
+    p = copy.deepcopy(base)
+    del p["basis"]["noise"]
+    check([], pair=p)  # an internal row may go without
+    execute(PAIR, "table", *args, "--out", out)
+    prov = json.loads(provenance.read_text())
+    assert [v["within_noise"] for v in prov["values"] if v["arm"] == "A/B"] == [None, None]
+    assert "within noise" not in (out / "TABLE.md").read_text()
+    # decode A/B exactly 1.01: within a 1 % noise (equality is within), outside 0.99 %
+    recs = copy.deepcopy(original)
+    for i, r in enumerate(recs):
+        r["metrics"]["decodeTokensPerSecond"] = (101, 100)[i % 2]
+    for width, within in ((0.99, False), (1, True)):
+        p = copy.deepcopy(base)
+        p["basis"]["noise"]["decode_pct"] = width
+        files(p, recs, raw)
+        execute(PAIR, "table", *args, "--out", out)
+        prov = json.loads(provenance.read_text())
+        ratios = {v["metric"]: v for v in prov["values"] if v["arm"] == "A/B"}
+        assert ratios["decode"]["within_noise"] is within and ratios["prefill"]["within_noise"] is False
+        assert ratios["decode"]["printed"] == "1.01x" + (" (within noise)" if within else "")
+        assert ("| 1.01x (within noise) |" in (out / "TABLE.md").read_text()) is within
+    execute(PAIR, "quote-check", out / "TABLE.md", provenance)
+    for text, refused in (("Decode: 1.01x.", "within-noise: 1.01x"),
+                          ("Decode is faster on A.", "within-noise: decode: Decode is faster on A."),
+                          ("A is slower.", "within-noise: decode: A is slower."),
+                          ("Decode: 1.01 times the other arm.", "within-noise: 1.01 times")):
+        draft.write_text(text)
+        assert refused in execute(PAIR, "quote-check", draft, provenance, rc=1).splitlines()
+    for text in ("Decode: 1.01x (within noise).", "Prefill is faster on A: 2.00x."):
+        draft.write_text(text)
+        execute(PAIR, "quote-check", draft, provenance)
+    template = tmp / "noise-template.md"
+    template.write_text(f"[[pair:test.{ARMS[0]}.ratio.decode]]")
+    execute(PAIR, "fill", template, provenance, "--out", "filled.md")
+    assert (out / "filled.md").read_text().strip() == "1.01x (within noise)"
+    prov = json.loads(provenance.read_text())
+    for v in prov["values"]:
+        if v["arm"] == "A/B" and v["metric"] == "decode":
+            v["within_noise"] = False  # a mark that disagrees with the ratio and its noise
+    assert commands.quote_check("Prefill is faster.", prov, [], "protocol") == 1
+    files(base, original, raw)
 
     execute(PAIR, "table", *args, "--out", out)
     before = {p.name: p.read_bytes() for p in out.iterdir()}
@@ -1226,6 +1349,8 @@ def registry_witness(f, name):
         write(f.pins, f.registry)
         for i, r in enumerate(records):
             r["conditions"].update(inputKind="prompt", engineCommand="engine --prompt", textCheck={"status": "PASS"})
+            if r["conditions"].pop("contextTokensBasis", None):
+                r["conditions"]["contextTokens"] = 2048  # llama-cli's -c, no llama-bench basis
             r["metrics"]["coldRun"] = True
             r["provenance"].update(promptSha256=sha, promptFile=f.prompt_name)
             log = ("load: using device GPUOpenCL (fixture)\nload: OpenCL model buffer size = 10 MiB\n"
@@ -1352,8 +1477,22 @@ def runner_basis(f, name):
     f.pair = f.mixed
     regime = name.split("-")[1]
     f.pair["basis"]["regime"] = regime
+    if regime == "warm":
+        # LiteRT-LM's native-benchmark row honors warm through regime=warm (run_cell.py --regime warm);
+        # llama-bench is warm by itself and its P + D cache fits the basis context
+        plan = f.plan()
+        assert not plan["checks"].get("runner-cannot-honor")
+        assert [e["status"] for e in plan["checks"]["context-off"]] == ["PASS"]
+        rows = (f.out / "example.cells").read_text().splitlines()
+        assert ["regime=warm" in row.split() for row in rows] == [True, False], rows
+        return
     plan = f.plan("MISMATCH:runner-cannot-honor")
-    assert [e["arms"] for e in plan["checks"]["runner-cannot-honor"]] == [[ARMS[regime == "cold"]]]
+    assert [e["arms"] for e in plan["checks"]["runner-cannot-honor"]] == [[ARMS[1]]]
+    # a cold basis writes no regime= on the LiteRT-LM row: its cells bytes stay what they were
+    with patch.object(f.commands, "ROOT", f.root):
+        row = f.commands.matrix_row(f.pair, f.pair["arms"][0], plan["resolved"][ARMS[0]],
+                                    f.pairs / f.pair["arms"][0]["file"]["name"], "native-benchmark-1024x256")
+    assert "regime=" not in row and " litert-lm " in row, row
 
 
 @cases("wrong-basename planned-model-id planned-binary planned-version planned-build planned-model-sha matrix-off "
@@ -1436,7 +1575,8 @@ def isolated_gates(f, name):
 
 
 @cases("plan-stale plan-pending plan-fixed plan-file-missing plan-file-size plan-file-hash plan-bits "
-       "plan-manifest plan-score plan-limit plan-prompt-missing plan-prompt-sha plan-reference")
+       "plan-manifest plan-score plan-limit plan-prompt-missing plan-prompt-sha plan-reference "
+       "plan-llama-context plan-noise-missing plan-noise-sha plan-noise-internal")
 def preflight(f, name):
     arm = f.pair["arms"][0]
     local = f.pairs / arm["file"]["name"]
@@ -1476,6 +1616,19 @@ def preflight(f, name):
     elif name == "plan-prompt-sha":
         f.pair["basis"]["input"]["sha256"] = "f" * 64
         slug = "MISMATCH:input-missing"
+    elif name == "plan-llama-context":
+        # llama-bench would size a P + D = 1280 cache: a basis context below it fails before the phone
+        f.pair["basis"]["context_tokens"] = 1024
+        slug = "MISMATCH:context-off"
+    elif name == "plan-noise-missing":
+        f.pair["audience"] = "team"
+        del f.pair["basis"]["noise"]
+        slug = "UNWITNESSED:noise-missing"
+    elif name == "plan-noise-sha":
+        f.pair["basis"]["noise"]["sha256"] = "f" * 64
+        slug = "UNWITNESSED:noise-unwitnessed"
+    elif name == "plan-noise-internal":
+        del f.pair["basis"]["noise"]  # an internal row may plan without it
     else:
         f.pair["reference"] = dict(what="release", url_or_id="reference", sha256="a" * 64)
         arm["reference_sha256"] = "b" * 64

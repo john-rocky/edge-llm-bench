@@ -20,6 +20,9 @@ writer's record from a stored launch), BENCH_SITTING=1's pin check of LiteRT-LM'
 against engine-pins.json android_pins (the field of the launched tool),
 the parsers on LiteRT-LM v0.18.0's consoles (testdata/litert-lm: glog-prefixed
 BenchmarkInfo, the reply echo, the Aggregated block read as no iteration),
+the warm LiteRT-LM native-benchmark row (cells regime=warm: --num_iterations=2 appended to the
+unchanged cold command, one record from iteration 2, the warmup kept beside it, a launch of one
+or three iterations kept, flagged, with no rate; refused off a cpu / gpu native-benchmark row),
 and the ONNX Runtime GenAI cells (a GenAI folder pushed file by
 file once per campaign and removed when it ends, ortgenai_run's report parsed with
 its unknown keys kept, the witness over the binary and its three libraries, the 1K
@@ -360,6 +363,35 @@ def engine(cmd):
         print("\\tstddev (ms):    0")
         print("\\tn:              1")
         print("Peak working set size: 1395864320 bytes (1.30 GB)")
+    elif ("/litert_lm_advanced_main " in cmd and "--backend=npu" not in cmd and "--num_iterations=" in cmd
+          and re.search(r"--benchmark_prefill_tokens=[1-9]", cmd)):
+        # a LiteRT-LM cpu / gpu native-benchmark launch with --regime warm (--num_iterations=N, forced
+        # counts): one BenchmarkInfo per iteration on a glog line, each with the command's counts, then
+        # v0.18.0's Aggregated block (a median, never an iteration: its rates are 999.0, so a parser that
+        # read it would show). Iteration k of N decodes at the schedule's value minus (N - k) and prefills
+        # at 1000 + k tokens/sec, so the last iteration carries the schedule's value. STATE/warm_iterations.json
+        # scripts N per launch (consumed like schedule.json; none = the command's own N).
+        p = os.path.join(STATE, "warm_iterations.json")
+        q = json.load(open(p)) if os.path.exists(p) else []
+        n = q.pop(0) if q else None
+        if os.path.exists(p):
+            json.dump(q, open(p, "w"))
+        n = n or int(re.search(r"--num_iterations=(\\d+)", cmd).group(1))
+        pre = int(re.search(r"--benchmark_prefill_tokens=(\\d+)", cmd).group(1))
+        dec = int(re.search(r"--benchmark_decode_tokens=(\\d+)", cmd).group(1))
+        for k in range(1, n + 1):
+            print("I0000 00:00:1794008076.008980   21470 litert_lm_lib.cc:461] BenchmarkInfo:")
+            print("  Time to first token: 0.10 s")
+            print("    Prefill Turn 1: Processed %%d tokens in 1s duration." %% pre)
+            print("      Prefill Speed: %%d.0 tokens/sec." %% (1000 + k))
+            print("    Decode Turn 1: Processed %%d tokens in 1s duration." %% dec)
+            print("      Decode Speed: %%s tokens/sec." %% (d - (n - k)))
+        print("I0000 00:00:1794008080.000000   21470 litert_lm_lib.cc:520] Aggregated BenchmarkInfo "
+              "(median over %%d iterations):" %% n)
+        print("    Prefill Turn 1: Processed %%d tokens in 1s duration." %% pre)
+        print("      Prefill Speed: 999.0 tokens/sec.")
+        print("    Decode Turn 1: Processed %%d tokens in 1s duration." %% dec)
+        print("      Decode Speed: 999.0 tokens/sec.")
     elif "/litert_lm_advanced_main" in cmd and "--num_iterations=2" in cmd:
         # the flat build (./) and a cpu / gpu side build (its absolute path) alike
         ctx = re.search(r"--max_num_tokens=(\\d+)", cmd).group(1)
@@ -1005,6 +1037,46 @@ def check_pair_witness_helpers():
     ok(got == [1024, 1024, 1280], f"llama-bench context: max(P, D), P, P + D (got {got})")
     got = run_cell.llama_bench_context("native-benchmark-128x512")
     ok(got == 512, f"llama-bench context, both tests in one process with D > P: D (got {got})")
+    ok(run_cell.LLAMA_BENCH_CONTEXT_BASIS == "llama-bench n_prompt + n_gen + n_depth (largest test)",
+       "llama-bench context basis: the string every recorded llama-bench row carries, unchanged (scripts/pair.py "
+       "reads it from parsers.py)")
+
+    # --regime warm (2026-12-12): the cold native-benchmark command keeps its bytes (the literal below is the
+    # command before the option existed); warm is the same command with --num_iterations=2 appended
+    cold_cmd = ("./litert_lm_advanced_main --backend=gpu --model_path=/m --benchmark --benchmark_prefill_tokens=1024 "
+                "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048")
+    got = [run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048, regime=regime)[0]
+           for regime in ("cold", "warm")]
+    ok(got == [cold_cmd, cold_cmd + " --num_iterations=2"]
+       and run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048)[0] == cold_cmd,
+       f"regime: cold (the default) unchanged, warm adds --num_iterations=2 (got {got})")
+    side = run_cell.engine_command("litert-lm", "cpu", "/m", task, None, None, None, 2048, engine_dir="/e",
+                                   ynnpack=True, regime="warm")[0]
+    ok(side.endswith("--max_num_tokens=2048 --enable_ynnpack=true --num_iterations=2") and side.startswith("/e/"),
+       f"regime warm on a cpu side build with YNNPACK: the build's command, the flag last (got {side!r})")
+    refused = []
+    for runtime, backend, row in (("litert-lm", "npu", task), ("llama.cpp", "gpu", task),
+                                  ("litert-lm", "gpu", "short-chat"), ("onnxruntime-genai", "cpu", task)):
+        try:
+            run_cell.engine_command(runtime, backend, "/m", row, "/p", 128, None, None, engine_dir="/e", regime="warm")
+        except SystemExit as error:
+            refused.append("--regime warm is a litert-lm native-benchmark" in str(error))
+    ok(refused == [True] * 4, f"regime warm refused off a litert-lm cpu / gpu native-benchmark row (got {refused})")
+    stems = [run_cell.capture_stem("litert-lm", "gpu", "m/l", task, regime=regime) for regime in ("cold", "warm")]
+    ok(stems == ["litert-lm-gpu_m_l_" + task, "litert-lm-gpu_m_l_" + task + "__warm"],
+       f"capture stem: cold unchanged, warm apart from it (got {stems})")
+    import run_campaign
+    with tempfile.TemporaryDirectory() as out:
+        for name in (stems[0] + "_2026-12-12T00-00-00_run1.json", stems[1] + "_2026-12-12T00-00-01_run1.json"):
+            open(os.path.join(out, name), "w").close()
+        cells = {regime: {"runtime": "litert-lm", "model_id": "m/l", "task": task,
+                          "opts": {"backend": "gpu", **({"regime": "warm"} if regime == "warm" else {})}}
+                 for regime in ("cold", "warm")}
+        got = {regime: [os.path.basename(p) for p in run_campaign.cell_records(cell, out)]
+               for regime, cell in cells.items()}
+    ok(got == {"cold": [stems[0] + "_2026-12-12T00-00-00_run1.json"],
+               "warm": [stems[1] + "_2026-12-12T00-00-01_run1.json"]},
+       f"cell_records: a cold cell never reads the warm captures of the same cell, nor the reverse (got {got})")
 
 
 def main():
@@ -2718,6 +2790,19 @@ def main():
          "engine-build= is read for android llama.cpp, litert-lm and executorch rows only"),
         ("android litert-lm m/l asr-rtf-librispeech-82s backend=npu file=x.litertlm", "asr-rtf-* needs backend=cpu|gpu"),
         ("android llama.cpp m/g short-chat backend=tpu engine-build=b file=x.gguf", "want cpu|gpu|npu"),
+        # regime=warm (2026-12-12): a litert-lm native-benchmark row on cpu / gpu (run_cell.py --regime warm)
+        ("android litert-lm m/l native-benchmark-1024x256 backend=gpu engine-build=v0.20.2-pregpu file=x.litertlm "
+         "context-tokens=2048 regime=warm", None),
+        ("android litert-lm m/l native-benchmark-1024x256 backend=cpu file=x.litertlm regime=warm", None),
+        ("android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm regime=cold", None),
+        ("android litert-lm m/l native-benchmark-1024x256 backend=npu engine-build=v0.19.1-qnn247 "
+         "file=x.litertlm regime=warm", "regime=warm is an android litert-lm native-benchmark"),
+        ("android llama.cpp m/g native-benchmark-1024x256 backend=gpu engine-build=b11469-snapdragon file=x.gguf "
+         "regime=warm", "regime=warm is an android litert-lm native-benchmark"),
+        ("android litert-lm m/l short-chat backend=gpu file=x.litertlm regime=warm",
+         "regime=warm is an android litert-lm native-benchmark"),
+        ("mac litert-lm m/l native-benchmark-1024x256 backend=gpu regime=warm", "regime= is read by the Android runner"),
+        ("android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm regime=hot", "want cold|warm"),
     ]
     for line, want in grammar:
         path_v = os.path.join(tmp, "grammar.cells")
@@ -2740,6 +2825,16 @@ def main():
                  "file=x.litertlm context-tokens=2048\n")
     errors, _ = validate_cells.validate_file(path_v)
     ok(not errors, f"validate_cells: one cpu row with and one without ynnpack=1 are two cells (got {errors})")
+    with open(path_v, "w") as fh:
+        fh.write("android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm context-tokens=2048\n"
+                 "android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm context-tokens=2048 "
+                 "regime=warm\n"
+                 "android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm context-tokens=2048 "
+                 "regime=cold\n")
+    errors, _ = validate_cells.validate_file(path_v)
+    ok(len(errors) == 1 and "duplicate cell (first at line 1)" in errors[0],
+       f"validate_cells: a warm row and a cold row are two cells, regime=cold is the row without regime= "
+       f"(got {errors})")
     # --catalog + BENCH_EXTRA_CATALOG: the extra catalog's ids count as catalog ids (ModelCatalog.swift
     # appends them at load); without it the same row is refused
     cat_path = os.path.join(tmp, "yardstick-list.json")
@@ -3497,6 +3592,103 @@ def main():
        f"no YNNPACK line on a ynnpack=1 launch: kept, rate kept, flagged backend-not-registered, a failed launch "
        f"under its arm (got {[(r['conditions'].get('protocolFlags'), r['conditions'].get('backendOffReason')) for r in s2]}, "
        f"{fails_s2})")
+
+    # --regime warm (2026-12-12, cells regime=warm): a LiteRT-LM gpu native-benchmark row runs advanced_main with
+    # --num_iterations=2 in one process; the one record per run is iteration 2's (coldRun false, firstEver false,
+    # conditions.regime warm), iteration 1's rates stay in conditions.warmupIteration, and the Aggregated block
+    # is no iteration. The gpu marker is removed first: a cold run would be firstEver here, the warm one is not.
+    cells_w = os.path.join(tmp, "w.cells")
+    with open(cells_w, "w") as fh:
+        fh.write(f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=gpu engine-build={sb_tag} "
+                 f"local=1 file={litert_model} context-tokens=2048 regime=warm\n")
+    errors, _ = validate_cells.validate_file(cells_w)
+    ok(not errors, f"regime=warm cells validate (got {errors})")
+    gpu_marker = os.path.join(dev, "markers", os.path.basename(sb_model) + f".gpu.{sb_tag}.sidecache.cachebuilt")
+    if os.path.exists(gpu_marker):
+        os.remove(gpu_marker)
+    if os.path.exists(cmds):
+        os.remove(cmds)
+    schedule([33.0])
+    print("--- campaign W (LiteRT-LM gpu side build, native-benchmark-1024x256 regime=warm)")
+    rc = run_campaign(dict(env_s, CAMPAIGN="selftest-w"), cells_w)
+    out_w = os.path.join(raw_root, "selftest-w", "app-path-android")
+    w_files = records(out_w, "litert-lm-gpu_")
+    shells = open(cmds).read().splitlines() if os.path.exists(cmds) else []
+    ok(rc == 0 and len(w_files) == 1 and len(shells) == 1 and shells[0].endswith(
+        "--async=false --max_num_tokens=2048 --num_iterations=2"),
+       f"warm: one launch with --num_iterations=2 appended, one record (rc {rc}, records {len(w_files)}, {shells})")
+    if len(w_files) == 1:
+        path_w, r = w_files[0]
+        c, m = r["conditions"], r["metrics"]
+        ok(os.path.basename(path_w).startswith("litert-lm-gpu_fake_side_native-benchmark-1024x256__warm_"),
+           f"warm: its captures named apart from the cold row's (got {os.path.basename(path_w)})")
+        ok(m.get("coldRun") is False and m.get("firstEver") is False and c.get("regime") == "warm"
+           and os.path.exists(gpu_marker),
+           f"warm: coldRun false, firstEver false with no marker before the launch, conditions.regime warm, the marker "
+           f"written after it (got {m.get('coldRun')}, {m.get('firstEver')}, {c.get('regime')})")
+        ok((m.get("decodeTokensPerSecond"), m.get("promptTokensPerSecond"), m.get("promptTokenCount"),
+            m.get("generatedTokenCount")) == (33.0, 1002.0, 1024, 256),
+           f"warm: the record's metrics are iteration 2's, not the warmup's nor the Aggregated block's (got {m})")
+        warmup = c.get("warmupIteration") or {}
+        ok({k: warmup.get(k) for k in ("decodeTokensPerSecond", "promptTokensPerSecond", "promptTokenCount",
+                                       "generatedTokenCount")}
+           == {"decodeTokensPerSecond": 32.0, "promptTokensPerSecond": 1001.0, "promptTokenCount": 1024,
+               "generatedTokenCount": 256},
+           f"warm: iteration 1 kept in conditions.warmupIteration (got {warmup})")
+        nb = c.get("nativeBenchmark") or {}
+        ok(nb.get("iterationsParsed") == 2 and nb.get("measuredIteration") == 2 and nb.get("countsMatch") is True
+           and nb.get("loggedPrefillTokens") == [1024] and nb.get("loggedDecodeTokens") == [256]
+           and not c.get("protocolFlags"),
+           f"warm: two iterations, the measured one's counts read from its own block, not flagged (got {nb}, "
+           f"{c.get('protocolFlags')})")
+    # a launch that prints one or three iterations: its record and log stay, flagged, with no rate, the run not OK
+    for n_iter in (1, 3):
+        json.dump([n_iter], open(os.path.join(state, "warm_iterations.json"), "w"))
+        schedule([34.0])
+        camp = f"selftest-w{n_iter}"
+        rc = run_campaign(dict(env_s, CAMPAIGN=camp, GATE_RETRY="0"), cells_w)
+        out_n = os.path.join(raw_root, camp, "app-path-android")
+        got = records(out_n, "litert-lm-gpu_")
+        fails_n = os.path.join(out_n, "FAILURES.txt")
+        fails_n = open(fails_n).read().splitlines() if os.path.exists(fails_n) else []
+        if len(got) == 1:
+            c, m = got[0][1]["conditions"], got[0][1]["metrics"]
+            ok(c.get("protocolFlags") == [f"benchmark-iteration-count-{n_iter}-expected-2"]
+               and "decodeTokensPerSecond" not in m and "promptTokensPerSecond" not in m
+               and m.get("coldRun") is False and (c.get("warmupIteration") or {}).get("decodeTokensPerSecond") == 34.0 - (n_iter - 1)
+               and (c.get("nativeBenchmark") or {}).get("iterationsParsed") == n_iter
+               and os.path.exists(os.path.join(out_n, got[0][1]["provenance"]["rawLog"]))
+               and fails_n == ["litert-lm-gpu fake/side native-benchmark-1024x256 rc=1"],
+               f"warm, {n_iter} iteration(s): flagged, no rate, warmup kept, log kept, a failed launch "
+               f"(got {c.get('protocolFlags')}, {sorted(m)}, {fails_n})")
+        else:
+            ok(False, f"warm, {n_iter} iteration(s): one record (got {len(got)})")
+    # the dry run plans the same command, and refuses warm off a litert-lm cpu / gpu native-benchmark row
+    dry = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "litert-lm",
+           "--backend", "gpu", "--engine-build", sb_tag, "--model-id", "fake/side", "--file", litert_model,
+           "--task", "native-benchmark-1024x256", "--context-tokens", "2048", "--runs", "1",
+           "--out", os.path.join(tmp, "unused"), "--dry-run"]
+    plans = [subprocess.run(dry + extra, env=env, capture_output=True, text=True) for extra in
+             ([], ["--regime", "cold"], ["--regime", "warm"])]
+    try:
+        p_default, p_cold, p_warm = (json.loads(p.stdout) for p in plans)
+    except ValueError:
+        p_default = p_cold = p_warm = {}
+    ok(p_default.get("command") and p_default == p_cold and "--num_iterations" not in p_default["command"]
+       and p_warm.get("command") == p_default["command"].replace(
+           "--max_num_tokens=2048 >", "--max_num_tokens=2048 --num_iterations=2 >")
+       and (p_warm.get("regime"), p_warm.get("iterations")) == ("warm", 2) and "regime" not in p_default,
+       f"--dry-run: the cold command unchanged (the default = --regime cold), warm = it with --num_iterations=2 "
+       f"({p_default.get('command', '')[-80:]!r} / {p_warm.get('command', '')[-80:]!r})")
+    for wrong in (["--runtime", "llama.cpp", "--backend", "gpu", "--engine-build", "b11469-snapdragon"],
+                  ["--runtime", "litert-lm", "--backend", "npu", "--engine-build", "v0.19.1-qnn247"]):
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), *wrong,
+                            "--model-id", "fake/side", "--file", "x", "--task", "native-benchmark-1024x256",
+                            "--runs", "1", "--out", os.path.join(tmp, "unused"), "--regime", "warm", "--dry-run"],
+                           env=env, capture_output=True, text=True)
+        ok(p.returncode == 2 and "--regime warm is a litert-lm native-benchmark" in p.stderr and not p.stdout,
+           f"run_cell refuses --regime warm on {wrong[1]} {wrong[3]} before any device call "
+           f"(rc {p.returncode}, {p.stderr.strip()[-160:]!r})")
 
     # llama.cpp's flat build (2026-10-19): from b10903 on the CPU asset's llama-cli is a 7 KB launcher, and
     # b11721's is byte-identical to b10903's, so the witness reads the pin's so_files beside it in the flat

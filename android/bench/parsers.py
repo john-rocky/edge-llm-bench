@@ -379,6 +379,14 @@ def parse_ortgenai_model_benchmark(text, want_prefill, want_decode):
     return metrics, report, flags
 
 
+# conditions.contextTokensBasis of a llama-bench record (android/bench/run_cell.py writes it beside
+# conditions.contextTokens = llama_bench_context's value). llama-bench sizes its KV cache per test as
+# n_prompt + n_gen + n_depth, so a two-launch native-benchmark-<P>x<D> run records P + D (the decode
+# launch's -p 0 -n D -d P); scripts/pair.py check_protocol reads the same string to apply its
+# "llama-bench sizes its cache per test: P + D" context rule. One definition for both readers.
+LLAMA_BENCH_CONTEXT_BASIS = "llama-bench n_prompt + n_gen + n_depth (largest test)"
+
+
 def parse_llama_bench_json(text):
     """llama-bench -o json -> list of per-test dicts {kind, avg_ts, n_prompt, n_gen, n_depth,
     stddev_ts} plus the fields that say where the tests ran (BENCH_DEVICE_FIELDS). n_depth =

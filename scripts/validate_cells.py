@@ -68,8 +68,13 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             "output-cap",
             # a windows litert-lm backend=gpu row's GPU when it is not the one the engine takes by itself
             # (arm litert-lm-gpu-<adapter>; scripts/run_windows_matrix.py ADAPTERS)
-            "adapter"}
+            "adapter",
+            # regime=warm: an android litert-lm native-benchmark-<P>x<D> row on cpu / gpu measured after a
+            # warmup iteration in the same process (android/bench/run_cell.py --regime warm,
+            # --num_iterations=2, the record from iteration 2); cold = the default, every row before it
+            "regime"}
 OUTPUT_CAPS = {"engine", "drain"}
+REGIMES = {"cold", "warm"}
 # adapter=igpu: the integrated GPU, reached through Windows' per-app graphics preference GpuPreference=1;
 # on the tool's exe: LiteRT-LM's WebGPU path picks the discrete GPU by a power preference and no flag of the
 # tool moves it (windows/README.md "Two GPUs")
@@ -168,6 +173,8 @@ def parse_line(line):
                 raise ValueError(f"output-cap={v!r} (want {'|'.join(sorted(OUTPUT_CAPS))})")
             if k == "adapter" and v not in ADAPTERS:
                 raise ValueError(f"adapter={v!r} (want {'|'.join(sorted(ADAPTERS))})")
+            if k == "regime" and v not in REGIMES:
+                raise ValueError(f"regime={v!r} (want {'|'.join(sorted(REGIMES))})")
         else:
             raise ValueError(f"unknown option key {k!r}")
         opts[k] = v
@@ -459,6 +466,17 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                   "export), no endurance- task (not wired; android/bench/run_cell.py "
                                   "refuses them); a native-benchmark- task runs (the counts it forces "
                                   "are checked against the engine's BenchmarkInfo)")
+            # regime= is read by the Android runner only (run_campaign.py -> run_cell.py --regime); warm
+            # is the one in-process warmup form it has, run_cell.warm_capable's rows (run_cell.py refuses
+            # the others before a device call)
+            if opts.get("regime") and plat != "android":
+                errors.append(f"{where}: regime= is read by the Android runner only (android/bench/run_cell.py "
+                              "--regime)")
+            elif opts.get("regime") == "warm" and not (
+                    rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu") and NATIVE_TASK.match(task)):
+                errors.append(f"{where}: regime=warm is an android litert-lm native-benchmark-<P>x<D> row on "
+                              "backend=cpu|gpu only (advanced_main --num_iterations=2; llama-bench is warm by "
+                              "itself, the NPU build has no such form)")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             if opts.get("engine-build") and not (
                     plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch")):
@@ -486,7 +504,9 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             key = (plat, rt, mid, task, opts.get("backend", ""),
                    opts.get("context-tokens", ""), opts.get("file", ""), opts.get("recipe", ""),
                    opts.get("thinking", "model-default") if rt == "uzu" else "",
-                   opts.get("ynnpack", ""), opts.get("adapter", ""))
+                   opts.get("ynnpack", ""), opts.get("adapter", ""),
+                   # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
+                   opts.get("regime", "cold"))
             if key in seen:
                 errors.append(f"{where}: duplicate cell (first at line {seen[key]})")
             else:

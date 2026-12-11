@@ -10,7 +10,8 @@ the static wrapper android/ddp/ddp_cell.sh, our own LiteRT-LM build; docs/ddp-in
 (a) rows: run_campaign.parse_cells, android only; skipped with a reason (printed, SKIPPED.txt):
     a runtime other than litert-lm, exclude= / manual=, a llama.cpp native-benchmark row (the
     attached runner times it in two launches; a job runs one command per run), a side build
-    (backend=npu / engine-build=), anchor=1 (no session anchor on DDP), exclude-on= naming the id's schedule key
+    (backend=npu / engine-build=), anchor=1 (no session anchor on DDP), regime=warm (record.py writes
+    the cold one-iteration record only), exclude-on= naming the id's schedule key
     (android/ddp/devices.json -> ops/dashboard-v1/schedule.json), any exclude-on= on an id with
     no schedule key.
 (b) one job per row = runs= launches of run_campaign.planned_command's engine command on one
@@ -141,6 +142,11 @@ def select_cells(cells_file, device_id, key, all_runtimes=False):
             skips.append((cell, "side-build-not-wired-on-ddp", None))
         elif opts.get("anchor"):
             skips.append((cell, "no-session-anchor-on-ddp", None))
+        elif opts.get("regime") == "warm":
+            # run_cell.py --regime warm: two iterations in one launch and one record from the second;
+            # android/ddp/record.py writes the one-iteration record of a cold launch, so it would
+            # record the warm launch as something else
+            skips.append((cell, "warm-regime-not-wired-on-ddp", None))
         else:
             candidates.append(cell)
     if key:

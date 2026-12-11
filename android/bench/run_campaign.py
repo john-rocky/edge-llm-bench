@@ -17,7 +17,9 @@ Order and discipline (fairness rules as code):
     build there the same way (arm litert-lm-npu), and a litert-lm row with
     backend=cpu|gpu engine-build=<tag> a LiteRT-LM build other than the flat pin
     (arm litert-lm-cpu / -gpu; ynnpack=1 on a cpu row = --enable_ynnpack=true,
-    arm litert-lm-cpu-ynnpack).
+    arm litert-lm-cpu-ynnpack). regime=warm on a litert-lm cpu / gpu native-benchmark
+    row = run_cell.py --regime warm (--num_iterations=2, one record from iteration 2;
+    its captures named <stem>__warm, its cell id carrying regime=warm); cold is the default.
   - an executorch row (backend=xnnpack|vulkan|qnn file=<.pte> recipe=<alias>) runs
     the ExecuTorch runner of its model family on an own export staged under
     ET_MODEL_DIR (run_cell.py --recipe; arm executorch-<backend>;
@@ -206,6 +208,10 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--max-tokens", cell["opts"]["max-tokens"]]
     if cell["opts"].get("context-tokens"):
         cmd += ["--context-tokens", cell["opts"]["context-tokens"]]
+    if cell["opts"].get("regime"):
+        # regime=warm|cold (scripts/validate_cells.py: warm only on a litert-lm native-benchmark row on
+        # cpu / gpu); run_cell.py refuses warm on any other row before a device call
+        cmd += ["--regime", cell["opts"]["regime"]]
     if SERIAL:
         cmd += ["--serial", SERIAL]
     if rnd is not None:
@@ -243,6 +249,10 @@ def arm_of(cell):
 
 def cell_id(cell, round_mode=False):
     legacy = f"{arm_of(cell)} {cell['model_id']} {cell['task']}"
+    if cell["opts"].get("regime") == "warm":
+        # a warm row is another cell than the cold row of the same model and task (its own captures,
+        # run_cell.capture_stem); a cold or unset regime keeps every id it had
+        legacy += " regime=warm"
     if not round_mode and (not cell["opts"].get("context-tokens") or cell["task"].startswith(("native-", "endurance-"))):
         return legacy
     return (legacy + " " +
@@ -255,9 +265,15 @@ def cell_records(cell, out_dir):
     *.json.attempt1 quarantine files fall outside the pattern by suffix)."""
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
-    pat = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
-                       cell["task"], opts.get("file"), ctx, ynnpack=opts.get("ynnpack") == "1") + "_*.json"
-    return sorted(glob.glob(os.path.join(out_dir, pat)))
+    regime = opts.get("regime", "cold")
+    stem = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
+                        cell["task"], opts.get("file"), ctx, ynnpack=opts.get("ynnpack") == "1",
+                        regime=regime)
+    paths = glob.glob(os.path.join(out_dir, stem + "_*.json"))
+    if regime != "warm":
+        # the cold pattern <stem>_*.json also matches the warm captures <stem>__warm_*.json
+        paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__warm_")]
+    return sorted(paths)
 
 
 def records_per_launch(cell):
@@ -453,7 +469,7 @@ def planned_command(cell, own_link=True, bench_phase=None):
         cell["runtime"], opts.get("backend"), model, cell["task"], prompt,
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
         engine_dir=engine_dir, ynnpack=opts.get("ynnpack") == "1",
-        engine_build=opts.get("engine-build"), bench_phase=bench_phase)
+        engine_build=opts.get("engine-build"), bench_phase=bench_phase, regime=opts.get("regime", "cold"))
     affinity = f"taskset {CPU_MASK} " if CPU_MASK else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"])
     return f"cd {DEV_DIR} && {env} {affinity}{command}", binary, sampler

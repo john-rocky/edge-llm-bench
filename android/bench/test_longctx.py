@@ -120,6 +120,34 @@ class LongContextTests(unittest.TestCase):
                      "--input_prompt_file=PROMPT", "--max_num_tokens=4096", "--max_output_tokens=256", "--use_session=false"):
             self.assertIn(flag, command)
 
+    def test_native_warm_appends_iterations_and_cold_stays_frozen(self):
+        # --regime warm (2026-12-12): the frozen cold native command above, --num_iterations=2 appended;
+        # the default and an explicit cold build the frozen bytes
+        args = ("litert-lm", "gpu", "MODEL", "native-benchmark-128x256", "PROMPT", 128, None, 4096)
+        cold = cell.engine_command(*args)
+        self.assertEqual(cell.engine_command(*args, regime="cold"), cold)
+        warm = cell.engine_command(*args, regime="warm")
+        self.assertEqual(warm[0], cold[0] + " --num_iterations=2")
+        self.assertEqual(warm[1:], cold[1:])
+        for runtime, backend, task in (("litert-lm", "npu", "native-benchmark-128x256"),
+                                       ("llama.cpp", "gpu", "native-benchmark-128x256"),
+                                       ("litert-lm", "cpu", TASK)):
+            with self.assertRaises(SystemExit):
+                cell.engine_command(runtime, backend, "MODEL", task, "PROMPT", 128, None, None,
+                                    engine_dir="/e", regime="warm")
+
+    def test_native_warm_console_reads_iteration_two(self):
+        # a warm launch's console: the warmup, the measured iteration, then the Aggregated median (its
+        # per-iteration labels must not reach the count check or the rates)
+        aggregated = ("Aggregated BenchmarkInfo (median over 2 iterations):\n"
+                      "  Prefill Turn 1: Processed 128 tokens in 1s duration.\n    Prefill Speed: 999.0 tokens/sec.\n"
+                      "  Decode Turn 1: Processed 256 tokens in 1s duration.\n    Decode Speed: 999.0 tokens/sec.\n")
+        console = iteration(128, 256, 30.0) + iteration(128, 256, 31.0) + aggregated
+        samples = parsers.parse_litert_iterations(console)
+        self.assertEqual([s["decodeTokensPerSecond"] for s in samples], [30.0, 31.0])
+        counts = parsers.litert_native_counts(console, 128, 256)
+        self.assertEqual((counts["prefillTokens"], counts["decodeTokens"], counts["flags"]), ([128], [256], []))
+
     def test_prompt_matches_swift_literals_and_27_blocks(self):
         generator = load_module("prompt_generator", ROOT / "scripts/gen_task_prompts.py")
         swift = (ROOT / "ios/BenchmarkApp/Sources/Benchmark/Tasks/LongContextTask.swift").read_text()

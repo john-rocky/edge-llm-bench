@@ -15,7 +15,13 @@
     "cooldown_s": 0,
     "max_gap_s": 300,
     "max_spread_pct": 5,
-    "sitting_tolerance_pct": 5
+    "sitting_tolerance_pct": 5,
+    "noise": {
+      "decode_pct": 0.5,
+      "prefill_pct": 3,
+      "source": "noise/a-vs-a.json",
+      "sha256": null
+    }
   },
   "device": {
     "modelIdentifier": "example-device",

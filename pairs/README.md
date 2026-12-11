@@ -79,13 +79,51 @@ PLAN.md. Android captures record the model byte count, the serial's SHA-256 and
 the first-run flag (true or false); the reservation interval and accuracy come
 from the variables below. Prompt-input captures of LiteRT-LM and llama.cpp omit
 provenance.promptFile and promptSha256, and LiteRT-LM's also omit the sampler,
-chat template and thinking setting. Native llama-bench records as its context
-the largest n_prompt + n_gen + n_depth of its tests: prefill_tokens +
-decode_tokens, so basis.context_tokens must equal that sum for a llama.cpp
-synthetic arm. Native LiteRT-LM launches cold, while llama-bench repeats in
-process. The iOS launcher selects a catalog model and lacks a binding to the
-checked local file. Missing fields and a regime the runner cannot honor stop a
-plan before queueing.
+chat template and thinking setting. The iOS launcher selects a catalog model
+and lacks a binding to the checked local file. Missing fields and a regime the
+runner cannot honor stop a plan before queueing.
+
+## Context of a llama-bench arm
+
+llama-bench takes no context size. It sizes its cache per test, so a native
+llama.cpp record carries prefill_tokens + decode_tokens (P + D) as
+conditions.contextTokens, with conditions.contextTokensBasis naming llama-bench.
+For such a record the context check passes when the value is P + D and P + D
+fits in basis.context_tokens. Every other record must equal
+basis.context_tokens. Preflight fails a basis whose context is smaller than
+P + D. The table notes that the llama.cpp arm ran with a P + D cache, and
+provenance.json lists the numbers under context_disclosure.
+
+## Warm and cold LiteRT-LM rows
+
+llama-bench is warm: it runs its own warmup before the timed tests. A native
+LiteRT-LM row is cold by default: one measured iteration in a fresh process.
+With a warm basis, plan adds regime=warm to the LiteRT-LM cpu or gpu row. The
+runner then passes --num_iterations=2. Iteration 1 is the warmup. The record
+comes from iteration 2, with metrics.coldRun false and
+conditions.regime "warm". Iteration 1's rates stay in
+conditions.warmupIteration. A launch with another number of iterations keeps
+its record, flagged, with no rate. Check requires two BenchmarkInfo blocks in
+the log. The LiteRT-LM NPU build has no warm form.
+
+## Noise width
+
+basis.noise is the spread between two runs of the same build on the same
+device (A against A):
+
+    "noise": {"decode_pct": 0.5, "prefill_pct": 3,
+              "source": "noise/a-vs-a.json", "sha256": "<64 hex>"}
+
+source is relative to the pair. Both numbers must be above zero and the file
+must match sha256. Otherwise the row gets UNWITNESSED:noise-unwitnessed.
+Team and public rows without noise get UNWITNESSED:noise-missing. Internal
+rows may omit it. The table marks an A/B ratio "(within noise)" when its
+distance from 1, in percent, is at most that metric's noise. provenance.json
+says within_noise true or false for each ratio (null when the row declares no
+noise). quote-check refuses a draft
+that quotes such a ratio without the mark, or calls that metric faster or
+slower, or gives it a percentage. A sentence that names no metric counts for
+both. pair new drops basis.noise: measure it again for the new pair.
 
 Use one home for the plan, table, queue, snapshot, diagnostics and drafts.
 The default is results/pairs/<id>/. For a custom home, repeat --out DIR on

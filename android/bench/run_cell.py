@@ -857,7 +857,7 @@ def arm_name(runtime, backend, ynnpack=False):
 
 
 def capture_stem(runtime, backend, model_id, task, file_hint=None,
-                 context_tokens=None, round_mode=False, ynnpack=False):
+                 context_tokens=None, round_mode=False, ynnpack=False, regime="cold"):
     arm = arm_name(runtime, backend, ynnpack)
     stem = f"{arm}_{model_id.replace('/', '_')}_{task}"
     # Preserve legacy filenames, including native/endurance captures. The new
@@ -865,6 +865,10 @@ def capture_stem(runtime, backend, model_id, task, file_hint=None,
     if round_mode or (context_tokens is not None and not task.startswith(("native-", "endurance-"))):
         artifact = hashlib.sha256((file_hint or "auto").encode()).hexdigest()
         stem += f"__ctx{context_tokens or 'default'}_file{artifact}"
+    # A warm row's captures keep a name of their own, so run_campaign.cell_records (and the gate's
+    # quarantine) never mix them with the cold captures of the same cell; cold names are unchanged.
+    if regime == "warm":
+        stem += "__warm"
     return stem
 
 
@@ -901,7 +905,8 @@ def llama_bench_counts(task, phase=None):
     raise ValueError(f"llama-bench launch {phase!r}: one of {LLAMA_BENCH_PHASES}")
 
 
-LLAMA_BENCH_CONTEXT_BASIS = "llama-bench n_prompt + n_gen + n_depth (largest test)"
+# the string lives in parsers.py, where scripts/pair.py reads it too (its llama-bench context rule)
+LLAMA_BENCH_CONTEXT_BASIS = parsers.LLAMA_BENCH_CONTEXT_BASIS
 
 
 def llama_bench_context(task, phase=None):
@@ -917,15 +922,36 @@ def llama_bench_context(task, phase=None):
     raise ValueError(f"llama-bench launch {phase!r}: one of {LLAMA_BENCH_PHASES}")
 
 
+def warm_capable(runtime, backend, task):
+    """Whether --regime warm can run this row: a LiteRT-LM native-benchmark-<P>x<D> row on cpu / gpu
+    (the flat pinned build or a cpu / gpu side build), the one form whose advanced_main command takes
+    --num_iterations=2 as the context-prompt path already does (engine_command). The NPU side build
+    (LITERT_NPU_TOOL, its own flags), llama.cpp (llama-bench is warm by itself: its warmup run, then
+    the timed tests), ExecuTorch and ORT GenAI have no such form here."""
+    return runtime == "litert-lm" and backend in ("cpu", "gpu") and task.startswith("native-benchmark-")
+
+
+WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the measured one
+
+
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
-                   context_tokens, engine_dir=None, ynnpack=False, engine_build=None, bench_phase=None):
+                   context_tokens, engine_dir=None, ynnpack=False, engine_build=None, bench_phase=None,
+                   regime="cold"):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
     with the flat build's commands; its env comes from launch_env. ynnpack = LiteRT-LM on the
     CPU with --enable_ynnpack=true. bench_phase = one launch of a llama-bench run
     (LLAMA_BENCH_PHASES: its count flags, llama_bench_counts; a side build's flags on both);
-    None = the one-process form."""
+    None = the one-process form. regime = "cold" (every row's default: one measured iteration in a
+    fresh process, the command unchanged byte for byte) or "warm" (warm_capable rows only: the same
+    command with --num_iterations=2 appended, one process, main() records iteration 2)."""
+    if regime not in ("cold", "warm"):
+        raise SystemExit(f"regime {regime!r}: cold or warm")
+    if regime == "warm" and not warm_capable(runtime, backend, task):
+        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu only "
+                         f"(got {runtime} backend {backend} task {task}): the NPU build, llama.cpp and the "
+                         "other runtimes have no in-process warmup iteration here")
     if runtime.startswith("litert-lm") and engine_dir and backend == "npu":
         # The NPU side build runs on the bundle's own KV cache: an AOT bundle's cache length is
         # fixed at export (no --max_num_tokens; main() names it from the bundle, ctx_note here
@@ -970,9 +996,13 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # in v0.16.0 sources AND on device: the plain main ran its default
             # ~20-token prompt regardless of the flags).
             p, d = task[len("native-benchmark-"):].split("x")
+            # warm: advanced_main runs the benchmark --num_iterations times in one process, each in a
+            # fresh Conversation with its own BenchmarkInfo (parsers.parse_litert_iterations), then an
+            # Aggregated block that is not an iteration; appended last so the cold command is unchanged
+            iters = f" --num_iterations={WARM_ITERATIONS}" if regime == "warm" else ""
             core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
                     f"--benchmark --benchmark_prefill_tokens={p} "
-                    f"--benchmark_decode_tokens={d} --async=false{ctx}{ynn}")
+                    f"--benchmark_decode_tokens={d} --async=false{ctx}{ynn}{iters}")
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         if context_prompt(runtime, task, context_tokens):
             # v0.16.0 plain main ignores both context and output limits.
@@ -1197,7 +1227,7 @@ def dry_run(args, arm, engine_dir):
     cmd, binname, sampler, _ = engine_command(args.runtime, args.backend, model_cmd, args.task, prompt_dev,
                                               budget, args.max_tokens, args.context_tokens,
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
-                                              engine_build=args.engine_build)
+                                              engine_build=args.engine_build, regime=args.regime)
     affinity = f"taskset {CPU_MASK} " if CPU_MASK else ""
     env = launch_env(engine_dir, args.backend, args.runtime)
 
@@ -1214,6 +1244,9 @@ def dry_run(args, arm, engine_dir):
     plan.update(command=launches[0]["command"] if launches else shell(cmd),
                 binary=(side_path(engine_dir, SIDE_DIRS[args.runtime][0], binname) if engine_dir
                         else f"{DEV_DIR}/{binname}"), sampler=sampler)
+    if args.regime == "warm":
+        # main() records iteration WARM_ITERATIONS of the one launch, iteration 1 as its warmup
+        plan.update(regime="warm", iterations=WARM_ITERATIONS)
     if launches:
         plan.update(launches=launches, launchCooldownSeconds=args.launch_cooldown)
     if args.runtime == "executorch":
@@ -1556,6 +1589,12 @@ def main():
                     help="executorch: the cells' recipe= alias (parsers.EXECUTORCH_RECIPES)")
     ap.add_argument("--dry-run", action="store_true",
                     help="print the launch (on-device command, binary, inputs) without any device call")
+    ap.add_argument("--regime", default="cold", choices=["cold", "warm"],
+                    help="cold (default): one measured iteration in a fresh process, as every row before; "
+                         "warm: a litert-lm native-benchmark-<P>x<D> row on cpu / gpu only (cells "
+                         f"regime=warm): --num_iterations={WARM_ITERATIONS} in one process, iteration 1 the "
+                         "warmup, one record per run from iteration 2 (metrics.coldRun false, "
+                         "conditions.warmupIteration keeps iteration 1)")
     # the executorch arm's runtime and backends (docs/executorch-arm-v1.md)
     for action in ap._actions:
         if action.dest == "runtime":
@@ -1585,6 +1624,12 @@ def main():
                  "(--engine-build alone is a CPU side build of the `llama.cpp` arm)")
     if args.launch_cooldown < 0:
         ap.error("--launch-cooldown takes seconds >= 0")
+    if args.regime == "warm" and not warm_capable(args.runtime, args.backend, args.task):
+        # before any device call, the dry run included: no other row has an in-process warmup here
+        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu only "
+                 f"(got --runtime {args.runtime} --backend {args.backend} --task {args.task}): the LiteRT-LM "
+                 "NPU build runs its own tool, llama-bench is warm by itself, and the other runtimes have no "
+                 "warm form in this runner")
     ort = args.runtime == "onnxruntime-genai"
     if ort and (args.backend != "cpu" or args.engine_build):
         ap.error("onnxruntime-genai on Android takes --backend cpu (the official AAR is CPU-only) "
@@ -1697,7 +1742,10 @@ def main():
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-        ynnpack=args.ynnpack, engine_build=args.engine_build)
+        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime)
+    # --regime warm (warm_capable, checked above): one launch of WARM_ITERATIONS iterations, one record
+    # per run from the last one (the parse below)
+    warm = args.regime == "warm"
     # the launches of one run: one, or a llama-bench row's two (LLAMA_BENCH_PHASES)
     two_launch = llama_bench_two_launch(args.runtime, args.task)
     phase_cmds = ([(phase, engine_command(
@@ -1829,6 +1877,7 @@ def main():
         launch_checks = {}
         tests = None
         bench_flags, bench_cond = [], {}
+        warm_flags, warm_cond = [], {}  # --regime warm: its flags and conditions (the parse below)
 
         if paired:
             iteration_metrics, launch_checks = parsers.context_prompt_results(
@@ -1900,6 +1949,41 @@ def main():
             if npu_counts["flags"]:
                 launch_checks.setdefault("protocolFlags", []).extend(npu_counts["flags"])
             cold = True
+        elif warm:
+            # --regime warm: advanced_main's iterations in one process, one BenchmarkInfo each
+            # (parsers.parse_litert_iterations; v0.18.0's Aggregated block after the last one is cut,
+            # it is a median, not an iteration). Iteration 1 is the warmup: its rates and counts stay
+            # in conditions.warmupIteration, never as this record's metrics. Iteration 2 is the
+            # measured one, and with the Aggregated block cut it is the console's last BenchmarkInfo,
+            # the block parsers.litert_native_counts reads for the count check (one prefill turn of P,
+            # one decode turn of D). A launch with any other number of iterations keeps its record and
+            # log (failed-runs-stay), flagged benchmark-iteration-count-<n>-expected-2, with no rate:
+            # which iteration was measured is then unknown, and no pool may read one.
+            iterations = parsers.parse_litert_iterations(console)
+            warm_counts = parsers.litert_native_counts(console, *native)
+            warm_flags = list(warm_counts["flags"])
+            if len(iterations) != WARM_ITERATIONS:
+                warm_flags.insert(0, f"benchmark-iteration-count-{len(iterations)}-expected-{WARM_ITERATIONS}")
+                metrics = {}
+            else:
+                metrics = dict(iterations[-1])
+            warmup = ({k: iterations[0][k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond",
+                                                     "promptTokenCount", "generatedTokenCount",
+                                                     "firstTokenLatencyMS") if k in iterations[0]}
+                      if iterations else None)
+            warm_cond = {
+                "regime": "warm",
+                "warmupIteration": warmup,
+                "nativeBenchmark": {
+                    "iterationsRequested": WARM_ITERATIONS, "iterationsParsed": len(iterations),
+                    "measuredIteration": WARM_ITERATIONS if len(iterations) == WARM_ITERATIONS else None,
+                    "requestedPrefillTokens": native[0], "requestedDecodeTokens": native[1],
+                    # the measured iteration's BenchmarkInfo turns (the last block, Aggregated cut)
+                    "prefillTurns": warm_counts["prefillTurns"], "loggedPrefillTokens": warm_counts["prefillTokens"],
+                    "decodeTurns": warm_counts["decodeTurns"], "loggedDecodeTokens": warm_counts["decodeTokens"],
+                    "countsMatch": not warm_counts["flags"]},
+            }
+            cold = False
         else:
             metrics = parsers.parse_litert(console)
             cold = True
@@ -1973,6 +2057,11 @@ def main():
             launch_checks["protocolFlags"].append("host-adb-failure")
         if et and et_fields["flags"]:
             launch_checks.setdefault("protocolFlags", []).extend(et_fields["flags"])
+        if warm_flags:
+            # after the round-mode block above, which starts launch_checks afresh: a warm launch's
+            # iteration count and counts stay flagged in either mode, the run is not OK and writes no
+            # cache marker (below)
+            launch_checks.setdefault("protocolFlags", []).extend(warm_flags)
         try:
             end_status, end_name = thermal_status(args.serial)
             end_batt = battery(args.serial) if extended else None
@@ -2000,6 +2089,11 @@ def main():
         # every run until the first clean exit is (or may be finishing) the
         # cache build; the first run that exits 0 writes the marker
         metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built)
+        if warm:
+            # the measured iteration runs after the warmup iteration in the same process: whatever the
+            # first launch builds (the GPU program cache, the XNNPACK cache) iteration 1 has built, so
+            # the record is never firstEver; the marker below still follows the first clean launch
+            metrics["firstEver"] = False
         if (exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags")
                 and not backend_flags):
             adb(["shell", f"mkdir -p {DEV_DIR}/markers && touch {marker}"], args.serial)
@@ -2014,7 +2108,7 @@ def main():
         stamp = now.strftime("%Y-%m-%dT%H-%M-%S.%f")
         stem = capture_stem(args.runtime, args.backend, args.model_id, args.task,
                             args.file, args.context_tokens, args.round_index is not None,
-                            ynnpack=args.ynnpack)
+                            ynnpack=args.ynnpack, regime=args.regime)
         console_name = f"{stem}_{stamp}_run{i}.log"
         with open(os.path.join(args.out, console_name), "w") as fh:
             fh.write(console)
@@ -2110,6 +2204,13 @@ def main():
                 "countsMatch": not npu_counts["flags"]}
             if launch_checks.get("protocolFlags"):
                 rec["conditions"]["protocolFlags"] = list(launch_checks["protocolFlags"])
+        elif warm:
+            # conditions.regime "warm", conditions.warmupIteration (iteration 1's rates and counts, or
+            # null when no iteration was parsed) and the iteration / count witness; the flags of a
+            # launch with another iteration count or other counts (failed-runs-stay)
+            rec["conditions"].update(warm_cond)
+            if launch_checks.get("protocolFlags"):
+                rec["conditions"]["protocolFlags"] = list(launch_checks["protocolFlags"])
         elif ort:
             sockets = engine_sockets(console)
             if sockets is not None:
@@ -2185,7 +2286,8 @@ def main():
                     row["metrics"]["firstEver"] = False
             if extended:
                 row["conditions"]["iterationIndex"] = iteration
-                row["conditions"]["regime"] = ("cold" if iteration == 1 else "warm") if paired else "cold-process"
+                row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired
+                                               else "warm" if warm else "cold-process")
             if printed_texts is not None:
                 value = printed_texts[iteration - 1] if iteration <= len(printed_texts) else ""
                 verdict = parsers.text_integrity(value)

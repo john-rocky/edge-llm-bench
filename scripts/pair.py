@@ -12,7 +12,11 @@ the environment key in the definition. A raw device.serial is not a witness.
 model.bytes and model.bits describe the captured file. A bits manifest
 relative to the pair file can supply {model_sha256, groups, source} if its
 bytes match manifest_sha256. Score files carry {model_sha256, yardstick,
-score, n}. See pairs/README.md for capture bindings and acceptance scope.
+score, n}. basis.noise is the A-vs-A spread per metric with its pinned source
+file; a ratio inside it is printed "(within noise)" and quote-check refuses a
+draft that states a difference there. A llama-bench record's context is P + D
+(its per-test cache), checked against the basis context, not equal to it.
+See pairs/README.md for capture bindings and acceptance scope.
 """
 from __future__ import annotations
 
@@ -44,10 +48,18 @@ from render_leaderboard import shallow_cap
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "android/bench"))
-from parsers import (DEVICE_BACKEND, litert_gpu_accelerator, litert_native_counts,
-                     llama_backend_registered, llama_backend_lines, parse_llama_cli)
+from parsers import (DEVICE_BACKEND, LLAMA_BENCH_CONTEXT_BASIS, litert_gpu_accelerator, litert_native_counts,
+                     llama_backend_registered, llama_backend_lines, parse_litert_iterations, parse_llama_cli)
 
 METRICS = {"prefill": "promptTokensPerSecond", "decode": "decodeTokensPerSecond"}
+# basis.noise: the A-vs-A spread on the same device (the same build on both arms), one percentage per
+# metric in METRICS, and the pinned file it was read from (relative to the pair). check_noise.
+NOISE_KEYS = ("decode_pct", "prefill_pct", "source", "sha256")
+NOISE_PCT = {metric: metric + "_pct" for metric in METRICS}
+# check_protocol's context rule for a llama-bench record, in the report's field names.
+LLAMA_BENCH_CACHE_RULE = "llama-bench sizes its cache per test: P + D"
+# run_cell.py WARM_ITERATIONS: --regime warm = a warmup iteration, then the measured one.
+WARM_ITERATIONS = 2
 THERMAL_STATES = {"nominal", "fair", "serious", "critical", "light", "moderate", "severe", "emergency", "shutdown"}
 BATTERY_STATES = {"charging", "unplugged", "full"}
 SHA = re.compile(r"[0-9a-f]{64}")
@@ -225,8 +237,12 @@ def validate(pair):
     arms, b = pair["arms"], pair["basis"]
     names = [arm["runtime"] for arm in arms]
     keys(b, ("prefill_tokens decode_tokens context_tokens input sampler chat_template thinking regime runs "
-             "order cooldown_s max_gap_s max_spread_pct sitting_tolerance_pct upstream_max_age_h").split())
+             "order cooldown_s max_gap_s max_spread_pct sitting_tolerance_pct upstream_max_age_h noise").split())
     keys(b["input"], ("kind", "file", "sha256"))
+    if b.get("noise") is not None:
+        # Only the shape is a definition error. Unusable spreads or an unpinned file are a required
+        # UNWITNESSED:noise-unwitnessed finding (check_noise), as unusable score files are findings.
+        keys(b["noise"], NOISE_KEYS)
     keys(pair["device"], ("modelIdentifier", "serial_key", "platform"))
     for arm in arms:
         keys(arm, ("runtime", "file", "backend", "version", "build", "model_id", "reference_sha256", "channel"))
@@ -520,8 +536,23 @@ def check_protocol(audit, run, arm, basis):
     contexts = [(key, v) for key, v in (
         ("conditions.contextTokens", c.get("contextTokens")),
         ("metrics.contextTokensConfigured", m.get("contextTokensConfigured"))) if v is not None]
+    # llama-bench takes no context size: it sizes its KV cache per test as n_prompt + n_gen + n_depth,
+    # and run_cell.py records that value with conditions.contextTokensBasis = LLAMA_BENCH_CONTEXT_BASIS
+    # (run_cell.py llama_bench_context: P + D for the two-launch native-benchmark-<P>x<D> run, whose
+    # decode launch is -p 0 -n D -d P). It can never equal basis.context_tokens (the basis' fixed
+    # context, which LiteRT-LM honors with --max_num_tokens), so for such a record the rule is: the recorded
+    # value is P + D, and P + D fits in basis.context_tokens. The field names say so in the report and
+    # table() discloses the smaller cache. Every other record keeps the exact equality.
+    llama_bench = (family(arm) == "llama.cpp" and basis["input"]["kind"] == "synthetic"
+                   and c.get("contextTokensBasis") == LLAMA_BENCH_CONTEXT_BASIS)
     for key, value in contexts or [("conditions.contextTokens", None)]:
-        eq("context-off", run, key, value, basis["context_tokens"])
+        if llama_bench:
+            eq("context-off", run, f"{key} ({LLAMA_BENCH_CACHE_RULE})", value, pre + dec)
+        else:
+            eq("context-off", run, key, value, basis["context_tokens"])
+    if llama_bench:
+        audit.add("context-off", run, f"P + D within basis.context_tokens ({LLAMA_BENCH_CACHE_RULE})",
+                  pre + dec, {"at_most": basis["context_tokens"]}, pre + dec <= basis["context_tokens"])
     if basis["input"]["kind"] == "synthetic":
         for slug, field in (("sampler-off", "conditions.sampler"), ("template-off", "chat template and thinking"),
                             ("text-off", "conditions.textCheck.status"), ("input-digest", "provenance.promptSha256")):
@@ -589,6 +620,15 @@ def check_protocol(audit, run, arm, basis):
                 eq("tokens-off", run, "BenchmarkInfo " + key, counts[key] or None, [expected], log=True)
         for ctx in re.findall(r"(?m)^\s*max_tokens: (\d+)\s*$", run.log):
             eq("context-off", run, "engine max_tokens", int(ctx), basis["context_tokens"], log=True)
+        if basis["regime"] == "warm" and basis["input"]["kind"] == "synthetic":
+            # metrics.coldRun false is the runner's word (check_conditions). The warm native-benchmark
+            # form (run_cell.py --regime warm) leaves its own witness: one process, two BenchmarkInfo
+            # blocks (the warmup and the measured iteration; the Aggregated block is cut) and
+            # conditions.regime "warm". The counts above read the last block, the measured one.
+            iterations = len(parse_litert_iterations(run.log))
+            eq("regime-mixed", run, "BenchmarkInfo iterations (warmup, measured)", iterations or None,
+               WARM_ITERATIONS, log=True)
+            eq("regime-mixed", run, "conditions.regime", c.get("regime"), "warm")
         kind, line = litert_gpu_accelerator(run.log)
         for chosen in re.findall(r"Choose backend: (\S+)", run.log) or [None]:
             eq("backend-off", run, "Choose backend", chosen, "gpu", log=True)
@@ -854,6 +894,37 @@ def check_accuracy(audit, groups, accuracy, directory, *, planning=False):
                       "same across scores", len(witnessed) == 1)
 
 
+def check_noise(audit, pair, directory, subjects):
+    """basis.noise, the user's rule: measure alternately, know the noise, state only differences
+    larger than it. The A-vs-A spread is the width a ratio must leave before it says anything.
+    A team or public row without it gets no number (a required UNWITNESSED:noise-missing); an
+    internal row may go without. A declared noise needs both spreads above zero and its source
+    file pinned by sha256, as score files are (pinned_json's rule), else a required
+    UNWITNESSED:noise-unwitnessed. Returns {metric: Fraction percent} for table(), or None."""
+    noise = pair["basis"].get("noise")
+    if noise is None:
+        if pair["audience"] != "internal":
+            audit.add("noise-missing", subjects, "basis.noise", None,
+                      "A-vs-A spread on this device (decode_pct, prefill_pct, source, sha256)", None, required=True)
+        return None
+    widths = {metric: noise.get(key) for metric, key in NOISE_PCT.items()}
+    positive = all(number(v) and v > 0 for v in widths.values())
+    path, sha = noise.get("source"), noise.get("sha256")
+    pinned = False
+    if isinstance(path, str) and path and isinstance(sha, str) and SHA.fullmatch(sha):
+        try:
+            pinned = digest((directory / path).read_bytes()) == sha
+        except (OSError, ValueError):  # a missing file, or a path the OS refuses (a NUL byte)
+            pinned = False
+        if pinned:
+            audit.witness(directory / path, sha)
+    audit.add("noise-unwitnessed", subjects, "basis.noise",
+              {"decode_pct": widths["decode"], "prefill_pct": widths["prefill"], "source": path, "sha256": sha},
+              "positive spreads and a source file with this sha256", True if positive and pinned else None,
+              required=True)
+    return {metric: Fraction(str(v)) for metric, v in widths.items()} if positive and pinned else None
+
+
 def safe_decision_text(text):
     if not isinstance(text, str) or not text.strip():
         return False
@@ -1069,6 +1140,7 @@ def check(pair, directory, sittings, registry, audit):
             check_spread(audit, group, pair["basis"]["max_spread_pct"])
         check_bits(audit, groups, pair, directory)
         check_accuracy(audit, groups, pair.get("accuracy") or {}, directory)
+    check_noise(audit, pair, directory, [r for runs in sittings for r in runs])
     compare_sittings(audit, sittings, pair)
     return dict(apply_decisions(pair, audit, [r for runs in sittings for r in runs]), checks=audit.checks,
                 records=[dict(r.reference(), runtime=r.arm, model_sha256=r.data.get("model", {}).get("sha256"),
@@ -1082,10 +1154,29 @@ def printed(value):
     return f"{hundredths // 100}.{hundredths % 100:02d}"
 
 
-def table_values(runs, arms):
+WITHIN_NOISE = " (within noise)"
+
+
+def noise_widths(pair):
+    """basis.noise as {metric: Fraction percent}, None when the pair declares none. table() reads it
+    only for an OK row, where check_noise has already required both spreads and the pinned file."""
+    noise = pair["basis"].get("noise")
+    return None if noise is None else {metric: Fraction(str(noise[key])) for metric, key in NOISE_PCT.items()}
+
+
+def ratio_printed(entry):
+    """The printed A/B cell: two decimals, x, and the within-noise mark when the ratio is inside it."""
+    return printed(Fraction(entry["unrounded"])) + "x" + (WITHIN_NOISE if entry.get("within_noise") else "")
+
+
+def table_values(runs, arms, noise=None):
     """arm_row selects regimes and filters trials. Here admission applies to the
     entire declared pair and its exact record set, including explicit waivers.
-    Fraction preserves JSON decimal inputs through the median and division."""
+    Fraction preserves JSON decimal inputs through the median and division.
+    noise = noise_widths(pair): an A/B ratio whose distance from 1, in percent, is at most that
+    metric's A-vs-A spread is within noise (equality counts as within: no difference larger than
+    the noise was measured). The entry says within_noise true or false; null when no noise was
+    declared (an internal row only, check_noise)."""
     result = []
     for metric, field in METRICS.items():
         medians = []
@@ -1097,9 +1188,13 @@ def table_values(runs, arms):
                            "printed": printed(median), "records": [r.reference() for r in group],
                            "function": "pair.table_values"})
         ratio = medians[0] / medians[1]
-        result.append({"metric": metric, "arm": "A/B", "unit": "x", "unrounded": str(ratio),
-                       "printed": printed(ratio) + "x", "records": [r.reference() for r in runs],
-                       "function": "pair.table_values"})
+        entry = {"metric": metric, "arm": "A/B", "unit": "x", "unrounded": str(ratio),
+                 "records": [r.reference() for r in runs], "function": "pair.table_values",
+                 "within_noise": None if noise is None else abs(ratio - 1) * 100 <= noise[metric]}
+        if noise is not None:
+            entry["noise_pct"] = str(noise[metric])
+        entry["printed"] = ratio_printed(entry)
+        result.append(entry)
     return result
 
 
@@ -1155,12 +1250,13 @@ def table(pair, path, sittings, report, out, validate_only=False):
     audience = pair["audience"]
     if audience == "internal" and len(sittings) == 1:
         audience += ", one sitting"
+    noise = noise_widths(pair) if verdict == "OK" else None
     if verdict == "OK":
         rows = [f"| Sitting | Metric | A ({arms[0]}), tok/s | B ({arms[1]}), tok/s | A/B |",
                 "| --- | --- | ---: | ---: | ---: |"]
         cohorts = [(f"Sitting {i}", sitting) for i, sitting in enumerate(sittings, 1)] if len(sittings) > 1 else []
         for label, cohort in [*cohorts, ("Pooled", runs)]:
-            cells = table_values(cohort, arms)
+            cells = table_values(cohort, arms, noise)
             values.extend(dict(v, cohort=label) for v in cells)
             for i in range(0, len(cells), 3):
                 row = cells[i:i + 3]
@@ -1205,6 +1301,25 @@ def table(pair, path, sittings, report, out, validate_only=False):
     if verdict == "OK" and caps:
         capped_arms = sorted({name for e in caps for name in e["arms"]})
         rows.extend(["", "* CPU clock cap counted on " + ", ".join(capped_arms) + "."])
+    # check_protocol's llama-bench context rule passed an arm whose cache was P + D, not the basis
+    # context: the table says so in words (no digits, so the table stays quotable as a whole) and the
+    # provenance carries the numbers (context_disclosure).
+    context_disclosure = []
+    if not held:
+        for rt in arms:
+            recorded = sorted({r.data.get("conditions", {}).get("contextTokens") for r in runs if r.arm == rt
+                               and r.data.get("conditions", {}).get("contextTokensBasis") == LLAMA_BENCH_CONTEXT_BASIS},
+                              key=str)
+            if recorded:
+                context_disclosure.append({
+                    "arm": rt, "rule": LLAMA_BENCH_CACHE_RULE, "recorded_context_tokens": recorded,
+                    "prefill_plus_decode": pair["basis"]["prefill_tokens"] + pair["basis"]["decode_tokens"],
+                    "basis_context_tokens": pair["basis"]["context_tokens"]})
+                rows.extend(["", f"* {rt} ran llama-bench, which sizes its cache per test: prefill plus decode "
+                                 "tokens (P + D), not the basis context the other arm was given."])
+    if noise is not None:
+        rows.extend(["", "* A ratio within the A-vs-A noise measured on this device is marked (within noise): "
+                         "it states no difference."])
     marks = [] if held else report["marks"]
     if marks:
         rows.append("")
@@ -1249,7 +1364,10 @@ def table(pair, path, sittings, report, out, validate_only=False):
             "values": values, "labels": labels, "policies": {a["runtime"]: a["version"] for a in pair["arms"]} if verdict == "OK" else {},
             "upstream_max_age_h": pair["basis"].get("upstream_max_age_h", 24), "stale": report.get("stale", []),
             "reference": pair.get("reference"), "plan_sha256": report.get("plan_sha256"),
-            "upstream_sha256": report.get("upstream_sha256")}
+            "upstream_sha256": report.get("upstream_sha256"),
+            "noise": ({k: str(v) if number(v) else v for k, v in pair["basis"]["noise"].items()}
+                      if pair["basis"].get("noise") is not None else None),
+            "context_disclosure": context_disclosure}
     if report.get("plan_path"):
         prov["plan_file"] = relative_path(report["plan_path"], out)
     prov["targets"] = {a["runtime"]: release_target(a, pair, {})[1:] for a in pair["arms"]}
@@ -1311,6 +1429,55 @@ def omit_file(text, filename):
                   + rf"(?![\w`/+−-]|\.+\w|,\d|\s*(?:[%％×]|x\b|times\b|{RATE_UNIT}))", " ", text, flags=re.I)
 
 
+def within_noise(entry):
+    """An A/B entry's within-noise state, recomputed from its own exact ratio and noise_pct (the
+    provenance's within_noise must agree): None when the row declared no noise."""
+    pct = entry.get("noise_pct")
+    if pct is None:
+        return None
+    return abs(Fraction(entry["unrounded"]) - 1) * 100 <= Fraction(pct)
+
+
+# What states a difference in a draft, besides a quoted ratio (noise_quotes): the comparison words
+# and a percentage. A sentence that names a metric (METRIC_WORDS) speaks of that metric; one that
+# names none speaks of both.
+DIFFERENCE = re.compile(r"\b(?:faster|slower|quicker|speed-?ups?|slow-?downs?|percent|higher|lower|ahead|behind|"
+                        r"beats?|outperform\w*|better|worse|leads?|advantage|improv\w*)\b|[%％]", re.I)
+METRIC_WORDS = {"prefill": re.compile(r"\b(?:prefill\w*|prompt)\b", re.I),
+                "decode": re.compile(r"\b(?:decod\w*|generat\w*)\b", re.I)}
+
+
+def noise_quotes(text, values):
+    """Ratio expressions in text (tokens' own grammar) whose value is one of `values`, the printed
+    ratios that are within noise, quoted without the table's own mark after them."""
+    found = []
+    for m in EXPRESSION.finditer(text) if values else ():
+        raw = m[0]
+        if raw.lower() in RATIO_WORDS:
+            value, unit = RATIO_WORDS[raw.lower()], "x"
+        else:
+            match = MEASURE.fullmatch(raw)
+            if not match or (match["prefix"] and match["unit"]) or (m.start() and text[m.start() - 1].isalnum()):
+                continue  # tokens() reports it as an unparsed number
+            unit = (match["unit"] or match["prefix"] or "").lower()
+            unit = "x" if unit in ("times", "×") else unit
+            value = Fraction(match["number"].replace(",", "").replace("−", "-"))
+        if unit == "x" and value in values and not re.match(r"[ \t]*\(within noise\)", text[m.end():]):
+            found.append(raw)
+    return found
+
+
+def noise_claims(text, metrics):
+    """(metric, sentence) for each sentence that states a difference (DIFFERENCE) about a metric
+    whose pooled ratio is within noise."""
+    claims = []
+    for sentence in re.split(r"(?<=[.!?])\s+|\n", text) if metrics else ():
+        if DIFFERENCE.search(sentence):
+            named = {metric for metric, words in METRIC_WORDS.items() if words.search(sentence)} or set(METRICS)
+            claims.extend((metric, sentence.strip()) for metric in sorted(named & metrics))
+    return claims
+
+
 def value_binding(provenance):
     bound = {k: provenance[k] for k in ("pair", "arms", "values", "labels", "literals")}
     return "<!-- pair values " + evidence_digest(bound) + " -->"
@@ -1320,7 +1487,8 @@ def quote_check(text, provenance, allow, claim, *, literals=()):
     if claim == "real-text" and provenance.get("row_kind") != "real-text":
         print("A real-text claim requires real-text provenance.")
         return 1
-    if digest(text.encode()) == provenance.get("table_sha256"):
+    exact_table = digest(text.encode()) == provenance.get("table_sha256")
+    if exact_table:
         if provenance["verdict"] == "OK":
             text = text.removesuffix(value_binding(provenance) + "\n")
         literals = [item["text"] for item in provenance.get("literals", [])]
@@ -1328,6 +1496,9 @@ def quote_check(text, provenance, allow, claim, *, literals=()):
     for filename in sorted(files, key=len, reverse=True):
         text = omit_file(text, filename)
     allowed = set()
+    # The noise rule: a ratio inside the A-vs-A noise states no difference. Its printed value may be
+    # quoted only with the table's own mark, and no sentence may call that metric faster or slower.
+    noisy, clean, noisy_metrics = set(), set(), set()
     if provenance["verdict"] == "OK":
         recorded = defaultdict(set)
         for record in provenance.get("records", []):
@@ -1350,6 +1521,14 @@ def quote_check(text, provenance, allow, claim, *, literals=()):
                 text = omit_literal(text, entry["cohort"])
             unit = "x" if entry["unit"] == "x" else ""
             allowed.add((Fraction(printed(Fraction(entry["unrounded"]))), unit))
+            if unit == "x":
+                within = within_noise(entry)
+                if entry.get("within_noise") != within:
+                    print("inconsistent noise mark: regenerate with pair table")
+                    return 1
+                (noisy if within else clean).add(Fraction(printed(Fraction(entry["unrounded"]))))
+                if within and entry.get("cohort", "Pooled") == "Pooled":
+                    noisy_metrics.add(entry["metric"])
     listed = {item["text"] for item in provenance.get("literals", []) if item["metric"] != "file"}
     for literal in literals:
         if literal in listed and identifier(literal):
@@ -1369,6 +1548,16 @@ def quote_check(text, provenance, allow, claim, *, literals=()):
         else:
             text = omit_literal(text, item)
     bad = False
+    # A printed ratio that any within-noise entry prints is refused, even when an entry outside the
+    # noise prints the same value: the draft cannot show which metric it means.
+    for raw in noise_quotes(text, noisy):
+        print(f"within-noise: {raw}")
+        bad = True
+    # The table's own prose (a fixed-version reason, an acceptance reason) is the definition's
+    # words, not a claim about the rates; its ratios still carry the mark noise_quotes reads.
+    for metric, sentence in noise_claims(text, set() if exact_table else noisy_metrics):
+        print(f"within-noise: {metric}: {sentence}")
+        bad = True
     for raw, value, unit in tokens(text):
         if not unit and raw in integers:
             continue
@@ -1644,6 +1833,10 @@ def matrix_row(pair, arm, pin, model, task):
     backend = arm["runtime"].removeprefix(rt + "-")
     if backend in ("gpu", "npu", "cpu") and (rt, platform, backend) != ("llama.cpp", "android", "cpu"):
         opts["backend"] = backend
+    if (platform, rt, basis["input"]["kind"], basis["regime"]) == ("android", "litert-lm", "synthetic", "warm"):
+        # run_campaign.py passes it as run_cell.py --regime warm (a warmup iteration, then the measured
+        # one, in one process); a cold basis adds nothing, so cold rows keep their bytes
+        opts["regime"] = "warm"
     model_id = pin["model_id"]
     fields = [platform, rt, model_id, task, *(f"{k}={v}" for k, v in opts.items())]
     require(all(re.fullmatch(r"[a-zA-Z0-9._/=+:-]+", x) for x in fields), "unrepresentable cells token")
@@ -2055,10 +2248,15 @@ def home_file(home, path):
 # The regular Android campaign interleaves one launch per visit (run_campaign.py:662-671).
 # run_cell.py:1774-1777,1804-1807 stamps native and CLI regimes. With a context limit,
 # LiteRT-LM prompt visits emit both iterations (run_cell.py:776-778,2069-2080).
+# A LiteRT-LM native-benchmark row is cold by default (one measured iteration in a fresh process)
+# and warm with cells regime=warm (run_cell.py --regime warm: --num_iterations=2, one record from
+# iteration 2; matrix_row writes the option), so its synthetic entry is the set of regimes it can
+# honor. Only its cpu / gpu arms have the warm form (run_cell.warm_capable; runner_environment).
 RUNNER_REGIMES = {
-    ("android", "litert-lm"): {"synthetic": "cold", "prompt": "cold and warm"},
+    ("android", "litert-lm"): {"synthetic": ("cold", "warm"), "prompt": "cold and warm"},
     ("android", "llama.cpp"): {"synthetic": "warm", "prompt": "cold"},
 }
+WARM_BACKENDS = ("cpu", "gpu")
 # run_campaign.py:80,209-210 and bench_matrix_iphone.sh:58,184 select the device.
 DEVICE_VARIABLE = {"android": "BENCH_ANDROID_SERIAL", "ios": "BENCH_UDID"}
 
@@ -2095,11 +2293,15 @@ def runner_environment(pair, subjects, audit, resolved, registry, pins_path):
             audit.add("runner-witness-missing", subject, ", ".join(missing_fields), None,
                       list(missing_fields), None, required=True)
         regime = RUNNER_REGIMES.get((platform, family(arm)), {}).get(basis["input"]["kind"])
+        if (isinstance(regime, tuple) and family(arm) == "litert-lm"
+                and arm["runtime"].removeprefix("litert-lm-") not in WARM_BACKENDS):
+            regime = "cold"  # the NPU build has no warm form (run_cell.py refuses --regime warm there)
+        honored = regime if isinstance(regime, tuple) else (regime,)
         if platform == "ios":
             # bench_matrix_iphone.sh:382-438 forwards the catalog ID and ignores file=.
             audit.add("runner-cannot-honor", subject, "launcher ignores model file",
                       "catalog model", arm["file"]["name"], False)
-        elif regime != basis["regime"]:
+        elif basis["regime"] not in honored:
             audit.add("runner-cannot-honor", subject, "runner regime", regime, basis["regime"], False)
         elif family(arm) == "llama.cpp" and basis["input"]["kind"] == "prompt":
             # run_cell.py:323-324,1625 stamps the launched binary. Stage one checks the bench SHA.
@@ -2107,6 +2309,13 @@ def runner_environment(pair, subjects, audit, resolved, registry, pins_path):
             cli = registry.get("llama.cpp", {}).get(pin["build"], {}).get("llama_cli_sha256")
             audit.equal("runner-cannot-honor", subject, "launched CLI / required bench binary",
                         cli, pin["binary_sha256"], required=True)
+        if (platform, family(arm), basis["input"]["kind"]) == ("android", "llama.cpp", "synthetic"):
+            # run_cell.py records P + D for this arm whatever context-tokens= says (llama-bench sizes
+            # its cache per test); check_protocol passes it when P + D fits the basis context. A basis
+            # it cannot fit fails here, before any phone time.
+            span = basis["prefill_tokens"] + basis["decode_tokens"]
+            audit.add("context-off", subject, f"P + D within basis.context_tokens ({LLAMA_BENCH_CACHE_RULE})",
+                      span, {"at_most": basis["context_tokens"]}, span <= basis["context_tokens"])
     key = pair["device"]["serial_key"]
     serial = os.environ.get(key)
     variable = DEVICE_VARIABLE.get(platform)
@@ -2161,6 +2370,7 @@ def make_plan(pair, path, pair_sha, out, snapshot, registry, lock, args, builds=
     task = matrix_task(pair["basis"], path.parent, audit, subjects)
     check_bits(audit, groups, pair, path.parent)
     check_accuracy(audit, groups, pair.get("accuracy") or {}, path.parent, planning=True)
+    check_noise(audit, pair, path.parent, subjects)
     if pair["audience"] != "internal" and missing(pair["basis"].get("sitting_tolerance_pct")):
         audit.add("sittings-apart", subjects, "sitting tolerance", None, "declared percentage", None, required=True)
     versions = {rt: pin["version"] for rt, pin in resolved.items()}
@@ -2662,6 +2872,8 @@ def new_pair(args):
         arm.pop("reference_sha256", None)
     pair.update(bits=None, accuracy=None, reference=None, accepted=[])
     pair["basis"]["sitting_tolerance_pct"] = None
+    # The A-vs-A noise belongs to the builds and files it was measured with: a new pair measures its own.
+    pair["basis"].pop("noise", None)
     folder = ROOT / "pairs/local"
     prompt = pair["basis"]["input"]
     if prompt["kind"] == "prompt":
@@ -2678,6 +2890,7 @@ def new_pair(args):
         state = "accuracy-pending" if ext in (".gguf", ".litertlm") else "format-unsupported"
         print(f"{state} {rt}: tensor manifest ({ext})")
     print("accuracy-pending: reference score file")
+    print("noise-pending: A-vs-A spread on the device (basis.noise)")
     print("owner-decision: max_loss\nowner-decision: sitting tolerance")
     return 0
 
@@ -2848,8 +3061,10 @@ def fill(args, prov, stale):
             continue
         key = tuple(value["key"][k] for k in ("pair", "arm", "metric"))
         require(key not in holes, "duplicate value key")
-        expected = printed(Fraction(value["unrounded"])) + ("x" if value["unit"] == "x" else "")
-        require(value["printed"] == expected, "inconsistent printed table value")
+        # A ratio hole carries the table's within-noise mark with it (table_values, ratio_printed).
+        expected = ratio_printed(value) if value["unit"] == "x" else printed(Fraction(value["unrounded"]))
+        require(value["printed"] == expected and (value["unit"] != "x" or value.get("within_noise") == within_noise(value)),
+                "inconsistent printed table value")
         holes[key] = value["printed"]
     pattern = re.compile(r"\[\[pair:([^\[\]\n]+)\]\]")
     template = args.template.read_text()
