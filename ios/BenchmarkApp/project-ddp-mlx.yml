@@ -6,7 +6,7 @@
 #
 #   xcodegen generate --spec project-ddp-mlx.yml   (writes BenchmarkApp-ddp-mlx.xcodeproj)
 #
-# mlx-swift and mlx-swift-lm are pinned as in project.yml; mlx-swift 0.33.0 needs Swift tools 6.3
+# mlx-swift and mlx-swift-lm are pinned as in project.yml; mlx-swift 0.33.1 needs Swift tools 6.3
 # (Xcode 26.4 or later) and the Metal toolchain (xcodebuild -downloadComponent MetalToolchain).
 name: BenchmarkApp-ddp-mlx
 options:
@@ -46,7 +46,7 @@ packages:
     revision: ca661dc6885f8603e911746838b60d312439a368
   mlx-swift:
     url: https://github.com/ml-explore/mlx-swift
-    exactVersion: 0.33.0
+    exactVersion: 0.33.1
   swift-transformers:
     url: https://github.com/huggingface/swift-transformers
     from: "1.0.0"

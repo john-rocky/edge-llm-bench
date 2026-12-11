@@ -32,12 +32,12 @@ packages:
     url: https://github.com/ml-explore/mlx-swift
     # Transitive pin, same reason as mlx-swift-lm above but one level deeper:
     # mlx-swift-lm declares mlx-swift with a range (3.33.0: upToNextMinor from
-    # 0.33.0), and 0.33.0 is the newest release in it. NOTE the toolchain
+    # 0.33.0), and 0.33.1 (2026-12-07) is the newest release in it. NOTE the toolchain
     # coupling: 0.31.5+ manifests need Swift tools 6.3, i.e. Xcode 27 —
     # Xcode 26.1.1 (Swift 6.2.1) cannot even resolve this graph. Build with
     # DEVELOPER_DIR=/Applications/Xcode-27*.app/Contents/Developer if
     # xcode-select points at a stable Xcode.
-    exactVersion: 0.33.0
+    exactVersion: 0.33.1
   swift-huggingface:
     url: https://github.com/huggingface/swift-huggingface
     from: "0.8.1"

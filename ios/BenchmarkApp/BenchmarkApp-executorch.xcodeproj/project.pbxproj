@@ -747,7 +747,7 @@
 			repositoryURL = "https://github.com/ml-explore/mlx-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 0.33.0;
+				version = 0.33.1;
 			};
 		};
 		C0CDB8264B7756A8F9BA07A0 /* XCRemoteSwiftPackageReference "executorch" */ = {

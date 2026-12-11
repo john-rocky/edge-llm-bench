@@ -954,7 +954,7 @@
 			repositoryURL = "https://github.com/ml-explore/mlx-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 0.33.0;
+				version = 0.33.1;
 			};
 		};
 		F1F453D6EBDCDD791DACCDBB /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
