@@ -85,6 +85,7 @@
       }
     },
     "b13132-snapdragon": {
+      "engine_version": "b13132-snapdragon",
       "artifact": "llama-b13132-bin-android-arm64-snapdragon.tar.gz",
       "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
       "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
@@ -473,6 +474,19 @@
         "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
       },
       "built": "android/scripts/build_litert_lm_main.sh at v0.20.2-pregpu (bazel source build, 2026-12-10; commit 5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83); GPU accelerator: libLiteRtClGlAccelerator.so sha256 89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859 (https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.20.1/litertlm-android-0.20.1.pom -> https://dl.google.com/android/maven2/com/google/ai/edge/litert/litert-gpu/2.4.1/litert-gpu-2.4.1.aar sha256 6364a5376c5e5634730dd3b937fc15826e3942ef5ceb7587be2a8b4b06fe6481, jni/arm64-v8a/libLiteRtClGlAccelerator.so); top-k sampler: static"
+    },
+    "v0.20.2-pregpu-1209": {
+      "requested_tag": "v0.20.2",
+      "observed": "v0.20.2",
+      "engine_version": "v0.20.2",
+      "litert_lm_main_sha256": "1c3b36b480238f1d9f7e6f2dd9a592cb04480d95d4c07fee4468f02bbe97fb6c",
+      "litert_lm_advanced_main_sha256": "b21c23e1ddc718fa349f1215a16facd210f9c21faa8fb588a514ccdac9f715ee",
+      "so_files": {
+        "libGemmaModelConstraintProvider.so": "c7c7188b831ae75fcc7ec6fe613118365b311995805423a4ca265372f07f4783",
+        "libLiteRtClGlAccelerator.so": "89e582f47e3d36c5bf5a644c063897d877c0ac2cafab45b1092ff1c8041aa859",
+        "libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
+      },
+      "built": "android/scripts/build_litert_lm_main.sh at v0.20.2-pregpu (bazel source build on x86_64 linux, 2026-12-09T13:30:50Z; commit 5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83, NDK 29.0.14206865, bazel 7.6.1, litert-gpu 2.4.1); the bytes in android/bin/v0.20.2-pregpu (SHA256SUMS) and on the S26 since 2026-12-09 22:30. Same commit and libraries as v0.20.2-pregpu; its two executables differ in bytes from that entry's."
     }
   },
   "litertlm-android": {
