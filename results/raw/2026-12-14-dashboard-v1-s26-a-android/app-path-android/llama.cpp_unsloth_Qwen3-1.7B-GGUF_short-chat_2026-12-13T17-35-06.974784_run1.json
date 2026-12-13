@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "9bf381b9-1789-4f77-8a29-10034c13f77f",
+  "runtime": "llama.cpp",
+  "engineVersion": "b11721",
+  "engineArtifact": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3",
+  "model": {
+    "id": "unsloth/Qwen3-1.7B-GGUF",
+    "quantization": "Q4_K_M",
+    "file": "unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q4_K_M.gguf",
+    "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+    "bytes": 1107409472
+  },
+  "task": "short-chat",
+  "timestamp": "2026-12-13T17:35:06Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "greedy",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 3974.4,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 4096,
+    "chatMode": "single-turn template default (-st)",
+    "thinking": "template-default",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 5.2,
+    "exitCode": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ]
+  },
+  "metrics": {
+    "promptTokensPerSecond": 155.0,
+    "decodeTokensPerSecond": 45.8,
+    "coldRun": true,
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 2606.9921875,
+    "memoryPeakResidentMB": 2607.1171875,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "llama.cpp_unsloth_Qwen3-1.7B-GGUF_short-chat_2026-12-13T17-35-06.974784_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}
