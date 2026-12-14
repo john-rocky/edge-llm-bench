@@ -37,6 +37,11 @@ LITERTLM_DIR="${VENDORED_DIR}/LiteRT-LM"
 # fresh users an engine three releases behind the leaderboard; 2026-08-26
 # rehearsal). Bump this WITH the lock, per release, never casually.
 LITERTLM_TAG="${LITERTLM_TAG:-v0.19.0}"
+# The release whose CLiteRTLM zips the tag's Package.swift names. v0.20.2 has none of its own.
+case "${LITERTLM_TAG}" in
+    v0.20.2) LITERTLM_ZIPS_TAG="${LITERTLM_ZIPS_TAG:-v0.20.1}" ;;
+    *)       LITERTLM_ZIPS_TAG="${LITERTLM_ZIPS_TAG:-${LITERTLM_TAG}}" ;;
+esac
 
 apply_litertlm_patches() {
     local max_tokens=litert-lm-swift-benchmark-maxnumtokens.patch
@@ -61,7 +66,7 @@ apply_litertlm_patches() {
         git -C "${LITERTLM_DIR}" apply "$(pwd)/patches/${max_tokens}"
     fi
     # Some tag revisions name older binary assets. Update both targets when the tag URL is missing.
-    if ! grep -Fq "releases/download/${LITERTLM_TAG}/CLiteRTLM.xcframework.zip" "${LITERTLM_DIR}/Package.swift"; then
+    if ! grep -Fq "releases/download/${LITERTLM_ZIPS_TAG}/CLiteRTLM.xcframework.zip" "${LITERTLM_DIR}/Package.swift"; then
         if [ ! -f "patches/${release_zips}" ]; then
             echo "ERROR: ${LITERTLM_DIR}/Package.swift does not name the ${LITERTLM_TAG} release zips, and there is no patches/${release_zips}." >&2
             exit 1

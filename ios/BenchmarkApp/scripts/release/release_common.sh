@@ -15,11 +15,13 @@ DD="$CACHE/dd-release"
 PACKAGES="$CACHE/SourcePackages"
 DOWNLOADS="$CACHE/downloads"
 PRODUCTS="$DD/Build/Products/Release"
-LITERT_TAG=v0.20.1
-LITERT_REV=e88157cd09316fbc8d55956c9e46a05c61c31f42
+LITERT_TAG=v0.20.2
+LITERT_REV=5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83
+# v0.20.2 publishes no XCFrameworks of its own: its Package.swift names the v0.20.1 zips.
+LITERT_ZIPS_TAG=v0.20.1
 LITERT_IOS_SUM=f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28
 LITERT_MAC_SUM=218b155de9ec297c208033d53644250f535daba7f2338e7830eac4f7c8315095
-LITERT_URL="https://github.com/google-ai-edge/LiteRT-LM/releases/download/$LITERT_TAG"
+LITERT_URL="https://github.com/google-ai-edge/LiteRT-LM/releases/download/$LITERT_ZIPS_TAG"
 LLAMA_TAG=b12110
 LLAMA_SUM=fca702506b04cba11c7f1226056371d16ddfa80e1248da979166a1eec36c415f
 LLAMA_ASSET="llama-$LLAMA_TAG-xcframework.zip"
@@ -105,7 +107,7 @@ prepare_litert_vendor() {
     [[ "$(git -C "$lite" rev-parse HEAD)" = "$LITERT_REV" &&
        "$(git -C "$lite" rev-parse "refs/tags/$LITERT_TAG^{commit}")" = "$LITERT_REV" ]] ||
         die "Unexpected LiteRT-LM tag or commit."
-    BOOTSTRAP_YARDSTICK_RELEASE=1 LITERTLM_TAG="$LITERT_TAG" LITERTLM_PATCH_INVENTORY="$inventory" \
+    BOOTSTRAP_YARDSTICK_RELEASE=1 LITERTLM_TAG="$LITERT_TAG" LITERTLM_ZIPS_TAG="$LITERT_ZIPS_TAG" LITERTLM_PATCH_INVENTORY="$inventory" \
         /bin/bash "$SCRIPT_DIR/../bootstrap.sh" "$app"
     grep -Fq "$LITERT_IOS_SUM" "$lite/Package.swift" &&
         grep -Fq "$LITERT_MAC_SUM" "$lite/Package.swift" ||
