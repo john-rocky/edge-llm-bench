@@ -341,6 +341,12 @@ def write_manifest(run, bundle, bench_commit, llama_tag, litert_tag):
     require(set(pins) == ENGINES and pins["llama.cpp"]["version"] == llama_tag
             and pins["litert-lm"]["version"] == litert_tag, "Unexpected build engine pins")
 
+    # A record's engineVersion names the engine that ran: the release the library came from.
+    archive_tag = witness["engines"]["LiteRT-LM"]["archiveTag"]
+    if archive_tag != litert_tag:
+        pins["litert-lm"].update(version=archive_tag, swift_wrapper=litert_tag)
+        write_json(bundle / "engine-pins.json", pins)
+
     shutil.copyfile(result / "build.Package.resolved", bundle / "Package.resolved")
     env = dict(os.environ, BENCH_ENGINE_PINS_FILE=str(bundle / "engine-pins.json"))
     version = subprocess.check_output(["./yardstick", "version"], cwd=bundle, env=env, text=True)
