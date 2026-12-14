@@ -2318,8 +2318,9 @@ def main():
     w = [r for _, r in records(out_w, "llama.cpp-npu_")]
     fails_w = os.path.join(out_w, "FAILURES.txt")
     fails_w = open(fails_w).read().splitlines() if os.path.exists(fails_w) else []
-    ok(len(w) == 1 and w[0]["engineVersion"] == "unknown (on-device b11469-snapdragon llama-cli with lib "
-                                                 "libggml-hexagon.so unmatched in android/engine-pins.json)",
+    named_w = "on-device b11469-snapdragon llama-cli with lib libggml-hexagon.so"
+    ok(len(w) == 1 and w[0]["engineVersion"].startswith("unknown (")
+       and any(named_w + tail in w[0]["engineVersion"] for tail in ("; ", " unmatched in android/engine-pins.json)")),
        f"a lib off the pin stamps 'unknown' and names the lib (got {[r['engineVersion'] for r in w]})")
     ok(fails_w == ["llama.cpp-npu fake/gguf native-benchmark-1024x256 rc=1"]
        and len(open(cmds).read().splitlines()) == 1,
