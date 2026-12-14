@@ -1,0 +1,125 @@
+{
+ "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-a-android",
+ "phase": "payload",
+ "cells": "matrices/dashboard-text-v1-android-a.cells",
+ "device_key": "pixel8a",
+ "device_display": "Pixel 8a",
+ "device_identifier": "Pixel 8a",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-15 02:00:05",
+ "ended": "2026-12-15 07:32:44",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.985 vs reference (b11721)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 54.3,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b11721",
+    "reference": {
+     "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+     "median": 55.1,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b11721"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+     "median": 55.1,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b11721"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+     "median": 55.1,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b11721"
+    },
+    "ratio": 0.9854809437386569
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 43.91,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.19.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+     "median": 45.07,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+     "median": 45.07,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+     "median": 45.07,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "ratio": 0.9742622587086753
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-15-dashboard-v1-pixel8a-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 18,
+ "cells_with_records": 18,
+ "release_by": "2026-12-15 08:00",
+ "thermal_gate": [
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-12-14T17-57-28.045870_run1: policy4 min 1945/2367 MHz (cpus 4-7); policy8 min 2147/2914 MHz (cpus 8)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat_2026-12-14T19-14-10.483333_run1: policy4 min 1836/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-12-14T19-23-09.800495_run1: policy4 min 1836/2367 MHz (cpus 4-7); policy8 min 2294/2914 MHz (cpus 8)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-1.7B-GGUF_long-context-1024-gen256__ctx2048_filefb84b6e0c574ab9110cde1469f1e896e2e2c24f30cf2d95d8f8b66e9c86133e6_2026-12-14T19-29-22.645304_run1: policy4 min 1836/2367 MHz (cpus 4-7)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-0.6B_long-context-1024-gen256__ctx2048_filece1f954f9d4239c1af5cf911d6df51cbdf005c99b1ec52a749cf2409851f9f44_2026-12-14T20-16-29.225278_run1: policy4 min 1945/2367 MHz (cpus 4-7); policy8 min 2556/2914 MHz (cpus 8)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat_2026-12-14T20-22-43.590902_run1: policy4 min 1065/2367 MHz (cpus 4-7); policy8 min 1557/2914 MHz (cpus 8)",
+  "cpu cap gate timeout after 300s at 2026-12-15 05:35:05; ran anyway: policy0 1425/1704 MHz, policy4 1065/2367 MHz, policy8 1164/2914 MHz",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-12-14T20-39-01.576181_run1: policy4 min 910/2367 MHz (cpus 4-7); policy8 min 1164/2914 MHz (cpus 8)",
+  "gate timeout after 600s at 2026-12-15 05:51:10; ran anyway",
+  "cpu cap gate timeout after 300s at 2026-12-15 05:56:16; ran anyway: policy0 1425/1704 MHz, policy4 1221/2367 MHz, policy8 1298/2914 MHz",
+  "cpu-capped litert-lm-gpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec4fbc20c4d1b3b32da3fcccb25074d0781318564a574030ed2e64d9cc7e2bb7f_2026-12-14T20-57-26.464800_run1: policy4 min 712/2367 MHz (cpus 4-7); policy8 min 1164/2914 MHz (cpus 8)",
+  "gate timeout after 600s at 2026-12-15 06:09:36; ran anyway",
+  "cpu cap gate timeout after 300s at 2026-12-15 06:14:41; ran anyway: policy0 1425/1704 MHz, policy4 1221/2367 MHz, policy8 1557/2914 MHz",
+  "cpu-capped llama.cpp_unsloth_Qwen3-1.7B-GGUF_long-context-1024-gen256__ctx2048_filefb84b6e0c574ab9110cde1469f1e896e2e2c24f30cf2d95d8f8b66e9c86133e6_2026-12-14T21-17-21.277935_run1: policy4 min 910/2367 MHz (cpus 4-7)",
+  "cpu-capped litert-lm-cpu_litert-community_gemma-4-E2B-it-litert-lm_short-chat_2026-12-14T21-30-21.300408_run1: policy4 min 1836/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-12-14T22-05-13.951480_run1: policy4 min 1418/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-12-14T22-08-54.783095_run2: policy4 min 1065/2367 MHz (cpus 4-7); policy8 min 1557/2914 MHz (cpus 8)",
+  "cpu-capped litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b_2026-12-14T22-12-43.534035_run3: policy4 min 1221/2367 MHz (cpus 4-7); policy8 min 1885/2914 MHz (cpus 8)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-1.7B-GGUF_long-context-1024-gen256__ctx2048_filefb84b6e0c574ab9110cde1469f1e896e2e2c24f30cf2d95d8f8b66e9c86133e6_2026-12-14T22-29-35.345036_run2: policy4 min 2130/2367 MHz (cpus 4-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-1.7B-GGUF_long-context-1024-gen256__ctx2048_filefb84b6e0c574ab9110cde1469f1e896e2e2c24f30cf2d95d8f8b66e9c86133e6_2026-12-14T22-32-35.974207_run3: policy4 min 2130/2367 MHz (cpus 4-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
