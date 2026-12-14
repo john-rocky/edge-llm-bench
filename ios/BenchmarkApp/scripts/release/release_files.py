@@ -368,6 +368,14 @@ def write_manifest(run, bundle, bench_commit, llama_tag, litert_tag):
         "xcode": {"version": xcode, "build": build},
         "yardstick_version": version.rstrip("\n"),
     }
+    lite = witness["engines"]["LiteRT-LM"]
+    library = (bundle / "libCLiteRTLM_mac.dylib").read_bytes()
+    backends = [name for name in ("WebGPU", "Metal") if b"GPU " + name.encode() + b"\0" in library]
+    require(len(backends) == 1, f"Cannot name the LiteRT-LM GPU backend: {backends}")
+    manifest["deviations"].append(
+        f"LiteRT-LM: engine {lite['archiveTag']} (the release's CLiteRTLM_mac.xcframework.zip), "
+        f"Swift wrapper {lite['tag']}, GPU backend {backends[0]}."
+    )
     write_json(bundle / "BUNDLE.json", manifest)
     sums = payload(bundle)
     (bundle / "BUNDLE.sha256").write_text(
@@ -446,7 +454,7 @@ def verify_images(bundle):
     expected_suffix = digest(sums_path)[:12]
     prefix = (f"yardstick-{manifest['bench_commit'][:12]}-"
               f"llama_{manifest['llama_tag']}-{manifest['litertlm']}")
-    require(re.fullmatch(rf"[0-9]{{8}}-{re.escape(prefix)}-{expected_suffix}", bundle.name),
+    require(re.fullmatch(rf"[0-9]{{8}}-{re.escape(prefix)}(-webgpu|-metal)?-{expected_suffix}", bundle.name),
             "Bundle name does not match its provenance and BUNDLE.sha256")
     files = payload(bundle)
     lines = sums_path.read_text().splitlines()
