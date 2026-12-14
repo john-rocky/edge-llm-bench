@@ -1051,6 +1051,192 @@ esac
        f"record.py two-launch merge: clean record with p1 prefill 612.5, p2 decode 48.2, 2 launches, +llama-bench-d1024 ({r0.get('metrics')})")
 
 
+def check_warm_native(tmp):
+    print("--- 2d. LiteRT-LM native-benchmark regime=warm on DDP: select_cells, plan, record.py, records-only")
+    eng_tag = "v9.9.9-warm"
+    local_bin = os.path.join(tmp, "bin-warm")
+    eng_dir = os.path.join(local_bin, eng_tag)
+    write(os.path.join(eng_dir, "litert_lm_main"), "main\n", 0o755)
+    write(os.path.join(eng_dir, "litert_lm_advanced_main"), "adv\n", 0o755)
+    write(os.path.join(eng_dir, "libLiteRt.so"), "so\n")
+    model_local = os.path.join(tmp, "models", "mwarm.litertlm")
+    write(model_local, "fake litertlm\n")
+
+    main_sha = run_cell.sha256_file(os.path.join(eng_dir, "litert_lm_main"))
+    adv_sha = run_cell.sha256_file(os.path.join(eng_dir, "litert_lm_advanced_main"))
+    so_sha = run_cell.sha256_file(os.path.join(eng_dir, "libLiteRt.so"))
+    model_sha = run_cell.sha256_file(model_local)
+    temp_pins = copy.deepcopy(run_cell.load_pins())
+    temp_pins["android_pins"]["litert-lm"] = eng_tag
+    temp_pins.setdefault("litert-lm", {})[eng_tag] = {
+        "litert_lm_main_sha256": main_sha,
+        "litert_lm_advanced_main_sha256": adv_sha,
+        "so_files": {"libLiteRt.so": so_sha},
+    }
+
+    cells_warm = os.path.join(tmp, "warm-native.cells")
+    write(
+        cells_warm,
+        "android litert-lm org/m native-benchmark-1024x256 backend=gpu file=mwarm.litertlm runs=1\n"
+        "android litert-lm org/m native-benchmark-1024x256 backend=gpu regime=warm file=mwarm.litertlm runs=1\n"
+        f"android litert-lm org/m native-benchmark-1024x256 backend=cpu engine-build={eng_tag} ynnpack=1 regime=warm file=mwarm.litertlm runs=1\n"
+        "android litert-lm org/m short-chat backend=gpu regime=warm file=mwarm.litertlm runs=1\n",
+    )
+
+    def fake_model(model_id, filename, dry_run):
+        return {"local": model_local, "bytes": os.path.getsize(model_local), "sha256": model_sha}
+
+    args_w = plan_args(local_bin)
+    args_w.all_runtimes = True
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)), \
+            patch.object(run_ddp, "model_file", fake_model):
+        pw = run_ddp.plan(cells_warm, "m1q-36", "selftest-warm-android", args_w)
+    cold_job = pw["jobs"][0] if len(pw["jobs"]) > 0 else {}
+    warm_job = pw["jobs"][1] if len(pw["jobs"]) > 1 else {}
+    ynn_warm_job = pw["jobs"][2] if len(pw["jobs"]) > 2 else {}
+    skip_reasons = [(c["task"], r) for c, r, _ in pw["skips"]]
+    ok(len(pw["jobs"]) == 3
+       and skip_reasons == [("short-chat", "warm-regime-not-supported")]
+       and "--num_iterations=" not in cold_job.get("command", "")
+       and "regime" not in cold_job
+       and not cold_job.get("stem", "").endswith("__warm")
+       and warm_job.get("regime") == "warm"
+       and warm_job.get("command", "").endswith("--num_iterations=2")
+       and warm_job.get("stem") == cold_job.get("stem", "") + "__warm"
+       and warm_job.get("displayName", "").endswith("-warm")
+       and ynn_warm_job.get("regime") == "warm"
+       and ynn_warm_job.get("arm") == "litert-lm-cpu-ynnpack"
+       and "--enable_ynnpack=true --num_iterations=2" in ynn_warm_job.get("command", "")
+       and ynn_warm_job.get("stem", "").endswith("__warm"),
+       f"warm native plan: cold unchanged, warm GPU + warm CPU-YNNPACK side build append --num_iterations=2 and __warm stem, "
+       f"short-chat regime=warm skipped ({skip_reasons}, warm={warm_job.get('command')}, ynn={ynn_warm_job.get('command')})")
+
+    def _make_exec(name, engine_output):
+        exec_dir = os.path.join(tmp, f"exec-{name}")
+        art_dir = os.path.join(exec_dir, "artifacts", record.OUTPUT_DIR.lstrip("/"))
+        prov = (
+            "ro.product.model: SM-S942U1\n"
+            "ro.product.device: m1q\n"
+            "ro.build.fingerprint: samsung/m1q/m1q:16/BP2A/1:user/release-keys\n"
+            "ro.serialno: FAKE1234\n"
+            "ro.build.version.release: 16\n"
+            "ro.build.version.security_patch: 2026-11-01\n"
+            "ro.soc.model: SM8850\n"
+            "sha256:\n"
+            f"{main_sha}  {run_cell.DEV_DIR}/litert_lm_main\n"
+            f"{adv_sha}  {run_cell.DEV_DIR}/litert_lm_advanced_main\n"
+            f"{so_sha}  {run_cell.DEV_DIR}/libLiteRt.so\n"
+            f"{model_sha}  {warm_job['modelDevice']}\n"
+        )
+        write(os.path.join(art_dir, "provenance.txt"), prov)
+        state = (
+            "gate_thermal_waited=0\ngate_thermal_timed_out=0\n"
+            "gate_cpucap_waited=0\ngate_cpucap_timed_out=0\n"
+            "start_epoch=1797200000\nstart_ns=1797200000000000000\n"
+            "start_thermal=Thermal Status: 0\nstart_wakefulness=mWakefulness=Awake\n"
+            "start_stay_on=3\nstart_battery_begin\n  level: 95\n  status: 2\n  temperature: 300\n"
+            "start_battery_end\nend_epoch=1797200010\nend_ns=1797200010000000000\n"
+            "end_thermal=Thermal Status: 0\nend_battery_begin\n  level: 95\n  status: 2\n"
+            "  temperature: 305\nend_battery_end\n"
+        )
+        write(os.path.join(art_dir, "run1.state"), state)
+        console = (
+            "CPUPOLICY policy0 2800000 0-5\nCPUMAX 2800000\n"
+            "VmRSS:   102400 kB\nVmHWM:   122880 kB\nCpus_allowed_list: 0-5\n"
+            "===ENGINE_OUTPUT===\n"
+            "INFO: [gpu_registry.cc:138] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.\n"
+            f"{engine_output}\n"
+            "EXIT_CODE=0\n"
+        )
+        write(os.path.join(art_dir, "run1.log"), console)
+        write(os.path.join(art_dir, "run1.exit"), "0\n")
+        return exec_dir
+
+    def _bench_block(prefill_tps, decode_tps, ttft_s, header="BenchmarkInfo:"):
+        return (
+            f"{header}\n"
+            f"  Time to first token: {ttft_s} sec.\n"
+            f"  Prefill Turn 1: Processed 1024 tokens in 5.0s duration.\n"
+            f"    Prefill Speed: {prefill_tps} tokens/sec.\n"
+            f"  Decode Turn 1: Processed 256 tokens in 5.0s duration.\n"
+            f"    Decode Speed: {decode_tps} tokens/sec.\n"
+        )
+
+    good_out = (
+        _bench_block(120.5, 41.0, 8.49)
+        + _bench_block(195.8, 49.2, 5.23)
+        + _bench_block(999.0, 999.0, 1.00, header="Aggregated BenchmarkInfo (median over 2 iterations):")
+    )
+    meta = {
+        "sessionId": "session-warm", "jobId": "job-warm", "jobDisplayName": warm_job["displayName"],
+        "executionId": "exec-warm", "jobStartTime": "2026-12-14T00:00:00Z", "jobEndTime": "2026-12-14T00:05:00Z",
+        "executionStartTime": "2026-12-14T00:00:00Z", "executionEndTime": "2026-12-14T00:05:00Z",
+        "resultType": "PASSED", "ddpSessionDir": "ddp/session-warm/j02/exec-warm",
+    }
+    rec_out = os.path.join(tmp, "rec-warm")
+    os.makedirs(rec_out)
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+        written, _ = record.records_for_execution(warm_job, _make_exec("warm-ok", good_out), rec_out, meta)
+    recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rec_out, "*.json")))]
+    r0 = recs[0] if recs else {}
+    nb = r0.get("conditions", {}).get("nativeBenchmark", {})
+    wu = r0.get("conditions", {}).get("warmupIteration") or {}
+    ok(len(written) == 1 and written[0][1] is True and len(recs) == 1
+       and r0["metrics"].get("coldRun") is False
+       and r0["metrics"].get("firstEver") is False
+       and r0["metrics"].get("promptTokensPerSecond") == 195.8
+       and r0["metrics"].get("decodeTokensPerSecond") == 49.2
+       and r0["conditions"].get("regime") == "warm"
+       and not r0["conditions"].get("protocolFlags")
+       and wu.get("promptTokensPerSecond") == 120.5 and wu.get("decodeTokensPerSecond") == 41.0
+       and nb.get("iterationsRequested") == 2 and nb.get("iterationsParsed") == 2
+       and nb.get("measuredIteration") == 2 and nb.get("countsMatch") is True,
+       f"warm native record: iter 2 measured (195.8/49.2), coldRun=False, firstEver=False, "
+       f"iter 1 in warmupIteration, Aggregated cut ({r0.get('metrics')}, {nb})")
+
+    # Failure case: only 1 iteration printed -> flagged, no rate kept, clean=False
+    bad_out = _bench_block(120.5, 41.0, 8.49)
+    rec_bad = os.path.join(tmp, "rec-warm-bad")
+    os.makedirs(rec_bad)
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+        w_bad, _ = record.records_for_execution(warm_job, _make_exec("warm-bad", bad_out), rec_bad, meta)
+    rb = json.load(open(sorted(glob.glob(os.path.join(rec_bad, "*.json")))[0]))
+    ok(len(w_bad) == 1 and w_bad[0][1] is False
+       and "benchmark-iteration-count-1-expected-2" in rb["conditions"].get("protocolFlags", [])
+       and "promptTokensPerSecond" not in rb["metrics"]
+       and "decodeTokensPerSecond" not in rb["metrics"]
+       and rb["conditions"]["nativeBenchmark"]["measuredIteration"] is None
+       and (rb["conditions"].get("warmupIteration") or {}).get("decodeTokensPerSecond") == 41.0,
+       f"warm native 1-iter failure: flagged, no rate recorded, clean=False ({rb['conditions'].get('protocolFlags')})")
+
+    # --records-only isolation: rewriting a cold-only plan keeps sibling __warm captures untouched
+    camp_dir = os.path.join(tmp, "camp-iso")
+    ddp_dir = os.path.join(camp_dir, "ddp")
+    app_dir = os.path.join(camp_dir, "app-path-android")
+    os.makedirs(ddp_dir)
+    os.makedirs(app_dir)
+    exec_cold = _make_exec("cold-iso", bad_out)
+    shutil.copytree(exec_cold, os.path.join(ddp_dir, "session-iso", "j01", "exec-iso"))
+    cold_only_plan = {"index": 1, "displayName": "s1", "jobs": [cold_job]}
+    write(os.path.join(ddp_dir, "plan-1.json"), json.dumps(cold_only_plan))
+    write(os.path.join(ddp_dir, "session-1.json"), json.dumps({
+        "name": "projects/p/locations/global/sessions/session-iso",
+        "sessionReport": {"jobReports": [{
+            "jobId": "job-iso", "displayName": cold_job["displayName"],
+            "executionReports": [{
+                "executionId": "exec-iso", "resultType": "PASSED",
+                "outputFiles": [{"gcsOutputFile": {"path": "gs://b/automation/sessions/session-iso/j01/exec-iso/artifacts/x"}}],
+            }],
+        }]},
+    }))
+    warm_sentinel = os.path.join(app_dir, f"{warm_job['stem']}_2026-12-14T00-00-00_run1.json")
+    write(warm_sentinel, '{"keep": true}\n')
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+        rc_iso = run_ddp.records_only(camp_dir)
+    ok(rc_iso == 0 and os.path.isfile(warm_sentinel),
+       f"records_only on cold-only plan leaves sibling __warm capture intact (rc={rc_iso})")
+
+
 # ---------------------------------------------------------------- 3. the attached-phone route's FAKESELF records
 
 def attached_records(tmp, raw_root, models):
@@ -2038,6 +2224,7 @@ def main():
     check_wrapper_strings(plans)
     check_wrapper_host_run(tmp)
     check_two_launch_llama_bench(tmp, bin_dir)
+    check_warm_native(tmp)
     att_out, att_short, att_long, head = attached_records(tmp, raw_root, models)
     check_billed_path(tmp, raw_root, bin_dir, models, head, att_short, att_long)
     check_summary(sum_root, att_out)
