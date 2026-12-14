@@ -54,4 +54,4 @@ require_pinned_resolution
 
 cp "$APP/Vendored/engine-pins.json" "$RESULTS/build.engine-pins.json"
 release_python build-witness "$RUN" "$LITERT_TAG" "$LITERT_REV" "$LITERT_MAC_SUM" \
-    "$LLAMA_TAG" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$DEPLOYMENT"
+    "$LLAMA_TAG" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$DEPLOYMENT" "$LITERT_ZIPS_TAG"

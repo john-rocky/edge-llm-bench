@@ -152,7 +152,10 @@ def check_zip_member(archive, filename, binary, slice_prefix="macos-", exact_sli
     raise ValueError(f"No matching {slice_prefix} binary for {filename} in {archive}")
 
 
-def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev, lm_rev, target):
+def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev, lm_rev, target,
+                  litert_zips=None):
+    # The release the engine zips come from; it differs from the tag for a patch release without them.
+    litert_zips = litert_zips or litert
     root = Path(run)
     result = root / "results"
     app = root / "cache/release-project/ios/BenchmarkApp"
@@ -163,9 +166,9 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
     require(set(stamp) == {"litert-lm", "llama.cpp", "mlx-swift"}, f"Unexpected stamp: {stamp}")
     require(stamp["litert-lm"] == {
         "version": litert,
-        "artifact": "CLiteRTLM.xcframework.zip@" + litert + " sha256:" +
+        "artifact": "CLiteRTLM.xcframework.zip@" + litert_zips + " sha256:" +
                     digest(root / "cache/downloads/CLiteRTLM.xcframework.zip"),
-        "artifact_mac": f"CLiteRTLM_mac.xcframework.zip@{litert} sha256:{mac_zip_sum}",
+        "artifact_mac": f"CLiteRTLM_mac.xcframework.zip@{litert_zips} sha256:{mac_zip_sum}",
     }, f"Invalid LiteRT-LM stamp: {stamp}")
     require((vendor / "llama.xcframework.tag").read_text().strip() == llama and
             stamp["llama.cpp"] == {"version": llama, "artifact": f"llama-{llama}-xcframework.zip"},
@@ -213,7 +216,8 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
     write_json(result / "build-witness.json", {
         "benchCommit": (app.parent.parent / ".bench-commit").read_text().strip(),
         "engines": {
-            "LiteRT-LM": {"tag": litert, "commit": litert_rev, "archiveSHA256": mac_zip_sum},
+            "LiteRT-LM": {"tag": litert, "commit": litert_rev, "archiveTag": litert_zips,
+                          "archiveSHA256": mac_zip_sum},
             "llama.cpp": {"tag": llama, "archiveSHA256": (vendor / "llama.xcframework.sha256").read_text().strip()},
             "mlx-swift": {"version": mlx_ver, "revision": mlx_rev, "linkage": "static"},
             "mlx-swift-lm": {"revision": lm_rev, "linkage": "static"},
