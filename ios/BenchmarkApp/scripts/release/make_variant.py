@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Derive a tag-build arm from the official-engine yardstick bundle.
+"""Derive a bundle whose LiteRT-LM library is built from the tag, from the bundle with the Swift package's library.
 
-make_arm.py RELEASE_DIR WORK_ROOT OFFICIAL_ARCHIVE LIB_DIR webgpu|metal
+make_variant.py RELEASE_DIR WORK_ROOT OFFICIAL_ARCHIVE LIB_DIR webgpu|metal
 
 RELEASE_DIR is the worktree's scripts/release (for release_files). Every dylib of LIB_DIR
 replaces or joins the bundle's files; engine-pins.json, BUNDLE.json and BUNDLE.sha256 are
@@ -27,7 +27,7 @@ rf.require(dylibs == sorted(sums), f"SHA256SUMS does not list exactly the dylibs
 for name in dylibs:
     rf.require(rf.digest(lib_dir / name) == sums[name], f"SHA-256 differs from SHA256SUMS: {name}")
 rf.require(("gpu_accelerator=metal" in info["flags"]) == (arm == "metal"),
-           f"BUILD_INFO flags do not match the arm {arm}: {info['flags']}")
+           f"BUILD_INFO flags do not match {arm}: {info['flags']}")
 
 staging = Path(tempfile.mkdtemp(prefix=f"arm-{arm}.", dir=work / "cache"))
 unpacked = staging / "unpack"
