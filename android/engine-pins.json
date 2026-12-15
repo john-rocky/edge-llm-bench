@@ -1,7 +1,7 @@
 {
   "android_pins": {
     "litert-lm": "v0.19.0",
-    "llama.cpp": "b11721",
+    "llama.cpp": "b12986",
     "onnxruntime-genai": "0.17.0",
     "executorch": "v1.5.1",
     "_doc": "the tag each engine's dashboard cells run on the phones' flat /data/local/tmp/llmbench build (a cell's engine-build= side build is checked against its own tag instead); run_cell.py's BENCH_SITTING pin check reads it, environment.lock.json arms.litert-lm.android mirrors the LiteRT-LM entry for release-watch; bumped by hand (docs/OPERATIONS.md, 'An engine shipped a release')"
@@ -97,6 +97,43 @@
         "libllama.so": "c401d7039043c2fba68e9c647b6853dac0732d8f85fde283394b39399da8e321",
         "libllama-cli-impl.so": "9df5192bd6b756b388513b660384579938ff88ef55cd9d92029f932c8e1a5ef3",
         "libllama-bench-impl.so": "91f3a61485a95c37df586d35e605ad3a7854ffe81b22f714bfa5f8dba358be75"
+      }
+    },
+    "b12986": {
+      "artifact": "llama-b12986-bin-android-arm64.tar.gz",
+      "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
+      "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3",
+      "so_files": {
+        "libggml-base.so": "68c91926607b1d6495ceed531898210c036c1f6d527372f830ed679dce74a20e",
+        "libggml-cpu-android_armv8.0_1.so": "6648d15f19a2f09b5220339029298606406a72d492d4d4edffeb1f66bbcc09a8",
+        "libggml-cpu-android_armv8.2_1.so": "24880b74be50fed3d041cb73e7f59f0517d06e295ece1f5408ab0ee834719e13",
+        "libggml-cpu-android_armv8.2_2.so": "1f93471b8cee0d1ca8ebbd857424d0b019d150f673d2ad9dc4383ccfa56f9918",
+        "libggml-cpu-android_armv8.6_1.so": "819b9621b8a830d9ae78ade9660bda12c5fe9efccdb02bfd25be6ab713c318cd",
+        "libggml-cpu-android_armv9.0_1.so": "a51a359a5e33609ec5d7fc6948e49baa86574b6375f4d7a55b7e05750dfe2032",
+        "libggml-cpu-android_armv9.2_1.so": "64752c87a7087065c98e7e2157f79b7afe2923d531062dafa86ed7abbc9979fd",
+        "libggml-cpu-android_armv9.2_2.so": "359c6419e257371bfa838321a798f3e7380b61159bb4030d32af7c241b8a3e81",
+        "libggml.so": "73648b45456d2b5045ec0a74cebeaf17dd3dd0cee8a6f0b6d3abab140be14820",
+        "libllama-bench-impl.so": "daf0f4319e1da46403ed252eaa7fa91b4f2baa8e2d93e3c0c070872704e2be79",
+        "libllama-cli-impl.so": "8297e9a24304733ad161cd522aa98892285b91d229dbf48a1661557bfa9b251c",
+        "libllama-common.so": "010672afc4de844bd3ab32d2b4f3dfe1f5d83f2ffb9ca7baaf1ee3742a23f07e",
+        "libllama-server-impl.so": "9608d6256a4c0a8d365000d067c496e5951e640cb755d2228bfb2bb944ff1705",
+        "libllama.so": "3b64a98c40e8983ea00f3c6cec3679bda420cafbd4fa1c860c07d413f9ef2389",
+        "libmtmd.so": "40a238fa7886013db56af6ed5ae1f71019fad37a6fe9137fabde7ad75fc6fe11"
+      }
+    },
+    "b12986-snapdragon": {
+      "engine_version": "b12986-snapdragon",
+      "artifact": "llama-b12986-bin-android-arm64-snapdragon.tar.gz",
+      "llama_bench_sha256": "787d33794d04c602aaeeb2d13c2707fd2610012712b73d892a04cf34c49d8fa9",
+      "llama_cli_sha256": "2dc86fc0cb486ce4eb0e0b082f28f5c420d23badc8cae447e96db33fb8f6742d",
+      "so_files": {
+        "libggml-hexagon.so": "39ad7056fcfbcefb226a1b54a9316e4cd7722efe5780ed0af32e16d890b49ca6",
+        "libggml-htp-v81.so": "3e128d882e38e86e23dd65055a1293d8abaeb60a019821c19ac34e5da8cfb263",
+        "libggml-opencl.so": "1ad3f2296f0810499a310caefd2d0ada6c7c3fde5db3e44fe6828eb687d40db5",
+        "libggml-cpu.so": "6df115cfbfedbe1a4aff385884deb0cf2ecfdf939c5edabd78ef49bec76dc3e7",
+        "libllama.so": "0c23b3c68e27984dacdb0d0db0745328bdf11f5b1e7c40f1f45e5f337b515c0a",
+        "libllama-cli-impl.so": "607fe4cadb44667c64b5acbacc4560960859cf850310e7c4943971c64b3c4474",
+        "libllama-bench-impl.so": "6d3c4037b4be1e7040acb3d236fcc3faea15304c83acd39e3bd8b2d09976b701"
       }
     }
   },

@@ -97,55 +97,82 @@
     },
     "llama.cpp": {
       "source": "https://github.com/ggml-org/llama.cpp",
-      "artifact": "llama-b11721-xcframework.zip (release binary)",
-      "artifact_sha256": "9efc8f94a7fb54abb4931bac484a025417cee5bbf8e15ba49b4d9ddef997460f",
-      "tag": "b11721",
-      "since": "2026-10-19",
-      "note": "The pin from 2026-10-19 on (b8999 before, under previous): the comparison arms are measured on their current release too. b11721 is the newest b-build that day with the xcframework, android-arm64 and macos-arm64 assets (published 2026-10-18T18:04Z), 2722 commits after b8999. Upstream also tags versioned releases that carry release notes and no binaries (v0.7.0, 2026-10-15: the commit of b11669, its one asset nightly-tag.txt says so; b11721 is 52 commits after it), which scripts/release_watch.py skips. The xcframework holds ios-arm64 and macos-arm64_x86_64 only (b8999's also had the simulator, tvOS and visionOS slices). scripts/session_check.py registry_pin reads previous.tag for a sitting before since. Mac smoke 2026-10-19 (r9): b11721 still aborts in the Metal teardown at exit after the records are written (ggml_metal_rsets_free, as b8999), and the llama.cpp Gemma 4 E4B 1K reply is the same list skeleton as on b8999.",
+      "artifact": "llama-b12986-xcframework.zip (release binary)",
+      "artifact_sha256": "e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b",
+      "tag": "b12986",
+      "since": "2026-12-14",
+      "note": "Unified llama.cpp pin across Android, Apple, and Windows (published 2026-12-04T14:14:45Z, commit 78ab1ed222410777bc1431254de47f2fae04428f; includes Qwen4-35B-A3B support). scripts/session_check.py registry_pin reads previous.tag for a sitting before since.",
       "android": {
-        "artifact": "llama-b11721-bin-android-arm64.tar.gz",
-        "artifact_sha256": "94502b60b23f1cbc651e7d9720dacdc5b974686f9a61cf337d0611c1c1b9850f",
-        "since": "2026-10-19",
-        "note": "official release binary at the same tag as the Apple arm (official-sdk rule); CPU-only — GPU needs a custom NDK build (phase 2, disclosed n/a). The two tools are 7 KB launchers byte-identical to b10903's: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by the libs they load, android/engine-pins.json llama.cpp.b11721.so_files",
+        "artifact": "llama-b12986-bin-android-arm64.tar.gz",
+        "artifact_sha256": "20dd938f647f10974b6b2928410017fcf908076c685f53f8a784c6c3d3a2981f",
+        "since": "2026-12-14",
+        "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — GPU/NPU use the b12986-snapdragon side build. The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b12986.so_files",
         "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
         "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3"
       },
       "mac": {
-        "tag": "b12359",
-        "since": "2026-11-22",
-        "artifact": "llama-b12359-xcframework.zip (release binary)",
-        "artifact_sha256": "25eebedbbdef004c2da2bf4fd8daa77324d6db91bbff24d19d9da0942cbfd1b9",
+        "tag": "b12986",
+        "since": "2026-12-14",
+        "artifact": "llama-b12986-xcframework.zip (release binary)",
+        "artifact_sha256": "e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b",
         "previous": {
-          "tag": "b11721",
-          "until": "2026-11-22"
+          "tag": "b12359",
+          "since": "2026-11-22",
+          "until": "2026-12-14",
+          "artifact": "llama-b12359-xcframework.zip (release binary)",
+          "artifact_sha256": "25eebedbbdef004c2da2bf4fd8daa77324d6db91bbff24d19d9da0942cbfd1b9",
+          "previous": {
+            "tag": "b11721",
+            "until": "2026-11-22"
+          }
         },
-        "note": "From since on, the Mac yardstick is built from this repo's main tree on llama-b12359-xcframework.zip (artifact_sha256 = the release's digest; its macOS slice's arm64 LC_UUID 8686AC0D-E960-36BD-A467-96E6E19FAA99), with mlx-swift-lm 3.33.0 (arms.mlx-swift-lm.mac). b12359 is the build the v1.0.0 release names (v1.0.0 = b12359 plus one commit); its llama.h drops llama_set_warmup, 35 deprecated functions and defrag_thold, none of which the adapter calls. Before since a Mac sitting reads arms.llama.cpp.tag: b11721, the yardstick built 2026-11-16 from the iPhone 18 Pro app's tree (llama.framework LC_UUID 843E7D68, b11721's macOS slice). scripts/session_check.py reads this block for a Mac sitting on or after since. It takes the newest registry's block for a sitting that began before the block was committed (REGISTERED_LATER) only when the registry of that sitting's day has no Mac block, so the commit that sets since lands before that sitting."
+        "note": "From since on, the Mac yardstick links llama-b12986-xcframework.zip (published 2026-12-04T14:14:45Z, commit 78ab1ed222410777bc1431254de47f2fae04428f; includes Qwen4-35B-A3B support). Prior b12359 and b11721 pins remain under previous."
       },
       "ios": {
-        "tag": "b12359",
-        "since": "2026-12-03",
-        "artifact": "llama-b12359-xcframework.zip (release binary)",
-        "artifact_sha256": "25eebedbbdef004c2da2bf4fd8daa77324d6db91bbff24d19d9da0942cbfd1b9",
+        "tag": "b12986",
+        "since": "2026-12-14",
+        "artifact": "llama-b12986-xcframework.zip (release binary)",
+        "artifact_sha256": "e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b",
         "previous": {
-          "tag": "b11721",
-          "since": "2026-10-19",
-          "until": "2026-12-03",
+          "tag": "b12359",
+          "since": "2026-12-03",
+          "until": "2026-12-14",
+          "artifact": "llama-b12359-xcframework.zip (release binary)",
+          "artifact_sha256": "25eebedbbdef004c2da2bf4fd8daa77324d6db91bbff24d19d9da0942cbfd1b9",
           "previous": {
-            "tag": "b8999",
-            "until": "2026-10-19"
-          },
-          "note": "The iPhone 18 Pro app rebuilt 2026-10-19 from the side tree links the b11721 xcframework (and renders the GGUF's own chat template); the first sitting on it is the llama.cpp iOS retake started after this registration."
+            "tag": "b11721",
+            "since": "2026-10-19",
+            "until": "2026-12-03",
+            "previous": {
+              "tag": "b8999",
+              "until": "2026-10-19"
+            },
+            "note": "The iPhone 18 Pro app rebuilt 2026-10-19 from the side tree links the b11721 xcframework (and renders the GGUF's own chat template); the first sitting on it is the llama.cpp iOS retake started after this registration."
+          }
         },
-        "note": "From since on, the iPhones' pin: the app built from this repo's main tree links llama-b12359-xcframework.zip, the mac block's artifact (its ios-arm64 slice's llama.framework LC_UUID 8C4B5000-3C13-37BB-A7E6-B5DED54EC0ED), together with mlx-swift-lm 3.33.0 (arms.mlx-swift-lm.ios, the same since); it was installed on the iPhone 18 Pro on 2026-12-02. scripts/session_check.py registry_pin reads this block for an iPhone run on or after since; before since it falls back to the top-level pin (arms.llama.cpp.tag, b11721, from 2026-10-19; its previous.tag before that)."
+        "note": "From since on, the iOS app links llama-b12986-xcframework.zip (same xcframework release as mac). Prior b12359, b11721, and b8999 pins remain under previous."
       },
       "previous": {
-        "tag": "b8999",
-        "until": "2026-10-18",
-        "artifact": "llama-b8999-xcframework.zip (release binary)",
+        "tag": "b11721",
+        "since": "2026-10-19",
+        "until": "2026-12-14",
+        "artifact": "llama-b11721-xcframework.zip (release binary)",
+        "artifact_sha256": "9efc8f94a7fb54abb4931bac484a025417cee5bbf8e15ba49b4d9ddef997460f",
         "android": {
-          "artifact": "llama-b8999-bin-android-arm64.tar.gz",
-          "llama_bench_sha256": "abb8870353a06bb464c0730fcf31cb569b4e9d70859a80a9bfd083be85e26f7c",
-          "llama_cli_sha256": "a84df7c76613fdcf291bdb2d4e0dddc4a41f0d6901552908ba640fe93fbd4753"
+          "artifact": "llama-b11721-bin-android-arm64.tar.gz",
+          "artifact_sha256": "94502b60b23f1cbc651e7d9720dacdc5b974686f9a61cf337d0611c1c1b9850f",
+          "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
+          "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3"
+        },
+        "previous": {
+          "tag": "b8999",
+          "until": "2026-10-18",
+          "artifact": "llama-b8999-xcframework.zip (release binary)",
+          "android": {
+            "artifact": "llama-b8999-bin-android-arm64.tar.gz",
+            "llama_bench_sha256": "abb8870353a06bb464c0730fcf31cb569b4e9d70859a80a9bfd083be85e26f7c",
+            "llama_cli_sha256": "a84df7c76613fdcf291bdb2d4e0dddc4a41f0d6901552908ba640fe93fbd4753"
+          }
         }
       }
     },
