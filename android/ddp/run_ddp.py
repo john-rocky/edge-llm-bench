@@ -10,8 +10,8 @@ the static wrapper android/ddp/ddp_cell.sh, our own LiteRT-LM build; docs/ddp-in
 (a) rows: run_campaign.parse_cells, android only; skipped with a reason (printed, SKIPPED.txt):
     a runtime other than litert-lm, exclude= / manual=, a llama.cpp native-benchmark row (the
     attached runner times it in two launches; a job runs one command per run), a side build
-    (backend=npu / engine-build=), anchor=1 (no session anchor on DDP), regime=warm (record.py writes
-    the cold one-iteration record only), exclude-on= naming the id's schedule key
+    (backend=npu / engine-build=), anchor=1 (no session anchor on DDP), regime=warm on a row that is
+    not a LiteRT-LM cpu / gpu native-benchmark row, exclude-on= naming the id's schedule key
     (android/ddp/devices.json -> ops/dashboard-v1/schedule.json), any exclude-on= on an id with
     no schedule key.
 (b) one job per row = runs= launches of run_campaign.planned_command's engine command on one
@@ -142,11 +142,9 @@ def select_cells(cells_file, device_id, key, all_runtimes=False):
             skips.append((cell, "side-build-not-wired-on-ddp", None))
         elif opts.get("anchor"):
             skips.append((cell, "no-session-anchor-on-ddp", None))
-        elif opts.get("regime") == "warm":
-            # run_cell.py --regime warm: two iterations in one launch and one record from the second;
-            # android/ddp/record.py writes the one-iteration record of a cold launch, so it would
-            # record the warm launch as something else
-            skips.append((cell, "warm-regime-not-wired-on-ddp", None))
+        elif opts.get("regime") == "warm" and not run_cell.warm_capable(
+                cell["runtime"], opts.get("backend"), cell["task"]):
+            skips.append((cell, "warm-regime-not-supported", None))
         else:
             candidates.append(cell)
     if key:
@@ -386,6 +384,7 @@ def plan(cells_file, device_id, campaign, args):
         ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
         max_tokens = int(opts["max-tokens"]) if opts.get("max-tokens") else None
         budget = int(budgets[cell["task"]]) if cell["task"] in budgets else None
+        regime = opts.get("regime", "cold")
         ekey = (rt, opts.get("backend"), opts.get("engine-build"),
                 run_cell.parsers.executorch_runner_for(opts.get("file", "")) if rt == "executorch" else None)
         if ekey not in engine_cache:
@@ -431,7 +430,7 @@ def plan(cells_file, device_id, campaign, args):
             core = full[len(head + affinity):]
             _, _, _, ctx_note = run_cell.engine_command(
                 rt, opts.get("backend"), model_dev, cell["task"],
-                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir)
+                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, regime=regime)
         for c_cmd in (core,) + ((core2,) if core2 else ()):
             if not SAFE_COMMAND.match(c_cmd) or not all(SAFE_ENV.match(tok) for tok in env.split()):
                 raise SystemExit(f"{run_campaign.cell_id(cell)}: command or env holds a character the job args "
@@ -450,7 +449,7 @@ def plan(cells_file, device_id, campaign, args):
         ynnpack = opts.get("ynnpack") == "1"
         arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
         stem = run_cell.capture_stem(rt, opts.get("backend"), cell["model_id"], cell["task"],
-                                     filename, ctx, ynnpack=ynnpack)
+                                     filename, ctx, ynnpack=ynnpack, regime=regime)
         if rt == "executorch":
             model_push = {"kind": "model", "name": filename, "local": et["pte"],
                           "bytes": os.path.getsize(et["pte"]), "sha256": et["pteSha256"],
@@ -498,12 +497,13 @@ def plan(cells_file, device_id, campaign, args):
                   "engine": label_value(cell_etag)}
         elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), cell_etag)
         estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * cooldowns_total + CACHE_BUILD_S)
+        warm_sfx = "-warm" if regime == "warm" else ""
         jobs.append({
             "index": n, "displayName": display_name(f"j{n:02d}-{arm}-"
-                                                    f"{cell['model_id'].split('/')[-1]}-{cell['task']}"
+                                                    f"{cell['model_id'].split('/')[-1]}-{cell['task']}{warm_sfx}"
                                                     if all_runtimes else
                                                     f"j{n:02d}-{opts.get('backend')}-"
-                                                    f"{cell['model_id'].split('/')[-1]}-{cell['task']}"),
+                                                    f"{cell['model_id'].split('/')[-1]}-{cell['task']}{warm_sfx}"),
             "cell": cell, "cellId": run_campaign.cell_id(cell, True), "stem": stem, "arm": arm,
             "runtime": rt, "backend": opts.get("backend"), "engineBuild": opts.get("engine-build"),
             "recipe": opts.get("recipe"), "modelId": cell["model_id"],
@@ -512,6 +512,7 @@ def plan(cells_file, device_id, campaign, args):
             # the version of the pushed prompt's text (prompts/text/versions.tsv); record.py writes it
             "promptVersion": run_cell.prompt_version(cell["task"]),
             "paired": run_cell.context_prompt(rt, cell["task"], ctx),
+            **({"regime": regime} if regime == "warm" else {}),
             "twoLaunch": two_launch,
             "binname": binname, "sampler": sampler, "command": core,
             **({"command2": core2} if core2 else {}), "env": env, "mask": mask,
@@ -823,9 +824,15 @@ def records_only(campaign_dir):
     os.makedirs(out_dir, exist_ok=True)
     stems = sorted({j["stem"] for _, s, _ in items for j in s["jobs"]})
 
+    def _matches_stem(name, stem):
+        if not name.startswith(stem + "_"):
+            return False
+        # a cold stem <stem>_ also prefix-matches <stem>__warm_ captures of the warm row
+        return stem.endswith("__warm") or not name[len(stem):].startswith("__warm_")
+
     def derived():
         return sorted(f for f in os.listdir(out_dir)
-                      if f == "FAILURES.txt" or any(f.startswith(stem + "_") for stem in stems))
+                      if f == "FAILURES.txt" or any(_matches_stem(f, stem) for stem in stems))
     old = derived()
     for f in old:
         os.remove(os.path.join(out_dir, f))

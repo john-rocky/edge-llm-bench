@@ -287,6 +287,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     stem = job["stem"]
     native = (tuple(int(n) for n in job["task"][len("native-benchmark-"):].split("x"))
               if job["task"].startswith("native-benchmark-") else None)
+    warm = job.get("regime") == "warm" and bool(native)
     two_launch = bool(job.get("twoLaunch")) or (
         runtime == "llama.cpp" and bool(native)
         and os.path.isfile(os.path.join(ddp_out, "run1_p1.log"))
@@ -415,6 +416,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         et_fields = None
         tests = None
         bench_flags, bench_cond = [], {}
+        warm_flags, warm_cond = [], {}
         cold = True
         if paired:
             iteration_metrics, launch_checks = parsers.context_prompt_results(console, job["contextTokens"], budget)
@@ -475,6 +477,46 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             invalid = console.lower().count("invalid decode")
             launch_checks = {"invalidDecodeCount": invalid,
                              "protocolFlags": (["invalid-decode"] if invalid else []) + list(et_fields["flags"])}
+        elif warm:
+            # --regime warm (same parse and schema as android/bench/run_cell.py):
+            # advanced_main runs WARM_ITERATIONS iterations in one process; iteration 1
+            # is the warmup (kept under conditions.warmupIteration), iteration 2 is the
+            # measured record (metrics.coldRun false, metrics.firstEver false,
+            # conditions.regime "warm").
+            iterations = parsers.parse_litert_iterations(console)
+            warm_counts = parsers.litert_native_counts(console, *native)
+            warm_flags = list(warm_counts["flags"])
+            if len(iterations) != run_cell.WARM_ITERATIONS:
+                warm_flags.insert(
+                    0, f"benchmark-iteration-count-{len(iterations)}-expected-{run_cell.WARM_ITERATIONS}")
+                metrics = {}
+            else:
+                metrics = dict(iterations[-1])
+            warmup = ({k: iterations[0][k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond",
+                                                     "promptTokenCount", "generatedTokenCount",
+                                                     "firstTokenLatencyMS") if k in iterations[0]}
+                      if iterations else None)
+            warm_cond = {
+                "regime": "warm",
+                "warmupIteration": warmup,
+                "nativeBenchmark": {
+                    "iterationsRequested": run_cell.WARM_ITERATIONS,
+                    "iterationsParsed": len(iterations),
+                    "measuredIteration": (run_cell.WARM_ITERATIONS
+                                          if len(iterations) == run_cell.WARM_ITERATIONS else None),
+                    "requestedPrefillTokens": native[0],
+                    "requestedDecodeTokens": native[1],
+                    "prefillTurns": warm_counts["prefillTurns"],
+                    "loggedPrefillTokens": warm_counts["prefillTokens"],
+                    "decodeTurns": warm_counts["decodeTurns"],
+                    "loggedDecodeTokens": warm_counts["decodeTokens"],
+                    "countsMatch": not warm_counts["flags"],
+                },
+            }
+            cold = False
+            invalid = console.lower().count("invalid decode")
+            launch_checks = {"invalidDecodeCount": invalid,
+                             "protocolFlags": ["invalid-decode"] if invalid else []}
         else:
             metrics = parsers.parse_litert(console)
             invalid = console.lower().count("invalid decode")
@@ -536,10 +578,14 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             engine_peak = metrics.get("memoryPeakEngineReportedMB")
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak
-        if not cache_built:
+        if warm:
+            # the measured iteration runs after iteration 1 in the same process, so whatever
+            # the first launch builds (GPU program cache, XNNPACK cache) iteration 1 already built
+            metrics["firstEver"] = False
+        elif not cache_built:
             metrics["firstEver"] = True
         if (exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags")
-                and not backend_flags and not bench_flags):
+                and not backend_flags and not bench_flags and not warm_flags):
             cache_built = True
 
         when = datetime.datetime.fromtimestamp(int(t_start), datetime.timezone.utc)
@@ -579,7 +625,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **scr, "elapsedSeconds": elapsed,
                            "exitCode": exit_code,
                            **({"engineCache": cache} if cache is not None else {}),
-                           **side_cond, **bench_cond},
+                           **side_cond, **bench_cond, **warm_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": HARNESS,
                            "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir else ""),
@@ -646,7 +692,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 if iteration > 1:
                     row["metrics"].pop("firstEver", None)
             row["conditions"]["iterationIndex"] = iteration
-            row["conditions"]["regime"] = ("cold" if iteration == 1 else "warm") if paired else "cold-process"
+            row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired
+                                           else "warm" if warm else "cold-process")
             if printed_texts is not None:
                 value = printed_texts[iteration - 1] if iteration <= len(printed_texts) else ""
                 verdict = parsers.text_integrity(value)
@@ -658,20 +705,23 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
-            if cpu_flags or backend_flags or bench_flags:
+            if cpu_flags or backend_flags or bench_flags or warm_flags:
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
-                                                      + cpu_flags + backend_flags + bench_flags)
+                                                      + cpu_flags + backend_flags + bench_flags + warm_flags)
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(out_dir, name), "w") as fh:
                 json.dump(row, fh, indent=2)
         d = metrics.get("decodeTokensPerSecond")
         clean = bool(exit_code == 0 and d and not launch_checks.get("protocolFlags")
-                     and not any_text_failure and not backend_flags and not bench_flags)
+                     and not any_text_failure and not backend_flags and not bench_flags
+                     and not warm_flags)
         written.append((os.path.join(out_dir, f"{stem}_{stamp}_run{i}"), clean))
         notes.append(f"{where} run {i}/{job['runs']} {'OK' if clean else f'FAIL(exit={exit_code})'} "
                      f"decode={d} thermal={thermal_name}->{end_name}")
         if bench_flags:
             notes.append(f"llama-bench counts {stem}_{stamp}_run{i}: {', '.join(bench_flags)}")
+        if warm_flags:
+            notes.append(f"warm native counts {stem}_{stamp}_run{i}: {', '.join(warm_flags)}")
         if cpu_capped:
             notes.append(f"cpu-capped {stem}_{stamp}_run{i}: " + "; ".join(cpu_capped)
                          + " — the record stays, no number pools it (cpu-cap-rule)")
