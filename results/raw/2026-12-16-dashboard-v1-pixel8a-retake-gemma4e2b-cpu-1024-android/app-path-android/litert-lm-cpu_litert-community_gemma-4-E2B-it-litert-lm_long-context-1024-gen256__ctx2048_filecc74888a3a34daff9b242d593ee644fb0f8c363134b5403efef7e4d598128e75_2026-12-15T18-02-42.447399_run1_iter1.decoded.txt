@@ -1,0 +1,11 @@
+Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot:
+
+1. **Real-time, zero-latency processing:** On-device AI can perform inference immediately on the device without needing to send data to and wait for a response from a remote server. This drastically reduces latency, making tasks like instant voice commands or live image filtering seamless for the user.
+
+2. **Enhanced privacy and security:** By keeping data local, on-device AI ensures that sensitive personal information, such as health data or private messages, never leaves the user's device. This inherent privacy is a significant advantage over cloud models where data must be transmitted and stored externally.
+
+3. **Instantaneous access to local hardware:** On-device models can directly interact with the phone's camera, microphone, GPS, and sensors with immediate access. This allows for very quick, context-aware applications that rely on real-time physical input without the overhead of network communication.
+
+4. **Offline functionality:** A fully deployed on-device AI system can operate completely without an internet connection. This is crucial for users in remote areas or situations where connectivity is unreliable, enabling functionality when the cloud is inaccessible.
+
+5. **Lower power consumption:** Processing computations
