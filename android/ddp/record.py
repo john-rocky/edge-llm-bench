@@ -268,6 +268,12 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     model_sha = prov["sha"].get(job["modelDevice"])
     if model_sha is None:
         missing.append(f"model.sha256: no provenance.txt line for {job['modelDevice']}")
+    # model.bytes as on an attached phone (run_cell: the byte count when the hash was read on the
+    # phone): the pushed file's size, only when its hash is the one the phone read
+    pushed = next((p for p in job.get("push", []) if p.get("kind") == "model"
+                   and p.get("device") == job["modelDevice"]), None)
+    model_bytes = (pushed["bytes"] if pushed and model_sha and pushed.get("sha256") == model_sha
+                   and isinstance(pushed.get("bytes"), int) else None)
     dev = {"modelIdentifier": props["ro.product.model"], "systemName": "Android",
            "systemVersion": props["ro.build.version.release"],
            "securityPatch": props["ro.build.version.security_patch"],
@@ -552,10 +558,14 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "engineVersion": engine_version,
             "engineArtifact": engine_artifact,
             "model": {"id": job["modelId"], "quantization": run_cell.guess_quant(model_dev),
-                      "file": os.path.basename(model_dev), "sha256": model_sha},
+                      "file": os.path.basename(model_dev), "sha256": model_sha,
+                      **({"bytes": model_bytes} if model_bytes is not None else {})},
             "task": job["task"],
             "timestamp": iso,
+            # the serial as its sha256, as on an attached phone (device.ddp keeps the unit's own id)
             "device": {**dev, "batteryLevel": batt["batteryLevel"], "batteryState": batt["batteryState"],
+                       **({"serialSha256": hashlib.sha256(props["ro.serialno"].encode()).hexdigest()}
+                          if props.get("ro.serialno") else {}),
                        "ddp": ddp_device},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {job['mask']}" if job["mask"] else "none",
