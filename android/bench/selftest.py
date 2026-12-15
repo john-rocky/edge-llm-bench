@@ -2318,8 +2318,11 @@ def main():
     w = [r for _, r in records(out_w, "llama.cpp-npu_")]
     fails_w = os.path.join(out_w, "FAILURES.txt")
     fails_w = open(fails_w).read().splitlines() if os.path.exists(fails_w) else []
-    ok(len(w) == 1 and w[0]["engineVersion"] == "unknown (on-device b11469-snapdragon llama-cli with lib "
-                                                 "libggml-hexagon.so unmatched in android/engine-pins.json)",
+    # every pin whose llama-cli matches the device's is named with its unmatched libs (b13098 and b13132
+    # share the fake device's llama-cli), so the check reads the clause of the pin under test
+    ok(len(w) == 1 and w[0]["engineVersion"].startswith("unknown (")
+       and w[0]["engineVersion"].endswith(" unmatched in android/engine-pins.json)")
+       and "on-device b11469-snapdragon llama-cli with lib libggml-hexagon.so;" in w[0]["engineVersion"],
        f"a lib off the pin stamps 'unknown' and names the lib (got {[r['engineVersion'] for r in w]})")
     ok(fails_w == ["llama.cpp-npu fake/gguf native-benchmark-1024x256 rc=1"]
        and len(open(cmds).read().splitlines()) == 1,
