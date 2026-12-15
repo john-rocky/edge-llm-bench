@@ -1,0 +1,4 @@
+session start 2026-12-15 02:25:07 cells=matrices/dashboard-text-v1-android-a.cells cooldown=120s
+gate retry litert-lm-cpu litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 file=Qwen3_1.7B.litertlm verdict=HOT nominal,nominal,light (block re-run, not interleaved)
+gate retry litert-lm-gpu litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm verdict=HOT nominal,nominal,light (block re-run, not interleaved)
+gate retry llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 context-tokens=2048 file=Qwen3-1.7B-Q4_K_M.gguf verdict=HOT nominal,nominal,light (block re-run, not interleaved)
