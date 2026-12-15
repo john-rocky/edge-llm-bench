@@ -100,25 +100,25 @@
       "artifact": "llama-b12986-xcframework.zip (release binary)",
       "artifact_sha256": "e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b",
       "tag": "b12986",
-      "since": "2026-12-14",
+      "since": "2026-12-16",
       "note": "Unified llama.cpp pin across Android, Apple, and Windows (published 2026-12-04T14:14:45Z, commit 78ab1ed222410777bc1431254de47f2fae04428f; includes Qwen4-35B-A3B support). scripts/session_check.py registry_pin reads previous.tag for a sitting before since.",
       "android": {
         "artifact": "llama-b12986-bin-android-arm64.tar.gz",
         "artifact_sha256": "20dd938f647f10974b6b2928410017fcf908076c685f53f8a784c6c3d3a2981f",
-        "since": "2026-12-14",
+        "since": "2026-12-16",
         "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — GPU/NPU use the b12986-snapdragon side build. The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b12986.so_files",
         "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
         "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3"
       },
       "mac": {
         "tag": "b12986",
-        "since": "2026-12-14",
+        "since": "2026-12-16",
         "artifact": "llama-b12986-xcframework.zip (release binary)",
         "artifact_sha256": "e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b",
         "previous": {
           "tag": "b12359",
           "since": "2026-11-22",
-          "until": "2026-12-14",
+          "until": "2026-12-16",
           "artifact": "llama-b12359-xcframework.zip (release binary)",
           "artifact_sha256": "25eebedbbdef004c2da2bf4fd8daa77324d6db91bbff24d19d9da0942cbfd1b9",
           "previous": {
@@ -130,13 +130,13 @@
       },
       "ios": {
         "tag": "b12986",
-        "since": "2026-12-14",
+        "since": "2026-12-16",
         "artifact": "llama-b12986-xcframework.zip (release binary)",
         "artifact_sha256": "e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b",
         "previous": {
           "tag": "b12359",
           "since": "2026-12-03",
-          "until": "2026-12-14",
+          "until": "2026-12-16",
           "artifact": "llama-b12359-xcframework.zip (release binary)",
           "artifact_sha256": "25eebedbbdef004c2da2bf4fd8daa77324d6db91bbff24d19d9da0942cbfd1b9",
           "previous": {
@@ -155,7 +155,7 @@
       "previous": {
         "tag": "b11721",
         "since": "2026-10-19",
-        "until": "2026-12-14",
+        "until": "2026-12-16",
         "artifact": "llama-b11721-xcframework.zip (release binary)",
         "artifact_sha256": "9efc8f94a7fb54abb4931bac484a025417cee5bbf8e15ba49b4d9ddef997460f",
         "android": {
