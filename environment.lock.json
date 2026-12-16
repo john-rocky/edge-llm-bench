@@ -126,7 +126,7 @@
             "until": "2026-11-22"
           }
         },
-        "note": "From since on, the Mac yardstick links llama-b12986-xcframework.zip (published 2026-12-04T14:14:45Z, commit 78ab1ed222410777bc1431254de47f2fae04428f; includes Qwen4-35B-A3B support). Prior b12359 and b11721 pins remain under previous."
+        "note": "From since on, the Mac yardstick links llama-b12986-xcframework.zip (published 2026-12-04T14:14:45Z, commit 78ab1ed222410777bc1431254de47f2fae04428f; includes Qwen4-35B-A3B support). Prior b12359 and b11721 pins remain under previous. Moved 2026-12-16 09:31 JST: .build/dd-mac was rebuilt from this repo's main tree on that xcframework (artifact_sha256 = the release's digest); the yardstick loads its macOS slice, arm64 LC_UUID 2B02EF53-4562-34AD-A306-80FC1AB57271 (DYLD_PRINT_LIBRARIES); the b12359 build is kept as .build/dd-mac-b12359."
       },
       "ios": {
         "tag": "b12986",
@@ -150,7 +150,7 @@
             "note": "The iPhone 18 Pro app rebuilt 2026-10-19 from the side tree links the b11721 xcframework (and renders the GGUF's own chat template); the first sitting on it is the llama.cpp iOS retake started after this registration."
           }
         },
-        "note": "From since on, the iOS app links llama-b12986-xcframework.zip (same xcframework release as mac). Prior b12359, b11721, and b8999 pins remain under previous."
+        "note": "From since on, the iOS app links llama-b12986-xcframework.zip (same xcframework release as mac). Prior b12359, b11721, and b8999 pins remain under previous. Installed on the iPhone 18 Pro 2026-12-16 08:53 JST: the app built from this repo's main tree plus this pin (Release, the weekly app's bundle id and team) embeds the ios-arm64 slice, llama.framework LC_UUID 24A7302C-2FA7-346D-842E-9B799A5DDF70; its bundled engine-pins.json names b12986."
       },
       "previous": {
         "tag": "b11721",
