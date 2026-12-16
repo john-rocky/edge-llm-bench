@@ -185,7 +185,7 @@ public actor MLXRuntime: LLMRuntime {
             return Int32((z ^ (z >> 31)) % UInt64(vocab))
         }
         #if YARDSTICK_MAC_RELEASE || MLX_LM_PREFILL_STEP_SIZE_API
-        let step = max(2048, prefillTokens)
+        let step = min(1024, max(512, prefillTokens))
         #else
         let prefill = MLXNativePrefill(promptCount: prefillTokens)
         let step = prefill.stepSize

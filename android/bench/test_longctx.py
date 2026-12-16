@@ -170,6 +170,36 @@ class LongContextTests(unittest.TestCase):
         self.assertEqual(budget, 256)
         self.assertEqual(len(re.findall(r"^\[\d+\]", actual, re.M)), 27)
 
+    def test_long_context_4k_to_32k_prompts_match_swift_and_validate(self):
+        generator = load_module("prompt_generator_sweep", ROOT / "scripts/gen_task_prompts.py")
+        validate_cells = load_module("validate_cells_sweep", ROOT / "scripts/validate_cells.py")
+        registry = (ROOT / "ios/BenchmarkApp/Sources/Benchmark/BenchmarkTask.swift").read_text()
+        expected_blocks = {
+            "long-context-4096-gen256": (54, 8192),
+            "long-context-8192-gen256": (108, 16384),
+            "long-context-16384-gen256": (216, 32768),
+            "long-context-32768-gen256": (420, 32768),
+        }
+        for task_id, (want_blocks, ctx) in expected_blocks.items():
+            defn = re.search(r'LongContextTask\(id: "' + re.escape(task_id) + r'"(.*?)\)', registry, re.S)
+            self.assertIsNotNone(defn, task_id)
+            self.assertEqual(int(re.search(r"blocks: (\d+)", defn.group(1)).group(1)), want_blocks)
+            self.assertEqual(int(re.search(r"maxTokens: (\d+)", defn.group(1)).group(1)), 256)
+            self.assertIn("tail: LongContextTask.norefTail", defn.group(1))
+            text, budget = generator.PROMPTS[task_id]
+            self.assertEqual(budget, 256)
+            self.assertEqual(len(re.findall(r"^\[\d+\]", text, re.M)), want_blocks)
+            self.assertEqual((ROOT / "prompts/text" / f"{task_id}.txt").read_text(), text)
+            self.assertIn(task_id, validate_cells.TASKS)
+            with tempfile.TemporaryDirectory() as td:
+                cells = Path(td) / "sweep.cells"
+                cells.write_text(
+                    f"mac litert-lm litert-local/M {task_id} backend=gpu context-tokens={ctx} runs=4 local=1\n"
+                    f"android litert-lm litert-local/M {task_id} backend=gpu file=m.litertlm context-tokens={ctx} local=1\n"
+                )
+                errs, _ = validate_cells.validate_file(cells)
+                self.assertEqual(errs, [], f"{task_id}: {errs}")
+
     def test_battery_temperature_conversion_and_absence(self):
         with patch.object(device_probe, "adb", return_value="level: 91\nstatus: 2\nUSB powered: true\ntemperature: 367\n"):
             self.assertEqual(device_probe.battery("NEVER-CONNECT")["temperatureC"], 36.7)
