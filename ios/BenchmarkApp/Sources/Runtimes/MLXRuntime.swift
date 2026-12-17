@@ -145,7 +145,7 @@ public actor MLXRuntime: LLMRuntime {
         public let decodeSeconds: Double
         /// the prefill window passed to prepare (prompt chunks above it)
         public let prefillStepSize: Int
-        /// Positions in each prefill segment. The release uses one legacy prefill window.
+        /// Positions in each prefill segment. The legacy split is inferred from the model.
         public let prefillChunks: [Int]
         public let modelClass: String
         public var prefillSplit: String { prefillChunks.map(String.init).joined(separator: "+") }
@@ -174,7 +174,8 @@ public actor MLXRuntime: LLMRuntime {
         -> NativeBenchmarkResult
     {
         guard let container else { throw LLMRuntimeError.modelNotLoaded }
-        let vocab = try Self.vocabSize(at: try await container.modelDirectory)
+        let modelDirectory = try await container.modelDirectory
+        let vocab = try Self.vocabSize(at: modelDirectory)
         var state = seed &+ 0x9E37_79B9_7F4A_7C15
         let ids: [Int32] = (0..<prefillTokens).map { _ in
             // SplitMix64 (CoreAIRuntime.randomPrompt): one fixed sequence per seed on every device
@@ -228,8 +229,11 @@ public actor MLXRuntime: LLMRuntime {
                           decodeSeconds: decodeSeconds)
         }
         #if YARDSTICK_MAC_RELEASE || MLX_LM_PREFILL_STEP_SIZE_API
-        // The old API has no progress callback. Its prefill window covers the full prompt.
-        let chunks = [ids.count]
+        // The old API has no progress callback. Reconstruct the forwards from the pinned prepare paths.
+        let slidingWindow = clocks.modelClass.hasSuffix("Gemma3TextModel")
+            ? Self.slidingWindow(at: modelDirectory) : nil
+        let chunks = Self.legacyPrefillChunks(
+            modelClass: clocks.modelClass, count: ids.count, step: step, slidingWindow: slidingWindow)
         #else
         let chunks = prefill.chunks
         guard chunks.reduce(0, +) == ids.count else {
@@ -243,10 +247,44 @@ public actor MLXRuntime: LLMRuntime {
             firstTokenIds: ids.prefix(8).map { Int($0) }, seed: seed, vocabSize: vocab)
     }
 
+    static func legacyPrefillChunks(
+        modelClass: String, count: Int, step: Int, slidingWindow: Int?
+    ) -> [Int] {
+        guard count > 0 else { return [] }
+        if modelClass.hasSuffix("Gemma3nTextModel") { return [count] }
+
+        let isGemma3Text = modelClass.hasSuffix("Gemma3TextModel")
+        // Gemma3TextConfiguration decodes a missing sliding_window as 512.
+        let window = isGemma3Text ? min(step, slidingWindow ?? 512) : step
+        precondition(window > 0)
+
+        // Gemma 3 Text leaves one token for TokenIterator.
+        var remaining = count - (isGemma3Text ? 1 : 0)
+        var chunks: [Int] = []
+        while remaining > 0 {
+            let chunk = min(window, remaining)
+            chunks.append(chunk)
+            remaining -= chunk
+        }
+        if isGemma3Text { chunks.append(1) }
+        return chunks
+    }
+
+    private static func slidingWindow(at directory: URL) -> Int? {
+        guard let config = try? modelConfig(at: directory) else { return nil }
+        let textConfig = config["text_config"] as? [String: Any] ?? config
+        guard let window = textConfig["sliding_window"] as? Int, window > 0 else { return nil }
+        return window
+    }
+
+    private static func modelConfig(at directory: URL) throws -> [String: Any] {
+        let data = try Data(contentsOf: directory.appendingPathComponent("config.json"))
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
     /// config.json's vocab_size, or text_config.vocab_size (mlx_lm/benchmark.py reads the same two).
     static func vocabSize(at directory: URL) throws -> Int {
-        let data = try Data(contentsOf: directory.appendingPathComponent("config.json"))
-        let config = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        let config = try modelConfig(at: directory)
         if let v = config["vocab_size"] as? Int, v > 0 { return v }
         if let text = config["text_config"] as? [String: Any], let v = text["vocab_size"] as? Int, v > 0 {
             return v
