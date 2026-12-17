@@ -254,21 +254,27 @@ public actor LlamaCppRuntime: LLMRuntime {
         lastPrompt = (built.path, built.thinking)
         let promptTokens = tokenize(text: built.text, addBOS: true, parseSpecial: built.path != "bare")
 
-        var b = batch ?? llama_batch_init(Int32(max(promptTokens.count, 2048)), 0, 1)
-        // Reset batch.
-        b.n_tokens = 0
+        let maxChunk = max(1, min(Int(contextBudget), 2048))
+        var b = batch ?? llama_batch_init(Int32(maxChunk), 0, 1)
 
-        // Submit prompt.
-        for (i, tok) in promptTokens.enumerated() {
-            llama_batch_add(&b, tok, Int32(i), [0], false)
-        }
-        b.logits[Int(b.n_tokens) - 1] = 1
-        self.batch = b
-
+        // Submit prompt in n_batch-sized chunks (<= 2048) so prompts longer than n_batch
+        // (4K–32K) do not overflow the fixed-capacity llama_batch buffer or exceed ctxParams.n_batch.
         let prefillStart = CFAbsoluteTimeGetCurrent()
-        guard llama_decode(context, b) == 0 else {
-            throw LLMRuntimeError.generationFailed("llama_decode (prefill) failed")
+        var offset = 0
+        while offset < promptTokens.count {
+            let end = min(promptTokens.count, offset + maxChunk)
+            b.n_tokens = 0
+            for idx in offset..<end {
+                let wantLogits = (idx == promptTokens.count - 1)
+                llama_batch_add(&b, promptTokens[idx], Int32(idx), [0], wantLogits)
+            }
+            guard llama_decode(context, b) == 0 else {
+                self.batch = b
+                throw LLMRuntimeError.generationFailed("llama_decode (prefill) failed")
+            }
+            offset = end
         }
+        self.batch = b
         // Sample the first token before ending the prefill timer: llama_decode() submits
         // Metal work asynchronously, so llama_sampler_sample() is the barrier that waits
         // for the final prefill ubatch's logits (matching nativeBenchmark and MLX's

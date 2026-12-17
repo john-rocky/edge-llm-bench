@@ -17,18 +17,27 @@ swiftc -I . -emit-library -static -emit-module -module-name MLXLMCommon \
 cat > main.swift <<'SWIFT'
 import MLXLMCommon
 
-for p in [1, 2, 1024, 1124] {
+for p in [1, 2, 1024, 1124, 2048, 4096, 32768] {
     let capture = MLXNativePrefill(promptCount: p)
     let parameters = capture.parameters
     // LLMModel.prepare takes this fast path for prompts at or below the ceiling.
     var prefix: [Range<Int>] = []
     let processed = p > parameters.resolvedStepSize()
         ? try parameters.forEachChunk(total: p) { prefix.append($0) } : 0
-    precondition(prefix == (p == 1 ? [] : [0..<(p - 1)]))
+    if p <= MLXNativePrefill.maxStepSize + 1 {
+        precondition(prefix == (p == 1 ? [] : [0..<(p - 1)]))
+    } else {
+        precondition(!prefix.isEmpty)
+        precondition(prefix.allSatisfy { $0.count <= MLXNativePrefill.maxStepSize })
+    }
     precondition(p - processed == 1)
     // TokenIterator reports the remaining forward after model.prepare returns .tokens.
     parameters.progress?(p, p)
-    precondition(capture.chunks == (p == 1 ? [1] : [p - 1, 1]))
+    precondition(capture.chunks.reduce(0, +) == p)
+    precondition(capture.chunks.last == 1)
+    if p <= MLXNativePrefill.maxStepSize + 1 {
+        precondition(capture.chunks == (p == 1 ? [1] : [p - 1, 1]))
+    }
     print("PASS P=\(p) split=" + capture.chunks.map(String.init).joined(separator: "+"))
 }
 SWIFT

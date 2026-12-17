@@ -67,6 +67,18 @@ public enum BenchmarkTaskCatalog {
         LongContextTask(id: "long-context-2048-gen256-noref", targetTokens: 2048, maxTokens: 256,
                         forceLongOutput: true, blocks: 27, tail: LongContextTask.norefTail,
                         promptVersion: "noref-2026-10-12"),
+        // 4K / 8K / 16K / 32K long-context sweep with 256-token forced output and NOREF_TAIL
+        // (mirrored byte-for-byte in scripts/gen_task_prompts.py). Block counts are calibrated
+        // against the ~74 tok/block Qwen3 tokenizer rate (matching 27 blocks for ~2K) so 420
+        // blocks (~31.1K tokens + 256 decode + chat template) still fit inside a 32K KV cache.
+        LongContextTask(id: "long-context-4096-gen256", targetTokens: 4096, maxTokens: 256,
+                        forceLongOutput: true, blocks: 54, tail: LongContextTask.norefTail),
+        LongContextTask(id: "long-context-8192-gen256", targetTokens: 8192, maxTokens: 256,
+                        forceLongOutput: true, blocks: 108, tail: LongContextTask.norefTail),
+        LongContextTask(id: "long-context-16384-gen256", targetTokens: 16384, maxTokens: 256,
+                        forceLongOutput: true, blocks: 216, tail: LongContextTask.norefTail),
+        LongContextTask(id: "long-context-32768-gen256", targetTokens: 32768, maxTokens: 256,
+                        forceLongOutput: true, blocks: 420, tail: LongContextTask.norefTail),
         LongContextTask(),                                              // ~2K
         LongContextTask(id: "long-context-3k", targetTokens: 3072),     // near the 4096 ctx ceiling (room for 128 decode)
         LongContextTask(id: "long-context-8k", targetTokens: 8192),

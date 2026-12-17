@@ -37,6 +37,8 @@ TASKS = {"short-chat", "long-context-512", "long-context-1024",
          # the 2048 blocks with a tail that calls them filler (scripts/gen_task_prompts.py
          # NOREF_TAIL; the Swift catalog has it since 2026-10-17)
          "long-context-2048-gen256-noref",
+         "long-context-4096-gen256", "long-context-8192-gen256",
+         "long-context-16384-gen256", "long-context-32768-gen256",
          "long-context-3k",
          "long-context-8k", "long-context-32k", "cactus-parity", "sustained",
          "energy", "quality", "lifecycle",

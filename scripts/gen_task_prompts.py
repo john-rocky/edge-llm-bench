@@ -64,6 +64,10 @@ PROMPTS = {
     "long-context-1024-gen256": (long_context(1024, True, tail=NOREF_TAIL), 256),
     "long-context-2048-gen256": (long_context(2048, True, blocks=27), 256),
     "long-context-2048-gen256-noref": (long_context(2048, True, blocks=27, tail=NOREF_TAIL), 256),
+    "long-context-4096-gen256": (long_context(4096, True, blocks=54, tail=NOREF_TAIL), 256),
+    "long-context-8192-gen256": (long_context(8192, True, blocks=108, tail=NOREF_TAIL), 256),
+    "long-context-16384-gen256": (long_context(16384, True, blocks=216, tail=NOREF_TAIL), 256),
+    "long-context-32768-gen256": (long_context(32768, True, blocks=420, tail=NOREF_TAIL), 256),
 }
 
 # task id -> the version of its text (the Swift tasks' promptVersion, byte for byte): every driver
