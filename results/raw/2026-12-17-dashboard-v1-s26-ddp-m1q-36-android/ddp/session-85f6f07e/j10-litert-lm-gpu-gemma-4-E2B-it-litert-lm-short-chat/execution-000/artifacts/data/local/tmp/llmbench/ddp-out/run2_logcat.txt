@@ -1,0 +1,960 @@
+--------- beginning of system
+12-16 12:00:08.165  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+--------- beginning of main
+12-16 12:00:08.238  2185  2214 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-16 12:00:08.239  2185  2214 D HeatmapThread: ECT: running ectMain for 10 samples
+12-16 12:00:08.244  2185  2214 D HeatmapThread: Heatmap currtime: 29957519 , prevtime: 29957505 , plugstarttime: 342834 , prevv_dsoh_update_time: 29957505
+12-16 12:00:08.244  2185  2214 D HeatmapThread: cam(heatmap) updating
+12-16 12:00:08.244  2185  2214 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-16 12:00:08.354  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:08.359  3306  3306 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-16 12:00:08.359  3306  3306 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-16 12:00:08.359  3306  3306 I litert  : [gpu_registry.cc:138] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-16 12:00:08.362  3306  3306 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e3c09e90, name=LiteRT GPU
+12-16 12:00:08.362  3306  3306 I litert  : [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+12-16 12:00:08.362  3306  3306 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e3c0afa0, name=CpuAccelerator
+12-16 12:00:08.362  3306  3306 I litert  : [cpu_registry.cc:73] XNNPACK CPU accelerator registered.
+12-16 12:00:08.407  3306  3306 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-16 12:00:08.407  3306  3306 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-16 12:00:08.407  3306  3306 I litert  : [gpu_registry.cc:138] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-16 12:00:08.407  3306  3306 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e3c0aa60, name=LiteRT GPU
+12-16 12:00:08.407  3306  3306 I litert  : [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+12-16 12:00:08.407  3306  3306 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e3c0a050, name=CpuAccelerator
+12-16 12:00:08.407  3306  3306 I litert  : [cpu_registry.cc:73] XNNPACK CPU accelerator registered.
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1134, num_signatures=4
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=decode, subgraph_index=0, num_tensors=2363, num_inputs=35, num_outputs=32, num_ops=1731
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=verify, subgraph_index=1, num_tensors=2475, num_inputs=35, num_outputs=32, num_ops=1836
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=prefill_1024, subgraph_index=2, num_tensors=1209, num_inputs=35, num_outputs=30, num_ops=867
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=prefill_128, subgraph_index=3, num_tensors=1209, num_inputs=35, num_outputs=30, num_ops=867
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+12-16 12:00:08.407  3306  3306 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-16 12:00:08.409  3306  3306 I litert  : [magic_number_utils.cc:536] 439 tensors of signature decode have been updated for magic number  32003 to target number 4096
+12-16 12:00:08.410  3306  3306 I litert  : [magic_number_utils.cc:536] 444 tensors of signature verify have been updated for magic number  32003 to target number 4096
+12-16 12:00:08.410  3306  3306 I litert  : [magic_number_utils.cc:536] 283 tensors of signature prefill_1024 have been updated for magic number  32003 to target number 4096
+12-16 12:00:08.411  3306  3306 I litert  : [magic_number_utils.cc:536] 270 tensors of signature prefill_128 have been updated for magic number  32003 to target number 4096
+12-16 12:00:08.411  3306  3306 I litert  : [compiled_model.cc:963] Flatbuffer model initialized directly from incoming litert model.
+12-16 12:00:08.411  3306  3306 I tflite  : Initialized TensorFlow Lite runtime.
+12-16 12:00:08.429  3306  3306 W libc    : Access denied finding property "ro.mediatek.platform"
+12-16 12:00:08.429  3306  3306 W libc    : Access denied finding property "ro.chipname"
+12-16 12:00:08.460  3306  3306 I native  : I0000 00:00:1797451208.460857    3306 delegate_opencl.cc:655] options->hint_waiting_for_completion: false
+12-16 12:00:08.460  3306  3306 I native  : I0000 00:00:1797451208.460909    3306 delegate_opencl.cc:657] options->kernel_batch_size: 0
+12-16 12:00:08.461  3306  3306 W libc    : Access denied finding property "ro.mediatek.platform"
+12-16 12:00:08.461  3306  3306 W libc    : Access denied finding property "ro.chipname"
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: QUALCOMM build                   : bacff47b1e, I498f01ff61
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Build Date                       : 11/20/25
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: OpenGL ES Shader Compiler Version: E031.50.19.13
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Local Branch                     : 
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.16.2.0.R1.11.00.00.1277.089
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Remote Branch                    : NONE
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Reconstruct Branch               : NOTHING
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Build Config                     : C P 20.0.0 AArch64
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Driver Version                   : 0842.19.3
+12-16 12:00:08.483  3306  3306 I AdrenoGLES-0: Process Name                     : litert_lm_main
+12-16 12:00:08.484  3306  3306 W libbinder.BackendUnifiedServiceManager: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-16 12:00:08.486  3306  3306 D qdgralloc: Fetching IMapper5 from QtiMapper5
+12-16 12:00:08.489  8136  8136 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:0:883200:883200:883200:1054463:3187200:787200:222:222:222
+12-16 12:00:08.489  3306  3306 I SnapAlloc: Graphics lib is available
+12-16 12:00:08.491  3306  3306 I AdrenoGLES-0: PFP: 0x01510594, ME: 0x01510025
+12-16 12:00:08.492  3306  3306 E Adreno-AppProfiles: QSPM AIDL service doesn't exist
+12-16 12:00:08.492  3306  3306 I AdrenoUtils: <ReadGpuID:1333>: Reading chip ID through GSL
+12-16 12:00:08.493  3306  3306 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-16 12:00:08.494  3306  3306 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-16 12:00:08.494  3306  3306 I litert  : [gpu_environment.cc:257] Created OpenCL device from provided device id and platform id.
+12-16 12:00:08.494  3306  3306 I litert  : [gpu_environment.cc:315] Reusing provided EGL environment.
+12-16 12:00:08.494  3306  3306 I litert  : [gpu_environment.h:155] Created LiteRT GpuEnvironment.
+12-16 12:00:08.494  3306  3306 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-16 12:00:08.496  3306  3306 I tflite  : Replacing 1731 out of 1731 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (decode).
+12-16 12:00:08.665  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:08.668  2922  4419 D ActivityManager: freezing 3046 com.samsung.mediasearch
+12-16 12:00:08.668  6039  7761 D PhoneInterfaceManager: setDataEnabledForReason() Reason=1 Pid=2922 App=system
+12-16 12:00:08.669  2922  4419 D ActivityManager: FCA:FCA recordedFileRss = 0, and changeinRss = 56816
+12-16 12:00:08.672  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-16 12:00:08.673  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-16 12:00:08.673  2922  5573 D InetDiagMessage: Destroyed live tcp sockets for uids={10098} in 4ms
+12-16 12:00:08.755  2115  2896 I thermal_core: pivot(AP) : 218, skin : 237
+12-16 12:00:08.755  2115  2896 I vendor.samsung.hardware.thermal-service: index = -20.000000
+12-16 12:00:08.755  2115  2896 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-16 12:00:08.755 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:08.760  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:08.764  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:08.764  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:08.764  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:08.765  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:08.785  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:08.789  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:08.792  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] wait_event:Wait done with Cmd 103
+12-16 12:00:08.792  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] do_listen_events: Rcvd valid Netlink Cmd 0 Err 0
+12-16 12:00:08.792 20141 20141 I wpa_supplicant: nl80211: Vendor event: wiphy=0 vendor_id=0x1374 subcmd=182
+12-16 12:00:08.793  2064 20137 I WifiHAL : event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xb6
+12-16 12:00:08.793  2548  2548 I cnss-daemon: nl80211 response handler invoked
+12-16 12:00:08.793  2548  2548 I cnss-daemon: nl80211_response_handler: cmd 103, vendorID 4980, subcmd 182  received
+12-16 12:00:08.854  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:08.908  1142  1145 D io_stats: !@ cpu-boost: status(ON), traffic_level(1), io_cpus(0xfb), boosted_cpus(0xfb), set_freq(2000000)
+12-16 12:00:09.003 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:09.006  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-16 12:00:09.010  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:09.011  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:09.011  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:09.012  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:09.054  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:09.082  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:09.165  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:09.355  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:09.386  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 298, isSameBssidAndFreq true
+12-16 12:00:09.386  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451209386 lastDateWindow=1797450872000
+12-16 12:00:09.387  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2937 / 2197 / 1.11 (336) / 286 / -49.0 || 100.0 : 286.00 / 0.5 : 0.90 / 0.55 : 0.75 / B (B) || 2df4c5f05500: 0.314 / 25.499 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 970771 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:09.388  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:09.575  1142  1142 D io_stats: !@   8,0 r 307382 19675388 w 202451 17957304 d 9702 13904612 f 5515 28886 iot 36116 0 th 0 0 0 pt 0 inp 0 0 970.960
+12-16 12:00:09.667  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:09.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:09.756  2115  2896 I thermal_core: pivot(AP) : 226, skin : 237
+12-16 12:00:09.756  2115  2896 I vendor.samsung.hardware.thermal-service: index = -18.200000
+12-16 12:00:09.756  2115  2896 I vendor.samsung.hardware.thermal-service: 7 / 10
+12-16 12:00:09.757  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:09.761  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:09.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:09.762  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:09.762  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:09.782  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:09.786  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:09.855  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:10.003 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:10.007  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:10.011  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:10.011  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:10.012  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:10.012  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:10.020 12470 12470 I DWBDigitalWellbeingAppl: onTrimMemory(): level = 40
+12-16 12:00:10.020 12470 18914 I DWBLocalPkgRepositoryIm: clearCache
+12-16 12:00:10.020 12470 18914 I DWBCacheFlow: clear : lock before
+12-16 12:00:10.020 12470 18914 I DWBCacheFlow: clear : lock start
+12-16 12:00:10.020 12470 18914 I DWBCacheFlow: clear : lock end and subscriptionCount : 0
+12-16 12:00:10.055  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:10.083  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:10.167  2922  6299 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:10.211  2922  5734 D WifiConnectivityMonitor.NetworkStatsAnalyzer: Backhaul result - RSSI:-49, CE:2, PE:2, TI:4, PTI:4, TW:0, PTW:1, Tx:4066, Rx:13444, TxS:4066, RxS:8557, RESULT:true, IC:0, ICT:5, WC:0, WCT:5, R:0, RC:0, IE:0, EC:0
+12-16 12:00:10.267  3306  3306 I native  : I0000 00:00:1797451210.267883    3306 delegate_kernel.cc:360] Total 32 external tensors are used for delegate inputs and outputs
+12-16 12:00:10.268  3306  3306 I native  : I0000 00:00:1797451210.268001    3306 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-16 12:00:10.306  2922  3102 E Watchdog: !@Sync: 33 heap(MB): 93 / 124 FD: 1207 Threads: 505 [2026-12-16 12:00:10.306]
+12-16 12:00:10.306  2922  3102 I engmode_java_manager: em library is enabled, will use library
+12-16 12:00:10.306  2922  3102 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
+12-16 12:00:10.306  2922  3102 I engmode_java_manager: getStatus() is called.
+12-16 12:00:10.306  2922  3102 I engmode_java_manager: android(1000, 0) call em(65)
+12-16 12:00:10.306  2922  3102 I engmode_jni: EM version = 30.2.06
+12-16 12:00:10.308  2922  3102 D engmode_client_aidl: engmodeManager_hal_getStatus
+12-16 12:00:10.308  2922  3102 I engmode_client_list: EM_version = 40
+12-16 12:00:10.308  2922  3102 I engmode_client_aidl: system_server. android. 1000. 0
+12-16 12:00:10.308  2922  3102 I engmode_client_aidl: process is system_server
+12-16 12:00:10.308  2922  3102 I engmode_client_aidl: system_server called getstatus (0x41)
+12-16 12:00:10.308  2922  3102 I engmode_client_list: checkClient: [ProcessName = system_server]
+12-16 12:00:10.308  2922  3102 I engmode_client_list: Signature check completed
+12-16 12:00:10.308  2922  3102 I engmode_client_aidl: Caller check succes
+12-16 12:00:10.308  1247  1247 I engmode_aidl_service: Connect to service
+12-16 12:00:10.308  1247  1247 I engmode_binder_client: engmode client create
+12-16 12:00:10.308  1247  1247 I engmode_binder_client: EM version = 30.6.26
+12-16 12:00:10.308  1247  1247 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
+12-16 12:00:10.308  1247  1247 I engmode_binder_client: engmodeclient.get_server 0xb4000073e000d040
+12-16 12:00:10.308  1247  1247 I engmode_binder_client: get service done
+12-16 12:00:10.308  1843  1909 I engmode_binder_server: EngineeringMode version = 30.6.26,(1247/1000)
+12-16 12:00:10.309  1843  1909 I engmode_binder_server: (1247/1000) got mutex
+12-16 12:00:10.309  1843  1909 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
+12-16 12:00:10.309  1843  1909 I engmode_binder_server: onTransact called with 0x00000001
+12-16 12:00:10.310  1843  1909 I engmode_steady: read from steady(11264)
+12-16 12:00:10.310  1843  1909 I engmode_world: Read esi
+12-16 12:00:10.310  1843  1909 I engmode_steady: read from steady(69632)
+12-16 12:00:10.310  1843  1909 I engmode_world: Read token
+12-16 12:00:10.310  1843  1909 E engmode_world: Unknown token(00/00/00)
+12-16 12:00:10.310  1843  1909 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
+12-16 12:00:10.310  1247  1247 E engmode_aidl_service: error to server(0xd0060012)
+12-16 12:00:10.310  1247  1247 I engmode_binder_client: engmode client destructor
+12-16 12:00:10.311  2922  3102 I ActivityManager: heapdump is not allowed
+12-16 12:00:10.355  3306  3306 I native  : I0000 00:00:1797451210.355657    3306 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-16 12:00:10.356  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:10.411  3306  3306 I tflite  : Replacing 1836 out of 1836 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (verify).
+12-16 12:00:10.427  3306  3306 I native  : I0000 00:00:1797451210.427647    3306 delegate_kernel.cc:360] Total 32 external tensors are used for delegate inputs and outputs
+12-16 12:00:10.427  3306  3306 I native  : I0000 00:00:1797451210.427684    3306 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-16 12:00:10.507  3306  3306 I native  : I0000 00:00:1797451210.507967    3306 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-16 12:00:10.511  2061  5823 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.567,-0.153,1.799, ar,255, ver,15, pedo,1,e,1,i,3
+12-16 12:00:10.523  3306  3306 I tflite  : Replacing 867 out of 867 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_1024).
+12-16 12:00:10.526  1232  3166 I keystore2: system/security/keystore2/watchdog/src/lib.rs:371 - Watchdog thread idle -> terminating. Have a great day.
+12-16 12:00:10.530  3306  3306 I native  : I0000 00:00:1797451210.530648    3306 delegate_kernel.cc:360] Total 31 external tensors are used for delegate inputs and outputs
+12-16 12:00:10.530  3306  3306 I native  : I0000 00:00:1797451210.530685    3306 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-16 12:00:10.625  3306  3306 I native  : I0000 00:00:1797451210.625898    3306 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-16 12:00:10.649  3306  3306 I tflite  : Replacing 867 out of 867 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_128).
+12-16 12:00:10.656  3306  3306 I native  : I0000 00:00:1797451210.656458    3306 delegate_kernel.cc:360] Total 31 external tensors are used for delegate inputs and outputs
+12-16 12:00:10.656  3306  3306 I native  : I0000 00:00:1797451210.656498    3306 delegate_kernel.cc:1015] Initializing OpenCL-based API from serialized data.
+12-16 12:00:10.668  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:10.671  2922  4419 D ActivityManager: FCA:Reclamation for pid: 3046
+12-16 12:00:10.710  3306  3306 I native  : I0000 00:00:1797451210.710963    3306 delegate_kernel.cc:902] Initialized InferenceContext from serialized data.
+12-16 12:00:10.730  3306  3306 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+12-16 12:00:10.730  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=embedder, subgraph_index=0, num_tensors=16, num_inputs=1, num_outputs=1, num_ops=8
+12-16 12:00:10.730  3306  3306 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+12-16 12:00:10.730  3306  3306 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-16 12:00:10.731  3306  3306 I litert  : [compiled_model.cc:697] External weight loader: 1 external constants mapped for compilation
+12-16 12:00:10.731  3306  3306 I litert  : [compiled_model.cc:963] Flatbuffer model initialized directly from incoming litert model.
+12-16 12:00:10.732  3306  3306 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-16 12:00:10.732  3306  3306 I tflite  : Replacing 2 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=eoi, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-16 12:00:10.732  3306  3306 I litert  : [compiled_model.cc:963] Flatbuffer model initialized directly from incoming litert model.
+12-16 12:00:10.732  3306  3306 I litert  : [compiled_model.cc:2092] Tracked constant output tensor eoi_embedding with locked address
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=eoa, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+12-16 12:00:10.732  3306  3306 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-16 12:00:10.732  3306  3306 I litert  : [compiled_model.cc:963] Flatbuffer model initialized directly from incoming litert model.
+12-16 12:00:10.732  3306  3306 I litert  : [compiled_model.cc:2092] Tracked constant output tensor eoa_embedding with locked address
+12-16 12:00:10.733  3306  3306 I litert  : [magic_number_utils.cc:101] Loaded: num_subgraphs=1, num_signatures=1
+12-16 12:00:10.733  3306  3306 I litert  : [magic_number_utils.cc:109]   signature=per_layer_embedder, subgraph_index=0, num_tensors=83, num_inputs=1, num_outputs=1, num_ops=42
+12-16 12:00:10.733  3306  3306 I litert  : [magic_number_utils.cc:113] Magic number configs: num_configs=1
+12-16 12:00:10.733  3306  3306 I litert  : [magic_number_utils.cc:120]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-16 12:00:10.733  3306  3306 I litert  : [compiled_model.cc:697] External weight loader: 35 external constants mapped for compilation
+12-16 12:00:10.733  3306  3306 I litert  : [compiled_model.cc:963] Flatbuffer model initialized directly from incoming litert model.
+12-16 12:00:10.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:10.757  2115  2896 I thermal_core: pivot(AP) : 232, skin : 237
+12-16 12:00:10.757  2115  2896 I vendor.samsung.hardware.thermal-service: index = -15.200000
+12-16 12:00:10.757  2115  2896 I vendor.samsung.hardware.thermal-service: 8 / 10
+12-16 12:00:10.758  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:10.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:10.761  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:10.762  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:10.762  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:10.778  3306  3306 I tflite  : Replacing 1 out of 42 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+12-16 12:00:10.779  3306  3306 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-16 12:00:10.779  3306  3306 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-16 12:00:10.779  3306  3306 I litert  : [gpu_registry.cc:138] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-16 12:00:10.779  3306  3306 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e3c25480, name=LiteRT GPU
+12-16 12:00:10.779  3306  3306 I litert  : [gpu_registry.cc:146] Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.
+12-16 12:00:10.779  3306  3306 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e3c2dc90, name=CpuAccelerator
+12-16 12:00:10.779  3306  3306 I litert  : [cpu_registry.cc:73] XNNPACK CPU accelerator registered.
+12-16 12:00:10.782  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:10.787  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+12-16 12:00:10.816  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+12-16 12:00:10.817  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+12-16 12:00:10.828  2922  4419 D ActivityManager: freezing 3177 com.samsung.mfcontents
+12-16 12:00:10.829  2922  4419 D ActivityManager: FCA:FCA recordedFileRss = 0, and changeinRss = 52936
+12-16 12:00:10.830  2922  4419 D ActivityManager: freezing 3178 com.samsung.videoscan
+12-16 12:00:10.830  2922  4419 D ActivityManager: FCA:FCA recordedFileRss = 0, and changeinRss = 52444
+12-16 12:00:10.831  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-16 12:00:10.832  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-16 12:00:10.832  2922  5573 D InetDiagMessage: Destroyed live tcp sockets for uids={10096} in 2ms
+12-16 12:00:10.832  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-16 12:00:10.833  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-16 12:00:10.833  2922  5573 D InetDiagMessage: Destroyed live tcp sockets for uids={10155} in 2ms
+12-16 12:00:10.856  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+12-16 12:00:10.889  3306  3333 W litert  : [compiled_model.cc:1735] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+12-16 12:00:10.941  8011  9168 I [CE_SDK_11.2.38000]_ContextAdapterImpl: unbindService - 
+12-16 12:00:10.941  8011  9168 I [CE_SDK_11.2.38000]_ContextAdapterImpl: unbindServiceImpl - connected
+12-16 12:00:10.941  2922  7281 I ActivityManager: Changes in 10095 5 to 6, 440 to 384
+12-16 12:00:10.942  8011  9168 I [CE_SDK_11.2.38000]_ContextHolder: unset - hit!
+12-16 12:00:10.942  8011  9168 I [CE_SDK_11.2.38000]_ExecutorUtil: shutdown - mIsStarted: true
+12-16 12:00:11.004 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:11.008  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:11.012  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:11.012  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:11.012  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:11.013  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:11.056  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:11.083  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:11.124  3306  3333 I tflite  : Loaded OpenCL library with dlopen.
+12-16 12:00:11.169  2922  6299 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:11.357  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:11.453  2061  5823 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):101,u(bl):100,if:101,sm:15,si:0,ps:0(N:8)
+12-16 12:00:11.576  1142  1142 D io_stats: !@   8,0 r 307716 19689124 w 202478 17966340 d 9702 13904612 f 5515 28887 iot 36164 0 th 0 0 0 pt 0 inp 0 0 972.960
+12-16 12:00:11.576  1142  1142 D io_stats: !@ Read_top(KB): timeout:normal(3306) 683272 kworker/u33:5:/(337) 148 logcat:normal(3296) 84
+12-16 12:00:11.576  1142  1142 D io_stats: !@ Write_top(KB): kworker/u33:0:/(31851) 9016 jbd2/sda7-8:/(1094) 68 system_server:normal(2922) 44
+12-16 12:00:11.670  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:11.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:11.758  2115  2896 I thermal_core: pivot(AP) : 240, skin : 237
+12-16 12:00:11.758  2115  2896 I vendor.samsung.hardware.thermal-service: index = -10.600000
+12-16 12:00:11.758  2115  2896 I vendor.samsung.hardware.thermal-service: 9 / 10
+12-16 12:00:11.760  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:11.764  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:11.764  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:11.765  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:11.765  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:11.785  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:11.789  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:11.858  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:11.961  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-16 12:00:11.962  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-16 12:00:11.962  2922  5573 D InetDiagMessage: Destroyed live tcp sockets for uids={10342} in 2ms
+12-16 12:00:11.962  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-16 12:00:11.963  2922  5573 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-16 12:00:11.963  2922  5573 D InetDiagMessage: Destroyed live tcp sockets for uids={20342} in 1ms
+12-16 12:00:12.002 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:12.006  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-16 12:00:12.010  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:12.010  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:12.011  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:12.011  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:12.057  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:12.082  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:12.171  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:12.359  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:12.392  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 299, isSameBssidAndFreq true
+12-16 12:00:12.392  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451212392 lastDateWindow=1797450872000
+12-16 12:00:12.392  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2934 / 2233 / 1.11 (330) / 286 / -49.0 || 100.0 : 286.00 / 0.5 : 0.90 / 0.55 : 0.76 / B (B) || 2df4c5f05500: 0.329 / 24.292 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 973776 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:12.394  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:12.436  1142  1145 D io_stats: !@ cpu-boost: status(OFF), traffic_level(0), io_cpus(0x0), boosted_cpus(0x0), set_freq(0)
+12-16 12:00:12.673  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:12.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:12.757  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:12.759  2115  2896 I thermal_core: pivot(AP) : 250, skin : 237
+12-16 12:00:12.759  2115  2896 I vendor.samsung.hardware.thermal-service: index = -3.800000
+12-16 12:00:12.759  2115  2896 I vendor.samsung.hardware.thermal-service: 10 / 10
+12-16 12:00:12.761  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:12.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:12.762  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:12.763  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:12.780  8136  9559 I SDHMS:x : SIOP:: AP:250 BAT:197 USB:185 CHG:220 PA:247 WIFI:225 CF:216 BLK:0 SUBBAT:0 LRPTHM:219 SKIN:238 SKINF:238 SKINB:236 LRP:238 LRF:238 LRB:236 APT:237 APR:235 RCV:232 SPK:215 CHGF:235 CHGR:213 MEMF:238 MEMR:236 WIFIF:232 WIFIR:234 VAP:227 VWIFI:226 AMB2:148 NNP:213 OOD:96 AVGCUR:1 AVGSYS:272 POWER:4
+12-16 12:00:12.781  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=22
+12-16 12:00:12.781  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=22
+12-16 12:00:12.782  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-16 12:00:12.782  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:12.782  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 22
+12-16 12:00:12.782  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-16 12:00:12.782  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:12.782  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:12.782  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:12.782  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:12.783  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=23
+12-16 12:00:12.784  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=23
+12-16 12:00:12.784  2065  2065 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-16 12:00:12.784  2065  2065 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:12.784  2065  2065 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 23
+12-16 12:00:12.784  2065  2065 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-16 12:00:12.784  2065  2065 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:12.784  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:12.784  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:12.786  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:12.831  2922  4419 D ActivityManager: FCA:Reclamation for pid: 3177
+12-16 12:00:12.841  2922  4419 D ActivityManager: FCA:Reclamation for pid: 3178
+12-16 12:00:12.856  2922  7281 D NetdEventListenerService: CSC Feature value: true
+12-16 12:00:12.860  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:12.869 29520  2418 D ConnectivityManager: StackLog: [android.net.ConnectivityManager.reportNetworkConnectivity(ConnectivityManager.java:3685)] [cqlh.a(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):15)] [cqoc.m(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):6)] [cqmk.b(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):501)] [cqnp.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):13)] [cqon.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):6)] [ifrj.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):23)] [buba.d(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):50)] [buba.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):5)] [buba.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):32)] [java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1154)] [java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:652)] [buhe.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):8)] [java.lang.Thread.run(Thread.java:1563)]
+12-16 12:00:12.872  2922  8529 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-16 12:00:12.872  2922  8529 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-16 12:00:13.004 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:13.007  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:13.011  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 239
+12-16 12:00:13.011  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:13.013  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:13.014  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:13.059  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:13.084  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-16 12:00:13.134  6039  7766 D PhoneInterfaceManager: setDataEnabledForReason() Reason=1 Pid=2922 App=system
+12-16 12:00:13.173  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:13.361  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:13.675  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:13.755 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:13.759  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:13.763  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:13.763  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:13.764  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:13.765  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:13.781  2115  2896 I thermal_core: pivot(AP) : 255, skin : 238
+12-16 12:00:13.781  2115  2896 I vendor.samsung.hardware.thermal-service: index = 3.400000
+12-16 12:00:13.781  2115  2896 I vendor.samsung.hardware.thermal-service: 1 / 10
+12-16 12:00:13.783  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:13.787  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:13.793 20141 20141 I wpa_supplicant: nl80211: Vendor event: wiphy=0 vendor_id=0x1374 subcmd=182
+12-16 12:00:13.793  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] wait_event:Wait done with Cmd 103
+12-16 12:00:13.793  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] do_listen_events: Rcvd valid Netlink Cmd 0 Err 0
+12-16 12:00:13.793  2064 20137 I WifiHAL : event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xb6
+12-16 12:00:13.793  2548  2548 I cnss-daemon: nl80211 response handler invoked
+12-16 12:00:13.793  2548  2548 I cnss-daemon: nl80211_response_handler: cmd 103, vendorID 4980, subcmd 182  received
+12-16 12:00:13.863  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:14.005 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:14.008  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:14.013  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:14.013  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:14.014  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:14.015  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:14.060  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:14.086  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:14.176  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:14.253 21791 23666 I NotificationManager: com.samsung.android.app.omcagent: notify(1290, null, Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)) as user
+12-16 12:00:14.364  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:14.459  2922  2922 I Telecom : SamsungTelecomServiceImpl : isInManagedCall - callingPackage : android / callingUser : UserHandle{0} / hasCrossUserAccess : true
+12-16 12:00:14.465  6717  6860 I HoneySpace.NotificationListener: onNotificationPosted com.samsung.android.app.omcagent: 0|com.samsung.android.app.omcagent|1290|null|1000: 0
+12-16 12:00:14.465  6717  6860 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.samsung.android.app.omcagent', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-16 12:00:14.469  6131  6131 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-16 12:00:14.472  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
+12-16 12:00:14.476  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:14.668  6131  6131 D Bubbles : onEntryUpdated : shouldBubbleUp=false ,key=0|com.samsung.android.app.omcagent|1290|null|1000
+12-16 12:00:14.668  6131  6131 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.samsung.android.app.omcagent|1290|null|1000
+12-16 12:00:14.668  6131  6131 I {OngoingActivityController}: onEntryUpdated and OA data is empty. So update latest task info
+12-16 12:00:14.668  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:14.675  6131  6131 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-16 12:00:14.676  6131  6131 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-16 12:00:14.678  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:14.679  6131  6721 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-16 12:00:14.680  6131  6721 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-16 12:00:14.681  6131  6131 I AppIconSolution: return adaptive icon for com.samsung.android.app.omcagent, isNight = false
+12-16 12:00:14.690  6131  6131 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-16 12:00:14.692  6131  6131 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@2d10f04 {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@6aecced {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{b1bb616 V.ED..... ......ID 0,0-1020,309 #7e0a0165 com.android.systemui:id/backgroundNormal}
+12-16 12:00:14.693  6131  6131 I AppIconSolution: return adaptive icon for com.samsung.android.app.omcagent, isNight = false
+12-16 12:00:14.709  6131  6131 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-16 12:00:14.709  6131  6131 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-16 12:00:14.757 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:14.760  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 3
+12-16 12:00:14.764  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:14.765  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:14.766  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:14.766  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:14.782  2115  2896 I thermal_core: pivot(AP) : 260, skin : 238
+12-16 12:00:14.782  2115  2896 I vendor.samsung.hardware.thermal-service: index = 10.000000
+12-16 12:00:14.782  2115  2896 I vendor.samsung.hardware.thermal-service: 2 / 10
+12-16 12:00:14.785  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:14.789  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:14.843 20141 20141 I wpa_supplicant: Heartbeat 90
+12-16 12:00:14.865  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:15.003 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:15.006  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-16 12:00:15.010  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:15.010  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:15.012  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:15.012  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:15.062  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:15.083  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:15.180  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:15.365  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:15.400  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 300, isSameBssidAndFreq true
+12-16 12:00:15.401  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451215401 lastDateWindow=1797450872000
+12-16 12:00:15.401  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2935 / 2214 / 1.09 (364) / 286 / -49.0 || 100.0 : 286.00 / 0.5 : 0.92 / 0.55 : 0.75 / B (B) || 2df4c5f05500: 0.321 / 24.917 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 976785 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:15.403  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:15.577  1142  1142 D io_stats: !@   8,0 r 307729 19689264 w 202490 17966384 d 9702 13904612 f 5515 28891 iot 36168 0 th 0 0 0 pt 0 inp 0 0 976.961
+12-16 12:00:15.577  1142  1142 D io_stats: !@ Read_top(KB): litert_lm_main:normal(3306) 116 kworker/u33:5:/(337) 24
+12-16 12:00:15.577  1142  1142 D io_stats: !@ Write_top(KB): system_server:normal(2922) 44
+12-16 12:00:15.680  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:15.753 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:15.757  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:15.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:15.762  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 239
+12-16 12:00:15.762  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:15.763  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:15.773  2061  5823 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):101,u(bl):100,if:101,sm:15,si:0,ps:0(N:8)
+12-16 12:00:15.783  2115  2896 I thermal_core: pivot(AP) : 264, skin : 238
+12-16 12:00:15.783  2115  2896 I vendor.samsung.hardware.thermal-service: index = 16.200000
+12-16 12:00:15.783  2115  2896 I vendor.samsung.hardware.thermal-service: 3 / 10
+12-16 12:00:15.865  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:16.004 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:16.007  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:16.011  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:16.011  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:16.012  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:16.013  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:16.063  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:16.084  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:16.182  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:16.366  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:16.684  2922  6299 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:16.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:16.758  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:16.763  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:16.763  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:16.764  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:16.764  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:16.783  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:16.785  2115  2896 I thermal_core: pivot(AP) : 267, skin : 238
+12-16 12:00:16.785  2115  2896 I vendor.samsung.hardware.thermal-service: index = 21.400000
+12-16 12:00:16.785  2115  2896 I vendor.samsung.hardware.thermal-service: 4 / 10
+12-16 12:00:16.788  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:16.867  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:17.005 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:17.008  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:17.013  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:17.013  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:17.014  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:17.014  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:17.064  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:17.085  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:17.185  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:17.282  6039  7766 D PhoneInterfaceManager: setDataEnabledForReason() Reason=1 Pid=2922 App=system
+12-16 12:00:17.367  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:17.578  1142  1142 D io_stats: !@   8,64 r 599 153092 w 1892 485632 d 0 0 f 0 0 iot 27384 0 th 0 0 0 pt 0 inp 0 0 978.962
+12-16 12:00:17.578  1142  1142 D io_stats: !@   8,0 r 307729 19689264 w 202512 17975376 d 9702 13904612 f 5516 28894 iot 36176 0 th 0 0 0 pt 0 inp 0 0 978.962
+12-16 12:00:17.687  2922  6299 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:17.755 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:17.760  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:17.764  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:17.764  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:17.766  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:17.766  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:17.785  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:17.786  2115  2896 I thermal_core: pivot(AP) : 271, skin : 238
+12-16 12:00:17.786  2115  2896 I vendor.samsung.hardware.thermal-service: index = 25.400000
+12-16 12:00:17.786  2115  2896 I vendor.samsung.hardware.thermal-service: 5 / 10
+12-16 12:00:17.789  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:17.868  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:18.002 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:18.006  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-16 12:00:18.010  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:18.010  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:18.011  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:18.012  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:18.066  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:18.083  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:18.187  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:18.245  2185  2214 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-16 12:00:18.245  2185  2214 D HeatmapThread: ECT: running ectMain for 10 samples
+12-16 12:00:18.251  2185  2214 D HeatmapThread: Heatmap currtime: 29957520 , prevtime: 29957505 , plugstarttime: 342834 , prevv_dsoh_update_time: 29957505
+12-16 12:00:18.251  2185  2214 D HeatmapThread: cam(heatmap) updating
+12-16 12:00:18.251  2185  2214 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-16 12:00:18.368  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:18.410  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 301, isSameBssidAndFreq true
+12-16 12:00:18.411  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451218411 lastDateWindow=1797450872000
+12-16 12:00:18.411  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2939 / 2148 / 1.09 (362) / 286 / -49.0 || 100.0 : 286.00 / 0.5 : 0.92 / 0.55 : 0.73 / B (B) || 2df4c5f05500: 0.295 / 27.074 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 979795 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:18.413  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:18.551  8136  8136 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:49:1478784:3398400:883200:1403903:2745600:787200:861:902:222
+12-16 12:00:18.689  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:18.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:18.757  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:18.761  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:18.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:18.762  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:18.763  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:18.782  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:18.786  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:18.787  2115  2896 I thermal_core: pivot(AP) : 274, skin : 238
+12-16 12:00:18.787  2115  2896 I vendor.samsung.hardware.thermal-service: index = 29.200000
+12-16 12:00:18.787  2115  2896 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-16 12:00:18.793 20141 20141 I wpa_supplicant: nl80211: Vendor event: wiphy=0 vendor_id=0x1374 subcmd=182
+12-16 12:00:18.793  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] wait_event:Wait done with Cmd 103
+12-16 12:00:18.793  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] do_listen_events: Rcvd valid Netlink Cmd 0 Err 0
+12-16 12:00:18.793  2064 20137 I WifiHAL : event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xb6
+12-16 12:00:18.793  2548  2548 I cnss-daemon: nl80211 response handler invoked
+12-16 12:00:18.793  2548  2548 I cnss-daemon: nl80211_response_handler: cmd 103, vendorID 4980, subcmd 182  received
+12-16 12:00:18.869  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:19.004 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:19.007  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:19.011  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:19.012  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:19.013  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:19.013  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:19.067  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:19.084  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:19.190  2922  6299 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:19.369  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:19.579  1142  1142 D io_stats: !@ Read_top(KB): litert_lm_main:normal(3306) 52
+12-16 12:00:19.579  1142  1142 D io_stats: !@ Write_top(KB): kworker/u33:0:/(31851) 8956 jbd2/sda7-8:/(1094) 68 system_server:normal(2922) 44
+12-16 12:00:19.691  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:19.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:19.758  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:19.763  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:19.763  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:19.764  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:19.764  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:19.789  2115  2896 I thermal_core: pivot(AP) : 276, skin : 238
+12-16 12:00:19.789  2115  2896 I vendor.samsung.hardware.thermal-service: index = 32.400000
+12-16 12:00:19.789  2115  2896 I vendor.samsung.hardware.thermal-service: 7 / 2
+12-16 12:00:19.808  8136  9559 I SDHMS:x : SIOP:: AP:276 BAT:200 USB:185 CHG:246 PA:277 WIFI:242 CF:229 BLK:0 SUBBAT:0 LRPTHM:234 SKIN:244 SKINF:244 SKINB:242 LRP:244 LRF:244 LRB:242 APT:243 APR:240 RCV:234 SPK:209 CHGF:239 CHGR:211 MEMF:244 MEMR:242 WIFIF:235 WIFIR:238 VAP:231 VWIFI:227 AMB2:148 NNP:216 OOD:96 AVGCUR:-125 AVGSYS:469 POWER:-549
+12-16 12:00:19.808  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=21
+12-16 12:00:19.808  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=21
+12-16 12:00:19.809  2065  2078 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-16 12:00:19.809  2065  2078 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:19.809  2065  2078 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 21
+12-16 12:00:19.809  2065  2078 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-16 12:00:19.809  2065  2078 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:19.810  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:19.810  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:19.810  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=23
+12-16 12:00:19.810  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=23
+12-16 12:00:19.810  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-16 12:00:19.811  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:19.811  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 23
+12-16 12:00:19.811  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-16 12:00:19.811  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:19.811  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:19.811  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:19.812  8136  8303 I n2      : limitGPUFreq:: freq = 902
+12-16 12:00:19.812  8136  8303 I SemDvfsHyPerManager: acquire hyper - SIOP_GPU_FREQ_MAX/8136@5, type = 536875010
+12-16 12:00:19.812  2068  2169 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 33142016 [8136 / 5]  HINT :     list : [GPUMaxFreq / 902] 
+12-16 12:00:19.869  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:20.005 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:20.008  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:20.012  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:20.013  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:20.014  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:20.014  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:20.019  2922  4419 D ActivityManager: freezing 6315 com.android.settings
+12-16 12:00:20.021  2922  4419 D ActivityManager: freezing 28109 com.samsung.android.provider.filterprovider
+12-16 12:00:20.022  2922  4419 D ActivityManager: freezing 12470 com.samsung.android.forest
+12-16 12:00:20.022  2922  4419 D ActivityManager: freezing 30216 com.android.keychain
+12-16 12:00:20.023  2922  4419 D ActivityManager: freezing 29485 com.samsung.android.dqagent
+12-16 12:00:20.069  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:20.085  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:20.191  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:20.213  2922  5734 D WifiConnectivityMonitor.NetworkStatsAnalyzer: Backhaul result - RSSI:-49, CE:2, PE:2, TI:4, PTI:4, TW:0, PTW:0, Tx:4253, Rx:13174, TxS:4253, RxS:8609, RESULT:true, IC:0, ICT:5, WC:0, WCT:5, R:0, RC:0, IE:0, EC:0
+12-16 12:00:20.370  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:20.693  2922  8529 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:20.756 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:20.760  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:20.764  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:20.765  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:20.765  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:20.765  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:20.808  2115  2896 I thermal_core: pivot(AP) : 279, skin : 244
+12-16 12:00:20.808  2115  2896 I vendor.samsung.hardware.thermal-service: index = 34.200000
+12-16 12:00:20.808  2115  2896 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-16 12:00:20.870  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:21.002 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:21.006  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:21.010  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:21.010  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:21.011  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:21.011  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:21.070  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:21.082  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-16 12:00:21.193  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:21.308  2061  5823 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.595,-0.144,1.847, ar,255, ver,15, pedo,1,e,1,i,3
+12-16 12:00:21.370  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:21.418  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 302, isSameBssidAndFreq true
+12-16 12:00:21.419  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451221419 lastDateWindow=1797450872000
+12-16 12:00:21.419  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2940 / 2223 / 1.09 (350) / 286 / -49.0 || 100.0 : 286.00 / 0.5 : 0.91 / 0.55 : 0.76 / B (B) || 2df4c5f05500: 0.323 / 24.752 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 982803 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:21.422  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:21.649  6039  7766 D PhoneInterfaceManager: setDataEnabledForReason() Reason=1 Pid=2922 App=system
+12-16 12:00:21.694  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:21.753 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:21.757  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:21.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:21.762  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:21.762  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:21.763  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:21.809  2115  2896 I thermal_core: pivot(AP) : 282, skin : 244
+12-16 12:00:21.809  2115  2896 I vendor.samsung.hardware.thermal-service: index = 36.000000
+12-16 12:00:21.809  2115  2896 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-16 12:00:21.830  8136  9559 I SDHMS:x : SIOP:: AP:282 BAT:202 USB:185 CHG:251 PA:282 WIFI:247 CF:233 BLK:0 SUBBAT:0 LRPTHM:238 SKIN:246 SKINF:246 SKINB:244 LRP:246 LRF:246 LRB:244 APT:245 APR:242 RCV:236 SPK:209 CHGF:241 CHGR:212 MEMF:246 MEMR:244 WIFIF:237 WIFIR:240 VAP:232 VWIFI:227 AMB2:148 NNP:216 OOD:97 AVGCUR:-125 AVGSYS:469 POWER:-549
+12-16 12:00:21.830  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=21
+12-16 12:00:21.831  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=21
+12-16 12:00:21.831  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-16 12:00:21.831  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:21.831  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 21
+12-16 12:00:21.832  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-16 12:00:21.832  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:21.832  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:21.832  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:21.832  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:21.832  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:21.832  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-16 12:00:21.833  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:21.833  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 24
+12-16 12:00:21.833  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-16 12:00:21.833  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:21.833  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:21.833  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:21.870  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:22.005 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:22.007  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:22.011  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:22.013  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:22.014  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:22.014  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:22.071  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:22.086  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:22.156  2922 14650 I AfterimageCompensationService: AfcThread mLuminance : 1 , AfpcPeriodCount : 31 , rotation : 0 , AOD : false
+12-16 12:00:22.156  2922 14650 D mAFPC_ABC: [READ] Start nativeDataRead : size : 1
+12-16 12:00:22.157  2922 14650 I SurfaceComposerClient: captureDisplay:Display-4630946778867403923
+12-16 12:00:22.157  2083  2083 I SnapAlloc: Using graphics libs for alignment calculations
+12-16 12:00:22.158  2212  2853 I SurfaceFlinger: Capture layer list: 	 com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240(preserveDisplayColors:0)
+12-16 12:00:22.158  2212  2853 I SurfaceFlinger: Capture layer list: 	 StatusBar$_6131#95(preserveDisplayColors:0)
+12-16 12:00:22.158  2212  2853 I SurfaceFlinger: Capture layer list: 	 com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6717#225(preserveDisplayColors:0)
+12-16 12:00:22.158  2212  2853 I SurfaceFlinger: Capture layer list: 	 NavigationBar0$_6131#94(preserveDisplayColors:0)
+12-16 12:00:22.158  2212  2288 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer ScreenCaptureFillLayer at index 0
+12-16 12:00:22.158  2212  2288 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240 at index 1
+12-16 12:00:22.158  2212  2288 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer StatusBar$_6131#95 at index 2
+12-16 12:00:22.158  2212  2288 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6717#225 at index 3
+12-16 12:00:22.159  2212  2288 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer NavigationBar0$_6131#94 at index 4
+12-16 12:00:22.161  2922 14650 D mAFPC_ABC: [READ] luminance = 1
+12-16 12:00:22.161  2922 14650 D mAFPC_ABC: [READ] w = 1080, h = 2340, s = 8, f = 4, s_size = 10183680, luminance = 1, count = 31, captureOrientation = 0
+12-16 12:00:22.191  2922 14650 E mAFPC_ABC: [READ] [TYPE : 0] saProcess : 0
+12-16 12:00:22.191  2922 14650 D mAFPC_ABC: [READ] END nativeDataRead
+12-16 12:00:22.195  2922  8529 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:22.371  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:22.696  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:22.756 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:22.758  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:22.763  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:22.763  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:22.763  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:22.764  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:22.783  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:22.788  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:22.831  2115  2896 I thermal_core: pivot(AP) : 285, skin : 246
+12-16 12:00:22.831  2115  2896 I vendor.samsung.hardware.thermal-service: index = 37.200000
+12-16 12:00:22.831  2115  2896 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-16 12:00:22.870  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:23.005 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:23.008  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:23.013  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:23.013  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:23.014  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:23.015  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:23.073  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:23.086  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-16 12:00:23.198  2922  8529 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:23.371  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:23.580  1142  1142 D io_stats: !@   8,0 r 307735 19689320 w 202549 17984676 d 9703 13904616 f 5517 28900 iot 36196 0 th 0 0 0 pt 0 inp 0 0 984.964
+12-16 12:00:23.580  1142  1142 D io_stats: !@ Read_top(KB): litert_lm_main:normal(3306) 4
+12-16 12:00:23.580  1142  1142 D io_stats: !@ Write_top(KB): kworker/u33:1:/(132) 9156 system_server:normal(2922) 36 kworker/u33:2:/(391) 28
+12-16 12:00:23.698  2922  8529 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:23.756 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:23.760  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:23.764  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:23.764  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:23.765  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:23.766  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:23.793 20141 20141 I wpa_supplicant: nl80211: Vendor event: wiphy=0 vendor_id=0x1374 subcmd=182
+12-16 12:00:23.793  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] wait_event:Wait done with Cmd 103
+12-16 12:00:23.793  2064 20137 I WifiHAL : event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xb6
+12-16 12:00:23.793  2548  2548 I cnss-daemon: nl80211 response handler invoked
+12-16 12:00:23.793  2599 20138 D LOWI-9.0.1.132: [LOWI-Scan] do_listen_events: Rcvd valid Netlink Cmd 0 Err 0
+12-16 12:00:23.794  2548  2548 I cnss-daemon: nl80211_response_handler: cmd 103, vendorID 4980, subcmd 182  received
+12-16 12:00:23.832  2115  2896 I thermal_core: pivot(AP) : 287, skin : 246
+12-16 12:00:23.832  2115  2896 I vendor.samsung.hardware.thermal-service: index = 38.200000
+12-16 12:00:23.832  2115  2896 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-16 12:00:23.851  8136  9559 I SDHMS:x : SIOP:: AP:287 BAT:203 USB:185 CHG:256 PA:287 WIFI:251 CF:236 BLK:0 SUBBAT:0 LRPTHM:242 SKIN:248 SKINF:248 SKINB:246 LRP:248 LRF:248 LRB:246 APT:246 APR:244 RCV:237 SPK:208 CHGF:243 CHGR:212 MEMF:248 MEMR:246 WIFIF:238 WIFIR:241 VAP:233 VWIFI:228 AMB2:148 NNP:213 OOD:100 AVGCUR:-345 AVGSYS:830 POWER:-1516
+12-16 12:00:23.851  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=21
+12-16 12:00:23.851  2152  2152 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=21
+12-16 12:00:23.852  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-16 12:00:23.852  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:23.852  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 21
+12-16 12:00:23.852  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-16 12:00:23.852  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:23.852  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:23.853  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:23.853  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:23.853  2152  2152 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:23.853  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-16 12:00:23.853  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:23.854  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 24
+12-16 12:00:23.854  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-16 12:00:23.854  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:23.854  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:23.854  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:23.872  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:24.002 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:24.006  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:24.010  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:24.010  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:24.011  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:24.013  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:24.075  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:24.083  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:24.200  2922  8529 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:24.373  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:24.413  2061  5823 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):101,u(bl):100,if:101,sm:0,si:0,ps:0(N:8)
+12-16 12:00:24.428  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 303, isSameBssidAndFreq true
+12-16 12:00:24.428  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451224428 lastDateWindow=1797450872000
+12-16 12:00:24.428  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2937 / 2173 / 1.07 (347) / 286 / -50.0 || 100.0 : 286.00 / 0.5 : 0.93 / 0.55 : 0.74 / B (B) || 2df4c5f05500: 0.305 / 26.250 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 985812 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:24.432  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:24.449  2922  5698 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:6
+12-16 12:00:24.449  2922  5698 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
+12-16 12:00:24.449  2922  5698 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:4
+12-16 12:00:24.449  2922  5698 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
+12-16 12:00:24.450  2922  5698 I SemWifiIntelligentTrainingManager: Tr. cond. check: false / 2 (2) / true / 0 (1)
+12-16 12:00:24.450  2922  5698 I BatteryService_BatteryPropertiesRegistrar: [getProperty]id:6
+12-16 12:00:24.450  2922  5698 I BatteryService_BatteryPropertiesRegistrar: [getProperty]prop.long:-9223372036854775808 ,prop.string:null
+12-16 12:00:24.700  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:24.753 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:24.758  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:24.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:24.761  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:24.763  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:24.763  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:24.844 20141 20141 I wpa_supplicant: Heartbeat 91
+12-16 12:00:24.851  2115  2896 I thermal_core: pivot(AP) : 289, skin : 248
+12-16 12:00:24.851  2115  2896 I vendor.samsung.hardware.thermal-service: index = 38.800000
+12-16 12:00:24.851  2115  2896 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-16 12:00:24.873  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:25.004 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:25.007  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:25.011  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:25.012  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:25.013  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:25.013  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:25.076  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:25.084  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:25.202  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:25.373  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:25.581  1142  1142 D io_stats: !@   8,0 r 307738 19689340 w 202552 17984684 d 9703 13904616 f 5517 28901 iot 36204 0 th 0 0 0 pt 0 inp 0 0 986.965
+12-16 12:00:25.703  2922  6925 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:25.755 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:25.758  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:25.763  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:25.763  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:25.764  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:25.764  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:25.783  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:25.788  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:25.852  2115  2896 I thermal_core: pivot(AP) : 291, skin : 248
+12-16 12:00:25.852  2115  2896 I vendor.samsung.hardware.thermal-service: index = 40.400000
+12-16 12:00:25.852  2115  2896 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-16 12:00:25.871  8136  9559 I SDHMS:x : SIOP:: AP:292 BAT:204 USB:186 CHG:260 PA:292 WIFI:255 CF:239 BLK:0 SUBBAT:0 LRPTHM:245 SKIN:249 SKINF:249 SKINB:247 LRP:249 LRF:249 LRB:247 APT:248 APR:245 RCV:238 SPK:207 CHGF:244 CHGR:212 MEMF:249 MEMR:247 WIFIF:239 WIFIR:242 VAP:234 VWIFI:228 AMB2:149 NNP:212 OOD:102 AVGCUR:-345 AVGSYS:830 POWER:-1516
+12-16 12:00:25.871  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=21
+12-16 12:00:25.871  2152  2152 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=21
+12-16 12:00:25.872  2065  2078 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-16 12:00:25.872  2065  2078 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:25.872  2065  2078 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 21
+12-16 12:00:25.872  2065  2078 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-16 12:00:25.872  2065  2078 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:25.872  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:25.872  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:25.872  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:25.872  2152  2152 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:25.873  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-16 12:00:25.873  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:25.873  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 24
+12-16 12:00:25.873  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-16 12:00:25.873  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:25.873  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:25.873  2152  2152 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:25.875  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:25.990  2922  2981 W system_server: Missing inline cache for android.net.NetworkStatsHistory android.net.NetworkStatsCollection.getHistory(android.net.NetworkTemplate, android.telephony.SubscriptionPlan, int, int, int, int, long, long, int, int)
+12-16 12:00:25.990  2922  2981 W system_server: Missing inline cache for android.net.NetworkStatsHistory android.net.NetworkStatsCollection.getHistory(android.net.NetworkTemplate, android.telephony.SubscriptionPlan, int, int, int, int, long, long, int, int)
+12-16 12:00:25.992  6039  7766 D PhoneInterfaceManager: setDataEnabledForReason() Reason=1 Pid=2922 App=system
+12-16 12:00:26.005 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:26.009  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-16 12:00:26.013  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:26.013  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:26.014  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:26.014  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:26.078  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:26.085  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-16 12:00:26.205  2922  8529 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:26.375  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:26.499  2922  5589 W DeviceStorageMonitorService: updateBroadcasts(/data) oldLevel:0, newLevel:0, seq:1
+12-16 12:00:26.500  2922  5589 D DeviceStorageMonitorService: Available File Node Number is [12793356]
+12-16 12:00:26.500  2922  5589 W DeviceStorageMonitorService: updateBroadcasts_filenode(/data) fn_oldLevel:0, fn_newLevel:0, seq:1
+12-16 12:00:26.705  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:26.755 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:26.760  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:26.764  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:26.765  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:26.765  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:26.766  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:26.785  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:26.789  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:26.871  2115  2896 I thermal_core: pivot(AP) : 293, skin : 249
+12-16 12:00:26.871  2115  2896 I vendor.samsung.hardware.thermal-service: index = 41.600000
+12-16 12:00:26.871  2115  2896 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-16 12:00:26.875  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:27.002 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:27.006  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-16 12:00:27.010  2212  2853 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:27.010  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: Normal
+12-16 12:00:27.011  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:27.012  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10363 frameRateHz=60.00001}]
+12-16 12:00:27.080  2922  5730 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:27.083  2084  2297 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-16 12:00:27.206  2922  7281 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:27.376  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:27.392  3306  3306 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e3c0a050, name=CpuAccelerator
+12-16 12:00:27.392  3306  3306 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e3c0aa60, name=LiteRT GPU
+12-16 12:00:27.418  3306  3306 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e3c2dc90, name=CpuAccelerator
+12-16 12:00:27.418  3306  3306 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e3c25480, name=LiteRT GPU
+12-16 12:00:27.433  2922 20363 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 304, isSameBssidAndFreq true
+12-16 12:00:27.434  2922  5699 E SemWifiLinkQualityMonitor: Too old or invalid TMI: currentTime=1797451227434 lastDateWindow=1797450872000
+12-16 12:00:27.434  2922  5699 I SemWifiLinkQualityMonitor: Link stat: 2938 / 2235 / 1.10 (341) / 286 / -50.0 || 100.0 : 286.00 / 0.5 : 0.91 / 0.55 : 0.76 / B (B) || 2df4c5f05500: 0.329 / 24.325 / N / V || N N / 0 0 / N 2.0 / N -1 0.000 0.000 / N / X 0 / 988818 0 0 || 2026-12-16 11:54:32  / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0 / 0: 0 0 0 0 0 0
+12-16 12:00:27.435  2922  5701 I SemInsManager: 2df4c5f05 | X,0,0,0,60,0,0,0,0,N,N,N,0 | X, X, X | X,X,X,X,X
+12-16 12:00:27.582  1142  1142 D io_stats: !@   8,64 r 599 153092 w 1892 485632 d 0 0 f 0 0 iot 27384 0 th 0 0 0 pt 0 inp 0 0 988.966
+12-16 12:00:27.582  1142  1142 D io_stats: !@   8,0 r 307766 19692464 w 202574 17993360 d 9703 13904616 f 5517 28904 iot 36216 0 th 0 0 0 pt 0 inp 0 0 988.966
+12-16 12:00:27.582  1142  1142 D io_stats: !@ Read_top(KB): litert_lm_main:normal(3306) 3132 kworker/6:0H:/(68) 8 system_server:normal(2922) 4
+12-16 12:00:27.582  1142  1142 D io_stats: !@ Write_top(KB): kworker/u33:2:/(391) 8640 system_server:normal(2922) 44
+12-16 12:00:27.708  2922  6299 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:27.754 32188 32188 I VRI[BackdropActivity]@fd7f42: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@fd7f42
+12-16 12:00:27.758  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-16 12:00:27.761  2212  2212 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_32188#240] setFrameRateCategory: NoPreference
+12-16 12:00:27.762  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:27.762  2922  3033 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-16 12:00:27.763  2922  3033 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-16 12:00:27.782  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-16 12:00:27.786  2212  2284 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-16 12:00:27.859  2922  3151 I ActivityManager: Changes in 10342 15 to 19, 256 to 0
+12-16 12:00:27.859  2922  3151 I ActivityManager: Changes in 10119 15 to 19, 256 to 0
+12-16 12:00:27.859  2922  3151 I ActivityManager: Changes in 10116 15 to 19, 256 to 0
+12-16 12:00:27.872  2115  2896 I thermal_core: pivot(AP) : 290, skin : 249
+12-16 12:00:27.873  2115  2896 I vendor.samsung.hardware.thermal-service: index = 42.000000
+12-16 12:00:27.873  2115  2896 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-16 12:00:27.874 28254 28254 I Reminder$ReminderCache: trimMemory 40
+12-16 12:00:27.877  2922  5682 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-16 12:00:27.893  8136  9559 I SDHMS:x : SIOP:: AP:290 BAT:206 USB:185 CHG:262 PA:292 WIFI:258 CF:243 BLK:0 SUBBAT:0 LRPTHM:248 SKIN:251 SKINF:251 SKINB:249 LRP:251 LRF:251 LRB:249 APT:249 APR:248 RCV:241 SPK:208 CHGF:246 CHGR:214 MEMF:251 MEMR:249 WIFIF:241 WIFIR:244 VAP:235 VWIFI:229 AMB2:148 NNP:212 OOD:104 AVGCUR:-345 AVGSYS:830 POWER:-1516
+12-16 12:00:27.893  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=21
+12-16 12:00:27.893  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=21
+12-16 12:00:27.894  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-16 12:00:27.894  2065  3072 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:27.894  2065  3072 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 21
+12-16 12:00:27.894  2065  3072 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-16 12:00:27.894  2065  3072 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:27.894  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:27.895  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:27.895  8136  9559 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:27.896  2152  3955 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=24
+12-16 12:00:27.896  2065  2078 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-16 12:00:27.896  2065  2078 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-16 12:00:27.896  2065  2078 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 24
+12-16 12:00:27.896  2065  2078 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-16 12:00:27.896  2065  2078 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-16 12:00:27.896  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-16 12:00:27.896  2152  3955 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 

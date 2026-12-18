@@ -1,0 +1,32 @@
+1797450306 ddp_cell.sh start cell=litert-lm-gpu_litert-community_Qwen3-0.6B_short-chat runs=3 cooldown=120 mask=none timeout=1080 budget=3480
+1797450306 provenance written
+1797450306 run 1 start
+1797450315 run 1 end exit=0
+1797450315 cooldown 120 s
+1797450435 run 2 start
+1797450442 run 2 end exit=0
+1797450442 cooldown 120 s
+1797450562 run 3 start
+1797450570 run 3 end exit=0
+1797450570 all runs finished
+total 476
+-rw-rw-rw- 1 shell shell   3201 2026-12-16 11:45 provenance.txt
+-rw-rw-rw- 1 shell shell  17447 2026-12-16 11:45 run1.engine.txt
+-rw-rw-rw- 1 shell shell      0 2026-12-16 11:45 run1.err
+-rw-rw-rw- 1 shell shell      2 2026-12-16 11:45 run1.exit
+-rw-rw-rw- 1 shell shell  18424 2026-12-16 11:45 run1.log
+-rw-rw-rw- 1 shell shell  19089 2026-12-16 11:45 run1.state
+-rw-rw-rw- 1 shell shell 137625 2026-12-16 11:45 run1_logcat.txt
+-rw-rw-rw- 1 shell shell  17786 2026-12-16 11:47 run2.engine.txt
+-rw-rw-rw- 1 shell shell      0 2026-12-16 11:47 run2.err
+-rw-rw-rw- 1 shell shell      2 2026-12-16 11:47 run2.exit
+-rw-rw-rw- 1 shell shell  18580 2026-12-16 11:47 run2.log
+-rw-rw-rw- 1 shell shell  19909 2026-12-16 11:47 run2.state
+-rw-rw-rw- 1 shell shell  67524 2026-12-16 11:47 run2_logcat.txt
+-rw-rw-rw- 1 shell shell  17787 2026-12-16 11:49 run3.engine.txt
+-rw-rw-rw- 1 shell shell      0 2026-12-16 11:49 run3.err
+-rw-rw-rw- 1 shell shell      2 2026-12-16 11:49 run3.exit
+-rw-rw-rw- 1 shell shell  18642 2026-12-16 11:49 run3.log
+-rw-rw-rw- 1 shell shell  19909 2026-12-16 11:49 run3.state
+-rw-rw-rw- 1 shell shell  72263 2026-12-16 11:49 run3_logcat.txt
+-rw-rw-rw- 1 shell shell    406 2026-12-16 11:49 wrapper.log

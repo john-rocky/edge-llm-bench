@@ -1,0 +1,7 @@
+Here are 25 distinct things an on-device AI on a phone can do that a cloud model generally cannot:
+
+1. **Real-time Local Voice Commands:** On-device AI can process voice commands instantaneously without the latency of sending audio to the cloud. This makes interactions like unlocking the screen or changing brightness feel significantly faster and more private.
+2. **Immediate Image Filtering and Manipulation:** The phone can apply complex, real-time filters or perform minor image edits instantly using local models. This allows for immediate, privacy-sensitive adjustments to photos without needing a network connection.
+3. **On-Device Language Translation for Secure Communication:** A phone can translate text or spoken words instantly within a secure local environment. This is crucial for sensitive conversations where data transmission to a remote server is undesirable.
+4. **Instantaneous Background Processing of Sensitive Data:** Certain security or privacy-focused AI functions, like identifying and masking specific patterns in local documents, can run entirely on the device. This ensures that personal data never leaves the phone's secure boundaries.
+5. **Low-Latency Gaming Enhancements:** AI can analyze the immediate visual and input data from a game to make rapid, localized adjustments to the game mechanics. This results in a smoother, more responsive

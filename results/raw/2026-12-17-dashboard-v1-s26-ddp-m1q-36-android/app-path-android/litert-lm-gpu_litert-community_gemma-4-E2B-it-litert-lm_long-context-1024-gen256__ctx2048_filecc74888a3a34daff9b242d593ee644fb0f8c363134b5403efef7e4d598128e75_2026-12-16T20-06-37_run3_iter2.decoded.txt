@@ -1,0 +1,11 @@
+Here are 25 distinct things an on-device AI can do on a phone that a cloud-based model generally cannot:
+
+1. **Real-time, offline voice command processing:** On-device models can process voice commands instantly without an internet connection, making them perfect for private or disconnected use cases. This local processing ensures low latency for commands like "turn off the screen" or "play music."
+
+2. **Instantaneous image/video classification and tagging:** The phone can analyze a photo taken immediately and provide instant labels or object detection results without needing to upload the data. This capability is crucial for quick, privacy-conscious content organization right at the point of capture.
+
+3. **Biometric authentication for local data:** AI models can process biometric data, such as face scans or fingerprint patterns, locally to unlock apps or access secure local files. This keeps sensitive personal information completely off external servers, enhancing user trust in security.
+
+4. **On-the-fly natural language processing (NLP) for local text summarization:** The device can summarize long documents, emails, or notes immediately upon opening them, even if the connection is poor. This provides an immediate productivity boost without the delay of an API call to a remote server.
+
+5. **
