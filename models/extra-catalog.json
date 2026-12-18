@@ -26,6 +26,18 @@
    "parameterCountB": 0.873
   },
   {
+   "id": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0",
+   "displayName": "LFM2.5-1.2B-Instruct (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Instruct-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Instruct-Q8_0.gguf",
+   "onDiskSizeMB": 1246,
+   "parameterCountB": 1.17
+  },
+  {
    "id": "Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0",
    "displayName": "Qwen3-1.7B (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -48,6 +60,18 @@
    "primaryFile": "Qwen3.5-2B-Q8_0.gguf",
    "onDiskSizeMB": 2012,
    "parameterCountB": 2.27
+  },
+  {
+   "id": "LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0",
+   "displayName": "LFM2.5-2.6B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "LiquidAI/LFM2.5-2.6B-GGUF",
+   "hfFilePatterns": [
+    "LFM2.5-2.6B-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM2.5-2.6B-Q8_0.gguf",
+   "onDiskSizeMB": 2875,
+   "parameterCountB": 2.7
   }
  ],
  "mlx-swift": [
@@ -76,6 +100,18 @@
    "parameterCountB": 0.873
   },
   {
+   "id": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit",
+   "displayName": "LFM2.5-1.2B-Instruct (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 1244,
+   "parameterCountB": 1.17
+  },
+  {
    "id": "Qwen/Qwen3-1.7B-MLX-8bit",
    "displayName": "Qwen3-1.7B (w8)",
    "quantization": "body 8-bit group 128; embedding 8-bit group 128",
@@ -98,9 +134,33 @@
    "primaryFile": "",
    "onDiskSizeMB": 2663,
    "parameterCountB": 2.27
+  },
+  {
+   "id": "LiquidAI/LFM2.5-2.6B-MLX-8bit",
+   "displayName": "LFM2.5-2.6B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "LiquidAI/LFM2.5-2.6B-MLX-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2866,
+   "parameterCountB": 2.7
   }
  ],
  "litert-lm": [
+  {
+   "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8",
+   "displayName": "LFM2.5-1.2B-Instruct (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM2.5-1.2B-Instruct",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Instruct_int8.litertlm"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Instruct_int8.litertlm",
+   "onDiskSizeMB": 1247,
+   "parameterCountB": 1.17
+  },
   {
    "id": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200",
    "displayName": "Qwen3.5 2B (w8)",
@@ -112,6 +172,18 @@
    "primaryFile": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
    "onDiskSizeMB": 2043,
    "parameterCountB": 2.27
+  },
+  {
+   "id": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8",
+   "displayName": "LFM2.5-2.6B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM2.5-2.6B",
+   "hfFilePatterns": [
+    "LFM2.5-2.6B_int8.litertlm"
+   ],
+   "primaryFile": "LFM2.5-2.6B_int8.litertlm",
+   "onDiskSizeMB": 2868,
+   "parameterCountB": 2.7
   }
  ]
 }

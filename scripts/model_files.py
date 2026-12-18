@@ -213,6 +213,9 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=()) -> dict
                 continue
             if any(x["runtime"] == runtime and x["sha256"] == f["sha256"] for x in files) and runtime == "litert-lm":
                 continue  # the second account mirrors files of the first
+            if re.search(r"[\s,]", ref):
+                unread.append({"runtime": runtime, "ref": ref, "error": "ValueError: a name a table line cannot hold"})
+                continue
             files.append({"runtime": runtime, **f, "set": None})
     in_set = agreed(files, known)
     for s, slots in in_set.items():

@@ -1,0 +1,41 @@
+{
+ "ref": "LiquidAI/LFM2.5-2.6B-MLX-8bit",
+ "runtime": "mlx-swift",
+ "sha256": "99765056349af6d4479eb57daaca3217e1e0cedf802752e9f321ad420e003bc3",
+ "on": "Linux x86_64 (WSL)",
+ "backend": "cpu",
+ "date": "2026-12-19",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\nThe user is asking for the capital of France. This is a straightforward factual question. The answer is Paris. I need to answer in one short sentence as instructed. I should keep it concise and direct.\n</think>\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "(?<![\\d.,/\\-−])42(?!\\d|[.,/]\\d|e\\d)",
+   "text": "The user is asking a simple arithmetic question: \"What is 12 plus 30?\"\nThe constraint is to answer with the number only.\n\nCalculation: 12 + 30 = 42.\n\nThe result is 42.\nThe format must be just the number.</think>42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "The user is asking for the day that comes after Monday.\nThe constraint is to answer with one word.\n\n1.  Identify the day after Monday: Tuesday.\n2.  Check the constraint: \"Answer with one word.\"\n3.  \"Tuesday\" is one word.\n\nFinal answer: Tuesday.</think>Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "The user is asking for the chemical formula of water.\nThe constraint is to answer with the formula *only*.\n\n1.  **Identify the chemical substance:** Water.\n2.  **Determine the chemical formula:** H₂O (two hydrogen atoms bonded to one oxygen atom).\n3.  **Check constraints:** \"Answer with the formula only.\"\n    *   This means no introductory text (e.g., \"The formula is...\").\n    *   No explanatory sentences.\n    *   Just the string \"H₂O\".\n\n4.  **Final Output Generation:** H₂O.</think>H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

@@ -252,7 +252,9 @@ def main() -> int:
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
     for line in ("Copyright 2026 Acme. Distribution is limited exclusively to universities.",
-                 "Copyright (c) 2026 Acme - No redistribution"):
+                 "Copyright (c) 2026 Acme - No redistribution",
+                 "Copyright (c) 2026 Acme Research — Distribution requires prior written permission.",
+                 "Copyright 2026 Acme Research - Resale forbidden."):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "terms on an MIT copyright line")
     eq(ml.standard_licence(("Copyright (c) 2026 Acme Research, Inc.\n\n" + real_mit_terms()).encode()), "mit",
        "a plain MIT copyright line")

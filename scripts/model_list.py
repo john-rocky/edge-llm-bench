@@ -84,8 +84,9 @@ def standard_licence(raw: bytes) -> str | None:
     may only be the title, a version, a URL or a copyright line."""
     text = raw.decode("utf-8", "replace")
     lines = [x.strip() for x in text.splitlines() if x.strip()]
-    owner = re.compile(r"(copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? [^.;:!?]{1,80}?"
-                       r"( (inc|ltd|co|corp|llc|gmbh)\.?)?\.?", re.I)
+    owner = re.compile(r"(copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? "
+                       r"[A-Za-z0-9&'][A-Za-z0-9&' ]{0,60}(,? (inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?"
+                       r"( and (its |the )?(affiliates|contributors|authors))?\.?", re.I)
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
     if any(owner.match(x) and re.search(r"commercial|\b(only|use|no|not)\b|restrict|limited to|prohibit|redistribut", x, re.I) for x in lines):
@@ -151,14 +152,26 @@ def read_licence(base: str, today: str) -> dict:
     return {**out, "note": "not a standard Apache-2.0 or MIT text: a person reads it first"}
 
 
+def stored_answers(f: dict) -> dict:
+    """{backend: answer} from the records in results/answer-check that name this file and this content; the newest
+    record of a backend counts."""
+    out = {}
+    for path in sorted(ROOT.glob("results/answer-check/*/*.json")):
+        r = json.loads(path.read_text())
+        if r.get("ref") == ref_of(f) and r.get("sha256") == f["sha256"] and r.get("runtime") == f["runtime"]:
+            out[r["backend"]] = {"result": answer_check.verdict(r), "on": r["on"], "date": r["date"],
+                                 "record": str(path.relative_to(ROOT))}
+    return out
+
+
 def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
-    """The found files; an answer stays with a file only while its content is the same."""
+    """The found files, each with the answers its stored records give for its name and content."""
     by_ref = {ref_of(f): f for f in old}
     out = []
     for f in found:
         f = {k: v for k, v in f.items()}
-        was = by_ref.pop(ref_of(f), None)
-        f["answers"] = was["answers"] if was and was["sha256"] == f["sha256"] else {}
+        by_ref.pop(ref_of(f), None)
+        f["answers"] = stored_answers(f)
         out.append(f)
     return out + [f for f in by_ref.values() if f.get("by_hand")]
 
@@ -227,7 +240,7 @@ def published(kept: dict) -> tuple[dict, dict]:
             if set(hub) != runs or not all(hub.values()):
                 raise ValueError(f"{m['id']}: its listing and its tree differ: run the intake again")
             same = {p: e for p, e in old["files"].items() if hub.get(p) == e["oid"]}
-            now[m["id"]] = {"commit": m["sha"], "files": same}
+            now[m["id"]] = {"commit": m["sha"], "files": same, "hub": hub}
             fresh = {f"{m['id']}/{p}": o for p, o in hub.items() if p not in same}
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
             base = bases[0] if len(bases) == 1 else ""
@@ -241,6 +254,18 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     enters the list, or is read again when it is in it; a model whose set is not complete enters too, with the reason.
     A tracked file whose content changed on the Hub loses its answers at once, so no row names it."""
     now, new = published(settled(d, json.loads(PUBLISHED.read_text())))
+    hub = {repo: r.pop("hub") for repo, r in now.items() if "hub" in r}  # the repos whose tree was read now
+    for x in d["models"]:
+        moved = [f for f in x["files"] if f.get("runtime") == "litert-lm" and f["repo"] in hub
+                 and hub[f["repo"]].get(f["file"]) != f["sha256"]]
+        for f in moved:
+            f["answers"] = {}  # changed or gone: no row names it from now on
+        if moved:
+            refs = {f"{r}/{p}": o for r in sorted({f["repo"] for f in x["files"] if f["runtime"] == "litert-lm"} & set(hub))
+                    for p, o in hub[r].items()}
+            new.setdefault(x["base"].lower(), {}).update(refs)
+            print(f"{x['base']}: {', '.join(ref_of(f) for f in moved)}: changed or gone on the Hub, read again", flush=True)
+    new = {b: files for b, files in new.items()}
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
     fresh = {r: o for files in new.values() for r, o in files.items()}
     added, done = [], {}  # done: {ref: {"oid", "state"}}
@@ -248,6 +273,12 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         for f in (f for m in d["models"] for f in m["files"]):
             if fresh.get(ref_of(f), f["sha256"]) != f["sha256"]:
                 f["answers"] = {}
+    spelled = {x["base"].lower(): x["base"] for x in d["models"] if x.get("base")}
+    new = {spelled.get(b.lower(), b): f for b, f in new.items()}
+    merged: dict = {}
+    for b, f in new.items():
+        merged.setdefault(b.lower(), (b, {}))[1].update(f)
+    new = dict(merged.values())
     for base, files in sorted(new.items()):
         why = "its card does not name one base model" if not base else skip.get(base.lower()) \
             or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
@@ -267,8 +298,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             print(f"{base}: NOT READ, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
             continue
         shas = {f["sha256"] for f in m["files"]}
-        lasting = {u["ref"]: u["error"] for u in m["unread"]
-                   if not u.get("error", "HTTPError").startswith(("HTTPError", "Connection"))}
+        lasting = {u["ref"]: u["error"] for u in m["unread"] if u.get("error", "").startswith("ValueError")}
         for r, o in files.items():
             if o in shas:
                 done[r] = {"oid": o, "state": "tracked"}

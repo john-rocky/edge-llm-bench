@@ -1,0 +1,41 @@
+{
+ "ref": "LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "e346f3d63c9e44258019a044b7993d74a0952bc31873c8954f3b86a5caa97e46",
+ "on": "Linux x86_64 (WSL)",
+ "backend": "cpu",
+ "date": "2026-12-19",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.1.1-dev (build 12986, commit 78ab1ed22)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\n\nThe capital of France is Paris. \n\nWait, but the user said answer in one short sentence. Alternatively, maybe even shorter: \"Paris is the capital of France.\" Either works. Since the user said \"capital of France\", starting with that structure is better. I'll stick with \"The capital of France is Paris.\" But perhaps even shorter: \"Paris is France's capital.\" Hmm. Either way, both are one sentence. I'll pick \"The capital of France is Paris.\" That's clear and concise.\n</think>\n\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "(?<![\\d.,/\\-−])42(?!\\d|[.,/]\\d|e\\d)",
+   "text": "\n\n42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\n\nTuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\n\nH2O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

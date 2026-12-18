@@ -88,7 +88,10 @@ architecture does.
 mlboydaisuke goes through `add`, a listed model with a new file too. `models/litert-published.json` keeps, per published path, the content seen there and why nothing more is to be done
 for it: its content is in the list, its form cannot be read, or it was left out on purpose. A path whose content on
 the Hub is not the one kept there is read again, and any path not settled that way (a failed read, a card that names no
-single base model) is tried again by the next intake, which ends with exit code 1 until none is left.
+single base model) is tried again by the next intake, which ends with exit code 1 until none is left. Every intake also compares each
+listed LiteRT-LM file with what its path holds now: a file that changed or went loses its rows at once and its model is
+read again. A file's answers are not kept by hand: they are what the records in `results/answer-check` say for its
+name and its content.
 
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is
