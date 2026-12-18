@@ -17,6 +17,10 @@ jobs:
       - run: python scripts/validate_cells.py matrices/*.cells
       - name: regression matrices carry anchors
         run: python scripts/validate_cells.py --require-anchor matrices/release-regression-*.cells matrices/anchors.cells
+      - name: the model list, the tables and the catalog made from it (no network)
+        run: python scripts/model_list.py check
+      - name: model list selftest (no network, no model)
+        run: python scripts/model_list_selftest.py
 
   summary-fresh:
     name: results/summary matches the raw tree

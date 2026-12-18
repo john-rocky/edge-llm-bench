@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Ask one model file a few short questions and keep the text: does it answer at all, before any speed is timed?
+
+    python3 scripts/answer_check.py litert-lm PATH.litertlm --ref ORG/REPO/FILE --out results/answer-check/<date>
+    python3 scripts/answer_check.py llama.cpp PATH.gguf     --ref ORG/REPO/FILE --out ... --llama-server PATH
+    python3 scripts/answer_check.py mlx-swift FOLDER        --ref ORG/REPO      --out ...
+
+It starts the runtime's own chat path (litert_lm's Python package, llama-server's chat endpoint, mlx-lm) with the
+template stored in the file, greedy, thinking off where the template has the switch. A file passes when every answer
+holds its expected word and none runs to the token limit. The record (questions, whole answers, engine version, file
+hash) is one JSON file; exit 1 when the file fails. This is a floor, not a quality score: it catches a broken file, a
+wrong template or an endless answer. The MLX files are checked with mlx-lm (Python); the bench times them with
+mlx-swift-lm, whose own text check runs in every sitting.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import importlib.metadata
+import json
+import platform
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+QUESTIONS = (
+    ("What is the capital of France? Answer in one short sentence.", r"\bparis\b"),
+    ("What is 12 plus 30? Answer with the number only.", r"\b42\b"),
+    ("Which planet is the largest in our solar system? Answer in one short sentence.", r"\bjupiter\b"),
+    ("Write the word 'blue' in French. Answer with one word.", r"\bbleue?s?\b"),
+)
+LIMIT = 1024
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 22):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def content_key(path: Path) -> str:
+    """The key models/file-bits.json uses: the file's hash, or one hash over the sorted hashes of its shards."""
+    if path.is_dir():
+        files = sorted(path.glob("*.safetensors"))
+    elif m := re.fullmatch(r"(.*)-\d{5}-of-(\d{5})\.gguf", path.name):
+        files = sorted(path.parent.glob(f"{m[1]}-*-of-{m[2]}.gguf"))
+    else:
+        files = [path]
+    shas = sorted(sha256(f) for f in files)
+    return shas[0] if len(shas) == 1 else hashlib.sha256("\n".join(shas).encode()).hexdigest()
+
+
+def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
+    import litert_lm
+    backend = litert_lm.Backend.GPU() if a.backend == "gpu" else litert_lm.Backend.CPU()
+    out = []
+    with litert_lm.Engine(str(path), backend=backend, max_num_tokens=2048) as engine:
+        for q, _ in QUESTIONS:
+            with engine.create_conversation(
+                    sampler_config=litert_lm.SamplerConfig(top_k=1, temperature=0.0),
+                    thinking_config=litert_lm.ThinkingConfig(enable_thinking=False)) as c:
+                text, n = "", 0
+                for part in c.send_message_stream(q, max_output_tokens=LIMIT):
+                    n += 1
+                    text += "".join(x.get("text", "") for x in part.get("content", []) if x.get("type") == "text")
+                out.append({"text": text, "full": n >= LIMIT})
+    return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
+
+
+def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    version = subprocess.run([a.llama_server, "--version"], capture_output=True, text=True)
+    version = next((x for x in (version.stdout + version.stderr).splitlines() if x.startswith("version")), "unknown")
+    p = subprocess.Popen([a.llama_server, "-m", str(path), "--host", "127.0.0.1", "--port", str(port), "-c", "2048",
+                          "-np", "1", "-t", str(a.threads), "--jinja", "-ngl", "99" if a.backend == "gpu" else "0"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(600):
+            if p.poll() is not None:
+                raise RuntimeError(f"llama-server ended with code {p.returncode} before it was ready")
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
+                    if r.status == 200:
+                        break
+            except OSError:
+                time.sleep(1)
+        else:
+            raise RuntimeError("llama-server was not ready after 10 minutes")
+        out = []
+        for q, _ in QUESTIONS:
+            body = {"messages": [{"role": "user", "content": q}], "temperature": 0, "max_tokens": LIMIT,
+                    "chat_template_kwargs": {"enable_thinking": False}}
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
+                                         {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=1800) as r:
+                choice = json.load(r)["choices"][0]
+            out.append({"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length"})
+        return f"llama.cpp {version}", out
+    finally:
+        p.terminate()
+        p.wait(30)
+
+
+def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
+    from mlx_lm import load, stream_generate
+    model, tok = load(str(path))
+    out = []
+    for q, _ in QUESTIONS:
+        prompt = tok.apply_chat_template([{"role": "user", "content": q}], add_generation_prompt=True,
+                                         enable_thinking=False)
+        text, reason = "", None
+        for part in stream_generate(model, tok, prompt, max_tokens=LIMIT):
+            text, reason = text + part.text, part.finish_reason
+        out.append({"text": text, "full": reason == "length"})
+    return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
+
+
+def judge(text: str, want: str) -> bool:
+    answer = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    return bool(re.search(want, answer, re.I))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("runtime", choices=("litert-lm", "llama.cpp", "mlx-swift"))
+    ap.add_argument("path", type=Path)
+    ap.add_argument("--ref", required=True, help="the file's name in models/tracked-models.json: ORG/REPO[/FILE]")
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--on", default=f"{platform.system()} {platform.machine()}")
+    ap.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--llama-server", default="llama-server")
+    a = ap.parse_args()
+    ask = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}[a.runtime]
+    record = {"ref": a.ref, "runtime": a.runtime, "sha256": content_key(a.path), "on": a.on, "backend": a.backend,
+              "date": datetime.date.today().isoformat(), "token_limit": LIMIT}
+    try:
+        record["engine"], answers = ask(a.path, a)
+        record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
+                              "right": judge(r["text"], want)} for (q, want), r in zip(QUESTIONS, answers)]
+        ok = all(x["right"] and not x["hit_the_limit"] for x in record["answers"])
+    except Exception as e:  # a file that does not load is a result, kept like any other
+        record["error"], ok = f"{type(e).__name__}: {e}"[:2000], False
+    record["result"] = "pass" if ok else "fail"
+    a.out.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{a.runtime}__{a.ref}__{a.backend}") + ".json"
+    (a.out / name).write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"{record['result']} {a.ref} " + (record.get("error") or " | ".join(
+        x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])))
+    return not ok
+
+
+if __name__ == "__main__":
+    sys.exit(main())

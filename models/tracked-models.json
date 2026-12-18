@@ -1,0 +1,1943 @@
+{
+ "_doc": "The one list of the models this bench follows. Kept with scripts/model_list.py; fields: docs/model-list.md. No speed is stored here.",
+ "devices": {
+  "m4max": {
+   "platform": "mac",
+   "max_file_bytes": 40000000000,
+   "basis": "48 GB is the memory a weekly sitting books"
+  },
+  "s26": {
+   "platform": "android",
+   "max_file_bytes": 4535463776,
+   "basis": "the largest file that loaded; a larger one was not tried"
+  },
+  "pixel8a": {
+   "platform": "android",
+   "max_file_bytes": 2200000000,
+   "basis": "8 GB phone: 4B-class files swap, 1.7B at 8 bits runs"
+  },
+  "pixel11pro": {
+   "platform": "android",
+   "max_file_bytes": 4535463776,
+   "basis": "the Galaxy S26 limit; no file was tried above it"
+  },
+  "iphone18pro": {
+   "platform": "ios",
+   "max_file_bytes": 5000000000,
+   "basis": "4B-class files run; no file was tried above it"
+  }
+ },
+ "intake_until": "2026-12-01",
+ "intake_skip": {
+  "Aleph-Alpha/Bienenelfe-Mini": "not followed here",
+  "google/gemma-4-26B-A4B-it-qat-q4_0-unquantized": "google/gemma-4-26B-A4B-it is followed under its own name"
+ },
+ "models": [
+  {
+   "id": "qwen3-0.6b",
+   "name": "Qwen3-0.6B",
+   "base": "Qwen/Qwen3-0.6B",
+   "released": "2025-04-27",
+   "params_b": 0.75,
+   "why": [
+    "weekly-v1"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "Qwen/Qwen3-0.6B/LICENSE",
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "read": "2026-12-19",
+    "note": "the standard apache-2.0 text",
+    "declared": null
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-0.6B",
+     "file": "Qwen3-0.6B.litertlm",
+     "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+     "sha256": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108",
+     "shards": 1,
+     "bytes": 613722264,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-0.6B",
+     "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+     "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
+     "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+     "shards": 1,
+     "bytes": 343490560,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "Qwen/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+     "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+     "shards": 1,
+     "bytes": 639446688,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q4_0.gguf",
+     "revision": "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8",
+     "sha256": "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4",
+     "shards": 1,
+     "bytes": 428970080,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "revision": "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8",
+     "sha256": "361cc68159042c36ebff7715dc5a2e4612153e88f3e9c9c234820849d6dc9e1d",
+     "shards": 1,
+     "bytes": 804753632,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q4_0.gguf",
+     "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+     "sha256": "33bcc57074ec7b6eada5a90651ee546ec0c2b271002c22baf9f1b2dd1e8f75cb",
+     "shards": 1,
+     "bytes": 382156480,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+     "sha256": "e150ed544dfe6016930c026a93913a5e3184181ebfe6ab2223ae01dd0491784c",
+     "shards": 1,
+     "bytes": 639447744,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3-0.6B-GGUF",
+     "file": "Qwen_Qwen3-0.6B-Q4_0.gguf",
+     "revision": "60b85c0e3d8fe0f6474f406922a26d12aca4550d",
+     "sha256": "4b78d8e3c61976cebb78ef5affe19d0eca75b1b47ec66f613a5a3245484758d5",
+     "shards": 1,
+     "bytes": 469671328,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3-0.6B-GGUF",
+     "file": "Qwen_Qwen3-0.6B-Q8_0.gguf",
+     "revision": "60b85c0e3d8fe0f6474f406922a26d12aca4550d",
+     "sha256": "c159d1518f16bc42533d9a09f034eb598b670341adc2b08b9a9751614aea71eb",
+     "shards": 1,
+     "bytes": 804753824,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Qwen3-0.6B-GGUF",
+     "file": "Qwen3-0.6B-Q8_0.gguf",
+     "revision": "3334d820ab76652cf6e242d7c6302b10f0951f23",
+     "sha256": "779a1718148d05ac971895136bf0eddfeba49ae3f3afbdb0bf4a693faba759e3",
+     "shards": 1,
+     "bytes": 804753568,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-0.6B-MLX-4bit",
+     "file": "",
+     "revision": "173234aa840d113125e9f2271100ddbaf16c9620",
+     "sha256": "36162e7f72fe3eca308471e55161269e4605ab87d2666ae1f33ef800749c97dd",
+     "shards": 1,
+     "bytes": 316825742,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-0.6B-MLX-8bit",
+     "file": "",
+     "revision": "e53d3ae02ebc79eac17f1fa9e23a2b65ce227893",
+     "sha256": "2cbc483f9ec09c0353a1f0ca203d74301289d92448a705e1f316cb8eb932c263",
+     "shards": 1,
+     "bytes": 614818196,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-0.6B-4bit",
+     "file": "",
+     "revision": "73e3e38d981303bc594367cd910ea6eb48349da8",
+     "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2",
+     "shards": 1,
+     "bytes": 335450584,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-0.6B-8bit",
+     "file": "",
+     "revision": "11de96878523501bcaa86104e3c186de07ff9068",
+     "sha256": "3ad5c96e0a476d4eee48e9f525d0ee0a3f1830b3e5b8e17b441de0661e921397",
+     "shards": 1,
+     "bytes": 633442994,
+     "set": "w8",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+     ],
+     "llama.cpp": [
+      "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf"
+     ],
+     "mlx-swift": [
+      "Qwen/Qwen3-0.6B-MLX-4bit",
+      "mlx-community/Qwen3-0.6B-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/Qwen3-0.6B/Qwen3-0.6B.litertlm"
+     ],
+     "llama.cpp": [
+      "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
+      "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
+      "unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
+      "bartowski/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q8_0.gguf",
+      "lmstudio-community/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "Qwen/Qwen3-0.6B-MLX-8bit",
+      "mlx-community/Qwen3-0.6B-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "weekly_ids": [
+    "core-ai/qwen3-0.6b-4bit-gpu",
+    "onnx-community/Qwen3-0.6B-ONNX",
+    "own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+   ],
+   "unread": []
+  },
+  {
+   "id": "qwen3.5-0.8b",
+   "name": "Qwen3.5 0.8B",
+   "base": "Qwen/Qwen3.5-0.8B",
+   "released": "2026-02-28",
+   "params_b": 0.873,
+   "why": [
+    "aa-phone",
+    "core",
+    "weekly-v1"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "Qwen/Qwen3.5-0.8B/LICENSE",
+    "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    "read": "2026-12-19",
+    "note": "the standard apache-2.0 text",
+    "declared": null
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-0.8B",
+     "file": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+     "shards": 1,
+     "bytes": 790659072,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-0.8B",
+     "file": "Qwen3.5-0.8B_int8.litertlm",
+     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "sha256": "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4",
+     "shards": 1,
+     "bytes": 964657152,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-0.8B",
+     "file": "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm",
+     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "sha256": "177b57e1da0847ab7ec2d203842a74649b5745cb1903dd398b982ac6b117309d",
+     "shards": 1,
+     "bytes": 888373248,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-0.8B",
+     "file": "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+     "revision": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+     "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
+     "shards": 1,
+     "bytes": 486539264,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3.5-0.8B-GGUF",
+     "file": "Qwen3.5-0.8B-Q4_0.gguf",
+     "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+     "sha256": "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
+     "shards": 1,
+     "bytes": 563036064,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3.5-0.8B-GGUF",
+     "file": "Qwen3.5-0.8B-Q8_0.gguf",
+     "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+     "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+     "shards": 1,
+     "bytes": 833590240,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3.5-0.8B-GGUF",
+     "file": "Qwen3.5-0.8B-Q4_0.gguf",
+     "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+     "sha256": "444406ddd926550c724ec18d5120a9d40ded44908a063b0e66e9a7e5464c652c",
+     "shards": 1,
+     "bytes": 507154688,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3.5-0.8B-GGUF",
+     "file": "Qwen3.5-0.8B-Q8_0.gguf",
+     "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+     "sha256": "0ad885ffd4bb022fc4f0d33a3308fa108ef8613159d3b3a67e23abca056b7a6c",
+     "shards": 1,
+     "bytes": 811843840,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3.5-0.8B-GGUF",
+     "file": "Qwen_Qwen3.5-0.8B-Q4_0.gguf",
+     "revision": "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+     "sha256": "407c9dec5a813ebe4ed381e26b9b04f62b9041ea96f1a054ff9aa67c2fe46b36",
+     "shards": 1,
+     "bytes": 537517152,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3.5-0.8B-GGUF",
+     "file": "Qwen_Qwen3.5-0.8B-Q8_0.gguf",
+     "revision": "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+     "sha256": "7182e2362766bb9569209bbc24cf1a4cdfbb8ab161babdb2080c84fa62c08c2f",
+     "shards": 1,
+     "bytes": 835325024,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Qwen3.5-0.8B-GGUF",
+     "file": "Qwen3.5-0.8B-Q8_0.gguf",
+     "revision": "26bab2c9369648924251c0ebb3dae012f5147707",
+     "sha256": "091d8deba394f428b67aa42c100ee145fcbecac5a79621935d3655016ca737e5",
+     "shards": 1,
+     "bytes": 811843040,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-0.8B-8bit",
+     "file": "",
+     "revision": "87e768fbfa03994095f3d14527c80c5ae70c5758",
+     "sha256": "9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c",
+     "shards": 1,
+     "bytes": 1001176958,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-0.8B-MLX-8bit",
+     "file": "",
+     "revision": "45917392c34ba9b095b192a5acfad126ab764ed9",
+     "sha256": "9a887c5731520e33bbd324378ecb7b560c1f750af16a6dc28229d500304e656c",
+     "shards": 1,
+     "bytes": 1001176958,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-0.8B-4bit",
+     "file": "",
+     "revision": "da28692b5f139cb0ec58a356b437486b7dac7462",
+     "sha256": "f5a0d9dd3efa73510542a8023d610ff26be2b4b020d181cfc4bedaa1fcc5dd9e",
+     "shards": 1,
+     "bytes": 625229487,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit",
+     "file": "",
+     "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a",
+     "sha256": "f5a0d9dd3efa73510542a8023d610ff26be2b4b020d181cfc4bedaa1fcc5dd9e",
+     "shards": 1,
+     "bytes": 625229487,
+     "set": "w4",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_mixed48_h1024.litertlm (body mixed, embedding 4)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf (body 4, embedding 8)",
+       "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf (body mixed, embedding 6)",
+       "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q4_0.gguf (body mixed, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/Qwen3.5-0.8B-4bit",
+      "mlx-community/Qwen3.5-0.8B-MLX-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8.litertlm",
+      "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm"
+     ],
+     "llama.cpp": [
+      "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
+      "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
+      "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Qwen_Qwen3.5-0.8B-Q8_0.gguf",
+      "lmstudio-community/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/Qwen3.5-0.8B-8bit",
+      "mlx-community/Qwen3.5-0.8B-MLX-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "unread": []
+  },
+  {
+   "id": "lfm3-1.7b",
+   "name": "LFM3-1.7B",
+   "base": "LiquidAI/LFM3-1.7B",
+   "released": "2026-10-23",
+   "params_b": 1.73,
+   "why": [
+    "aa-desktop",
+    "aa-phone",
+    "core"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "other",
+    "file": "LiquidAI/LFM3-1.7B/LICENSE",
+    "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c",
+    "read": "2026-12-19",
+    "note": "LFM Open License v1.0: use, derivatives and redistribution with the licence text kept; commercial use only below 10 million US dollars of annual revenue",
+    "declared": null
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_int8_ekv2048.litertlm",
+     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
+     "shards": 1,
+     "bytes": 1801601024,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_int8_ekv4096.litertlm",
+     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "sha256": "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2",
+     "shards": 1,
+     "bytes": 1801617408,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
+     "shards": 1,
+     "bytes": 1441677312,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_mixed_int4_ekv4096.litertlm",
+     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "sha256": "662dd1c3d844081ccfaaac8ee26daf477788f08aedbc7588d52465296064de64",
+     "shards": 1,
+     "bytes": 1441693696,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+     "revision": "16aa359477b209fd123c21094604c9b880524b8b",
+     "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+     "shards": 1,
+     "bytes": 1443627008,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q8_0.gguf",
+     "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+     "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+     "shards": 1,
+     "bytes": 1846238496,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-QAD-Q4_0.gguf",
+     "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+     "sha256": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+     "shards": 1,
+     "bytes": 1049615680,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q8_0.gguf",
+     "revision": "cd9c33738657dc76400006d225cf198afef8bfc9",
+     "sha256": "da1ee5047947a3986bd7078e3962e4dc80d1c9eeda57cfed11567ddfdc2a4fdd",
+     "shards": 1,
+     "bytes": 1846238464,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q4_0.gguf",
+     "revision": "9693095706f068e826377eaf576263ebeda926df",
+     "sha256": "403eece15abd461b20d4b6a951a4bad2c00f90d625481df19c6af4b22161c765",
+     "shards": 1,
+     "bytes": 1057971776,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q8_0.gguf",
+     "revision": "9693095706f068e826377eaf576263ebeda926df",
+     "sha256": "da7e637cb41884232c6aa73393200491efae2b7033a840ca43cf662f105461e2",
+     "shards": 1,
+     "bytes": 1846238784,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-Q8_0.gguf",
+     "revision": "324ec054af9ebcf0b5f0aa4f11ed0badda255852",
+     "sha256": "15ce5334f7551ebc193dcbc21ad12acfeb68cbb17cbf08a736ae3482ffe4b098",
+     "shards": 1,
+     "bytes": 1846237696,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "LiquidAI/LFM3-1.7B-MLX-8bit",
+     "file": "",
+     "revision": "4d6d94c9c2c2f249f1f740f4f08e071b0dbfe099",
+     "sha256": "2b06cea98d75527c248a0b04383f7cf0a1c72fb4ed7b45096618fc4e59d015ad",
+     "shards": 1,
+     "bytes": 1837290805,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
+     "file": "",
+     "revision": "91f34088d6946482cbcae11b85d4657093618c34",
+     "sha256": "1be5bf672013cd91aa62148f77c5eea8d2784a95845d5fe826e08c7b84823815",
+     "shards": 1,
+     "bytes": 973083386,
+     "set": "w4",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm (body mixed, embedding 8)",
+       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv4096.litertlm (body mixed, embedding 8)",
+       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm (body mixed, embedding 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "LiquidAI/LFM3-1.7B-MLX-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048.litertlm",
+      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096.litertlm"
+     ],
+     "llama.cpp": [
+      "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf",
+      "ggml-org/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf",
+      "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf",
+      "lmstudio-community/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "LiquidAI/LFM3-1.7B-MLX-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "rows_in": "matrices/dashboard-samebits-v1-*.cells"
+  },
+  {
+   "id": "qwen3-1.7b",
+   "name": "Qwen3-1.7B",
+   "base": "Qwen/Qwen3-1.7B",
+   "released": "2025-04-27",
+   "params_b": 2.03,
+   "why": [
+    "weekly-v1"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "Qwen/Qwen3-1.7B/LICENSE",
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "read": "2026-12-19",
+    "note": "the standard apache-2.0 text",
+    "declared": null
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-1.7B",
+     "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+     "revision": "3e71fdc616e563401dead2e0992fbf39c79390f6",
+     "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+     "shards": 1,
+     "bytes": 977184032,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-1.7B",
+     "file": "Qwen3_1.7B.litertlm",
+     "revision": "3e71fdc616e563401dead2e0992fbf39c79390f6",
+     "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461",
+     "shards": 1,
+     "bytes": 1754890240,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "Qwen/Qwen3-1.7B-GGUF",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+     "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+     "shards": 1,
+     "bytes": 1834426016,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3-1.7B-GGUF",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+     "sha256": "9860780f3a1fab1f8f909a1b549ea3e62c22d19ab1a492b3a1026b38c5bd3ec3",
+     "shards": 1,
+     "bytes": 2165039200,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3-1.7B-GGUF",
+     "file": "Qwen3-1.7B-Q4_0.gguf",
+     "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+     "sha256": "c876f159707a4e4f70e045106c69db15bfc935a4981706fd4f65c6e7ea1e81c5",
+     "shards": 1,
+     "bytes": 1056782912,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3-1.7B-GGUF",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+     "sha256": "0becaa825564295d82e9af4d008bca5f8b7f5f73bf1c6a0b58f7c53ef26b47fd",
+     "shards": 1,
+     "bytes": 1834426944,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3-1.7B-GGUF",
+     "file": "Qwen_Qwen3-1.7B-Q4_0.gguf",
+     "revision": "dcb19155b962dbb6389f4691a982043a8e651022",
+     "sha256": "c470091d31c4ada174ee5c2547daa020e930593cbca5ca8ca385ce8ff59a2fdf",
+     "shards": 1,
+     "bytes": 1231813024,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3-1.7B-GGUF",
+     "file": "Qwen_Qwen3-1.7B-Q8_0.gguf",
+     "revision": "dcb19155b962dbb6389f4691a982043a8e651022",
+     "sha256": "74bb7c53538ab2cc81b93f0c64da14a503159de68cff3c6770428d3850479db3",
+     "shards": 1,
+     "bytes": 2165039520,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Qwen3-1.7B-GGUF",
+     "file": "Qwen3-1.7B-Q8_0.gguf",
+     "revision": "e5e31bf4d96de5da2ce124fa86673f0be7c82346",
+     "sha256": "eaf3c2bedbd50a31e1ea12d2c3fe2915b76d387f6928b0663870f36effa9c1fb",
+     "shards": 1,
+     "bytes": 2165039264,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-1.7B-MLX-8bit",
+     "file": "",
+     "revision": "95400cbada1bef81d2c4fb6f9d2b10aa27f1f1a0",
+     "sha256": "f92dae910b67e4fe47bd9af5cfbab46682baac1aca45e0669ebe8150b4885f7e",
+     "shards": 1,
+     "bytes": 1774542441,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-1.7B-MLX-4bit",
+     "file": "",
+     "revision": "21457c6f51ed54a7c16e988c0844db973815c137",
+     "sha256": "42e688d626b3e144bf721af7517a82f3ea7e97bb5764fef1c89942bf9165072a",
+     "shards": 1,
+     "bytes": 914316100,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-1.7B-4bit",
+     "file": "",
+     "revision": "3b1b1768f8f8cf8351c712464f906e86c2b8269e",
+     "sha256": "0e86d9677e519323849eac1bc272caae88567a481ff188c431f70be543d9995f",
+     "shards": 1,
+     "bytes": 968080210,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-1.7B-8bit",
+     "file": "",
+     "revision": "8c24f6782a91421513803ce527a27dcc560ab904",
+     "sha256": "91362cba4bbb481560ef149af63d88f2a542071c4c63df919b6021afd9fdee7e",
+     "shards": 1,
+     "bytes": 1828306541,
+     "set": "w8",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/Qwen3-1.7B/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/Qwen_Qwen3-1.7B-GGUF/Qwen_Qwen3-1.7B-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": [
+      "Qwen/Qwen3-1.7B-MLX-4bit",
+      "mlx-community/Qwen3-1.7B-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm"
+     ],
+     "llama.cpp": [
+      "Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0.gguf",
+      "ggml-org/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0.gguf",
+      "unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0.gguf",
+      "bartowski/Qwen_Qwen3-1.7B-GGUF/Qwen_Qwen3-1.7B-Q8_0.gguf",
+      "lmstudio-community/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "Qwen/Qwen3-1.7B-MLX-8bit",
+      "mlx-community/Qwen3-1.7B-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "weekly_ids": [
+    "core-ai/qwen3-1.7b-gpu",
+    "onnx-community/Qwen3-1.7B-ONNX",
+    "own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+   ],
+   "unread": []
+  },
+  {
+   "id": "qwen3.5-2b",
+   "name": "Qwen3.5 2B",
+   "base": "Qwen/Qwen3.5-2B",
+   "released": "2026-02-28",
+   "params_b": 2.27,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "Qwen/Qwen3.5-2B/LICENSE",
+    "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+    "read": "2026-12-19",
+    "note": "the standard apache-2.0 text",
+    "declared": null
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-2B",
+     "file": "Qwen3.5-2B_int8.litertlm",
+     "revision": "35ec147741659e16b156be7b46c35b2a624cb80a",
+     "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
+     "shards": 1,
+     "bytes": 2119843840,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3.5-2B",
+     "file": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
+     "revision": "35ec147741659e16b156be7b46c35b2a624cb80a",
+     "sha256": "3310d2c2694c7a452e07100802d0e47bd19586be597ad2c3ff8af2cfcce17de7",
+     "shards": 1,
+     "bytes": 2042986496,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3.5-2B-GGUF",
+     "file": "Qwen3.5-2B-Q4_0.gguf",
+     "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+     "sha256": "cd70221bebaee0503e0f6717e174250cd7825aa88438b3aabec9ad55731d9bb1",
+     "shards": 1,
+     "bytes": 1214873856,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3.5-2B-GGUF",
+     "file": "Qwen3.5-2B-Q8_0.gguf",
+     "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+     "sha256": "1b04acba824817554f4ce23639bc8495ff70453b8fcb047900c731521021f2c1",
+     "shards": 1,
+     "bytes": 2012012800,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3.5-2B-GGUF",
+     "file": "Qwen_Qwen3.5-2B-Q4_0.gguf",
+     "revision": "7d26695454df6de5fbcce2e58681e62dae06ce43",
+     "sha256": "91c102fc9a86de80e427057ee938e1e34fcaf3bba956b7296e252406e05f36f6",
+     "shards": 1,
+     "bytes": 1296764000,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3.5-2B-GGUF",
+     "file": "Qwen_Qwen3.5-2B-Q8_0.gguf",
+     "revision": "7d26695454df6de5fbcce2e58681e62dae06ce43",
+     "sha256": "be647507ce6cde229b838924d47bfff9763171105563f7f908670dae57c4dbe2",
+     "shards": 1,
+     "bytes": 2080140384,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Qwen3.5-2B-GGUF",
+     "file": "Qwen3.5-2B-Q8_0.gguf",
+     "revision": "bb84e11355a036e28f080c7793fa6d22b7c4e344",
+     "sha256": "30d5d309e77d48b44325fe8eee08f4201f99687752f9a4a77fa66498457b45f4",
+     "shards": 1,
+     "bytes": 2012012000,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-2B-8bit",
+     "file": "",
+     "revision": "562fb8ea19bbe7565a3ddf5b7d49899ea2c88d2b",
+     "sha256": "5b298a9f14443a30250f9164e322234f80b0f651665fc7db09a0b65e2167bdd8",
+     "shards": 1,
+     "bytes": 2662910403,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-2B-MLX-8bit",
+     "file": "",
+     "revision": "e6ffd0033d03c9efa880984e611028e0da63905f",
+     "sha256": "5b298a9f14443a30250f9164e322234f80b0f651665fc7db09a0b65e2167bdd8",
+     "shards": 1,
+     "bytes": 2662910403,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-2B-4bit",
+     "file": "",
+     "revision": "674aaa7240b91e8012fcad5d791b7dfe5ba90207",
+     "sha256": "713fe7e5d3c3965f7106b0d0ee17615f7869c23c8d327996df8c1196fbcf07d5",
+     "shards": 1,
+     "bytes": 1722271785,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3.5-2B-MLX-4bit",
+     "file": "",
+     "revision": "93760be4f1f69842a46bc13dbdc0f19e291392a3",
+     "sha256": "713fe7e5d3c3965f7106b0d0ee17615f7869c23c8d327996df8c1196fbcf07d5",
+     "shards": 1,
+     "bytes": 1722271785,
+     "set": "w4",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_0.gguf (body mixed, embedding 6)",
+       "bartowski/Qwen_Qwen3.5-2B-GGUF/Qwen_Qwen3.5-2B-Q4_0.gguf (body mixed, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/Qwen3.5-2B-4bit",
+      "mlx-community/Qwen3.5-2B-MLX-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm",
+      "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
+     ],
+     "llama.cpp": [
+      "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf",
+      "bartowski/Qwen_Qwen3.5-2B-GGUF/Qwen_Qwen3.5-2B-Q8_0.gguf",
+      "lmstudio-community/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/Qwen3.5-2B-8bit",
+      "mlx-community/Qwen3.5-2B-MLX-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "unread": []
+  },
+  {
+   "id": "minicpm5-2b",
+   "name": "MiniCPM5-2B",
+   "base": "openbmb/MiniCPM5-2B",
+   "released": "2026-09-06",
+   "params_b": 2.6,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": null,
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "declared": "2026-12-19"
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int4.litertlm",
+     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
+     "sha256": "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45",
+     "shards": 1,
+     "bytes": 1553670064,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int4_v0200.litertlm",
+     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
+     "sha256": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
+     "shards": 1,
+     "bytes": 1547124736,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int8.litertlm",
+     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
+     "sha256": "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e",
+     "shards": 1,
+     "bytes": 2546937984,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int8_v0200.litertlm",
+     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
+     "sha256": "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb",
+     "shards": 1,
+     "bytes": 2563817472,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "minicpm_wi4c_wi8_afp32.litertlm",
+     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
+     "sha256": "c092abe5062ea7fe148d144dea52eb966b3b5652bd886d8e89aada244d9fb32c",
+     "shards": 1,
+     "bytes": 1755390080,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "minicpm_wi8_afp32.litertlm",
+     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
+     "sha256": "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870",
+     "shards": 1,
+     "bytes": 2547163264,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "openbmb/MiniCPM5-2B-GGUF",
+     "file": "MiniCPM5-2B-Q8_0.gguf",
+     "revision": "8ad02b786ab81e33d465e1c80562640c55ab2877",
+     "sha256": "c5415f8989bf88a8288f1b55a3cc371af53c07b0faa220a63bd7a990cfaba078",
+     "shards": 1,
+     "bytes": 2679710688,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/MiniCPM5-2B-GGUF",
+     "file": "MiniCPM5-2B-Q4_0.gguf",
+     "revision": "31fee0334c4ed9f1e079afe586ba30cb83e0f883",
+     "sha256": "5f6870f31c6d8bb814865cceb5ed01c4945006e1477622c6426b10c31d477d10",
+     "shards": 1,
+     "bytes": 1516997856,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/MiniCPM5-2B-GGUF",
+     "file": "MiniCPM5-2B-Q8_0.gguf",
+     "revision": "31fee0334c4ed9f1e079afe586ba30cb83e0f883",
+     "sha256": "a62c4b475bb5998391d520d29f2617dbdc197a46b9dcca9ca693a96bfdde5b51",
+     "shards": 1,
+     "bytes": 2679712992,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/MiniCPM5-2B-8bit",
+     "file": "",
+     "revision": "2d20e8e672ce892d50f7265bfd3fc9b59b718f2a",
+     "sha256": "82db8e423c5df99a5989f1b73dad1f44941a7800b308915f6ae7142966b32e40",
+     "shards": 1,
+     "bytes": 2674327290,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/MiniCPM5-2B-mlx-4Bit",
+     "file": "",
+     "revision": "86ad5182c5a8532a4681ab972011d34c3b89477a",
+     "sha256": "10162e41ac75b135f716a0bd01e04a3f030bae1f31e278acc9ec286a97f5609c",
+     "shards": 1,
+     "bytes": 1416035480,
+     "set": "w4",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm (body 4, embedding 8, head 4)",
+       "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm (body 4, embedding 8, head 4)",
+       "litert-community/MiniCPM5-2B/minicpm_wi4c_wi8_afp32.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/MiniCPM5-2B-mlx-4Bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm",
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
+      "litert-community/MiniCPM5-2B/minicpm_wi8_afp32.litertlm"
+     ],
+     "llama.cpp": [
+      "openbmb/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf",
+      "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/MiniCPM5-2B-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "rows_in": "matrices/dashboard-samebits-v1-*.cells"
+  },
+  {
+   "id": "qwen3-4b",
+   "name": "Qwen3-4B",
+   "base": "Qwen/Qwen3-4B",
+   "released": "2025-04-27",
+   "params_b": 4.02,
+   "why": [
+    "weekly-v1"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "Qwen/Qwen3-4B/LICENSE",
+    "sha256": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "read": "2026-12-19",
+    "note": "the standard apache-2.0 text",
+    "declared": null
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-4B",
+     "file": "qwen3_4b_channelwise_int8_float32kv.litertlm",
+     "revision": "69b011704fdc6859cee4413087e4b6487537afbc",
+     "sha256": "fe7483c11797806140cec66adf4162c369ac503e66a8029bf713af19297df4bf",
+     "shards": 1,
+     "bytes": 5672367472,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Qwen3-4B",
+     "file": "qwen3_4b_mixed_int4.litertlm",
+     "revision": "69b011704fdc6859cee4413087e4b6487537afbc",
+     "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+     "shards": 1,
+     "bytes": 2272935936,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "Qwen/Qwen3-4B-GGUF",
+     "file": "Qwen3-4B-Q8_0.gguf",
+     "revision": "bc640142c66e1fdd12af0bd68f40445458f3869b",
+     "sha256": "8c2f07f26af9747e41988551106f149b03eb9b5cb6df636027b6bf6278473300",
+     "shards": 1,
+     "bytes": 4280404704,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Qwen3-4B-GGUF",
+     "file": "Qwen3-4B-Q8_0.gguf",
+     "revision": "2f3b082b1356a6123f7ed71e65aea340da25d53c",
+     "sha256": "865fbdcb8119c5cd5ba557b139d49351aa2c4e33bf93bdd7b08e24b573dd1dd4",
+     "shards": 1,
+     "bytes": 4280405120,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3-4B-GGUF",
+     "file": "Qwen3-4B-Q4_0.gguf",
+     "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+     "sha256": "92f4a83cdfe691b216a949f915e47f35f0ed85b833aa03490c719160ac5cdf7a",
+     "shards": 1,
+     "bytes": 2375773472,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Qwen3-4B-GGUF",
+     "file": "Qwen3-4B-Q8_0.gguf",
+     "revision": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+     "sha256": "eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d",
+     "shards": 1,
+     "bytes": 4280405792,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3-4B-GGUF",
+     "file": "Qwen_Qwen3-4B-Q4_0.gguf",
+     "revision": "cb76885dc66d50759b207c5a48c4e78dfa00c638",
+     "sha256": "003e104a544c3cdb008db07acb07b8f6feeb62e50c4eca3cfff14fc59e62e5b7",
+     "shards": 1,
+     "bytes": 2375773120,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Qwen_Qwen3-4B-GGUF",
+     "file": "Qwen_Qwen3-4B-Q8_0.gguf",
+     "revision": "cb76885dc66d50759b207c5a48c4e78dfa00c638",
+     "sha256": "4050871d20fa939e88e83b1a86060061bdeff01e0d9e5d000d374766f0caf7d7",
+     "shards": 1,
+     "bytes": 4280405440,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Qwen3-4B-GGUF",
+     "file": "Qwen3-4B-Q8_0.gguf",
+     "revision": "aaffcf9c16d545f8a889846b98676ddf359aa9e9",
+     "sha256": "d76023a1bcbefe1a4b8a1619eacc6a8c299efc905b711c01a654998a9a5f74bc",
+     "shards": 1,
+     "bytes": 4280405184,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-4B-MLX-8bit",
+     "file": "",
+     "revision": "315fb4813e1d13d630f4ee43ea06eb03c6150afb",
+     "sha256": "52f9cbad9cc8122b7b6dd0e30011da7860fee8ed15afd0cb8404bb26ac97a7eb",
+     "shards": 1,
+     "bytes": 4148462901,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "Qwen/Qwen3-4B-MLX-4bit",
+     "file": "",
+     "revision": "52a5ab34fa604bc8af6d3ce0cac0cab10b7eb495",
+     "sha256": "e56a94b846a2dce7d1cc154ce58b9cfc4b8d99e8ffb74bfe256a265f4cbc7fb9",
+     "shards": 1,
+     "bytes": 2137326367,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-4B-4bit",
+     "file": "",
+     "revision": "4dcb3d101c2a062e5c1d4bb173588c54ea6c4d25",
+     "sha256": "e240c0bdc0ebb0681bf0da0f98d9719fd6ebe269a3633f81542c13e81345651d",
+     "shards": 1,
+     "bytes": 2263022529,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Qwen3-4B-8bit",
+     "file": "",
+     "revision": "0348ad770d2ae658ca47b0579b2d2c37b20bbcac",
+     "sha256": "cbd24cf635755224308ac812ee323fc157c1cfdd1453bad7aaead1dfac3be00a",
+     "shards": 1,
+     "bytes": 4274158987,
+     "set": "w8",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/Qwen3-4B-GGUF/Qwen3-4B-Q4_0.gguf (body 4, embedding 6)",
+       "bartowski/Qwen_Qwen3-4B-GGUF/Qwen_Qwen3-4B-Q4_0.gguf (body 4, embedding 6)"
+      ]
+     },
+     "mlx-swift": [
+      "Qwen/Qwen3-4B-MLX-4bit",
+      "mlx-community/Qwen3-4B-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/Qwen3-4B/qwen3_4b_channelwise_int8_float32kv.litertlm (body 8, embedding 8, head 32)"
+      ]
+     },
+     "llama.cpp": [
+      "Qwen/Qwen3-4B-GGUF/Qwen3-4B-Q8_0.gguf",
+      "ggml-org/Qwen3-4B-GGUF/Qwen3-4B-Q8_0.gguf",
+      "unsloth/Qwen3-4B-GGUF/Qwen3-4B-Q8_0.gguf",
+      "bartowski/Qwen_Qwen3-4B-GGUF/Qwen_Qwen3-4B-Q8_0.gguf",
+      "lmstudio-community/Qwen3-4B-GGUF/Qwen3-4B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "Qwen/Qwen3-4B-MLX-8bit",
+      "mlx-community/Qwen3-4B-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "weekly_ids": [
+    "core-ai/qwen3-4b-gpu",
+    "onnx-community/Qwen3-4B-ONNX",
+    "own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+   ],
+   "unread": []
+  },
+  {
+   "id": "gemma-4-e2b-it",
+   "name": "Gemma 4 E2B",
+   "base": "google/gemma-4-E2B-it",
+   "released": "2026-03-02",
+   "params_b": 5.1,
+   "why": [
+    "aa-phone",
+    "weekly-v1"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": null,
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "declared": "2026-12-19"
+   },
+   "thinking": false,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+     "file": "gemma-4-E2B-it.litertlm",
+     "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
+     "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+     "shards": 1,
+     "bytes": 2481831936,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+     "file": "gemma-4-E2B-it-Q4_0.gguf",
+     "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880",
+     "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+     "shards": 1,
+     "bytes": 2841481184,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/gemma-4-E2B-it-GGUF",
+     "file": "gemma-4-E2B-it-Q8_0.gguf",
+     "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880",
+     "sha256": "c36d5e6be0d91124d8b995f5ad4e1ab0d307f6d95cdd08308820350dbd96ad15",
+     "shards": 1,
+     "bytes": 4967491520,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-E2B-it-GGUF",
+     "file": "gemma-4-E2B-it-Q4_0.gguf",
+     "revision": "0314792d7f1f7e229411f620751375812bb9faf2",
+     "sha256": "31d3a3c630d4e71a7416498c42660dd3805066948acaec76a47e1ffac7010132",
+     "shards": 1,
+     "bytes": 3041378400,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-E2B-it-GGUF",
+     "file": "gemma-4-E2B-it-Q8_0.gguf",
+     "revision": "0314792d7f1f7e229411f620751375812bb9faf2",
+     "sha256": "605d3c2647d7c58c1e4b5375ccb5702acf94c2611b4c8d4877812f8fdd32d053",
+     "shards": 1,
+     "bytes": 5048352864,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/google_gemma-4-E2B-it-GGUF",
+     "file": "google_gemma-4-E2B-it-Q4_0.gguf",
+     "revision": "81012ba3538e061d5ee003f11f25335b17f82e2d",
+     "sha256": "2d9a803a627ee94230dc23681008ae340d9785a2374e2a6a0c8d69c7ee7ea47e",
+     "shards": 1,
+     "bytes": 3378740704,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/google_gemma-4-E2B-it-GGUF",
+     "file": "google_gemma-4-E2B-it-Q8_0.gguf",
+     "revision": "81012ba3538e061d5ee003f11f25335b17f82e2d",
+     "sha256": "bb145c0e8c2ede3b6992b881f7eefe6b33275eeb9998f450b5c72f4eb1d78732",
+     "shards": 1,
+     "bytes": 4967497184,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/gemma-4-E2B-it-GGUF",
+     "file": "gemma-4-E2B-it-Q8_0.gguf",
+     "revision": "eed445ccfb8aef2e279df1a97e133baf06e443b4",
+     "sha256": "1265ad3b888ca0b8b312c4f51358514fd49d4f7ad2f608f141ea9596b641d576",
+     "shards": 1,
+     "bytes": 4967497152,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/gemma-4-e2b-it-4bit",
+     "file": "",
+     "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+     "sha256": "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e",
+     "shards": 1,
+     "bytes": 3550670554,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/gemma-4-e2b-it-8bit",
+     "file": "",
+     "revision": "03dcf209f3f549b4075e7191e77cf69b3d48e1b2",
+     "sha256": "46f60d755f370021f5820b56d6efdeddaee10bf3394b5b69a5cbe42bb09a11d6",
+     "shards": 2,
+     "bytes": 5866581158,
+     "set": "w8",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
+       "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
+       "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
+       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/gemma-4-e2b-it-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
+      ]
+     },
+     "llama.cpp": [
+      "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
+      "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q8_0.gguf",
+      "lmstudio-community/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/gemma-4-e2b-it-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "weekly_ids": [
+    "core-ai/gemma4-e2b-gpu",
+    "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
+    "own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+   ],
+   "unread": [
+    {
+     "runtime": "litert-lm",
+     "ref": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm",
+     "error": "no decoder weight with a reader in sections ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_audio_ada"
+    }
+   ]
+  },
+  {
+   "id": "gemma-4-e4b-it",
+   "name": "Gemma 4 E4B",
+   "base": "google/gemma-4-E4B-it",
+   "released": "2026-03-02",
+   "params_b": 8,
+   "why": [
+    "aa-phone",
+    "weekly-v1"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": null,
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "declared": "2026-12-19"
+   },
+   "thinking": false,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+     "file": "gemma-4-E4B-it.litertlm",
+     "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+     "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+     "shards": 1,
+     "bytes": 3486040064,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/gemma-4-E4B-it-GGUF",
+     "file": "gemma-4-E4B-it-Q4_0.gguf",
+     "revision": "8903cb408c7df39cde2ed15fac397e6d7be92951",
+     "sha256": "a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2",
+     "shards": 1,
+     "bytes": 4590807392,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/gemma-4-E4B-it-GGUF",
+     "file": "gemma-4-E4B-it-Q8_0.gguf",
+     "revision": "8903cb408c7df39cde2ed15fac397e6d7be92951",
+     "sha256": "49008e7cc7edadf154c8748904a89ee86eb6905d220aac568f6b7b92ca6aa0c6",
+     "shards": 1,
+     "bytes": 8031237344,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-E4B-it-GGUF",
+     "file": "gemma-4-E4B-it-Q4_0.gguf",
+     "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+     "sha256": "4a403d2e4d80281063e4f517b1c061ded8476b4011a4fc2ba7dbff707075547e",
+     "shards": 1,
+     "bytes": 4836002944,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-E4B-it-GGUF",
+     "file": "gemma-4-E4B-it-Q8_0.gguf",
+     "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+     "sha256": "f8854aa4480df62585a279e7ca0a881554fc18a41c59c4f62642d16a2ae47012",
+     "shards": 1,
+     "bytes": 8192953472,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/google_gemma-4-E4B-it-GGUF",
+     "file": "google_gemma-4-E4B-it-Q4_0.gguf",
+     "revision": "029e94146666900b08caf49a3b47b413dfa8ec66",
+     "sha256": "604e903d29d2e0bbcee3dad449adc3e022299bf8a2d1dc7bc0166470e88d2203",
+     "shards": 1,
+     "bytes": 5223860704,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/google_gemma-4-E4B-it-GGUF",
+     "file": "google_gemma-4-E4B-it-Q8_0.gguf",
+     "revision": "029e94146666900b08caf49a3b47b413dfa8ec66",
+     "sha256": "6a6eba0d36a051b5d924211a889c1436717006e7c5d413830c47caa1d46cb598",
+     "shards": 1,
+     "bytes": 8031242720,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/gemma-4-E4B-it-GGUF",
+     "file": "gemma-4-E4B-it-Q8_0.gguf",
+     "revision": "99210a71094c6aa8559f764e0cadedd7d89de94d",
+     "sha256": "6f6904e2925d5389ed51390d6c731f752914025fd2d7ad7df9d45f9c24164397",
+     "shards": 1,
+     "bytes": 8031240000,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/gemma-4-e4b-it-4bit",
+     "file": "",
+     "revision": "475b9088d29754a3379866cf5aeb6b41acd313c2",
+     "sha256": "932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff",
+     "shards": 1,
+     "bytes": 5146800534,
+     "set": "w4",
+     "answer": null
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/gemma-4-e4b-it-8bit",
+     "file": "",
+     "revision": "4255b21bd9a9d3fc807ef7abd80373f5e3a52a73",
+     "sha256": "a3eeb49cb84e132b9ca02e8c17d6a5f07a43294057e54234710b8915858b6189",
+     "shards": 2,
+     "bytes": 8880976964,
+     "set": "w8",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, head 2, ple 2)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body 4, embedding 8, ple 4)",
+       "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 4, ple 5)",
+       "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf (body mixed, embedding 8, ple 8)",
+       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf (body mixed, embedding 6, ple 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/gemma-4-e4b-it-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, head 2, ple 2)"
+      ]
+     },
+     "llama.cpp": [
+      "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
+      "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q8_0.gguf",
+      "lmstudio-community/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/gemma-4-e4b-it-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "weekly_ids": [
+    "core-ai/gemma4-e4b-gpu",
+    "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
+    "own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048",
+    "own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
+   ],
+   "unread": [
+    {
+     "runtime": "litert-lm",
+     "ref": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm",
+     "error": "no decoder weight with a reader in sections ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_audio_ada"
+    }
+   ]
+  },
+  {
+   "id": "granite-4.2-8b",
+   "name": "Granite 4.2 8B",
+   "base": "ibm-granite/granite-4.2-8b",
+   "released": "2026-08-07",
+   "params_b": 8,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": null,
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "declared": "2026-12-19"
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "llama.cpp",
+     "repo": "ibm-granite/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q4_0.gguf",
+     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+     "sha256": "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2",
+     "shards": 1,
+     "bytes": 5055955072,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ibm-granite/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+     "sha256": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
+     "shards": 1,
+     "bytes": 9345613952,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q4_0.gguf",
+     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
+     "sha256": "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5",
+     "shards": 1,
+     "bytes": 5158846880,
+     "set": null,
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
+     "sha256": "b06eac4b12ee3b65a8bf9c6fd122fe46203291fd9c09cba7765d4d6400419aa9",
+     "shards": 1,
+     "bytes": 9345614240,
+     "set": "w8",
+     "answer": null
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "revision": "edfcfe19f018f8810eda22609d6a58ebc91341b3",
+     "sha256": "61eebd6f1178ba0c8808588479a0acf1b82abae7e969be113c38278b889b136d",
+     "shards": 1,
+     "bytes": 9345613344,
+     "set": "w8",
+     "answer": null
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file"
+     },
+     "llama.cpp": [
+      "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
+      "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
+      "lmstudio-community/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    }
+   },
+   "skip": {},
+   "unread": []
+  }
+ ]
+}
