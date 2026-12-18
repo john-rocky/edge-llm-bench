@@ -112,6 +112,14 @@
           ],
           "tag": "ios-yardstick-20261210-5eab7c46"
         }
+      },
+      "v0.21.0": {
+        "standard": {
+          "archives": [
+            "20261218-yardstick-ios-af48c4caa9ef-litert_llamacpp_mlx-d3219c328f0a.tar.gz"
+          ],
+          "tag": "ios-yardstick-20261218-af48c4ca"
+        }
       }
     },
     "macos-arm64": {
@@ -139,10 +147,154 @@
           ],
           "tag": "macos-yardstick-20261214-3786ea28"
         }
+      },
+      "v0.21.0": {
+        "standard": {
+          "archives": [
+            "20261218-yardstick-af48c4caa9ef-llama_b12986-v0.21.0-9131a6683929.tar.gz"
+          ],
+          "tag": "macos-yardstick-20261218-af48c4ca"
+        }
       }
     }
   },
   "releases": [
+    {
+      "archives": [
+        {
+          "bytes": 31857926,
+          "default": true,
+          "gpu": null,
+          "litert_lm_library_version": "v0.21.0",
+          "name": "20261218-yardstick-ios-af48c4caa9ef-litert_llamacpp_mlx-d3219c328f0a.tar.gz",
+          "sha256": "10807d76724220d38265a18d86e52e72fcc9af23d803673977244133ae361aa1",
+          "variant": "official"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 31857926,
+          "name": "20261218-yardstick-ios-af48c4caa9ef-litert_llamacpp_mlx-d3219c328f0a.tar.gz",
+          "sha256": "10807d76724220d38265a18d86e52e72fcc9af23d803673977244133ae361aa1"
+        },
+        {
+          "bytes": 142,
+          "name": "20261218-yardstick-ios-af48c4caa9ef-litert_llamacpp_mlx-d3219c328f0a.tar.gz.sha256",
+          "sha256": "44d611177935e2bc81e5137630f0436b6058e356d07c81d507cd11e289073332"
+        },
+        {
+          "bytes": 1966760,
+          "name": "LICENSES-ios-af48c4ca.txt",
+          "sha256": "8cc933a4e748780e89454bc5b92e8c9705f48d896418756bd9e74697e990bc57"
+        },
+        {
+          "bytes": 1104,
+          "name": "release.json",
+          "sha256": "6bac5a0378e6f5e1f58f2b02d8ae0e7061f8e772003b3e881b64529327377d19"
+        }
+      ],
+      "build_source": {
+        "commit": "af48c4caa9eff6ad044b803569a22069154fddd0",
+        "repo": "https://github.com/john-rocky/edge-llm-bench"
+      },
+      "built": "2026-12-18",
+      "checked_on": [
+        {
+          "date": "2026-12-18",
+          "device": "iPhone 18 Pro",
+          "os": "iOS 27.2"
+        }
+      ],
+      "engines": {
+        "litert-lm": {
+          "commit": "a38b9962f8f24a65b23d2d870770e43d7da2c8f6",
+          "version": "v0.21.0"
+        },
+        "llama.cpp": {
+          "version": "b12986"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "ios-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-18T21:41:11Z",
+      "source": "manifest",
+      "tag": "ios-yardstick-20261218-af48c4ca"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 67816060,
+          "default": true,
+          "gpu": "webgpu",
+          "litert_lm_library_version": "v0.21.0",
+          "name": "20261218-yardstick-af48c4caa9ef-llama_b12986-v0.21.0-9131a6683929.tar.gz",
+          "sha256": "708dfbbfe25864d4646dca918be55525c1bd7281e4ac39b485f8d6637bea42b2",
+          "variant": "official"
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 67816060,
+          "name": "20261218-yardstick-af48c4caa9ef-llama_b12986-v0.21.0-9131a6683929.tar.gz",
+          "sha256": "708dfbbfe25864d4646dca918be55525c1bd7281e4ac39b485f8d6637bea42b2"
+        },
+        {
+          "bytes": 139,
+          "name": "20261218-yardstick-af48c4caa9ef-llama_b12986-v0.21.0-9131a6683929.tar.gz.sha256",
+          "sha256": "8f6235c63144f68c6b78432748adc8b59451bf26c2bd82ebf1246d6a76930029"
+        },
+        {
+          "bytes": 1980403,
+          "name": "LICENSES-af48c4ca.txt",
+          "sha256": "912fe9cd25cd4b3f93dd0d22491e2e56a70a303d93dfb9133a549a56af2bc73b"
+        },
+        {
+          "bytes": 1072,
+          "name": "release.json",
+          "sha256": "3338b1ee1519c224422cdffe337700ceb78ca56f93237d01c63e42489ddd295b"
+        }
+      ],
+      "build_source": {
+        "commit": "af48c4caa9eff6ad044b803569a22069154fddd0",
+        "repo": "https://github.com/john-rocky/edge-llm-bench"
+      },
+      "built": "2026-12-18",
+      "checked_on": [
+        {
+          "date": "2026-12-18",
+          "device": "Apple M4 Max",
+          "os": "macOS 27.0"
+        }
+      ],
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.21.0"
+        },
+        "llama.cpp": {
+          "version": "b12986"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-18T21:39:51Z",
+      "source": "manifest",
+      "tag": "macos-yardstick-20261218-af48c4ca"
+    },
     {
       "archives": [
         {
