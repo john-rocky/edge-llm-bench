@@ -1,0 +1,6 @@
+Here are 25 distinct things on-device AI allows a phone to do that a cloud model cannot:
+
+1. **Real-time Object Recognition for Immediate Action:** On-device AI can scan your surroundings instantly to identify objects, allowing your phone to trigger an action like identifying a plant species or translating a foreign sign immediately without a noticeable lag. This is crucial for safety features that require split-second awareness of the environment.
+2. **Private Speech-to-Text Translation:** Because the processing happens locally, a phone can translate spoken language in real-time while keeping all the conversation data encrypted and on the device. This ensures that sensitive conversations are never transmitted to a remote server for processing.
+3. **Always-On Low-Power Activity Tracking:** Local AI can run background processes to detect human movement, falls, or unusual behavior with extremely low power consumption. Cloud models are generally too computationally expensive to run 24/7 without draining the battery significantly.
+4. **Instantaneous Image Editing and Filtering:** For immediate creative tasks, on-device AI can apply complex style transfers or advanced noise reduction to a photo the moment you take it. Sending the high-resolution image to the cloud and waiting for a response creates an unacceptable delay for casual photography

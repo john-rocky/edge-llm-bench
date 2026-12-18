@@ -1,0 +1,7 @@
+Here are 25 distinct tasks on-device AI can perform that a cloud model cannot:
+
+1. Real-time voice transcription and translation. This capability works instantly without latency by processing audio locally on the processor, allowing for seamless, live communication. A cloud model would introduce a noticeable delay as the audio would need to travel to a server and back.
+2. Enhanced photo sorting and labeling. The phone's local AI can analyze images using a private neural network to tag objects, people, and locations immediately after the photo is taken. This ensures that sensitive memories remain on the device without needing to upload them to a remote service.
+3. Offline language assistance. On-device models can provide basic grammar checks or dictionary lookups while the user is completely disconnected from the internet. This utility is essential in areas with poor connectivity where cloud access is unreliable.
+4. Localized anomaly detection. A phone can monitor hardware signals or usage patterns for signs of potential overheating or battery decay and alert the user proactively. Cloud models are ill-equipped to monitor these continuous, low-level, real-time hardware streams efficiently.
+5. Secure local biometric processing. Face unlock or fingerprint authentication happens entirely within the Secure Enclave or a local processor. This maintains the highest
