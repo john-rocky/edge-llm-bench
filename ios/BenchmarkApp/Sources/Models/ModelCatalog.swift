@@ -133,6 +133,14 @@ public enum ModelCatalog {
             hfRepoId: "mlx-community/LFM2.5-1.2B-Instruct-4bit"
         ),
         ModelInfo(
+            id: "LiquidAI/LFM3-1.7B-MLX-4bit",
+            displayName: "LFM3-1.7B (4-bit)",
+            quantization: "Q4",
+            parameterCountB: 1.7,
+            onDiskSizeMB: 991,
+            hfRepoId: "LiquidAI/LFM3-1.7B-MLX-4bit"
+        ),
+        ModelInfo(
             id: "mlx-community/MiniCPM5-1B-4bit",
             displayName: "MiniCPM5-1B (4-bit)",
             quantization: "Q4",

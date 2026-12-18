@@ -42,7 +42,7 @@ packages:
     from: "0.8.1"
   swift-transformers:
     url: https://github.com/huggingface/swift-transformers
-    from: "1.0.0"
+    from: "1.4.0"
   executorch:
     url: https://github.com/pytorch/executorch.git
     # The head of branch swiftpm-1.5.0 (git ls-remote, 2026-10-08; commit "1.5.0",

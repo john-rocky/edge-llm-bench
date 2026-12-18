@@ -969,7 +969,7 @@
 			repositoryURL = "https://github.com/huggingface/swift-transformers";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.4.0;
 			};
 		};
 		6ABDBD1AD4883A8815094867 /* XCRemoteSwiftPackageReference "executorch" */ = {

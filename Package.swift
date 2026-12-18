@@ -33,7 +33,8 @@ let package = Package(
         .package(url: "https://github.com/ml-explore/mlx-swift",
                  revision: "7ede4fd6d05f63305c1c0ebf4f8c1909a637c574"),
         .package(url: "https://github.com/huggingface/swift-huggingface", from: "0.8.1"),
-        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.0.0"),
+        // 1.4.0: the first release with the BPE fixes the LFM3 tokenizer needs (project.yml).
+        .package(url: "https://github.com/huggingface/swift-transformers", from: "1.4.0"),
         // LiteRT-LM ships a binary xcframework. SwiftPM rejects its
         // `.unsafeFlags(["-Xlinker","-all_load"])` from a versioned/remote product, so
         // (like the iOS project) depend on the LOCAL vendored clone — local path packages
