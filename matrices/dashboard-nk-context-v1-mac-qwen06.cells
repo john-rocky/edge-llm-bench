@@ -8,8 +8,8 @@
 # Decode rates: MLX divides the 256 tokens by the time of the 255 steps after the first one (mlx-swift-lm's definition),
 # llama.cpp divides 255 by it, so the MLX figure reads 0.39% high beside llama.cpp's.
 # context-tokens is the KV allocation of LiteRT-LM and llama.cpp; MLX grows its cache and records the number only.
-# The two MLX rows at 31744 are held out: on 2026-12-19 the text prompt (mlx-swift-lm 60bd0d78, chunks of 512) had taken
-# 86.9 GB when it was stopped on a 128 GB Mac. The native row is held out unrun, for the same reason.
+# MLX at 31744 needs mlx-swift-lm 3.33.0: on 2026-12-19 a 30,619-token prompt peaked at 8.3 GB there and was answered,
+# while 60bd0d78 (chunks of 512) had taken 86.9 GB on this 128 GB Mac when the same kind of run was stopped.
 #   ./bench matrix matrices/dashboard-nk-context-v1-mac-qwen06.cells --platform mac --campaign <date>-dashboard-nk-context-v1-m4max-qwen06
 
 # ---- session anchors ----
@@ -24,7 +24,7 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-3072-gen256 runs=1 cont
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-31744-gen256 backend=gpu runs=1 context-tokens=32768
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-31744-gen256 backend=cpu runs=1 context-tokens=32768
 mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-31744-gen256 runs=1 context-tokens=32768
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-31744-gen256 runs=1 context-tokens=32768 exclude=prefill-memory
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-31744-gen256 runs=1 context-tokens=32768
 
 # ---- native counts ----
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=gpu runs=4 cooldown=100 context-tokens=2048
@@ -46,4 +46,4 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-15360x256 runs=4 co
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=gpu runs=4 cooldown=100 context-tokens=32768
 mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=cpu runs=4 cooldown=100 context-tokens=32768
 mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 cooldown=100 context-tokens=32768
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-31744x256 runs=4 cooldown=100 context-tokens=32768 exclude=prefill-memory
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-31744x256 runs=4 cooldown=100 context-tokens=32768
