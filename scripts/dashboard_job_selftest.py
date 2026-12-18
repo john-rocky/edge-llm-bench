@@ -531,6 +531,86 @@ def main():
     del schedule["devices"]["hand"]
     attached("FAKE-A", "FAKE-B")
 
+    print("--- a device with \"queue\" goes through the machine's timing queue: never the firing's device, one entry")
+    qt = os.path.join(tmp, "queue_tools")
+    os.makedirs(qt)
+    with open(os.path.join(qt, "band_queue.py"), "w") as fh:
+        fh.write("import json, os, sys\n"
+                 "d = os.path.dirname(os.path.abspath(__file__))\n"
+                 "p = os.path.join(d, 'entries.json')\n"
+                 "es = json.load(open(p)) if os.path.exists(p) else []\n"
+                 "a = sys.argv[1:]\n"
+                 "if a[0] == 'list': print(json.dumps([e for e in es if not e.get('running')]))\n"
+                 "elif a[0] == 'status': print('runner pid: 1 (live)\\nrunning: ' + next((e['id'] for e in es if e.get('running')), 'none'))\n"
+                 "elif a[0] == 'add':\n"
+                 "    if os.path.exists(os.path.join(d, 'refuse')): sys.exit('refused: no')\n"
+                 "    es.append({'id': a[a.index('--lane') + 1] + '-20990101-000000-1', 'label': a[a.index('--label') + 1], 'hold': a[a.index('--hold-max') + 1],\n"
+                 "               'cmd': a[a.index('--') + 1:]})\n"
+                 "    json.dump(es, open(p, 'w')); print('added')\n")
+    entries = os.path.join(qt, "entries.json")
+    schedule["devices"]["desk"] = {
+        "platform": "mac", "display": "Fake desk", "identifier": "FakeD", "expected_hours": 3,
+        "parts": [{"tag": "t", "cells": "t.cells", "expected_hours": 1}, {"tag": "b", "cells": "b.cells", "expected_hours": 3}],
+        "queue": {"lane": "fake-lane", "mem_gb": 40}}
+    key, rep = choose(older_a)
+    ok(key == "alpha" and rep["desk"]["state"] == "queue" and rep["desk"]["todo"] == ["t", "b"],
+       f"desk (never measured) is in state queue with its pending parts, the firing takes the phone ({key}, {rep['desk']})")
+    saved_tools = os.environ.get("BENCH_QUIET_TOOLS")
+    try:
+        os.environ["BENCH_QUIET_TOOLS"] = os.path.join(tmp, "no-such-tools")
+        q_none = dj.queue_sittings(schedule, rep.values())["desk"]
+        os.environ["BENCH_QUIET_TOOLS"] = qt
+        q_dry = dj.queue_sittings(schedule, rep.values(), dry=True)["desk"]
+        dry_wrote = os.path.exists(entries)
+        open(os.path.join(qt, "refuse"), "w").close()
+        q_refused = dj.queue_sittings(schedule, rep.values())["desk"]
+        os.unlink(os.path.join(qt, "refuse"))
+        q_added = dj.queue_sittings(schedule, rep.values())["desk"]
+        q_again = dj.queue_sittings(schedule, rep.values())["desk"]
+        es = json.load(open(entries))
+        json.dump([dict(es[0], running=True)], open(entries, "w"))
+        q_running = dj.queue_sittings(schedule, rep.values())["desk"]
+        after = json.load(open(entries))
+        os.unlink(entries)
+        only = dict(next(e for e in rep.values() if e["key"] == "desk"), todo=[], weekly_done=True, retakes=2)
+        dj.queue_sittings(schedule, [only], flags=["--no-post"])
+        es_only = json.load(open(entries))
+        q_other = dj.queue_sittings(schedule, [e for e in rep.values() if e["key"] != "desk"])
+    finally:
+        if saved_tools is None:
+            os.environ.pop("BENCH_QUIET_TOOLS", None)
+        else:
+            os.environ["BENCH_QUIET_TOOLS"] = saved_tools
+    ok("no timing queue" in q_none and q_dry.startswith("would enter") and not dry_wrote
+       and "refused it (exit 1): refused: no" in q_refused,
+       f"queue: no tool, a dry run and a refusal are log lines ({q_none}; {q_dry}; {q_refused})")
+    ok(q_added.startswith("entered") and len(es) == 1 and es[0]["label"] == "dashboard-desk-week"
+       and es[0]["hold"] == str(int(1 * 1.4 * 3600) + 900) and es[0]["cmd"][-6:] == ["dashboard-job", "desk", "--once", "--part", "t", "--no-retake"],
+       f"queue: one entry that runs the sitting by key, its limit from the next pending part ({es})")
+    ok(len(es_only) == 1 and es_only[0]["cmd"][-5:] == ["dashboard-job", "desk", "--once", "--retake-only", "--no-post"],
+       f"queue: a done week with retakes enters as --retake-only, the firing's own flags pass on ({es_only})")
+    ok("already" in q_again and "already" in q_running and len(after) == 1 and q_other == {},
+       f"queue: a waiting or a running entry is not doubled, other devices ask nothing ({q_again}; {q_running})")
+    del schedule["devices"]["desk"]
+
+    print("--- a window an ancestor of this process holds is this sitting's own")
+    aq = os.path.join(tmp, "_ANCESTOR_LOCK")
+    afd = os.open(aq, os.O_RDWR | os.O_CREAT, 0o644)
+    _fcntl.flock(afd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+
+    def in_window(pid):
+        os.ftruncate(afd, 0)
+        os.pwrite(afd, f"some pid {os.getppid()} since noon timing pid {pid} since 2099-01-01T00:00:00+0900".encode(), 0)
+        try:
+            return dj.quiet_lock_take({"quiet_lock": aq}, "desk")
+        except dj.Busy:
+            return "busy"
+    a_own, a_self, a_dead = in_window(os.getppid()), in_window(os.getpid()), in_window(99999999)
+    a_line = open(aq).read()
+    os.close(afd)
+    ok(a_own is None and a_self == "busy" and a_dead == "busy" and "99999999" in a_line,
+       f"quiet lock: the parent's window is entered and its line left alone, any other holder is Busy ({a_own}, {a_self}, {a_dead})")
+
     print("--- a device whose sitting is running (its .job.lock.<key> held) is busy; others still go")
     import fcntl
     os.makedirs(dj.LOG_DIR, exist_ok=True)
@@ -843,13 +923,17 @@ def main():
                        "android litert-lm Qwen/Qwen3-0.6B short-chat backend=npu "
                        "engine-build=main-20260821-selfbuilt file=/fake/model_qualcomm_SM8850.litertlm",
                        "android litert-lm Qwen/Qwen3-1.7B short-chat backend=npu "
-                       "engine-build=gone-build exclude=no-bundle")
+                       "engine-build=gone-build exclude=no-bundle",
+                       "android litert-lm Qwen/Qwen3-0.6B short-chat backend=gpu engine-build=chat-gpu file=m.litertlm",
+                       "android litert-lm Qwen/Qwen3-0.6B short-chat backend=cpu engine-build=chat-cpu file=m.litertlm")
     ok(dj.side_build_tools(proto) == [
         "/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-bench",
+        "/data/local/tmp/llmbench/engines/chat-cpu/litert_lm_advanced_main",
+        "/data/local/tmp/llmbench/engines/chat-gpu/litert_lm_advanced_main",
         "/data/local/tmp/llmbench/engines/main-20260821-selfbuilt/litert_lm_advanced_main"]
        and dj.side_build_tools(half) == [] and dj.side_build_tools(side) == [tool],
        "the tool each side-build row launches: llama-bench for a native benchmark, llama-cli for a "
-       "prompt, the flat LiteRT-LM NPU tool; none for an excluded row or a file without side builds")
+       "prompt, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it
     # only in its environment (BENCH_ANDROID_SERIAL, read by driver_serial), and one that names
     # no phone either way counts as busy
@@ -1421,6 +1505,14 @@ def parts_cases(tmp, dj):
     ok(bad is None and all(v is None for v in problems.values()),
        f"schedule.json: the parts can run, and each device's parts hold its rows of {real['cells']}, each "
        f"once, the session anchor row first in every part ({bad or problems})")
+    for key in ("m4max", "iphone18pro", "s26", "pixel8a", "pixel11pro"):
+        device = real["devices"][key]
+        platform = dj.PLATFORM_TOKEN[device["platform"]]
+        entries = dj.device_parts(device) or device["split"]
+        tags = [p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
+        expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"]}.get(platform, ["t", "b", "a"])
+        ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
+           f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
     pdir = os.path.join(tmp, "cells-parts")
     os.makedirs(pdir)
@@ -2369,7 +2461,8 @@ def ios_gate_cases(tmp, dj):
     monday = dj.week_start(now)
     t1 = max(now - datetime.timedelta(hours=3), monday + datetime.timedelta(minutes=1))
     t2 = max(now - datetime.timedelta(hours=1), t1 + datetime.timedelta(minutes=1))
-    pb, pa = dev["parts"][0]["cells"], dev["parts"][1]["cells"]
+    pt, pb, pa = (p["cells"] for p in dev["parts"])
+    ct = "results/raw/2026-01-05-dashboard-v1-iphone18pro-t-ios"
     cb, ca = "results/raw/2026-01-05-dashboard-v1-iphone18pro-b-ios", "results/raw/2026-01-06-dashboard-v1-iphone18pro-a-ios"
     cr = "results/raw/2026-01-07-dashboard-v1-iphone18pro-rerun-ios"
     row_b = next(r for r in (ln.split("#", 1)[0].strip() for ln in open(os.path.join(ROOT, pb)))
@@ -2378,7 +2471,7 @@ def ios_gate_cases(tmp, dj):
     def rec(camp, t):
         return {"campaign": camp, "platform": dj.CSV_PLATFORM["ios"], "device": dev["identifier"],
                 "timestamp": t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    names = {cb: pb, ca: pa, cr: "logs/dashboard-job/rerun-x.cells"}
+    names = {ct: pt, cb: pb, ca: pa, cr: "logs/dashboard-job/rerun-x.cells"}
     gate = {cb: {"deferred": [row_b]}}
     real_att = dj.iphone_attached
     dj.iphone_attached = lambda udid: True
@@ -2392,15 +2485,17 @@ def ios_gate_cases(tmp, dj):
             k, _, rep = dj.resolve_device({"devices": {"iphone18pro": dev_auto}}, "auto", now=now, rows=recs,
                                           admitted={}, retakes={}, skip=set(), session_cells=names, session_gate=g)
             return rep[0]["state"], rep[0]["detail"]
-        s_b = state([rec(cb, t1)], gate)
-        s_ba = state([rec(cb, t1), rec(ca, t2)], gate)
-        s_done = state([rec(cb, t1), rec(ca, t2), rec(cr, t2)], dict(gate, **{cr: {"carries": [row_b]}}))
+        through_b = [rec(ct, t1), rec(cb, t1)]
+        through_a = through_b + [rec(ca, t2)]
+        s_b = state(through_b, gate)
+        s_ba = state(through_a, gate)
+        s_done = state(through_a + [rec(cr, t2)], dict(gate, **{cr: {"carries": [row_b]}}))
     finally:
         dj.iphone_attached = real_att
         dj.check_holds, dj.device_lock_holder = holds
     ok(s_b[1].endswith("; rerun, part a pending this week") and s_ba[0] == "candidate"
        and s_ba[1].endswith("; rerun pending this week") and s_done[0] == "done",
-       f"resolve_device, a device in parts: a row part b's gate deferred keeps the week open after both parts "
+       f"resolve_device, a device in parts: a row part b's gate deferred keeps the week open after all three parts "
        f"until a session carries it ({s_b[1][-40:]}; {s_ba[0]} {s_ba[1][-30:]}; {s_done[0]})")
 
     def part_left(recs, g, **kw):
@@ -2411,12 +2506,14 @@ def ios_gate_cases(tmp, dj):
                                session_cells=names, session_gate=g)
         a.part_entry, a.week_left = part, left
         return (part or {}).get("tag"), why, left, dj.phase_b_plan(real_s, dev, a, None)[0]
-    after_b = part_left([rec(cb, t1)], gate)
-    after_ba = part_left([rec(cb, t1), rec(ca, t2)], gate)
+    ok(part_left([], {})[0] == "t" and part_left([rec(ct, t1)], {})[0] == "b",
+       "iPhone starts with t and advances to b after t is admitted")
+    after_b = part_left(through_b, gate)
+    after_ba = part_left(through_a, gate)
     ok(after_b[0] == "a" and after_b[2] == {"set": None, "extras": [], "rerun": [row_b]}
        and after_b[3] == [(pa, 0.0)] and after_ba[0] is None and "the rerun run alone" in after_ba[1]
        and after_ba[3] == [],
-       f"the next sitting: the rerun run, then part a; after both parts the rerun run alone ({after_b[0]}, "
+       f"the next sitting: the rerun run, then part a; after all three parts the rerun run alone ({after_b[0]}, "
        f"{after_b[3]}; {after_ba[0]}, {after_ba[1]})")
 
     rerun_text = dj.rerun_rows_text(real_s, dev, [row_b])

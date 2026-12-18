@@ -433,6 +433,12 @@ def plan(cells_file, device_id, campaign, args):
             _, _, _, ctx_note = run_cell.engine_command(
                 rt, opts.get("backend"), model_dev, cell["task"],
                 prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, regime=regime)
+        if rt == "litert-lm":
+            # Both tools ship in the kit. The witness must name the one the command runs.
+            tool = f"{engine_dir or run_cell.DEV_DIR}/{binname}"
+            if not core.startswith(f"{engine_dir or '.'}/{binname} ") or not any(
+                    f["device"] == tool for f in job_engines):
+                raise SystemExit(f"{run_campaign.cell_id(cell)}: planned tool {tool} missing from command or push")
         for c_cmd in (core,) + ((core2,) if core2 else ()):
             if not SAFE_COMMAND.match(c_cmd) or not all(SAFE_ENV.match(tok) for tok in env.split()):
                 raise SystemExit(f"{run_campaign.cell_id(cell)}: command or env holds a character the job args "

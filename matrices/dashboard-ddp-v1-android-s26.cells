@@ -5,7 +5,7 @@
 # launches on one unit, at most 8 jobs a session).
 #
 # Rows: every `android litert-lm` row of matrices/dashboard-text-v1.cells, byte for byte and in its order
-# (the storage halves matrices/dashboard-text-v1-android-{a,b1,b2}.cells carry the same 20 rows byte for
+# (the storage halves matrices/dashboard-text-v1-android-{t,a,b1,b2}.cells carry the same 28 rows byte for
 # byte); a change to one of those rows is made here too. Left out, as the DDP route reads them:
 # - the session anchor rows (matrices/anchors.cells, and the weekly set's llama.cpp anchor=1 row): DDP has
 #   no session anchor (run_ddp skips anchor=1 rows: no-session-anchor-on-ddp); a DDP sitting is admitted on
@@ -18,31 +18,40 @@
 # (its scheduleKey is s26), as the attached Galaxy S26 does.
 # The CPU rows run and are recorded but give no number: the lab units hold their CPU clock ceilings below
 # the cpu-cap-rule line from the start (devices.json m1q-36 _note), so the dashboard page takes the GPU rows only.
-# Since 2026-11-03 the 10 GPU rows carry engine-build=v0.19.0-pregpu, as the weekly set's do: Google's
+# On 2026-11-03 the 10 GPU rows used engine-build=v0.19.0-pregpu with the
 # prebuilt GPU accelerator, loaded at run time (android/engine-pins.json litert-lm.v0.19.0-pregpu, engine_version
 # v0.19.0). A flat GPU row on a lab unit logs the source-built accelerator and fails scripts/session_check.py
 # gpu-accelerator-static. run_ddp wires a row's engine-build only under its all-runtimes switch: the dashboard job's
 # s26-ddp sitting sets it (ops/dashboard-v1/schedule.json s26-ddp env BENCH_DDP_ALL_RUNTIMES=1, handed to the plan
-# and the run alike; the sessions still run one after another), so the weekly sitting runs all 20 rows. A by-hand
+# and the run alike; the sessions still run one after another), so the weekly sitting runs all 28 rows. A by-hand
 # `./bench matrix <this file> --ddp m1q-36` without it skips the GPU rows as side-build-not-wired-on-ddp.
+# The weekly GPU rows now use v0.21.0-pregpu (2026-12-19).
 
 android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
-android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu engine-build=v0.19.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
 android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
-android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B short-chat backend=cpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm
+android litert-lm litert-community/Qwen3.5-0.8B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm
-android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.19.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048
-android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm
-android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
-android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash

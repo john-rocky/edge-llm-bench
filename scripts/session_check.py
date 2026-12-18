@@ -488,8 +488,8 @@ def kind_of(name, d, session, records, job_campaigns):
 
 def reply_text(path, rec, cache):
     """(source, text) of the reply a record's run printed, or (None, None): the record's
-    outputSample (Apple), its stored decoded text (Android context-prompt), else read out of its
-    engine log by the runner's own parsers (Android short-chat records carry no text)."""
+    outputSample (Apple), its stored decoded text (Android prompt tasks), else read out
+    of its engine log by the runner's own parsers (including older short-chat records)."""
     if rec.get("outputSample") is not None:
         return "outputSample", rec.get("outputSample") or ""
     prov = rec.get("provenance") or {}
@@ -1170,7 +1170,11 @@ class Check:
             if src is not None:
                 replies.append((src, text, r))
         if over:
-            self.add("gen-budget", f"{cell}: {len(over)} of {len(items)} runs generated past the budget "
+            # Only the historical plain-main command qualifies for the DDP exception.
+            legacy = all(re.match(r"^(?:LD_LIBRARY_PATH=\S+ )?(?:\S*/)?litert_lm_main ",
+                                  (r.get("conditions") or {}).get("engineCommand") or "") for _, r in items)
+            tool = "litert_lm_main " if legacy else ""
+            self.add("gen-budget", f"{cell}: {tool}{len(over)} of {len(items)} runs generated past the budget "
                                    f"({', '.join(sorted(set(over)))})")
         if invalid:
             self.add("invalid-decode", f"{cell}: {invalid} 'Invalid decode' lines")

@@ -58,7 +58,8 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
     # Gemma 3
     ("gemma-3-270m",    "Gemma 3 270M"),
     ("gemma-3-1b",      "Gemma 3 1B"),
-    # Qwen 3.8 / 3.5
+    # Qwen 4 / 3.8 / 3.5
+    ("qwen4-35b-a3b",   "Qwen 4 35B-A3B (MoE)"),
     ("qwen3.8-27b",     "Qwen 3.8 27B"),
     ("qwen3.5-35b-a3b", "Qwen 3.5 35B-A3B (MoE)"),
     ("qwen3.5-27b",     "Qwen 3.5 27B"),

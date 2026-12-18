@@ -179,7 +179,27 @@ run_ys_cell(){
   local -a to=()
   command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
   ${to[@]+"${to[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
-    ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 | tail -4
+    ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
+    | awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
+           END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
+  local rc=$?
+  drop_big_caches
+  return $rc
+}
+
+drop_big_caches(){
+  # LiteRT-LM keeps a GPU weight cache per model file beside its other caches, as large as the weights: three
+  # models left 90 GB on 2026-12-19. One over 8 GB, written since this campaign began and open in no
+  # process, goes after its launch; every launch of such a model then builds it again (load time only).
+  [ "$rt" = "litert-lm" ] || return 0
+  local f r o
+  find "${BENCH_LITERT_CACHE_DIR:-${TMPDIR:-/tmp}}" -maxdepth 1 -type f -name '*_mldrift_weight_cache.bin' \
+    -size +8388608k -newer "$OUT/session_provenance.txt" -print0 2>/dev/null | while IFS= read -r -d '' f; do
+    # lsof with status 1 and nothing printed = nobody has the file open; anything else keeps the file
+    r=0; o=$(lsof -t "$f" 2>&1) || r=$?
+    [ "$r" = 1 ] && [ -z "$o" ] && rm -f "$f" && echo "dropped a weight cache over 8 GB: $f"
+  done || true
+  return 0
 }
 
 dry_run_ys_cell(){
@@ -278,22 +298,30 @@ guard(){
   # python argv[0] runs. Unanchored, a name anywhere in an argv matched: on
   # 2026-10-08 the guard refused an idle Mac because two coding-agent CLI sessions'
   # argv (their prompt text) named coreai-models/.venv/bin/python.
-  local py='^[^ ]*[Pp]ython[0-9.]*( [^ ]+)* '
-  if running '^[^ ]*coreai-models/\.venv/bin/python|^[^ ]*release/llm-benchmark( |$)|^[^ ]*coreai-build compile' \
-     || running "$py"'(-m coreai\.llm\.export|[^ ]*export_simple_template\.py|[^ ]*scratchpad/export_[A-Za-z0-9_]*\.py|[^ ]*scripts/(convert|verify_lock)\.py)'; then
-    echo "refusing to start: heavy pipeline running (unified-memory contention)" >&2; exit 1
-  fi
+  # A process that is stopped (state T: a timing window pauses the other jobs) uses no CPU or GPU and does not
+  # count (2026-12-19); a live one gets 3 minutes to end, and the refusal names it.
+  local py='^[^ ]*[Pp]ython[0-9.]*( [^ ]+)* ' pat found t=0
+  pat='^[^ ]*coreai-models/\.venv/bin/python|^[^ ]*release/llm-benchmark( |$)|^[^ ]*coreai-build compile'
+  pat="$pat|$py"'(-m coreai\.llm\.export|[^ ]*export_simple_template\.py|[^ ]*scratchpad/export_[A-Za-z0-9_]*\.py|[^ ]*scripts/(convert|verify_lock)\.py)'
   # ExecuTorch exports (export_llm, export_gemma4.py; scripts/executorch/) load the same
   # unified memory for minutes
-  if running "$py"'(-m executorch\.extension\.llm\.export|[^ ]*export_gemma4\.py|[^ ]*scripts/executorch/(export_|run_gemma4_export))'; then
-    echo "refusing to start: ExecuTorch export running (unified-memory contention)" >&2; exit 1
-  fi
+  pat="$pat|$py"'(-m executorch\.extension\.llm\.export|[^ ]*export_gemma4\.py|[^ ]*scripts/executorch/(export_|run_gemma4_export))'
+  while found="$(running "$pat")"; [ -n "$found" ]; do
+    if [ "$t" -ge "${GUARD_WAIT:-180}" ]; then
+      echo "refusing to start: heavy pipeline running (unified-memory contention): ${found:0:160}" >&2; exit 1
+    fi
+    local nap=$(( ${GUARD_WAIT:-180} - t )); [ "$nap" -le 10 ] || nap=10
+    sleep "$nap"; t=$((t + nap))
+  done
 }
 
-running(){ # <ERE> -> 0 when a live process's command line (argv joined by spaces) matches it
-  # grep -c reads every line: under `set -o pipefail`, `grep -q` closing early made ps exit 141 (SIGPIPE)
-  # and the pipeline false, so a heavy job was missed (2026-10-08 06:21, a Core AI export at 518 %)
-  [ "$(ps -Awwo command= | grep -Ec "$1")" -gt 0 ]
+running(){ # <ERE> -> the first process whose command line (argv joined by spaces) matches it and that is not stopped
+  # awk reads every line: a reader that closes early made ps exit 141 (SIGPIPE) under `set -o pipefail` and a
+  # heavy job was missed (2026-10-08 06:21, a Core AI export at 518 %)
+  # an unreadable list is named too: a heavy job cannot be ruled out
+  local list; list="$(ps -Awwo stat=,command=)" && [ -n "$list" ] || { echo "(ps gave no process list)"; return 0; }
+  awk '$1 !~ /^T/ { sub(/^ *[^ ]+ +/, ""); print }' <<<"$list" | grep -E "$1" | awk 'NR == 1'
+  return 0
 }
 
 check_binary(){

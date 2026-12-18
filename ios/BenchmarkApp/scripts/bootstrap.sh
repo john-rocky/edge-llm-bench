@@ -34,7 +34,7 @@ LITERTLM_DIR="${VENDORED_DIR}/LiteRT-LM"
 # vendors the engine behind the published rows (the old v0.13.1 default handed
 # fresh users an engine three releases behind the leaderboard; 2026-08-26
 # rehearsal). Bump this WITH the lock, per release, never casually.
-LITERTLM_TAG="${LITERTLM_TAG:-v0.19.0}"
+LITERTLM_TAG="${LITERTLM_TAG:-v0.21.0}"
 # The release whose CLiteRTLM zips the tag's Package.swift names. v0.20.2 has none of its own.
 case "${LITERTLM_TAG}" in
     v0.20.2) LITERTLM_ZIPS_TAG="${LITERTLM_ZIPS_TAG:-v0.20.1}" ;;

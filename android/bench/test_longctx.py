@@ -78,17 +78,14 @@ class LongContextTests(unittest.TestCase):
             self.assertIn(flag, parsers.context_prompt_results(text, ctx, 256)[1]["protocolFlags"])
         self.assertTrue(parsers.context_prompt_results("crash before metrics", 4096, 256)[1]["protocolFlags"])
 
-    def test_legacy_commands_identical_to_base(self):
-        # Frozen from run_cell.py at ec4b0e8 (before the context-prompt path):
-        # cells without context-tokens= and native-benchmark tasks must keep
-        # building exactly these commands.
+    def test_prompt_and_native_commands(self):
+        short = ("./litert_lm_advanced_main --backend={backend} --model_path=MODEL --input_prompt_file=PROMPT "
+                 "--max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 "
+                 "--benchmark_decode_tokens=0 --use_session=false")
+        for backend in ("cpu", "gpu"):
+            self.assertEqual(cell.engine_command("litert-lm", backend, "MODEL", "short-chat", "PROMPT", 128, None, None),
+                             (short.format(backend=backend), "litert_lm_advanced_main", "engine-default", "bundle-default"))
         frozen = [
-            (("litert-lm", "cpu", "short-chat", None),
-             ("./litert_lm_main --backend=cpu --model_path=MODEL --input_prompt_file=PROMPT "
-              "--max_output_tokens=128 --async=false", "litert_lm_main", "engine-default", "bundle-default")),
-            (("litert-lm", "gpu", "short-chat", None),
-             ("./litert_lm_main --backend=gpu --model_path=MODEL --input_prompt_file=PROMPT "
-              "--max_output_tokens=128 --async=false", "litert_lm_main", "engine-default", "bundle-default")),
             (("llama.cpp", None, "short-chat", None),
              ("./llama-cli -m MODEL -t 4 -c 4096 -f PROMPT -n 128 --temp 0 --top-p 1 -st",
               "llama-cli", "greedy", 4096)),
@@ -102,15 +99,21 @@ class LongContextTests(unittest.TestCase):
         ]
         for (runtime, backend, task, ctx), expected in frozen:
             self.assertEqual(cell.engine_command(runtime, backend, "MODEL", task, "PROMPT", 128, None, ctx), expected)
-        # A literal dashboard row with its real device paths stays on the plain main.
+        side = cell.engine_command("litert-lm", "cpu", "MODEL", "short-chat", "PROMPT", 128, 600, None,
+                                   engine_dir="/side", ynnpack=True)
+        self.assertEqual(side[0], short.format(backend="cpu").replace("./", "/side/").replace("=128", "=600")
+                         + " --enable_ynnpack=true")
+        # A literal dashboard row with its real device paths.
         _, dashboard, _ = campaign.parse_cells(ROOT / "matrices/dashboard-text-v1-android-a.cells")
         row = next(c for c in dashboard if c["opts"].get("backend") == "gpu")
         model = f"{cell.DEV_DIR}/models/{row['model_id'].replace('/', '_')}_{row['opts']['file']}"
         prompt = f"{cell.DEV_DIR}/prompts/short-chat.txt"
         command, binary, _, note = cell.engine_command(row["runtime"], "gpu", model, row["task"], prompt, 128, None, None)
-        self.assertEqual(command, f"./litert_lm_main --backend=gpu --model_path={model} "
-                                  f"--input_prompt_file={prompt} --max_output_tokens=128 --async=false")
-        self.assertEqual((binary, note), ("litert_lm_main", "bundle-default"))
+        self.assertEqual(command, f"./litert_lm_advanced_main --backend=gpu --model_path={model} "
+                                  f"--input_prompt_file={prompt} --max_output_tokens=128 --num_iterations=1 "
+                                  "--async=false --benchmark --benchmark_prefill_tokens=0 "
+                                  "--benchmark_decode_tokens=0 --use_session=false")
+        self.assertEqual((binary, note), ("litert_lm_advanced_main", "bundle-default"))
 
     def test_advanced_prompt_command_keeps_real_input(self):
         command, binary, sampler, _ = cell.engine_command("litert-lm", "cpu", "MODEL", TASK, "PROMPT", 256, None, 4096)

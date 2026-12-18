@@ -52,9 +52,8 @@ public struct ModelInfo: Codable, Sendable, Hashable {
 
 /// Aggregate view of all models the app can run, grouped by runtime.
 public enum ModelCatalog {
-    /// Models the MLX Swift adapter can load. Curated 2026-05 — all
-    /// entries verified present on `huggingface.co/mlx-community`.
-    /// Sizes are approximate (verified via HF API or by download).
+    /// MLX models, including entries excluded from the weekly matrix.
+    /// Approximate sizes for the 2026-12-19 additions include the listed tokenizer.
     public static let mlx: [ModelInfo] = withExtra("mlx-swift", [
         // --- Tiny — fits any device, including iPhone with headroom ---
         ModelInfo(
@@ -254,6 +253,22 @@ public enum ModelCatalog {
             hfRepoId: "mlx-community/gemma-4-26b-a4b-it-4bit"
         ),
         ModelInfo(
+            id: "mlx-community/Qwen3.8-27B-4bit",
+            displayName: "Qwen3.8 27B (4-bit)",
+            quantization: "4bit",
+            parameterCountB: 27.0,
+            onDiskSizeMB: 16_067,
+            hfRepoId: "mlx-community/Qwen3.8-27B-4bit"
+        ),
+        ModelInfo(
+            id: "mlx-community/Qwen4-35B-A3B-4bit",
+            displayName: "Qwen4 35B-A3B (4-bit)",
+            quantization: "4bit",
+            parameterCountB: 35.0,
+            onDiskSizeMB: 32_168,
+            hfRepoId: "mlx-community/Qwen4-35B-A3B-4bit"
+        ),
+        ModelInfo(
             id: "mlx-community/Qwen3.5-27B-4bit",
             displayName: "Qwen 3.5 27B (4-bit)",
             quantization: "Q4",
@@ -338,7 +353,8 @@ public enum ModelCatalog {
     ])
 
     /// Models the llama.cpp adapter can load.
-    /// One `.gguf` file per entry, downloaded from the listed HF repo.
+    /// One `.gguf` per entry, downloaded from the listed HF repo; a sharded GGUF lists every shard in
+    /// hfFilePatterns and its first one as primaryFile.
     public static let llamaCpp: [ModelInfo] = withExtra("llama.cpp", [
         // Google's own QAT GGUF — the llama.cpp arm's best available build, and the one
         // cross-runtime tables should use. The third-party Q4_K_M below is PTQ.
@@ -384,6 +400,17 @@ public enum ModelCatalog {
             chatTemplateThinking: false
         ),
         ModelInfo(
+            id: "unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M",
+            displayName: "Gemma 4 26B-A4B UD-Q4_K_M (GGUF)",
+            quantization: "UD-Q4_K_M",
+            parameterCountB: 26.0,
+            onDiskSizeMB: 16_948,
+            hfRepoId: "unsloth/gemma-4-26B-A4B-it-GGUF",
+            hfFilePatterns: ["gemma-4-26B-A4B-it-UD-Q4_K_M.gguf"],
+            primaryFile: "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf",
+            chatTemplateThinking: false
+        ),
+        ModelInfo(
             id: "bartowski/Llama-3.2-1B-Instruct-GGUF/Q4_K_M",
             displayName: "Llama 3.2 1B Q4_K_M (GGUF)",
             quantization: "Q4_K_M",
@@ -422,6 +449,30 @@ public enum ModelCatalog {
             hfRepoId: "unsloth/Qwen3.5-0.8B-GGUF",
             hfFilePatterns: ["Qwen3.5-0.8B-Q4_0.gguf"],
             primaryFile: "Qwen3.5-0.8B-Q4_0.gguf"
+        ),
+        ModelInfo(
+            id: "unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M",
+            displayName: "Qwen3.8 27B UD-Q4_K_M (GGUF)",
+            quantization: "UD-Q4_K_M",
+            parameterCountB: 27.0,
+            onDiskSizeMB: 16_564,
+            hfRepoId: "unsloth/Qwen3.8-27B-GGUF",
+            hfFilePatterns: ["Qwen3.8-27B-UD-Q4_K_M.gguf"],
+            primaryFile: "Qwen3.8-27B-UD-Q4_K_M.gguf"
+        ),
+        ModelInfo(
+            id: "ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M",
+            displayName: "Qwen4 35B-A3B Q4_K_M (GGUF)",
+            quantization: "Q4_K_M",
+            parameterCountB: 35.0,
+            onDiskSizeMB: 32_898,
+            hfRepoId: "ggml-org/Qwen4-35B-A3B-GGUF",
+            hfFilePatterns: [
+                "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+                "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+                "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+            ],
+            primaryFile: "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
         ),
         ModelInfo(
             id: "unsloth/Qwen3.5-2B-GGUF/Q4_K_M",
@@ -546,6 +597,16 @@ public enum ModelCatalog {
             hfRepoId: "LiquidAI/LFM2-2.6B-Exp-GGUF",
             hfFilePatterns: ["LFM2-2.6B-Exp-Q4_K_M.gguf"],
             primaryFile: "LFM2-2.6B-Exp-Q4_K_M.gguf"
+        ),
+        ModelInfo(
+            id: "LiquidAI/LFM3-1.7B-GGUF/Q4_K_M",
+            displayName: "LFM3-1.7B Q4_K_M (GGUF)",
+            quantization: "Q4_K_M",
+            parameterCountB: 1.7,
+            onDiskSizeMB: 1100,
+            hfRepoId: "LiquidAI/LFM3-1.7B-GGUF",
+            hfFilePatterns: ["LFM3-1.7B-Q4_K_M.gguf"],
+            primaryFile: "LFM3-1.7B-Q4_K_M.gguf"
         ),
         // MiniCPM5-2B, OpenBMB's official GGUFs (2026-09-11): the two rungs that sit
         // beside the litert-community int8 / int4 files and the MLX 8-bit / 4-bit builds.
@@ -1450,8 +1511,8 @@ public enum ModelCatalog {
         ),
         // Qwen3.5-0.8B, the same repo's mixed 4/8-bit file (`Qwen3.5-0.8B_mixed48_h1024.litertlm`, Hub commit 544ffe2c of
         // 2026-11-20): litert-torch's qwen3_5_mixed48_h1024 recipe with a dynamic_wi8_afp32 second pass; the weight types
-        // below are read from the file. Its metadata asks for LiteRT-LM 0.20.0, newer than the v0.19.0 this app vendors; not
-        // run in this app. The Android rows run it on a LiteRT-LM main build (android/engine-pins.json main-5dcf06020).
+        // below are read from the file. Its metadata asks for LiteRT-LM 0.20.0, which the weekly rows' v0.21.0 meets
+        // (matrices/dashboard-text-v1.cells; before 2026-12-19 only Android rows ran it, on the LiteRT-LM main build main-5dcf06020).
         ModelInfo(
             id: "litert-community/Qwen3.5-0.8B/mixed48_h1024",
             displayName: "Qwen3.5 0.8B (.litertlm, mixed int4 / int8, Hadamard 1024; asks for LiteRT-LM 0.20)",
@@ -1463,9 +1524,8 @@ public enum ModelCatalog {
             primaryFile: "Qwen3.5-0.8B_mixed48_h1024.litertlm"
         ),
         // Qwen3.8-27B, `Qwen3.8-27B_wi4b32_32k.litertlm` in litert-community/Qwen3.8-27B (Hub commit 392f105a of 2026-11-20):
-        // the weight types below are read from the file. Its metadata asks for LiteRT-LM 0.20.0, newer than the v0.19.0 this
-        // app vendors; not run in this app. The Mac rows run it on a LiteRT-LM main build's CLI
-        // (matrices/qwen38-27b-main-mac.cells).
+        // the weight types below are read from the file. Its metadata asks for LiteRT-LM 0.20.0; the weekly Mac rows run it
+        // on v0.21.0 (matrices/dashboard-text-v1.cells). The file is larger than any iPhone's RAM here.
         ModelInfo(
             id: "litert-community/Qwen3.8-27B/wi4b32_32k",
             displayName: "Qwen3.8 27B (.litertlm, int4 block-32, context up to 32k; asks for LiteRT-LM 0.20)",
@@ -1475,6 +1535,46 @@ public enum ModelCatalog {
             hfRepoId: "litert-community/Qwen3.8-27B",
             hfFilePatterns: ["Qwen3.8-27B_wi4b32_32k.litertlm"],
             primaryFile: "Qwen3.8-27B_wi4b32_32k.litertlm"
+        ),
+        ModelInfo(
+            id: "litert-community/gemma-4-26B-A4B-it-litert-lm",
+            displayName: "Gemma 4 26B-A4B (.litertlm)",
+            quantization: "QAT INT4 (blockwise weights, model card)",
+            parameterCountB: 26.0,
+            onDiskSizeMB: 16_907,
+            hfRepoId: "litert-community/gemma-4-26B-A4B-it-litert-lm",
+            hfFilePatterns: ["gemma-4-26B-A4B-it.litertlm"],
+            primaryFile: "gemma-4-26B-A4B-it.litertlm"
+        ),
+        ModelInfo(
+            id: "litert-community/Qwen4-35B-A3B",
+            displayName: "Qwen4 35B-A3B (.litertlm)",
+            quantization: "Q4 (model card: about 4.1 bits per weight on average; dense layers 8-bit, MoE experts lower)",
+            parameterCountB: 35.0,
+            onDiskSizeMB: 29_402,
+            hfRepoId: "litert-community/Qwen4-35B-A3B",
+            hfFilePatterns: ["qwen4-35b-a3b.litertlm"],
+            primaryFile: "qwen4-35b-a3b.litertlm"
+        ),
+        ModelInfo(
+            id: "litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048",
+            displayName: "LFM3-1.7B (.litertlm, mixed INT4 GPU, EKV 2048)",
+            quantization: "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+            parameterCountB: 1.7,
+            onDiskSizeMB: 1444,
+            hfRepoId: "litert-community/LFM3-1.7B-LiteRT",
+            hfFilePatterns: ["LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"],
+            primaryFile: "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+        ),
+        ModelInfo(
+            id: "litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048",
+            displayName: "LFM3-1.7B (.litertlm, mixed INT4, EKV 2048)",
+            quantization: "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+            parameterCountB: 1.7,
+            onDiskSizeMB: 1442,
+            hfRepoId: "litert-community/LFM3-1.7B-LiteRT",
+            hfFilePatterns: ["LFM3-1.7B_mixed_int4_ekv2048.litertlm"],
+            primaryFile: "LFM3-1.7B_mixed_int4_ekv2048.litertlm"
         ),
         ModelInfo(
             // Not on the Hub yet: a side-loaded own export (litert-torch, Qwen3.5 gated-delta composites

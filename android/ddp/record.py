@@ -195,8 +195,8 @@ def litert_build_name(job, engine_artifact, pins):
         return None
     tag = job.get("engineTag")
     entry = pins.get("litert-lm", {}).get(tag) or {}
-    tools = {entry.get("litert_lm_main_sha256"), entry.get("litert_lm_advanced_main_sha256")} - {None}
-    if engine_artifact in tools and entry.get("engine_version", tag) != tag:
+    tool_sha = entry.get(run_cell.pin_key(job["binname"])[1])
+    if tool_sha and engine_artifact == tool_sha and entry.get("engine_version", tag) != tag:
         return tag
     return None
 
@@ -288,6 +288,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     stem = job["stem"]
     native = (tuple(int(n) for n in job["task"][len("native-benchmark-"):].split("x"))
               if job["task"].startswith("native-benchmark-") else None)
+    # Saved plain-main plans lack the single-turn output marker.
+    litert_chat = runtime == "litert-lm" and binname == "litert_lm_advanced_main" and not (paired or native)
     warm = job.get("regime") == "warm" and bool(native)
     two_launch = bool(job.get("twoLaunch")) or (
         runtime == "llama.cpp" and bool(native)
@@ -419,9 +421,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         bench_flags, bench_cond = [], {}
         warm_flags, warm_cond = [], {}
         cold = True
-        if paired:
+        if paired or litert_chat:
             iteration_metrics, launch_checks = parsers.context_prompt_results(console, job["contextTokens"], budget)
-            iteration_metrics += [{} for _ in range(max(0, 2 - len(iteration_metrics)))]
+            iteration_metrics += [{} for _ in range(max(0, (2 if paired else 1) - len(iteration_metrics)))]
             metrics = iteration_metrics[0]
         elif two_launch:
             metrics, tests = {}, []
@@ -659,14 +661,12 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         if run_missing:
             rec["provenance"]["ddpMissing"] = run_missing
         samples = iteration_metrics if paired else [metrics]
-        # the text check's parser by the engine, as run_cell: a context-prompt launch's texts
-        # (context_prompt_texts); a llama.cpp side build's chat reply (llama_cli_reply, after its echo
-        # of the prompt); a LiteRT-LM cpu / gpu chat launch, flat or side build, is not text-checked
-        # on either route (litert_lm_main echoes no prompt and logs no "Running single-turn
-        # conversation" line, so neither reply parser reads it; DDP wires no LiteRT-LM NPU build)
+        # Use the tool named by the saved plan, including on --records-only.
         checking = os.environ.get("BENCH_TEXT_CHECK", "1") == "1"
         if paired and checking:
             printed_texts = parsers.context_prompt_texts(console)
+        elif litert_chat and checking:
+            printed_texts = [parsers.litert_reply(console)]
         elif engine_dir and runtime == "llama.cpp" and binname != "llama-bench" and checking:
             printed_texts = [parsers.llama_cli_reply(console, prompt_text)]
         elif et and checking:

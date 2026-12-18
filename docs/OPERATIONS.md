@@ -61,6 +61,14 @@ loudly instead of rebuilding the summary and looking like a capture.
      the previous version read as zero iterations on the 1024-token task: null
      token counts, an empty text and a failed text check (fixed in 8874bce).
    - v0.19.0 (2026-10-31), the Mac and the iPhones: Swift `BenchmarkInfo.lastPrefillTokenCount` / `lastPrefillTokensPerSecond` read the last prefill turn, and a v0.19.0 message runs a second prefill turn after the reply, so an unpatched app records that turn as the prompt (the Mac's 1K task read 392 of its 1,355 tokens). `ios/BenchmarkApp/patches/litert-lm-swift-benchmarkinfo-turns.patch` adds every turn's counts and speeds, and `MediaPipeRuntime.swift` reads the turn the prompt ran in (console: `YARDSTICK_NOTE litert_turns`). The tag's `Package.swift` still names the v0.18.1 `CLiteRTLM` zips, so a plain v0.19.0 clone links the v0.18.1 engine: `bootstrap.sh` applies `patches/litert-lm-v0.19.0-package-release-zips.patch` when the tag's `Package.swift` does not name the tag's own zips, and stops when there is no patch for the tag; after a bump, compare the binary SwiftPM extracts with the release zip's. A tree that vendors v0.18.x (worktrees included) stops compiling `MediaPipeRuntime.swift` once synced to this change: move its `Vendored/LiteRT-LM` aside and re-run `bootstrap.sh`.
+   - v0.21.0 (2026-12-19), every platform on one day (`scripts/session_check.py` `pin-drift` holds a cell of an older
+     release than the newest pin). The answers were read before any speed, and three things showed only there.
+     `litert_lm_main` now honours `--max_output_tokens`, so a model still thinking at token 128 printed nothing: the
+     Android short-chat rows moved to `litert_lm_advanced_main` (`docs/dashboard-cells-v1.md`). The apps reused a
+     model folder that held another file of the same repo: `HFDownloader.swift` and `MediaPipeRuntime.swift` now ask
+     for the entry's own `primaryFile` and stop without it. And `yardstick` ends with `_exit` once its records are
+     written, because llama.cpp's Metal teardown aborts while a model is loaded. `Package.swift` names the tag's own
+     zips; the per-turn counts come from `patches/litert-lm-swift-benchmarkinfo-turns-v0.21.0.patch`.
    - llama.cpp (worked example 2026-10-19, b8999 -> b11721). Upstream publishes two kinds
      of release: the b-builds (GitHub prereleases, several a day, with the binaries) and
      versioned releases with notes and no binaries (v0.7.0 on 2026-10-15 is the commit of

@@ -79,18 +79,20 @@ which configurations the published runs used.
   (Gemma 4 E2B/E4B, Qwen3 0.6B/1.7B/4B) across LiteRT-LM / MLX / llama.cpp on
   every platform, plus (v2, 2026-09-08) the Core AI arm on iPhone and Mac —
   own side-loaded exports, the Gemma 4 rows `exclude=` with their reason —
-  with disabled Qwen3.5 / LFM2.5 placeholders; companion one-pager
+  with Qwen3.5-0.8B and LFM3-1.7B on all three platforms and Qwen3.8-27B,
+  Gemma 4 26B-A4B and Qwen4-35B-A3B on Mac since 2026-12-19. See
   `docs/dashboard-cells-v1.md`. Re-measured on a schedule by the recurring
   job (`docs/dashboard-recurring-job-v1.md`, `./bench dashboard-job`).
 - `asr-rtf-v1.cells` — the ASR real-time-factor cells (Moonshine tiny, Whisper
   tiny, Parakeet TDT 0.6B v3, Qwen3-ASR-0.6B × litert-lm cpu / gpu on the Mac)
   plus the reference benchmark for the Mac runs; the task family, its audio set and the
   instrument (LiteRT-LM `main` `omni/asr` CLI) are defined in `docs/asr-rtf-v1.md`.
-- `dashboard-text-v1-android-{a,b1,b2}.cells` — the same Android rows split
-  into storage halves for phones that cannot hold the whole set (each half
-  includes the reference benchmark for the set; rows byte-identical to the parent). The
-  recurring job picks them when the phone's free space is below the whole
-  set's requirement and rotates pushed copies out between halves.
+- `dashboard-text-v1-android-{t,a,b1,b2}.cells` split the Android rows for storage
+  or time limits. The job can rotate pushed copies between files.
+- `dashboard-text-v1-ios-{t,b,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
+  sets into one session per file. On each platform, part t covers the 2026-12-19
+  additions (the Mac's three large models: part u). Every split starts with the parent set's session anchor and keeps
+  the parent's rows byte-identical and in order.
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
   LFM2.5-VL-450M / 1.6B int4 fixB, InternVL3-1B, Qwen2-VL-2B, Gemma 4 E2B ×
   litert-lm cpu / gpu on the Mac): one pinned CC0 image + one prompt through

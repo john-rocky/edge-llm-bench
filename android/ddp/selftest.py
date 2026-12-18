@@ -4,8 +4,8 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
 
   BENCH_ANDROID_BIN_DIR=<dir with <pinned tag>/> ./android/ddp/selftest.py   # exit 0 = pass; temp kept on failure
 
-1. plan (no subprocess, no network): matrices/dashboard-text-v1.cells on akita-35 (6 jobs, 1
-   session), m1q-36 (10 jobs, 2 sessions) and caiman-35 (no schedule key); skip reasons with their
+1. plan (no subprocess, no network): matrices/dashboard-text-v1.cells on akita-35 (10 jobs, 2
+   sessions), m1q-36 (14 jobs, 2 sessions) and caiman-35 (no schedule key); skip reasons with their
    key (the GPU rows' side build: side-build-not-wired-on-ddp); each job's --command= = run_campaign.planned_command's engine command, --env / --mask apart;
    the request against the API contract's field names and limits; the engine files against the
    pins (one changed byte stops the plan); the CPU-cap wait per id (devices.json cpucapWaitSeconds:
@@ -79,7 +79,8 @@ import scrub  # noqa: E402
 
 DASHBOARD = os.path.join(ROOT, "matrices", "dashboard-text-v1.cells")
 FIXTURES = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm")
-SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-short-chat.console.txt")
+LEGACY_SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-short-chat.console.txt")
+SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.21.0-cpu-qwen3-0.6b-short-chat.console.txt")
 LONG_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")
 PROJECT = "fake-project"
 BUCKET = "gs://fake-bucket"
@@ -173,11 +174,11 @@ def check_plan(tmp, bin_dir, models):
             patch.object(run_ddp, "model_file", fake_model), patch.dict(os.environ, no_switch, clear=True):
         for dev in ("akita-35", "m1q-36", "caiman-35"):
             plans[dev] = run_ddp.plan(DASHBOARD, dev, f"selftest-{dev}-android", plan_args(bin_dir))
-    # the weekly LiteRT-LM GPU rows run the side build v0.19.0-pregpu (engine-build=). Without run_ddp's
+    # the weekly LiteRT-LM GPU rows run the side build v0.21.0-pregpu (engine-build=). Without run_ddp's
     # all-runtimes switch (a by-hand `bench matrix --ddp`) a row's side build is not wired on DDP
     # (side-build-not-wired-on-ddp, ahead of exclude-on), so the CPU rows are the jobs here; the weekly slot sets the
     # switch and runs them (check_weekly_slot)
-    want = {"akita-35": (6, 1, 10, 4, "pixel8a"), "m1q-36": (10, 2, 10, 0, None), "caiman-35": (6, 1, 10, 0, None)}
+    want = {"akita-35": (10, 2, 14, 4, "pixel8a"), "m1q-36": (14, 2, 14, 0, None), "caiman-35": (10, 2, 14, 0, None)}
     for dev, (jobs, sessions, rt, on, key) in want.items():
         p = plans[dev]
         reasons = [r for _, r, _ in p["skips"]]
@@ -189,8 +190,8 @@ def check_plan(tmp, bin_dir, models):
            f"{dev}: skips = {rt} llama.cpp rows + {on} exclude-on rows with key {key} "
            f"(got {reasons.count('runtime-not-wired-on-ddp')} + {len(keyed)}: {sorted({k for _, k in keyed})})")
     sides = {dev: [r for _, r, _ in plans[dev]["skips"]].count("side-build-not-wired-on-ddp") for dev in want}
-    ok(all(n == 10 for n in sides.values()),
-       f"without the all-runtimes switch the 10 LiteRT-LM GPU rows on the side build skip as "
+    ok(all(n == 14 for n in sides.values()),
+       f"without the all-runtimes switch the 14 LiteRT-LM GPU rows on the side build skip as "
        f"side-build-not-wired-on-ddp ({sides})")
     check_weekly_slot(tmp, bin_dir, fake_model)
     unk = [r for _, r, _ in plans["caiman-35"]["skips"] if r == "ddp-device-key-unknown"]
@@ -307,6 +308,8 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
     anchors, payload, _ = run_campaign.parse_cells(cells_file)
     rows = anchors + payload
     w_anchors, w_payload, _ = run_campaign.parse_cells(DASHBOARD)
+    ok([c["row"] for c in rows] == [c["row"] for c in w_payload if c["runtime"] == "litert-lm"],
+       "the weekly DDP file mirrors every Android LiteRT-LM payload row in order")
     weekly_gpu = sorted((c["model_id"], c["task"], c["opts"].get("engine-build"))
                         for c in w_anchors + w_payload
                         if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "gpu")
@@ -351,6 +354,14 @@ def check_weekly_slot(tmp, bin_dir, fake_model):
         if (j["engineBuild"] or j["engineTag"] != TAG or {n: f["sha256"] for n, f in engines.items()} != flat
                 or any(f["device"] != f"{run_cell.DEV_DIR}/{n}" for n, f in engines.items())):
             bad.append(j["displayName"])
+    chats = [j for j in gpu + cpu if j["task"] == "short-chat"]
+    ok({j["backend"] for j in chats} == {"cpu", "gpu"}
+       and all(j["binname"] == "litert_lm_advanced_main" and not j["paired"]
+               and "--binname=litert_lm_advanced_main" in j["args"]
+               and "--max_output_tokens=128 --num_iterations=1 --async=false --benchmark "
+                   "--benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false" in j["command"]
+               and "--max_num_tokens" not in j["command"] for j in chats),
+       "weekly flat and side short-chat plans: one capped advanced_main launch with the real prompt")
     got_gpu = sorted((j["modelId"], j["task"], j["engineBuild"]) for j in gpu)
     ok(env.get("BENCH_DDP_ALL_RUNTIMES") == "1" and not p["skips"] and len(p["jobs"]) == len(rows)
        and got_gpu == weekly_gpu and len(cpu) == len(rows) - len(gpu) and not bad
@@ -381,8 +392,8 @@ def check_bench_dry_run(tmp, bin_dir):
                         "--dry-run", "--campaign", "selftest-dry"], env=env, capture_output=True, text=True)
     after = os.path.getmtime(summary_csv) if os.path.exists(summary_csv) else None
     ok(r.returncode == 0 and "skip: ios rows are not run on DDP" in r.stdout
-       and "skip: mac rows are not run on DDP" in r.stdout and '"jobs": 6' in r.stdout,
-       f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, 6 jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
+       and "skip: mac rows are not run on DDP" in r.stdout and '"jobs": 10' in r.stdout,
+       f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, 10 jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
     ok(not os.path.exists(marker), "the dry run never ran gcloud (a gcloud first on PATH that records calls)")
     dry = next((json.loads(x)["summary"] for x in r.stdout.splitlines() if x.startswith('{"summary"')), {})
     ok(dry.get("project") == "$PROJECT" and dry.get("bucket") == "gs://$PROJECT-devicerun",
@@ -762,7 +773,7 @@ def check_wrapper_strings(plans):
                 n += 1
                 if got != want:
                     bad.append((dev, j["displayName"], split))
-    ok(not bad and n == 32, f"{n} wrapper strings byte-equal to sampler_shell (differ: {bad[:2]})")
+    ok(not bad and n == 48, f"{n} wrapper strings byte-equal to sampler_shell (differ: {bad[:2]})")
 
 
 FAKE_DEVICE_TOOLS = {
@@ -837,19 +848,23 @@ def check_wrapper_host_run(tmp):
     for name, text in FAKE_DEVICE_TOOLS.items():
         write(os.path.join(tools, name), text, 0o755)
     dev = os.path.join(tmp, "host-dev")
-    write(os.path.join(dev, "litert_lm_main"), FAKE_ENGINE, 0o644)
-    write(os.path.join(dev, "litert_lm_advanced_main"), "not run\n")
+    write(os.path.join(dev, "litert_lm_advanced_main"), FAKE_ENGINE, 0o644)
+    write(os.path.join(dev, "litert_lm_main"), "not run\n")
     write(os.path.join(dev, "libFake.so"), "fake lib\n")
     write(os.path.join(dev, "models", "m.litertlm"), "weights\n")
     write(os.path.join(dev, "prompts", "short-chat.txt"), "Explain what on-device AI means in simple terms.\n")
     engine_out = os.path.join(tmp, "engine-out.txt")
     write(engine_out, engine_lines(SHORT_FIXTURE))
     env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""), FAKE_ENGINE_OUT=engine_out)
-    command = (f"./litert_lm_main --backend=cpu --model_path={dev}/models/m.litertlm "
-               f"--input_prompt_file={dev}/prompts/short-chat.txt --max_output_tokens=128 --async=false")
+
+    def chat_command(backend, engine_dir=None):
+        return run_cell.engine_command("litert-lm", backend, f"{dev}/models/m.litertlm", "short-chat",
+                                       f"{dev}/prompts/short-chat.txt", 128, None, None, engine_dir=engine_dir)[0]
+
+    command = chat_command("cpu")
 
     def run(out, extra_env=None, command=command, **kw):
-        a = {"runs": 2, "cooldown": 0, "mask": "f0", "env": "LD_LIBRARY_PATH=.", "binname": "litert_lm_main",
+        a = {"runs": 2, "cooldown": 0, "mask": "f0", "env": "LD_LIBRARY_PATH=.", "binname": "litert_lm_advanced_main",
              "dir": dev, "output_dir": out, "timeout": 20, "thermal_wait": 2, "cpucap_wait": 1, "budget": 0,
              "cell": "host-cell", **kw}
         argv = [f"--{k}={v}" for k, v in a.items()] + ([f"--command={command}"] if command is not None else [])
@@ -868,7 +883,7 @@ def check_wrapper_host_run(tmp):
        f"(rc {r.returncode}, {r.stderr[-200:]!r})")
     ok(prov["props"].get("ro.serialno") == "HOSTRUN0001" and len(prov["args"]) == 13
        and prov["args"][-1] == f"--command={command}"
-       and f"{dev}/litert_lm_main" in prov["sha"] and f"{dev}/models/m.litertlm" in prov["sha"],
+       and f"{dev}/litert_lm_advanced_main" in prov["sha"] and f"{dev}/models/m.litertlm" in prov["sha"],
        f"provenance.txt: getprop values, every arg (13), sha256 of the engine, model and prompt files "
        f"({len(prov['args'])} args, {len(prov['sha'])} shas)")
     st = record.parse_state(open(os.path.join(out, "run1.state")).read()) \
@@ -885,7 +900,7 @@ def check_wrapper_host_run(tmp):
        "run<i>.exit (0), run<i>.engine.txt, run<i>_logcat.txt, wrapper.log written")
     out_split = os.path.join(dev, "ddp-out-split")
     a_split = subprocess.run(["sh", run_ddp.WRAPPER, "--runs=1", "--cooldown=0", "--mask=none", "--env=LD_LIBRARY_PATH=.",
-                              "--binname=litert_lm_main", f"--dir={dev}", f"--output_dir={out_split}", "--timeout=20",
+                              "--binname=litert_lm_advanced_main", f"--dir={dev}", f"--output_dir={out_split}", "--timeout=20",
                               "--thermal_wait=1", "--cpucap_wait=1", "--budget=0", "--cell=host-cell"]
                              + ("--command=" + command).split(" "), env=env, capture_output=True, text=True, timeout=120)
     t = open(os.path.join(out_split, "run1.log")).read() if os.path.exists(os.path.join(out_split, "run1.log")) else ""
@@ -924,11 +939,10 @@ def check_wrapper_host_run(tmp):
     # engines/<tag>/ (run_cell.SIDE_DIRS), pushed without the execute bit. Before 2026-11-03 the wrapper
     # read the sha256 of neither (record.witness: engine unknown, the sitting held at engine-stamp)
     side = os.path.join(dev, "engines", "v0.0.0-selftest-side")
-    write(os.path.join(side, "litert_lm_main"), FAKE_ENGINE, 0o644)
-    write(os.path.join(side, "litert_lm_advanced_main"), "not run\n", 0o644)
+    write(os.path.join(side, "litert_lm_advanced_main"), FAKE_ENGINE, 0o644)
+    write(os.path.join(side, "litert_lm_main"), "not run\n", 0o644)
     write(os.path.join(side, "libLiteRtGpuAccelerator.so"), "fake gpu accelerator\n")
-    side_cmd = (f"{side}/litert_lm_main --backend=gpu --model_path={dev}/models/m.litertlm "
-                f"--input_prompt_file={dev}/prompts/short-chat.txt --max_output_tokens=128 --async=false")
+    side_cmd = chat_command("gpu", side)
     out_side = os.path.join(dev, "ddp-out-side")
     r = run(out_side, command=side_cmd, runs=1, env=f"LD_LIBRARY_PATH={side}")
     prov = record.parse_provenance(open(os.path.join(out_side, "provenance.txt")).read()) \
@@ -937,7 +951,7 @@ def check_wrapper_host_run(tmp):
     want = {f"{side}/{n}": hashlib.sha256(open(os.path.join(side, n), "rb").read()).hexdigest()
             for n in ("litert_lm_main", "litert_lm_advanced_main", "libLiteRtGpuAccelerator.so")}
     ok(r.returncode == 0 and "EXIT_CODE=0" in t and all(prov["sha"].get(p) == s for p, s in want.items())
-       and os.access(os.path.join(side, "litert_lm_main"), os.X_OK),
+       and os.access(os.path.join(side, "litert_lm_advanced_main"), os.X_OK),
        f"a LiteRT-LM side build in engines/<tag>/ pushed without the execute bit: the wrapper sets it (the run exits "
        f"0) and provenance.txt holds the sha256 of its litert_lm_main, litert_lm_advanced_main and .so "
        f"({sorted(p.rsplit('/', 1)[1] for p in want if p in prov['sha'])})")
@@ -1410,7 +1424,7 @@ GPU_LOADED_LINE = ("I0000 00:00:1792058700.100000    4242 delegate_kernel.cc:866
 
 def synthesize_session(st, sid, body):
     """The unit's side of one session: what ddp_cell.sh would leave in ddp-out for each job (the
-    FAKESELF sampler lines + a v0.18.0 fixture console per run with the run's cache lines, provenance
+    FAKESELF sampler lines + a fixture console per run with the run's cache lines, provenance
     with the pushed objects' shas, logcats with the lab network's identifiers), in the fake bucket;
     -> the Session resource."""
     jobs = []
@@ -1435,9 +1449,11 @@ def synthesize_session(st, sid, body):
                  "timeout: /system/bin/timeout", f"cell: {a['cell']}", f"argc: {len(argv)}"]
         prov += [f"arg: {x}" for x in argv] + ["sha256:"] + [f"{s}  {d}" for d, s in sha.items()]
         write(os.path.join(out, "provenance.txt"), "\n".join(prov) + "\n")
-        fixture = LONG_FIXTURE if a["binname"] == "litert_lm_advanced_main" else SHORT_FIXTURE
+        fixture = LONG_FIXTURE if "--num_iterations=2" in a["command"] else SHORT_FIXTURE
         gpu = "--backend=gpu" in a["command"]
-        console = open(fixture).read()
+        # Supply the fake unit's per-run cache state below.
+        with open(fixture) as fh:
+            console = "".join(line for line in fh if record.XNNPACK_BUILT not in line)
         t0 = 1792058400
         for i in range(1, int(a["runs"]) + 1):
             start = t0 + (i - 1) * 300
@@ -1609,14 +1625,23 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
             ok(False, f"{label}: a DDP and an attached-phone record to compare")
             continue
         d, a = set(key_layout(ddp_rec)), set(key_layout(att_rec))
-        ok(d >= a and d - a == added, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
-                                      f"{sorted(added)} (missing {sorted(a - d)}, extra {sorted(d - a - added)})")
+        # The v0.21.0 CPU fixture also shows automatic YNNPACK delegation.
+        expected = added | ({"conditions.ynnpackMode", "conditions.ynnpackLines"} if label == "short-chat" else set())
+        ok(d >= a and d - a == expected, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
+           f"{sorted(expected)} (missing {sorted(a - d)}, extra {sorted(d - a - expected)})")
     pins = run_cell.load_pins()["litert-lm"][TAG]
     s1 = short[0][1] if short else {}
     l1 = long_[0][1] if long_ else {}
-    ok(s1.get("engineVersion") == TAG and s1.get("engineArtifact") == pins["litert_lm_main_sha256"]
+    ok(s1.get("engineVersion") == TAG and s1.get("engineArtifact") == pins["litert_lm_advanced_main_sha256"]
        and l1.get("engineVersion") == TAG and l1.get("engineArtifact") == pins["litert_lm_advanced_main_sha256"],
        f"witness: {TAG} + the launched tool's sha, read from the unit's provenance.txt")
+    ok(len(short) == 2 and all(r["conditions"]["outputTokenBudget"] == 128
+       and r["conditions"]["engineCommand"].startswith("./litert_lm_advanced_main ")
+       and r["conditions"]["textCheck"]["status"] == "PASS"
+       and r["conditions"]["ynnpackMode"] == "auto" and r["conditions"]["ynnpackLines"]["partitions"] == 3
+       and r["metrics"]["generatedTokenCount"] == 128 and r["metrics"]["decodeTokensPerSecond"] == 41.35
+       and open(os.path.join(out, r["provenance"]["decodedText"])).read().endswith("[/thought]")
+       for _, r in short), "DDP short-chat: command, cap, Turn 1 rate and checked thought text")
     want_model = run_cell.sha256_file(models["Qwen3_1.7B.litertlm"])
     ok(s1.get("model", {}).get("sha256") == want_model and s1.get("provenance", {}).get("modelShaSource") == "device"
        and s1.get("model", {}).get("file") == "litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm",
@@ -1720,8 +1745,8 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     jr = session["sessionReport"]["jobReports"][0]
     ex, rel = record.execution_dirs("session-test0001", jr)[0]
     for victim, want in (("libLiteRtOpenClAccelerator.so",
-                          f"unknown (on-device {TAG} litert_lm_main with lib libLiteRtOpenClAccelerator.so unmatched"),
-                         ("litert_lm_main", "unknown (on-device litert_lm_main sha unmatched")):
+                          f"unknown (on-device {TAG} litert_lm_advanced_main with lib libLiteRtOpenClAccelerator.so unmatched"),
+                         ("litert_lm_advanced_main", "unknown (on-device litert_lm_advanced_main sha unmatched")):
         copy_dir = os.path.join(tmp, f"tamper-{victim}")
         shutil.copytree(os.path.join(ddp, rel), copy_dir)
         prov_path = glob.glob(os.path.join(copy_dir, "artifacts", "**", "provenance.txt"), recursive=True)[0]
@@ -1888,9 +1913,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
     sha256 of engines/<tag>/'s tools and libs in provenance.txt (ddp_cell.sh reads them since r5) the witness names
     the entry's engine_version and the record the build; without them (a provenance.txt from the wrapper before r5,
     the 2026-11-03 build-pregpu sitting's) the engine stays unknown and no build is named. The text check's parser goes by
-    the engine: a LiteRT-LM chat launch of the side build is not text-checked, as the flat build's and run_cell's side
-    build's (before r5 llama_cli_reply read it as an empty reply: text-fail on every run); a 1K launch's texts are
-    checked; a llama.cpp side build's chat reply is still read by llama_cli_reply."""
+    the engine: advanced_main prints the reply, llama-cli echoes the prompt first."""
     label = f"{TAG}-selftest-side"
     pins = run_cell.load_pins()
     entry = copy.deepcopy(pins["litert-lm"][TAG])
@@ -1904,7 +1927,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
     prompt = open(os.path.join(ROOT, "prompts", "text", "short-chat.txt")).read()
     reply = "On-device AI runs the model on the phone itself, so it works offline and keeps your data on the device."
 
-    def records(name, backend, witnessed=True, llama=False):
+    def records(name, backend, witnessed=True, llama=False, legacy=False):
         job = next(j for j in plan_s["jobs"] if j.get("backend") == backend)
         jr = next(r for r in session["sessionReport"]["jobReports"] if r["displayName"] == job["displayName"])
         ex, rel = record.execution_dirs("session-test0001", jr)[0]
@@ -1918,7 +1941,14 @@ def check_side_build_row(tmp, ddp, plan_s, session):
             prov_path = glob.glob(os.path.join(copy_dir, "artifacts", "**", "provenance.txt"), recursive=True)[0]
             extra = "".join(f"{sha}  {engine_dir}/{n}\n" for n, sha in sorted(unit_shas.items()))
             write(prov_path, open(prov_path).read().replace("sha256:\n", "sha256:\n" + extra, 1))
-        side_job = dict(job, engineBuild=label, engineTag=label, env=f"LD_LIBRARY_PATH={engine_dir}")
+        side_job = dict(job, engineBuild=label, engineTag=label, env=f"LD_LIBRARY_PATH={engine_dir}",
+                        command=job["command"].replace("./", f"{engine_dir}/", 1))
+        if legacy:
+            side_job.update(binname="litert_lm_main", command=f"{engine_dir}/litert_lm_main --backend=cpu "
+                            f"--model_path={job['modelDevice']} --input_prompt_file={run_cell.DEV_DIR}/prompts/"
+                            "short-chat.txt --max_output_tokens=128 --async=false")
+            for log in glob.glob(os.path.join(copy_dir, "artifacts", "**", "run*.log"), recursive=True):
+                write(log, open(LEGACY_SHORT_FIXTURE).read())
         if llama:
             # a llama.cpp CPU side build's chat launch: llama-cli echoes the prompt, then the reply, then its rates
             side_job.update(runtime="llama.cpp", arm="llama.cpp", backend="", binname="llama-cli",
@@ -1939,13 +1969,17 @@ def check_side_build_row(tmp, ddp, plan_s, session):
         return [f for f in r["conditions"].get("protocolFlags", []) if f.startswith("text-")]
 
     chat, job, texts = records("chat", "cpu")
-    ok(chat and not texts and all(r["engineVersion"] == TAG and r["engineArtifact"] == stand[job["binname"]]
-                                  and r["conditions"].get("engineBuild") == label
-                                  and "textCheck" not in r["conditions"] and not text_flags(r)
-                                  and "decodedText" not in r["provenance"] for r in chat),
-       f"a LiteRT-LM chat row on engines/{label}/ with the unit's shas of its files: engineVersion {TAG}, "
-       f"engineArtifact the {job['binname']} the unit holds, conditions.engineBuild {label}; no text check, no "
-       f".decoded.txt ({len(chat)} records; {[(r['engineVersion'], r['conditions'].get('engineBuild')) for r in chat][:1]})")
+    ok(chat and len(texts) == len(chat) and all(open(t).read().startswith("[thought]") for t in texts)
+       and all(r["engineVersion"] == TAG and r["engineArtifact"] == stand["litert_lm_advanced_main"]
+               and r["conditions"].get("engineBuild") == label and not text_flags(r)
+               and r["conditions"]["textCheck"]["status"] == "PASS" for r in chat),
+       f"side chat: advanced_main witnessed in {label}, each run's thought text checked")
+    legacy, _, texts = records("legacy", "cpu", legacy=True)
+    ok(legacy and not texts and all(r["engineArtifact"] == stand["litert_lm_main"]
+       and r["conditions"].get("engineBuild") == label and "textCheck" not in r["conditions"]
+       and "decodedText" not in r["provenance"] and not text_flags(r)
+       and r["metrics"]["generatedTokenCount"] == 297 for r in legacy),
+       "saved plain-main plan: original witness and count, no advanced_main text check")
     long_, _, texts = records("1k", "gpu")
     ok(long_ and len(texts) == len(long_)
        and all(r["engineVersion"] == TAG and r["engineArtifact"] == stand["litert_lm_advanced_main"]
@@ -1954,7 +1988,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
        f"a LiteRT-LM 1K row on the same build: engineVersion {TAG}, conditions.engineBuild {label}, each iteration's "
        f"text checked with its .decoded.txt, the GPU accelerator named ({len(long_)} records, {len(texts)} texts)")
     old, _, _ = records("unwitnessed", "cpu", witnessed=False)
-    ok(old and all(r["engineVersion"].startswith("unknown (on-device litert_lm_main sha not in provenance.txt)")
+    ok(old and all(r["engineVersion"].startswith("unknown (on-device litert_lm_advanced_main sha not in provenance.txt)")
                    and "engineBuild" not in r["conditions"] for r in old),
        f"the same chat row when provenance.txt holds no engines/{label}/ line (the wrapper before r5): engine "
        f"unknown, no engineBuild ({old[0]['engineVersion'] if old else None})")

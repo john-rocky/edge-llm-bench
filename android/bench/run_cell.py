@@ -96,6 +96,7 @@ Design decisions (methodology/android.md):
 import argparse
 import atexit
 import datetime
+import glob
 import hashlib
 import json
 import os
@@ -405,7 +406,7 @@ def side_model_path(engine_dir, model_dev):
     own dir to the pushed copy in {DEV_DIR}/models. LiteRT-LM names its caches after the model
     path (<path>_<mtime>_<size>_mldrift_program_cache.bin and the GPU weight cache, or
     <path>_<mtime>_<size>.xnnpack_cache, beside it: ExecutorSettingsBase::GetProgramCacheFile /
-    GetWeightCacheFile, v0.19.0), and litert_lm_main takes no --cache_dir. In the v0.19.0 source
+    GetWeightCacheFile, v0.19.0). In the v0.19.0 source
     the GPU delegate's serialized programs are keyed by the file's basename, mtime and size and
     the delegate options' fingerprint, nothing that names the accelerator build (ML Drift
     delegate_kernel.cc ComputeOptionsFingerprint; the prebuilt accelerator's own key is not
@@ -468,6 +469,12 @@ def download_model_file(model_id, name, size, **kwargs):
     from huggingface_hub import hf_hub_download
     if size is None and os.environ.get(WAIT_TOOL):
         report(f"phone host download {name}: source size unavailable")
+    if size == 0:
+        # the file the size was read for, never a newer one the Hub names a moment later
+        try:
+            return hf_hub_download(model_id, name, local_files_only=True, **kwargs)
+        except Exception:
+            size = None
     with host_stage(f"download {name}", size):
         return hf_hub_download(model_id, name, **kwargs)
 
@@ -731,7 +738,7 @@ def resolve_ortgenai_folder(model_id, folder, revision):
                 report(f"phone host download {folder}: source size unavailable")
         with host_stage(f"download {folder}", declared):
             local = os.path.join(snapshot_download(model_id, revision=revision,
-                                                   allow_patterns=[f"{folder}/*"]), folder)
+                                                   allow_patterns=[f"{glob.escape(folder)}/*"]), folder)
     if not (os.path.isfile(os.path.join(local, "genai_config.json"))
             and os.path.isfile(os.path.join(local, "model.onnx"))):
         raise SystemExit(f"{local}: not a GenAI folder (genai_config.json and model.onnx expected)")
@@ -1012,12 +1019,12 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 f"--use_hw_cache_update_for_npu=false --litert_dispatch_lib_dir={engine_dir}")
         return core, LITERT_NPU_TOOL, "engine-default", "aot-fixed"
     if runtime.startswith("litert-lm"):
-        ctx = f" --max_num_tokens={context_tokens}" if context_tokens else ""
         ctx_note = context_tokens or "bundle-default"
         # the flat pinned build from the cwd; a cpu / gpu side build by absolute path
         tools = engine_dir or "."
         ynn = "" if ynnpack is None else f" --enable_ynnpack={str(ynnpack).lower()}"
         if task.startswith("native-benchmark-"):
+            ctx = f" --max_num_tokens={context_tokens}" if context_tokens else ""
             # ONLY advanced_main consumes the benchmark token counts (verified
             # in v0.16.0 sources AND on device: the plain main ran its default
             # ~20-token prompt regardless of the flags).
@@ -1030,21 +1037,15 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                     f"--benchmark --benchmark_prefill_tokens={p} "
                     f"--benchmark_decode_tokens={d} --async=false{ctx}{ynn}{iters}")
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
-        if context_prompt(runtime, task, context_tokens):
-            # v0.16.0 plain main ignores both context and output limits.
-            # --benchmark enables per-Conversation BenchmarkInfo; zero synthetic
-            # token overrides retain the real prompt and native output cap.
-            core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
-                    f"--input_prompt_file={prompt_dev} --max_num_tokens={context_tokens} "
-                    f"--max_output_tokens={max_tokens or budget} --num_iterations=2 "
-                    "--async=false --benchmark --benchmark_prefill_tokens=0 "
-                    f"--benchmark_decode_tokens=0 --use_session=false{ynn}")
-            return core, "litert_lm_advanced_main", "engine-default", ctx_note
-        core = (f"{tools}/litert_lm_main --backend={backend} --model_path={model_dev} "
-                f"--input_prompt_file={prompt_dev} "
-                f"--max_output_tokens={max_tokens or budget} --async=false{ctx}{ynn}")
-        # no temperature/top-p flags exist -> engine-default sampling, disclosed
-        return core, "litert_lm_main", "engine-default", ctx_note
+        # Zero synthetic counts keep the real prompt. advanced_main prints the thought
+        # channel even when the cap cuts the reply short (v0.21.0).
+        iterations = 2 if context_prompt(runtime, task, context_tokens) else 1
+        ctx = f" --max_num_tokens={context_tokens}" if context_tokens is not None else ""
+        core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
+                f"--input_prompt_file={prompt_dev}{ctx} --max_output_tokens={max_tokens or budget} "
+                f"--num_iterations={iterations} --async=false --benchmark --benchmark_prefill_tokens=0 "
+                f"--benchmark_decode_tokens=0 --use_session=false{ynn}")
+        return core, "litert_lm_advanced_main", "engine-default", ctx_note
     if runtime == "llama.cpp":
         # -t matches the taskset f0 mask (4 mid cores): llama-bench defaults to
         # 9 threads, which busy-poll against a 4-core mask and hang (measured:
@@ -1391,6 +1392,13 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
         # on 2026-10-07) and its record would read as this launch
         out = adb(["shell", shell], serial, timeout=timeout, retries=1)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        if isinstance(exc, subprocess.TimeoutExpired):
+            # ending adb leaves the engine on the phone: on 2026-12-19 four hung launches stayed there,
+            # their memory taken, under the launches after them. [x]... : not this pkill's own shell.
+            try:
+                adb(["shell", f"pkill -9 -f '[{binname[0]}]{binname[1:]} '"], serial, timeout=30, retries=1)
+            except (subprocess.SubprocessError, OSError):
+                pass  # nothing matched, or the phone is gone
         if not STRICT_SMOKE:
             raise
         out = exc.output or ""
@@ -1828,7 +1836,8 @@ def main():
                   f"{expected_field} {pinned})", flush=True)
             return 5
     paired = context_prompt(args.runtime, args.task, args.context_tokens)
-    extended = paired or args.round_index is not None or (
+    litert_chat = args.runtime == "litert-lm" and not (paired or native or litert_npu)
+    extended = paired or litert_chat or args.round_index is not None or (
         args.context_tokens is not None and not args.task.startswith(("native-", "endurance-")))
 
     # firstEver detection: marker beside the on-device caches (see module doc).
@@ -1906,14 +1915,14 @@ def main():
         bench_flags, bench_cond = [], {}
         warm_flags, warm_cond = [], {}  # --regime warm: its flags and conditions (the parse below)
 
-        if paired:
+        if paired or litert_chat:
             iteration_metrics, launch_checks = parsers.context_prompt_results(
                 console, args.context_tokens, args.max_tokens or budget)
             if STRICT_SMOKE and args.task == "long-context-2048-gen256" and any(
                     m.get("promptTokenCount", 0) < 1000 for m in iteration_metrics):
                 launch_checks["protocolFlags"].append("real-long-prompt-not-prefilled")
             # Missing iterations still leave failed records and the whole log.
-            iteration_metrics += [{} for _ in range(max(0, 2 - len(iteration_metrics)))]
+            iteration_metrics += [{} for _ in range(max(0, (2 if paired else 1) - len(iteration_metrics)))]
             cold = True
             metrics = iteration_metrics[0]
         elif two_launch:
@@ -2065,7 +2074,7 @@ def main():
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             accel_cond = {"gpuAccelerator": accel_value, "gpuAcceleratorLine": accel_line}
 
-        if extended and not paired:
+        if extended and not (paired or litert_chat):
             invalid = console.lower().count("invalid decode")
             launch_checks = {"invalidDecodeCount": invalid,
                              "protocolFlags": ["invalid-decode"] if invalid else []}
@@ -2270,16 +2279,11 @@ def main():
         # under BENCH_TEXT_CHECK=1, so the weekly job's 1024 cells went unchecked).
         # A FAIL keeps its records, text and log (failed-runs-stay), flags them,
         # and the summary's text_check column keeps them out of every number.
-        # A side build's chat launch is checked the same way (its reply: parsers.llama_cli_reply,
-        # the -lv 4 log lines taken out; the LiteRT-LM NPU build's: parsers.litert_reply, its
-        # log lines taken out); the pinned CPU llama.cpp arm and the LiteRT-LM cpu / gpu
-        # short-chat launches are not text-checked.
+        # Single-turn LiteRT-LM prints the thought channel and reply before BenchmarkInfo.
         checking = os.environ.get("BENCH_TEXT_CHECK", "1") == "1"
         if paired and checking:
             printed_texts = parsers.context_prompt_texts(console)
-        elif litert_npu and checking:
-            # (a native-benchmark row prints no reply: token ids in, its BenchmarkInfo counts are
-            # the check; None here, so the chat branch below never reads it)
+        elif (litert_chat or litert_npu) and checking:
             printed_texts = None if native else [parsers.litert_reply(console)]
         elif engine_dir and args.backend and not litert_side and binname != "llama-bench" and checking:
             printed_texts = [parsers.llama_cli_reply(console, prompt_text)]
@@ -2322,8 +2326,7 @@ def main():
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
             if ort and args.task.startswith("long-context-"):
                 # text-check-rule: the screen the LiteRT-LM context-prompt launches carry,
-                # unchanged (the same bar for every arm); short-chat carries none, as on
-                # every other Android arm
+                # unchanged (the same bar for every arm)
                 verdict = parsers.text_integrity(ort_text or "")
                 row["conditions"]["protocolFlags"] = list(row["conditions"].get("protocolFlags", [])) + verdict["flags"]
                 row["conditions"]["textCheck"] = verdict
@@ -2403,6 +2406,11 @@ ANDROID_QUANT_LABELS = {
     # the same repo's mixed 4/8-bit file (Hub commit 544ffe2c, 2026-11-20): the iOS ModelCatalog string of
     # litert-community/Qwen3.5-0.8B/mixed48_h1024, the weight types read from the file
     "Qwen3.5-0.8B_mixed48_h1024.litertlm": "mixed int4 / int8, Hadamard 1024 (qwen3_5_mixed48_h1024 + dynamic_wi8_afp32): int4 channelwise on the embedding / lm_head, in_proj, gate_up and qkv weights; int8 channelwise on down_proj, out_proj, o_proj and the 1024 x 1024 Hadamard matrices",
+    "Qwen3.8-27B_wi4b32_32k.litertlm": "INT4 (block-32 weights with FP16 scales, FP32 act) on every fully connected weight, the embedding and lm_head included; norms, the GatedDeltaNet short-conv weights and the gated-delta constants FP32",
+    "gemma-4-26B-A4B-it.litertlm": "QAT INT4 (blockwise weights, model card)",
+    "qwen4-35b-a3b.litertlm": "Q4 (model card: about 4.1 bits per weight on average; dense layers 8-bit, MoE experts lower)",
+    "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+    "LFM3-1.7B_mixed_int4_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
     # 2026-11-05 local exports, side-loaded by a file= path (not on the Hub): public litert-torch export_hf
     # --apply_gpu_composites=True. b0 / b1 / b2 = main 54b7962, cache 4096, the Hub file's prefill ladder, the same TFLite section
     # (b2 carries the Hub file's metadata and tokenizer sections and fp32 declared; b1 the metadata the exporter writes by itself, type

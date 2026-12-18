@@ -115,6 +115,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -610,18 +611,29 @@ def mac_guard():
     # ortgenai_mac.py: the ONNX Runtime GenAI cells' own driver, run by the matrix runner or by hand
     if pgrep("bench_matrix_mac.sh") or pgrep("yardstick run") or pgrep("scripts/ortgenai_mac.py"):
         raise Busy("a Mac capture is already running")
-    rc, out = sh(["ps", "-Awwo", "command="])  # argv only, one line per process
-    heavy = [ln.strip() for ln in out.splitlines()
-             if mac_heavy_command(ln.strip()) and "grep" not in ln]
-    if heavy:
-        raise Busy(f"heavy pipeline running (unified-memory contention): {heavy[0][:120]}")
+    # one line per process, its state and argv; a stopped one (T: paused for a timing window) does not count
+    # and a live one gets GUARD_WAIT seconds to end, as in the runner's guard
+    end = time.monotonic() + float(os.environ.get("GUARD_WAIT", "180"))
+    while True:
+        rc, out = sh(["ps", "-Awwo", "stat=,command="])
+        if rc != 0 or not out.strip():
+            raise Busy("the process list could not be read (ps): a heavy pipeline cannot be ruled out")
+        live = [p[1] for p in (ln.split(None, 1) for ln in out.splitlines())
+                if len(p) == 2 and not p[0].startswith("T")]
+        heavy = [ln.strip() for ln in live if mac_heavy_command(ln.strip()) and "grep" not in ln]
+        if not heavy:
+            return
+        left = end - time.monotonic()
+        if left <= 0:
+            raise Busy(f"heavy pipeline running (unified-memory contention): {heavy[0][:120]}")
+        time.sleep(min(10, left))
 
 
 def side_build_tools(cells_file):
     """On-device paths of the tools a cells file's side-build rows launch (engine-build=<tag>,
     android/README.md "Side builds"), laid out as android/bench/run_cell.py looks for them:
     llama.cpp's release asset keeps its tools in <dev dir>/engines/<tag>/bin/ (llama-bench for a
-    native-benchmark task, llama-cli otherwise), LiteRT-LM's NPU build sits flat in
+    native-benchmark task, llama-cli otherwise), LiteRT-LM's advanced_main sits flat in
     <dev dir>/engines/<tag>/. Excluded rows launch nothing; a file that is not there is left
     to `bench matrix` to report, as before."""
     path = os.path.join(ROOT, cells_file)
@@ -634,11 +646,7 @@ def side_build_tools(cells_file):
             continue
         build = f"{ANDROID_DEV_DIR}/engines/{tag}"
         if c["runtime"] == "litert-lm":
-            # a cpu / gpu build's short-chat row launches its litert_lm_main (run_cell.py
-            # engine_command); every other LiteRT-LM side-build row its advanced_main
-            short = c["opts"].get("backend") in ("cpu", "gpu") and c["task"] == "short-chat" \
-                and not c["opts"].get("context-tokens")
-            tools.add(f"{build}/{'litert_lm_main' if short else 'litert_lm_advanced_main'}")
+            tools.add(f"{build}/litert_lm_advanced_main")
         else:
             tool = "llama-bench" if c["task"].startswith("native-benchmark-") else "llama-cli"
             tools.add(f"{build}/bin/{tool}")
@@ -870,7 +878,9 @@ def hdd_gate(cells_files):
 
 
 def preflight_mac(dev, dry, cells_files=()):
-    mac_guard()
+    if not dry:
+        mac_guard()   # a dry run measures nothing: the timing queue checks its entry with one, before the window
+                      # that pauses the other jobs is open
     hdd_gate(cells_files)
     rc, out = sh([os.path.join(ROOT, "bench"), "doctor", "--platform", "mac"], timeout=120)
     if rc != 0:
@@ -1471,6 +1481,25 @@ def phone_host_step(step, gate, func, *args, **kwargs):
         return func(*args, **kwargs)
 
 
+def ancestors(pid=None):
+    """The pids above this process (or `pid`), nearest first, as ps names them."""
+    out, pid = [], os.getppid() if pid is None else pid
+    while pid > 1 and pid not in out:
+        out.append(pid)
+        try:
+            pid = int(subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True,
+                                     timeout=10).stdout.strip() or 0)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            break
+    return out
+
+
+def held_by_ancestor(line):
+    """True when the window's line ("<label> [timing] pid N since ...") names a process above this one."""
+    m = re.search(r"\bpid (\d+) since \d{4}-\d\d-\d\dT[\d:]+[+-]\d{4}$", (line or "").strip())   # the line's end: a label may hold the words
+    return bool(m) and int(m.group(1)) in ancestors()
+
+
 def quiet_lock_take(dev, label):
     """The Mac measurement window for a sitting: flock the lock file schedule.json names in
     "quiet_lock" (the machine's ~/code/coreai/_GPU_LOCK: every other lane's heavy job waits on it
@@ -1489,11 +1518,16 @@ def quiet_lock_take(dev, label):
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         try:
-            holder = open(path, encoding="utf-8", errors="replace").read().strip()[:160]
+            holder = open(path, encoding="utf-8", errors="replace").read().strip()
         except OSError:
             holder = "?"
         os.close(fd)
-        raise Busy(f"the Mac measurement window is held by another lane: {holder or path}")
+        if held_by_ancestor(holder):
+            # a sitting the timing queue started (queue_sittings): the window is open for it, and the
+            # process that opened it closes it
+            log(f"quiet window: inside the one this sitting was started in ({holder[:160]})")
+            return None
+        raise Busy(f"the Mac measurement window is held by another lane: {holder[:160] or path}")
     try:
         prio = priority_rank()
         if prio is not None:
@@ -2553,7 +2587,7 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     scrubs the logcats, writes the records, rebuilds the summary), then SESSION.json: admitted when the
     sitting wrote records (DDP_REASON; anchor null), the sessions, jobs and device minutes. The unit's env
     (schedule.json) goes to the plan and the run alike: s26-ddp's BENCH_DDP_ALL_RUNTIMES=1 makes run_ddp wire
-    each row's engine-build=, the weekly GPU rows' side build v0.19.0-pregpu (2026-11-03), with the
+    each row's engine-build=, the weekly GPU rows' side build v0.21.0-pregpu (2026-12-19), with the
     sessions still one after another (the --all-runtimes flag would create them all first)."""
     dry = args.dry_run
     ddp_id, cells = dev.get("ddp_id"), cells or dev.get("cells")
@@ -3038,6 +3072,10 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         if k in exclude:
             entry.update(state=exclude[k][0], detail=exclude[k][1])
             continue
+        if dev.get("queue"):
+            # its sitting goes through this machine's timing queue (queue_sittings), never this firing's one device
+            entry.update(state="queue", todo=todo if parts else [], retakes=pending)
+            continue
         why = missing_id(dev)
         if why:
             entry.update(state="not-ready", detail=f"{why}; {entry['detail']}")
@@ -3077,6 +3115,75 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         return None, None, report
     chosen = min(ranked)[1]
     return chosen, devices[chosen], report
+
+
+def queue_sittings(schedule, report, dry=False, flags=()):
+    """The devices in state "queue" (schedule.json "queue": their weekly set is not done): one entry each in this
+    machine's timing queue (band_queue.py in quiet_tools_dir), unless one waits or runs there already. The
+    entry runs `bench dashboard-job <key> --once` when its turn comes, inside the window the queue opens
+    (quiet_lock_take: held_by_ancestor); this firing goes on to the phones. -> {key: what was done}.
+    "queue": {"lane" (this device's own: a running entry is told by its id, which starts with the lane),
+    "mem_gb", and "number" with "add_args" when the queue admits one} (a part may name its own mem_gb); the
+    window's limit is 1.4 x the next part's expected_hours plus 15 min, 45 min more with retakes pending (an
+    entry with retakes takes the device's mem_gb). A week that is done with retakes pending enters as
+    --retake-only. `flags`: this firing's own restrictions (--no-post, --no-retake), passed on.
+    Nothing here raises: a queue that cannot be read or written is a log line and the next firing tries again."""
+    out = {}
+    for e in report:
+        if e.get("state") != "queue":
+            continue
+        key, dev = e["key"], schedule["devices"][e["key"]]
+        q, label = dev["queue"], f"dashboard-{e['key']}-week"
+        tool = os.path.join(quiet_tools_dir() or "", "band_queue.py")
+        if not os.path.isfile(tool):
+            out[key] = "this machine has no timing queue (ops/local-paths.json quiet_tools)"
+        else:
+            base = [sys.executable, "-B", tool]
+            try:
+                running = subprocess.run(base + ["status"], capture_output=True, text=True, timeout=120)
+                waiting = subprocess.run(base + ["list", "--json"], capture_output=True, text=True, timeout=120)
+                # read again after the list: an entry that starts between the two is seen by one of them
+                later = subprocess.run(base + ["status"], capture_output=True, text=True, timeout=120)
+                running.stdout += later.stdout
+                if waiting.returncode or running.returncode or later.returncode:
+                    raise ValueError(one_line(waiting.stderr or running.stderr, 160))
+                there = bool(re.search(rf"^running: {re.escape(q['lane'])}-\d{{8}}-", running.stdout, re.M)
+                             or any(x.get("label") == label for x in json.loads(waiting.stdout)))
+            except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as err:
+                there, out[key] = None, f"the timing queue could not be read: {one_line(str(err), 160)}"
+            if there:
+                out[key] = f"{label} is in the timing queue already"
+            elif there is False:
+                part = next((p for p in device_parts(dev) if p["tag"] in e.get("todo", [])), dev)   # the one it will run
+                retakes = e.get("retakes") and "--no-retake" not in flags
+                only = bool(e.get("weekly_done"))
+                hours = 0.75 if only else (part_budget(dev, part) or 3600) / 3600
+                limit = int(hours * 1.4 * 3600) + 900 + (2700 if retakes and not only else 0)
+                mem = q["mem_gb"] if retakes or only else part.get("mem_gb", q["mem_gb"])
+                body = [sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", key, "--once",
+                        *(["--retake-only"] if only else ["--part", part["tag"]] if part.get("tag") else []),
+                        # no retake was counted into this window: one that comes up meanwhile waits for the next
+                        *(["--no-retake"] if not only and not retakes and "--no-retake" not in flags else []), *flags]
+                cmd = base + ["add", "--lane", q["lane"], "--kind", "bench", "--label", label,
+                              "--hold-max", str(limit), "--mem-need", str(mem),
+                              "--cwd", ROOT, *(["--number", str(q["number"])] if q.get("number") else []),
+                              *[str(a) for a in q.get("add_args", [])],
+                              "--released-only", "the weekly set: every runtime at its pinned release",
+                              "--form", (f"audience=the weekly page; use=the weekly set of {dev['display']}; backend, "
+                                         "model, prefill, decode, ctx and runs=each row of the part's cells file"),
+                              "--dry-check", shlex.join(body + ["--dry-run"]), "--", *body]
+                if dry:
+                    out[key] = f"would enter the timing queue: {label}, {hours:g} h expected"
+                else:
+                    try:
+                        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+                        out[key] = (f"entered the timing queue: {one_line(r.stdout, 160)}" if r.returncode == 0 else
+                                    f"the timing queue refused it (exit {r.returncode}): "
+                                    f"{one_line(r.stderr or r.stdout, 300)}")
+                    except (OSError, subprocess.SubprocessError) as err:
+                        out[key] = f"the timing queue did not answer: {one_line(str(err), 160)}"
+        log(f"queue: {key}: {out[key]}")
+    return out
 
 
 def log_report(now, report, chosen):
@@ -3181,6 +3288,8 @@ def main():
                     help="no busy polling / abort retry — one attempt")
     ap.add_argument("--no-retake", action="store_true",
                     help="run no pending retake of the device before its weekly set (--cells implies it)")
+    ap.add_argument("--retake-only", action="store_true",
+                    help="one device by its key: run its pending retakes and nothing of its weekly set")
     ap.add_argument("--no-ddp", action="store_true",
                     help="auto: no lab-unit (DDP) sitting after the attached device's")
     ap.add_argument("--post-page-out", metavar="DIR",
@@ -3219,11 +3328,15 @@ def main():
         print(f"schedule unreadable: {e}", file=sys.stderr)
         return EXIT_CONFIG
     auto = args.device == "auto"
+    if args.retake_only and (auto or args.cells or args.no_retake or args.part is not None):
+        ap.error("--retake-only runs one device's pending retakes: not with auto, --cells, --part or --no-retake")
     if args.part is not None and (auto or args.cells):
         ap.error("--part names a part of one device's weekly set: not with auto or --cells")
     key, dev, _ = resolve_device(schedule, args.device)
     if not auto and dev.get("platform") == "ddp" and HOLD_KEEPER is not None:
         ap.error("--hold-held-by: a lab unit (platform ddp) has no hold")
+    if args.retake_only and dev.get("platform") == "ddp":
+        ap.error("--retake-only: a lab unit (platform ddp) has no retakes")
     tags = [p["tag"] for p in device_parts(dev)] if not auto else []
     if args.part is not None and args.part not in tags:
         ap.error(f"--part {args.part}: the weekly set of {key} has "
@@ -3250,7 +3363,8 @@ def main():
     tried = {}        # auto: key -> (state, detail) for devices passed over this firing
     pinned = False    # auto: an abort retry stays on the device it aborted on
     retaken = set()   # devices whose pending retakes this firing has run (one retake sitting each)
-    retake_only = False   # auto chose a device for its retake: its weekly set is done this week
+    retake_only = args.retake_only   # or auto chose a device for its retake: its weekly set is done this week
+    queue_asked = False   # auto: the timing queue is asked once a firing (queue_sittings)
     own_ledger = False    # the retake sitting wrote the firing's ledger line; nothing else ran
     while True:
         if auto and not pinned:
@@ -3270,6 +3384,19 @@ def main():
             if not args.dry_run:
                 choose_unlock()
             log_report(now, report, key)
+            if not queue_asked:
+                queue_asked = True
+                asking = None if args.dry_run else _try_lock(".job.lock.queue")
+                if asking:
+                    log(f"queue: another firing asks the timing queue (pid {asking}); not asked twice")
+                else:
+                    try:
+                        queue_sittings(schedule, report, dry=args.dry_run,
+                                       flags=[f for f, on in (("--no-post", args.no_post), ("--no-retake", args.no_retake),
+                                                             ("--no-page-commit", args.no_page_commit)) if on]
+                                       + (["--post-page-out", args.post_page_out] if args.post_page_out else []))
+                    finally:
+                        _unlock(".job.lock.queue")
             if not key:
                 busy = [e["key"] for e in report if e["state"] == "busy"]
                 notready = [e for e in report if e["state"] == "not-ready"]

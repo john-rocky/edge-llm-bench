@@ -1100,8 +1100,22 @@ def main():
     else:
         print("  skip  the lock has no arms.litert-lm.ios block at the newest release with a since day")
 
-    print("--- llama.cpp's pin per platform: the Mac and iPhone blocks, the lock's since day, previous.tag before it")
+    print("--- DDP short-chat budget exceptions follow the tool")
     import session_check  # noqa: E402
+    budget_allow = session_check.load_allow_list(os.path.join(ROOT, "ops", "session-check", "allow-list.tsv"))
+    for tool, legacy in (("litert_lm_main", True), ("litert_lm_advanced_main", False)):
+        rec = ddp_record(1, "litert-lm-cpu", "v0.19.0")
+        rec.pop("parameters")
+        rec["conditions"].update(engineCommand=f"./{tool} --backend=cpu --max_output_tokens=128", outputTokenBudget=128)
+        rec["metrics"]["generatedTokenCount"] = 129
+        check = session_check.Check(tmp, {"repos": {}})
+        check.check_cell_text(session_check.cell_of(rec), [(os.path.join(tmp, "run.json"), rec)], "short-chat", "android")
+        over = [f for f in check.findings if f["rule"] == "gen-budget"]
+        ok(len(over) == 1 and bool(session_check.allowed(over[0], "2026-11-02-dashboard-v1-s26-ddp-a-android",
+                                                       budget_allow)) == legacy,
+           f"DDP short-chat over budget with {tool}: only plain main has the historical exception")
+
+    print("--- llama.cpp's pin per platform: the Mac and iPhone blocks, the lock's since day, previous.tag before it")
     l_pins = {"android_pins": {"llama.cpp": "b2"}}
     l_lock = {"arms": {"llama.cpp": {"tag": "b2", "since": "2099-03-02", "previous": {"tag": "b1"}}}}
     got = [session_check.registry_pin(plat, "llama.cpp", l_pins, l_lock, datetime.date.fromisoformat(d))[0]

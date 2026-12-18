@@ -374,6 +374,15 @@ def grid_text(c):
     return t
 
 
+def same_file(platform, model_id, cell_file, model_file):
+    """False when an Android record ran another file of the row's repo (an earlier recipe) or names none: not this row's number.
+    model_file is the file's name, with the repo in front of it when the runner pushed it (<repo>_<file>)."""
+    if platform != "android" or not cell_file:
+        return True
+    name = os.path.basename(cell_file.rstrip("/"))
+    return model_file in (name, f"{model_id.replace('/', '_')}_{name}")
+
+
 def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_dirs=None,
           include_cpu_capped=False):
     csv_path = SUMMARY_CSV if summary_csv is None else summary_csv
@@ -397,11 +406,13 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                        and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
                        and r["task"] == c["task"]
                        and (not c["context_tokens"]
-                            or ctx_key(r.get("context_tokens")) == c["context_tokens"])]
+                            or ctx_key(r.get("context_tokens")) == c["context_tokens"])
+                       and same_file(plat, r["model_id"], c["opts"].get("file"), r.get("model_file"))]
                 rec = {
                     "platform": plat, "device": ident, "device_display": display,
                     "regime": REGIME[plat], "model": c["model"], "arm": c["arm"],
                     "model_id": c["model_id"], "task": c["task"], "anchor": c["anchor"],
+                    "file": c["opts"].get("file") or "",
                     "status": "missing", "reason": "", "decode_tps": None,
                     "spread_pct": None, "n": 0, "prefill_tps": None, "ttft_ms": None,
                     "mem_mb": None, "quant": "", "engine": "", "captured": "",
@@ -558,13 +569,13 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "derivation or an estimate, not a vendor figure; n/a where no ceiling is "
              "citable or the artifact is unregistered. An estimate, not a bus counter.")
     L.append("")
-    L.append("Engine builds: from 2026-11-03 the Galaxy S26's LiteRT-LM GPU cells are re-measured on the side build "
-             "`v0.19.0-pregpu` (`android/engine-pins.json`): LiteRT-LM v0.19.0, the Android pin's commit, with Google's "
-             "prebuilt GPU accelerator (the tag's `prebuilt/android_arm64/libLiteRtGpuAccelerator.so`, loaded at run "
-             "time) in place of the flat v0.19.0 build's, built from source and linked in. Its rows stamp engine v0.19.0 "
-             "and name the build in `conditions.engineBuild`; a cell shows its newest session's build, so the S26 GPU "
-             "cells not yet re-measured, every other Android device's v0.19.0 GPU cells and each sitting's anchor phase "
-             "stay on the flat build.")
+    L.append("Engine builds: from 2026-12-19 every Android LiteRT-LM GPU cell is measured on the side build "
+             "`v0.21.0-pregpu` (`android/engine-pins.json`): LiteRT-LM v0.21.0, the Android pin's commit, with Google's "
+             "prebuilt GPU accelerator (`libLiteRtClGlAccelerator.so` of `com.google.ai.edge.litert:litert-gpu:2.5.0`), "
+             "loaded at run time. Its rows stamp engine v0.21.0 and name the build in `conditions.engineBuild`; CPU cells "
+             "run the flat v0.21.0 build. A cell shows its newest session's build, so a cell not yet re-measured stays on "
+             "its earlier engine: the Galaxy S26's v0.19.0 GPU cells on `v0.19.0-pregpu`, the other phones' on the flat "
+             "v0.19.0 build.")
     L.append("")
 
     by_dev = {}

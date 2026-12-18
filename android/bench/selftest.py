@@ -412,6 +412,11 @@ def engine(cmd):
         print("EXIT_CODE=%%d" %% et_engine(cmd))
         return 0
     else:
+        if "/litert_lm_advanced_main " in cmd and "--input_prompt_file=" in cmd:
+            print("I0000 00:00:1.000000 1 litert_lm_lib.cc:1612] Running single-turn conversation")
+            print("[thought] " + ON_TASK + "[/thought]")
+            print("I0000 00:00:2.000000 1 litert_lm_lib.cc:261] Captured model output: " + ON_TASK)
+            print("BenchmarkInfo:")
         print("Prefill Turn 1: Processed 21 tokens in 100.00ms duration.")
         print("Decode Turn 1: Processed 128 tokens")
         print("Time to first token: 0.42 s")
@@ -1079,8 +1084,10 @@ def check_pair_witness_helpers():
     # Literal CPU defaults before ynnpack=, including the side build's cache namespace.
     native = cold_cmd.replace("--backend=gpu", "--backend=cpu")
     for name, ctx, regime, command in (
-            ("short-chat", None, "cold", "./litert_lm_main --backend=cpu --model_path=/m "
-             "--input_prompt_file=/p --max_output_tokens=128 --async=false"),
+            # short-chat runs advanced_main since v0.21.0 (main stops a thinking model before it prints)
+            ("short-chat", None, "cold", "./litert_lm_advanced_main --backend=cpu --model_path=/m "
+             "--input_prompt_file=/p --max_output_tokens=128 --num_iterations=1 --async=false --benchmark "
+             "--benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"),
             ("long-context-1024-gen256", 2048, "cold", "./litert_lm_advanced_main --backend=cpu --model_path=/m "
              "--input_prompt_file=/p --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 "
              "--async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"),
@@ -1962,7 +1969,7 @@ def main():
        "ORT 1K: textCheck PASS (parsers.text_integrity), decoded text stored, budget 256")
     ok(len(short) == 2 and not any("textCheck" in r["conditions"] for r in short)
        and all(os.path.exists(os.path.join(out_ort, r["provenance"]["decodedText"])) for r in short),
-       "ORT short-chat: no textCheck (as on every Android arm), decoded text stored")
+       "ORT short-chat: no textCheck, decoded text stored")
     pushed = open(push_log).read().splitlines() if os.path.exists(push_log) else []
     ort_dev = os.path.join(dev, "models", "fake_ortgenai_cpu-int4-kld-block-128")
     ok(sorted(x for x in pushed if "/models/fake_ortgenai_" in x) == sorted(
@@ -2745,6 +2752,21 @@ def main():
         "promptTokenCount": 9, "generatedTokenCount": 297},
        "v0.18.0 short-chat (litert_lm_main, column-zero marker): the values of its stored record "
        "(results/raw/2026-10-15-dashboard-v1-pixel8a-0180-p1-android)")
+    for backend, ttft, prefill, decode in (("gpu", 290, 72.60, 41.86), ("cpu", 720, 27.20, 41.35)):
+        log = lrd(f"pixel8a-v0.21.0-{backend}-qwen3-0.6b-short-chat.console.txt")
+        its, checks = parsers.context_prompt_results(log, None, 128)
+        reply = parsers.litert_reply(log)
+        ok([rounded(m) for m in its] == [{
+            "firstTokenLatencyMS": ttft, "promptTokensPerSecond": prefill, "decodeTokensPerSecond": decode,
+            "promptTokenCount": 19, "generatedTokenCount": 128}] and not checks["protocolFlags"]
+           and reply == log[log.index("[thought]"):log.index("[/thought]") + len("[/thought]")]
+           and parsers.text_integrity(reply)["status"] == "PASS",
+           f"v0.21.0 {backend} short-chat: Turn 1, 19/128 tokens, thought once, no log or echo ({its})")
+        extra = log + "    Decode Turn 2: Processed 1 tokens in 1s duration.\n      Decode Speed: 1.0 tokens/sec.\n"
+        ok(parsers.parse_litert(extra)["decodeTokensPerSecond"] == decode,
+           f"v0.21.0 {backend} short-chat: a later decode speed cannot replace Turn 1")
+        ok("iteration-1-output-budget-exceeded" in parsers.context_prompt_results(log, None, 127)[1]["protocolFlags"],
+           f"v0.21.0 {backend} short-chat: an overrun stays flagged")
     proto = lrd("synthetic-v0.18.0-gpu-native-benchmark-1024x256.console.txt")
     per_call = {"firstTokenLatencyMS": 1250.0, "promptTokensPerSecond": 1000.0, "decodeTokensPerSecond": 25.0,
                 "promptTokenCount": 1024, "generatedTokenCount": 256}
@@ -3477,10 +3499,7 @@ def main():
        f"BENCH_EXTRA_RECIPES adds an alias (label {got_extra['label']!r}); refuses a compiled alias and an "
        f"entry without a label ({[r[:60] for r in refusals]}); unset, the alias is unknown ({unset})")
 
-    # BENCH_SITTING=1 on LiteRT-LM's flat build (2026-10-15): the expected tag is the registry's
-    # current Android pin (engine-pins.json android_pins), the field the launched tool's —
-    # litert_lm_advanced_main for a native-benchmark- row, litert_lm_main for a prompt task (the
-    # check read litert_lm_advanced_main_sha256 for both, against a literal v0.16.0, before). The
+    # Flat prompt and native launches both witness advanced_main. The
     # pin's build passes and stamps it; another registered tag's build stops with rc 5, no launch.
     reg = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
     lt_tag = reg["android_pins"]["litert-lm"]
@@ -3510,9 +3529,15 @@ def main():
        f"sitting: the {lt_tag} litert_lm_advanced_main (android_pins) passes the pin check on a native-benchmark row "
        f"and stamps {lt_tag} (rc {p_b.returncode}, got {got}, {p_b.stdout.strip()[-160:]!r})")
     ok(p_s.returncode == 0 and "PIN MISMATCH" not in p_s.stdout
-       and ("short-chat", lt_tag, reg["litert-lm"][lt_tag]["litert_lm_main_sha256"]) in got,
-       f"sitting: a short-chat row launches litert_lm_main and passes against litert_lm_main_sha256 of {lt_tag} "
+       and ("short-chat", lt_tag, reg["litert-lm"][lt_tag]["litert_lm_advanced_main_sha256"]) in got,
+       f"sitting: a short-chat row launches litert_lm_advanced_main and passes against litert_lm_advanced_main_sha256 of {lt_tag} "
        f"(rc {p_s.returncode}, got {got}, {p_s.stdout.strip()[-160:]!r})")
+    chat = [r for _, r in records(out_ok, "litert-lm-gpu_") if r["task"] == "short-chat"]
+    ok(len(chat) == 1 and chat[0]["conditions"]["engineCommand"].startswith("./litert_lm_advanced_main ")
+       and chat[0]["conditions"]["outputTokenBudget"] == 128
+       and chat[0]["conditions"]["textCheck"]["status"] == "PASS"
+       and open(os.path.join(out_ok, chat[0]["provenance"]["decodedText"])).read() == "[thought] " + ON_TASK + "[/thought]",
+       "flat short-chat: one record, command, cap and checked thought text")
     put_flat(other_tag)
     n_lt = len(open(engine_calls).read().splitlines()) if os.path.exists(engine_calls) else 0
     out_bad = os.path.join(tmp, "lt-sitting-other")
@@ -3606,12 +3631,14 @@ def main():
         f"Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph {i} ({s})."
         for i, s in enumerate(("prefill_128", "prefill_1024", "decode"))]
     sb_link = f"{sb_dev}/models/{os.path.basename(sb_model)}"  # run_cell.side_model_path
-    sc_cmd = (f"{sb_dev}/litert_lm_main --backend=gpu --model_path={sb_link} "
-              "--input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --async=false")
+    sc_cmd = (f"{sb_dev}/litert_lm_advanced_main --backend=gpu --model_path={sb_link} "
+              "--input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 "
+              "--num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 "
+              "--benchmark_decode_tokens=0 --use_session=false")
     if len(gpu_s) == 2:
         r, c = gpu_s[0], gpu_s[0]["conditions"]
-        ok((r["runtime"], r["engineVersion"], r["engineArtifact"]) == ("litert-lm-gpu", sb_tag, sb_sha["litert_lm_main"]),
-           f"side gpu: runtime litert-lm-gpu, engineVersion {sb_tag} (litert_lm_main + 7 libs matched in the build's "
+        ok((r["runtime"], r["engineVersion"], r["engineArtifact"]) == ("litert-lm-gpu", sb_tag, sb_sha["litert_lm_advanced_main"]),
+           f"side gpu: runtime litert-lm-gpu, engineVersion {sb_tag} (litert_lm_advanced_main + 7 libs matched in the build's "
            f"dir), passing BENCH_SITTING=1 (got {r['runtime']}, {r['engineVersion']})")
         ok(c.get("engineBuild") == sb_tag and c.get("engineCommand") == f"LD_LIBRARY_PATH={sb_dev} {sc_cmd}",
            f"side gpu: engineBuild and engineCommand = the build's env + the flat build's short-chat command by "

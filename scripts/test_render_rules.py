@@ -581,8 +581,10 @@ class ExecuTorchArm(unittest.TestCase):
 
     def test_the_dashboard_reads_the_arms_rows(self):
         mid = "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
-        et = [dict(row(v, True, "PASS", False, "executorch-xnnpack", mid, m), task="short-chat")
+        et = [dict(row(v, True, "PASS", False, "executorch-xnnpack", mid, m), task="short-chat", model_file=mid.split("/")[1] + ".pte")
               for m, v in ((80, 124.5), (81, 135.0), (82, 120.0))]
+        et.append(dict(row(999.0, True, "PASS", False, "executorch-xnnpack", mid, 84), task="short-chat",
+                       model_file="another-export.pte"))   # another file of the same repo: not this row's number
         other = [dict(row(30.0, True, "PASS", False, "executorch-vulkan", mid, 83), task="short-chat")]
         path, tmp = self.cells(self.ROW.format(plat="android", task="short-chat", backend="xnnpack", extra="")
                                + self.ROW.format(plat="android", task="short-chat", backend="qnn", extra=""))

@@ -8,6 +8,8 @@ LiteRT-LM's BenchmarkInfo per path and release (RE_BENCHMARK_INFO, cut_aggregate
 fixtures in testdata/litert-lm):
   short-chat, litert_lm_main, v0.16.0 and v0.18.0: one "BenchmarkInfo:" at column zero
     (std::cout), the reply streamed before it, no aggregate.
+  short-chat, advanced_main, v0.21.0: one glog-prefixed marker after the printed
+    thought and reply and a multiline "Captured model output:" echo.
   1K, advanced_main --num_iterations=2, v0.16.0: "BenchmarkInfo:" at column zero per
     iteration (NoPrefix), each after the reply that iteration printed.
   1K, v0.18.0: the marker on a glog line ("I0000 … litert_lm_lib.cc:429] BenchmarkInfo:",
@@ -35,6 +37,8 @@ RE_PREFILL_TOKENS = re.compile(r"Prefill Turn \d+: Processed (\d+) tokens")
 # the prompt's own turn and the speed line right after it (before any later turn)
 RE_PREFILL_TURN1 = re.compile(r"Prefill Turn 1: Processed (\d+) tokens[^\n]*\n(?:(?!\s*Prefill Turn)[^\n]*\n)*?"
                               r"\s*Prefill Speed: ([\d.]+) tokens/sec")
+RE_DECODE_TURN1 = re.compile(r"Decode Turn 1: Processed \d+ tokens[^\n]*\n(?:(?!\s*Decode Turn)[^\n]*\n)*?"
+                             r"\s*Decode Speed: ([\d.]+) tokens/sec")
 RE_DECODE_TOKENS = re.compile(r"Decode Turn \d+: Processed (\d+) tokens")
 RE_PEAK_MEM = re.compile(r"[Pp]eak memory.*?([\d.]+) *(MB|GB|bytes)")
 # BenchmarkInfo's first line, at column zero (v0.16.0) or after a glog prefix (v0.18.0
@@ -73,7 +77,7 @@ def cut_aggregated(text):
 
 
 def parse_litert(text):
-    """litert_lm_main console -> metrics dict (BenchmarkResult field names), from the
+    """LiteRT-LM console -> metrics dict (BenchmarkResult field names), from the
     per-call BenchmarkInfo only (never the Aggregated block).
 
     The prompt is Prefill Turn 1. A build that prints more prefill turns in one BenchmarkInfo
@@ -95,7 +99,8 @@ def parse_litert(text):
                else _last_float(RE_PREFILL, text))
     if prefill is not None:
         m["promptTokensPerSecond"] = prefill
-    decode = _last_float(RE_DECODE, text)
+    decode_turn1 = RE_DECODE_TURN1.search(text)
+    decode = float(decode_turn1.group(1)) if decode_turn1 else _last_float(RE_DECODE, text)
     if decode is not None:
         m["decodeTokensPerSecond"] = decode
     pt = RE_PREFILL_TOKENS.findall(text)
@@ -157,21 +162,24 @@ def parse_litert_iterations(text):
 
 
 def context_prompt_results(text, context_tokens, budget):
-    """Parse and flag a two-iteration launch without making admission policy.
+    """Check an advanced_main prompt launch: one iteration on the bundle default,
+    two with an explicit context allocation.
 
     Raw output (including decoded text and the settings dump) remains stored
-    verbatim by run_cell. Flags are retained on BOTH records of the launch.
+    verbatim by run_cell. Flags are retained on every record of the launch.
     """
     iterations = parse_litert_iterations(text)
     witnesses = [int(v) for v in re.findall(r"\bmax_tokens:\s*(\d+)", text)]
     invalid = len(re.findall(r"Invalid decode", text, re.IGNORECASE))
     flags = []
-    if len(iterations) != 2:
-        flags.append(f"benchmark-iteration-count-{len(iterations)}-expected-2")
-    if not witnesses:
-        flags.append("allocation-witness-missing")
-    elif any(v != context_tokens for v in witnesses):
-        flags.append("allocation-witness-mismatch")
+    expected = 2 if context_tokens is not None else 1
+    if len(iterations) != expected:
+        flags.append(f"benchmark-iteration-count-{len(iterations)}-expected-{expected}")
+    if context_tokens is not None:
+        if not witnesses:
+            flags.append("allocation-witness-missing")
+        elif any(v != context_tokens for v in witnesses):
+            flags.append("allocation-witness-mismatch")
     if invalid:
         flags.append("invalid-decode")
     for i, m in enumerate(iterations, 1):
@@ -181,7 +189,8 @@ def context_prompt_results(text, context_tokens, budget):
             flags.append(f"iteration-{i}-incomplete-metrics")
         if m.get("generatedTokenCount", 0) > budget:
             flags.append(f"iteration-{i}-output-budget-exceeded")
-        if m.get("promptTokenCount", 0) + m.get("generatedTokenCount", 0) > context_tokens:
+        if context_tokens is not None and (
+                m.get("promptTokenCount", 0) + m.get("generatedTokenCount", 0) > context_tokens):
             flags.append(f"iteration-{i}-context-budget-exceeded")
     return iterations, {"allocationWitnessTokens": witnesses,
                         "invalidDecodeCount": invalid, "protocolFlags": flags}
@@ -811,6 +820,8 @@ def litert_reply(text):
     out = out[start.end():]
     stop = RE_BENCHMARK_INFO.search(out)
     out = out[:stop.start()] if stop else out
+    # The echo can span several lines and omits the thought markers.
+    out = RE_CAPTURED_OUTPUT.split(out, maxsplit=1)[0]
     kept = []
     for line in out.splitlines():
         if RE_LITERT_LOG_LINE.match(line):

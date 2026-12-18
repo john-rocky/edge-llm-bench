@@ -40,7 +40,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, grid_sections, load_admission, rel)
+                              cap_marked_text, ctx_key, grid_sections, load_admission, rel, same_file)
 from render_leaderboard import SPREAD_FLAG, arm_row  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,7 +106,8 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                if r["platform"] == c["platform"] and r["device"] == c["device"]
                and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
                and r["task"] == c["task"]
-               and (not ctx or ctx_key(r.get("context_tokens")) == ctx)]
+               and (not ctx or ctx_key(r.get("context_tokens")) == ctx)
+               and same_file(c["platform"], r["model_id"], c.get("file"), r.get("model_file"))]
         by_campaign = {}
         for r in sel:
             by_campaign.setdefault(r["campaign"], []).append(r)

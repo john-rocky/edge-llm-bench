@@ -104,13 +104,13 @@ into the flat dir and put back ("Push runtime to the device" below).
 
 ## Push runtime to the device
 
-LiteRT-LM (the tag in `android/engine-pins.json` `android_pins`, v0.19.0 since 2026-10-31):
+LiteRT-LM (the tag in `android/engine-pins.json` `android_pins`, v0.21.0 since 2026-12-19):
 
 ```bash
-android/scripts/deploy_litert_lm_android.sh v0.19.0 <serial> --reset-caches
+android/scripts/deploy_litert_lm_android.sh v0.21.0 <serial> --reset-caches
 ```
 
-It pushes `litert_lm_main`, `litert_lm_advanced_main` and the tag's `.so` files (five at v0.19.0) to the flat
+It pushes `litert_lm_main`, `litert_lm_advanced_main` and the tag's `.so` files (one at v0.21.0, five at v0.19.0) to the flat
 `/data/local/tmp/llmbench/`, compares the phone's sha256 of all of them with the tag's pin (exit 1 on
 any mismatch: the witness reads the tools' sha only, so a stale `.so` would otherwise go unseen),
 and with `--reset-caches` deletes every LiteRT-LM bundle's engine caches and firstEver markers on
@@ -295,7 +295,10 @@ build's, as the tag ships no prebuilt sampler); its pin carries
 v0.20.0, whose tag ships no prebuilt GPU accelerator: the accelerator is the
 `libLiteRtClGlAccelerator.so` of `com.google.ai.edge.litert:litert-gpu:2.4.0`
 (Google Maven), which `com.google.ai.edge.litertlm:litertlm-android:0.20.0`
-depends on; the engine loads it when it finds no `libLiteRtGpuAccelerator.so`:
+depends on; the engine loads it when it finds no `libLiteRtGpuAccelerator.so`.
+`v0.21.0-pregpu` (2026-12-18), the build of every weekly Android GPU row since
+2026-12-19, is the same form at v0.21.0 with `litert-gpu:2.5.0` (its exact source
+and sha256: `built` in `android/engine-pins.json`). The v0.20.0 commands:
 
 ```bash
 curl -fLO https://dl.google.com/android/maven2/com/google/ai/edge/litert/litert-gpu/2.4.0/litert-gpu-2.4.0.aar
@@ -310,8 +313,8 @@ LITERTLM_TAG=v0.20.0 LITERTLM_GPU_ACCELERATOR=prebuilt \
 
 After any LiteRT-LM Android build, read one GPU
 launch's log: unless it says `Dynamically loaded GPU
-accelerator(libLiteRtGpuAccelerator.so) registered` (on `v0.20.0-pregpu`
-and `v0.20.1-pregpu`: `accelerator(libLiteRtClGlAccelerator.so)`), measure no GPU row on that
+accelerator(libLiteRtGpuAccelerator.so) registered` (on `v0.20.0-pregpu`,
+`v0.20.1-pregpu` and `v0.21.0-pregpu`: `accelerator(libLiteRtClGlAccelerator.so)`), measure no GPU row on that
 build. Every GPU record names it in `conditions.gpuAccelerator` (with
 `gpuAcceleratorLine`), and the post holds a GPU row that is not
 `prebuilt-dynamic` (`gpu-accelerator-static`, docs/session-check-v1.md).

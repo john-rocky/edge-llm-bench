@@ -41,54 +41,82 @@
         "2026-10-31 Android and Mac dashboard pin": {
           "tag": "v0.19.0",
           "note": "The Android dashboard cells run v0.19.0 from 2026-10-31 (arms.litert-lm.android below; android/engine-pins.json android_pins), and the Mac yardstick from the same day (arms.litert-lm.mac below). Added 2026-11-21: the 2026-10-31 bump moved those two entries but not this list, so release-watch kept reading v0.18.0 as the pinned tag (it takes the newest capture tag)."
+        },
+        "2026-12-19 Android, Mac and iPhone dashboard pin": {
+          "tag": "v0.21.0",
+          "artifacts": {
+            "CLiteRTLM.xcframework.zip": "sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+            "CLiteRTLM_mac.xcframework.zip": "sha256:66eaa42dd57674203788a013d002fc6ac16da82a2608b84ebe25f98ac5da224e"
+          },
+          "note": "The weekly cells of every platform (arms.litert-lm.mac, .ios and .android)."
         }
       },
       "mac": {
-        "tag": "v0.19.0",
-        "since": "2026-10-31",
+        "tag": "v0.21.0",
+        "since": "2026-12-19",
         "previous": {
-          "tag": "v0.18.0",
-          "since": "2026-10-19",
+          "tag": "v0.19.0",
+          "since": "2026-10-31",
+          "note": "From the 2026-10-31 swap on: .build/dd-mac is the yardstick built that day from this commit's tree with the vendored LiteRT-LM v0.19.0 plus patches/litert-lm-v0.19.0-package-release-zips.patch (the tag's Package.swift names the v0.18.1 zips) and patches/litert-lm-swift-benchmarkinfo-turns.patch (the dylib beside it, sha256 65ddc8f1ded860fd..., is the v0.19.0 CLiteRTLM_mac.xcframework.zip's; proven with DYLD_PRINT_LIBRARIES before the switch) and llama.cpp b11721 (unchanged). One launch each on the dashboard Qwen3 0.6B file read the prompt's token count as the v0.18.0 records do (short chat 19, the 1K task 1,355, the 1024/256 protocol 1,024; an unpatched v0.19.0 app records the last prefill turn, 392 for the 1K task). The yardstick it replaces (built 2026-10-20 15:40, v0.18.0 dylib 9526db9e...) is kept as .build/dd-mac-1020-litert0180. The rows stamp v0.19.0 from ios/BenchmarkApp/Vendored/engine-pins.json, re-vendored in the same minutes.",
           "previous": {
-            "tag": "v0.16.0",
-            "since": "2026-09-18",
-            "note": "Withdrawn 2026-10-19: the block registered 2026-10-18 said v0.18.0 since 2026-10-12. The dashboard job's Mac yardstick (.build/dd-mac/Build/Products/Release/yardstick, built 2026-09-18 05:00) links @rpath/libCLiteRTLM_mac.dylib and the dylib beside it is the v0.16.0 artifact's (142,807,744 bytes, dated 2026-08-11, sha256 ae31a93f...); the v0.18.0 dylib exists only in .build/dd-mac-0180 (2026-10-07), which the job never ran. The engineVersion v0.18.0 the Mac LiteRT-LM records stamp from 2026-10-12 on comes from BENCH_ENGINE_PINS_FILE = ios/BenchmarkApp/Vendored/engine-pins.json (written 2026-10-07 by the dd-mac-0180 build's pre-build stamp), not from the loaded binary: the 2026-10-12, 10-16 and 10-19 Mac LiteRT-LM rows are v0.16.0 measurements. This block names what ran (v0.16.0 since the 2026-09-18 build) so the session checker holds those stamps (engine-stamp) until the rebuilt yardstick replaces .build/dd-mac; then this block moves to the new tag with that day. Found and confirmed with otool -L and the dylib's sha."
-          },
-          "note": "From the 2026-10-19 rebuild on: .build/dd-mac is the yardstick built that day with the vendored LiteRT-LM v0.18.0 (the dylib beside it, sha256 9526db9ee35e7eb4..., is the v0.18.0 artifact's; proven by one smoke launch with DYLD_PRINT_LIBRARIES before the switch) and llama.cpp b11721; the 2026-09-18 yardstick (v0.16.0 dylib) is kept as .build/dd-mac-0918-litert0160-llama8999. The 2026-10-19 02:00 sitting still ran the old binary (its records stamp v0.18.0 from the pins file and hold on engine-stamp, prompt-tokens, partial, failures); the first sitting on this build is the by-hand weekly started after this registration."
+            "tag": "v0.18.0",
+            "since": "2026-10-19",
+            "previous": {
+              "tag": "v0.16.0",
+              "since": "2026-09-18",
+              "note": "Withdrawn 2026-10-19: the block registered 2026-10-18 said v0.18.0 since 2026-10-12. The dashboard job's Mac yardstick (.build/dd-mac/Build/Products/Release/yardstick, built 2026-09-18 05:00) links @rpath/libCLiteRTLM_mac.dylib and the dylib beside it is the v0.16.0 artifact's (142,807,744 bytes, dated 2026-08-11, sha256 ae31a93f...); the v0.18.0 dylib exists only in .build/dd-mac-0180 (2026-10-07), which the job never ran. The engineVersion v0.18.0 the Mac LiteRT-LM records stamp from 2026-10-12 on comes from BENCH_ENGINE_PINS_FILE = ios/BenchmarkApp/Vendored/engine-pins.json (written 2026-10-07 by the dd-mac-0180 build's pre-build stamp), not from the loaded binary: the 2026-10-12, 10-16 and 10-19 Mac LiteRT-LM rows are v0.16.0 measurements. This block names what ran (v0.16.0 since the 2026-09-18 build) so the session checker holds those stamps (engine-stamp) until the rebuilt yardstick replaces .build/dd-mac; then this block moves to the new tag with that day. Found and confirmed with otool -L and the dylib's sha."
+            },
+            "note": "From the 2026-10-19 rebuild on: .build/dd-mac is the yardstick built that day with the vendored LiteRT-LM v0.18.0 (the dylib beside it, sha256 9526db9ee35e7eb4..., is the v0.18.0 artifact's; proven by one smoke launch with DYLD_PRINT_LIBRARIES before the switch) and llama.cpp b11721; the 2026-09-18 yardstick (v0.16.0 dylib) is kept as .build/dd-mac-0918-litert0160-llama8999. The 2026-10-19 02:00 sitting still ran the old binary (its records stamp v0.18.0 from the pins file and hold on engine-stamp, prompt-tokens, partial, failures); the first sitting on this build is the by-hand weekly started after this registration."
+          }
         },
-        "note": "From the 2026-10-31 swap on: .build/dd-mac is the yardstick built that day from this commit's tree with the vendored LiteRT-LM v0.19.0 plus patches/litert-lm-v0.19.0-package-release-zips.patch (the tag's Package.swift names the v0.18.1 zips) and patches/litert-lm-swift-benchmarkinfo-turns.patch (the dylib beside it, sha256 65ddc8f1ded860fd..., is the v0.19.0 CLiteRTLM_mac.xcframework.zip's; proven with DYLD_PRINT_LIBRARIES before the switch) and llama.cpp b11721 (unchanged). One launch each on the dashboard Qwen3 0.6B file read the prompt's token count as the v0.18.0 records do (short chat 19, the 1K task 1,355, the 1024/256 protocol 1,024; an unpatched v0.19.0 app records the last prefill turn, 392 for the 1K task). The yardstick it replaces (built 2026-10-20 15:40, v0.18.0 dylib 9526db9e...) is kept as .build/dd-mac-1020-litert0180. The rows stamp v0.19.0 from ios/BenchmarkApp/Vendored/engine-pins.json, re-vendored in the same minutes."
+        "note": "Every platform's weekly cells run v0.21.0 from 2026-12-19: one day for all of them, because session_check.py's pin-drift holds any cell of an older release than the newest pin. .build/dd-mac is the yardstick built 2026-12-19 from this tree with the vendored LiteRT-LM v0.21.0 plus patches/litert-lm-v0.21.0-swift-benchmarkinfo-turns.patch (every turn's counts); the tag's Package.swift names its own zips. The dylib beside it is sha256 680db1cd5d8b183b..."
       },
       "ios": {
-        "tag": "v0.19.0",
-        "since": "2026-11-04",
+        "tag": "v0.21.0",
+        "since": "2026-12-19",
         "previous": {
-          "tag": "v0.18.0",
-          "since": "2026-10-19",
-          "note": "The iPhone 18 Pro's weekly app rebuilt on v0.18.0 (the .build/dd-ios-0180-18pro tree, CLiteRTLM.xcframework.zip@v0.18.0) and installed 2026-10-19; its records stamp v0.16.0 through 2026-10-17 (default_tag). Registered the same day."
+          "tag": "v0.19.0",
+          "since": "2026-11-04",
+          "note": "From the 2026-11-04 install on: the iPhone 18 Pro's weekly app (com.example.CoreMLLLMChat, Release, team MFN25KNUGJ; main binary sha256 4dcc0651d622ffaa...) is the build of that day from the side tree .build/dd-ios-0190-18pro/src (git archive of 47e0a778; Vendored as the 2026-10-19 app's tree: Package.resolved c9fef2ba..., llama.cpp b11721, mlx-swift 60bd0d78, core-ai 1.0.0-10-gbd3c539, ONNX Runtime GenAI 0.17.0) with the vendored LiteRT-LM v0.19.0 (771b06e1a) plus patches/litert-lm-v0.19.0-package-release-zips.patch and patches/litert-lm-swift-benchmarkinfo-turns.patch, the checkout the Mac yardstick was built from on 2026-10-31. Its embedded CLiteRTLM.framework (LC_UUID 4B9C1362-C2DB-3FD0-8E08-3E0590345ABD) is the ios-arm64 slice of the v0.19.0 CLiteRTLM.xcframework.zip (sha256 b7b2450f..., the release's digest; the slice e117c008...). Upstream re-tagged v0.19.0 on 2026-11-02 at 83ce6067, one commit after 771b06e1a that changes only Package.swift (to the v0.19.0 zips: byte for byte the patched file) and README.md; the zips' digests did not change. The pin it replaces (.build/dd-ios-pin, main binary 50eaab37..., v0.18.0, CLiteRTLM LC_UUID 8B273118) is kept as .build/dd-ios-pin-50eaab37. The records stamp v0.19.0 from the engine-pins.json the app bundles (= ios/BenchmarkApp/Vendored/engine-pins.json).",
+          "previous": {
+            "tag": "v0.18.0",
+            "since": "2026-10-19",
+            "note": "The iPhone 18 Pro's weekly app rebuilt on v0.18.0 (the .build/dd-ios-0180-18pro tree, CLiteRTLM.xcframework.zip@v0.18.0) and installed 2026-10-19; its records stamp v0.16.0 through 2026-10-17 (default_tag). Registered the same day."
+          }
         },
-        "note": "From the 2026-11-04 install on: the iPhone 18 Pro's weekly app (com.example.CoreMLLLMChat, Release, team MFN25KNUGJ; main binary sha256 4dcc0651d622ffaa...) is the build of that day from the side tree .build/dd-ios-0190-18pro/src (git archive of 47e0a778; Vendored as the 2026-10-19 app's tree: Package.resolved c9fef2ba..., llama.cpp b11721, mlx-swift 60bd0d78, core-ai 1.0.0-10-gbd3c539, ONNX Runtime GenAI 0.17.0) with the vendored LiteRT-LM v0.19.0 (771b06e1a) plus patches/litert-lm-v0.19.0-package-release-zips.patch and patches/litert-lm-swift-benchmarkinfo-turns.patch, the checkout the Mac yardstick was built from on 2026-10-31. Its embedded CLiteRTLM.framework (LC_UUID 4B9C1362-C2DB-3FD0-8E08-3E0590345ABD) is the ios-arm64 slice of the v0.19.0 CLiteRTLM.xcframework.zip (sha256 b7b2450f..., the release's digest; the slice e117c008...). Upstream re-tagged v0.19.0 on 2026-11-02 at 83ce6067, one commit after 771b06e1a that changes only Package.swift (to the v0.19.0 zips: byte for byte the patched file) and README.md; the zips' digests did not change. The pin it replaces (.build/dd-ios-pin, main binary 50eaab37..., v0.18.0, CLiteRTLM LC_UUID 8B273118) is kept as .build/dd-ios-pin-50eaab37. The records stamp v0.19.0 from the engine-pins.json the app bundles (= ios/BenchmarkApp/Vendored/engine-pins.json)."
+        "note": "Every platform's weekly cells run v0.21.0 from 2026-12-19: one day for all of them, because session_check.py's pin-drift holds any cell of an older release than the newest pin. The iPhone 18 Pro's weekly app is the Release build of this tree with the vendored LiteRT-LM v0.21.0 plus patches/litert-lm-v0.21.0-swift-benchmarkinfo-turns.patch (every turn's counts); the tag's Package.swift names its own zips."
       },
       "android": {
         "built_by": "android/scripts/build_litert_lm_main.sh (bazel + NDK r28b+; releases ship no Android binary, verified v0.14-v0.16, v0.18.0 and v0.19.0)",
         "macos_host_flag": "--enable_platform_specific_config (rules_rust E0463 otherwise; google-ai-edge/LiteRT-LM#3247)",
-        "tag": "v0.19.0",
-        "since": "2026-10-31",
+        "tag": "v0.21.0",
+        "since": "2026-12-19",
         "previous": {
-          "tag": "v0.18.0",
-          "since": "2026-10-15",
-          "note": "Android dashboard pin since 2026-10-15 (v0.16.0 before): the Galaxy S26 Gemma 4 E2B GPU protocol cell read 25.9 tok/s decode at 1024/256 on v0.16.0 while 0.18-era builds of LiteRT-LM read 44-47 on the same phone and file (results/raw/2026-10-11-s26-gallery-vs-binary). The endurance cells stay on v0.16.0 (not in the weekly set): litert_lm_endurance_main_sha256 below is the v0.16.0 build.",
-          "tag_built": "v0.18.0",
-          "observed": "v0.18.0",
-          "litert_lm_main_sha256": "54832c4992f932aec76e85be546b63dcb1e2820236d76c8f38d66c0ecc62774a",
-          "gpu_so_count": 7,
-          "litert_lm_advanced_main_sha256": "cf3636070a8e51b0ea13d9a4a8b26fc9a2f9aa38f9e1c7687fe009ce7550f815"
+          "tag": "v0.19.0",
+          "since": "2026-10-31",
+          "note": "Android dashboard pin since 2026-10-31 (v0.18.0 before, under previous): built from the v0.19.0 tag (771b06e1a) by android/scripts/build_litert_lm_main.sh on 2026-10-31 (bazel 7.6.1, NDK 29.0.13113456). The tag's prebuilt/android_arm64 has five .so (v0.18.0: seven; no TopK sampler library), and the binaries link the GPU accelerator statically (S26 log: \"Statically linked GPU accelerator registered\", 916 / 916 prefill and 830 / 830 decode nodes on LITERT_CL for the Qwen3 0.6B file). Deployed to the Galaxy S26, Pixel 8a and Pixel 11 Pro on 2026-10-31 (deploy_litert_lm_android.sh --reset-caches, exit 0). One launch of each runner path on the S26 read Prefill Turn 1 as the prompt (short chat 19, the 1024-token text task 1,355 in both iterations, the 1024/256 protocol 1,024): android/bench/testdata/litert-lm/s26-v0.19.0-gpu-qwen3-0.6b-*.console.txt. The endurance cells stay on v0.16.0 (not in the weekly set): litert_lm_endurance_main_sha256 below is the v0.16.0 build.",
+          "previous": {
+            "tag": "v0.18.0",
+            "since": "2026-10-15",
+            "note": "Android dashboard pin since 2026-10-15 (v0.16.0 before): the Galaxy S26 Gemma 4 E2B GPU protocol cell read 25.9 tok/s decode at 1024/256 on v0.16.0 while 0.18-era builds of LiteRT-LM read 44-47 on the same phone and file (results/raw/2026-10-11-s26-gallery-vs-binary). The endurance cells stay on v0.16.0 (not in the weekly set): litert_lm_endurance_main_sha256 below is the v0.16.0 build.",
+            "tag_built": "v0.18.0",
+            "observed": "v0.18.0",
+            "litert_lm_main_sha256": "54832c4992f932aec76e85be546b63dcb1e2820236d76c8f38d66c0ecc62774a",
+            "gpu_so_count": 7,
+            "litert_lm_advanced_main_sha256": "cf3636070a8e51b0ea13d9a4a8b26fc9a2f9aa38f9e1c7687fe009ce7550f815"
+          },
+          "tag_built": "v0.19.0",
+          "observed": "v0.19.0",
+          "litert_lm_main_sha256": "de8c840290ff971aef6142287216478bded351f23d175414856ea21f7825e3d4",
+          "gpu_so_count": 5,
+          "litert_lm_advanced_main_sha256": "2e0b50979206be39f00d676ec1363546fdfe6ae95eec5d4dff074617448b7937"
         },
-        "note": "Android dashboard pin since 2026-10-31 (v0.18.0 before, under previous): built from the v0.19.0 tag (771b06e1a) by android/scripts/build_litert_lm_main.sh on 2026-10-31 (bazel 7.6.1, NDK 29.0.13113456). The tag's prebuilt/android_arm64 has five .so (v0.18.0: seven; no TopK sampler library), and the binaries link the GPU accelerator statically (S26 log: \"Statically linked GPU accelerator registered\", 916 / 916 prefill and 830 / 830 decode nodes on LITERT_CL for the Qwen3 0.6B file). Deployed to the Galaxy S26, Pixel 8a and Pixel 11 Pro on 2026-10-31 (deploy_litert_lm_android.sh --reset-caches, exit 0). One launch of each runner path on the S26 read Prefill Turn 1 as the prompt (short chat 19, the 1024-token text task 1,355 in both iterations, the 1024/256 protocol 1,024): android/bench/testdata/litert-lm/s26-v0.19.0-gpu-qwen3-0.6b-*.console.txt. The endurance cells stay on v0.16.0 (not in the weekly set): litert_lm_endurance_main_sha256 below is the v0.16.0 build.",
-        "tag_built": "v0.19.0",
-        "observed": "v0.19.0",
-        "litert_lm_main_sha256": "de8c840290ff971aef6142287216478bded351f23d175414856ea21f7825e3d4",
-        "gpu_so_count": 5,
-        "litert_lm_advanced_main_sha256": "2e0b50979206be39f00d676ec1363546fdfe6ae95eec5d4dff074617448b7937",
+        "note": "Every platform's weekly cells run v0.21.0 from 2026-12-19: one day for all of them, because session_check.py's pin-drift holds any cell of an older release than the newest pin. CPU cells run the flat build v0.21.0, GPU cells the side build v0.21.0-pregpu (android/engine-pins.json), both built at the v0.21.0 tag (a38b9962f).",
+        "tag_built": "v0.21.0",
+        "observed": "v0.21.0",
+        "litert_lm_main_sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+        "gpu_so_count": 1,
+        "litert_lm_advanced_main_sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
         "note_advanced_main": "synthetic PxD rows need litert_lm_advanced_main — only it consumes --benchmark_prefill/decode_tokens (verified in source AND on device: plain main ran its ~20-token default prompt regardless of the flags)",
         "litert_lm_endurance_main_sha256": "791d0f17ac6f010bbf248a205637bf9da76d0420dc95b44bdc955527bf52d567",
         "endurance_driver_source_sha256": "46fb3bff85c9e5f1979020a1ee66c0825372a65341d571cf5d09197af2adfb3d",

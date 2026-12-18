@@ -1,6 +1,6 @@
 {
   "android_pins": {
-    "litert-lm": "v0.19.0",
+    "litert-lm": "v0.21.0",
     "llama.cpp": "b12986",
     "onnxruntime-genai": "0.17.0",
     "executorch": "v1.5.1",

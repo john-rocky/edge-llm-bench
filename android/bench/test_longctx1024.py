@@ -3,9 +3,8 @@
 of the dashboard job, and for the Android runner's gate on their two-iteration launches.
 
 Nothing touches adb: launches, sleeps and thermal reads are mocked; the gate is the real
-scripts/cell_gate.py. The cells contract is read from the committed files: the weekly set
-(matrices/dashboard-text-v1.cells and its Android storage halves) and the 1024-only set
-(matrices/dashboard-longctx1024-v1*.cells) carry the same 1024 rows.
+scripts/cell_gate.py. The weekly set covers the original 1024-only files with the
+current Android GPU build and the 2026-12-19 additions in parts t and u.
 """
 import contextlib
 import hashlib
@@ -31,7 +30,7 @@ TASK = "long-context-1024-gen256"
 CTX = 2048
 BUDGET = 256
 WEEKLY = ROOT / "matrices/dashboard-text-v1.cells"
-HALVES = {h: ROOT / f"matrices/dashboard-text-v1-android-{h}.cells" for h in ("a", "b1", "b2")}
+HALVES = {h: ROOT / f"matrices/dashboard-text-v1-android-{h}.cells" for h in ("t", "a", "b1", "b2")}
 ONLY_1024 = [ROOT / "matrices/dashboard-longctx1024-v1.cells"] + [
     ROOT / f"matrices/dashboard-longctx1024-v1-android-{h}.cells" for h in ("a", "b1", "b2")]
 GATE = ROOT / "scripts/cell_gate.py"
@@ -136,7 +135,7 @@ class CellsContract(unittest.TestCase):
             expected += 1
             self.assertEqual(len(matches), 1, line)
             twin = matches[0][5]
-            for key in ("backend", "file", "cooldown", "exclude"):
+            for key in ("backend", "engine-build", "file", "cooldown", "exclude"):
                 self.assertEqual(twin.get(key), opts.get(key), f"{key}: {matches[0][0]}")
             self.assertNotIn("anchor", twin)               # the anchor stays the short-chat cell
             self.assertNotIn("runs", twin)
@@ -145,15 +144,22 @@ class CellsContract(unittest.TestCase):
             else:
                 self.assertEqual(twin.get("context-tokens"), str(CTX))
         self.assertEqual(len(twins), expected)
-        # 15 per platform on LiteRT-LM / llama.cpp / MLX, the Mac's 10 executorch rows (XNNPACK and
-        # the MLX delegate, the Gemma 4 ones excluded), the Mac's 6 onnxruntime-genai rows (CPU EP and
-        # the WebGPU plugin EP, Qwen3 only; weekly since 2026-10-09) and the iPhone's 3 (CPU EP, Qwen3
-        # only; weekly since 2026-10-09, the pinned app build carries the adapter)
-        self.assertEqual(len(twins), 69)   # 2026-10-19: + the iOS Qwen3 0.6B litert-lm-cpu pair and the four PTQ 4bit MLX Gemma 4 pairs
+        # The original 69 pairs plus three arms per added model, including excluded MLX pairs.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 5))
 
     def test_weekly_rows_are_the_1024_set(self):
         weekly = {r[0] for r in rows(WEEKLY) if r[4] == TASK}
-        defined = {r[0] for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
+        # The standalone 1024 files retain their original Android GPU build and the Mac's 300 s rest.
+        def now(row):
+            row = row.replace("engine-build=v0.19.0-pregpu", "engine-build=v0.21.0-pregpu")
+            return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
+        defined = {now(r[0])
+                   for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
+        for part, count in (("android-t", 6), ("ios-t", 6), ("mac-t", 6), ("mac-u", 9)):
+            platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
+            added = [r[0] for r in rows(part) if r[1] == platform and r[4] == TASK]
+            self.assertEqual(len(added), count)
+            defined.update(added)
         self.assertEqual(weekly, defined)
 
     def test_android_halves_mirror_the_parent(self):
@@ -183,9 +189,10 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_litert_rows_run_the_two_iteration_path_with_the_256_budget(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "litert-lm"]
-        self.assertEqual(len(cells), 10)
+        self.assertEqual(len(cells), 14)
         for c in cells:
             o = c["opts"]
+            self.assertEqual(o.get("engine-build"), "v0.21.0-pregpu" if o["backend"] == "gpu" else None)
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{o['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
             # a GPU row on a side build (engine-build=) runs that build's tool and reads the
@@ -211,7 +218,7 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_llama_rows_allocate_2048_and_write_one_record(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
-        self.assertEqual(len(cells), 5)
+        self.assertEqual(len(cells), 7)
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
@@ -224,15 +231,16 @@ class AndroidLaunchContract(unittest.TestCase):
             self.assertIn(f"__ctx{CTX}_file", cell.capture_stem("llama.cpp", None, c["model_id"], TASK,
                                                                 c["opts"]["file"], CTX))
 
-    def test_short_chat_rows_keep_the_plain_main(self):
+    def test_short_chat_rows_run_one_advanced_iteration(self):
         for line, plat, rt, mid, task, opts in rows(WEEKLY):
             if plat != "android" or rt != "litert-lm" or task != "short-chat":
                 continue
             c = android_cell(line)
             self.assertEqual(campaign.records_per_launch(c), 1)
             planned, binary, _ = campaign.planned_command(c)
-            self.assertEqual(binary, "litert_lm_main")
-            self.assertIn("--max_output_tokens=128 --async=false", planned)
+            self.assertEqual(binary, "litert_lm_advanced_main")
+            self.assertIn("--max_output_tokens=128 --num_iterations=1 --async=false --benchmark "
+                          "--benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false", planned)
             self.assertNotIn("--max_num_tokens", planned)
 
     def test_dry_run_plan_lists_the_1024_cells_without_a_device(self):

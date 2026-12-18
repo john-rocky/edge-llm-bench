@@ -32,6 +32,10 @@ struct YardstickApp {
     static func main() async {
         do {
             try await runMain()
+            // The records are written. exit() runs the engines' static destructors, and llama.cpp b12110 and later
+            // aborts in ggml_metal_device_free while a model is still loaded: exit 134 on a good run.
+            fflush(nil)
+            _exit(0)
         } catch {
             FileHandle.standardError.write(Data("error: \(error)\n".utf8))
             exit(1)

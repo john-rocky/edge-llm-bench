@@ -19,7 +19,30 @@ see "Core AI arm (v2)" below; validated by `scripts/validate_cells.py`).
 ./bench matrix matrices/dashboard-text-v1.cells --platform mac       # Mac M4 Max
 ```
 
-## Model set
+## Weekly additions (2026-12-19)
+
+Part `t` runs first in each split (the Mac's three large models are part `u`). Each model has `short-chat` and `long-context-1024-gen256` rows.
+The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU rows use
+`v0.21.0-pregpu`. Mac and iPhone use the default LiteRT-LM GPU backend.
+
+| Model | LiteRT-LM | llama.cpp | MLX |
+|---|---|---|---|
+| Qwen3.5-0.8B | `litert-community/Qwen3.5-0.8B` GPU `Qwen3.5-0.8B_mixed48_h1024.litertlm`, Android CPU the same file | `bartowski/Qwen_Qwen3.5-0.8B-GGUF` · `Qwen_Qwen3.5-0.8B-Q4_K_M.gguf` | `mlx-community/Qwen3.5-0.8B-MLX-4bit` |
+| LFM3-1.7B | `litert-community/LFM3-1.7B-LiteRT` GPU `LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm`, Android CPU `LFM3-1.7B_mixed_int4_ekv2048.litertlm` | `LiquidAI/LFM3-1.7B-GGUF` · `LFM3-1.7B-Q4_K_M.gguf` | `LiquidAI/LFM3-1.7B-MLX-4bit` |
+| Qwen3.8-27B | `litert-community/Qwen3.8-27B/wi4b32_32k` | `unsloth/Qwen3.8-27B-GGUF` · `Qwen3.8-27B-UD-Q4_K_M.gguf` | `mlx-community/Qwen3.8-27B-4bit` |
+| Gemma 4 26B-A4B | `litert-community/gemma-4-26B-A4B-it-litert-lm` · `gemma-4-26B-A4B-it.litertlm` | `unsloth/gemma-4-26B-A4B-it-GGUF` · `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf` | `mlx-community/gemma-4-26b-a4b-it-4bit` |
+| Qwen4-35B-A3B | `litert-community/Qwen4-35B-A3B` · `qwen4-35b-a3b.litertlm` | `ggml-org/Qwen4-35B-A3B-GGUF` · three `Q4_K_M` shards, `primaryFile` is `Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf` | `mlx-community/Qwen4-35B-A3B-4bit` · `exclude=pinned-mlx-swift-lm-has-no-qwen4` |
+
+The last three models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
+contain 15,169,077,248, 16,906,960,896 and 29,401,530,368 bytes respectively. Each exceeds
+the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
+On the Pixel 11 Pro (16,030,520 kB, or 16,415,252,480 bytes), even the smallest file,
+Qwen3.8-27B, leaves only 1,246,175,232 bytes for the OS and runtime. These omissions
+are based on memory capacity. Qwen4-35B-A3B reads its per-layer embedding table from storage on demand;
+its model card gives 16.9 GiB (this file) and 10.0 GiB (the 2-bit file) on the GPU, and names Macs and
+NVIDIA GPUs only.
+
+## Original model set
 
 | Model | In v1 | Note |
 |---|---|---|
@@ -606,16 +629,24 @@ LiteRT-LM `maxNumTokens`, llama.cpp `n_ctx`. On Android the option also
 selects the engine path: a prompt task with `context-tokens=` runs
 `litert_lm_advanced_main --max_num_tokens=2048 --max_output_tokens=256
 --num_iterations=2` (`run_cell.context_prompt`), the only v0.16.0 path that
-applies an output budget at all: the plain `litert_lm_main` the short-chat
-rows run accepts both flags (they are shared flag definitions) but never
-reads them (v0.16.0 `runtime/engine/litert_lm_main.cc`). Without the option
-the 256-token budget would not hold. The `mixed_int4` Qwen3 bundles'
+applies an output budget at all: the plain `litert_lm_main` used for short-chat
+at the time accepts both flags (they are shared flag definitions) but never
+reads them (v0.16.0 `runtime/engine/litert_lm_main.cc`). On that path
+the 256-token budget did not hold. The `mixed_int4` Qwen3 bundles'
 2,048-entry KV (open question 7) holds 1,339 + 256 tokens; the Qwen3-1.7B
 INT8 file sizes its KV at export,
 so `maxNumTokens` does not resize it, and its record's allocation witness
 echoes the requested value (the S26 2,048-task sitting of 2026-09-23 read
 2,304 / 4,096 / 8,192 at those three settings) — the witness is the setting,
 not the cache size.
+
+**2026-12-19.** Android LiteRT-LM short-chat on CPU and GPU now runs
+`litert_lm_advanced_main --max_output_tokens=128 --num_iterations=1
+--async=false --benchmark --benchmark_prefill_tokens=0
+--benchmark_decode_tokens=0 --use_session=false`. The zero counts keep the
+real prompt. On v0.21.0 the log includes thought text even when generation
+stops before the answer. With `litert_lm_main` through v0.19.0, decode
+rates covered the whole reply. They now cover at most 128 generated tokens.
 
 MLX rows carry no `context-tokens=`. The yardstick's `MLXRuntime` has no
 `prepareContext` (the `LLMRuntime` default is a no-op) and passes no KV
