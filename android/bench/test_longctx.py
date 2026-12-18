@@ -179,6 +179,11 @@ class LongContextTests(unittest.TestCase):
             "long-context-8192-gen256": (108, 16384),
             "long-context-16384-gen256": (216, 32768),
             "long-context-32768-gen256": (420, 32768),
+            # (N-1)K of prompt + 256 of output in a context of N K
+            "long-context-3072-gen256": (41, 4096),
+            "long-context-7168-gen256": (98, 8192),
+            "long-context-15360-gen256": (210, 16384),
+            "long-context-31744-gen256": (435, 32768),
         }
         for task_id, (want_blocks, ctx) in expected_blocks.items():
             defn = re.search(r'LongContextTask\(id: "' + re.escape(task_id) + r'"(.*?)\)', registry, re.S)

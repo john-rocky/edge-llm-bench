@@ -229,6 +229,8 @@ dry_run_ys_cell(){
       extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
     elif [ "$rt" = "mlx-swift" ]; then
       extra+=(--mlx-native-benchmark "${task#native-benchmark-}")
+    elif [ "$rt" = "llama.cpp" ]; then
+      extra+=(--llama-native-benchmark "${task#native-benchmark-}")
     else
       extra+=(--litert-native-benchmark "${task#native-benchmark-}")
     fi

@@ -6,3 +6,7 @@ long-context-4096-gen256	256
 long-context-8192-gen256	256
 long-context-16384-gen256	256
 long-context-32768-gen256	256
+long-context-3072-gen256	256
+long-context-7168-gen256	256
+long-context-15360-gen256	256
+long-context-31744-gen256	256
