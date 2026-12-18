@@ -3,8 +3,10 @@
 # benchmark with the counts stated, so the prompt length does not depend on the tokenizer.
 # It differs from matrices/dashboard-longctx-v1.cells, which holds one 2K prompt and grows the allocation, and from the
 # long-context-4096 / 8192 / 16384 / 32768-gen256 tasks, whose prompts aim at N itself.
-# The text rows come first: the answer check at the smallest and the largest new rung with a real prompt of the same
-# size (block counts in scripts/gen_task_prompts.py), read before the rates.
+# The text rows come first: real prompts at the smallest and the largest new rung (3,011 and 31,714 tokens with the chat
+# template), their answers read by a person before any rate is used (the capture itself checks for repetition only).
+# Decode rates: MLX divides the 256 tokens by the time of the 255 steps after the first one (mlx-swift-lm's definition),
+# llama.cpp divides 255 by it, so the MLX figure reads 0.39% high beside llama.cpp's.
 # context-tokens is the KV allocation of LiteRT-LM and llama.cpp; MLX grows its cache and records the number only.
 #   ./bench matrix matrices/dashboard-nk-context-v1-mac-qwen06.cells --platform mac --campaign <date>-dashboard-nk-context-v1-m4max-qwen06
 

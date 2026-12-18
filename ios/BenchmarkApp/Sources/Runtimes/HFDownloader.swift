@@ -19,7 +19,7 @@ public enum HFDownloader {
         // Already downloaded?
         if FileManager.default.fileExists(atPath: target.path),
            let contents = try? FileManager.default.contentsOfDirectory(at: target, includingPropertiesForKeys: nil),
-           !contents.isEmpty {
+           !contents.isEmpty, holdsPrimaryFile(model, runtime: runtime, in: target) {
             progress(1)
             return target
         }
@@ -57,6 +57,13 @@ public enum HFDownloader {
         } catch {
             throw LLMRuntimeError.downloadFailed(error.localizedDescription)
         }
+    }
+
+    /// Several catalog entries can share one repo folder, one file each, so a folder that holds
+    /// something does not yet hold this model's file.
+    private static func holdsPrimaryFile(_ model: ModelInfo, runtime: RuntimeKind, in dir: URL) -> Bool {
+        guard runtime == .mediaPipe || runtime == .llamaCpp, !model.primaryFile.isEmpty else { return true }
+        return FileManager.default.fileExists(atPath: dir.appendingPathComponent(model.primaryFile).path)
     }
 
     /// The HF revision (commit hash) `hfRepoId` currently resolves to on this device,

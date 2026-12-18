@@ -505,6 +505,7 @@ struct YardstickApp {
         FileHandle.standardError.write(Data(
             "yardstick: native benchmark cold=run 1 (the first benchmark() call in this process) warm=\(warmRuns) (same process, no pause between calls; benchmark() builds a new engine on every call, so only the process and the on-disk caches are warm)\n".utf8))
 
+        var mismatch = false
         for run in 1...runs {
             let thermalInitial = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
             let deviceAtStart = DeviceSnapshot.capture()
@@ -566,10 +567,17 @@ struct YardstickApp {
                         instrument: "litert-lm native benchmark() via yardstick",
                         run: run, runs: runs))
                 try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
+                if info.prefillTokenCount != spec.prefill || info.decodeTokenCount != spec.decode {
+                    print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(info.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(info.decodeTokenCount) want=\(spec.decode)")
+                    mismatch = true
+                }
             } catch {
                 await sampler.stop()
                 throw error
             }
+        }
+        if mismatch {
+            throw CLIError.invalidArgument("--litert-native-benchmark: a call's counts were not \(spec.prefill)x\(spec.decode)")
         }
         #else
         throw CLIError.invalidArgument(
