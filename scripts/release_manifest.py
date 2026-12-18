@@ -97,6 +97,10 @@ def read_build_record(path, platform):
         }
         if "mlx-swift" in pins:
             engines.update(mlx_engines({}, lm_commit))
+        if "core-ai" in pins:  # Its version is the commit of the coreai-models checkout.
+            commit = pins["core-ai"].get("version")
+            require(COMMIT.fullmatch(commit or ""), f"{path}: expected the coreai-models commit")
+            engines["coreai-models"] = {"commit": commit}
         return record.get("bench_repo"), record.get("bench_commit"), utc_date(record.get("date")), engines
     context = record.get("context", {})
     pairs = record.get("engines")
