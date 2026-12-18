@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Build ExecuTorch's llama_main for macOS arm64 (XNNPACK CPU, Release) from a
-# tagged source tree, as examples/models/llama/README.md "Step 3" does:
+# Build the ExecuTorch runners for macOS arm64 (XNNPACK CPU, Release).
+# Run the workflows from a tagged source tree:
 #
 #   cmake --workflow --preset llm-release                  # core + LLM libs -> cmake-out
 #   (cd examples/models/llama && cmake --workflow --preset llama-release)
 #   -> cmake-out/examples/models/llama/llama_main
+# For v1.5.1, build Gemma 4 with the benchmark CMake wrapper.
+#   -> cmake-out/examples/models/gemma4/gemma4_e2e_runner
 #
 # The llm preset (tools/cmake/preset/llm.cmake) turns on XNNPACK, the optimized,
 # quantized and LLM kernels, the LLM runner and, on Darwin, Core ML and the
@@ -30,6 +32,7 @@ set -euo pipefail
 ET_DIR="${ET_DIR:-$HOME/code/executorch-convert/et-v1.5.1/executorch}"
 ET_TAG="${ET_TAG:-v1.5.1}"
 ET_VENV="${ET_VENV:-$HOME/code/executorch-convert/.venv-et151}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LOG_BUILD=0
 for arg in "$@"; do
   case "$arg" in
@@ -62,6 +65,16 @@ if [[ "$LOG_BUILD" != 2 ]]; then
   bin="$ET_DIR/cmake-out/examples/models/llama/llama_main"
   [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
   echo "== [stock] built $bin"
+  if [[ "$ET_TAG" == v1.5.1 ]]; then
+    gemma_out="$ET_DIR/cmake-out/examples/models/gemma4"
+    echo "== [stock] Gemma 4 build  ($(date '+%H:%M:%S'))"
+    cmake -S "$here/gemma4_runner" -B "$gemma_out" -DCMAKE_BUILD_TYPE=Release \
+      -DEXECUTORCH_ROOT="$ET_DIR" -DET_CMAKE_OUT="$ET_DIR/cmake-out"
+    cmake --build "$gemma_out" --target gemma4_e2e_runner -j
+    bin="$gemma_out/gemma4_e2e_runner"
+    [[ -x "$bin" ]] || { echo "ERROR: $bin not built" >&2; exit 1; }
+    echo "== [stock] built $bin"
+  fi
 fi
 
 if [[ "$LOG_BUILD" != 0 ]]; then
@@ -85,7 +98,9 @@ for d in cmake-out cmake-out-log; do
     "$ET_DIR/$d/CMakeCache.txt" | sort
 done
 echo "== binaries"
-for b in "$ET_DIR"/cmake-out/examples/models/llama/llama_main "$ET_DIR"/cmake-out-log/examples/models/llama/llama_main; do
+for b in "$ET_DIR"/cmake-out/examples/models/llama/llama_main \
+  "$ET_DIR"/cmake-out/examples/models/gemma4/gemma4_e2e_runner \
+  "$ET_DIR"/cmake-out-log/examples/models/llama/llama_main; do
   [[ -x "$b" ]] || continue
   ls -l "$b"; file "$b"; shasum -a 256 "$b"
   otool -L "$b" | sed 1d
