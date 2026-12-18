@@ -15,12 +15,12 @@ DD="$CACHE/dd-release"
 PACKAGES="$CACHE/SourcePackages"
 DOWNLOADS="$CACHE/downloads"
 PRODUCTS="$DD/Build/Products/Release"
-LITERT_TAG=v0.20.2
-LITERT_REV=5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83
-# v0.20.2 publishes no XCFrameworks of its own: its Package.swift names the v0.20.1 zips.
-LITERT_ZIPS_TAG=v0.20.1
-LITERT_IOS_SUM=f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28
-LITERT_MAC_SUM=218b155de9ec297c208033d53644250f535daba7f2338e7830eac4f7c8315095
+LITERT_TAG=v0.21.0
+LITERT_REV=a38b9962f8f24a65b23d2d870770e43d7da2c8f6
+# The release whose CLiteRTLM zips the tag's Package.swift names. pin_litert_lm.py writes these five lines.
+LITERT_ZIPS_TAG=v0.21.0
+LITERT_IOS_SUM=1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5
+LITERT_MAC_SUM=66eaa42dd57674203788a013d002fc6ac16da82a2608b84ebe25f98ac5da224e
 LITERT_URL="https://github.com/google-ai-edge/LiteRT-LM/releases/download/$LITERT_ZIPS_TAG"
 LLAMA_TAG=b12986
 LLAMA_SUM=e985a75ec329c1c3f75ed00396f8f680e9526863c62cc7d9eb6ad7b5b7fbd01b

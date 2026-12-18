@@ -394,7 +394,7 @@ def archive_bundle(bundle, destination):
     members = [bundle] + sorted(bundle.rglob("*"), key=lambda path: os.fsencode(path.relative_to(bundle)))
     with Path(destination).open("xb") as output:
         with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as compressed:
-            with tarfile.open(fileobj=compressed, mode="w|") as archive:
+            with tarfile.open(fileobj=compressed, mode="w|", format=tarfile.GNU_FORMAT) as archive:
                 for member in members:
                     require(not member.is_symlink(), f"Symlink in staged bundle: {member}")
                     info = archive.gettarinfo(str(member), arcname=str(member.relative_to(bundle.parent)))
