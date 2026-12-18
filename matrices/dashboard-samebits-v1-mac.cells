@@ -10,7 +10,7 @@
 # and 4 bits in the MLX file.
 #   litert-community/MiniCPM5-2B MiniCPM5-2B_int4_v0200.litertlm (sha256 62a9dc341c)  4.5 / 4.5 / 8.016  blocks of 32
 #   openbmb/MiniCPM5-2B-MLX      model.safetensors               (sha256 c207798696)  4.5 / 4.5 / 4.5    groups of 64, affine
-# The text row of each file comes first; its answer is read by a person before any rate is used.
+# The text row of each file comes first; its answer is read before any rate is used.
 #   ./bench matrix matrices/dashboard-samebits-v1-mac.cells --platform mac --campaign <date>-dashboard-samebits-v1-m4max
 
 # ---- session anchors ----

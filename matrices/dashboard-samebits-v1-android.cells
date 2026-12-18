@@ -7,7 +7,7 @@
 # (methodology/fairness-rules.md, section 3).
 # The LiteRT-LM file is declared dynamic int8 (litertlm_manifest.json in its repo); how each CPU kernel computes the
 # activations is not read here.
-# The text row of each file comes first; its answer is read by a person before any rate is used.
+# The text row of each file comes first; its answer is read before any rate is used.
 #   ./bench matrix matrices/dashboard-samebits-v1-android.cells --platform android --campaign <date>-dashboard-samebits-v1-<device>
 
 # ---- session anchor ----
