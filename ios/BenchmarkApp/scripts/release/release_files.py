@@ -17,6 +17,8 @@ import tempfile
 import zipfile
 
 
+XCODE_SWIFT_RPATH = re.compile(r"/(?:private/var/select/developer_dir|var/db/xcode_select_link)/Toolchains/"
+                               r"XcodeDefault\.xctoolchain/usr/lib/swift-[0-9.]+/macosx")
 LLAMA_BUNDLE_IMAGE = Path("Frameworks/llama.framework/Versions/Current/llama")
 BUNDLE_KEYS = {
     "build_mode", "deviations", "bench_repo", "bench_commit", "llama_tag", "litertlm",
@@ -490,6 +492,10 @@ def verify_images(bundle):
         for reference in rpaths:
             if reference == "/usr/lib/swift":
                 continue
+            # LiteRT-LM v0.21.0's library also lists its build machine's Xcode Swift folders. Nothing is loaded from them:
+            # the dependency check below accepts only macOS's own libraries and files in this bundle.
+            if path.name == "libCLiteRTLM_mac.dylib" and XCODE_SWIFT_RPATH.fullmatch(reference):
+                continue
             directory = relative_loader_path(reference, bundle, path.parent)
             require(directory and directory.resolve().is_relative_to(bundle) and directory.is_dir(),
                     f"Unbundled rpath on {path}: {reference}")
@@ -706,7 +712,7 @@ def ios_prepare_pair(products, pair, engine, downloads, tag):
 
 
 def ios_build_context(destination, commit, date, sdk, sdk_build, macos, macos_build, xcode,
-                      target, llama, litert, litert_rev, ios_sum, mlx, mlx_rev, lm_rev, signer):
+                      target, llama, litert, litert_rev, zips_tag, ios_sum, mlx, mlx_rev, lm_rev, signer):
     version, build = xcode.splitlines()
     write_json(Path(destination), {
         "bench_commit": commit,
@@ -716,7 +722,8 @@ def ios_build_context(destination, commit, date, sdk, sdk_build, macos, macos_bu
         "xcode": {"version": version.removeprefix("Xcode "), "build": build.removeprefix("Build version ")},
         "min_ios": target,
         "llama_tag": llama,
-        "litertlm": {"tag": litert, "commit": litert_rev, "ios_archive_sha256": ios_sum},
+        "litertlm": {"tag": litert, "commit": litert_rev, "ios_archive_release": zips_tag,
+                     "ios_archive_sha256": ios_sum},
         "mlx-swift": {"version": mlx, "revision": mlx_rev, "mlx-swift-lm_revision": lm_rev},
         "xctest_signing": signer,
     })
@@ -767,8 +774,8 @@ def ios_binary_witness(pair, engine, downloads, context):
         print(f"{entry['asset']}!{entry['member']} SHA-256 {entry['sha256']}")
         if engine == "litert":
             lite = context["litertlm"]
-            artifact = f"CLiteRTLM.xcframework.zip@{lite['tag']} sha256:{lite['ios_archive_sha256']}"
-            require(set(stamp) == {"litert-lm"} and stamp["litert-lm"]["version"] == lite["tag"]
+            artifact = f"CLiteRTLM.xcframework.zip@{lite['ios_archive_release']} sha256:{lite['ios_archive_sha256']}"
+            require(set(stamp) == {"litert-lm"} and stamp["litert-lm"]["version"] == lite["ios_archive_release"]
                     and stamp["litert-lm"]["artifact"] == artifact, "LiteRT-LM app stamp disagrees")
         else:
             tag = context["llama_tag"]
@@ -879,7 +886,7 @@ def ios_write_manifest(bundle):
         f"{digest(path)}  ./{name}\n" for name, path in payload(bundle).items() if name != "BUNDLE.sha256"))
 
 
-def ios_check_manifest(bundle, target, signer, llama, litert, litert_rev, ios_sum, mlx, mlx_rev, lm_rev):
+def ios_check_manifest(bundle, target, signer, llama, litert, litert_rev, zips_tag, ios_sum, mlx, mlx_rev, lm_rev):
     bundle = Path(bundle)
     ios_assert_no_links(bundle)
     pairs, context = ios_pair_info(bundle)
@@ -887,7 +894,8 @@ def ios_check_manifest(bundle, target, signer, llama, litert, litert_rev, ios_su
     require(set(manifest) == IOS_BUNDLE_KEYS and manifest == ios_manifest(bundle), "Invalid iOS manifest")
     require(manifest["min_ios"] == target and manifest["xctest_signing"] == signer and
             manifest["llama_tag"] == llama and context["litertlm"] == {
-                "tag": litert, "commit": litert_rev, "ios_archive_sha256": ios_sum} and
+                "tag": litert, "commit": litert_rev, "ios_archive_release": zips_tag,
+                "ios_archive_sha256": ios_sum} and
             pairs["llamacpp"]["pins"]["tag"] == llama and pairs["mlx"]["pins"] == {
                 "version": mlx, "revision": mlx_rev, "mlx-swift-lm_revision": lm_rev},
             "iOS manifest disagrees with the release pins")

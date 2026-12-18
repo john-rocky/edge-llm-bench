@@ -18,7 +18,7 @@ mkdir "$verify_dir/archive"
     bundle="$(release_python extract "$archive" "$verify_dir/archive")"
     [[ "$(basename "$archive")" = "$(basename "$bundle").tar.gz" ]]
     release_python ios-check-manifest "$bundle" "$IOS_MIN" "$IOS_SIGNER" "$LLAMA_TAG" "$LITERT_TAG" \
-        "$LITERT_REV" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV"
+        "$LITERT_REV" "$LITERT_ZIPS_TAG" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV"
     printf 'Outer bundle symlinks: 0\n'
     (cd "$bundle" && shasum -a 256 -c BUNDLE.sha256)
     release_python check-private-paths "$bundle" "$RUN" "$SRC" "${HOME:?}" "$DEVELOPER_DIR"

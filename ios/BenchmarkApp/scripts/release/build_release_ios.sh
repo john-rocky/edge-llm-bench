@@ -12,7 +12,7 @@ build_context="$RESULTS/ios/build-context.json"
 release_python ios-build-context "$build_context" "$bench_commit" "$(date -u +%Y%m%d)" \
     "$(xcrun --sdk iphoneos --show-sdk-version)" "$(xcrun --sdk iphoneos --show-sdk-build-version)" \
     "$(sw_vers -productVersion)" "$(sw_vers -buildVersion)" "$xcode_version" "$IOS_MIN" \
-    "$LLAMA_TAG" "$LITERT_TAG" "$LITERT_REV" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$IOS_SIGNER"
+    "$LLAMA_TAG" "$LITERT_TAG" "$LITERT_REV" "$LITERT_ZIPS_TAG" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$IOS_SIGNER"
 
 prefix_flags='$(inherited)'
 prefix_flags+=" \"-ffile-prefix-map=$RUN=/build/yardstick\""

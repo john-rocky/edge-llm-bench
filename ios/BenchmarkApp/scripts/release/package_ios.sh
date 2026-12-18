@@ -25,7 +25,7 @@ bundle_name="$build_date-yardstick-ios-${bench_commit:0:12}-litert_llamacpp_mlx-
 mv "$bundle" "$staging/$bundle_name"
 bundle="$staging/$bundle_name"
 release_python ios-check-manifest "$bundle" "$IOS_MIN" "$IOS_SIGNER" "$LLAMA_TAG" "$LITERT_TAG" \
-    "$LITERT_REV" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV"
+    "$LITERT_REV" "$LITERT_ZIPS_TAG" "$LITERT_IOS_SUM" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV"
 archive_tmp="$staging/$bundle_name.tar.gz"
 archive="$RUN/exports/$bundle_name.tar.gz"
 release_python inside "$RUN" "$archive" "$archive.sha256"
