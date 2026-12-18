@@ -2,6 +2,8 @@
 
 The macOS 27 bundle includes LiteRT-LM, llama.cpp, MLX Swift and Core AI. To add missing SwiftPM pins, `fetch.sh --extend-lock` writes a candidate to `results/fetch.Package.resolved` and rejects changes to existing pins. Core AI requires a local export. Place `metadata.json`, the referenced `.aimodel` and `tokenizer/` in `~/Documents/CoreAIModels/stock_qwen3_0_6b_ctx2048/` and run `./yardstick run --runtime core-ai --model core-ai/qwen3-0.6b-stock-ctx2048`. Set `BENCH_COREAI_MODELS_DIR` to use another parent directory.
 
+Core AI keeps its Neural Engine files under the executable's name. After `yardstick` is replaced by another build, the first Core AI run can fail with `[warmup] nilError`: copy `yardstick` to a new name in the same folder and run that copy. Its first run of each model compiles it again, which took 343 s for Qwen3 0.6B on an M4 Max.
+
 Run from the edge-llm-bench checkout that contains this directory. Select Xcode 27 with the Metal toolchain and make XcodeGen 2.44.1 available on PATH. The default work directory is `.build/yardstick-release`. Set `BENCH_RELEASE_WORK_ROOT` to an absolute path to use a different directory.
 
 ```bash
