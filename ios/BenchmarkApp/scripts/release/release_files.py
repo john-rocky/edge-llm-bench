@@ -501,6 +501,7 @@ def verify_images(bundle, coreai_rev):
     require((bundle / "Package.resolved").is_file() and (bundle / "catalog.json").is_file(),
             "Missing release lock or catalog")
     _, _, main_deps, main_rpaths = load_commands(bundle / "yardstick")
+    require(any("/CoreAI.framework/" in dep for dep in main_deps), "The executable does not link Core AI")
     grammar = grammar_images(main_deps)
     for name in (LLAMA_BUNDLE_IMAGE, Path("yardstick"), Path("libCLiteRTLM_mac.dylib"), *grammar):
         print(f"arm64 UUID {arm_uuid(bundle / name)} {name}", flush=True)
