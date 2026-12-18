@@ -1,0 +1,33 @@
+{
+  "bench_commit": "3786ea28ec52e015877deb7567bb7238ec6a7dc2",
+  "bench_repo": "https://github.com/john-rocky/edge-llm-bench",
+  "build_mode": "canonical",
+  "deviations": [
+    "Frameworks/llama.framework contains only Versions/Current/llama and Versions/Current/Resources. Copying the framework's top-level entries as regular files makes codesign fail with 'bundle format is ambiguous (could be app or framework)'.",
+    "LiteRT-LM: engine v0.20.1 (the release's CLiteRTLM_mac.xcframework.zip), Swift wrapper v0.20.2, GPU backend WebGPU."
+  ],
+  "engine_pins": {
+    "litert-lm": {
+      "artifact": "CLiteRTLM.xcframework.zip@v0.20.1 sha256:f7f688d9e76d3648a947f1fa750b4435798fedb6aa15d02df617ead4ef5c9d28",
+      "artifact_mac": "CLiteRTLM_mac.xcframework.zip@v0.20.1 sha256:218b155de9ec297c208033d53644250f535daba7f2338e7830eac4f7c8315095",
+      "swift_wrapper": "v0.20.2",
+      "version": "v0.20.1"
+    },
+    "llama.cpp": {
+      "artifact": "llama-b12110-xcframework.zip",
+      "version": "b12110"
+    },
+    "mlx-swift": {
+      "version": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+    }
+  },
+  "litertlm": "v0.20.2",
+  "llama_tag": "b12110",
+  "macos": "27.0",
+  "swift_conditions": "YARDSTICK_MAC_RELEASE",
+  "xcode": {
+    "build": "27A266a",
+    "version": "27.0"
+  },
+  "yardstick_version": "yardstick flavor=mac-release harness=2026-07-30-protocol-r4"
+}

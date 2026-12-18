@@ -1,0 +1,66 @@
+{
+  "context": {
+    "bench_commit": "3b4571c8445a259113fd8f32969130b37886ff79",
+    "date": "20261204",
+    "ios_sdk": {
+      "build": "24A430",
+      "version": "27.0"
+    },
+    "litertlm": {
+      "commit": "83ce6067f2e2a3fb697556928f93936693ded971",
+      "ios_archive_sha256": "b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d",
+      "tag": "v0.19.0"
+    },
+    "llama_tag": "b12110",
+    "macos": {
+      "build": "26A428",
+      "version": "27.0"
+    },
+    "min_ios": "18.0",
+    "mlx-swift": {
+      "mlx-swift-lm_revision": "60bd0d7880c82980f9481f8be78862e9b63c58a3",
+      "revision": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+      "version": "0.31.6"
+    },
+    "xcode": {
+      "build": "27A266a",
+      "version": "27.0"
+    },
+    "xctest_signing": "Yardstick Lab Placeholder"
+  },
+  "engine": "mlx",
+  "engine_image": {
+    "metal": {
+      "BenchmarkAppDDP.app/mlx-swift_Cmlx.bundle/default.metallib": "30a7b8fb8a860f8fc993106928f9d52cad9e96ad385bcba8867e71966f82af21"
+    },
+    "symbols": [
+      "_mlx_array",
+      "_$s3MLX",
+      "_$s6MLXLLM",
+      "_$s11MLXLMCommon"
+    ]
+  },
+  "images": {
+    "BenchmarkAppDDP.app/BenchmarkAppDDP": {
+      "sha256": "5f333c83703cfdeeea8f8366c4d045b43555668403912242b19fc90cee1b896f",
+      "uuid": "4C9891E3-0102-3CEF-AB32-8864F69A3257"
+    },
+    "BenchmarkAppDDPTests.xctest/BenchmarkAppDDPTests": {
+      "sha256": "b7e671974b36fa5c7a282b1591d02f6bc9146e59ee5336e131d3303f99742f42",
+      "uuid": "76257136-725F-37AB-97FD-FC990DF689DF"
+    }
+  },
+  "pins": {
+    "mlx-swift-lm_revision": "60bd0d7880c82980f9481f8be78862e9b63c58a3",
+    "revision": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+    "version": "0.31.6"
+  },
+  "swift_conditions": "BENCH_DDP_LAB MLX_LM_PREFILL_STEP_SIZE_API",
+  "toolchain_images": [
+    {
+      "path": "Frameworks/libswiftCompatibilitySpan.dylib",
+      "sha256": "e3975ff940cd159c748067f5e2ae1ef5a43a24cc9e0afb8325e8d81378fc3587",
+      "toolchain_path": "usr/lib/swift-6.2/iphoneos/libswiftCompatibilitySpan.dylib"
+    }
+  ]
+}
