@@ -2006,7 +2006,8 @@ def main():
             # the build's lines (the backend it chose, the accelerators registered, the KV cache
             # of its settings echo, the model signatures' delegation) and, on the CPU, YNNPACK's
             # per-op lines and partitions; a launch that shows another device (a GPU signature
-            # on a CPU delegate, YNNPACK absent when asked for or present when not) is flagged
+            # on a CPU delegate, YNNPACK absent when asked for, or present when not asked for and not
+            # the engine's own auto choice) is flagged
             lines = parsers.litert_side_lines(console)
             side_cond = {"engineBuild": args.engine_build, "engineCommand": f"{env} {cmd}",
                          "backendRegistered": lines}
@@ -2046,6 +2047,14 @@ def main():
         if arm == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             accel_cond = {"gpuAccelerator": accel_value, "gpuAcceleratorLine": accel_line}
+        # the flat pinned build's CPU launch that shows YNNPACK (v0.21.0 takes it by itself for some
+        # models): which kernels ran is part of the number, so the record says it; a launch without
+        # a YNNPACK line keeps the record it always had
+        elif arm == "litert-lm-cpu" and not args.engine_build:
+            counts = parsers.ynnpack_counts(console)
+            if any(counts.values()):
+                accel_cond = {"ynnpackMode": parsers.ynnpack_mode(parsers.litert_side_lines(console)),
+                              "ynnpackLines": counts}
 
         if extended and not paired:
             invalid = console.lower().count("invalid decode")

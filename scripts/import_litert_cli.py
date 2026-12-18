@@ -90,6 +90,8 @@ def to_record(entry, text, like, args, raw_log):
     lines = parsers.litert_side_lines(text)
     counts = parsers.ynnpack_counts(text)
     off = parsers.litert_side_off_device(lines, backend, ynn, counts)
+    if not off and f.get("enable_ynnpack") == "false" and any(counts.values()):
+        off = f"{sum(counts.values())} YNNPACK lines with --enable_ynnpack=false"
     kv = sorted({(int(m), int(n)) for m, n in RE_KV.findall(text)})
     rc = last_int(RE_EXIT, text)
     rss = last_int(RE_RSS, text)

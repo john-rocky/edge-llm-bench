@@ -620,6 +620,7 @@ LITERT_SIDE_LINE_PATTERNS = (
 )
 RE_YNNPACK_OP = re.compile(r"delegates/ynnpack/")
 RE_YNNPACK_PARTITION = re.compile(r"with delegate \(YNNPackDelegate\)")
+RE_COMPILE_LINE = re.compile(r"delegates/ynnpack/|with delegate \(")
 RE_SIDE_DELEGATE = re.compile(r"with delegate \((\S+)\) node.*\((?:prefill\w*|decode\w*)\)")
 CPU_DELEGATES = ("TfLiteXNNPackDelegate", "YNNPackDelegate")
 
@@ -627,12 +628,16 @@ CPU_DELEGATES = ("TfLiteXNNPackDelegate", "YNNPackDelegate")
 def litert_side_lines(text):
     """The engine output's lines of a LiteRT-LM cpu / gpu side build (LITERT_SIDE_LINE_PATTERNS), in
     order, each once, runs of blanks folded, addresses as <addr> — conditions.backendRegistered of
-    such a launch. Absent lines stay absent."""
-    out = []
+    such a launch. Absent lines stay absent. The engine echoes its settings before it compiles the model, so
+    an enable_ynnpack line after the first compile line is a reply's text and is left out."""
+    out, compiling = [], False
     for line in text.split("===ENGINE_OUTPUT===", 1)[-1].splitlines():
+        compiling = compiling or bool(RE_COMPILE_LINE.search(line))
         for rx in LITERT_SIDE_LINE_PATTERNS:
             m = rx.search(line)
             if m:
+                if compiling and m.group(0).startswith("enable_ynnpack: "):
+                    break
                 found = re.sub(r"\b0x[0-9a-fA-F]+\b", "<addr>", re.sub(r"\s+", " ", m.group(0).strip()))
                 # Windows prints a pointer without its 0x
                 found = re.sub(r"\bptr=[0-9A-Fa-f]+", "ptr=<addr>", found)
@@ -695,12 +700,24 @@ def ynnpack_counts(text):
     return {"ops": len(RE_YNNPACK_OP.findall(engine)), "partitions": len(RE_YNNPACK_PARTITION.findall(engine))}
 
 
+def ynnpack_mode(lines):
+    """The engine's own echo of its YNNPACK setting ("enable_ynnpack: <value>" among litert_side_lines): "0" /
+    "1" up to LiteRT-LM v0.20, "auto" / "true" / "false" from v0.21.0, None when it printed none. auto is
+    v0.21.0's default: the engine takes YNNPACK by itself for some models (not Gemma, not on iOS, and only a
+    model with SDPA ops and no fused SDPA cache update), so a launch without the flag can run on it."""
+    for ln in lines:
+        if ln.startswith("enable_ynnpack: "):
+            return ln.split(": ", 1)[1]
+    return None
+
+
 def litert_side_off_device(lines, backend, ynnpack, counts):
     """Why a LiteRT-LM cpu / gpu side-build launch did not run where its arm says, or None. Read on
     positive evidence only (litert_lm_main short-chat launches print neither the backend choice nor
     the delegation on v0.18.0, so an absent line flags nothing): another backend chosen; on gpu, a
     model signature taken by a CPU delegate; on cpu, YNNPACK's lines absent when the arm asks for it
-    (--enable_ynnpack=true) or present when it does not."""
+    (--enable_ynnpack=true) or present when it does not, unless the engine's settings echo says auto
+    (ynnpack_mode): then the engine picked YNNPACK itself, which is what the row asked for."""
     chose = [ln.split(": ", 1)[1] for ln in lines if ln.startswith("Choose backend: ")]
     if chose and chose[-1] != backend:
         return f"chose backend {chose[-1]}"
@@ -715,7 +732,7 @@ def litert_side_off_device(lines, backend, ynnpack, counts):
     seen = counts["ops"] + counts["partitions"]
     if ynnpack and not seen:
         return "no YNNPACK line"
-    if not ynnpack and seen:
+    if not ynnpack and seen and ynnpack_mode(lines) != "auto":
         return f"{seen} YNNPACK lines without --enable_ynnpack"
     return None
 
