@@ -28,12 +28,17 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import model_bits  # noqa: E402
+
 QUESTIONS = (
     ("What is the capital of France? Answer in one short sentence.", r"\bparis\b"),
-    ("What is 12 plus 30? Answer with the number only.", r"\b42\b"),
-    ("Which planet is the largest in our solar system? Answer in one short sentence.", r"\bjupiter\b"),
-    ("Write the word 'blue' in French. Answer with one word.", r"\bbleue?s?\b"),
+    ("What is 12 plus 30? Answer with the number only.", r"(?<![\d.,/\-−])42(?!\d|[.,/]\d|e\d)"),
+    ("What day comes after Monday? Answer with one word.", r"\btuesday\b"),
+    ("What is the chemical formula of water? Answer with the formula only.", r"\bh(2|₂)o\b"),
 )
+# The four are what the unquantized (BF16) Qwen3-0.6B, the smallest model of the list, answers right out of a pool of ten:
+# a wrong answer then points at the file, not at the size of the model.
 LIMIT = 1024
 
 
@@ -46,15 +51,12 @@ def sha256(path: Path) -> str:
 
 
 def content_key(path: Path) -> str:
-    """The key models/file-bits.json uses: the file's hash, or one hash over the sorted hashes of its shards."""
+    """The key models/file-bits.json uses (model_bits.content_key; an MLX folder with its config and tokenizer)."""
     if path.is_dir():
-        files = sorted(path.glob("*.safetensors"))
-    elif m := re.fullmatch(r"(.*)-\d{5}-of-(\d{5})\.gguf", path.name):
-        files = sorted(path.parent.glob(f"{m[1]}-*-of-{m[2]}.gguf"))
+        files = sorted(path.glob("*.safetensors")) + [path / n for n in model_bits.MLX_SIDE_FILES if (path / n).exists()]
     else:
-        files = [path]
-    shas = sorted(sha256(f) for f in files)
-    return shas[0] if len(shas) == 1 else hashlib.sha256("\n".join(shas).encode()).hexdigest()
+        files = [path.parent / n for n in model_bits.shard_names(path.name, [p.name for p in path.parent.iterdir()])]
+    return model_bits.content_key({f.name: sha256(f) for f in files})
 
 
 def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
@@ -70,7 +72,8 @@ def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
                 for part in c.send_message_stream(q, max_output_tokens=LIMIT):
                     n += 1
                     text += "".join(x.get("text", "") for x in part.get("content", []) if x.get("type") == "text")
-                out.append({"text": text, "full": n >= LIMIT})
+                # a part can hold several tokens, so a text this long for a one-line answer counts as one that ran on
+                out.append({"text": text, "full": n >= LIMIT or len(text) >= LIMIT})
     return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
 
 
@@ -125,8 +128,17 @@ def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
 
 
 def judge(text: str, want: str) -> bool:
-    answer = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
-    return bool(re.search(want, answer, re.I))
+    """The text after the last thought holds the expected word; a thought that never closed is no answer."""
+    answer = text.rsplit("</think>", 1)[-1]
+    return "<think>" not in answer and bool(re.search(want, answer, re.I))
+
+
+def verdict(record: dict) -> str:
+    """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show."""
+    got = record.get("answers") or []
+    ok = [x.get("question") for x in got] == [q for q, _ in QUESTIONS] and all(
+        judge(x.get("text") or "", want) and x.get("hit_the_limit") is False for x, (_, want) in zip(got, QUESTIONS))
+    return "pass" if ok and not record.get("error") else "fail"
 
 
 def main() -> int:
@@ -147,16 +159,15 @@ def main() -> int:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
                               "right": judge(r["text"], want)} for (q, want), r in zip(QUESTIONS, answers)]
-        ok = all(x["right"] and not x["hit_the_limit"] for x in record["answers"])
     except Exception as e:  # a file that does not load is a result, kept like any other
-        record["error"], ok = f"{type(e).__name__}: {e}"[:2000], False
-    record["result"] = "pass" if ok else "fail"
+        record["error"] = f"{type(e).__name__}: {e}"[:2000]
+    record["result"] = verdict(record)
     a.out.mkdir(parents=True, exist_ok=True)
     name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{a.runtime}__{a.ref}__{a.backend}") + ".json"
     (a.out / name).write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{record['result']} {a.ref} " + (record.get("error") or " | ".join(
         x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])))
-    return not ok
+    return record["result"] != "pass"
 
 
 if __name__ == "__main__":

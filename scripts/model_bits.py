@@ -23,9 +23,11 @@ from __future__ import annotations
 import argparse
 import collections
 import concurrent.futures
+import hashlib
 import http.client
 import json
 import os
+import re
 import struct
 import sys
 import threading
@@ -111,11 +113,15 @@ class HubFile:
                     error = f"{len(data)} bytes for a range of {end - start}"
                 else:
                     error = f"HTTP {r.status}"
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403, 404):
+                    raise  # the file is closed or gone: not a fault of the network
+                error = repr(e)
             except (OSError, http.client.HTTPException) as e:
                 error = repr(e)
             self.target = self.local.conn = None  # a signed link can expire: resolve it again
             time.sleep(2 ** attempt)
-        raise ValueError(f"{self.url}: {error}")
+        raise ConnectionError(f"{self.url}: {error}")  # never taken for an unreadable file
 
     def prefetch(self, positions) -> None:
         """Fetch the blocks that hold `positions`, several at a time."""
@@ -163,6 +169,17 @@ def hub_json(path: str):
         return json.load(r)
 
 
+def hub_pages(path: str) -> list:
+    """Every page of a Hub listing."""
+    out, url = [], f"{HUB}/api/{path}"
+    while url:
+        with open_hub(url) as r:
+            out += json.load(r)
+            m = re.search(r'<([^>]+)>;\s*rel="next"', r.headers.get("Link") or "")
+        url = m and m[1]
+    return out
+
+
 def hub_files(repo: str, revision: str = "main") -> tuple[str, dict[str, dict]]:
     """(commit, {file name: {size, sha256 or None}}) of a model repo."""
     info = hub_json(f"models/{repo}/revision/{urllib.parse.quote(revision, safe='')}?blobs=true")
@@ -198,8 +215,10 @@ class Tally:
             if name in self.groups:
                 g = self.groups[name]
                 n = g["weights"]
+                top, most = g["widths"].most_common(1)[0]
                 out["groups"][name] = {
                     "weights": n, "bpw": round(g["bits"] / n, 3),
+                    "width": str(top) if most >= ONE_WIDTH * n else "mixed",  # from the counts, before rounding
                     "widths": {str(w): round(c / n, 4) for w, c in g["widths"].most_common()},
                     "forms": {f: round(c / n, 4) for f, c in g["forms"].most_common()}}
         total = sum(g["weights"] for g in self.groups.values())
@@ -265,32 +284,39 @@ def gguf_group(name: str) -> str:
 
 def read_gguf(sources: list) -> dict:
     """`sources`: the shards of one model, in any order."""
-    tally, arch, tensors, expected = Tally(), None, 0, None
+    tally, kv, entries = Tally(), {}, []
     for src in sources:
         c = Cursor(src)
         if c.take(4) != b"GGUF":
             raise ValueError("not a GGUF file")
         c.num("<I")
         n_tensors, n_kv = c.num("<Q"), c.num("<Q")
-        kv = {}
         for _ in range(n_kv):
             key = c.string()
-            kv[key] = c.value(c.num("<I"))
-        arch = arch or kv.get("general.architecture")
-        expected = expected or kv.get("split.tensors.count")
-        tensors += n_tensors
+            value = c.value(c.num("<I"))
+            kv.setdefault(key, value)  # the model's metadata stands in one shard
         for _ in range(n_tensors):
             name = c.string()
             shape = [c.num("<Q") for _ in range(c.num("<I"))]
-            kind = c.num("<I")
+            entries.append((name, shape, c.num("<I")))
             c.num("<Q")
-            n = numel(shape)
-            if len(shape) < 2 or n < MIN_WEIGHTS or other_modality(name):
-                continue
-            if kind not in GGML:
-                raise ValueError(f"{name}: unknown ggml type {kind}")
-            label, width, bpw = GGML[kind]
-            tally.add(gguf_group(name), n, width, n * bpw, label)
+    arch, expected, tensors = kv.get("general.architecture"), kv.get("split.tensors.count"), len(entries)
+    if (kv.get("split.count") or 1) != len(sources):
+        raise ValueError(f"{len(sources)} shard(s), the file names {kv['split.count']}")
+    # the last `nextn` blocks are a next-token drafter, not the decoder
+    drafts = kv.get(f"{arch}.nextn_predict_layers") or 0
+    first_draft = (kv.get(f"{arch}.block_count") or 0) - drafts
+    for name, shape, kind in entries:
+        n = numel(shape)
+        blk = re.match(r"blk\.(\d+)\.", name)
+        if len(shape) < 2 or n < MIN_WEIGHTS or other_modality(name) or ".nextn." in name:
+            continue
+        if drafts and blk and int(blk[1]) >= first_draft:
+            continue
+        if kind not in GGML:
+            raise ValueError(f"{name}: unknown ggml type {kind}")
+        label, width, bpw = GGML[kind]
+        tally.add(gguf_group(name), n, width, n * bpw, label)
     if expected and expected != tensors:
         raise ValueError(f"{tensors} tensors in {len(sources)} shard(s), the split names {expected}")
     return tally.result("gguf", architecture=arch)
@@ -308,7 +334,8 @@ def mlx_group(name: str) -> str:
     return "head" if name.endswith("lm_head") else "body"
 
 
-def read_mlx(config: dict, sources: list) -> dict:
+def read_mlx(config: dict, sources: list, index: dict | None = None) -> dict:
+    """`index`: the folder's model.safetensors.index.json; every tensor it names must be in the shards."""
     heads = {}
     for src in sources:
         n = struct.unpack("<Q", src.read(0, 8))[0]
@@ -317,6 +344,10 @@ def read_mlx(config: dict, sources: list) -> dict:
         head = json.loads(src.read(8, n))
         head.pop("__metadata__", None)
         heads.update(head)
+    gone = {n for n in (index or {}).get("weight_map", {}) if n.endswith(".weight")
+            and not other_modality(n)} - set(heads)
+    if gone:
+        raise ValueError(f"{len(gone)} tensors of the index are in no shard, first {min(gone)}")
     quant = config.get("quantization") or config.get("quantization_config") or {}
     tally = Tally()
     for name, t in sorted(heads.items()):
@@ -328,6 +359,8 @@ def read_mlx(config: dict, sources: list) -> dict:
         if scales:
             own = quant.get(module) if isinstance(quant.get(module), dict) else {}
             group = own.get("group_size", quant.get("group_size"))
+            if not group:
+                raise ValueError(f"{module}: scales without a group size in the config")
             n = numel(scales["shape"]) * group
             width = bits / n
             if width != int(width) or int(width) != own.get("bits", quant.get("bits")):
@@ -341,14 +374,20 @@ def read_mlx(config: dict, sources: list) -> dict:
             width, form = ST_BITS[t["dtype"]], t["dtype"]
         if n >= MIN_WEIGHTS:
             tally.add(mlx_group(module), n, width, bits, form)
+    text = config.get("text_config") or {}
+    if config.get("tie_word_embeddings", text.get("tie_word_embeddings")) is False and "head" not in tally.groups:
+        raise ValueError("the config says the head is not tied, and no shard holds one")
     return tally.result("mlx", architecture=config.get("model_type"))
 
 
 # ---------------------------------------------------------------- LiteRT-LM (.litertlm)
-TFL_TYPES = {0: ("FLOAT32", 32), 1: ("FLOAT16", 16), 2: ("INT32", 32), 3: ("UINT8", 8), 7: ("INT16", 16),
-             9: ("INT8", 8), 17: ("INT4", 4), 18: ("BFLOAT16", 16), 19: ("INT2", 2), 20: ("UINT4", 4)}
+TFL_TYPES = {0: ("FLOAT32", 32), 1: ("FLOAT16", 16), 3: ("UINT8", 8), 7: ("INT16", 16), 9: ("INT8", 8),
+             17: ("INT4", 4), 18: ("BFLOAT16", 16), 19: ("INT2", 2), 20: ("UINT4", 4)}
+TFL_NOT_WEIGHTS = (2, 4, 6)  # INT32, INT64, BOOL: indices, masks and row sums
 OP_GATHER, OP_EMBEDDING_LOOKUP, OP_COMPOSITE = 36, 7, 206
-SKIP_SECTIONS = ("vision", "audio", "mtp", "drafter", "end_of", "aux")
+# any other name, or none, is not guessed at
+DECODER_SECTIONS = ("tf_lite_prefill_decode", "tf_lite_embedder", "tf_lite_per_layer_embedder")
+SKIP_SECTIONS = ("vision", "audio", "mtp", "draft", "end_of", "aux")
 
 
 class FlatBuffer:
@@ -440,8 +479,14 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
             block = None
             if fb.scalar(quant, 4, "B") == 2 and 5 in quant:  # blockwise: scales tensor, zero points, block size
                 d = fb.fields(fb.deref(quant[5]))
-                scale_tensors.add(fb.scalar(d, 0, "i"))
-                block = (fb.scalar(d, 0, "i"), fb.scalar(d, 2, "i"))
+                meta = [fb.scalar(d, k, "i") for k in (0, 1) if k in d and fb.scalar(d, k, "i") >= 0]
+                if 0 in d:
+                    if max(meta) >= len(tensors):
+                        raise ValueError(f"{fb.string(t, 3)}: its scales are outside the tensor list")
+                    # zero points default to tensor 0 in a writer that leaves the slot at its default: not metadata
+                    meta = [k for k in meta if k == meta[0] or k != 0]
+                    scale_tensors.update(meta)
+                    block = (meta, fb.scalar(d, 2, "i"))
             rows.append((i, t, fb.count(quant, 2), block))
         for i, t, n_scales, block in rows:
             shape, buf, ext = fb.ints(t, 0), fb.scalar(t, 2), fb.scalar(t, 10)
@@ -449,18 +494,24 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
             if i in scale_tensors or len(shape) < 2 or numel(shape) < MIN_WEIGHTS or not stored:
                 continue
             kind = fb.scalar(t, 1, "b")
+            if kind in TFL_NOT_WEIGHTS:
+                continue
             if kind not in TFL_TYPES:
                 raise ValueError(f"{fb.string(t, 3)}: unknown TFLite type {kind}")
             label, width = TFL_TYPES[kind]
             n = numel(shape)
             if block:
-                scales = tensors[block[0]]
-                n_scales = numel(fb.ints(scales, 0))
-                bits = n * width + n_scales * TFL_TYPES[fb.scalar(scales, 1, "b")][1]
-                form = f"{label} block {block[1] or n // n_scales}"
+                bits, n_scales = n * width, 0
+                for k in block[0]:  # scales, then zero points: counted by stored bytes, not by shape
+                    buf_s, ext_s = fb.scalar(tensors[k], 2), fb.scalar(tensors[k], 10)
+                    stored_bits = 8 * (external[ext_s][2] if ext_s in external else max(buffers[buf_s]))
+                    bits += stored_bits
+                    n_scales = n_scales or stored_bits // TFL_TYPES[fb.scalar(tensors[k], 1, "b")][1]
+                form = f"{label} block {block[1] or n // max(n_scales, 1)}"
             else:
                 bits = n * width + n_scales * 32
-                form = label + (" per channel" if n_scales > 1 else " per tensor" if n_scales else "")
+                form = label + (" per channel" if n_scales > 1 else " per tensor" if n_scales
+                                else "" if label.endswith(("16", "32")) else " (scales stored elsewhere, not counted)")
             key = ("ext",) + external[ext] if ext else ("buf", buf)
             w = found.setdefault(key, {"name": fb.string(t, 3), "shape": shape, "n": n, "width": width,
                                        "bits": bits, "form": form, "readers": set()})
@@ -477,8 +528,13 @@ def read_litertlm(src) -> dict:
         sections.append(kind or "unnamed")
         if any(w in kind for w in SKIP_SECTIONS):
             continue
-        for w in tflite_weights(src, s["begin"], s["end"]):
+        weights = tflite_weights(src, s["begin"], s["end"])
+        if weights and kind not in DECODER_SECTIONS:
+            raise ValueError(f"section {kind or 'without a model_type'} holds large weights: its role is not known")
+        for w in weights:
             w["section"] = kind
+            if not w["readers"]:
+                raise ValueError(f"{w['name']}: a stored weight no operator reads")
             if "per_layer" in kind:
                 tally.add("ple", w["n"], w["width"], w["bits"], w["form"])
             elif "embedder" in kind or w["readers"] & {OP_GATHER, OP_EMBEDDING_LOOKUP}:
@@ -487,23 +543,55 @@ def read_litertlm(src) -> dict:
                 others.append(w)
     if not others:
         raise ValueError(f"no decoder weight with a reader in sections {sections}: this form is not read")
-    vocab = max((max(w["shape"]) for w in lookups), default=0)
-    for w in lookups:
-        tally.add("embedding", w["n"], w["width"], w["bits"], w["form"])
+    if not lookups:
+        raise ValueError(f"no token embedding in sections {sections}: this form is not read")
+    own = [w for w in lookups if "embedder" in w["section"]]  # the embedder's table before any other looked-up one
+    vocab = max(max(own or lookups, key=lambda w: w["n"])["shape"])
+    for w in lookups:  # a small looked-up table (positions) is no token embedding
+        tally.add("embedding" if vocab in w["shape"] else "body", w["n"], w["width"], w["bits"], w["form"])
     for w in others:
-        head = vocab and w["shape"][0] == vocab
-        tally.add("head" if head else "body", w["n"], w["width"], w["bits"], w["form"])
+        tally.add("head" if vocab in w["shape"] else "body", w["n"], w["width"], w["bits"], w["form"])
     return tally.result("litertlm", sections=sections)
 
 
 # ---------------------------------------------------------------- one entry for every format
 def shard_names(name: str, names) -> list[str]:
     """Every shard of a split GGUF (x-00001-of-00003.gguf), or the file alone."""
-    stem, sep, tail = name.rpartition("-of-")
-    if not sep or not name.endswith(".gguf"):
+    m = re.fullmatch(r"(.*)-\d{5}-of-(\d{5})\.gguf", name)
+    if not m:
         return [name]
-    prefix = stem.rsplit("-", 1)[0]
-    return sorted(n for n in names if n.startswith(prefix + "-") and n.endswith("-of-" + tail))
+    want = [f"{m[1]}-{i:05d}-of-{m[2]}.gguf" for i in range(1, int(m[2]) + 1)]
+    gone = sorted(set(want) - set(names))
+    if gone:
+        raise ValueError(f"shards missing: {', '.join(gone)}")
+    return want
+
+
+# What an MLX folder's answers depend on beside its weights.
+MLX_INDEX = "model.safetensors.index.json"
+MLX_SIDE_FILES = ("config.json", MLX_INDEX, "generation_config.json", "tokenizer.json", "tokenizer_config.json", "tokenizer.model",
+                  "chat_template.jinja", "chat_template.json", "special_tokens_map.json", "added_tokens.json",
+                  "vocab.json", "merges.txt")
+
+
+def content_key(shas: dict[str, str]) -> str:
+    """One hash for a set of files {name: sha256}: the file's own hash when it is one file."""
+    if len(shas) == 1:
+        return next(iter(shas.values()))
+    return hashlib.sha256("\n".join(f"{n} {s}" for n, s in sorted(shas.items())).encode()).hexdigest()
+
+
+def mlx_shards(names) -> list[str]:
+    """The weight files of an MLX folder; a numbered shard without its siblings is an error."""
+    out = sorted(n for n in names if n.endswith(".safetensors") and "/" not in n)
+    for n in out:
+        m = re.fullmatch(r"(.*)-\d{5}-of-(\d{5})\.safetensors", n)
+        gone = {f"{m[1]}-{i:05d}-of-{m[2]}.safetensors" for i in range(1, int(m[2]) + 1)} - set(out) if m else None
+        if gone:
+            raise ValueError(f"shards missing: {', '.join(sorted(gone))}")
+    if not out or "config.json" not in names:
+        raise ValueError("no safetensors file or no config.json in the folder")
+    return out
 
 
 def read_model(ref: str, revision: str = "main") -> dict:
@@ -511,8 +599,9 @@ def read_model(ref: str, revision: str = "main") -> dict:
     path = Path(ref).expanduser()
     if path.exists():
         if path.is_dir():
-            shards = [LocalFile(p) for p in sorted(path.glob("*.safetensors"))]
-            return {"ref": ref, **read_mlx(json.loads((path / "config.json").read_text()), shards)}
+            shards, index = [LocalFile(path / n) for n in mlx_shards([p.name for p in path.iterdir()])], path / MLX_INDEX
+            return {"ref": ref, **read_mlx(json.loads((path / "config.json").read_text()), shards,
+                                           json.loads(index.read_text()) if index.exists() else None)}
         if path.suffix == ".gguf":
             names = shard_names(path.name, [p.name for p in path.parent.iterdir()])
             return {"ref": ref, **read_gguf([LocalFile(path.parent / n) for n in names])}
@@ -527,9 +616,10 @@ def read_model(ref: str, revision: str = "main") -> dict:
         return HubFile(repo, n, commit, files[n]["size"])
 
     if not name:
-        weights = [n for n in files if n.endswith(".safetensors") and "/" not in n]
-        config = opened("config.json")
-        out = read_mlx(json.loads(config.read(0, config.size)), [opened(n) for n in weights])
+        weights = mlx_shards(files)
+        config, index = (opened(n) if n in files else None for n in ("config.json", MLX_INDEX))
+        out = read_mlx(json.loads(config.read(0, config.size)), [opened(n) for n in weights],
+                       json.loads(index.read(0, index.size)) if index else None)
     else:
         if name not in files:
             raise ValueError(f"{repo} has no file {name}")
@@ -539,16 +629,11 @@ def read_model(ref: str, revision: str = "main") -> dict:
             "files": {n: files[n] for n in sorted(weights)}, **out}
 
 
-def one_width(group: dict) -> str | None:
-    width, share = next(iter(group["widths"].items()))
-    return width if share >= ONE_WIDTH else None
-
-
 def group_width(model: dict, name: str) -> str | None:
     """The width of a group ('mixed' when no single one holds it); a tied head is the embedding table."""
     groups = model["groups"]
     g = groups.get(name) or (groups.get("embedding") if name == "head" else None)
-    return None if g is None else (one_width(g) or "mixed")
+    return None if g is None else g["width"]
 
 
 def differences(a: dict, b: dict) -> list[str]:

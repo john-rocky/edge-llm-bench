@@ -8,16 +8,19 @@
     python3 scripts/model_list.py intake [--since YYYY-MM-DD] [--dry-run]
                                                      # add the text models whose .litertlm was published since then
     python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"     # a person read the whole text
-    python3 scripts/model_list.py answer FILE_REF pass|fail --on DEVICE --record PATH
-                                                     # what a short question got from one file
+    python3 scripts/model_list.py answer RECORD.json [...]   # take the verdict of scripts/answer_check.py records
     python3 scripts/model_list.py write              # regenerate the tables and the catalog below
 
 Generated from the list, never edited by hand:
-    matrices/dashboard-tracked-v1-{mac,ios,android}.cells   the same-bits rows
+    matrices/dashboard-tracked-v1-{mac,ios,android}.cells            same-bits rows of the weekly round
+    matrices/dashboard-tracked-onchange-v1-{mac,ios,android}.cells   same-bits rows run when a model enters the list
+                                                             and when a runtime's version changes
     models/extra-catalog.json                                the ids those rows use, for the Mac yardstick and the
                                                              iPhone app (BENCH_EXTRA_CATALOG)
 
-A row is written only when its file passed the answer check, the licence text was read, and the device holds the file.
+A row is written only when every file it compares passed the answer check, the licence text was read, and the device
+holds the files. The list is validated before anything is written from it. The one session anchor of a table is a drift
+reference with no claim about bits; it is the weekly tables' own and needs none of this.
 Whatever keeps a model out is a line in the list, not a silence. Speeds are never written here: they live in results/.
 Field reference: docs/model-list.md. Stdlib only.
 """
@@ -25,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import re
@@ -34,6 +38,7 @@ import urllib.parse
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answer_check  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
 
@@ -49,12 +54,13 @@ TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
          "ios": ("long-context-1024-gen256", "native-benchmark-1024x256"),
          "android": ("long-context-1024-gen256",)}
 HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
+# sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
+# MIT from "permission is hereby granted" to the end
 STANDARD_LICENCES = {
-    "apache-2.0": ("apache license", "version 2.0, january 2004", "grant of patent license"),
-    "mit": ("permission is hereby granted, free of charge", "without restriction"),
+    "apache-2.0": "9d6ffee88fef15058256aa822373d159664de97cc7f3b5de14dfde903d7278f3",
+    "mit": "0cf21bdfd1964a97a8615e128534845826afbc887edc95aa5c925cbf64386b5c",
 }
 BASE_NAME = re.compile(r"[-_]base([-_]|$)", re.I)
-RESTRICTS = ("non-commercial", "noncommercial", "non commercial", "research purposes only", "research use only")
 
 
 def load() -> dict:
@@ -71,6 +77,38 @@ def ref_of(f: dict) -> str:
 
 
 # ---------------------------------------------------------------- adding a model
+def standard_licence(raw: bytes) -> str | None:
+    """apache-2.0 or mit when the text is exactly that licence, nothing added or cut; else None. Lines before the terms
+    may only be the title, a version, a URL or a copyright line."""
+    text = raw.decode("utf-8", "replace")
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    owner = re.compile(r"(copyright|\(c\)|©)[^.;:]{0,120}\.?", re.I)
+    if any(not x.isascii() and not owner.match(x) for x in lines):
+        return None  # words the comparison below would not see
+    title = re.compile(r"(the )?mit license( \(mit\))?|apache license|version 2\.0, january 2004|https?://\S+|"
+                       r"all rights reserved\.?", re.I)
+
+    def plain(head: str) -> bool:
+        return all(title.fullmatch(x.strip()) or owner.fullmatch(x.strip()) for x in head.splitlines() if x.strip())
+
+    def words(x: str) -> str:
+        return re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()
+
+    m = re.search(r"terms and conditions for use, reproduction, and distribution(.*?)end of terms and conditions(.*)", text,
+                  re.I | re.S)
+    if m:
+        after = words(m[2])
+        same = hashlib.sha256(words(m[1]).encode()).hexdigest() == STANDARD_LICENCES["apache-2.0"]
+        tail = not after or re.fullmatch(r"appendix how to apply the apache license to your work .*limitations under the license",
+                                         after) and len(after) < 1300
+        return "apache-2.0" if same and tail and plain(text[:m.start()]) else None
+    m = re.search(r"permission is hereby granted", text, re.I)
+    if m:
+        same = hashlib.sha256(words(text[m.start():]).encode()).hexdigest() == STANDARD_LICENCES["mit"]
+        return "mit" if same and plain(text[:m.start()]) else None
+    return None
+
+
 def read_licence(base: str, today: str) -> dict:
     """The licence of the model's own repo. `read` is set only when the repo's licence file is a standard Apache-2.0 or
     MIT text. A publisher that names one of those two on its own card and ships no file gives `declared`: enough to
@@ -78,7 +116,8 @@ def read_licence(base: str, today: str) -> dict:
     info = model_bits.hub_json(f"models/{base}")
     names = [s["rfilename"] for s in info["siblings"]]
     tag = next((t.split(":", 1)[1] for t in info.get("tags", []) if t.startswith("license:")), None)
-    file = next((n for n in names if re.fullmatch(r"licen[sc]e(\.(txt|md))?", n, re.I)), None)
+    texts = sorted(n for n in names if re.match(r"(licen[sc]e|copying|terms|use[-_]policy)", n, re.I))
+    file = texts[0] if texts else None
     out = {"tag": tag, "file": None, "sha256": None, "read": None, "declared": None}
     if file is None and tag in STANDARD_LICENCES:
         return {**out, "declared": today, "note": f"{tag} on the publisher's own card; no licence file in the repo"}
@@ -90,12 +129,10 @@ def read_licence(base: str, today: str) -> dict:
             raw = r.read()
     except urllib.error.HTTPError as e:
         return {**out, "file": f"{base}/{file}", "note": f"the licence file did not open (HTTP {e.code})"}
-    text = re.sub(r"\s+", " ", raw.decode("utf-8", "replace")).lower()
     out.update(file=f"{base}/{file}", sha256=hashlib.sha256(raw).hexdigest())
-    for kind, marks in STANDARD_LICENCES.items():
-        limit = 14000 if kind == "apache-2.0" else 2000  # a longer text has terms of its own added
-        if all(m in text for m in marks) and not any(w in text for w in RESTRICTS) and len(text) < limit:
-            return {**out, "read": today, "note": f"the standard {kind} text"}
+    kind = standard_licence(raw)
+    if kind and len(texts) == 1:
+        return {**out, "read": today, "note": f"the standard {kind} text"}
     return {**out, "note": "not a standard Apache-2.0 or MIT text: a person reads it first"}
 
 
@@ -111,37 +148,58 @@ def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
     return out + [f for f in by_ref.values() if f.get("by_hand")]
 
 
-def add(d: dict, base: str, why: list[str], name: str | None, today: str) -> dict:
+def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=()) -> dict:
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
-    found = model_files.line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True))
+    base = model_bits.hub_json(f"models/{base}")["id"]  # the Hub's own spelling, also after a rename
+    entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
+    litert = sorted({*(entry or {}).get("litert_repos", []), *litert_repos})
+    found = model_files.line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True), litert)
     model_files.BITS_FILE.write_text(json.dumps(dict(sorted(known.items())), indent=1) + "\n")
-    entry = next((m for m in d["models"] if m["base"] == base), None)
     if entry is None:
         info = model_bits.hub_json(f"models/{base}")
         params = (info.get("safetensors") or {}).get("total")
-        entry = {"id": base.split("/")[1].lower(), "name": name or base.split("/")[1], "base": base,
+        taken = {m["id"] for m in d["models"]}
+        own = base.split("/")[1].lower()
+        entry = {"id": own if own not in taken else base.lower().replace("/", "--"), "name": name or base.split("/")[1], "base": base,
                  "released": info["createdAt"][:10], "params_b": round(params / 1e9, 2) if params else None,
                  "why": [], "added": today, "licence": read_licence(base, today), "thinking": None, "files": [],
-                 "sets": {}, "skip": {}}
+                 "sets": {}, "skip": {}, "weekly_round": False}
         d["models"].append(entry)
+    else:
+        now = read_licence(base, today)
+        if now["sha256"] != entry["licence"]["sha256"] or now["tag"] != entry["licence"]["tag"]:
+            entry["licence"] = now  # another text: what was read before does not cover it
     entry["why"] = sorted(set(entry["why"]) | set(why))
     entry["files"] = merge_files(entry["files"], found["files"])
     entry["sets"] = found["sets"]
     entry["unread"] = found["unread"]
+    if litert:
+        entry["litert_repos"] = litert
     return entry
 
 
-def published(since: str) -> list[tuple[str, str, str]]:
-    """(published, LiteRT repo, base model) of the text models whose .litertlm appeared on the Hub since a day."""
+def published(since: str, listed: set[str]) -> list[tuple[str, list[str], str]]:
+    """(day, LiteRT repos, base model) of the text models with a .litertlm file committed since a day and not listed.
+    The day is the file's, not the repo's: a file can join a repo that is months old."""
     out = {}
     for author in model_files.LITERT_ORGS:
-        fields = "".join(f"&expand[]={x}" for x in ("createdAt", "tags", "siblings", "pipeline_tag"))
-        for m in model_bits.hub_json(f"models?author={author}&sort=createdAt&direction=-1&limit=200{fields}"):
-            files = [x["rfilename"].lower() for x in m["siblings"]]
-            runs = [f for f in files if f.endswith(".litertlm") and not any(w in f for w in model_files.TARGETED)]
+        fields = "".join(f"&expand[]={x}" for x in ("lastModified", "tags", "siblings", "pipeline_tag"))
+        for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
-            if m["createdAt"][:10] >= since and runs and len(bases) == 1 and m.get("pipeline_tag") == "text-generation":
-                out.setdefault(bases[0], (m["createdAt"][:10], m["id"], bases[0]))
+            runs = {x["rfilename"] for x in m["siblings"] if x["rfilename"].endswith(".litertlm")
+                    and not model_files.TARGETED.search(x["rfilename"])}
+            if m["lastModified"][:10] < since or not runs or m.get("pipeline_tag") != "text-generation":
+                continue
+            if len(bases) != 1:
+                print(f"{m['id']}: left out: its card names {len(bases)} base models", file=sys.stderr)
+                continue
+            if bases[0].lower() in listed:
+                continue
+            tree = model_bits.hub_pages(f"models/{m['id']}/tree/main?recursive=true&expand=true")
+            days = [x["lastCommit"]["date"][:10] for x in tree if x["path"] in runs]
+            if days and max(days) >= since:
+                day, ids, base = out.get(bases[0].lower(), ("", [], bases[0]))
+                out[bases[0].lower()] = (max(day, *days), [*ids, m["id"]], base)
     return sorted(out.values())
 
 
@@ -149,24 +207,27 @@ def intake(d: dict, since: str, today: str, dry_run: bool) -> list[dict]:
     """Every newly published text model that is not in the list yet enters it. A model whose files are found but whose
     set is not complete enters too, with the reason."""
     new = []
-    for day, repo, base in published(since):
-        if any(m["base"] == base for m in d["models"]):
-            continue
-        why = d["intake_skip"].get(base) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
+    skip = {k.lower(): v for k, v in d["intake_skip"].items()}
+    for day, repos, base in published(since, {m["base"].lower() for m in d["models"]}):
+        repo = ", ".join(repos)
+        why = skip.get(base.lower()) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
         if why:
             print(f"{day} {repo} (base {base}): left out: {why}")
         else:
-            new.append((day, repo, base))
-    for day, repo, base in new:
-        print(f"{day} {repo} (base {base})" + (": would be added" if dry_run else ""), flush=True)
+            new.append((day, repos, base))
+    for day, repos, base in new:
+        print(f"{day} {', '.join(repos)} (base {base})" + (": would be added" if dry_run else ""), flush=True)
     if dry_run:
         return []
     added = []
-    for day, repo, base in new:
-        m = add(d, base, ["pipeline"], None, today)
+    for day, repos, base in new:
+        m = add(d, base, ["pipeline"], None, today, repos)
         m["litert_published"] = day
+        errors = validate(d)
+        if errors:
+            raise ValueError(f"{base}: not added: " + "; ".join(errors[:5]))
         added.append(m)
-        save(d)  # a later model that fails does not lose this one
+        save(d)  # a later model that fails does not lose this one; the tables follow at the next write
     d["intake_until"] = today
     return added
 
@@ -183,7 +244,8 @@ def set_state(m: dict, s: str) -> str:
 
 
 def licence_ok(m: dict) -> bool:
-    return bool(m["licence"]["read"] or m["licence"].get("declared"))
+    lic = m["licence"]
+    return bool(lic["read"] or (lic.get("declared") and lic["tag"] in STANDARD_LICENCES and not lic["file"]))
 
 
 def passed(f: dict) -> bool:
@@ -212,6 +274,7 @@ def holds(d: dict, m: dict, device: str, files: list[dict]) -> str | None:
 
 
 # ---------------------------------------------------------------- what is generated
+@functools.lru_cache(None)
 def compiled_ids() -> dict[tuple[str, str], str]:
     """{(Hub repo, file): id} of the app's compiled catalog; a tracked file that is in it keeps that id."""
     text = (ROOT / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift").read_text()
@@ -224,8 +287,11 @@ def compiled_ids() -> dict[tuple[str, str], str]:
 
 
 def catalog_id(f: dict, compiled: dict) -> str:
+    """The compiled id of exactly this file, else a new one: never an id that already means another file."""
+    if (f["repo"], f["file"]) in compiled:
+        return compiled[f["repo"], f["file"]]
     own = f["repo"] if f["runtime"] == "mlx-swift" else f"{f['repo']}/{Path(f['file']).stem}"
-    return compiled.get((f["repo"], f["file"]), own)
+    return own if own not in compiled.values() and "/" not in f["file"] else ref_of(f)
 
 
 def gpu_build() -> str:
@@ -236,15 +302,21 @@ def gpu_build() -> str:
     return builds.pop()
 
 
-def platform_rows(d: dict, platform: str) -> tuple[list[str], list[dict]]:
-    """(the lines of one platform's table, the files they run)."""
+def platform_rows(d: dict, platform: str, weekly: bool | None = None) -> tuple[list[str], list[dict]]:
+    """(the lines of one platform's table, the files they run). `weekly`: only the models in, or not in, the weekly
+    round; None takes both. A retired model has no rows; its results stay in results/."""
     devices = [k for k, v in d["devices"].items() if v["platform"] == platform]
     compiled = compiled_ids()
     runtimes = [r for r in model_files.RUNTIMES if platform != "android" or r != "mlx-swift"]
     lines, used = [], []
     for m in d["models"]:
+        if m.get("retired") or (weekly is not None and m["weekly_round"] != weekly):
+            continue
+        states = {s: set_state(m, s) for s in model_files.SETS}
+        if "complete" not in states.values():
+            lines += ["", f"# --- {m['name']}: no complete set. " + "; ".join(f"{s} {v}" for s, v in states.items())]
         for s in model_files.SETS:
-            if set_state(m, s) != "complete":
+            if states[s] != "complete":
                 continue
             if m.get("rows_in"):
                 lines += ["", f"# --- {m['name']} {s}: its rows are in {m['rows_in']}"]
@@ -258,8 +330,8 @@ def platform_rows(d: dict, platform: str) -> tuple[list[str], list[dict]]:
                         if backend == "gpu":
                             opts.append(f"engine-build={gpu_build()}")
                     arms.append((r, pick(m, s, r, backend), opts))
-            if any(f is None for _, f, _ in arms):
-                unchecked = sorted({r for r, f, _ in arms if f is None})
+            unchecked = [r for r in model_files.RUNTIMES if pick(m, s, r) is None]
+            if unchecked:
                 lines += ["", f"# --- {m['name']} {s}: no rows, no file that passed the answer check: {', '.join(unchecked)}"]
                 continue
             if not licence_ok(m):
@@ -267,10 +339,12 @@ def platform_rows(d: dict, platform: str) -> tuple[list[str], list[dict]]:
                 continue
             files = [f for _, f, _ in arms]
             out = {dev: why for dev in devices if (why := holds(d, m, dev, files))}
-            if len(out) == len(devices):
+            if len(out) == len(devices) or (out and platform != "android"):  # only Android rows take exclude-on
                 lines += ["", f"# --- {m['name']} {s}: no rows, " + "; ".join(f"{k}: {v}" for k, v in out.items())]
                 continue
             lines += ["", f"# --- {m['name']} {s} ---"]
+            lines += [f"#   {ref_of(f)} revision {f['revision'][:12]} content {f['sha256'][:12]}"
+                      for f in {ref_of(f): f for f in files}.values()]
             for task in TASKS[platform]:
                 for r, f, opts in arms:
                     o = list(opts)
@@ -289,11 +363,13 @@ def platform_rows(d: dict, platform: str) -> tuple[list[str], list[dict]]:
     return lines, used
 
 
-def table(d: dict, platform: str) -> str:
-    lines, _ = platform_rows(d, platform)
-    head = [f"# Same-bits rows, {platform}. GENERATED by scripts/model_list.py write from models/tracked-models.json:",
-            "# edit the list, not this file. In a set every runtime's file stores every weight group at the same width",
-            "# (w4 = 4 bits, w8 = 8 bits), read from the file itself (models/file-bits.json; docs/model-list.md).",
+def table(d: dict, platform: str, weekly: bool) -> str:
+    lines, _ = platform_rows(d, platform, weekly)
+    when = "the weekly round" if weekly else "run when a model enters the list and when a runtime's version changes"
+    head = [f"# Same-bits rows, {platform}: {when}.",
+            "# GENERATED by scripts/model_list.py write from models/tracked-models.json:",
+            "# edit the list, not this file. In a set every runtime's file stores each weight group at the same width",
+            "# (w4, w8, w4e8, w4h8: docs/model-list.md), read from the file itself (models/file-bits.json).",
             "# 1,024 tokens in, 256 out, context 2,048. Accuracy on one common yardstick is not part of this table:",
             "# a speed gap may also come from the files (methodology/fairness-rules.md, section 3)."]
     anchor = {"mac": "mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3",
@@ -317,7 +393,7 @@ def catalog(d: dict) -> str:
             seen.add(i)
             m = next(x for x in names.values() if any(ref_of(y) == ref_of(f) for y in x["files"]))
             e = {"id": i, "displayName": f"{m['name']} ({f['set']})", "quantization": quant_label(f),
-                 "hfRepoId": f["repo"], "hfFilePatterns": [f["file"]] if f["file"] else ["*"],
+                 "hfRepoId": f["repo"], "hfFilePatterns": shards(f) if f["file"] else ["*"],
                  "primaryFile": f["file"], "onDiskSizeMB": round(f["bytes"] / 1e6)}
             if m["params_b"]:
                 e["parameterCountB"] = m["params_b"]
@@ -327,13 +403,18 @@ def catalog(d: dict) -> str:
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
 
+def shards(f: dict) -> list[str]:
+    return [re.sub(r"-00001-of-", f"-{i:05d}-of-", f["file"]) for i in range(1, f["shards"] + 1)]
+
+
 def quant_label(f: dict) -> str:
     g = json.loads(model_files.BITS_FILE.read_text())[f["sha256"]]["groups"]
     return "; ".join(f"{name} {', '.join(x for x, share in v['forms'].items() if share >= 0.001)}" for name, v in g.items())
 
 
 def generated(d: dict) -> dict[Path, str]:
-    out = {ROOT / "matrices" / f"dashboard-tracked-v1-{p}.cells": table(d, p) for p in PLATFORMS}
+    out = {ROOT / "matrices" / f"dashboard-tracked-{name}v1-{p}.cells": table(d, p, weekly)
+           for p in PLATFORMS for name, weekly in (("", True), ("onchange-", False))}
     out[CATALOG] = catalog(d)
     return out
 
@@ -364,13 +445,41 @@ def covers(m: dict, model_id: str) -> bool:
         or any(model_id == i or model_id.startswith(i + "/") for i in m.get("weekly_ids", []))
 
 
-def check(d: dict) -> list[str]:
+def record_errors(f: dict) -> list[str]:
+    """What is wrong with a file's answer: the stored record must name this file and content, and show the verdict."""
+    a = f["answer"]
+    path = ROOT / a["record"]
+    if not path.is_file():
+        return [f"no answer record {a['record']}"]
+    r = json.loads(path.read_text())
+    want = {"ref": ref_of(f), "runtime": f["runtime"], "sha256": f["sha256"], "result": answer_check.verdict(r),
+            "on": a["on"], "date": a["date"]}
+    return [f"{a['record']}: {k} is {r.get(k)}, want {v}" for k, v in want.items() if r.get(k) != v] \
+        + ([] if a["result"] == r.get("result") else [f"the list says {a['result']}, the record {r.get('result')}"])
+
+
+def twice(values) -> list[str]:
+    values = list(values)
+    return sorted({v for v in values if values.count(v) > 1})
+
+
+def validate(d: dict) -> list[str]:
+    """The list against itself, the read bits and the answer records. Nothing is generated from a list that fails."""
     errors = []
     known = json.loads(model_files.BITS_FILE.read_text())
-    ids = [m["id"] for m in d["models"]]
-    errors += [f"{i}: listed twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+    errors += [f"{i}: listed twice" for i in twice(m["id"] for m in d["models"])]
+    errors += [f"{b}: two models of one base" for b in twice(m["base"].lower() for m in d["models"])]
+    errors += [f"{r}: a file listed twice" for r in twice(ref_of(f) for m in d["models"] for f in m["files"])]
     keys = set(json.loads(SCHEDULE.read_text())["devices"])
     errors += [f"device {k}: not in the schedule" for k in d["devices"] if k not in keys]
+    errors += [f"device {k}: both with rows and without" for k in set(d["devices"]) & set(d["devices_without_rows"])]
+    for k in keys & set(d["devices"]):
+        at = json.loads(SCHEDULE.read_text())["devices"][k]["platform"]
+        if d["devices"][k]["platform"] != {"iphone": "ios"}.get(at, at):
+            errors.append(f"device {k}: {d['devices'][k]['platform']} here, {at} in the schedule")
+    errors += [f"device {k}: scheduled, and neither in devices nor in devices_without_rows"
+               for k in sorted(keys - set(d["devices"]) - set(d["devices_without_rows"]))]
+    errors += [f"device {k}: platform {v['platform']}" for k, v in d["devices"].items() if v["platform"] not in PLATFORMS]
     for m in d["models"]:
         where = m["id"]
         if not m["why"] or set(m["why"]) - WHY:
@@ -378,25 +487,54 @@ def check(d: dict) -> list[str]:
         for k in ("name", "base", "released", "added", "licence"):
             if not m.get(k):
                 errors.append(f"{where}: no {k}")
+        if not isinstance(m.get("weekly_round"), bool):
+            errors.append(f"{where}: weekly_round is true or false")
+        if m.get("retired") and not (m["retired"].get("date") and m["retired"].get("reason")):
+            errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
+        agreed = model_files.agreed(m["files"], known)
+        in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
         for f in m["files"]:
             r = ref_of(f)
+            if f["runtime"] not in model_files.RUNTIMES or re.search(r"[\s,]", r):
+                errors.append(f"{where}: {r}: runtime {f['runtime']}, or a name a table line cannot hold")
+                continue
+            split = re.search(r"-of-(\d{5})\.gguf$", f["file"])
+            if f["shards"] != (int(split[1]) if split else 1):
+                errors.append(f"{where}: {r}: {f['shards']} shards listed")
             if f["sha256"] not in known:
                 errors.append(f"{where}: {r}: its bits were never read (models/file-bits.json)")
-            elif f["set"] != model_files.set_of(known[f["sha256"]]):
-                errors.append(f"{where}: {r}: listed in set {f['set']}, its bits say {model_files.set_of(known[f['sha256']])}")
-            a = f.get("answer")
-            if a and (a.get("result") not in ("pass", "fail") or not all(a.get(k) for k in ("on", "date", "record"))):
-                errors.append(f"{where}: {r}: an answer needs result pass or fail, on, date and record")
+                continue
+            if known[f["sha256"]]["format"] != model_files.FORMATS[f["runtime"]]:
+                errors.append(f"{where}: {r}: a {f['runtime']} file whose bits are of a {known[f['sha256']]['format']} file")
+            if f["set"] != in_set.get(r):
+                errors.append(f"{where}: {r}: listed in set {f['set']}, its bits say {in_set.get(r)}")
+            if not re.fullmatch(r"[0-9a-f]{40}", f["revision"]) or f["bytes"] <= 0 or f["shards"] < 1:
+                errors.append(f"{where}: {r}: needs a 40-digit revision, bytes and shards")
+            if f.get("answer"):
+                errors += [f"{where}: {r}: {e}" for e in record_errors(f)]
         for s in model_files.SETS:
             for r in model_files.RUNTIMES:
                 slot = (m["sets"].get(s) or {}).get(r)
                 have = [ref_of(f) for f in members(m, s, r)]
-                if have and (not isinstance(slot, list) or set(slot) - set(have)):
-                    errors.append(f"{where}: set {s} {r} does not name the files that are in it")
+                if have and (not isinstance(slot, list) or sorted(slot) != sorted(have)):
+                    errors.append(f"{where}: set {s} {r} does not name exactly the files that are in it")
                 if not have and not (isinstance(slot, dict) and slot.get("missing")):
                     errors.append(f"{where}: set {s} {r}: no file and no reason")
+    if not errors:
+        ids = {}
+        for p in ("mac", "ios"):
+            for f in platform_rows(d, p)[1]:
+                ids.setdefault(catalog_id(f, compiled_ids()), set()).add(ref_of(f))
+        errors += [f"catalog id {i} means {len(v)} files" for i, v in ids.items() if len(v) > 1]
+    return errors
+
+
+def check(d: dict) -> list[str]:
+    errors = validate(d)
+    if errors:
+        return errors
     for path in weekly_tables():
         for n, line in enumerate(path.read_text().splitlines(), 1):
             parts = line.split()
@@ -412,7 +550,7 @@ def counts(d: dict) -> dict:
     full = {s: [m["id"] for m in d["models"] if set_state(m, s) == "complete"] for s in model_files.SETS}
     checked = {s: [i for i in full[s] for m in d["models"] if m["id"] == i
                    and all(pick(m, s, r) for r in model_files.RUNTIMES)] for s in model_files.SETS}
-    return {"models": len(d["models"]), "with_a_complete_set": len(set(full["w4"]) | set(full["w8"])),
+    return {"models": len(d["models"]), "with_a_complete_set": len(set().union(*full.values())),
             "complete": full, "complete_and_answers_passed": checked,
             "licence_not_read": [m["id"] for m in d["models"] if not licence_ok(m)],
             "no_complete_set": {m["id"]: {s: set_state(m, s) for s in model_files.SETS} for m in d["models"]
@@ -434,10 +572,7 @@ def main() -> int:
     p.add_argument("--why", action="append", required=True, choices=sorted(WHY))
     p.add_argument("--name")
     p = sub.add_parser("answer")
-    p.add_argument("ref")
-    p.add_argument("result", choices=("pass", "fail"))
-    p.add_argument("--on", required=True)
-    p.add_argument("--record", required=True, help="where the question, the text and the verdict are stored")
+    p.add_argument("records", nargs="+", type=Path, help="records of scripts/answer_check.py, inside this repo")
     p = sub.add_parser("intake")
     p.add_argument("--since", help="default: the day of the last intake, kept in the list")
     p.add_argument("--dry-run", action="store_true")
@@ -445,7 +580,7 @@ def main() -> int:
     p.add_argument("base")
     p.add_argument("--note", required=True, help="what the text allows, after reading all of it")
     a = ap.parse_args()
-    d, today = load(), datetime.date.today().isoformat()
+    d, today = load(), datetime.datetime.now(datetime.timezone.utc).date().isoformat()  # the Hub's day
     if a.cmd == "check":
         errors = check(d)
         print("\n".join(errors) or f"OK: {len(d['models'])} models")
@@ -468,11 +603,18 @@ def main() -> int:
             return 2
         m["licence"].update(read=today, note=a.note)
     if a.cmd == "answer":
-        hit = [f for m in d["models"] for f in m["files"] if ref_of(f) == a.ref]
-        if len(hit) != 1:
-            print(f"{a.ref}: {len(hit)} files of that name in the list", file=sys.stderr)
-            return 2
-        hit[0]["answer"] = {"result": a.result, "on": a.on, "date": today, "record": a.record}
+        for path in a.records:
+            r = json.loads(path.read_text())
+            hit = [f for m in d["models"] for f in m["files"] if ref_of(f) == r["ref"] and f["sha256"] == r["sha256"]]
+            if len(hit) != 1:
+                print(f"{path}: {r['ref']} with content {r['sha256'][:12]} is not in the list", file=sys.stderr)
+                return 2
+            hit[0]["answer"] = {"result": answer_check.verdict(r), "on": r["on"], "date": r["date"],
+                                "record": str(path.resolve().relative_to(ROOT))}
+    errors = validate(d)
+    if errors:
+        print("\n".join(["nothing written:", *errors]), file=sys.stderr)
+        return 1
     save(d)
     for path, text in generated(d).items():
         path.write_text(text)

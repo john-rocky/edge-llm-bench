@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answer_check as ac  # noqa: E402
 import model_bits as mb  # noqa: E402
 import model_files as mf  # noqa: E402
 import model_list as ml  # noqa: E402
@@ -25,13 +26,14 @@ def eq(got, want, what: str) -> None:
     print(f"ok   {what}")
 
 
-def gguf(path: Path, tensors: list[tuple[str, list[int], int]]) -> None:
+def gguf(path: Path, tensors: list[tuple[str, list[int], int]], numbers: dict[str, int] | None = None) -> None:
     def s(t: str) -> bytes:
         return struct.pack("<Q", len(t)) + t.encode()
 
     kv = [s("general.architecture") + struct.pack("<I", 8) + s("toy"),
           s("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, 2) + s("a") + s("b"),
           s("tokenizer.ggml.scores") + struct.pack("<IIQ", 9, 6, 2) + struct.pack("<2f", 0, 1)]
+    kv += [s(k) + struct.pack("<II", 4, v) for k, v in (numbers or {}).items()]
     body = b"GGUF" + struct.pack("<IQQ", 3, len(tensors), len(kv)) + b"".join(kv)
     for name, shape, kind in tensors:
         body += s(name) + struct.pack("<I", len(shape)) + struct.pack(f"<{len(shape)}Q", *shape)
@@ -55,6 +57,46 @@ def mlx(folder: Path, bits: int, group: int, overrides: dict[str, int], config_b
     (folder / "config.json").write_text(json.dumps({"model_type": "toy", "quantization": quant}))
 
 
+def raises(what: str, call, text: str = "") -> None:
+    try:
+        call()
+    except ValueError as e:
+        eq(text in str(e), True, what)
+    else:
+        sys.exit(f"FAIL {what}: no error")
+
+
+def litertlm_cases() -> None:
+    """The rules of read_litertlm, on weights as tflite_weights returns them."""
+    def w(shape, width, *readers):
+        n = mb.numel(shape)
+        return {"name": "t", "shape": shape, "n": n, "width": width, "bits": n * width, "form": f"INT{width}",
+                "readers": set(readers)}
+
+    def read(**sections):
+        order = list(sections)
+        real = mb.litertlm_sections, mb.tflite_weights
+        mb.litertlm_sections = lambda src: [{"begin": i, "end": 0, "items": {"model_type": k}} for i, k in enumerate(order)]
+        mb.tflite_weights = lambda src, begin, end: sections[order[begin]]
+        src = type("Src", (), {"read": staticmethod(lambda pos, size: b"TFL3")})
+        try:
+            return mb.read_litertlm(src)
+        finally:
+            mb.litertlm_sections, mb.tflite_weights = real
+
+    table, fc = [32000, 1024], 9
+    body = [w([4096, 1024], 4, fc) for _ in range(400)]
+    m = read(tf_lite_embedder=[w(table, 4, mb.OP_GATHER)],
+             tf_lite_prefill_decode=[*body, w(table, 8, fc), w([32768, 16], 16, mb.OP_GATHER)])
+    eq((m["groups"]["head"]["width"], mf.set_of(m)), ("8", None), "an 8-bit head shows beside a table of positions")
+    m = read(tf_lite_embedder=[w(table, 4, mb.OP_GATHER)], tf_lite_prefill_decode=[*body, w(table[::-1], 8, fc)])
+    eq(m["groups"]["head"]["width"], "8", "a transposed head is a head")
+    raises("large weights in a section of unknown role stop the read",
+           lambda: read(tf_lite_embedder=[w(table, 4, mb.OP_GATHER)], tf_lite_prefill_decode=body, other=body), "role")
+    raises("a weight no operator reads stops the read", lambda: read(tf_lite_prefill_decode=[w(table, 4)]), "no operator")
+    raises("a decoder without a token embedding stops the read", lambda: read(tf_lite_prefill_decode=body), "embedding")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
@@ -66,6 +108,7 @@ def main() -> int:
                                ("blk.0.ffn_up.weight", [512, 2048], q8)])
         mlx(tmp / "m4", 4, 64, {})
         mlx(tmp / "m4mixed", 4, 64, {"model.layers.0.mlp.up_proj": 8})
+        mlx(tmp / "m4e8", 4, 64, {"model.embed_tokens": 8})
         mlx(tmp / "mlies", 4, 64, {}, config_bits=8)
         pure, named, full8, m4, mixed = (mb.read_model(str(tmp / n)) for n in
                                          ("pure.gguf", "named-Q4_0.gguf", "q8.gguf", "m4", "m4mixed"))
@@ -75,38 +118,101 @@ def main() -> int:
         eq(m4["groups"]["body"]["weights"], 2048 * 512, "a vision tensor is not counted")
         eq([mf.set_of(x) for x in (pure, named, full8, m4, mixed)], ["w4", None, "w8", "w4", None],
            "the set comes from the stored bits, not from the file name or the config's one number")
+        eq(mf.set_of(mb.read_model(str(tmp / "m4e8"))), "w4h8", "a tied 8-bit table over a 4-bit body is w4h8")
         eq(mb.differences(pure, m4), [], "pure Q4_0 and MLX 4-bit are the same bits")
         eq(mb.differences(named, m4), ["head 6 vs 4", "embedding 6 vs 4"], "a Q4_0 file with a 6-bit embedding is not")
-        try:
-            mb.read_model(str(tmp / "mlies"))
-        except ValueError as e:
-            eq("bits stored" in str(e), True, "a config that disagrees with the tensors stops the read")
-        else:
-            sys.exit("FAIL a config that disagrees with the tensors was read")
-    eq(mb.shard_names("m-00001-of-00002.gguf", ["m-00001-of-00002.gguf", "m-00002-of-00002.gguf", "n-00001-of-00002.gguf"]),
-       ["m-00001-of-00002.gguf", "m-00002-of-00002.gguf"], "the shards of a split GGUF")
+        raises("a config that disagrees with the tensors stops the read", lambda: mb.read_model(str(tmp / "mlies")),
+               "bits stored")
+        (tmp / "m4e8" / mb.MLX_INDEX).write_text(json.dumps({"weight_map": {"lm_head.weight": "x"}}))
+        raises("a tensor the index names and no shard holds stops the read", lambda: mb.read_model(str(tmp / "m4e8")), "index")
+        gguf(tmp / "bodyonly.gguf", [("blk.0.ffn_up.weight", [512, 2048], q4)])
+        eq(mf.set_of(mb.read_model(str(tmp / "bodyonly.gguf"))), None, "a file without a token embedding is in no set")
+        drafter = [("token_embd.weight", [512, 1024], q8), ("blk.0.ffn_up.weight", [512, 2048], q8),
+                   ("blk.1.ffn_up.weight", [512, 2048], 1), ("blk.1.nextn.eh_proj.weight", [512, 2048], 1)]
+        gguf(tmp / "nextn.gguf", drafter, {"toy.block_count": 2, "toy.nextn_predict_layers": 1})
+        eq(mf.set_of(mb.read_model(str(tmp / "nextn.gguf"))), "w8", "a next-token drafter's block is not the decoder")
+        before = ac.content_key(tmp / "m4")
+        (tmp / "m4" / "chat_template.jinja").write_text("x")
+        eq(ac.content_key(tmp / "m4") != before, True, "an MLX folder's content covers its template")
+    litertlm_cases()
+    tally = mb.Tally()
+    tally.add("body", 97996, 4, 0, "")
+    tally.add("body", 2004, 8, 0, "")
+    eq(tally.result("x")["groups"]["body"]["width"], "mixed", "97.996% is not 98%")
+    two = ["m-00001-of-00002.gguf", "m-00002-of-00002.gguf"]
+    eq(mb.shard_names(two[0], [*two, "n-00001-of-00002.gguf", "m-draft-00001-of-00002.gguf"]), two, "the shards of a split GGUF")
+    raises("a missing MLX shard stops the read", lambda: mb.mlx_shards(["config.json", "m-00001-of-00002.safetensors"]), "missing")
+    raises("a missing shard stops the read", lambda: mb.shard_names(two[0], two[:1]), "missing")
 
     base = "Qwen/Qwen3.5-2B"
     eq([mf.same_model(r, base, r"[-_]gguf$") for r in
         ("unsloth/Qwen3.5-2B-GGUF", "bartowski/Qwen_Qwen3.5-2B-GGUF", "turintech/Qwen3.5-2B-Artemis-GGUF",
          "unsloth/Qwen3.5-2B-MTP-GGUF")], [True, True, False, False], "a derivative's repo is not the model's")
+    eq(mf.same_model("x/Model-15B-GGUF", "y/Model-1.5B", r"[-_]gguf$"), False, "15B is not 1.5B")
+    eq([bool(mf.TARGETED.search(x)) for x in ("M_input2048.litertlm", "M_npu.litertlm", "M_Google_Tensor_G6.litertlm",
+                                              "M.qualcomm.sm8850.litertlm", "draft.litertlm")],
+       [False, True, True, True, True], "files for one chip and drafters are left out, by whole words")
+
+    def shape(**groups):
+        return {"groups": {g: {"weights": n, "width": "4"} for g, n in groups.items()}}
+
+    files = [{"runtime": r, "sha256": r} for r in mf.RUNTIMES]
+    known = {"llama.cpp": shape(body=100, embedding=20, ple=50), "mlx-swift": shape(body=101, embedding=20, ple=50),
+             "litert-lm": shape(body=100, embedding=20)}
+    eq([len(v) for v in mf.agreed(files, known)["w4"].values()], [0, 1, 1], "a file that lacks a table is not in the set")
+    files = [{"runtime": "llama.cpp", "sha256": "odd"}, *files]
+    known.update({"odd": shape(body=90, embedding=20), "litert-lm": shape(body=100, embedding=20, ple=50)})
+    for order in (files, files[::-1]):
+        eq({f["sha256"] for v in mf.agreed(order, known)["w4"].values() for f in v}, set(mf.RUNTIMES),
+           "the order files are found in does not change a set")
+
+    eq([ac.judge(x, ac.QUESTIONS[0][1]) for x in ("Paris.", "<think>x</think>Paris", "Paris</think> London", "<think>Paris")],
+       [True, True, False, False], "only the text after the thought is the answer")
+    eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "12 + 30 = 42.")],
+       [True, True, False, False, False, False, False, True],
+       "the number is read whole")
+    eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
+       "fail", "a record with one answer is no pass")
+    mit = "MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, without restriction"
+    eq(ml.standard_licence((mit + "\nUse limited to educational institutions.").encode()), None, "an MIT text with a term added")
+    real = Path(__file__).resolve().parents[1] / "LICENSE"
+    if real.exists() and ml.standard_licence(real.read_bytes()):
+        for extra in ("Use limited to educational institutions.\n", "商用利用禁止。\n"):
+            eq(ml.standard_licence(extra.encode() + real.read_bytes()), None, "a term in front of a standard text")
+            eq(ml.standard_licence(real.read_bytes() + extra.encode()), None, "a term after a standard text")
 
     d = ml.load()
     eq(ml.check(d), [], "the committed list passes its check")
-    if d["models"]:
-        with_file = next(i for i, m in enumerate(d["models"]) if m["files"])
+    i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS] and not m.get("rows_in"))
+    s = next(s for s in mf.SETS if ml.set_state(d["models"][i], s) == "complete")
 
-        def broken(edit) -> bool:
-            c = copy.deepcopy(d)
-            edit(c["models"][with_file])
-            return bool(ml.check(c))
+    def broken(edit) -> bool:
+        c = copy.deepcopy(d)
+        edit(c["models"][i])
+        return bool(ml.validate(c))
 
-        eq(broken(lambda m: m["files"][0].update(set="w4" if m["files"][0]["set"] != "w4" else "w8")), True,
-           "a set the bits do not support is an error")
-        eq(broken(lambda m: m["files"][0].update(sha256="0" * 64)), True, "a file whose bits were never read is an error")
-        eq(broken(lambda m: m.update(why=[])), True, "a model with no reason is an error")
-        eq(broken(lambda m: m["sets"]["w4"].update({"llama.cpp": {}, "mlx-swift": {}, "litert-lm": {}})), True,
-           "an empty place in a set is an error")
+    eq(broken(lambda m: None), False, "the copy is sound before it is broken")
+    eq(broken(lambda m: m["files"][0].update(set="w4" if m["files"][0]["set"] != "w4" else "w8")), True,
+       "a set the bits do not support is an error")
+    eq(broken(lambda m: m["files"][0].update(sha256="0" * 64)), True, "a file whose bits were never read is an error")
+    eq(broken(lambda m: m.update(why=[])), True, "a model with no reason is an error")
+    eq(broken(lambda m: m["sets"][s].update({"llama.cpp": []})), True, "an emptied place in a set is an error")
+    eq(broken(lambda m: m["files"].append(dict(m["files"][0]))), True, "a file listed twice is an error")
+    eq(broken(lambda m: m["files"][0].update(answer={"result": "pass", "on": "x", "date": "x", "record": "none.json"})), True,
+       "a pass without its record is an error")
+    c = copy.deepcopy(d)
+    m = c["models"][i]
+    c["models"] = [m]
+    for f in m["files"]:
+        f["answer"] = {"result": "pass"}
+    eq(len(ml.platform_rows(c, "android")[1]) > 0, True, "a complete set whose files passed gets rows")
+    for f in m["files"]:
+        if f["runtime"] == "mlx-swift":
+            f["answer"] = {"result": "fail"}
+    eq([len(ml.platform_rows(c, p)[1]) for p in ml.PLATFORMS], [0, 0, 0], "no rows anywhere when one runtime's files failed")
+    other = {"repo": "litert-community/Qwen3-0.6B", "file": "dynamic_int8.litertlm", "runtime": "litert-lm"}
+    compiled = {("litert-community/Qwen3-0.6B", "Qwen3-0.6B.litertlm"): "litert-community/Qwen3-0.6B/dynamic_int8"}
+    eq(ml.catalog_id(other, compiled), "litert-community/Qwen3-0.6B/dynamic_int8.litertlm", "an id in use is not given to another file")
     return 0
 
 

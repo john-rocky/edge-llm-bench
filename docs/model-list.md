@@ -8,8 +8,9 @@ cannot hold it. Tables that measure these models are generated from it. No speed
 python3 scripts/model_list.py check                                   # also in CI
 python3 scripts/model_list.py counts
 python3 scripts/model_list.py add ORG/NAME --why pipeline             # find files, read bits, read the licence
+python3 scripts/model_list.py intake --dry-run                       # what was published since the last intake
 python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"
-python3 scripts/model_list.py answer ORG/REPO/FILE pass --on DEVICE --record PATH
+python3 scripts/model_list.py answer results/answer-check/DATE/*.json   # take the records' verdicts
 python3 scripts/model_list.py write                                   # regenerate the tables and the catalog
 python3 scripts/model_bits.py --compare FILE_A FILE_B                 # two files, group by group
 ```
@@ -20,17 +21,26 @@ The rows of `matrices/dashboard-text-v1.cells` run each runtime's published file
 each row says so. Such a row shows what a user of that file gets. It does not show how two runtimes compare, because
 one may read fewer bytes per token than the other.
 
-A same-bits set answers the second question. In a set, every runtime's file stores every weight group of the text
-decoder at the same width:
+A same-bits set answers the second question. In a set, every runtime's file stores each weight group of the text
+decoder at the width the other runtimes store that group at:
 
-| Set | Every group stored at | LiteRT-LM | llama.cpp | MLX |
+| Set | Body | Output head | Token embedding | Seen as |
 |---|---|---|---|---|
-| `w4` | 4 bits | INT4, blockwise or per channel | `Q4_0` in every tensor | 4-bit |
-| `w8` | 8 bits | INT8, per channel | `Q8_0` | 8-bit |
+| `w4` | 4 | 4 | 4 | INT4 everywhere; `Q4_0` in every tensor; MLX 4-bit |
+| `w8` | 8 | 8 | 8 | INT8 everywhere; `Q8_0`; MLX 8-bit |
+| `w4e8` | 4 | 4 | 8 | INT4 with an INT8 embedding table |
+| `w4h8` | 4 | 8 | 8 | INT4 with an INT8 embedding and head, or one INT8 table tied to both |
 
-The groups are the token embedding, the output head, a per-layer embedding table where there is one, and the rest of
-the decoder. A group counts as stored at one width when at least 98% of its weights are. Average bits per weight with
-scales and zero points still differ a little inside a set (INT8 per channel is about 8.01, `Q8_0` is 8.5), so
+The body is every weight of the decoder outside those tables (matrices of 65,536 elements or more; smaller ones and
+vectors are not counted). A per-layer embedding table, where there is one, must
+be stored at the embedding's width. A group counts as stored at one width when at least 98% of its weights are.
+
+Every file of a set must also hold the same number of weights in its body and its tables, 1% apart at most. A file
+without a table, with a shard missing or read wrongly stays out that way. A file whose form the reader does not know is
+listed under `unread` with the reason; its bits are never guessed. A next-token drafter stored beside the decoder is
+not counted.
+
+Average bits per weight with scales and zero points still differ a little inside a set (INT8 per channel is about 8.01, `Q8_0` is 8.5), so
 `models/file-bits.json` keeps that number too.
 
 Bits are read from the file's own headers. A name is not enough: several `Q4_0` GGUF files on the Hub keep the
@@ -43,35 +53,43 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `pipeline` (a conversion that passed its checks) |
 | `licence` | the Hub tag, the licence file and its hash, and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the publisher names Apache-2.0 or MIT on its own card and ships no file: enough to measure files others published, not to make or host one) |
-| `files` | per file: runtime, repo, file, revision, content hash, size, the set it belongs to, and `answer` |
+| `files` | per file: runtime, repo, file, revision, content hash (for an MLX folder it covers the config, the tokenizer and the template too), size, the set it belongs to, and `answer` |
 | `files[].answer` | pass or fail, the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
 | `sets` | per set and runtime: the files in it, or `missing` with the reason and the nearest files |
+| `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
 | `skip` | devices that do not run this model, each with its reason |
 | `thinking` | the `enable_thinking` value passed to llama.cpp's template; null passes nothing |
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
+| `weekly_round` | which table the rows go to. Meant for: true, once a week; false, when the model enters the list and when a runtime's version changes |
+| `retired` | the date and the reason a model left the rounds; it gets no rows, and its entry and results stay |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
 
 ## When a row is written
 
-A set's rows go into `matrices/dashboard-tracked-v1-<platform>.cells` when all of these hold:
+A set's rows go into `matrices/dashboard-tracked-v1-<platform>.cells` (`weekly_round` true) or
+`matrices/dashboard-tracked-onchange-v1-<platform>.cells` (false) when all of these hold:
 
 1. every runtime has a file at the same bits;
-2. one file per runtime passed the answer check;
+2. one file of every runtime passed the answer check (an Android table runs two of the three runtimes, and waits for all three);
 3. the licence was read, or is a declared Apache-2.0 or MIT;
-4. the device holds the largest file (`devices` in the list gives each limit and where it comes from).
+4. the device holds the largest file the table runs (`devices` gives each limit and where it comes from). An Android
+   row excludes a device that does not; a Mac or iPhone table, whose rows take no such exclusion, has no row then.
 
-Otherwise the table carries one comment line with the reason. The Mac yardstick and the iPhone app take the new ids
+Otherwise the table carries one comment line with the reason: for a complete set that waits, and for a model with no
+complete set. `counts` and the `sets` field say it for every set. Above its rows each set names the first 12 digits of
+the revision and of the content hash of its files. The runners fetch by repo and file name and do not compare that hash yet. The one session anchor of
+each table is a drift reference with no claim about bits, and needs none of the four. The Mac yardstick and the iPhone app take the new ids
 from `models/extra-catalog.json` (`BENCH_EXTRA_CATALOG`), so a new model needs no new app build unless its
 architecture does.
 
 ## Adding a model
 
-`intake` reads the Hub: every text-generation model whose `.litertlm` file was published on litert-community or
-mlboydaisuke since the last intake, and that is not in the list, goes through `add`. Publishing a conversion is
+`intake` reads the Hub: every text-generation model with a `.litertlm` file committed on litert-community or
+mlboydaisuke since the last intake, and that is not in the list, goes through `add`. Its card must name one base model. Publishing a conversion is
 therefore the only step that puts it here. A model whose set is not complete enters with the reason.
-A base checkpoint is left out (it has no chat to check), and so is a model named in `intake_skip`, with its reason.
+A repo whose name says `-base` is left out (it has no chat to check), and files for one chip are not looked at, and so is a model named in `intake_skip`, with its reason.
 
-`add` searches litert-community (then mlboydaisuke), the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
+`add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is
 not taken for the model. Running it again refreshes the files; an answer stays with a file only while its content hash
 is the same.
