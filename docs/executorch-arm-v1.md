@@ -38,7 +38,8 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   (packed by `android/scripts/package_executorch_android.sh`), and the XNNPACK pins are that release's: unpack it into
   `android/bin/`, rename `executorch-v1.5.1-android-arm64-xnnpack/` to `executorch-v1.5.1/`, and replace an earlier build
   on the phone, which otherwise stamps `unknown`. Push a directory by hand, as the other engines are
-  pushed: `adb push android/bin/executorch-v1.5.1 /data/local/tmp/llmbench/`. The runner stamps
+  pushed: `adb shell mkdir -p /data/local/tmp/llmbench`, then
+  `adb push android/bin/executorch-v1.5.1 /data/local/tmp/llmbench/`. The runner stamps
   `engineVersion` from the on-device binary's sha256 (`<runner>_sha256` for the XNNPACK build,
   `<runner>_<backend>_sha256` for another); an unmatched binary stamps `unknown (…)`.
   `gemma4_e2e_runner` is built for Android by the same script since 2026-10-08 (the tag's
@@ -355,7 +356,7 @@ Runtime GenAI): it builds the runner components `create_text_llm_runner` builds 
 TextPrefiller, TextTokenGenerator, Stats), unchanged, and drives them as `TextLLMRunner::generate`
 does, with token ids in place of the encoded prompt:
 
-- P SplitMix64 token ids (seed 0) below the `.pte`'s `get_vocab_size` (the generator of the Core AI
+- P SplitMix64 token ids (seed 0) below the tokenizer's vocabulary size (`tokenizer->vocab_size()`; the generator is that of the Core AI
   and MLX native benchmarks) go into ONE `TextPrefiller::prefill` call: one forward over all P when the
   export has dynamic shape and P <= `get_max_seq_len` (the Qwen 3 exports here: 2048, so 1024 is one
   forward);
