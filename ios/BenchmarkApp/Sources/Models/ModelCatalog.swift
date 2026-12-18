@@ -907,6 +907,27 @@ public enum ModelCatalog {
             hfFilePatterns: ["MiniCPM5-2B_int4.litertlm"],
             primaryFile: "MiniCPM5-2B_int4.litertlm"
         ),
+        // The same weights on the graphs with a 1,024-token prefill (LiteRT-LM 0.19.0 or newer).
+        ModelInfo(
+            id: "litert-community/MiniCPM5-2B/int8_v0200",
+            displayName: "MiniCPM5-2B (.litertlm, int8, 1,024-token prefill)",
+            quantization: "INT8 (dynamic channelwise, linears + embedding + lm_head)",
+            parameterCountB: 2.52,
+            onDiskSizeMB: 2564,
+            hfRepoId: "litert-community/MiniCPM5-2B",
+            hfFilePatterns: ["MiniCPM5-2B_int8_v0200.litertlm"],
+            primaryFile: "MiniCPM5-2B_int8_v0200.litertlm"
+        ),
+        ModelInfo(
+            id: "litert-community/MiniCPM5-2B/int4_v0200",
+            displayName: "MiniCPM5-2B (.litertlm, int4, 1,024-token prefill)",
+            quantization: "INT4 (blockwise-32 + OCTAV linears, int8 embedding)",
+            parameterCountB: 2.52,
+            onDiskSizeMB: 1547,
+            hfRepoId: "litert-community/MiniCPM5-2B",
+            hfFilePatterns: ["MiniCPM5-2B_int4_v0200.litertlm"],
+            primaryFile: "MiniCPM5-2B_int4_v0200.litertlm"
+        ),
         ModelInfo(
             id: "litert-community/LFM2.5-1.2B-Instruct",
             displayName: "LFM2.5-1.2B-Instruct (.litertlm)",

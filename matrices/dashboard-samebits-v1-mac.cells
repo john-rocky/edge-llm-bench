@@ -1,0 +1,32 @@
+# Files with the same weight bits on every runtime, Mac, v1 (2026-12-19): MiniCPM5-2B, all files public.
+# Bits per weight, scales included, read from the files' own headers (layers / output head / token embedding):
+#   8 bit  litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm   8.013 / 8.013 / 8.016  (one scale per channel)
+#          openbmb/MiniCPM5-2B-GGUF     MiniCPM5-2B-Q8_0.gguf             8.5   / 8.5   / 8.5    (blocks of 32)
+#          mlx-community/MiniCPM5-2B-8bit                                 8.5   / 8.5   / 8.5    (groups of 64, affine)
+#   4 bit  litert-community/MiniCPM5-2B MiniCPM5-2B_int4_v0200.litertlm   4.5   / 4.5   / 8.016  (blocks of 32)
+#          openbmb/MiniCPM5-2B-MLX                                       4.5   / 4.5   / 4.5    (groups of 64, affine)
+# The 8-bit rows hold 8-bit weights in every group; they differ in how many weights share a scale. The 4-bit rows are the
+# same in the layers and the output head only: the LiteRT-LM file keeps the token table, which is looked up and not
+# streamed, at 8 bits. No 4-bit GGUF row: the public Q4_K_M mixes widths (layers 4.557 to 4.844, output head 6.562).
+# On the CPU the LiteRT-LM 8-bit file also computes its linears with 8-bit activations (dynamic), so its CPU row differs
+# from the others in more than the weights.
+# The text row of each file comes first and is read before the rates.
+#   ./bench matrix matrices/dashboard-samebits-v1-mac.cells --platform mac --campaign <date>-dashboard-samebits-v1-m4max
+
+# ---- session anchors ----
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
+
+# ---- 8 bit ----
+mac litert-lm litert-community/MiniCPM5-2B/int8_v0200 long-context-1024-gen256 backend=gpu runs=4 cooldown=300 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+mac mlx-swift mlx-community/MiniCPM5-2B-8bit long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-2B/int8_v0200 native-benchmark-1024x256 backend=gpu runs=4 cooldown=300 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+mac mlx-swift mlx-community/MiniCPM5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+
+# ---- 4 bit ----
+mac litert-lm litert-community/MiniCPM5-2B/int4_v0200 long-context-1024-gen256 backend=gpu runs=4 cooldown=300 context-tokens=2048
+mac mlx-swift openbmb/MiniCPM5-2B-MLX long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-2B/int4_v0200 native-benchmark-1024x256 backend=gpu runs=4 cooldown=300 context-tokens=2048
+mac mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048

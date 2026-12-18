@@ -2468,6 +2468,8 @@ ANDROID_QUANT_LABELS = {
     # the same strings as the Mac catalog entries (ModelCatalog liteRTLM).
     "MiniCPM5-2B_int8.litertlm": "INT8 (dynamic, linears + embedding; fp32 GPU activations declared)",
     "MiniCPM5-2B_int4.litertlm": "INT4 (blockwise-32 + OCTAV linears, int8 embedding; GPU activations fp16 default)",
+    "MiniCPM5-2B_int8_v0200.litertlm": "INT8 (dynamic channelwise, linears + embedding + lm_head)",
+    "MiniCPM5-2B_int4_v0200.litertlm": "INT4 (blockwise-32 + OCTAV linears, int8 embedding)",
 }
 
 
