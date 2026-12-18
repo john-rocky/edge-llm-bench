@@ -10,7 +10,6 @@ IOS_PROJECTS="$CACHE/ios-projects"
 IOS_MIN=18.0
 IOS_ENGINES=(litert llamacpp mlx)
 IOS_SIGNER='Yardstick Lab Placeholder'
-IOS_MLX_SWIFT_CONDITION=MLX_LM_PREFILL_STEP_SIZE_API
 
 setup_ios_release() {
     setup_environment
@@ -97,8 +96,5 @@ ios_xcode_arguments() {
         -skipPackagePluginValidation -skipMacroValidation)
     if [[ "${1:-}" = build-for-testing ]]; then
         xcode_args+=(DDP_TEST_SWIFT_CONDITIONS=YARDSTICK_RELEASE_TEST_SOURCE_LOCATION)
-        if [[ "$engine" = mlx ]]; then
-            xcode_args+=("DDP_SWIFT_CONDITIONS=$IOS_MLX_SWIFT_CONDITION")
-        fi
     fi
 }

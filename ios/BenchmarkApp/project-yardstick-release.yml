@@ -7,16 +7,16 @@ options:
 packages:
   mlx-swift:
     url: https://github.com/ml-explore/mlx-swift
-    exactVersion: "0.31.6"
+    exactVersion: "0.33.0"
   mlx-swift-lm:
     url: https://github.com/ml-explore/mlx-swift-lm
-    revision: 60bd0d7880c82980f9481f8be78862e9b63c58a3
+    revision: ca661dc6885f8603e911746838b60d312439a368
   swift-huggingface:
     url: https://github.com/huggingface/swift-huggingface
     from: "0.8.1"
   swift-transformers:
     url: https://github.com/huggingface/swift-transformers
-    from: "1.0.0"
+    from: "1.4.0"
   LiteRT-LM:
     path: Vendored/LiteRT-LM
   coreai-models:
@@ -30,8 +30,6 @@ targets:
     sources:
       - path: Sources/Benchmark
       - path: Sources/Models
-        excludes:
-          - MLXNativePrefill.swift
       - path: Sources/Runtimes/MLXRuntime.swift
       - path: Sources/Runtimes/MLXBridges.swift
       - path: Sources/Runtimes/HFDownloader.swift

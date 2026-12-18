@@ -1,4 +1,4 @@
-#if canImport(MLXLMCommon) && !MLX_LM_PREFILL_STEP_SIZE_API
+#if canImport(MLXLMCommon)
 import MLXLMCommon
 import Synchronization
 

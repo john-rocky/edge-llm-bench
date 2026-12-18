@@ -6,7 +6,7 @@
 #
 #   xcodegen generate --spec project-ddp-mlx.yml   (writes BenchmarkApp-ddp-mlx.xcodeproj)
 #
-# The engine pins match scripts/release/Package.resolved. mlx-swift 0.31.6 needs Swift tools 6.3
+# The engine pins match scripts/release/Package.resolved. mlx-swift 0.33.0 needs Swift tools 6.3
 # and the Metal toolchain.
 name: BenchmarkApp-ddp-mlx
 options:
@@ -43,13 +43,13 @@ packages:
     from: "0.8.1"
   mlx-swift-lm:
     url: https://github.com/ml-explore/mlx-swift-lm
-    revision: 60bd0d7880c82980f9481f8be78862e9b63c58a3
+    revision: ca661dc6885f8603e911746838b60d312439a368
   mlx-swift:
     url: https://github.com/ml-explore/mlx-swift
-    exactVersion: 0.31.6
+    exactVersion: 0.33.0
   swift-transformers:
     url: https://github.com/huggingface/swift-transformers
-    from: "1.0.0"
+    from: "1.4.0"
 targets:
   BenchmarkAppDDP:
     type: application
