@@ -33,7 +33,9 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   two CMake stages, NDK r28c, `android-23`, Release, XNNPACK with the optimized, quantized and
   LLM kernels, ET_LOG on through the posix PAL (stderr). One directory per backend:
   `android/bin/executorch-v1.5.1/` (XNNPACK) and `android/bin/executorch-v1.5.1-vulkan/`, each
-  with `BUILD_INFO.json` and `SHA256SUMS`. Push a directory by hand, as the other engines are
+  with `BUILD_INFO.json` and `SHA256SUMS`. The XNNPACK directory is also a release archive,
+  [android-executorch-v1.5.1](https://github.com/john-rocky/edge-llm-bench/releases/tag/android-executorch-v1.5.1),
+  packed by `android/scripts/package_executorch_android.sh`; the pins are that archive's runners. Push a directory by hand, as the other engines are
   pushed: `adb push android/bin/executorch-v1.5.1 /data/local/tmp/llmbench/`. The runner stamps
   `engineVersion` from the on-device binary's sha256 (`<runner>_sha256` for the XNNPACK build,
   `<runner>_<backend>_sha256` for another); an unmatched binary stamps `unknown (…)`.
