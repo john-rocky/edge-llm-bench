@@ -85,13 +85,10 @@ architecture does.
 ## Adding a model
 
 `intake` reads the Hub: every text-generation model with a new or changed `.litertlm` file on litert-community or
-mlboydaisuke goes through `add`, a listed model with a new file too. `models/litert-published.json` keeps what was seen,
-by file name and content, and holds a file only when nothing is left to do for it: its content is in the list, its form
-cannot be read, or its repo was left out on purpose. Any other file, one whose card names no single base model included,
-is tried again by every intake, which then ends with exit code 1. A tracked file whose content changed loses its answers, and its rows,
-at once. Its card must name one base model. Publishing a conversion is
-therefore the only step that puts it here. A model whose set is not complete enters with the reason.
-A repo whose name says `-base` is left out (it has no chat to check), and files for one chip are not looked at, and so is a model named in `intake_skip`, with its reason.
+mlboydaisuke goes through `add`, a listed model with a new file too. `models/litert-published.json` keeps, per published path, the content seen there and why nothing more is to be done
+for it: its content is in the list, its form cannot be read, or it was left out on purpose. A path whose content on
+the Hub is not the one kept there is read again, and any path not settled that way (a failed read, a card that names no
+single base model) is tried again by the next intake, which ends with exit code 1 until none is left.
 
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is

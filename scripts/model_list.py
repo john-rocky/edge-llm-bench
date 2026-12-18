@@ -56,7 +56,7 @@ TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
 HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
-APACHE_APPENDIX = "d5b265d40c4de550ad9b09c131afca5b592a997ccc6ceb55646fb42a80c38fd2"  # with the copyright line's owner taken out
+APACHE_APPENDIX = "97aac86c586234618bc10d5c8a47c91e1189e12bfa685541442978322621b8fb"  # its placeholder copyright line as published
 LICENCE_FILE = re.compile(r"(licen[sc]e|copying|terms|policy|eula)[^/]*$", re.I)
 STANDARD_LICENCES = {
     "apache-2.0": "9d6ffee88fef15058256aa822373d159664de97cc7f3b5de14dfde903d7278f3",
@@ -84,7 +84,8 @@ def standard_licence(raw: bytes) -> str | None:
     may only be the title, a version, a URL or a copyright line."""
     text = raw.decode("utf-8", "replace")
     lines = [x.strip() for x in text.splitlines() if x.strip()]
-    owner = re.compile(r"(copyright|\(c\)|©)[^.;:]{0,120}\.?", re.I)
+    owner = re.compile(r"(copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? [^.;:!?]{1,80}?"
+                       r"( (inc|ltd|co|corp|llc|gmbh)\.?)?\.?", re.I)
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
     if any(owner.match(x) and re.search(r"commercial|\b(only|use|no|not)\b|restrict|limited to|prohibit|redistribut", x, re.I) for x in lines):
@@ -101,7 +102,10 @@ def standard_licence(raw: bytes) -> str | None:
     m = re.search(r"terms and conditions for use, reproduction, and distribution(.*?)end of terms and conditions(.*)", text,
                   re.I | re.S)
     if m:
-        after = words(re.sub(r"(?im)^[ \t]*copyright\b.*$", "copyright", m[2].replace("https://", "http://")))
+        # the appendix's copyright line may be filled in with a year and a name, and with nothing else
+        filled = "\n".join("Copyright [yyyy] [name of copyright owner]" if owner.fullmatch(x.strip()) else x
+                           for x in m[2].splitlines())
+        after = words(filled.replace("https://", "http://"))
         same = hashlib.sha256(words(m[1]).encode()).hexdigest() == STANDARD_LICENCES["apache-2.0"]
         tail = not after or hashlib.sha256(after.encode()).hexdigest() == APACHE_APPENDIX
         return "apache-2.0" if same and tail and plain(text[:m.start()]) else None
@@ -189,24 +193,23 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
+# models/litert-published.json: {repo: {"commit": sha or null, "files": {path: {"oid": content, "state": why done}}}}.
+# A file is in it only when nothing is left to do for that content at that path: "tracked" (its content is in the list),
+# "unreadable: ..." (its form cannot be read) or "left out: ..." (on purpose). One rule: a path whose content on the Hub
+# differs from the content kept here is read again. Nothing else decides.
 def settled(d: dict, kept: dict) -> dict:
-    """`kept` with only the files that need nothing more: their content is in the list, they could not be read for a
-    lasting reason (a form the reader does not know), or their repo was left out on purpose. Every other file, whatever
-    happened to the list since, sends its repo back to the next intake."""
-    done = {f["sha256"] for m in d["models"] for f in m["files"]}
-    lasting = {u["ref"] for m in d["models"] for u in m["unread"] if not u.get("error", "HTTPError").startswith(("HTTPError", "Connection"))}
+    """`kept` without the "tracked" files whose content the list no longer has: they are read again."""
+    shas = {f["sha256"] for m in d["models"] for f in m["files"]}
     out = {}
     for repo, r in kept.items():
-        files = {p: o for p, o in r["files"].items() if r.get("left_out") or o in done or f"{repo}/{p}" in lasting}
-        out[repo] = {**r, "commit": r["commit"] if files == r["files"] else None, "files": files}
+        files = {p: e for p, e in r["files"].items() if e["state"] != "tracked" or e["oid"] in shas}
+        out[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files}
     return out
 
 
 def published(kept: dict) -> tuple[dict, dict]:
-    """(what is on the Hub now, {base: {file name: content hash}} of what is new against `kept`; base "" for a card that
-    names none or several). Both accounts are read
-    whole; a repo at the commit that was kept is not opened again. Newness is a file name with another content, so no
-    date and no clock decides it."""
+    """(the ledger's entries still true on the Hub, {base: {ref: content}} of every path whose content is not the
+    kept one; base "" when the card names none or several)."""
     now, new = {}, {}
     for author in model_files.LITERT_ORGS:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
@@ -220,11 +223,12 @@ def published(kept: dict) -> tuple[dict, dict]:
                 now[m["id"]] = old
                 continue
             tree = model_bits.hub_pages(f"models/{m['id']}/tree/{m['sha']}?recursive=true")
-            files = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
-            if set(files) != runs or not all(files.values()):
+            hub = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
+            if set(hub) != runs or not all(hub.values()):
                 raise ValueError(f"{m['id']}: its listing and its tree differ: run the intake again")
-            now[m["id"]] = {"commit": m["sha"], "files": files}
-            fresh = {f"{m['id']}/{p}": oid for p, oid in files.items() if old["files"].get(p) != oid}
+            same = {p: e for p, e in old["files"].items() if hub.get(p) == e["oid"]}
+            now[m["id"]] = {"commit": m["sha"], "files": same}
+            fresh = {f"{m['id']}/{p}": o for p, o in hub.items() if p not in same}
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
             base = bases[0] if len(bases) == 1 else ""
             if fresh:
@@ -233,14 +237,13 @@ def published(kept: dict) -> tuple[dict, dict]:
 
 
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
-    """(the models read, whether all went well). Every text model with a new or changed .litertlm enters the list, or is
-    read again when it is in it. A model whose set is not complete enters too, with the reason. A tracked file whose
-    content changed on the Hub loses its answers at once, whatever happens to the refresh, so no row names it.
-    models/litert-published.json keeps a file only when nothing is left to do for it."""
+    """(the models read, whether nothing is left to do). Every text model with a .litertlm path whose content is new
+    enters the list, or is read again when it is in it; a model whose set is not complete enters too, with the reason.
+    A tracked file whose content changed on the Hub loses its answers at once, so no row names it."""
     now, new = published(settled(d, json.loads(PUBLISHED.read_text())))
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
-    fresh = {r: oid for files in new.values() for r, oid in files.items()}
-    added, pending, left_out = [], set(), {}
+    fresh = {r: o for files in new.values() for r, o in files.items()}
+    added, done = [], {}  # done: {ref: {"oid", "state"}}
     if not dry_run:
         for f in (f for m in d["models"] for f in m["files"]):
             if fresh.get(ref_of(f), f["sha256"]) != f["sha256"]:
@@ -250,34 +253,39 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
         print(f"{base or 'no base'}: {', '.join(files)}: "
               + (f"left out: {why}" if why else "would be read" if dry_run else "new"), flush=True)
-        if not base:
-            pending |= set(files)  # a card can be corrected without touching the file
-        elif why and not dry_run:
-            left_out.update({"/".join(r.split("/")[:2]): why for r in files})
-        if why or dry_run:
+        if dry_run or not base:
+            continue  # a card can be corrected without touching the file: tried again
+        if why:
+            done.update({r: {"oid": o, "state": f"left out: {why}"} for r, o in files.items()})
             continue
         before = json.dumps(d)
         m = add(d, base, ["pipeline"], None, today, sorted({"/".join(r.split("/")[:2]) for r in files}))
-        shas, unread = {f["sha256"] for f in m["files"]}, {u["ref"] for u in m["unread"]}
-        errors = validate(d) + [f"{r} was published and is neither read nor named unreadable"
-                                for r, oid in files.items() if oid not in shas and r not in unread]
+        errors = validate(d)
         if errors:
             d.clear()
             d.update(json.loads(before))
             print(f"{base}: NOT READ, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
-            pending |= set(files)
             continue
-        pending |= {r for r, oid in files.items() if oid not in shas}  # unread: kept only if lasting, by settled()
+        shas = {f["sha256"] for f in m["files"]}
+        lasting = {u["ref"]: u["error"] for u in m["unread"]
+                   if not u.get("error", "HTTPError").startswith(("HTTPError", "Connection"))}
+        for r, o in files.items():
+            if o in shas:
+                done[r] = {"oid": o, "state": "tracked"}
+            elif r in lasting:
+                done[r] = {"oid": o, "state": "unreadable: " + lasting[r][:120]}
         added.append(m)
         save(d)  # a later model that fails does not lose this one; the tables follow at the end
+    left = set(fresh) - set(done)
     if not dry_run:
-        for repo, r in now.items():
-            files = {p: o for p, o in r["files"].items() if f"{repo}/{p}" not in pending}
-            now[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files,
-                         **({"left_out": left_out.get(repo) or r.get("left_out")} if left_out.get(repo) or r.get("left_out") else {})}
-        now = settled(d, now)
+        for r, e in done.items():
+            repo, path = "/".join(r.split("/")[:2]), "/".join(r.split("/")[2:])
+            now[repo]["files"][path] = e
+        for repo in now:
+            if any(r.startswith(repo + "/") for r in left):
+                now[repo]["commit"] = None  # its tree is read again
         model_files.write_text(PUBLISHED, json.dumps(dict(sorted(now.items())), indent=1) + "\n")
-    return added, all(r["commit"] for r in now.values())
+    return added, not left
 
 
 # ---------------------------------------------------------------- what a set still needs

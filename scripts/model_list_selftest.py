@@ -160,9 +160,18 @@ def intake_cases(d: dict) -> None:
             have["x/B"]["unread"] = []  # a later refresh by hand loses the unread entry
             bad.clear()
             eq((run(), run()), (1, 0), "a file left unread is tried again even when the list forgot it")
+            hub["mlboydaisuke/B"] = ("iii", hub["mlboydaisuke/B"][1])
+            untagged.add("mlboydaisuke/B")
+            eq(run(), 0, "a commit that changes no file reads nothing, whatever its card says")
+            untagged.clear()
         finally:
             mb.hub_pages, ml.add, ml.PUBLISHED = real
             ml.save, ml.validate = save, validate
+
+
+def real_mit_terms() -> str:
+    text = (Path(__file__).resolve().parents[1] / "LICENSE").read_text()
+    return text[text.index("Permission is hereby granted"):]
 
 
 def main() -> int:
@@ -242,6 +251,11 @@ def main() -> int:
        "the number is read whole")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
+    for line in ("Copyright 2026 Acme. Distribution is limited exclusively to universities.",
+                 "Copyright (c) 2026 Acme - No redistribution"):
+        eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "terms on an MIT copyright line")
+    eq(ml.standard_licence(("Copyright (c) 2026 Acme Research, Inc.\n\n" + real_mit_terms()).encode()), "mit",
+       "a plain MIT copyright line")
     mit = "MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, without restriction"
     eq(ml.standard_licence((mit + "\nUse limited to educational institutions.").encode()), None, "an MIT text with a term added")
     real = Path("/usr/share/common-licenses/Apache-2.0")
@@ -254,6 +268,8 @@ def main() -> int:
         if apache.exists():
             text = apache.read_text().replace("Licensed under the Apache License", "Distribution prohibited.\nLicensed under the Apache License", 1)
             eq(ml.standard_licence(text.encode()), None, "a line added under the Apache appendix's copyright line")
+            text = apache.read_text().replace("[yyyy] [name of copyright owner]", "2026 Acme. Distribution is limited to universities.")
+            eq(ml.standard_licence(text.encode()), None, "terms on the Apache appendix's copyright line")
         for extra in ("Use limited to educational institutions.\n", "商用利用禁止。\n"):
             eq(ml.standard_licence(extra.encode() + real.read_bytes()), None, "a term in front of a standard text")
             eq(ml.standard_licence(real.read_bytes() + extra.encode()), None, "a term after a standard text")

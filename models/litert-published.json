@@ -2,17 +2,24 @@
  "litert-community/1Bit-Bonsai-1.7B-PoC": {
   "commit": "538befef48982069c645dcc67a900c7144052dc3",
   "files": {
-   "bonsai-1.7b-int1-REAL.litertlm": "cb23e2285ac9d388981eb94100368a10f2f6a707f50c9c6745a59229ada91e2b"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "bonsai-1.7b-int1-REAL.litertlm": {
+    "oid": "cb23e2285ac9d388981eb94100368a10f2f6a707f50c9c6745a59229ada91e2b",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Agents-A1-4B": {
   "commit": "ec3d59194e682ab959bea9cacb9e83b5fe1c3beb",
   "files": {
-   "Agents-A1-4B_int8.litertlm": "7dc916605c5ea7e3c058ec3bde4a968684e6d6948936cac54daec5cd45d90bf6",
-   "Agents-A1-4B_mixed_int4.litertlm": "97fb38c679a84113790c42f1b06c83a68604b127bca62e72c79d09fd53ffef0c"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Agents-A1-4B_int8.litertlm": {
+    "oid": "7dc916605c5ea7e3c058ec3bde4a968684e6d6948936cac54daec5cd45d90bf6",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Agents-A1-4B_mixed_int4.litertlm": {
+    "oid": "97fb38c679a84113790c42f1b06c83a68604b127bca62e72c79d09fd53ffef0c",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Bienenelfe-Mini": {
   "commit": null,
@@ -21,106 +28,160 @@
  "litert-community/DeepSeek-R1-Distill-Qwen-1.5B": {
   "commit": "1e4af2ff557cbb7b7ff12ff4b0a7a1fac1f126a5",
   "files": {
-   "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm": "69b35f01759eed765641ab4af589bbe98131fd2825662a086d9037409b8c1295"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm": {
+    "oid": "69b35f01759eed765641ab4af589bbe98131fd2825662a086d9037409b8c1295",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/DeepSeek-R1-Distill-Qwen-7B": {
   "commit": "5729fc205e726768c1eb9c97308419bcbc85bd43",
   "files": {
-   "DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096.litertlm": "095880100e5af6261beab2f5d0ac8b79b48417714c862b0295e62f5da7a914ec"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "DeepSeek-R1-Distill-Qwen-7B_q4_block32_ekv4096.litertlm": {
+    "oid": "095880100e5af6261beab2f5d0ac8b79b48417714c862b0295e62f5da7a914ec",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Falcon-H1-0.5B-Instruct": {
   "commit": "f49866174983f58e1b66681c65b88344ea658de7",
   "files": {
-   "Falcon-H1-0.5B-Instruct_int8.litertlm": "0a17dd7b19b9f77df89e1dd28ecdd47a8a2e0615c300fc31ed3a32635238b7d0"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Falcon-H1-0.5B-Instruct_int8.litertlm": {
+    "oid": "0a17dd7b19b9f77df89e1dd28ecdd47a8a2e0615c300fc31ed3a32635238b7d0",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Falcon-H1-1.5B-Deep-Instruct": {
   "commit": "bef4ccd97c81fc05f42ede5815e2d3f61dde5071",
   "files": {
-   "Falcon-H1-1.5B-Deep-Instruct_int8.litertlm": "c0124f101abae080bb650457a338b924112f07314db3e9a75469b004b3ca87aa"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Falcon-H1-1.5B-Deep-Instruct_int8.litertlm": {
+    "oid": "c0124f101abae080bb650457a338b924112f07314db3e9a75469b004b3ca87aa",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Falcon-H1-1.5B-Instruct": {
   "commit": "12163fca0abee4b6797534c064082fc3642bb3a1",
   "files": {
-   "Falcon-H1-1.5B-Instruct_int8.litertlm": "a37aea1d73360a1c6aeb112939e9fa8b514f21ce2ef8ceb188da9e45fbd397ec"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Falcon-H1-1.5B-Instruct_int8.litertlm": {
+    "oid": "a37aea1d73360a1c6aeb112939e9fa8b514f21ce2ef8ceb188da9e45fbd397ec",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Falcon-H1-3B-Instruct": {
   "commit": "5fdb23077766091587f3903c70f3adf0842ca0db",
   "files": {
-   "Falcon-H1-3B-Instruct_int8.litertlm": "af51b695808185329ad4343a95a3895de64517935b488e0cfe7b7e6dd7251b2e"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Falcon-H1-3B-Instruct_int8.litertlm": {
+    "oid": "af51b695808185329ad4343a95a3895de64517935b488e0cfe7b7e6dd7251b2e",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Falcon-H1-Tiny-R-0.6B": {
   "commit": "b8501671e6b19520f27be7abe7a87fd92865522c",
   "files": {
-   "Falcon-H1-Tiny-R-0.6B_int8.litertlm": "c265a853c19dc0d3ed737d6a32668fb8814a3eb1e377a3bee6eff85f04c5e909"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Falcon-H1-Tiny-R-0.6B_int8.litertlm": {
+    "oid": "c265a853c19dc0d3ed737d6a32668fb8814a3eb1e377a3bee6eff85f04c5e909",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Falcon-H1R-7B": {
   "commit": "69f35580553fd83e9b742c807d274cc3103ecd87",
   "files": {
-   "Falcon-H1R-7B_int4.litertlm": "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804",
-   "Falcon-H1R-7B_int8.litertlm": "91c0783b97ab477fdb90a00a63146cd05e6e999b48e02cc143ecc7fa3f7c0250"
+   "Falcon-H1R-7B_int4.litertlm": {
+    "oid": "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804",
+    "state": "tracked"
+   },
+   "Falcon-H1R-7B_int8.litertlm": {
+    "oid": "91c0783b97ab477fdb90a00a63146cd05e6e999b48e02cc143ecc7fa3f7c0250",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/FastContext-1.0-4B-SFT": {
   "commit": "8548b9a508ab150432a07dfdb2474b5e86f2200d",
   "files": {
-   "model.litertlm": "c9b4e835cbbcf81abc8eb710c53f9d825ae6eb0e33f278e9490031342704c4e6",
-   "model_block128.litertlm": "b22525c9dd9afd531d1850497c90789dcdcffb1de1a6cdbc96b8d26396f3f482"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "c9b4e835cbbcf81abc8eb710c53f9d825ae6eb0e33f278e9490031342704c4e6",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "model_block128.litertlm": {
+    "oid": "b22525c9dd9afd531d1850497c90789dcdcffb1de1a6cdbc96b8d26396f3f482",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/FastVLM-0.5B": {
   "commit": "460013246392191f8532e45e518576bb6513eace",
   "files": {
-   "FastVLM-0.5B.litertlm": "ccba1e8bfa0bab78345f5d009fdffd20bd8c907cf39b4bc632e391b0a96f3b18"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "FastVLM-0.5B.litertlm": {
+    "oid": "ccba1e8bfa0bab78345f5d009fdffd20bd8c907cf39b4bc632e391b0a96f3b18",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/G9v3-3B": {
   "commit": "36adfab474d21f56be5273f7b34b710be8dabe23",
   "files": {
-   "G9v3-3B_int4.litertlm": "2a34894a724103a1b14fc2d28f294c94175b7fd764d89cf129eb3296be0e5a9c",
-   "G9v3-3B_int8.litertlm": "205d91f525baf236c25adef4a1e3bfe23785a5e5dec72d906fe97e598548380b"
+   "G9v3-3B_int4.litertlm": {
+    "oid": "2a34894a724103a1b14fc2d28f294c94175b7fd764d89cf129eb3296be0e5a9c",
+    "state": "tracked"
+   },
+   "G9v3-3B_int8.litertlm": {
+    "oid": "205d91f525baf236c25adef4a1e3bfe23785a5e5dec72d906fe97e598548380b",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Gemma3-1B-IT": {
   "commit": "a9bd85643f05cdb1e5cd5af7ba4e74b0e8210ca0",
   "files": {
-   "Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm": "****************************************************************",
-   "gemma3-1b-it-int4.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "gemma3-1b-it-int4.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Gemma3-1B-IT-Tensor-NPU": {
   "commit": "1e14d0b91070f0fab29071364412299b688e5b68",
   "files": {
-   "Gemma3-1B-IT_int4hadamard_aot_ekv4096_G3.litertlm": "43f1b935cc24fb2e636f3ef910ad02ee838cebe2393900da3d2a629ffd091c3e",
-   "Gemma3-1B-IT_int4hadamard_aot_ekv4096_G4.litertlm": "1c2962c8b18ff600ab37a1b15dfcccd6d1e5d8c155ad1ea46fe5fd0ab50dd6ee",
-   "Gemma3-1B-IT_int8_aot_ekv4096_G5.litertlm": "744cc04e312dcccf4c6bcadc47269a8bef050636037ba073e68eac9bc7cba093",
-   "Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm": "de1caa5ed962eb99b8a3da63423085bfe39f2db09f66e226db523cf3a7126f55"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Gemma3-1B-IT_int4hadamard_aot_ekv4096_G3.litertlm": {
+    "oid": "43f1b935cc24fb2e636f3ef910ad02ee838cebe2393900da3d2a629ffd091c3e",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Gemma3-1B-IT_int4hadamard_aot_ekv4096_G4.litertlm": {
+    "oid": "1c2962c8b18ff600ab37a1b15dfcccd6d1e5d8c155ad1ea46fe5fd0ab50dd6ee",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Gemma3-1B-IT_int8_aot_ekv4096_G5.litertlm": {
+    "oid": "744cc04e312dcccf4c6bcadc47269a8bef050636037ba073e68eac9bc7cba093",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm": {
+    "oid": "de1caa5ed962eb99b8a3da63423085bfe39f2db09f66e226db523cf3a7126f55",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Jan-nano": {
   "commit": "c01c25f4fae4b618d8c6cce9f3debddbab9d034d",
   "files": {
-   "model.litertlm": "14414540759fd5d17872cd409fd2f2df56f6bbe1b5f85fedbe557727ff591c9a",
-   "model_block32.litertlm": "293f84d97d97ec4aa8132381bbed4bf7a95dc239695d3442fa50a34ca74ccd45"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "14414540759fd5d17872cd409fd2f2df56f6bbe1b5f85fedbe557727ff591c9a",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "model_block32.litertlm": {
+    "oid": "293f84d97d97ec4aa8132381bbed4bf7a95dc239695d3442fa50a34ca74ccd45",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/KLM-1.6-Chat": {
   "commit": null,
@@ -129,34 +190,27 @@
  "litert-community/Kimi-Linear-48B-A3B-Instruct": {
   "commit": "847aab7a77161c1b7cd45d00fd1b1e80ca063069",
   "files": {
-   "kimi_linear_48b_a3b_int8_ekv4096.litertlm": "2864c33e41bbfd501c576f49e273579e63efb6815539248a5ff00f169baaa7f3",
-   "kimi_linear_48b_a3b_mixed_int8_cpu_ekv4096.litertlm": "18a9fd55228e650c9229ffdc69207b493583065a525f614c92ecd0659afb76ca"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "kimi_linear_48b_a3b_int8_ekv4096.litertlm": {
+    "oid": "2864c33e41bbfd501c576f49e273579e63efb6815539248a5ff00f169baaa7f3",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "kimi_linear_48b_a3b_mixed_int8_cpu_ekv4096.litertlm": {
+    "oid": "18a9fd55228e650c9229ffdc69207b493583065a525f614c92ecd0659afb76ca",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/LFM2-2.6B": {
   "commit": null,
-  "files": {
-   "LFM2-2.6B_int4_gpu_composite_v0190.litertlm": "03e2b787357f34c165fb0e4e7fb2b1e1f0bf09dc21f9981065fdd10939b5c9ac",
-   "LFM2-2.6B_int4_v0200.litertlm": "7fe785dbbac4ac33d4af225b0de7eee179d21094467d62618d083e2bac17bbe8",
-   "LFM2-2.6B_int8_v0200.litertlm": "1a90bcdd9e61ef0145e908f90cf7830293e209d17bde64260d05430a5867e90f"
-  }
+  "files": {}
  },
  "litert-community/LFM2-2.6B-Exp": {
   "commit": null,
-  "files": {
-   "LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm": "4718ef18a3e2e7b9aadd7684536c06867cae9bfc2b5d0ab79f8c2d437710fd70",
-   "LFM2-2.6B-Exp_int4_v0200.litertlm": "0427c38a291913c4ada3ac0819ec1af3fde30caee0fcc434a6a92b96649533d4",
-   "LFM2-2.6B-Exp_int8_v0200.litertlm": "05f3285fc8ec23f0207d4b6beaf3384878412752eafa254ac0959c21f6a82532"
-  }
+  "files": {}
  },
  "litert-community/LFM2-700M": {
   "commit": null,
-  "files": {
-   "LFM2-700M_int4_gpu_composite_v0190.litertlm": "af873216eca7b7ccabebf7d8ba072ef1e321f4e343afe460527bdafe7ba42b2d",
-   "LFM2-700M_int4_v0200.litertlm": "3b40427a970bfebbed6f87e795d60bc717485a53671d6597ee3ea0fc231d15cf",
-   "LFM2-700M_int8_v0200.litertlm": "0223231e1033d41f574b92faf39e34a3e07f09d697759cf9a1c10ed7f458df83"
-  }
+  "files": {}
  },
  "litert-community/LFM2.5-1.2B-Base": {
   "commit": null,
@@ -165,24 +219,35 @@
  "litert-community/LFM2.5-1.2B-Instruct": {
   "commit": "7a6204d4189f9ee83f20ed380007194866c3b94f",
   "files": {
-   "LFM2.5-1.2B-Instruct_int4.litertlm": "e904729a8a8a0160658cb7cd22992e270a0547c05cc45b08c47ece5c0e29425b",
-   "LFM2.5-1.2B-Instruct_int4_gpu.litertlm": "8d3a4d73e121166ad377e9c51148d38ee383c223661f4219e01f22a0fe1d4a1a",
-   "LFM2.5-1.2B-Instruct_int4_v0200.litertlm": "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e",
-   "LFM2.5-1.2B-Instruct_int8.litertlm": "ed8201f88a1a116218bf03cf7cc5c33accdc2f6f502aa8d682f616beea1ec870",
-   "LFM2.5-1.2B-Instruct_int8_ekv2048.litertlm": "893769f8e834e60fe4a82b15acc015c07c9cd4b415dc53d0eb9f787f6166be3e",
-   "LFM2.5-1.2B-Instruct_int8_v0200.litertlm": "1daff49ce91983f18e7f55eaa55e61e370ca960435d390dad2d962fb75bc8f30"
+   "LFM2.5-1.2B-Instruct_int4.litertlm": {
+    "oid": "e904729a8a8a0160658cb7cd22992e270a0547c05cc45b08c47ece5c0e29425b",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Instruct_int4_gpu.litertlm": {
+    "oid": "8d3a4d73e121166ad377e9c51148d38ee383c223661f4219e01f22a0fe1d4a1a",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Instruct_int4_v0200.litertlm": {
+    "oid": "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Instruct_int8.litertlm": {
+    "oid": "ed8201f88a1a116218bf03cf7cc5c33accdc2f6f502aa8d682f616beea1ec870",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Instruct_int8_ekv2048.litertlm": {
+    "oid": "893769f8e834e60fe4a82b15acc015c07c9cd4b415dc53d0eb9f787f6166be3e",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Instruct_int8_v0200.litertlm": {
+    "oid": "1daff49ce91983f18e7f55eaa55e61e370ca960435d390dad2d962fb75bc8f30",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/LFM2.5-1.2B-JP": {
   "commit": null,
-  "files": {
-   "LFM2.5-1.2B-JP_int4.litertlm": "30b9c28dbcfd63d32cda5e170ad093596b4e25cb6f8651b11bec08f85df7a301",
-   "LFM2.5-1.2B-JP_int4_gpu.litertlm": "3a63098e66eced123aa364348e17e5d5fbf51d5b85c3129805cceb846e2a820d",
-   "LFM2.5-1.2B-JP_int4_v0200.litertlm": "3aadc995be7d50cdbaa76dc3bc3e782a2dccdac332fa1287bb267269a384824b",
-   "LFM2.5-1.2B-JP_int8.litertlm": "98b3e9bdb2ead54776c067ed4e53143380070ac33b1a2e7957a7d8d6bb7367b5",
-   "LFM2.5-1.2B-JP_int8_gpu.litertlm": "4f33e388582e62e8419bf78f77e25fab0bfd136914831d42cfd00195a5c02a6a",
-   "LFM2.5-1.2B-JP_int8_v0200.litertlm": "11a1d763418ae0a9382678ee6137db2092579faf06ecfea7583b0aa9e681d9e7"
-  }
+  "files": {}
  },
  "litert-community/LFM2.5-1.2B-JP-202606": {
   "commit": null,
@@ -191,23 +256,59 @@
  "litert-community/LFM2.5-1.2B-Thinking": {
   "commit": "c8a3dfd7000dbf233b1a50abd7852b45814a9725",
   "files": {
-   "LFM2.5-1.2B-Thinking_int4.litertlm": "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b",
-   "LFM2.5-1.2B-Thinking_int4_gpu.litertlm": "9d4515508027cbf2b3db38e2f14c326676439d00ad2d3096bd51f68de6fced8e",
-   "LFM2.5-1.2B-Thinking_int4_v0200.litertlm": "8cf87a5596a01012dced29a32fce46f301802e7b92384aa30ad3955ac3d01da9",
-   "LFM2.5-1.2B-Thinking_int8.litertlm": "97129cb622ef2f9c1c64f62501a6789f2b2b2757922da9dce57c141269f46db5",
-   "LFM2.5-1.2B-Thinking_int8_ekv2048.litertlm": "59943d0f1e40212a1ffac9c172eb5eedff0f2bfcb02410389ddae3382ad66760",
-   "LFM2.5-1.2B-Thinking_int8_gpu.litertlm": "d7169bb801340048557177d3e31d151bda5fdc63feabe71628738bf27b0d2dc6",
-   "LFM2.5-1.2B-Thinking_int8_v0200.litertlm": "50f3f2a3b6cd1957fe5a5b8d40f1982340f3f25bf4e11837ace1dba248ad0131"
+   "LFM2.5-1.2B-Thinking_int4.litertlm": {
+    "oid": "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Thinking_int4_gpu.litertlm": {
+    "oid": "9d4515508027cbf2b3db38e2f14c326676439d00ad2d3096bd51f68de6fced8e",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Thinking_int4_v0200.litertlm": {
+    "oid": "8cf87a5596a01012dced29a32fce46f301802e7b92384aa30ad3955ac3d01da9",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Thinking_int8.litertlm": {
+    "oid": "97129cb622ef2f9c1c64f62501a6789f2b2b2757922da9dce57c141269f46db5",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Thinking_int8_ekv2048.litertlm": {
+    "oid": "59943d0f1e40212a1ffac9c172eb5eedff0f2bfcb02410389ddae3382ad66760",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Thinking_int8_gpu.litertlm": {
+    "oid": "d7169bb801340048557177d3e31d151bda5fdc63feabe71628738bf27b0d2dc6",
+    "state": "tracked"
+   },
+   "LFM2.5-1.2B-Thinking_int8_v0200.litertlm": {
+    "oid": "50f3f2a3b6cd1957fe5a5b8d40f1982340f3f25bf4e11837ace1dba248ad0131",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/LFM2.5-2.6B": {
   "commit": "afd88a1ddb4591568977fcdf83a06b9f21ec758c",
   "files": {
-   "LFM2.5-2.6B_int4.litertlm": "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a",
-   "LFM2.5-2.6B_int4_v0200.litertlm": "ed0c92df29ea582624ab21680ee085acc462fe11b046a946c33cfdc5e0cabd2b",
-   "LFM2.5-2.6B_int8.litertlm": "a29080bf6d171c4ede6085aa6acc90bdfc706e55d4e925535f31c00df3468c46",
-   "LFM2.5-2.6B_int8_ekv2048.litertlm": "404b3f1227cf7fdfe13255871ba532d30da9491f4da45e598fca901820949e61",
-   "LFM2.5-2.6B_int8_v0200.litertlm": "995d9d285dfbf37a9eb8f6b96d1ebe90919343919216b8955aa1fa1aa6ab3ba3"
+   "LFM2.5-2.6B_int4.litertlm": {
+    "oid": "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a",
+    "state": "tracked"
+   },
+   "LFM2.5-2.6B_int4_v0200.litertlm": {
+    "oid": "ed0c92df29ea582624ab21680ee085acc462fe11b046a946c33cfdc5e0cabd2b",
+    "state": "tracked"
+   },
+   "LFM2.5-2.6B_int8.litertlm": {
+    "oid": "a29080bf6d171c4ede6085aa6acc90bdfc706e55d4e925535f31c00df3468c46",
+    "state": "tracked"
+   },
+   "LFM2.5-2.6B_int8_ekv2048.litertlm": {
+    "oid": "404b3f1227cf7fdfe13255871ba532d30da9491f4da45e598fca901820949e61",
+    "state": "tracked"
+   },
+   "LFM2.5-2.6B_int8_v0200.litertlm": {
+    "oid": "995d9d285dfbf37a9eb8f6b96d1ebe90919343919216b8955aa1fa1aa6ab3ba3",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/LFM2.5-2.6B-Base": {
@@ -217,11 +318,26 @@
  "litert-community/LFM2.5-230M": {
   "commit": "10d71508774780a773405784464516900c55f85a",
   "files": {
-   "LFM2.5-230M_int4.litertlm": "edca94b195d5d2e88a6066d219df5168a619c92b63e81958e6efc4a03e335b21",
-   "LFM2.5-230M_int4_v0200.litertlm": "9b27bafc5626db0cc540811a514d529e9b6f5af62b2634666cbd62145f66aa85",
-   "LFM2.5-230M_int8.litertlm": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169",
-   "LFM2.5-230M_int8_ekv2048.litertlm": "aedfa27316a66f6e312410e28ec75dfdddbafab5448ca3ea1d29acedabd2adb8",
-   "LFM2.5-230M_int8_v0200.litertlm": "e2a215d8238dc35790b80bfc698dbc13628394c5304b75dfb07f59dbe050c5b0"
+   "LFM2.5-230M_int4.litertlm": {
+    "oid": "edca94b195d5d2e88a6066d219df5168a619c92b63e81958e6efc4a03e335b21",
+    "state": "tracked"
+   },
+   "LFM2.5-230M_int4_v0200.litertlm": {
+    "oid": "9b27bafc5626db0cc540811a514d529e9b6f5af62b2634666cbd62145f66aa85",
+    "state": "tracked"
+   },
+   "LFM2.5-230M_int8.litertlm": {
+    "oid": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169",
+    "state": "tracked"
+   },
+   "LFM2.5-230M_int8_ekv2048.litertlm": {
+    "oid": "aedfa27316a66f6e312410e28ec75dfdddbafab5448ca3ea1d29acedabd2adb8",
+    "state": "tracked"
+   },
+   "LFM2.5-230M_int8_v0200.litertlm": {
+    "oid": "e2a215d8238dc35790b80bfc698dbc13628394c5304b75dfb07f59dbe050c5b0",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/LFM2.5-230M-Base": {
@@ -231,12 +347,30 @@
  "litert-community/LFM2.5-350M": {
   "commit": "a51120746117f97216916a3302e10987c577170e",
   "files": {
-   "LFM2.5-350M_int4.litertlm": "5abcf699ce75520e56fc263846d3f3c5139ca2a59719f170e9acbcdebd537fe5",
-   "LFM2.5-350M_int4_gpu_composite_v0190.litertlm": "18ef9e32a82ba6c45818275c53253bbac80e7e8f826092228e3d446816fb5ae7",
-   "LFM2.5-350M_int4_v0200.litertlm": "55d2d9a00e381ade19f58398067993b352b7ce148928e97aee39ba55bcbcd696",
-   "LFM2.5-350M_int8.litertlm": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648",
-   "LFM2.5-350M_int8_ekv2048.litertlm": "7f32184dba549025e054e51eaa64661bc1b60dadc555515557ef495f90304e7d",
-   "LFM2.5-350M_int8_v0200.litertlm": "86ec4d2d36b3a3b982fc90ff7a95b673f85444d6cfc70d926320d9e460b66d53"
+   "LFM2.5-350M_int4.litertlm": {
+    "oid": "5abcf699ce75520e56fc263846d3f3c5139ca2a59719f170e9acbcdebd537fe5",
+    "state": "tracked"
+   },
+   "LFM2.5-350M_int4_gpu_composite_v0190.litertlm": {
+    "oid": "18ef9e32a82ba6c45818275c53253bbac80e7e8f826092228e3d446816fb5ae7",
+    "state": "tracked"
+   },
+   "LFM2.5-350M_int4_v0200.litertlm": {
+    "oid": "55d2d9a00e381ade19f58398067993b352b7ce148928e97aee39ba55bcbcd696",
+    "state": "tracked"
+   },
+   "LFM2.5-350M_int8.litertlm": {
+    "oid": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648",
+    "state": "tracked"
+   },
+   "LFM2.5-350M_int8_ekv2048.litertlm": {
+    "oid": "7f32184dba549025e054e51eaa64661bc1b60dadc555515557ef495f90304e7d",
+    "state": "tracked"
+   },
+   "LFM2.5-350M_int8_v0200.litertlm": {
+    "oid": "86ec4d2d36b3a3b982fc90ff7a95b673f85444d6cfc70d926320d9e460b66d53",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/LFM2.5-350M-Base": {
@@ -246,160 +380,282 @@
  "litert-community/LFM3-1.7B-Base-LiteRT": {
   "commit": "464d154c6d3b11649f78ac43cd7533b331ff6b9c",
   "files": {
-   "LFM3-1.7B-Base_int8_ekv2048.litertlm": "ead41791c1ac03c54eca50b0cd0b5499530246e8a62d9af3b95b0fc22aa253d3",
-   "LFM3-1.7B-Base_int8_ekv4096.litertlm": "ae7085fbc5ee824c924ec8b73aedb2eb1b87ae2c2d9ebd59bbdd2cd3030a6086",
-   "LFM3-1.7B-Base_mixed_int4_ekv2048.litertlm": "526a909cdbbce61beeac65f55a51ad3119cb35d371c6de060abe8abe79ee222c",
-   "LFM3-1.7B-Base_mixed_int4_ekv4096.litertlm": "cdfabc7c6bca16a18b432e536bfd24ca435da2ce4d4d83e404de972be69bfab5"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "LFM3-1.7B-Base_int8_ekv2048.litertlm": {
+    "oid": "ead41791c1ac03c54eca50b0cd0b5499530246e8a62d9af3b95b0fc22aa253d3",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "LFM3-1.7B-Base_int8_ekv4096.litertlm": {
+    "oid": "ae7085fbc5ee824c924ec8b73aedb2eb1b87ae2c2d9ebd59bbdd2cd3030a6086",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "LFM3-1.7B-Base_mixed_int4_ekv2048.litertlm": {
+    "oid": "526a909cdbbce61beeac65f55a51ad3119cb35d371c6de060abe8abe79ee222c",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "LFM3-1.7B-Base_mixed_int4_ekv4096.litertlm": {
+    "oid": "cdfabc7c6bca16a18b432e536bfd24ca435da2ce4d4d83e404de972be69bfab5",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/LFM3-1.7B-LiteRT": {
   "commit": "16aa359477b209fd123c21094604c9b880524b8b",
   "files": {
-   "LFM3-1.7B_int8_ekv2048.litertlm": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
-   "LFM3-1.7B_int8_ekv4096.litertlm": "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2",
-   "LFM3-1.7B_mixed_int4_ekv2048.litertlm": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
-   "LFM3-1.7B_mixed_int4_ekv4096.litertlm": "662dd1c3d844081ccfaaac8ee26daf477788f08aedbc7588d52465296064de64",
-   "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64"
+   "LFM3-1.7B_int8_ekv2048.litertlm": {
+    "oid": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
+    "state": "tracked"
+   },
+   "LFM3-1.7B_int8_ekv4096.litertlm": {
+    "oid": "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2",
+    "state": "tracked"
+   },
+   "LFM3-1.7B_mixed_int4_ekv2048.litertlm": {
+    "oid": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
+    "state": "tracked"
+   },
+   "LFM3-1.7B_mixed_int4_ekv4096.litertlm": {
+    "oid": "662dd1c3d844081ccfaaac8ee26daf477788f08aedbc7588d52465296064de64",
+    "state": "tracked"
+   },
+   "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {
+    "oid": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Llama-3.2-1B": {
   "commit": "fd0e16d32f23ffc87473750e294fef8d8bf081e1",
   "files": {
-   "llama3_2_1b_mixed_int4_gpu.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "llama3_2_1b_mixed_int4_gpu.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Llama-3.2-3B": {
   "commit": "401735124eace78bbaee7bbf8f95581ab2ee63af",
   "files": {
-   "llama3_2_3b_mixed_int4_gpu.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "llama3_2_3b_mixed_int4_gpu.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/MNN-Pocket-0.3B": {
   "commit": "3bc6a463f118ab6571c4dc564a379cfea35e5c71",
   "files": {
-   "MNN-Pocket-0.3B_int8.litertlm": "8f9487c882bcd75b742443b96b06beea7fb6c3d6056278045ff87f8e48269533",
-   "MNN-Pocket-0.3B_int8_ekv2048.litertlm": "1a8013766b4fd464041c06da612290bd4138c3e73e46b6104c8e9db2fbf7edb1"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "MNN-Pocket-0.3B_int8.litertlm": {
+    "oid": "8f9487c882bcd75b742443b96b06beea7fb6c3d6056278045ff87f8e48269533",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "MNN-Pocket-0.3B_int8_ekv2048.litertlm": {
+    "oid": "1a8013766b4fd464041c06da612290bd4138c3e73e46b6104c8e9db2fbf7edb1",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/MedGemma-1.5-4B-IT": {
   "commit": "abba4da1132343617b51c180e7147a9742a26559",
   "files": {
-   "medgemma-1.5-4b-it_q4_block32_ekv2048.litertlm": "****************************************************************",
-   "medgemma-1.5-4b-it_q4_block32_vision_ekv2048.litertlm": "****************************************************************",
-   "medgemma-1.5-4b-it_q8_gpu_ekv2048.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "medgemma-1.5-4b-it_q4_block32_ekv2048.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "medgemma-1.5-4b-it_q4_block32_vision_ekv2048.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "medgemma-1.5-4b-it_q8_gpu_ekv2048.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/MediaPipe-TextProofreader-200M": {
   "commit": "7f5d1124f2adc535113f671268eca8c5b65df77e",
   "files": {
-   "proofread_quant_200m.litertlm": "2caa317d5a6f951af6e437edce3bb3a9fdedc85a7a8c2a8fcaec96318d7708cc"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "proofread_quant_200m.litertlm": {
+    "oid": "2caa317d5a6f951af6e437edce3bb3a9fdedc85a7a8c2a8fcaec96318d7708cc",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/MiniCPM5-1B": {
   "commit": "4f39a7a6864dd0cc1ed9361b4ae51e7acd46d86c",
   "files": {
-   "MiniCPM5-1B_dynamic_wi8_afp32.litertlm": "13ec3c4372dd41720ecf62ba07557514d7d0fff92f5fb058295742b4b9c3786b",
-   "minicpm_wi4b32_wi8_afp32.litertlm": "ee1b70697ef583c46d26df5772055946d4ca2a9a80b059149bb51f4ab9646863",
-   "minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm": "40ffba999ca45223c1713f130299e69b798b72fd561ea420300beb0adb49e191"
+   "MiniCPM5-1B_dynamic_wi8_afp32.litertlm": {
+    "oid": "13ec3c4372dd41720ecf62ba07557514d7d0fff92f5fb058295742b4b9c3786b",
+    "state": "tracked"
+   },
+   "minicpm_wi4b32_wi8_afp32.litertlm": {
+    "oid": "ee1b70697ef583c46d26df5772055946d4ca2a9a80b059149bb51f4ab9646863",
+    "state": "tracked"
+   },
+   "minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm": {
+    "oid": "40ffba999ca45223c1713f130299e69b798b72fd561ea420300beb0adb49e191",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/MiniCPM5-2B": {
   "commit": "f0351cbde1b49d61360744157d1390146b52aacb",
   "files": {
-   "MiniCPM5-2B_int4.litertlm": "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45",
-   "MiniCPM5-2B_int4_v0200.litertlm": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
-   "MiniCPM5-2B_int8.litertlm": "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e",
-   "MiniCPM5-2B_int8_v0200.litertlm": "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb",
-   "minicpm_wi4c_wi8_afp32.litertlm": "c092abe5062ea7fe148d144dea52eb966b3b5652bd886d8e89aada244d9fb32c",
-   "minicpm_wi8_afp32.litertlm": "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870"
+   "MiniCPM5-2B_int4.litertlm": {
+    "oid": "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45",
+    "state": "tracked"
+   },
+   "MiniCPM5-2B_int4_v0200.litertlm": {
+    "oid": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
+    "state": "tracked"
+   },
+   "MiniCPM5-2B_int8.litertlm": {
+    "oid": "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e",
+    "state": "tracked"
+   },
+   "MiniCPM5-2B_int8_v0200.litertlm": {
+    "oid": "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb",
+    "state": "tracked"
+   },
+   "minicpm_wi4c_wi8_afp32.litertlm": {
+    "oid": "c092abe5062ea7fe148d144dea52eb966b3b5652bd886d8e89aada244d9fb32c",
+    "state": "tracked"
+   },
+   "minicpm_wi8_afp32.litertlm": {
+    "oid": "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Ministral-3-3B-Instruct-2512": {
   "commit": "32e7883df33998e60fa31f6ea8bc6ca7da0c4891",
   "files": {
-   "Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm": "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1"
+   "Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm": {
+    "oid": "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Ministral-3-3B-Reasoning-2512": {
   "commit": "dab9b39c1720155297cf9853e5389f9c91c960d0",
   "files": {
-   "model.litertlm": "344b9f7d74c0036f0ed4081a4ee310bfcd3f4daa71bfd25340c06b589d3ebbc4"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "344b9f7d74c0036f0ed4081a4ee310bfcd3f4daa71bfd25340c06b589d3ebbc4",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Ministral-3-8B-Instruct-2512": {
   "commit": "13172844abc7c8c9ad720f3acd754ab936931413",
   "files": {
-   "Ministral-3-8B-Instruct-2512_int4.litertlm": "1a7bcdb55f762dbd695e8108160132b1ee04547422872a52bc971f9876a402f6",
-   "Ministral-3-8B-Instruct-2512_int8.litertlm": "9f2b18d2caa4a1b8f849dd8bcdcdd9bf8ad8f379fc77506704112621637783c4"
+   "Ministral-3-8B-Instruct-2512_int4.litertlm": {
+    "oid": "1a7bcdb55f762dbd695e8108160132b1ee04547422872a52bc971f9876a402f6",
+    "state": "tracked"
+   },
+   "Ministral-3-8B-Instruct-2512_int8.litertlm": {
+    "oid": "9f2b18d2caa4a1b8f849dd8bcdcdd9bf8ad8f379fc77506704112621637783c4",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B": {
   "commit": "f6dc96112135577cf8e37b039b061da9dbe0a4bb",
   "files": {
-   "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm": "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm": {
+    "oid": "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/NVIDIA-Nemotron-Labs-Dory1.0-4B": {
   "commit": "05142d101f806041e497a553ffcd4d4017046a30",
   "files": {
-   "NVIDIA-Nemotron-Labs-Dory1.0-4B_int4.litertlm": "0cb4687b88da2bdc3460e0ef8f280dfffc88487e566e07774c7a7db5b42d33c1",
-   "NVIDIA-Nemotron-Labs-Dory1.0-4B_int4_1loop.litertlm": "bfc771603b59ca3191cfe6874d3840772b5794ea9f163c28c7b6c58939885e5a",
-   "NVIDIA-Nemotron-Labs-Dory1.0-4B_int8.litertlm": "66ca6b2ba6512dd3d9f2b8959f6fa55ccb2fc95bd6f80db443a1658cab71c68c"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "NVIDIA-Nemotron-Labs-Dory1.0-4B_int4.litertlm": {
+    "oid": "0cb4687b88da2bdc3460e0ef8f280dfffc88487e566e07774c7a7db5b42d33c1",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "NVIDIA-Nemotron-Labs-Dory1.0-4B_int4_1loop.litertlm": {
+    "oid": "bfc771603b59ca3191cfe6874d3840772b5794ea9f163c28c7b6c58939885e5a",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "NVIDIA-Nemotron-Labs-Dory1.0-4B_int8.litertlm": {
+    "oid": "66ca6b2ba6512dd3d9f2b8959f6fa55ccb2fc95bd6f80db443a1658cab71c68c",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/NVIDIA-Nemotron-Nano-9B-v2": {
   "commit": "f5fa5b2d1b9c0a3d6cf2abd0c0c7c79b7d13dd6a",
   "files": {
-   "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm": "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6",
-   "NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm": "865465c513cc1e87ded7bad233bb2846c3392968e8339db0ddaf76a4a5c66f1b"
+   "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm": {
+    "oid": "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6",
+    "state": "tracked"
+   },
+   "NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm": {
+    "oid": "865465c513cc1e87ded7bad233bb2846c3392968e8339db0ddaf76a4a5c66f1b",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Nanbeige4.1-3B": {
   "commit": "584b525c6b92344ed8c05486dc14618a4985c4ed",
   "files": {
-   "model.litertlm": "30e5f87f981119bea9c82fd2604f53defa767d02d42a377ff00f9c1752ffb824"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "30e5f87f981119bea9c82fd2604f53defa767d02d42a377ff00f9c1752ffb824",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Nanbeige4.2-3B": {
   "commit": "df4a96d9eba2e02d8a93ae582b42357b7e57d3bf",
   "files": {
-   "model.litertlm": "0c5786603301c2aadd7c29ceca4c6d062215794d9f2c17996fc6254ee3a17b9b",
-   "model_fp32act.litertlm": "653a2952162c2739a86dd78d59fd18a754666deb3d314bb106b9d093933240fc"
+   "model.litertlm": {
+    "oid": "0c5786603301c2aadd7c29ceca4c6d062215794d9f2c17996fc6254ee3a17b9b",
+    "state": "tracked"
+   },
+   "model_fp32act.litertlm": {
+    "oid": "653a2952162c2739a86dd78d59fd18a754666deb3d314bb106b9d093933240fc",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Nemotron-3-Nano-30B-A3B": {
   "commit": "3f5800a4af02e230cf0f53761cb19f6d429d78a6",
   "files": {
-   "nemotron3_nano_30b_a3b_int4_ekv2048.litertlm": "3045a02a7814e56580d8b9f10da8e62d2cd00d068915469804016c83f6a365da",
-   "nemotron3_nano_30b_a3b_int4_ekv4096.litertlm": "cf6aa824ae6623355ffc82b4d844706517fdd61887f6a72cc9e5e9f32f449282",
-   "nemotron3_nano_30b_a3b_mixed_int4_ekv2048.litertlm": "b0bd9a61f9c168197f9c1135762f14d56c39e7f3feb3d71ef8f4b904ed5923f4",
-   "nemotron3_nano_30b_a3b_mixed_int4_ekv4096.litertlm": "8b9c106a975a079080cf0170a2babba182861922836b64797eb98fd82d53e38c"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "nemotron3_nano_30b_a3b_int4_ekv2048.litertlm": {
+    "oid": "3045a02a7814e56580d8b9f10da8e62d2cd00d068915469804016c83f6a365da",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "nemotron3_nano_30b_a3b_int4_ekv4096.litertlm": {
+    "oid": "cf6aa824ae6623355ffc82b4d844706517fdd61887f6a72cc9e5e9f32f449282",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "nemotron3_nano_30b_a3b_mixed_int4_ekv2048.litertlm": {
+    "oid": "b0bd9a61f9c168197f9c1135762f14d56c39e7f3feb3d71ef8f4b904ed5923f4",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "nemotron3_nano_30b_a3b_mixed_int4_ekv4096.litertlm": {
+    "oid": "8b9c106a975a079080cf0170a2babba182861922836b64797eb98fd82d53e38c",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Nemotron-3-Nano-4B": {
   "commit": "4359b2b7aba6629b9c4ed5cf63587dcc2873d048",
   "files": {
-   "Nemotron-3-Nano-4B_int8.litertlm": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Nemotron-3-Nano-4B_int8.litertlm": {
+    "oid": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Nemotron-3-Super-120B-A12B": {
   "commit": "da66258557bd4cee90da89b2c59ce9fe823b70d5",
   "files": {
-   "nemotron3_super_120b_a12b_mixed_int4_ekv4096.litertlm": "31f75ebd57efc1395588afa2ff7560ddaec2518156ae0f034e6740b45432aea1"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "nemotron3_super_120b_a12b_mixed_int4_ekv4096.litertlm": {
+    "oid": "31f75ebd57efc1395588afa2ff7560ddaec2518156ae0f034e6740b45432aea1",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/OLMo-2-1B-Instruct": {
   "commit": null,
@@ -408,484 +664,805 @@
  "litert-community/Olmo-3-7B-Think": {
   "commit": "d049e1f5a67066a01534ca296471d097960123f3",
   "files": {
-   "Olmo-3-7B-Think_int4.litertlm": "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e",
-   "Olmo-3-7B-Think_int4_c2048.litertlm": "c91be6d1377bf3b457a2742a71931ced78c0cf9bb068fb2e2a7800ccacee8d28",
-   "Olmo-3-7B-Think_int8.litertlm": "62cb69ea46f2dc1fca7a82289f63858a8bdf081387617c6d2981331b2aa1f403"
+   "Olmo-3-7B-Think_int4.litertlm": {
+    "oid": "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e",
+    "state": "tracked"
+   },
+   "Olmo-3-7B-Think_int4_c2048.litertlm": {
+    "oid": "c91be6d1377bf3b457a2742a71931ced78c0cf9bb068fb2e2a7800ccacee8d28",
+    "state": "tracked"
+   },
+   "Olmo-3-7B-Think_int8.litertlm": {
+    "oid": "62cb69ea46f2dc1fca7a82289f63858a8bdf081387617c6d2981331b2aa1f403",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Ornith-1.0-9B": {
   "commit": "367b5b1aaa333a22f9db3dd506850e7022f2cf75",
   "files": {
-   "Ornith-1.0-9B_int8.litertlm": "d27ec2c7d045a5c5622db525617adc07a776f9d9a352cbd4f900ff807338789f",
-   "Ornith-1.0-9B_int8_gpu_composite_v0190.litertlm": "8939d8d8e549ef55072af1a8e346436c2d221feeb9b9e4678df2776fdd029687",
-   "Ornith-1.0-9B_int8_gpu_composite_v0200.litertlm": "5c7a71f19c99f135084c47195713f23fa330a38f3e178f134e34ddadbf724931",
-   "Ornith-1.0-9B_mixed_int4.litertlm": "6dd6366eb836b025f03860331a7b02137ad0b2e69fa7221e0b56e1b67ab59566",
-   "Ornith-1.0-9B_mixed_int4_gpu_composite_v0190.litertlm": "26234d3786ac38da2171f1bb32f228fab4c2d93d22728ba8c7ba84fcd2dae745",
-   "Ornith-1.0-9B_mixed_int4_gpu_composite_v0200.litertlm": "6395458b618fbfc92cbe81edd43c14a387514733898450b019644681603bb8e6"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Ornith-1.0-9B_int8.litertlm": {
+    "oid": "d27ec2c7d045a5c5622db525617adc07a776f9d9a352cbd4f900ff807338789f",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Ornith-1.0-9B_int8_gpu_composite_v0190.litertlm": {
+    "oid": "8939d8d8e549ef55072af1a8e346436c2d221feeb9b9e4678df2776fdd029687",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Ornith-1.0-9B_int8_gpu_composite_v0200.litertlm": {
+    "oid": "5c7a71f19c99f135084c47195713f23fa330a38f3e178f134e34ddadbf724931",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Ornith-1.0-9B_mixed_int4.litertlm": {
+    "oid": "6dd6366eb836b025f03860331a7b02137ad0b2e69fa7221e0b56e1b67ab59566",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Ornith-1.0-9B_mixed_int4_gpu_composite_v0190.litertlm": {
+    "oid": "26234d3786ac38da2171f1bb32f228fab4c2d93d22728ba8c7ba84fcd2dae745",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Ornith-1.0-9B_mixed_int4_gpu_composite_v0200.litertlm": {
+    "oid": "6395458b618fbfc92cbe81edd43c14a387514733898450b019644681603bb8e6",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Ornith-1.5-9B": {
   "commit": "80566d6a26869f6d71959f8460b2124811852be8",
   "files": {
-   "Ornith-1.5-9B_int8.litertlm": "04d420cb65fb3a5c34ea7dc23543eadf724b74cd714871d26a8ede510a24665f",
-   "Ornith-1.5-9B_int8_gpu_composite_v0190.litertlm": "a461e78574278f178d348b8fb83a9e4a8cb978728ce25a9dfcefe87e096061c6",
-   "Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm": "4ad578ede8f4d8c92889512c68a382bcbb1c2bfcea4e1cad4cc1b3d73f19e160",
-   "Ornith-1.5-9B_mixed_int4.litertlm": "e6e1117b59b41f911d85b476019d2275463f60c55192370b4015118d377ad7f9",
-   "Ornith-1.5-9B_mixed_int4_gpu_composite_v0190.litertlm": "fd8c56d1062d0cc473f6e181f70e461ec0f0140265a1946088f64a7a212a612d",
-   "Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm": "229d569b1fe6d761967b11503afa11955e52f8abaa86ef005ccf242c8b8e2c63"
+   "Ornith-1.5-9B_int8.litertlm": {
+    "oid": "04d420cb65fb3a5c34ea7dc23543eadf724b74cd714871d26a8ede510a24665f",
+    "state": "tracked"
+   },
+   "Ornith-1.5-9B_int8_gpu_composite_v0190.litertlm": {
+    "oid": "a461e78574278f178d348b8fb83a9e4a8cb978728ce25a9dfcefe87e096061c6",
+    "state": "tracked"
+   },
+   "Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm": {
+    "oid": "4ad578ede8f4d8c92889512c68a382bcbb1c2bfcea4e1cad4cc1b3d73f19e160",
+    "state": "tracked"
+   },
+   "Ornith-1.5-9B_mixed_int4.litertlm": {
+    "oid": "e6e1117b59b41f911d85b476019d2275463f60c55192370b4015118d377ad7f9",
+    "state": "tracked"
+   },
+   "Ornith-1.5-9B_mixed_int4_gpu_composite_v0190.litertlm": {
+    "oid": "fd8c56d1062d0cc473f6e181f70e461ec0f0140265a1946088f64a7a212a612d",
+    "state": "tracked"
+   },
+   "Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm": {
+    "oid": "229d569b1fe6d761967b11503afa11955e52f8abaa86ef005ccf242c8b8e2c63",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Phi-3-mini-4k-instruct": {
   "commit": "f69f3c22251cc2459a3b57a439cec61fcbe9b89c",
   "files": {
-   "phi3_mini_4k_instruct_int8.litertlm": "f997586cf635d3dbadde8aa46109e2c50cab530eecea9feb507abb60891cf4c6"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "phi3_mini_4k_instruct_int8.litertlm": {
+    "oid": "f997586cf635d3dbadde8aa46109e2c50cab530eecea9feb507abb60891cf4c6",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Phi-4-mini-instruct": {
   "commit": "56afc01737f19f1b3fc9713be1f9cc859e4684b6",
   "files": {
-   "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm": "7764d4deb53800578307be33039476b38a6c370fff71bedb3c0552563e23ab02"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm": {
+    "oid": "7764d4deb53800578307be33039476b38a6c370fff71bedb3c0552563e23ab02",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Phi-4-mini-reasoning": {
   "commit": "e1c93674b5eb6e5fd4d9571789dda976bb553ae9",
   "files": {
-   "model.litertlm": "a622b76c3f80a1d58ec91a3f006acc490fde073850133817d77daba94f2f14d2"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "a622b76c3f80a1d58ec91a3f006acc490fde073850133817d77daba94f2f14d2",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Polaris-4B-Preview": {
   "commit": "5b3e8b88f598fe9d8628bf1fc7a268475e4d5455",
   "files": {
-   "model.litertlm": "66b38b3735cc85a414b701030a7b6ab2aa6d1aee92bdeb9cfa795dcca4b54f2d"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "66b38b3735cc85a414b701030a7b6ab2aa6d1aee92bdeb9cfa795dcca4b54f2d",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen2-0.5B-Instruct": {
   "commit": "6412f2b6afabca3cc299dcac80740dc856ef298d",
   "files": {
-   "Qwen2_0.5B_Instruct.litertlm": "0f01cc004b8eb62b92ba6be85ed05a248ba0d2f78af94c4949b313eccfb4c157"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen2_0.5B_Instruct.litertlm": {
+    "oid": "0f01cc004b8eb62b92ba6be85ed05a248ba0d2f78af94c4949b313eccfb4c157",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen2-1.5B-Instruct": {
   "commit": "0292a162494daa04ab6d67da70a39ef353a281f2",
   "files": {
-   "Qwen2_1.5B_Instruct.litertlm": "f0009d992f962157ee7164e7bf93d16229992fbb4ffe4ee055d0da47f189ad62"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen2_1.5B_Instruct.litertlm": {
+    "oid": "f0009d992f962157ee7164e7bf93d16229992fbb4ffe4ee055d0da47f189ad62",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen2.5-1.5B-Instruct": {
   "commit": "60257f9f1d00ca1f24cc5ce3b829b4139be1ca2b",
   "files": {
-   "Qwen2.5-1.5B-Instruct_multi-prefill-seq_f32_ekv4096.litertlm": "708483abb477c10dd8db8cc6b4995bbd9cd2deda5539249a37c218028a669391",
-   "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm": "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen2.5-1.5B-Instruct_multi-prefill-seq_f32_ekv4096.litertlm": {
+    "oid": "708483abb477c10dd8db8cc6b4995bbd9cd2deda5539249a37c218028a669391",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm": {
+    "oid": "c4a9b7289365ab80fe599b844b77ad253eb3c53fb0e5d963d699146a6f01255e",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen2.5-Coder-1.5B-Instruct": {
   "commit": "8765214db5d8ee5e0ae62beb26a0dfd5c80c5a1d",
   "files": {
-   "Qwen2.5-Coder-1.5B-Instruct_int4.litertlm": "289e5071b2b92218f97d2503cd35160c30e06693c39c7afb7447711c42dd0e30"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen2.5-Coder-1.5B-Instruct_int4.litertlm": {
+    "oid": "289e5071b2b92218f97d2503cd35160c30e06693c39c7afb7447711c42dd0e30",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen2.5-Coder-3B-Instruct": {
   "commit": "1a4016129cc70e5b4b4f1001f8d86d3895109f8a",
   "files": {
-   "Qwen2.5_Coder_3B_It.litertlm": "78d23da074383f52f852b945b8090870e6c9dded02a842f535ee3ccb9e2874f3"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen2.5_Coder_3B_It.litertlm": {
+    "oid": "78d23da074383f52f852b945b8090870e6c9dded02a842f535ee3ccb9e2874f3",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-0.6B": {
   "commit": "8d42ab5f1db14cad987fac57aeb17d070f9e180d",
   "files": {
-   "Qwen3-0.6B.litertlm": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108",
-   "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+   "Qwen3-0.6B.litertlm": {
+    "oid": "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108",
+    "state": "tracked"
+   },
+   "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {
+    "oid": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3-0.6B-int4": {
   "commit": "01d8620f3233a158edc2aa2c84f5d5e3fa0c02c0",
   "files": {
-   "qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm": "2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139",
-   "qwen3_0.6b_q4_block32_ekv1280.litertlm": "312ce4e6bc0816edf844b9b7e66542648a89440b54822c3581e48a19e9ff5715"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_0.6b_nothink_q4_block32_ekv1280.litertlm": {
+    "oid": "2df6821ec12702dafd33915e7a1a1adc7c4b053f3672fd9555dfaf3a114c4139",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen3_0.6b_q4_block32_ekv1280.litertlm": {
+    "oid": "312ce4e6bc0816edf844b9b7e66542648a89440b54822c3581e48a19e9ff5715",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-1.7B": {
   "commit": "3e71fdc616e563401dead2e0992fbf39c79390f6",
   "files": {
-   "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
-   "Qwen3_1.7B.litertlm": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
+   "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": {
+    "oid": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+    "state": "tracked"
+   },
+   "Qwen3_1.7B.litertlm": {
+    "oid": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3-14B": {
   "commit": "eecdc6c9f974afc01c73d5ee59a505a1651749a1",
   "files": {
-   "qwen3_14b_channelwise_int8_float32kv.litertlm": "a0e9e82b561a139d52ab96e6e85a30bc3509d16ab7903c82f60bd470d5c34c48",
-   "qwen3_14b_mixed_int4.litertlm": "71de7d58f1b46a3fcba2f7bb700ebcc3c3715877d9a7028d93dd1bcd89bbe946"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_14b_channelwise_int8_float32kv.litertlm": {
+    "oid": "a0e9e82b561a139d52ab96e6e85a30bc3509d16ab7903c82f60bd470d5c34c48",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen3_14b_mixed_int4.litertlm": {
+    "oid": "71de7d58f1b46a3fcba2f7bb700ebcc3c3715877d9a7028d93dd1bcd89bbe946",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-30B-A3B": {
   "commit": "92be7fee3eac9542e5d95b07d3c016cbea0e728d",
   "files": {
-   "qwen3_30b_a3b_mixed_int4_ekv2048.litertlm": "2307254abf4ff3afe5d8bf786b41fa28706c91f75a00189a694739e8165141be",
-   "qwen3_30b_a3b_mixed_int4_ekv4096.litertlm": "287eeb63cc347851ea54e46909f482f289b16db63da2c92f0cb3e2b860e1d699"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_30b_a3b_mixed_int4_ekv2048.litertlm": {
+    "oid": "2307254abf4ff3afe5d8bf786b41fa28706c91f75a00189a694739e8165141be",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen3_30b_a3b_mixed_int4_ekv4096.litertlm": {
+    "oid": "287eeb63cc347851ea54e46909f482f289b16db63da2c92f0cb3e2b860e1d699",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-32B": {
   "commit": "7f933579a2a983457a23bb1b749a92e82191e7ed",
   "files": {
-   "qwen3_32b_int8_ekv4096.litertlm": "273b98895cd55606f6d19d1bcfdf6500b4820f501672c05e22d7323114ff8631",
-   "qwen3_32b_mixed_int4_ekv4096.litertlm": "fa31185567195efb9531fa07906535f98efaa8ef702867166b56a1d74833d087"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_32b_int8_ekv4096.litertlm": {
+    "oid": "273b98895cd55606f6d19d1bcfdf6500b4820f501672c05e22d7323114ff8631",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen3_32b_mixed_int4_ekv4096.litertlm": {
+    "oid": "fa31185567195efb9531fa07906535f98efaa8ef702867166b56a1d74833d087",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-4B": {
   "commit": "69b011704fdc6859cee4413087e4b6487537afbc",
   "files": {
-   "qwen3_4b_channelwise_int8_float32kv.litertlm": "fe7483c11797806140cec66adf4162c369ac503e66a8029bf713af19297df4bf",
-   "qwen3_4b_mixed_int4.litertlm": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce"
+   "qwen3_4b_channelwise_int8_float32kv.litertlm": {
+    "oid": "fe7483c11797806140cec66adf4162c369ac503e66a8029bf713af19297df4bf",
+    "state": "tracked"
+   },
+   "qwen3_4b_mixed_int4.litertlm": {
+    "oid": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3-4B-Instruct-2507": {
   "commit": "5862a95566351c2b2350bdc5503e03ee91e9999a",
   "files": {
-   "qwen3_4b_instruct_2507_mixed_int4.litertlm": "9e48b165836256f5344d9d044930607b9c47f6ef34e27f82e96881664f3ba2fd"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_4b_instruct_2507_mixed_int4.litertlm": {
+    "oid": "9e48b165836256f5344d9d044930607b9c47f6ef34e27f82e96881664f3ba2fd",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-4B-Thinking-2507": {
   "commit": "ac65bc03b1ad96f1a79bf5be013f4ab97b01ba44",
   "files": {
-   "Qwen3_4b_thinking_dynamic_wi4b32_afp32.litertlm": "7552c685cecd29145f92e7ba3b0f075eecdc5d2c5c15f45fda1e7bc9bda7d183",
-   "model.litertlm": "b752f3da6cb445e65ff12829319a620f4309f21775a6353e985bb8321551b5b8"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen3_4b_thinking_dynamic_wi4b32_afp32.litertlm": {
+    "oid": "7552c685cecd29145f92e7ba3b0f075eecdc5d2c5c15f45fda1e7bc9bda7d183",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "model.litertlm": {
+    "oid": "b752f3da6cb445e65ff12829319a620f4309f21775a6353e985bb8321551b5b8",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-8B": {
   "commit": "0c83ba17db1e6dab41d400da0f3bd8e86a690e81",
   "files": {
-   "qwen3_8b_channelwise_int8_float32kv.litertlm": "2c24953f2ade203216d6588376dbabcecdd0aebac11667d4c24f1819e418e82c",
-   "qwen3_8b_mixed_int4.litertlm": "cb4e6d0de4bbf6656d177812cf0c6a983967dedd17e7f88e84b901c3a9862a42"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_8b_channelwise_int8_float32kv.litertlm": {
+    "oid": "2c24953f2ade203216d6588376dbabcecdd0aebac11667d4c24f1819e418e82c",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen3_8b_mixed_int4.litertlm": {
+    "oid": "cb4e6d0de4bbf6656d177812cf0c6a983967dedd17e7f88e84b901c3a9862a42",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3-Coder-30B-A3B-Instruct": {
   "commit": "a0f520d02079310db6675048ee8940baebcbd8b4",
   "files": {
-   "qwen3_coder_30b_a3b_mixed_int4_ekv2048.litertlm": "e8b89c04d41f565f8b15ae4a2cd23c369f6ae86c46365b33225669a14484af5c",
-   "qwen3_coder_30b_a3b_mixed_int4_ekv4096.litertlm": "3e224735273b977fb23af602b3cb7b3d5c8a88fb1d3c905ac90b18567b6cdf56"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen3_coder_30b_a3b_mixed_int4_ekv2048.litertlm": {
+    "oid": "e8b89c04d41f565f8b15ae4a2cd23c369f6ae86c46365b33225669a14484af5c",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen3_coder_30b_a3b_mixed_int4_ekv4096.litertlm": {
+    "oid": "3e224735273b977fb23af602b3cb7b3d5c8a88fb1d3c905ac90b18567b6cdf56",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3.5-0.8B": {
   "commit": "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
   "files": {
-   "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
-   "Qwen3.5-0.8B_int8.litertlm": "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4",
-   "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm": "177b57e1da0847ab7ec2d203842a74649b5745cb1903dd398b982ac6b117309d",
-   "Qwen3.5-0.8B_mixed48_h1024.litertlm": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35"
+   "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm": {
+    "oid": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+    "state": "tracked"
+   },
+   "Qwen3.5-0.8B_int8.litertlm": {
+    "oid": "d6702088983b3a997db5299558a37d2fd924a94daf2b09bd42c4e618c6f694a4",
+    "state": "tracked"
+   },
+   "Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm": {
+    "oid": "177b57e1da0847ab7ec2d203842a74649b5745cb1903dd398b982ac6b117309d",
+    "state": "tracked"
+   },
+   "Qwen3.5-0.8B_mixed48_h1024.litertlm": {
+    "oid": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3.5-0.8B-weight-space-programming": {
   "commit": "f447eb16b16429fdf5af0950f731185d9d3b946f",
   "files": {
-   "Qwen3.5-0.8B-weight-space-programming_int8.litertlm": "0f49e7b8b16f91cbf1401a385d6bf68d273560af04d75f739dd40bba2b8aa194"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen3.5-0.8B-weight-space-programming_int8.litertlm": {
+    "oid": "0f49e7b8b16f91cbf1401a385d6bf68d273560af04d75f739dd40bba2b8aa194",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3.5-122B-A10B": {
   "commit": "726c1e28b101e49a934b077385a0a8ae5a02d64c",
   "files": {
-   "qwen35_122b_a10b_mixed_int4_ekv4096.litertlm": "f6d5d1db8c705ff75ce9032ef853a7c28f7d2ea3d55958ae98b42db5715b5d33",
-   "qwen35_122b_a10b_mixed_int4_gpu_ekv4096.litertlm": "0db24828eda1749ce283643c32455560494e4f8f160f50de271eab82920d3bb7"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen35_122b_a10b_mixed_int4_ekv4096.litertlm": {
+    "oid": "f6d5d1db8c705ff75ce9032ef853a7c28f7d2ea3d55958ae98b42db5715b5d33",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen35_122b_a10b_mixed_int4_gpu_ekv4096.litertlm": {
+    "oid": "0db24828eda1749ce283643c32455560494e4f8f160f50de271eab82920d3bb7",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3.5-2B": {
   "commit": "35ec147741659e16b156be7b46c35b2a624cb80a",
   "files": {
-   "Qwen3.5-2B_int8.litertlm": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
-   "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm": "3310d2c2694c7a452e07100802d0e47bd19586be597ad2c3ff8af2cfcce17de7"
+   "Qwen3.5-2B_int8.litertlm": {
+    "oid": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
+    "state": "tracked"
+   },
+   "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm": {
+    "oid": "3310d2c2694c7a452e07100802d0e47bd19586be597ad2c3ff8af2cfcce17de7",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3.5-35B-A3B": {
   "commit": "805b204f3591a462a9669f863361f9eec67b54b5",
   "files": {
-   "qwen35_35b_a3b_mixed_int4_cpu_ekv4096.litertlm": "76493b2885e5a999c35d39f97138fee2ae4ee4249051699c888da59ef30e0f4e",
-   "qwen35_35b_a3b_mixed_int4_gpu_ekv4096.litertlm": "d72c7478cf4be770f5dc34e6e1e485e07e77f5c58e46e5dc713f0134c33af331"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "qwen35_35b_a3b_mixed_int4_cpu_ekv4096.litertlm": {
+    "oid": "76493b2885e5a999c35d39f97138fee2ae4ee4249051699c888da59ef30e0f4e",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "qwen35_35b_a3b_mixed_int4_gpu_ekv4096.litertlm": {
+    "oid": "d72c7478cf4be770f5dc34e6e1e485e07e77f5c58e46e5dc713f0134c33af331",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Qwen3.5-4B": {
   "commit": "fbb2224ddec0ae5e4c834547c2e2fc326736477a",
   "files": {
-   "Qwen3.5-4B_int8.litertlm": "f04cff86142c0ce56b767f655ab41c20f41ce6c3373a053eb717939ec5e27242",
-   "Qwen3.5-4B_int8_gpu_composite_v0190.litertlm": "35e3b25a3e2c32d4f8531379ba5e25783f4cde971fb53f9ca84ecdae7a5c9cf2",
-   "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm": "01af83106fee8d2494c4821bd3df524348c5b7c5e056be3d0811157b9b7cd435",
-   "Qwen3.5-4B_mixed_int4.litertlm": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
-   "Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm": "fd3e26a66c61f50dbb00013b612f0a3f12a006cdea056879bd66b5458e2f01b2",
-   "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm": "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef"
+   "Qwen3.5-4B_int8.litertlm": {
+    "oid": "f04cff86142c0ce56b767f655ab41c20f41ce6c3373a053eb717939ec5e27242",
+    "state": "tracked"
+   },
+   "Qwen3.5-4B_int8_gpu_composite_v0190.litertlm": {
+    "oid": "35e3b25a3e2c32d4f8531379ba5e25783f4cde971fb53f9ca84ecdae7a5c9cf2",
+    "state": "tracked"
+   },
+   "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm": {
+    "oid": "01af83106fee8d2494c4821bd3df524348c5b7c5e056be3d0811157b9b7cd435",
+    "state": "tracked"
+   },
+   "Qwen3.5-4B_mixed_int4.litertlm": {
+    "oid": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
+    "state": "tracked"
+   },
+   "Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm": {
+    "oid": "fd3e26a66c61f50dbb00013b612f0a3f12a006cdea056879bd66b5458e2f01b2",
+    "state": "tracked"
+   },
+   "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm": {
+    "oid": "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3.5-4B-3D-Coder": {
   "commit": null,
-  "files": {
-   "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm": "9e4dba63891773e1ebcfb977004d709235535a5b5518936acc7eca92ec4728e0",
-   "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm": "02cdcef47ca2b74ac0fcd9804ecb784f42fba0e4d31f6e1239c10aa7874f5611"
-  }
+  "files": {}
  },
  "litert-community/Qwen3.5-9B": {
   "commit": "7b1f15faea38ceec1da510bc601db45ad1b39bbb",
   "files": {
-   "Qwen3.5-9B_int8.litertlm": "93b43cc888ab1d59de09acf5f72023ea7dd75657f90924c3d632e323e867cf9e",
-   "Qwen3.5-9B_int8_gpu_composite_v0190.litertlm": "d3c27243da3958001d228c73d165daecd60ff5b022f07c17ac67769270e94803",
-   "Qwen3.5-9B_int8_gpu_composite_v0200.litertlm": "ffb51b359d28bc024b2da0fd7197e5ad8f7d8b491c68cbe3ec150da1852ca798",
-   "Qwen3.5-9B_mixed_int4.litertlm": "52261a4bf8bf8f5a9da2a55373868da7c89fa083911ea571c71744a5d88222c4",
-   "Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm": "3a2d40298429842446b32719097d0d17a8fd12f45172687b9fea645608cde6a5",
-   "Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm": "921388ae832dad358e3198a7db45f292095beb644cee8b719ee3aadd64565afc"
+   "Qwen3.5-9B_int8.litertlm": {
+    "oid": "93b43cc888ab1d59de09acf5f72023ea7dd75657f90924c3d632e323e867cf9e",
+    "state": "tracked"
+   },
+   "Qwen3.5-9B_int8_gpu_composite_v0190.litertlm": {
+    "oid": "d3c27243da3958001d228c73d165daecd60ff5b022f07c17ac67769270e94803",
+    "state": "tracked"
+   },
+   "Qwen3.5-9B_int8_gpu_composite_v0200.litertlm": {
+    "oid": "ffb51b359d28bc024b2da0fd7197e5ad8f7d8b491c68cbe3ec150da1852ca798",
+    "state": "tracked"
+   },
+   "Qwen3.5-9B_mixed_int4.litertlm": {
+    "oid": "52261a4bf8bf8f5a9da2a55373868da7c89fa083911ea571c71744a5d88222c4",
+    "state": "tracked"
+   },
+   "Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm": {
+    "oid": "3a2d40298429842446b32719097d0d17a8fd12f45172687b9fea645608cde6a5",
+    "state": "tracked"
+   },
+   "Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm": {
+    "oid": "921388ae832dad358e3198a7db45f292095beb644cee8b719ee3aadd64565afc",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3.6-35B-A3B": {
   "commit": "bff726fd37765f4bba211b19cf033891735c0176",
   "files": {
-   "qwen36_35b_a3b_int8_gpu_afp32_ekv4096.litertlm": "b36edc2604adcc4d29d27d521444de74bef4722c0cd9694158726b78fe6ac65e",
-   "qwen36_35b_a3b_int8_gpu_ekv4096.litertlm": "94a263610948ae2d716963716235fc04dc933e573621cadf2962734b084e4678",
-   "qwen36_35b_a3b_mixed_int8_cpu_ekv4096.litertlm": "8cf86608d58658bfad9bbe5907f114f6d343250e4f91fe29034cfac9dc55ca22",
-   "qwen36_35b_a3b_mixed_int8_gpu_ekv4096.litertlm": "e029b291945ebdb8f9231b074aff612ce9679ef3baf571ec3a92f114b76bc5de"
+   "qwen36_35b_a3b_int8_gpu_afp32_ekv4096.litertlm": {
+    "oid": "b36edc2604adcc4d29d27d521444de74bef4722c0cd9694158726b78fe6ac65e",
+    "state": "tracked"
+   },
+   "qwen36_35b_a3b_int8_gpu_ekv4096.litertlm": {
+    "oid": "94a263610948ae2d716963716235fc04dc933e573621cadf2962734b084e4678",
+    "state": "tracked"
+   },
+   "qwen36_35b_a3b_mixed_int8_cpu_ekv4096.litertlm": {
+    "oid": "8cf86608d58658bfad9bbe5907f114f6d343250e4f91fe29034cfac9dc55ca22",
+    "state": "tracked"
+   },
+   "qwen36_35b_a3b_mixed_int8_gpu_ekv4096.litertlm": {
+    "oid": "e029b291945ebdb8f9231b074aff612ce9679ef3baf571ec3a92f114b76bc5de",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Qwen3.8-27B": {
   "commit": "0fa1c11295eafa5d25f0994493a49fe911042780",
   "files": {
-   "Qwen3.8-27B_mixed_int4.litertlm": "c3a33a2c17b57d198849adda94298728375e4d30d5fa522b03e8a5ccb620032e",
-   "Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm": "62720411c566caf79b5e5fcc422d7f178418463a0bf3a33fbb9a96bcc3f23763",
-   "Qwen3.8-27B_wi4b32_32k.litertlm": "94867fc29ccf3e1fe422ddede11f6c858ec063af181ce59251fc602c3e99ded6"
+   "Qwen3.8-27B_mixed_int4.litertlm": {
+    "oid": "c3a33a2c17b57d198849adda94298728375e4d30d5fa522b03e8a5ccb620032e",
+    "state": "tracked"
+   },
+   "Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm": {
+    "oid": "62720411c566caf79b5e5fcc422d7f178418463a0bf3a33fbb9a96bcc3f23763",
+    "state": "tracked"
+   },
+   "Qwen3.8-27B_wi4b32_32k.litertlm": {
+    "oid": "94867fc29ccf3e1fe422ddede11f6c858ec063af181ce59251fc602c3e99ded6",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/SmolLM2-1.7B-Instruct": {
   "commit": "c0ee765a9f197467ead8f22b9bf7bbeb4e6307c7",
   "files": {
-   "SmolLM2-1_7B-Instruct_dynamic_wi8_afp32.litertlm": "3c3e693157e2fb92b862b572cff74b7a353f81eb232cef682bf0fcc91855f8f1"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "SmolLM2-1_7B-Instruct_dynamic_wi8_afp32.litertlm": {
+    "oid": "3c3e693157e2fb92b862b572cff74b7a353f81eb232cef682bf0fcc91855f8f1",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/SmolLM2-135M-Instruct": {
   "commit": "f7e76881373410af03873a1d92e939495ba98f7b",
   "files": {
-   "SmolLM2_135M_Instruct.litertlm": "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "SmolLM2_135M_Instruct.litertlm": {
+    "oid": "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/SmolLM2-360M-Instruct": {
   "commit": "327625a06971d1333da38549f7680e30ced80a6e",
   "files": {
-   "SmolLM2_360M_instruct.litertlm": "8e2834da211b439751af968ed650febdde5a8cb8d88bc6c1a3059f049caa5c2e"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "SmolLM2_360M_instruct.litertlm": {
+    "oid": "8e2834da211b439751af968ed650febdde5a8cb8d88bc6c1a3059f049caa5c2e",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/SmolLM3-3B": {
   "commit": "31b930cf81cb1dbb99154d225989706d6468a26e",
   "files": {
-   "SmolLM3-3B.litertlm": "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244",
-   "SmolLM3-3B_q4_block32_ekv4096.litertlm": "7ff3bf595a29cc8784d0cb6f68325922e70c2e5f3ac2e0050eb6a0bd5290468c"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "SmolLM3-3B.litertlm": {
+    "oid": "f3c9cee57342b8d7e9507126c754f74263ce8394afc5658cd79585ba89453244",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "SmolLM3-3B_q4_block32_ekv4096.litertlm": {
+    "oid": "7ff3bf595a29cc8784d0cb6f68325922e70c2e5f3ac2e0050eb6a0bd5290468c",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Spark-X2.5-1.7B": {
   "commit": "dfb3760d12a0800dff81e4482a831775b97d072b",
   "files": {
-   "Spark-X2.5-1.7B_int4.litertlm": "e3441c7cfef0ad0c9e855249b2a7bf0e25266f6c2ec249a2067db7afad9c999a",
-   "Spark-X2.5-1.7B_int8.litertlm": "358ae64dd0093c005553845d7df2f1261b6e013af82b31dce791aca2a6c88e52"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Spark-X2.5-1.7B_int4.litertlm": {
+    "oid": "e3441c7cfef0ad0c9e855249b2a7bf0e25266f6c2ec249a2067db7afad9c999a",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Spark-X2.5-1.7B_int8.litertlm": {
+    "oid": "358ae64dd0093c005553845d7df2f1261b6e013af82b31dce791aca2a6c88e52",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Spark-X2.5-4B": {
   "commit": "b8660168afbc48896e767e499944d67273b3f348",
   "files": {
-   "Spark-X2.5-4B_int4.litertlm": "0912969b1e7dc6de503d28884ee6611d2b10e1ab6a9c3682457e86b225072a48",
-   "Spark-X2.5-4B_int8.litertlm": "51108cd4facead109f3004549c1879f9bf6e658af8980573d6c8a3b6c88be97f"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Spark-X2.5-4B_int4.litertlm": {
+    "oid": "0912969b1e7dc6de503d28884ee6611d2b10e1ab6a9c3682457e86b225072a48",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Spark-X2.5-4B_int8.litertlm": {
+    "oid": "51108cd4facead109f3004549c1879f9bf6e658af8980573d6c8a3b6c88be97f",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Spark-X2.6-1.7B": {
   "commit": "30c0a6a653d5df5cd7dce21caee66f6c12264b51",
   "files": {
-   "Spark-X2.6-1.7B_int4-mlp.litertlm": "c0ce1e9e80a7593c2492ff00d15ca49c182b95c7dfab5c805d4204fa07c14225",
-   "Spark-X2.6-1.7B_int8.litertlm": "fae673b13e9384a1424d5e12ed5df3d3b20b956bc6af99788a79b828649691f8"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Spark-X2.6-1.7B_int4-mlp.litertlm": {
+    "oid": "c0ce1e9e80a7593c2492ff00d15ca49c182b95c7dfab5c805d4204fa07c14225",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Spark-X2.6-1.7B_int8.litertlm": {
+    "oid": "fae673b13e9384a1424d5e12ed5df3d3b20b956bc6af99788a79b828649691f8",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Spark-X2.6-4B": {
   "commit": "992dbbe8809f40bf43625667138701a0ecfc645d",
   "files": {
-   "Spark-X2.6-4B_int4.litertlm": "8d533f72ca539739f403d392cbf12d07c3801e2c5d962908f643980ba236eefa",
-   "Spark-X2.6-4B_int8-kv2048.litertlm": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a",
-   "Spark-X2.6-4B_int8.litertlm": "a97c3b2e48ebbb5f7b0bcbcff5e7ce835f92f877852702f10704f7f8e3311fb3"
+   "Spark-X2.6-4B_int4.litertlm": {
+    "oid": "8d533f72ca539739f403d392cbf12d07c3801e2c5d962908f643980ba236eefa",
+    "state": "tracked"
+   },
+   "Spark-X2.6-4B_int8-kv2048.litertlm": {
+    "oid": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a",
+    "state": "tracked"
+   },
+   "Spark-X2.6-4B_int8.litertlm": {
+    "oid": "a97c3b2e48ebbb5f7b0bcbcff5e7ce835f92f877852702f10704f7f8e3311fb3",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/Ternary-Bonsai-1.7B": {
   "commit": "e1ebd4c6af47aac882f08e49c2cfa3aafcba9074",
   "files": {
-   "bonsai-1.7b-int2pc-4k-fp16.litertlm": "52d57be7fa74c95a046597e2a090557e5aecb52ec5f8585efb3c676d1d99c1ca",
-   "bonsai-1.7b-int2pc-4k-fp32.litertlm": "f6d0f689426631c13d81d73c50823dfe39ecaaa89351f2c4c5f7ab6172ce9764",
-   "experimental/bonsai-1.7b-int2all-32k-sdpa-fp16.litertlm": "038db225228f2ac599a4e2ac1cf8264b4e43e479a4b7ccac42e7899243f33ff5",
-   "experimental/bonsai-1.7b-int2all-32k-sdpa-fp32.litertlm": "afb477c8f78cffbc1987f2bb0d79614b770b54fb93a6db7447926d92b831207a",
-   "experimental/bonsai-1.7b-int2pc-32k-fp16.litertlm": "265368ec42477eb754e9ddb480c07490b3d2a919197bd3faaeba8501da379346",
-   "experimental/bonsai-1.7b-int2pc-32k-multiprefill-fp16.litertlm": "bfe54824cd01d38a65464fdfdc540224cbf316a986864e8245d3bf734faee92e"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "bonsai-1.7b-int2pc-4k-fp16.litertlm": {
+    "oid": "52d57be7fa74c95a046597e2a090557e5aecb52ec5f8585efb3c676d1d99c1ca",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "bonsai-1.7b-int2pc-4k-fp32.litertlm": {
+    "oid": "f6d0f689426631c13d81d73c50823dfe39ecaaa89351f2c4c5f7ab6172ce9764",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "experimental/bonsai-1.7b-int2all-32k-sdpa-fp16.litertlm": {
+    "oid": "038db225228f2ac599a4e2ac1cf8264b4e43e479a4b7ccac42e7899243f33ff5",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "experimental/bonsai-1.7b-int2all-32k-sdpa-fp32.litertlm": {
+    "oid": "afb477c8f78cffbc1987f2bb0d79614b770b54fb93a6db7447926d92b831207a",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "experimental/bonsai-1.7b-int2pc-32k-fp16.litertlm": {
+    "oid": "265368ec42477eb754e9ddb480c07490b3d2a919197bd3faaeba8501da379346",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "experimental/bonsai-1.7b-int2pc-32k-multiprefill-fp16.litertlm": {
+    "oid": "bfe54824cd01d38a65464fdfdc540224cbf316a986864e8245d3bf734faee92e",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Ternary-Bonsai-8B": {
   "commit": "8f7a778a04ba404c0889d30713b9837e33577e3a",
   "files": {
-   "bonsai-8b-int2pc-4k-fp16.litertlm": "ba7765be2946b9edaefa909ca48b1e21a2775f50ba1e4e69167299c2d757528b",
-   "experimental/bonsai-8b-int2all-32k-sdpa-fp16.litertlm": "cb5b348f067d3da885a94a6b58765a1500e8b9dd1d48a2de9e7fb0edd44a64fd",
-   "experimental/bonsai-8b-int2pc-32k-fp16.litertlm": "2ac055e7844c276303a2b0893d24eed6084ec39947ad119c3212102461d7395a"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "bonsai-8b-int2pc-4k-fp16.litertlm": {
+    "oid": "ba7765be2946b9edaefa909ca48b1e21a2775f50ba1e4e69167299c2d757528b",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "experimental/bonsai-8b-int2all-32k-sdpa-fp16.litertlm": {
+    "oid": "cb5b348f067d3da885a94a6b58765a1500e8b9dd1d48a2de9e7fb0edd44a64fd",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "experimental/bonsai-8b-int2pc-32k-fp16.litertlm": {
+    "oid": "2ac055e7844c276303a2b0893d24eed6084ec39947ad119c3212102461d7395a",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/TinySwallow-1.5B-Instruct": {
   "commit": "cf67d4d779c4602a7fdf43331c21897bc63ee67f",
   "files": {
-   "TinySwallow-1.5B-Instruct.litertlm": "a79dab105dca3474188cb2cd7f3e94380567dd10d788c830ca7f7388d4ce816b"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "TinySwallow-1.5B-Instruct.litertlm": {
+    "oid": "a79dab105dca3474188cb2cd7f3e94380567dd10d788c830ca7f7388d4ce816b",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/VibeThinker-1.5B": {
   "commit": "24367f44117d086d513ad41f08fa145df8807fd4",
   "files": {
-   "VibeThinker-1.5B.litertlm": "2b954abf0df11deb7bea9c4ce779566918dd81f4e578d673e7f618b10799e412"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "VibeThinker-1.5B.litertlm": {
+    "oid": "2b954abf0df11deb7bea9c4ce779566918dd81f4e578d673e7f618b10799e412",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/VibeThinker-3B": {
   "commit": "43872cc04431e93ffe109892b8f9b35a9a4287cb",
   "files": {
-   "model.litertlm": "4e76857c8842f642b9a9dfc734376509d310aeb092afe07b5083f3404184199c"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "4e76857c8842f642b9a9dfc734376509d310aeb092afe07b5083f3404184199c",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Zamba2-1.2B-instruct": {
   "commit": "3f44d536b12d7acf7d91e858f9c23bb33375a579",
   "files": {
-   "Zamba2-1.2B-instruct_int8.litertlm": "95b32956e7e2804923e21b1095f5b108265fe1f5be330bc48c46cbe1fad495a5"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Zamba2-1.2B-instruct_int8.litertlm": {
+    "oid": "95b32956e7e2804923e21b1095f5b108265fe1f5be330bc48c46cbe1fad495a5",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/Zamba2-2.7B-instruct": {
   "commit": "1f1b2f9b191f9c3e86c430321342aca62f9b8eb2",
   "files": {
-   "Zamba2-2.7B-instruct_int8.litertlm": "106a8805d34d7516e89ea1fc0880008be53f76d05a718037769f1a8456ffbfff"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Zamba2-2.7B-instruct_int8.litertlm": {
+    "oid": "106a8805d34d7516e89ea1fc0880008be53f76d05a718037769f1a8456ffbfff",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/codegemma-7b-it-int4-litertlm": {
   "commit": "aac118626c8170a2dd617cfe9dc1995fed6f0d34",
   "files": {
-   "codegemma-7b-it-int4-litertlm.litertlm": "895b4ef975512d67d3a9160305f1e9d7525bf87bbfa01ec33225325b35983f5b"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "codegemma-7b-it-int4-litertlm.litertlm": {
+    "oid": "895b4ef975512d67d3a9160305f1e9d7525bf87bbfa01ec33225325b35983f5b",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/functiongemma-270m-ft-mobile-actions": {
   "commit": "322205aa5b7b724bd3afa025a760a7577078ac6a",
   "files": {
-   "mobile_actions_q8_ekv1024.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "mobile_actions_q8_ekv1024.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/functiongemma-270m-ft-tiny-garden": {
   "commit": "aca35636dccadc77499c9843d9ff044b7e06566e",
   "files": {
-   "tiny_garden_q8_ekv1024.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "tiny_garden_q8_ekv1024.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/functiongemma-mobile-actions_q8_ekv1024.litertlm": {
   "commit": "5683618019f1025f4dd567d26f58dc0ebb6244f2",
   "files": {
-   "mobile-actions_q8_ekv1024.litertlm": "92109695f911d1872fa8ae07c1e3ff0ed70f2c3d1690d410ec6db8587c2ab409"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "mobile-actions_q8_ekv1024.litertlm": {
+    "oid": "92109695f911d1872fa8ae07c1e3ff0ed70f2c3d1690d410ec6db8587c2ab409",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/gemma-3-270m-it": {
   "commit": "9d2093270fb5aa49a986b49b5779d763dde7b630",
   "files": {
-   "gemma3-270m-it-q8.litertlm": "****************************************************************"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "gemma3-270m-it-q8.litertlm": {
+    "oid": "****************************************************************",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/gpt-oss-120b": {
   "commit": "e7d3368a0c69452e4c7c168564403e72b155e032",
   "files": {
-   "gpt_oss_120b_mixed_int4_ekv4096.litertlm": "13aa3c316a94579e51b2fd1d56beac89552025d31ef7d07d3e7a58028b11632c",
-   "gpt_oss_120b_mixed_int4_gpu_ekv4096.litertlm": "ce0465493dcbab4fdcc3ec4039d5bf428f9be0be8712d0cac393db882a73ffea"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "gpt_oss_120b_mixed_int4_ekv4096.litertlm": {
+    "oid": "13aa3c316a94579e51b2fd1d56beac89552025d31ef7d07d3e7a58028b11632c",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "gpt_oss_120b_mixed_int4_gpu_ekv4096.litertlm": {
+    "oid": "ce0465493dcbab4fdcc3ec4039d5bf428f9be0be8712d0cac393db882a73ffea",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/granite-3.0-1b-a400m-instruct": {
   "commit": "ea6d34a5976a23ef3b5ff9af52d6d2a113da5fbd",
   "files": {
-   "granite-3.0-1b-a400m-instruct_int8.litertlm": "6483cf848513daa45e0bab68c083517427f4ca437831460879032e3bc9825018"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "granite-3.0-1b-a400m-instruct_int8.litertlm": {
+    "oid": "6483cf848513daa45e0bab68c083517427f4ca437831460879032e3bc9825018",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/granite-4.0-350m-litert-lm": {
   "commit": "6f1e9bce89b174930a79de82d0dcdede708f8c34",
   "files": {
-   "granite-4.0-350m_q8_ekv1280.litertlm": "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76"
+   "granite-4.0-350m_q8_ekv1280.litertlm": {
+    "oid": "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/granite-4.0-h-1b": {
   "commit": "0f0154942e31f71bea8e262234fbcd51a3a21520",
   "files": {
-   "granite-4.0-h-1b_int8.litertlm": "4224bea12220dc211a1975599842e4a0c0e29f47dfdf311a5f9cc688c4bed971"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "granite-4.0-h-1b_int8.litertlm": {
+    "oid": "4224bea12220dc211a1975599842e4a0c0e29f47dfdf311a5f9cc688c4bed971",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/granite-4.0-h-350m": {
   "commit": "81dd21c3c4b5608471c29c80270f7f5e2f400050",
   "files": {
-   "granite-4.0-h-350m_fp16.litertlm": "2794499e576fd9131c701e62dcb224ddd93c73aac8172161a4d1a90869687b4b",
-   "granite-4.0-h-350m_int8.litertlm": "16fa5cce692b4b6b3809016826df9c7d336ab9943913ee32444a9a9974ea072d",
-   "granite-4.0-h-350m_int8_gpu.litertlm": "23923ce232f9857eeeb825446a35de94a106c824379fab842373322edd1c00ce"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "granite-4.0-h-350m_fp16.litertlm": {
+    "oid": "2794499e576fd9131c701e62dcb224ddd93c73aac8172161a4d1a90869687b4b",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "granite-4.0-h-350m_int8.litertlm": {
+    "oid": "16fa5cce692b4b6b3809016826df9c7d336ab9943913ee32444a9a9974ea072d",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "granite-4.0-h-350m_int8_gpu.litertlm": {
+    "oid": "23923ce232f9857eeeb825446a35de94a106c824379fab842373322edd1c00ce",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/granite-4.0-micro": {
   "commit": null,
-  "files": {
-   "granite-4.0-micro_int8.litertlm": "ba910ba515525841480ad160a7977424e997c9c059b0e0f7b0d3077b6916df54"
-  }
+  "files": {}
  },
  "litert-community/granite-4.1-3b": {
   "commit": "6ce89632e9f8901412507a2f9deb5d18a71ec3e0",
   "files": {
-   "granite-4.1-3b_int4.litertlm": "48cf6df6547de8149b3b82a424bfcdd465e84854cac1b86208add2f6bdd6a045",
-   "granite-4.1-3b_int8.litertlm": "800dfc33fa4ca0572b1aa29b34b53a1c474998b22c08d060a05a26a168e369c3",
-   "granite-4.1-3b_int8_gpu.litertlm": "2768cad0cdd68ee7b596e632e138336b91ceb1a64663677c3b9c7ca951a24aef"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "granite-4.1-3b_int4.litertlm": {
+    "oid": "48cf6df6547de8149b3b82a424bfcdd465e84854cac1b86208add2f6bdd6a045",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "granite-4.1-3b_int8.litertlm": {
+    "oid": "800dfc33fa4ca0572b1aa29b34b53a1c474998b22c08d060a05a26a168e369c3",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "granite-4.1-3b_int8_gpu.litertlm": {
+    "oid": "2768cad0cdd68ee7b596e632e138336b91ceb1a64663677c3b9c7ca951a24aef",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/granite-4.1-8b": {
   "commit": "28ee029cf07dfbed576d972383673ff708edb91f",
   "files": {
-   "granite-4.1-8b_int4.litertlm": "5d971b17e7a786410ef016feec0a724e3d4f4fb713909ddc4b5162f1ab4270a6",
-   "granite-4.1-8b_int8.litertlm": "cd9054890f866c769e954b2d6fe5f1975f31876ee91f956560d52cd13d09284d"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "granite-4.1-8b_int4.litertlm": {
+    "oid": "5d971b17e7a786410ef016feec0a724e3d4f4fb713909ddc4b5162f1ab4270a6",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "granite-4.1-8b_int8.litertlm": {
+    "oid": "cd9054890f866c769e954b2d6fe5f1975f31876ee91f956560d52cd13d09284d",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/granite-4.2-3b": {
   "commit": "a5258d14430307cde57b53b27b22f9567d99e731",
   "files": {
-   "granite-4.2-3b_int4.litertlm": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
-   "granite-4.2-3b_int8.litertlm": "032169e7ae7a154b181c08736dc2f2b78505b43966c7d58cd515d34c24bde465"
+   "granite-4.2-3b_int4.litertlm": {
+    "oid": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
+    "state": "tracked"
+   },
+   "granite-4.2-3b_int8.litertlm": {
+    "oid": "032169e7ae7a154b181c08736dc2f2b78505b43966c7d58cd515d34c24bde465",
+    "state": "tracked"
+   }
   }
  },
  "litert-community/olmicro-275m-base": {
@@ -895,16 +1472,19 @@
  "litert-community/sarashina2.2-0.5b-instruct-v0.1": {
   "commit": "1f78bc2c2fbfec17c106c1a60b2cd698ff09bc34",
   "files": {
-   "sarashina2.2-0.5b-instruct-v0.1_int4.litertlm": "d51abc31b2b48a4413b3f51665f71b8d9947ffe86ffb5a8c7d7dfa65569ba3ac",
-   "sarashina2.2-0.5b-instruct-v0.1_int8.litertlm": "f460042dce6a5e114c606466e059a10659800154d742cc54559d2fc80c20cd0e"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "sarashina2.2-0.5b-instruct-v0.1_int4.litertlm": {
+    "oid": "d51abc31b2b48a4413b3f51665f71b8d9947ffe86ffb5a8c7d7dfa65569ba3ac",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "sarashina2.2-0.5b-instruct-v0.1_int8.litertlm": {
+    "oid": "f460042dce6a5e114c606466e059a10659800154d742cc54559d2fc80c20cd0e",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "litert-community/sarashina2.2-1b-instruct-v0.1": {
   "commit": null,
-  "files": {
-   "sarashina2.2-1b-instruct-v0.1_int8.litertlm": "6b7378cdbfad6169ca78703715049a91ba0a288f64be9e04174624d933709507"
-  }
+  "files": {}
  },
  "mlboydaisuke/Bienenelfe-Mini-LiteRT-LM": {
   "commit": null,
@@ -913,37 +1493,46 @@
  "mlboydaisuke/DeepSeek-R1-Distill-Qwen-1.5B-LiteRT": {
   "commit": "fc08ac946701308ab3ddec84841b522435f4ff29",
   "files": {
-   "model.litertlm": "3cb62733084ee5f89cf0c5f2834644a6608c9e16371983d89b69a292254cbb4f"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "3cb62733084ee5f89cf0c5f2834644a6608c9e16371983d89b69a292254cbb4f",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/DeepSeek-R1-Distill-Qwen-7B-LiteRT": {
   "commit": "f322ed651e955e4a5de03015c176363e596559b6",
   "files": {
-   "model.litertlm": "b4b373725e074096c37451b9a355e312f5782c99004025165759cf635a3e74b3"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "b4b373725e074096c37451b9a355e312f5782c99004025165759cf635a3e74b3",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT": {
   "commit": null,
-  "files": {
-   "DeepSeek-V4-Pro-Qwen3.5-4B_int8_gpu_composite_v0190.litertlm": "76644a2cfd973217bca05e54ad6cb97d9426a09651547df6ce3bbb8c78e0b0d2"
-  }
+  "files": {}
  },
  "mlboydaisuke/DeepSeek-V4-Pro-Qwen3.5-9B-LiteRT": {
   "commit": "df0796d110071da96c72f28b03de80dce80f4f8c",
   "files": {
-   "DeepSeek-V4-Pro-Qwen3.5-9B_int8_gpu_composite_v0190.litertlm": "f32d3c826c6b7e0da165c5d6cf5c21b4d214b18e658d3365570e7cee80e6e3fb",
-   "DeepSeek-V4-Pro-Qwen3.5-9B_int8_gpu_composite_v0200.litertlm": "dc41a1bb077626999a793b93edcd90c0ae5ab436a82f011d5e4b2e5ab66448a5"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "DeepSeek-V4-Pro-Qwen3.5-9B_int8_gpu_composite_v0190.litertlm": {
+    "oid": "f32d3c826c6b7e0da165c5d6cf5c21b4d214b18e658d3365570e7cee80e6e3fb",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "DeepSeek-V4-Pro-Qwen3.5-9B_int8_gpu_composite_v0200.litertlm": {
+    "oid": "dc41a1bb077626999a793b93edcd90c0ae5ab436a82f011d5e4b2e5ab66448a5",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Falcon3-3B-Instruct-LiteRT": {
   "commit": "174a3fc8557cf53afdd5ccaaf6a1a7bf7db390bc",
   "files": {
-   "model.litertlm": "00fe6ef173363ba8342bda43c52258527a97f1cae677b8414321c970dde78e04"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "00fe6ef173363ba8342bda43c52258527a97f1cae677b8414321c970dde78e04",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Hermes-2-Pro-Mistral-7B-LiteRT-LM": {
   "commit": null,
@@ -960,9 +1549,11 @@
  "mlboydaisuke/Llama-3.2-3B-Instruct-LiteRT": {
   "commit": "32c934341224deb7141cc96563e668648da7ba8c",
   "files": {
-   "model.litertlm": "e13d188183e97be8839b69b348c1fecbcc12eac6bb98589ee3baac10f252d90c"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "e13d188183e97be8839b69b348c1fecbcc12eac6bb98589ee3baac10f252d90c",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Mellum-4b-base-LiteRT-LM": {
   "commit": null,
@@ -979,22 +1570,33 @@
  "mlboydaisuke/MiniCPM5-2B-LiteRT": {
   "commit": "3a698cbe845b3cce16cb5e68cefc27795c401b2b",
   "files": {
-   "MiniCPM5-2B_int4.litertlm": "7234c22920b42798d27a6d10521b150c6bbfd2a2ec727df65d69bdba0f9d9fcb",
-   "MiniCPM5-2B_int8.litertlm": "702b28cf111bedd26c328bc8ec60f1ccd2dfdac6300b416bffc49617c70be709"
+   "MiniCPM5-2B_int4.litertlm": {
+    "oid": "7234c22920b42798d27a6d10521b150c6bbfd2a2ec727df65d69bdba0f9d9fcb",
+    "state": "tracked"
+   },
+   "MiniCPM5-2B_int8.litertlm": {
+    "oid": "702b28cf111bedd26c328bc8ec60f1ccd2dfdac6300b416bffc49617c70be709",
+    "state": "tracked"
+   }
   }
  },
  "mlboydaisuke/Ministral-3-3B-Instruct-2512-LiteRT": {
   "commit": "76c0f28384a4adb25dc2ec716bf72b824ebc2341",
   "files": {
-   "model.litertlm": "7021869d1c9dfb554c7ef9ac772886c906293865d926f7db939346ba6a363428"
+   "model.litertlm": {
+    "oid": "7021869d1c9dfb554c7ef9ac772886c906293865d926f7db939346ba6a363428",
+    "state": "tracked"
+   }
   }
  },
  "mlboydaisuke/Mordant-3B-Think-LiteRT": {
   "commit": "4d9858b6c2cca4b83f6246923f7af04135775f6a",
   "files": {
-   "Mordant-3B-Think_int8.litertlm": "315776fa9c1e4ae579f4632f0b4a83d185e80964b72dcace727f1ee724dc32f6"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Mordant-3B-Think_int8.litertlm": {
+    "oid": "315776fa9c1e4ae579f4632f0b4a83d185e80964b72dcace727f1ee724dc32f6",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Nanbeige4.3-3B-LiteRT-LM": {
   "commit": null,
@@ -1003,17 +1605,24 @@
  "mlboydaisuke/OLMo-2-1B-Instruct-LiteRT": {
   "commit": "95c6904742ba00b36a4c07d2730925c4116383dd",
   "files": {
-   "model.litertlm": "7b64dc3593b54e220dbfac1a7a3eeb079569052ecee8a811798a1e1653f41827"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "7b64dc3593b54e220dbfac1a7a3eeb079569052ecee8a811798a1e1653f41827",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Oc-e-Non-v1-LiteRT": {
   "commit": "19cd5faf33d4eb3da4ab9b2f34c1f7bbe993cae1",
   "files": {
-   "oc_e_non_v1_int8_ekv4096.litertlm": "9cba203de52dc34d772660c95b7629536c44916604d84fa45dee43e1cf514b4a",
-   "oc_e_non_v1_mixed_int4b32_fp16act_ekv4096.litertlm": "0dac09e4d6d298216444caf4a0ad0b9a29e71d31953d9568cd0e58de01d7a854"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "oc_e_non_v1_int8_ekv4096.litertlm": {
+    "oid": "9cba203de52dc34d772660c95b7629536c44916604d84fa45dee43e1cf514b4a",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "oc_e_non_v1_mixed_int4b32_fp16act_ekv4096.litertlm": {
+    "oid": "0dac09e4d6d298216444caf4a0ad0b9a29e71d31953d9568cd0e58de01d7a854",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Qwen2-1.5B-Ita-LiteRT-LM": {
   "commit": null,
@@ -1022,9 +1631,11 @@
  "mlboydaisuke/Qwen2.5-3B-Instruct-LiteRT": {
   "commit": "97201747fb36d39d5328c1eb6df37ddeedcd05fe",
   "files": {
-   "model.litertlm": "94ad742f76db9fbf8c4a92c0640fc7e3e5a45e0ff3d2ba30b13e7f74ab829a14"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "94ad742f76db9fbf8c4a92c0640fc7e3e5a45e0ff3d2ba30b13e7f74ab829a14",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Qwen2.5-Coder-0.5B-Instruct-LiteRT-LM": {
   "commit": null,
@@ -1033,33 +1644,50 @@
  "mlboydaisuke/Qwen3-0.6B-Code-Expert-LiteRT": {
   "commit": "afef1707e895fe45e16263e49aeaa2079ca9615e",
   "files": {
-   "model.litertlm": "7a4ec53564ef677f64dcb2de88017fccd1c00aa610495b24c089493278720fe6"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "7a4ec53564ef677f64dcb2de88017fccd1c00aa610495b24c089493278720fe6",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Qwen3-0.6B-LiteRT-gpu-composites": {
   "commit": "0381944c72b88ac51b29f38ff6285cf5e780c094",
   "files": {
-   "Qwen3-0.6B_dynamic_wi4b32_afp32_11flags.litertlm": "1048ab332e235e0f84018bbf1eca27b880ff00a57deeeb690a4657647cc61913",
-   "Qwen3-0.6B_dynamic_wi4b32_afp32_9flags.litertlm": "81e06e8b6e06ca8d56a448e51c3f6bd606635d089c6eaee2a4970b84d642cf52",
-   "Qwen3-0.6B_dynamic_wi4b32_afp32_9flags_rope.litertlm": "0910960e5d6bb1294924e9d95c433d4f6c357ffebba1088ee1f5ede6691ba93f"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen3-0.6B_dynamic_wi4b32_afp32_11flags.litertlm": {
+    "oid": "1048ab332e235e0f84018bbf1eca27b880ff00a57deeeb690a4657647cc61913",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Qwen3-0.6B_dynamic_wi4b32_afp32_9flags.litertlm": {
+    "oid": "81e06e8b6e06ca8d56a448e51c3f6bd606635d089c6eaee2a4970b84d642cf52",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Qwen3-0.6B_dynamic_wi4b32_afp32_9flags_rope.litertlm": {
+    "oid": "0910960e5d6bb1294924e9d95c433d4f6c357ffebba1088ee1f5ede6691ba93f",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Qwen3-4B-LiteRT-gpu-composites": {
   "commit": "81c15217d1a8c314713b840e9c08c0d09fa187f8",
   "files": {
-   "Qwen3-4B_dynamic_wi4b32_afp32_11flags.litertlm": "e9a4e2674b53d47c0024b5e71d859e4f5f4b5c99cc9a34ddbfabefeea50cc93f",
-   "Qwen3-4B_dynamic_wi4b32_afp32_9flags.litertlm": "9a4a758ce08957d1136b8706abeff8c71deff629cbe191e4e99741f926bd7dfe"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Qwen3-4B_dynamic_wi4b32_afp32_11flags.litertlm": {
+    "oid": "e9a4e2674b53d47c0024b5e71d859e4f5f4b5c99cc9a34ddbfabefeea50cc93f",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Qwen3-4B_dynamic_wi4b32_afp32_9flags.litertlm": {
+    "oid": "9a4a758ce08957d1136b8706abeff8c71deff629cbe191e4e99741f926bd7dfe",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/S1-mini-LiteRT": {
   "commit": "07df10676268ec741cae4b7164d49ecb73bf9556",
   "files": {
-   "S1-mini_int8.litertlm": "94828f0da7774e36acaedf36bfbc54ec9d81a3076ea10ed3c5e45f4ccbdb94e5"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "S1-mini_int8.litertlm": {
+    "oid": "94828f0da7774e36acaedf36bfbc54ec9d81a3076ea10ed3c5e45f4ccbdb94e5",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Sage-Evolve-35B-LiteRT-LM": {
   "commit": null,
@@ -1068,17 +1696,24 @@
  "mlboydaisuke/SmolLM3-3B-LiteRT": {
   "commit": "47d99b580eb5b0ff6e0b2b86effaa3d59f8a12a7",
   "files": {
-   "model.litertlm": "f9d25b1177c908041b67ea249ecb80cfc23b401810c735713035db73453ae757"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "model.litertlm": {
+    "oid": "f9d25b1177c908041b67ea249ecb80cfc23b401810c735713035db73453ae757",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/Tashkeel-350M-v2-LiteRT": {
   "commit": "d1c0677a92934089a4f6663b3540fda5e3a4695d",
   "files": {
-   "Tashkeel-350M-v2_fp16.litertlm": "02034a77bd178608eb9da106c95cb7e2dead2507424969bef8e8bc8788d5af67",
-   "Tashkeel-350M-v2_int8.litertlm": "e962e6287a3b1e109498d1bca09d20fe55131bb1cd7431165bf255cfd2de1cd7"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "Tashkeel-350M-v2_fp16.litertlm": {
+    "oid": "02034a77bd178608eb9da106c95cb7e2dead2507424969bef8e8bc8788d5af67",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "Tashkeel-350M-v2_int8.litertlm": {
+    "oid": "e962e6287a3b1e109498d1bca09d20fe55131bb1cd7431165bf255cfd2de1cd7",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/TinyLlama-1.1B-intermediate-step-1431k-3T-LiteRT-LM": {
   "commit": null,
@@ -1087,9 +1722,11 @@
  "mlboydaisuke/TwIL-LM3-LiteRT": {
   "commit": "b9259345c54397ba50d00116e5fe92b6b2bbfdd8",
   "files": {
-   "TwIL-LM3_int4.litertlm": "e3a9dad7193b176f37cf97bc7ff08913510562d9eb94b265758c3dd34e887247"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "TwIL-LM3_int4.litertlm": {
+    "oid": "e3a9dad7193b176f37cf97bc7ff08913510562d9eb94b265758c3dd34e887247",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/compose1-LiteRT-LM": {
   "commit": null,
@@ -1102,17 +1739,27 @@
  "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite": {
   "commit": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
   "files": {
-   "gemma-4-E2B-it-no-ropecomposite.litertlm": "b0d12ee6d1afdcabe0822b5315e707b2fa99625646d596ad7666630bdd2e57ee",
-   "gemma-4-E2B-it-ropecomposite-32k.litertlm": "bd33140d429e67bd73ef50f642cc95256925ae8f6ab6b3c9613b20ee5740ef36",
-   "gemma-4-E2B-it-ropecomposite.litertlm": "7b1e36f01371b0ec4cd75e83290cc142e2ef3d01796e36b414ad0af162db0302"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "gemma-4-E2B-it-no-ropecomposite.litertlm": {
+    "oid": "b0d12ee6d1afdcabe0822b5315e707b2fa99625646d596ad7666630bdd2e57ee",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "gemma-4-E2B-it-ropecomposite-32k.litertlm": {
+    "oid": "bd33140d429e67bd73ef50f642cc95256925ae8f6ab6b3c9613b20ee5740ef36",
+    "state": "left out: published before this list began (2026-12-01)"
+   },
+   "gemma-4-E2B-it-ropecomposite.litertlm": {
+    "oid": "7b1e36f01371b0ec4cd75e83290cc142e2ef3d01796e36b414ad0af162db0302",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  },
  "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite": {
   "commit": "5dc81c001fb1ca71f0a96dab5e77f787737ed95d",
   "files": {
-   "gemma-4-E4B-it-ropecomposite.litertlm": "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0"
-  },
-  "left_out": "published before this list began (2026-12-01)"
+   "gemma-4-E4B-it-ropecomposite.litertlm": {
+    "oid": "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0",
+    "state": "left out: published before this list began (2026-12-01)"
+   }
+  }
  }
 }
