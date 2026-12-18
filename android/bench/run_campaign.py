@@ -16,8 +16,11 @@ Order and discipline (fairness rules as code):
     litert-lm row with backend=npu engine-build=<tag> runs the LiteRT-LM NPU
     build there the same way (arm litert-lm-npu), and a litert-lm row with
     backend=cpu|gpu engine-build=<tag> a LiteRT-LM build other than the flat pin
-    (arm litert-lm-cpu / -gpu; ynnpack=1 on a cpu row = --enable_ynnpack=true,
-    arm litert-lm-cpu-ynnpack). regime=warm on a litert-lm cpu / gpu native-benchmark
+    (arm litert-lm-cpu / -gpu). On a cpu side build ynnpack=1 / 0 adds
+    --enable_ynnpack=true / false (arm litert-lm-cpu-ynnpack / -xnnpack).
+    Omit ynnpack= for the engine default (litert-lm-cpu). Endurance uses
+    the flat pinned driver and takes no ynnpack= option.
+    regime=warm on a litert-lm cpu / gpu native-benchmark
     row = run_cell.py --regime warm (--num_iterations=2, one record from iteration 2;
     its captures named <stem>__warm, its cell id carrying regime=warm); cold is the default.
   - an executorch row (backend=xnnpack|vulkan|qnn file=<.pte> recipe=<alias>) runs
@@ -63,6 +66,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from device_probe import thermal_status, adb  # noqa: E402
+from endurance_cell import ENDURANCE_TASK  # noqa: E402
 from run_cell import (arm_name, capture_stem, context_prompt, engine_command, launch_env, side_model_path,  # noqa: E402
                       ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, DEV_DIR, CPU_MASK,
                       ENGINES_DIR, LLAMA_BENCH_PHASES)
@@ -83,6 +87,10 @@ SERIAL = os.environ.get("BENCH_ANDROID_SERIAL")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
 
 
+def ynnpack_option(opts):
+    return {None: None, "1": True, "0": False}[opts.get("ynnpack")]
+
+
 def parse_cells(path):
     anchors, payload, skipped = [], [], []
     with open(path) as fh:
@@ -99,6 +107,12 @@ def parse_cells(path):
         for kv in parts[4:]:
             k, _, v = kv.partition("=")
             cell["opts"][k] = v
+        opts = cell["opts"]
+        if "ynnpack" in opts and ENDURANCE_TASK.match(cell["task"]):
+            raise SystemExit(f"{path}:{lineno}: endurance-chat takes no ynnpack= option")
+        if "ynnpack" in opts and not (opts["ynnpack"] in ("1", "0") and cell["runtime"] == "litert-lm"
+                                      and opts.get("backend") == "cpu" and opts.get("engine-build")):
+            raise SystemExit(f"{path}:{lineno}: ynnpack=1|0 requires litert-lm backend=cpu engine-build=<tag>")
         reason = cell["opts"].get("exclude") or ("manual" if cell["opts"].get("manual") else None)
         if reason:
             skipped.append((cell, reason))
@@ -196,8 +210,9 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--backend", cell["opts"]["backend"]]
     if cell["opts"].get("engine-build"):
         cmd += ["--engine-build", cell["opts"]["engine-build"]]
-    if cell["opts"].get("ynnpack") == "1":
-        cmd += ["--ynnpack"]
+    ynnpack = ynnpack_option(cell["opts"])
+    if ynnpack is not None:
+        cmd += ["--ynnpack" if ynnpack else "--no-ynnpack"]
     if cell["runtime"] == "executorch" and cell["opts"].get("recipe"):
         cmd += ["--recipe", cell["opts"]["recipe"]]
     if cell["opts"].get("file"):
@@ -235,16 +250,15 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
 
 
 def launch_label(cell):
-    """The cell as its launch line names it (`=== <label> (HH:MM:SS)`): runtime[/backend] model task."""
+    """Launch label with the full arm for an explicit CPU override, runtime[/backend] otherwise."""
+    if "ynnpack" in cell["opts"]:
+        return f"{arm_of(cell)} {cell['model_id']} {cell['task']}"
     backend = cell["opts"].get("backend")
     return f"{cell['runtime']}{'/' + backend if backend else ''} {cell['model_id']} {cell['task']}"
 
 
 def arm_of(cell):
-    # run_cell.py's arm: backend is part of arm identity (litert-lm-<backend>, litert-lm-cpu-ynnpack
-    # for ynnpack=1, and llama.cpp-<backend> for a side build on npu / gpu; bare llama.cpp = the
-    # CPU arm; onnxruntime-genai-<backend>)
-    return arm_name(cell["runtime"], cell["opts"].get("backend"), cell["opts"].get("ynnpack") == "1")
+    return arm_name(cell["runtime"], cell["opts"].get("backend"), ynnpack_option(cell["opts"]))
 
 
 def cell_id(cell, round_mode=False):
@@ -267,7 +281,7 @@ def cell_records(cell, out_dir):
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     regime = opts.get("regime", "cold")
     stem = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
-                        cell["task"], opts.get("file"), ctx, ynnpack=opts.get("ynnpack") == "1",
+                        cell["task"], opts.get("file"), ctx, ynnpack=ynnpack_option(opts),
                         regime=regime)
     paths = glob.glob(os.path.join(out_dir, stem + "_*.json"))
     if regime != "warm":
@@ -468,7 +482,7 @@ def planned_command(cell, own_link=True, bench_phase=None):
     command, binary, sampler, _ = engine_command(
         cell["runtime"], opts.get("backend"), model, cell["task"], prompt,
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
-        engine_dir=engine_dir, ynnpack=opts.get("ynnpack") == "1",
+        engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
         engine_build=opts.get("engine-build"), bench_phase=bench_phase, regime=opts.get("regime", "cold"))
     affinity = f"taskset {CPU_MASK} " if CPU_MASK else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"])
@@ -551,7 +565,7 @@ def main():
         return 2
     os.makedirs(out_dir, exist_ok=True)
     for cell, reason in skipped:
-        line = f"CELL_SKIP {cell['runtime']} {cell['model_id']} {cell['task']} reason={reason}"
+        line = f"CELL_SKIP {arm_of(cell) if 'ynnpack' in cell['opts'] else cell['runtime']} {cell['model_id']} {cell['task']} reason={reason}"
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:
             fh.write(line + "\n")

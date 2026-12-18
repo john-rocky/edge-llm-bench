@@ -2,8 +2,7 @@
 """Device-free checks of `import_litert_cli.py` (the Mac LiteRT-LM CLI consoles -> schema-v1 records).
 
 What it must not get wrong, because each ends in a number that looks right:
-  - the arm: --enable_ynnpack=true is litert-lm-cpu-ynnpack, without it litert-lm-cpu, and a launch whose YNNPACK
-    lines say otherwise is flagged backend-not-registered (a row, never a measurement);
+  - the arm follows the flag, the CPU kernels follow logged partitions, contradictory lines are flagged;
   - the allocation: a console whose `target_number` is not the launch's --max_num_tokens is no number (.offtarget,
     exit 3);
   - the overlap verdicts: a superseded try and a launch overlapped twice stay out of the *.json glob;
@@ -106,12 +105,17 @@ class ImportLitertCli(unittest.TestCase):
         self.assertTrue(off["metrics"]["coldRun"] and off["metrics"]["firstEver"])
         self.assertEqual(off["conditions"]["protocolFlags"], [])
         self.assertEqual(off["conditions"]["ynnpackLines"], {"ops": 0, "partitions": 0})
+        self.assertEqual(off["conditions"]["ynnpackMode"], "false")
+        self.assertEqual(off["conditions"]["ynnpackRequested"], "default")
+        self.assertEqual(off["conditions"]["cpuKernels"], "unknown")
         self.assertEqual(off["model"]["file"], "e2.litertlm")
         self.assertNotIn(HOME, off["conditions"]["engineCommand"])
         self.assertEqual(sorted(off["device"]), sorted(["modelIdentifier", "systemName", "systemVersion",
                                                          "physicalMemoryMB", "processorCount", "batteryLevel",
                                                          "batteryState", "isLowPowerModeEnabled"]))
         good = next(r for r in on if r["conditions"]["ynnpackLines"]["ops"] == 339)
+        self.assertEqual(good["conditions"]["ynnpackRequested"], "on")
+        self.assertEqual(good["conditions"]["cpuKernels"], "unknown")
         self.assertEqual(good["conditions"]["protocolFlags"], [])
         self.assertNotIn("firstEver", good["metrics"])
         bare = next(r for r in on if r["conditions"]["ynnpackLines"]["ops"] == 0)
@@ -131,6 +135,39 @@ class ImportLitertCli(unittest.TestCase):
         self.assertEqual(recs[1]["protocolFlags"], [], err)
         self.assertEqual(recs[2]["protocolFlags"], ["backend-not-registered"], err)
         self.assertEqual(recs[2]["backendOffReason"], "339 YNNPACK lines with --enable_ynnpack=false")
+
+    def test_cpu_delegates_and_echo(self):
+        y = ("VERBOSE: Replacing 3 out of 3 node(s) with delegate (YNNPackDelegate) node, "
+             "yielding 1 partitions for subgraph 0 (decode).\n")
+        x = y.replace("YNNPackDelegate", "TfLiteXNNPackDelegate")
+        cases = [
+            (None, "enable_ynnpack: auto\n" + x + y, "auto", "ynnpack", False),
+            (None, y + "enable_ynnpack: auto\n", None, "ynnpack", True),
+            (None, "enable_ynnpack: 1\n" + y, "1", "ynnpack", True),
+            ("false", x, None, "xnnpack", False),
+            ("0", "enable_ynnpack: auto\n" + y, "auto", "ynnpack", True),
+        ]
+        entries, logs = [], {}
+        for i, (flag, lines, *_) in enumerate(cases, 1):
+            entry = self.entry(f"{i}.log", 4096, False, i)
+            if flag:
+                entry["command"].append(f"--enable_ynnpack={flag}")
+            entries.append(entry)
+            logs[entry["log"]] = console().replace("enable_ynnpack: false\n", lines)
+        rc, files, err = self.run_import(entries, logs)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(files), len(cases))
+        for path in files.values():
+            row = json.loads(path.read_text())
+            c = row["conditions"]
+            flag, lines, mode, kernels, flagged = cases[c["launchIndex"] - 1]
+            self.assertEqual(row["runtime"], "litert-lm-cpu-xnnpack" if flag else "litert-lm-cpu")
+            self.assertEqual(c["ynnpackRequested"], "off" if flag else "default")
+            self.assertIs(c["enableYnnpack"], False)
+            self.assertEqual(c["ynnpackMode"], mode)
+            self.assertEqual(c["ynnpackLines"], {"ops": 0, "partitions": lines.count(y)})
+            self.assertEqual(c["cpuKernels"], kernels)
+            self.assertEqual(c["protocolFlags"], ["backend-not-registered"] if flagged else [])
 
     def test_offtarget_and_overlap_suffixes(self):
         entries = [self.entry("wrong.log", 4096, False, 1), self.entry("try1.log", 4096, False, 2, "superseded"),

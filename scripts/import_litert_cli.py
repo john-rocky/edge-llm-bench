@@ -13,14 +13,14 @@ The Mac runner (scripts/bench_matrix_mac.sh) runs the yardstick, whose LiteRT-LM
 build other than that (2026-10-23: the HEAD build with YNNPACK of the context ladder, matrices/ctx-ladder-*.cells,
 the Mac build of the Android side build head-lm2ef6baeb-rtd469ea48-xnn878f1d8c-ynn-cpuonly) runs as its CLI, whose
 console is the one the Android route reads: android/bench/parsers.py parse_litert (TTFT, Prefill Turn 1, decode),
-litert_side_lines (the build's lines), ynnpack_counts (YNNPACK's per-op lines and partitions) and
-litert_side_off_device (on the CPU, YNNPACK's lines absent when --enable_ynnpack=true asked for it or present when it
-did not: protocolFlags backend-not-registered, a row and never a measurement, as on Android). Here those consoles
+litert_backend_conditions (the build's settings, per-op and positive partition log line counts,
+and backend checks. Unrequested YNNPACK lines require an auto echo, and explicit requests must match
+the log or the launch is flagged backend-not-registered, as on Android). Here those consoles
 become the same records, so the context ladder's Mac numbers are records and not a table in notes outside this repo.
 
 What a record says
 ------------------
-runtime = litert-lm-<backend>, -ynnpack with --enable_ynnpack=true (the Android arms); task =
+runtime = litert-lm-<backend> by default, suffix -ynnpack / -xnnpack with --enable_ynnpack=true / false. task =
 native-benchmark-<prefill>x<decode> from the command's --benchmark_prefill_tokens / --benchmark_decode_tokens;
 conditions.contextTokens = its --max_num_tokens. The engine sizes the graph's KV placeholder to that flag at load and
 logs `magic_number=<M>, target_number=<N>`: a launch whose console has no such line, or another N, is no number
@@ -52,6 +52,7 @@ import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
 import parsers  # noqa: E402
+from run_cell import arm_name  # noqa: E402
 
 HARNESS = "2026-10-mac-litert-cli-v1"
 # what a device snapshot keeps from --like: the machine, not a run (thermal) or an app build (buildConfiguration)
@@ -84,14 +85,11 @@ def to_record(entry, text, like, args, raw_log):
     f = flags_of(entry["command"])
     ctx = int(f["max_num_tokens"])
     backend = f["backend"]
-    ynn = f.get("enable_ynnpack") == "true"
-    runtime = f"litert-lm-{backend}" + ("-ynnpack" if ynn else "")
+    ynn = None
+    if backend == "cpu":
+        ynn = {"true": True, "false": False, "1": True, "0": False}.get(f.get("enable_ynnpack"))
+    runtime = arm_name("litert-lm", backend, ynn)
     metrics = parsers.parse_litert(text)
-    lines = parsers.litert_side_lines(text)
-    counts = parsers.ynnpack_counts(text)
-    off = parsers.litert_side_off_device(lines, backend, ynn, counts)
-    if not off and f.get("enable_ynnpack") == "false" and any(counts.values()):
-        off = f"{sum(counts.values())} YNNPACK lines with --enable_ynnpack=false"
     kv = sorted({(int(m), int(n)) for m, n in RE_KV.findall(text)})
     rc = last_int(RE_EXIT, text)
     rss = last_int(RE_RSS, text)
@@ -104,7 +102,7 @@ def to_record(entry, text, like, args, raw_log):
         "kvAllocation": [{"magicNumber": m, "targetNumber": n} for m, n in kv],
         "engineBuild": args.engine_build,
         "engineCommand": " ".join(entry["command"]).replace(home, "~"),
-        "backendRegistered": lines, "exitCode": rc,
+        **parsers.litert_backend_conditions(text, backend, ynn), "exitCode": rc,
         "elapsedSeconds": float(real[-1]) if real else None,
         "hostOverlap": {"verdict": entry["verdict"], "samples": entry.get("hostSamples")},
         "engineCache": entry.get("engineCache"),
@@ -112,10 +110,7 @@ def to_record(entry, text, like, args, raw_log):
     }
     if footprint is not None:
         conditions["timePeakFootprintMB"] = round(footprint / 1048576, 1)
-    if backend == "cpu":
-        conditions.update(enableYnnpack=ynn, ynnpackLines=counts)
-    if off:
-        conditions["backendOffReason"] = off
+    if "backendOffReason" in conditions:
         conditions["protocolFlags"].append("backend-not-registered")
     if rc not in (0, None):
         conditions["protocolFlags"].append(f"engine-exit-{rc}")

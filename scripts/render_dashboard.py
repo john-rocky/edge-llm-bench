@@ -101,6 +101,8 @@ def arm_of(plat, runtime, opts):
     (onnxruntime-genai-cpu / onnxruntime-genai-webgpu)."""
     if runtime == "onnxruntime-genai" and opts.get("backend"):
         return f"{runtime}-{opts['backend']}"
+    if plat == "android" and runtime == "litert-lm" and opts.get("ynnpack") == "0":
+        return "litert-lm-cpu-xnnpack"
     if plat in ("android", "windows", "ios") and runtime == "litert-lm" and opts.get("ynnpack") == "1":
         # a CPU row with YNNPACK asked for (cells ynnpack=1: run_cell.py --ynnpack, run_ddp_ios_lm.lay_out)
         return f"{runtime}-{opts.get('backend', 'cpu')}-ynnpack"

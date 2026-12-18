@@ -1074,12 +1074,26 @@ def check_warm_native(tmp):
         "so_files": {"libLiteRt.so": so_sha},
     }
 
+    cells_endurance = os.path.join(tmp, "endurance.cells")
+    for value in ("0", "1"):
+        write(cells_endurance, f"android litert-lm org/m endurance-chat-30m backend=cpu engine-build={eng_tag} "
+                               f"ynnpack={value} file=mwarm.litertlm runs=1\n")
+        try:
+            run_ddp.select_cells(cells_endurance, "m1q-36", None, all_runtimes=True)
+            refused = None
+        except SystemExit as exc:
+            refused = str(exc)
+        ok(refused and "endurance-chat takes no ynnpack=" in refused,
+           f"DDP refuses ynnpack={value} on CPU endurance before planning a job")
+
     cells_warm = os.path.join(tmp, "warm-native.cells")
     write(
         cells_warm,
         "android litert-lm org/m native-benchmark-1024x256 backend=gpu file=mwarm.litertlm runs=1\n"
         "android litert-lm org/m native-benchmark-1024x256 backend=gpu regime=warm file=mwarm.litertlm runs=1\n"
         f"android litert-lm org/m native-benchmark-1024x256 backend=cpu engine-build={eng_tag} ynnpack=1 regime=warm file=mwarm.litertlm runs=1\n"
+        f"android litert-lm org/m native-benchmark-1024x256 backend=cpu engine-build={eng_tag} ynnpack=0 regime=warm file=mwarm.litertlm runs=1\n"
+        "android litert-lm org/m native-benchmark-1024x256 backend=cpu regime=warm file=mwarm.litertlm runs=1\n"
         "android litert-lm org/m short-chat backend=gpu regime=warm file=mwarm.litertlm runs=1\n",
     )
 
@@ -1095,7 +1109,7 @@ def check_warm_native(tmp):
     warm_job = pw["jobs"][1] if len(pw["jobs"]) > 1 else {}
     ynn_warm_job = pw["jobs"][2] if len(pw["jobs"]) > 2 else {}
     skip_reasons = [(c["task"], r) for c, r, _ in pw["skips"]]
-    ok(len(pw["jobs"]) == 3
+    ok(len(pw["jobs"]) == 5
        and skip_reasons == [("short-chat", "warm-regime-not-supported")]
        and "--num_iterations=" not in cold_job.get("command", "")
        and "regime" not in cold_job
@@ -1126,6 +1140,8 @@ def check_warm_native(tmp):
             f"{main_sha}  {run_cell.DEV_DIR}/litert_lm_main\n"
             f"{adv_sha}  {run_cell.DEV_DIR}/litert_lm_advanced_main\n"
             f"{so_sha}  {run_cell.DEV_DIR}/libLiteRt.so\n"
+            f"{adv_sha}  {run_cell.ENGINES_DIR}/{eng_tag}/litert_lm_advanced_main\n"
+            f"{so_sha}  {run_cell.ENGINES_DIR}/{eng_tag}/libLiteRt.so\n"
             f"{model_sha}  {warm_job['modelDevice']}\n"
         )
         write(os.path.join(art_dir, "provenance.txt"), prov)
@@ -1173,6 +1189,38 @@ def check_warm_native(tmp):
         "executionStartTime": "2026-12-14T00:00:00Z", "executionEndTime": "2026-12-14T00:05:00Z",
         "resultType": "PASSED", "ddpSessionDir": "ddp/session-warm/j02/exec-warm",
     }
+    partition = ("VERBOSE: Replacing 3 out of 3 node(s) with delegate (YNNPackDelegate) node, "
+                 "yielding 1 partitions for subgraph 0 (decode).\n")
+    for job, requested, suffix, flag, clean in (
+            (pw["jobs"][2], "on", "-ynnpack", "true", True),
+            (pw["jobs"][3], "off", "-xnnpack", "false", False),
+            (pw["jobs"][4], "default", "", None, True)):
+        arm = "litert-lm-cpu" + suffix
+        command = job["command"]
+        ok(job["arm"] == arm and job["stem"].startswith(arm + "_")
+           and (f"--enable_ynnpack={flag} " in command if flag else "--enable_ynnpack" not in command),
+           f"cpu {requested}: {arm} command and stem")
+        out = os.path.join(tmp, arm)
+        os.makedirs(out)
+        log = "enable_ynnpack: auto\n" + partition + good_out
+        with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+            written, _ = record.records_for_execution(job, _make_exec(arm, log), out, meta)
+        c = json.load(open(written[0][0] + ".json"))["conditions"]
+        ok(written[0][1] == clean and c["ynnpackRequested"] == requested and c["cpuKernels"] == "ynnpack"
+           and c["ynnpackMode"] == "auto" and c["ynnpackLines"] == {"ops": 0, "partitions": 1},
+           f"cpu {requested}: YNNPACK partition, clean={clean}")
+
+    side = dict(pw["jobs"][4], engineBuild=eng_tag)
+    side_out = os.path.join(tmp, "side-default")
+    os.makedirs(side_out)
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+        written, _ = record.records_for_execution(side, _make_exec("side-default", partition + good_out), side_out, meta)
+    rec = json.load(open(written[0][0] + ".json"))
+    c = rec["conditions"]
+    ok(rec["engineVersion"] == eng_tag and not written[0][1] and "backend-not-registered" in c.get("protocolFlags", [])
+       and c.get("backendOffReason") == "1 YNNPACK lines without --enable_ynnpack",
+       "default CPU side build with tag equal to version requires an auto echo")
+
     rec_out = os.path.join(tmp, "rec-warm")
     os.makedirs(rec_out)
     with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):

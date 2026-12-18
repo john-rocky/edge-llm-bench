@@ -1261,6 +1261,24 @@ def main():
     else:
         print("  skip  the committed lock has no iPhone mlx-swift-lm block with a since day and its own revision")
 
+    arms = ("litert-lm-cpu", "litert-lm-cpu-xnnpack", "litert-lm-cpu-ynnpack")
+    items = [(arm, {"runtime": arm, "model": {"id": "org/m"}, "task": session_check.PROTOCOL_CELL,
+                    "conditions": {"contextTokens": 4096},
+                    "metrics": {"promptTokenCount": 1024, "generatedTokenCount": 128}}) for arm in arms]
+    check = session_check.Check(raw, {"repos": {}})
+    for arm, rec in items:
+        line = f"{arm} org/m {rec['task']} rc=1"
+        ok(check.cell_records(line, items) == 1, f"FAILURES.txt matches only {arm}")
+        check.check_cell_protocol(arm, [(arm, rec)], arm, rec["task"])
+    ok(len(check.findings) == 3 and all(f["rule"] == "protocol-off" and "context 4096" in f["detail"]
+                                       and "generated 128" in f["detail"] for f in check.findings),
+       "protocol-off checks context and token counts on all three CPU arms")
+    flat = [(a, dict(items[0][1], runtime=a)) for a in ("litert-lm-cpu", "litert-lm-cpu-xnnpack", "litert-lm-npu",
+                                                        "executorch-xnnpack")]
+    ok([check.cell_records(f"{rt} org/m {session_check.PROTOCOL_CELL} rc=1", flat)
+        for rt in ("litert-lm", "executorch", "litert-lm-npu")] == [1, 1, 1],
+       "a bare runtime's line counts its flat arms, never a side build's")
+
     print(f"--- protocol-off: a LiteRT-LM headline cell off the protocol FAILs; other arms and tasks are "
           f"not read (the LiteRT-LM cells on LEADER, {LEADER_PLATFORM})")
     if LEADER_PLATFORM:

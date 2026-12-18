@@ -341,8 +341,14 @@ def structural_exclusions():
             reason = next((p.split("=", 1)[1] for p in parts[4:]
                            if p.startswith("exclude=")), None)
             if reason:
+                runtime = parts[1]
+                if runtime == "litert-lm":
+                    if "ynnpack=0" in parts[4:]:
+                        runtime = "litert-lm-cpu-xnnpack"
+                    elif "ynnpack=1" in parts[4:]:
+                        runtime = "litert-lm-cpu-ynnpack"
                 out.setdefault(parts[0], set()).add(
-                    (parts[1], parts[2], parts[3], reason))
+                    (runtime, parts[2], parts[3], reason))
     return out
 
 

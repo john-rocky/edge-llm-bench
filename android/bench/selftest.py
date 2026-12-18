@@ -446,10 +446,20 @@ def lost(flag):
 
 
 def shell(cmd):
-    # "./" = actually running the driver; a bare mention (sha256sum for the
-    # witness stamp) must fall through to the real handlers
-    if "./litert_lm_endurance_main" in cmd:
+    # Ignore the sha256sum probe of the driver.
+    if "/litert_lm_endurance_main --backend=" in cmd:
+        with open(os.path.join(STATE, "endurance_cmd"), "w") as fh:
+            fh.write(cmd)
+        with open(mp(DEV + "/endurance_err.txt"), "w") as fh:
+            if "--backend=cpu" in cmd:
+                print("enable_ynnpack: auto", file=fh)
+                print("VERBOSE: Replacing 4 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, "
+                      "yielding 1 partitions for subgraph 0 (decode).", file=fh)
+                print("x" * 9000, file=fh)
         return endurance(cmd)
+    if cmd == "cat " + DEV + "/endurance_err.txt":
+        sys.stdout.write(open(mp(cmd.split()[-1])).read())
+        return 0
     if cmd.startswith("tail "):
         p = mp(cmd.split()[-1])
         if os.path.exists(p):
@@ -1066,6 +1076,28 @@ def check_pair_witness_helpers():
     ok(stems == ["litert-lm-gpu_m_l_" + task, "litert-lm-gpu_m_l_" + task + "__warm"],
        f"capture stem: cold unchanged, warm apart from it (got {stems})")
     import run_campaign
+    # Literal CPU defaults before ynnpack=, including the side build's cache namespace.
+    native = cold_cmd.replace("--backend=gpu", "--backend=cpu")
+    for name, ctx, regime, command in (
+            ("short-chat", None, "cold", "./litert_lm_main --backend=cpu --model_path=/m "
+             "--input_prompt_file=/p --max_output_tokens=128 --async=false"),
+            ("long-context-1024-gen256", 2048, "cold", "./litert_lm_advanced_main --backend=cpu --model_path=/m "
+             "--input_prompt_file=/p --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 "
+             "--async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"),
+            (task, 2048, "cold", native), (task, 2048, "warm", native + " --num_iterations=2")):
+        for tag in (None, "v0.21.0"):
+            engine = f"{run_cell.ENGINES_DIR}/{tag}" if tag else None
+            cmd = run_cell.engine_command("litert-lm", "cpu", "/m", name, "/p", 256 if ctx else 128, None, ctx,
+                                          engine_dir=engine, regime=regime)[0]
+            arm = run_cell.arm_name("litert-lm", "cpu")
+            stem = run_cell.capture_stem("litert-lm", "cpu", "m/l", name, "m", ctx, regime=regime)
+            extra = "__ctx2048_file" + hashlib.sha256(b"m").hexdigest() if name.startswith("long-") else ""
+            marker = ".v0.21.0.sidecache" if tag else ""
+            ok(cmd == (engine or ".") + command[1:] and arm == "litert-lm-cpu"
+               and stem == "litert-lm-cpu_m_l_" + name + extra + ("__warm" if regime == "warm" else "")
+               and run_cell.litert_marker("/m", arm, tag) == f"{run_cell.DEV_DIR}/markers/m.cpu{marker}.cachebuilt",
+               f"default CPU command, arm, capture and marker unchanged ({tag}, {name}, {regime})")
+
     with tempfile.TemporaryDirectory() as out:
         for name in (stems[0] + "_2026-12-12T00-00-00_run1.json", stems[1] + "_2026-12-12T00-00-01_run1.json"):
             open(os.path.join(out, name), "w").close()
@@ -1248,6 +1280,10 @@ def main():
     # (a) same size, other bytes, no marker: hashed, pushed again, hashed after the push
     assert os.path.getsize(sha_dev) == os.path.getsize(sha_model)
     rc, recs, hashed, pushed = sha_cell("a")
+    c = recs[0][1]["conditions"] if recs else {}
+    ok(c.get("ynnpackRequested") == "default" and c.get("cpuKernels") == "unknown"
+       and c.get("ynnpackLines") == {"ops": 0, "partitions": 0} and c["ynnpackMode"] is None,
+       "flat cpu: no echo or delegate leaves the mode and kernels unknown")
     ok(rc == 0 and pushed == [sha_rel] and len(hashed) == 2
        and open(sha_dev, "rb").read() == open(sha_model, "rb").read(),
        f"push_verified: a same-size copy with other bytes is hashed, pushed again and hashed after "
@@ -1509,6 +1545,23 @@ def main():
            "endurance raw console log stored (stored-report-rule)")
     ok(not os.path.exists(os.path.join(out_c, "FLAGGED.txt")),
        "clean endurance capture not flagged")
+
+    # The flat CPU driver's startup evidence can precede more than 8 KiB of diagnostics.
+    cells_cpu = os.path.join(tmp, "endurance-cpu.cells")
+    with open(cells_cpu, "w") as fh:
+        fh.write(f"android litert-lm fake/model endurance-chat-30m runs=1 "
+                 f"backend=cpu context-tokens=1024 file={litert_model}\n")
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-endurance-cpu"), cells_cpu)
+    out = os.path.join(raw_root, "selftest-endurance-cpu", "app-path-android")
+    rows = records(out, "litert-lm-cpu_")
+    c = rows[0][1]["conditions"] if rows else {}
+    cmd = open(os.path.join(state, "endurance_cmd")).read()
+    ok(rc == 0 and len(rows) == 1 and rows[0][1]["runtime"] == "litert-lm-cpu"
+       and "LD_LIBRARY_PATH=." in cmd and "./litert_lm_endurance_main --backend=cpu" in cmd
+       and "--enable_ynnpack" not in cmd and c.get("ynnpackRequested") == "default"
+       and c["ynnpackMode"] == "auto" and c.get("ynnpackLines") == {"ops": 0, "partitions": 0}
+       and c.get("cpuKernels") == "xnnpack" and "backendOffReason" not in c and not c.get("protocolFlags"),
+       f"CPU endurance reads the mode and XNNPACK before the last 8 KiB of stderr (got {cmd!r}, {c})")
 
     # --- campaign D: endurance crash mid-session (failed-runs-stay) --------
     spec_d = {
@@ -2767,7 +2820,7 @@ def main():
         ("windows litert-lm m/l short-chat backend=npu file=x_intel_PTL.litertlm context-tokens=2048",
          "no context-tokens="),
         ("windows llama.cpp m/g short-chat backend=npu file=x.gguf context-tokens=2048", "windows llama.cpp takes no"),
-        # a cpu / gpu row may name a LiteRT-LM side build (2026-10-20); ynnpack=1 = a cpu row on one
+        # a cpu / gpu row may name a LiteRT-LM side build; ynnpack=1|0 = a cpu row on one
         ("android litert-lm m/l short-chat backend=gpu engine-build=main-20260821-selfbuilt file=x.litertlm", None),
         ("android litert-lm m/l native-benchmark-1024x256 backend=cpu engine-build=main-20260821-selfbuilt "
          "ynnpack=1 file=x.litertlm context-tokens=2048", None),
@@ -2775,6 +2828,24 @@ def main():
          "file=x.litertlm", "ynnpack=1 is a backend=cpu row on a side build"),
         ("android litert-lm m/l short-chat backend=cpu ynnpack=1 file=x.litertlm",
          "ynnpack=1 is a backend=cpu row on a side build"),
+        ("android litert-lm m/l short-chat backend=cpu ynnpack=0 file=x.litertlm",
+         "ynnpack=0 is a backend=cpu row on a side build"),
+        ("android litert-lm m/l short-chat backend=gpu engine-build=a ynnpack=0 file=x.litertlm",
+         "ynnpack=0 is a backend=cpu row on a side build"),
+        ("android litert-lm m/l short-chat backend=cpu engine-build=a ynnpack=auto file=x.litertlm",
+         "want 1|0"),
+        ("android litert-lm m/l endurance-chat-30m backend=cpu file=x.litertlm", None),
+        ("android litert-lm m/l asr-rtf-librispeech-82s backend=cpu engine-build=v0.21.0 ynnpack=0 "
+         "file=x.litertlm", "do not support ynnpack="),
+        ("android litert-lm m/l vl-describe-catcouch-gen64 backend=cpu engine-build=v0.21.0 ynnpack=1 "
+         "file=x.litertlm", "do not support ynnpack="),
+        ("android litert-lm m/l endurance-chat-30m backend=cpu engine-build=a ynnpack=0 file=x.litertlm",
+         "ynnpack=0 is a backend=cpu row on a side build"),
+        ("android litert-lm m/l endurance-chat-30m backend=cpu engine-build=a ynnpack=1 file=x.litertlm",
+         "ynnpack=1 is a backend=cpu row on a side build"),
+        ("windows litert-lm m/l short-chat backend=cpu ynnpack=0 context-tokens=2048", "flags take only =1"),
+        ("ios litert-lm m/l short-chat backend=cpu ynnpack=0", "flags take only =1"),
+        ("mac litert-lm m/l short-chat backend=cpu ynnpack=0", "flags take only =1"),
         # mac / ios / windows: a litert-lm cpu row's --litert-ynnpack on (mac 2026-10-27: the yardstick; ios: the
         # DDP app, run_ddp_ios_lm.py --app-arg; windows: litert_lm_advanced_main_windows.exe); not gpu
         ("mac litert-lm m/l short-chat backend=cpu ynnpack=1", None),
@@ -2824,10 +2895,12 @@ def main():
     with open(path_v, "w") as fh:
         fh.write("android litert-lm m/l native-benchmark-1024x256 backend=cpu engine-build=a file=x.litertlm "
                  "context-tokens=2048\n"
+                 "android litert-lm m/l native-benchmark-1024x256 backend=cpu engine-build=a ynnpack=0 "
+                 "file=x.litertlm context-tokens=2048\n"
                  "android litert-lm m/l native-benchmark-1024x256 backend=cpu engine-build=a ynnpack=1 "
                  "file=x.litertlm context-tokens=2048\n")
     errors, _ = validate_cells.validate_file(path_v)
-    ok(not errors, f"validate_cells: one cpu row with and one without ynnpack=1 are two cells (got {errors})")
+    ok(not errors, f"validate_cells: default, ynnpack=0 and ynnpack=1 are three cells (got {errors})")
     with open(path_v, "w") as fh:
         fh.write("android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm context-tokens=2048\n"
                  "android litert-lm m/l native-benchmark-1024x256 backend=gpu file=x.litertlm context-tokens=2048 "
@@ -2925,6 +2998,12 @@ def main():
                         "--ynnpack is a litert-lm --backend cpu row on a side build"),
                        (["--runtime", "litert-lm", "--backend", "cpu", "--ynnpack"],
                         "--ynnpack is a litert-lm --backend cpu row on a side build"),
+                       (["--runtime", "litert-lm", "--backend", "cpu", "--no-ynnpack"],
+                        "--no-ynnpack is a litert-lm --backend cpu row on a side build"),
+                       (["--runtime", "litert-lm", "--backend", "gpu", "--no-ynnpack", "--engine-build", npu_tag],
+                        "--no-ynnpack is a litert-lm --backend cpu row on a side build"),
+                       (["--runtime", "litert-lm", "--backend", "cpu", "--ynnpack", "--no-ynnpack",
+                         "--engine-build", npu_tag], "not allowed with argument"),
                        (["--runtime", "litert-lm", "--backend", "npu", "--engine-build", npu_tag,
                          "--context-tokens", "2048"], "no --context-tokens"),
                        (["--runtime", "llama.cpp", "--backend", "cpu"], "without --backend is the CPU arm"),
@@ -2937,6 +3016,14 @@ def main():
                             "--out", os.path.join(tmp, "refused")],
                            env=env, capture_output=True, text=True)
         ok(p.returncode == 2 and want in p.stderr, f"run_cell refuses {' '.join(argv)}: {p.stderr.strip()[-110:]!r}")
+    for flag in ("--ynnpack", "--no-ynnpack"):
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"),
+                            "--runtime", "litert-lm", "--backend", "cpu", "--engine-build", "a", flag,
+                            "--model-id", "m/l", "--file", litert_model, "--task", "endurance-chat-30m",
+                            "--out", os.path.join(tmp, "refused"), "--dry-run"],
+                           env=env, capture_output=True, text=True)
+        ok(p.returncode == 2 and "endurance-chat takes neither" in p.stderr,
+           f"run_cell refuses {flag} for CPU endurance before planning a command")
     p = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "litert-lm",
                         "--backend", "npu", "--engine-build", npu_tag, "--model-id", "m/l", "--file", npu_bundle,
                         "--task", "short-chat", "--runs", "1", "--out", os.path.join(tmp, "refused"),
@@ -3472,15 +3559,17 @@ def main():
                  f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=cpu engine-build={sb_tag} "
                  f"local=1 file={litert_model} context-tokens=2048\n"
                  f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=cpu engine-build={sb_tag} "
-                 f"ynnpack=1 local=1 file={litert_model} context-tokens=2048\n")
+                 f"ynnpack=1 local=1 file={litert_model} context-tokens=2048\n"
+                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=cpu engine-build={sb_tag} "
+                 f"ynnpack=0 local=1 file={litert_model} context-tokens=2048\n")
     errors, _ = validate_cells.validate_file(cells_s)
     ok(not errors, f"side build cells validate (got {errors})")
     flat_before = {n: open(os.path.join(dev, n)).read() for n in ("litert_lm_main", "litert_lm_advanced_main")}
     if os.path.exists(cmds):
         os.remove(cmds)
-    schedule([40.0, 41.0, 30.0, 31.0])
+    schedule([40.0, 41.0, 30.0, 31.0, 32.0])
     print(f"--- campaign S (LiteRT-LM cpu / gpu side build {sb_tag} under BENCH_SITTING=1: gpu short-chat x2, "
-          "cpu protocol, cpu protocol with ynnpack=1)")
+          "cpu protocol with default, ynnpack=1 and ynnpack=0)")
     env_s = dict(env, CAMPAIGN="selftest-s", BENCH_TEST_PINS=sb_pins_path, BENCH_SITTING="1")
     # a marker from before the side builds read the model through their own link (caches beside
     # the flat copy, which they no longer read): it must not count (run 1 below stays firstEver)
@@ -3492,6 +3581,25 @@ def main():
     gpu_s = [r for _, r in records(out_s, "litert-lm-gpu_")]
     cpu_s = [r for _, r in records(out_s, "litert-lm-cpu_")]
     ynn_s = [r for _, r in records(out_s, "litert-lm-cpu-ynnpack_")]
+    xnn_s = [r for _, r in records(out_s, "litert-lm-cpu-xnnpack_")]
+    x = xnn_s[0]["conditions"] if xnn_s else {}
+    ok(len(xnn_s) == 1 and xnn_s[0]["runtime"] == "litert-lm-cpu-xnnpack"
+       and x.get("engineCommand", "").endswith(" --enable_ynnpack=false")
+       and x.get("ynnpackMode") == "0" and x.get("ynnpackRequested") == "off" and x.get("enableYnnpack") is False
+       and x.get("cpuKernels") == "xnnpack" and x.get("ynnpackLines") == {"ops": 0, "partitions": 0}
+       and not x.get("protocolFlags")
+       and os.path.exists(os.path.join(dev, "markers", os.path.basename(sb_model) + f".cpu-xnnpack.{sb_tag}.sidecache.cachebuilt")),
+       f"side cpu, ynnpack=0: explicit false, separate arm and marker (got {x})")
+    for cell in rcmp.parse_cells(cells_s)[1]:
+        if cell["opts"]["backend"] == "cpu":
+            label = rcmp.arm_of(cell) if "ynnpack" in cell["opts"] else "litert-lm/cpu"
+            ok(rcmp.launch_label(cell) == f"{label} fake/side native-benchmark-1024x256",
+               f"launch label for {label}")
+            paths = rcmp.cell_records(cell, out_s)
+            row = json.load(open(paths[0])) if len(paths) == 1 else {}
+            ok(row.get("runtime") == rcmp.arm_of(cell)
+               and rcmp.planned_command(cell)[0].endswith(row["conditions"]["engineCommand"].split(" ", 1)[1]),
+               f"side cpu: planned command and capture match {rcmp.cell_id(cell)}")
     gpu_lines = ["Choose backend: gpu", "enable_ynnpack: 0", "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
                  "Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered.",
                  "XNNPACK CPU accelerator registered."] + [
@@ -3532,10 +3640,12 @@ def main():
            and cpu_s[0]["engineArtifact"] == ynn_s[0]["engineArtifact"] == sb_sha["litert_lm_advanced_main"],
            f"side cpu: XNNPACK and YNNPACK are two arms of one binary (got {cpu_s[0]['runtime']}, {ynn_s[0]['runtime']})")
         ok(c0.get("enableYnnpack") is False and c0.get("ynnpackLines") == {"ops": 0, "partitions": 0}
-           and not c0.get("engineCommand", "").endswith("--enable_ynnpack=true") and not c0.get("protocolFlags"),
-           f"side cpu, ynnpack off: no flag in the command, no YNNPACK line, not flagged (got {c0.get('ynnpackLines')}, "
+           and c0.get("ynnpackMode") == "0" and c0.get("ynnpackRequested") == "default" and c0.get("cpuKernels") == "xnnpack"
+           and "--enable_ynnpack" not in c0.get("engineCommand", "") and not c0.get("protocolFlags"),
+           f"side cpu, default: no flag in the command, no YNNPACK line, not flagged (got {c0.get('ynnpackLines')}, "
            f"{c0.get('protocolFlags')})")
         ok(c1.get("enableYnnpack") is True and c1.get("ynnpackLines") == {"ops": 2, "partitions": 3}
+           and c1.get("ynnpackMode") == "1" and c1.get("ynnpackRequested") == "on" and c1.get("cpuKernels") == "ynnpack"
            and c1.get("engineCommand") == (f"LD_LIBRARY_PATH={sb_dev} {sb_dev}/litert_lm_advanced_main --backend=cpu "
                                            f"--model_path={sb_link} --benchmark --benchmark_prefill_tokens=1024 "
                                            "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 "
@@ -3553,7 +3663,7 @@ def main():
        f"side build: the model read through a link in the build's dir to the pushed copy (its caches beside the "
        f"link, apart from the flat build's): {link_path} -> {os.readlink(link_path) if os.path.islink(link_path) else None}")
     shells = open(cmds).read().splitlines() if os.path.exists(cmds) else []
-    ok(len(shells) == 4 and all(s.startswith(f"cd /data/local/tmp/llmbench && LD_LIBRARY_PATH={sb_dev} taskset f0 "
+    ok(len(shells) == 5 and all(s.startswith(f"cd /data/local/tmp/llmbench && LD_LIBRARY_PATH={sb_dev} taskset f0 "
                                              f"{sb_dev}/litert_lm_") for s in shells)
        and {n: open(os.path.join(dev, n)).read() for n in ("litert_lm_main", "litert_lm_advanced_main")} == flat_before,
        f"side build: every shell runs the build's own tool and libs, the flat dir untouched: {shells[:1]}")
@@ -3601,6 +3711,27 @@ def main():
     # the Pixel 8a, 2026-12-19), so the launch ran as asked; under any other echo it is still another arm's launch.
     part = ("VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 "
             "partitions for subgraph 2 (decode).\n")
+    import run_profile
+    control = os.path.join(tmp, "control.json")
+    for flags in (["backend-not-registered"], []):
+        with open(control, "w") as fh:
+            json.dump({"conditions": {"exitCode": 0, "protocolFlags": flags},
+                       "metrics": {"decodeTokensPerSecond": 31}, "model": {"sha256": "fake"}}, fh)
+        ok(run_profile.usable_control(control) == (not flags), f"profile control with flags {flags}")
+    profile_cell = dict(runtime="litert-lm", model_id="fake/side", task="native-benchmark-1024x256",
+                        opts={"backend": "cpu", "engine-build": "v0.21.0"})
+    with patch.multiple(run_profile.run_cell, ensure_model=lambda *a: (sb_model, litert_model), adb=lambda *a: "",
+                        observed_engine=lambda *a: ("v0.21.0", "sha"), run_once=lambda *a, **kw: (part, 0, None)), \
+         patch.multiple(run_profile, thermal_status=lambda s: (0, "nominal"), screen_conditions=lambda s: {},
+                        device_info=lambda s: {}, battery=lambda s: dict(batteryLevel=1, batteryState="full")):
+        reason = None
+        try:
+            run_profile.profiled_run(profile_cell, 2048, None, 60, tmp, control, "side", "cpu")
+        except run_profile.PairError as exc:
+            reason = str(exc)
+        ok(reason == "1 YNNPACK lines without --enable_ynnpack",
+           f"profile checks a default CPU side build even when its tag equals its version ({reason})")
+
     op = "ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.\n"
     for echo, asked, want in (("enable_ynnpack: auto\n", False, None),
                               ("enable_ynnpack: auto\n", True, None),
@@ -3630,6 +3761,31 @@ def main():
                                              parsers.ynnpack_counts(text))
         ok(got == "1 YNNPACK lines without --enable_ynnpack",
            f"{name} line, then a reply that says auto: flagged (got {got!r})")
+    xpart = part.replace("YNNPackDelegate", "TfLiteXNNPackDelegate")
+    for noise in ("with delegate (YNNPackDelegate) node\nwith delegate (TfLiteXNNPackDelegate) node\n",
+                  "The engine says " + part + "See " + op, part.replace("284", "0"), xpart.replace("284", "0")):
+        for request in (True, False):
+            c = parsers.litert_backend_conditions(noise, "cpu", request)
+            ok(c["cpuKernels"] == "unknown" and c["ynnpackLines"] == {"ops": 0, "partitions": 0}
+               and ("backendOffReason" in c) == request,
+               f"no delegate evidence from {noise[:50]!r}, requested {request}")
+    # the engine compiles a signature when the prefill first needs it, after it has said that the conversation runs
+    c = parsers.litert_backend_conditions(
+        "I0000 00:00:1.0 1 litert_lm_lib.cc:1310] Running single-turn conversation\n" + part, "cpu", False)
+    ok(c["cpuKernels"] == "ynnpack" and "backendOffReason" in c, "a signature compiled late counts")
+    for late in (part, part.replace("VERBOSE: ", "INFO: ")):
+        c = parsers.litert_backend_conditions("I0000 00:00:1.0 1 litert_lm_lib.cc:461] BenchmarkInfo:\n" + late, "cpu", False)
+        ok(c["cpuKernels"] == "ynnpack" and "backendOffReason" in c, "and one compiled in a later iteration")
+    c = parsers.litert_backend_conditions(xpart + "reply with delegate (YNNPackDelegate)\n", "cpu", False)
+    ok(c["cpuKernels"] == "xnnpack" and "backendOffReason" not in c, "reply cannot override XNNPACK")
+    for evidence, kernels in (("", "unknown"), (op, "unknown"), (op + xpart, "xnnpack"), (xpart + part, "ynnpack")):
+        text = part + "===ENGINE_OUTPUT===\nenable_ynnpack: auto\n" + evidence
+        for request in (None, True, False):
+            c = parsers.litert_backend_conditions(text, "cpu", request)
+            seen = op in evidence or part in evidence
+            ok(c["ynnpackMode"] == "auto" and c["cpuKernels"] == kernels
+               and ("backendOffReason" in c) == (request is not None and request != seen),
+               f"CPU request {request}, echo auto, {kernels} partitions, counts {c['ynnpackLines']}")
     quiet = "===ENGINE_OUTPUT===\nChoose backend: cpu\nenable_ynnpack: auto\n"
     ok(parsers.litert_side_off_device(parsers.litert_side_lines(quiet), "cpu", False, parsers.ynnpack_counts(quiet)) is None
        and parsers.litert_side_off_device(parsers.litert_side_lines(quiet), "cpu", True, parsers.ynnpack_counts(quiet))

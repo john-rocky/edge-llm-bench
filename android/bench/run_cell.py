@@ -34,10 +34,11 @@ Design decisions (methodology/android.md):
     with --engine-build <tag> runs a LiteRT-LM build other than the flat pin
     (its two tools and its seven prebuilt libraries, flat in
     {DEV_DIR}/engines/<tag>/) by absolute path with LD_LIBRARY_PATH=<that
-    dir>: the flat pinned build the weekly rows run is never touched. --ynnpack
-    (cpu only) adds --enable_ynnpack=true, for a build that carries YNNPACK
-    (--define=litert_enable_ynnpack=true), and is arm litert-lm-cpu-ynnpack, so
-    its runs never pool with the XNNPACK ones of the same build.
+    dir>: the flat pinned build the weekly rows run is never touched. On a CPU
+    side build --ynnpack / --no-ynnpack set --enable_ynnpack=true / false
+    (arms litert-lm-cpu-ynnpack / -xnnpack). Neither flag leaves the choice
+    to the engine (arm litert-lm-cpu). Endurance uses the flat pinned driver
+    and accepts neither flag.
   - side-build witness and device lines: the tool's sha AND every shared lib
     its pin lists (engine-pins.json so_files) must match, else the stamp is
     'unknown'; the engine's own device lines (llama.cpp: registry, `using
@@ -847,17 +848,22 @@ def context_prompt(runtime, task, context_tokens):
             and not task.startswith(("native-", "endurance-")))
 
 
-def arm_name(runtime, backend, ynnpack=False):
-    """The recorded runtime = arm identity: litert-lm-<backend> (litert-lm-cpu-ynnpack with
-    YNNPACK asked for), llama.cpp-<backend> for a llama.cpp side build on the npu / gpu device,
+def arm_name(runtime, backend, ynnpack=None):
+    """The recorded runtime = arm identity: litert-lm-<backend> (suffix -ynnpack or -xnnpack
+    for explicit CPU requests), llama.cpp-<backend> for a llama.cpp side build on the npu / gpu device,
     the bare runtime otherwise (the CPU llama.cpp arm stays `llama.cpp`)."""
     if runtime == "litert-lm":
-        return f"litert-lm-{backend}" + ("-ynnpack" if ynnpack else "")
+        return f"litert-lm-{backend}" + {None: "", True: "-ynnpack", False: "-xnnpack"}[ynnpack]
     return f"{runtime}-{backend}" if backend else runtime
 
 
+def litert_marker(model_dev, arm, side_build):
+    build_key = f".{side_build}.sidecache" if side_build else ""
+    return f"{DEV_DIR}/markers/{os.path.basename(model_dev)}.{arm.removeprefix('litert-lm-')}{build_key}.cachebuilt"
+
+
 def capture_stem(runtime, backend, model_id, task, file_hint=None,
-                 context_tokens=None, round_mode=False, ynnpack=False, regime="cold"):
+                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold"):
     arm = arm_name(runtime, backend, ynnpack)
     stem = f"{arm}_{model_id.replace('/', '_')}_{task}"
     # Preserve legacy filenames, including native/endurance captures. The new
@@ -935,13 +941,13 @@ WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the
 
 
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
-                   context_tokens, engine_dir=None, ynnpack=False, engine_build=None, bench_phase=None,
+                   context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
                    regime="cold"):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
-    with the flat build's commands; its env comes from launch_env. ynnpack = LiteRT-LM on the
-    CPU with --enable_ynnpack=true. bench_phase = one launch of a llama-bench run
+    with the flat build's commands; its env comes from launch_env. ynnpack = True / False for
+    --enable_ynnpack=true / false, None for no flag. bench_phase = one launch of a llama-bench run
     (LLAMA_BENCH_PHASES: its count flags, llama_bench_counts; a side build's flags on both);
     None = the one-process form. regime = "cold" (every row's default: one measured iteration in a
     fresh process, the command unchanged byte for byte) or "warm" (warm_capable rows only: the same
@@ -990,7 +996,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         ctx_note = context_tokens or "bundle-default"
         # the flat pinned build from the cwd; a cpu / gpu side build by absolute path
         tools = engine_dir or "."
-        ynn = " --enable_ynnpack=true" if ynnpack else ""
+        ynn = "" if ynnpack is None else f" --enable_ynnpack={str(ynnpack).lower()}"
         if task.startswith("native-benchmark-"):
             # ONLY advanced_main consumes the benchmark token counts (verified
             # in v0.16.0 sources AND on device: the plain main ran its default
@@ -1556,10 +1562,13 @@ def main():
                     help=f"side build on the device, {ENGINES_DIR}/<tag> (an android/engine-pins.json "
                          "key): llama.cpp's {bin,lib}, a LiteRT-LM build flat (the NPU build, or a "
                          "cpu / gpu build other than the pin); without it the flat pinned build")
-    ap.add_argument("--ynnpack", action="store_true",
-                    help="litert-lm --backend cpu on a side build: --enable_ynnpack=true (the build "
-                         "carries YNNPACK: --define=litert_enable_ynnpack=true); arm "
-                         "litert-lm-cpu-ynnpack (cells ynnpack=1)")
+    ynn = ap.add_mutually_exclusive_group()
+    ynn.add_argument("--ynnpack", action="store_true", default=None,
+                     help="litert-lm cpu side build: --enable_ynnpack=true, arm litert-lm-cpu-ynnpack "
+                          "(ynnpack=1). Omit both flags for the engine default (litert-lm-cpu)")
+    ynn.add_argument("--no-ynnpack", dest="ynnpack", action="store_false",
+                     help="litert-lm cpu side build: --enable_ynnpack=false, arm litert-lm-cpu-xnnpack "
+                          "(ynnpack=0)")
     ap.add_argument("--model-id", required=True)
     ap.add_argument("--file", default=None, help="artifact filename inside the HF repo "
                                                  "(onnxruntime-genai: the GenAI folder's path in it)")
@@ -1609,10 +1618,11 @@ def main():
         ap.error("litert-lm on the NPU is a side build: pass --backend npu and --engine-build together "
                  "(the Qualcomm dispatch runs in a LiteRT-LM build with its libraries, "
                  f"{ENGINES_DIR}/<tag>)")
-    if args.ynnpack and not (args.runtime == "litert-lm" and args.backend == "cpu" and args.engine_build):
-        ap.error("--ynnpack is a litert-lm --backend cpu row on a side build (--engine-build <tag>, a "
-                 "build with --define=litert_enable_ynnpack=true): the flat pinned build carries no "
-                 "YNNPACK, and the engine refuses --enable_ynnpack=true without it")
+    if args.ynnpack is not None and endurance_cell.ENDURANCE_TASK.match(args.task):
+        ap.error("endurance-chat takes neither --ynnpack nor --no-ynnpack")
+    if args.ynnpack is not None and not (args.runtime == "litert-lm" and args.backend == "cpu" and args.engine_build):
+        flag = "--ynnpack" if args.ynnpack else "--no-ynnpack"
+        ap.error(f"{flag} is a litert-lm --backend cpu row on a side build (--engine-build <tag>)")
     if args.runtime == "litert-lm" and args.engine_build and args.backend == "npu" and (
             args.context_tokens is not None or args.task.startswith("endurance-")):
         ap.error("litert-lm on the NPU runs on the bundle's own KV cache: no --context-tokens (an "
@@ -1808,12 +1818,9 @@ def main():
         # a side build's caches are its own, beside its link to the model (side_model_path): its
         # marker names the build and that cache place (".sidecache": a marker written while the
         # side builds still read the flat path describes caches they no longer read), and
-        # YNNPACK's runs keep one of their own. A GPU side build's marker counts only while its
+        # each CPU arm keeps its own. A GPU side build's marker counts only while its
         # program cache is there (a removed side dir leaves the markers behind).
-        build_key = ((("-ynnpack" if args.ynnpack else "") + f".{args.engine_build}.sidecache")
-                     if litert_side else "")
-        marker = (f"{DEV_DIR}/markers/"
-                  f"{os.path.basename(model_dev)}.{args.backend}{build_key}.cachebuilt")
+        marker = litert_marker(model_dev, arm, args.engine_build if litert_side else None)
         if paired:
             marker = marker.replace(".cachebuilt", f".{engine_artifact}.ctx{args.context_tokens}.cachebuilt")
         cache_there = (f" && ls {model_cmd}_*_mldrift_program_cache.bin >/dev/null 2>&1"
@@ -2002,21 +2009,11 @@ def main():
                          "engineCommand": f"{env} {cmd}", "backendRegistered": lines}
             if not parsers.litert_npu_registered(lines):
                 backend_flags = ["backend-not-registered"]
-        elif litert_side:
-            # the build's lines (the backend it chose, the accelerators registered, the KV cache
-            # of its settings echo, the model signatures' delegation) and, on the CPU, YNNPACK's
-            # per-op lines and partitions; a launch that shows another device (a GPU signature
-            # on a CPU delegate, YNNPACK absent when asked for, or present when not asked for and not
-            # the engine's own auto choice) is flagged
-            lines = parsers.litert_side_lines(console)
-            side_cond = {"engineBuild": args.engine_build, "engineCommand": f"{env} {cmd}",
-                         "backendRegistered": lines}
-            counts = parsers.ynnpack_counts(console)
-            if args.backend == "cpu":
-                side_cond.update(enableYnnpack=args.ynnpack, ynnpackLines=counts)
-            off = parsers.litert_side_off_device(lines, args.backend, args.ynnpack, counts)
-            if off:
-                side_cond["backendOffReason"] = off
+        elif litert_side or arm == "litert-lm-cpu":
+            side_cond = parsers.litert_backend_conditions(console, args.backend, args.ynnpack, litert_side)
+            if litert_side:
+                side_cond.update(engineBuild=args.engine_build, engineCommand=f"{env} {cmd}")
+            if "backendOffReason" in side_cond:
                 backend_flags = ["backend-not-registered"]
         elif et and args.engine_build:
             # an ExecuTorch build other than the pinned tag (its runner dirs carry the label)
@@ -2047,14 +2044,6 @@ def main():
         if arm == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             accel_cond = {"gpuAccelerator": accel_value, "gpuAcceleratorLine": accel_line}
-        # the flat pinned build's CPU launch that shows YNNPACK (v0.21.0 takes it by itself for some
-        # models): which kernels ran is part of the number, so the record says it; a launch without
-        # a YNNPACK line keeps the record it always had
-        elif arm == "litert-lm-cpu" and not args.engine_build:
-            counts = parsers.ynnpack_counts(console)
-            if any(counts.values()):
-                accel_cond = {"ynnpackMode": parsers.ynnpack_mode(parsers.litert_side_lines(console)),
-                              "ynnpackLines": counts}
 
         if extended and not paired:
             invalid = console.lower().count("invalid decode")

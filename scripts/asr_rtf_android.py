@@ -328,6 +328,8 @@ def main():
             continue
         if opts.get("exclude"):
             log(f"SKIPPED {rt} {mid} {task} reason={opts['exclude']}"); continue
+        if "ynnpack" in opts:
+            sys.exit(f"{mid} {task}: this runner takes no ynnpack=")
         model_name = MODEL_NAMES[mid]
         org, name = mid.split("/", 1)
         cands = glob.glob(os.path.expanduser(f"~/.cache/huggingface/hub/models--{org}--{name}/snapshots/*/{opts['file']}"))

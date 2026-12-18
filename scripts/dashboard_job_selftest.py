@@ -1884,6 +1884,21 @@ def gate_deadline_cases(tmp, dj):
     sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
     import run_campaign as rc
 
+    cpu_cells = os.path.join(tmp, "cpu.cells")
+    with open(cpu_cells, "w") as fh:
+        for opt in ("", "ynnpack=0", "ynnpack=1"):
+            fh.write(f"android litert-lm org/m short-chat backend=cpu engine-build=a {opt} runs=1\n")
+    labels = [rc.launch_label(c) for c in rc.parse_cells(cpu_cells)[1]]
+    planned = [label for label, _, _ in hold_eta.stage_rows(cpu_cells, "android", None)]
+    sitting = hold_eta.Sitting()
+    sitting.feed("[2026-11-02 07:00:00] $ gtimeout --kill-after=60 600 bench matrix cpu.cells --platform android")
+    for label, seconds in zip(labels, (0, 10, 30)):
+        sitting.feed(f"=== {label} (07:00:{seconds:02d})")
+    sitting.feed("[2026-11-02 07:01:00] bench matrix exit 0")
+    ok(labels == planned and len(set(labels)) == 3 and labels[0] == "litert-lm/cpu org/m short-chat"
+       and sitting.own_lengths() == {(label, 1): [elapsed] for label, elapsed in zip(labels, (10, 20, 30))},
+       "hold ETA plans and times the three Android LiteRT-LM CPU arms separately")
+
     # 1. the runner fed the 2026-11-02 Galaxy S26 b1 timeline: round 3/3 over at 07:45:16 (the first re-run's launch
     # at 07:48:16 less the 180 s cooldown), two cells flagged; the launches it timed for them that morning (the
     # launch line to its record's time, results/raw/2026-11-02-dashboard-v1-s26-b1-android: short-chat 28 / 60 / 38 s,

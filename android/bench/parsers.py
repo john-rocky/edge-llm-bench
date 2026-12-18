@@ -615,24 +615,37 @@ LITERT_SIDE_LINE_PATTERNS = (
     # arch=blackwell, vendor=nvidia, backend=Direct3D 12, adapterType=Discrete GPU")
     re.compile(r"Selected adapter: .+"),
     re.compile(r"[XY]NNPACK CPU accelerator registered\."),
-    re.compile(r"Replacing \d+ out of \d+ node\(s\) with delegate \(\S+\) node, yielding \d+ partitions? for "
-               r"subgraph \d+ \((?:prefill\w*|decode\w*)\)\.?"),
 )
-RE_YNNPACK_OP = re.compile(r"delegates/ynnpack/")
-RE_YNNPACK_PARTITION = re.compile(r"with delegate \(YNNPackDelegate\)")
-RE_COMPILE_LINE = re.compile(r"delegates/ynnpack/|with delegate \(")
+RE_YNNPACK_OP = re.compile(r"^(?:ERROR|INFO|WARNING|VERBOSE): (?:\S+/)?delegates/ynnpack/\S+?\.cc(?::\d+)?:?(?=\s|$)")
+RE_DELEGATION = re.compile(
+    r"^(?:VERBOSE|INFO): Replacing [1-9]\d* out of [1-9]\d* node\(s\) with delegate \((\S+)\) node, "
+    r"yielding [1-9]\d* partitions? for subgraph \d+(?: \([^()]*\))?\.?$")
 RE_SIDE_DELEGATE = re.compile(r"with delegate \((\S+)\) node.*\((?:prefill\w*|decode\w*)\)")
 CPU_DELEGATES = ("TfLiteXNNPackDelegate", "YNNPackDelegate")
 
 
-def litert_side_lines(text):
-    """The engine output's lines of a LiteRT-LM cpu / gpu side build (LITERT_SIDE_LINE_PATTERNS), in
-    order, each once, runs of blanks folded, addresses as <addr> — conditions.backendRegistered of
-    such a launch. Absent lines stay absent. The engine echoes its settings before it compiles the model, so
-    an enable_ynnpack line after the first compile line is a reply's text and is left out."""
-    out, compiling = [], False
+def _litert_evidence(text):
+    """(distinct lines for backendRegistered, YNNPACK line counts, CPU kernels) of one launch. The whole output is
+    read: the engine compiles some signatures only when a prefill first needs them, in a later iteration too. The
+    lines' own form keeps a prompt or reply out."""
+    out, compiling, xnnpack = [], False, False
+    counts = {"ops": 0, "partitions": 0}
     for line in text.split("===ENGINE_OUTPUT===", 1)[-1].splitlines():
-        compiling = compiling or bool(RE_COMPILE_LINE.search(line))
+        if RE_YNNPACK_OP.match(line):
+            compiling = True
+            counts["ops"] += 1
+            continue
+        delegation = RE_DELEGATION.match(line)
+        if delegation:
+            compiling = True
+            if delegation[1] == "YNNPackDelegate":
+                counts["partitions"] += 1
+            elif delegation[1] == "TfLiteXNNPackDelegate":
+                xnnpack = True
+            signature = line.split(": ", 1)[1]
+            if RE_SIDE_DELEGATE.search(signature) and signature not in out:
+                out.append(signature)
+            continue
         for rx in LITERT_SIDE_LINE_PATTERNS:
             m = rx.search(line)
             if m:
@@ -644,7 +657,13 @@ def litert_side_lines(text):
                 if found not in out:
                     out.append(found)
                 break
-    return out
+    kernels = "ynnpack" if counts["partitions"] else "xnnpack" if xnnpack else "unknown"
+    return out, counts, kernels
+
+
+def litert_side_lines(text):
+    """Distinct settings, accelerator and signature lines in engine order, addresses as <addr>."""
+    return _litert_evidence(text)[0]
 
 
 # Where a LiteRT-LM GPU launch's GPU accelerator came from (2026-11-03): the engine's own
@@ -695,9 +714,8 @@ def litert_gpu_accelerator(text):
 
 
 def ynnpack_counts(text):
-    """{"ops": YNNPACK's per-op lines, "partitions": its partitions} in one launch's engine output."""
-    engine = text.split("===ENGINE_OUTPUT===", 1)[-1]
-    return {"ops": len(RE_YNNPACK_OP.findall(engine)), "partitions": len(RE_YNNPACK_PARTITION.findall(engine))}
+    """Counts of YNNPACK per-op lines and lines reporting positive partitions."""
+    return _litert_evidence(text)[1]
 
 
 def ynnpack_mode(lines):
@@ -711,13 +729,29 @@ def ynnpack_mode(lines):
     return None
 
 
-def litert_side_off_device(lines, backend, ynnpack, counts):
+def litert_backend_conditions(text, backend, ynnpack, side=True):
+    """Keep the flag passed, the engine echo and the delegate evidence separate."""
+    lines, counts, kernels = _litert_evidence(text)
+    check = side or ynnpack is not None
+    cond = {"backendRegistered": lines} if check else {}
+    if backend == "cpu":
+        cond.update(ynnpackMode=ynnpack_mode(lines), ynnpackLines=counts, cpuKernels=kernels,
+                    ynnpackRequested={None: "default", True: "on", False: "off"}[ynnpack])
+        if check:
+            cond["enableYnnpack"] = ynnpack is True
+    if check:
+        off = litert_side_off_device(lines, backend, ynnpack is True, counts, explicit_off=ynnpack is False)
+        if off:
+            cond["backendOffReason"] = off
+    return cond
+
+
+def litert_side_off_device(lines, backend, ynnpack, counts, *, explicit_off=False):
     """Why a LiteRT-LM cpu / gpu side-build launch did not run where its arm says, or None. Read on
     positive evidence only (litert_lm_main short-chat launches print neither the backend choice nor
     the delegation on v0.18.0, so an absent line flags nothing): another backend chosen; on gpu, a
-    model signature taken by a CPU delegate; on cpu, YNNPACK's lines absent when the arm asks for it
-    (--enable_ynnpack=true) or present when it does not, unless the engine's settings echo says auto
-    (ynnpack_mode): then the engine picked YNNPACK itself, which is what the row asked for."""
+    model signature taken by a CPU delegate. CPU overrides must match YNNPACK's lines.
+    Without a flag only an auto echo permits those lines."""
     chose = [ln.split(": ", 1)[1] for ln in lines if ln.startswith("Choose backend: ")]
     if chose and chose[-1] != backend:
         return f"chose backend {chose[-1]}"
@@ -732,6 +766,8 @@ def litert_side_off_device(lines, backend, ynnpack, counts):
     seen = counts["ops"] + counts["partitions"]
     if ynnpack and not seen:
         return "no YNNPACK line"
+    if explicit_off and seen:
+        return f"{seen} YNNPACK lines with --enable_ynnpack=false"
     if not ynnpack and seen and ynnpack_mode(lines) != "auto":
         return f"{seen} YNNPACK lines without --enable_ynnpack"
     return None

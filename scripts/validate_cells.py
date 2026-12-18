@@ -61,9 +61,7 @@ NATIVE_TASK = re.compile(r"^native-benchmark-\d+x\d+$")
 # duration is part of the task id, like the long-context sweep variants.
 ENDURANCE_TASK = re.compile(r"^endurance-chat-\d+m$")
 INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait"}
-# ynnpack=1: an android litert-lm backend=cpu row on a side build with YNNPACK (run_cell.py --ynnpack,
-# arm litert-lm-cpu-ynnpack), or a mac litert-lm backend=cpu row (yardstick --litert-ynnpack on)
-FLAG_KEYS = {"anchor", "manual", "local", "ynnpack"}          # value must be 1
+FLAG_KEYS = {"anchor", "manual", "local"}          # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
             # litert-lm on Mac / iPhone: where a task run stops at its output budget — engine (the
@@ -162,7 +160,10 @@ def parse_line(line):
         if k in INT_KEYS:
             if not v.isdigit():
                 raise ValueError(f"{k}={v!r} is not an integer")
-        elif k in FLAG_KEYS:
+        elif k == "ynnpack" and plat == "android":
+            if v not in ("1", "0"):
+                raise ValueError(f"ynnpack={v!r} (want 1|0)")
+        elif k in FLAG_KEYS or k == "ynnpack":
             if v != "1":
                 raise ValueError(f"{k}={v!r} (flags take only =1)")
         elif k in STR_KEYS:
@@ -347,6 +348,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             if ENDURANCE_TASK.match(task) and opts.get("runs", "1") != "1":
                 errors.append(f"{where}: endurance cells take runs=1 — one "
                               "session per cell; sessions are never pooled")
+            if "ynnpack" in opts and (ASR_TASK.match(task) or VL_TASK.match(task)):
+                errors.append(f"{where}: asr-rtf-* and vl-* runners do not support ynnpack=")
             if ASR_TASK.match(task):
                 # v1 instrument = LiteRT-LM's own ASR CLI on the Mac; the litert
                 # backend is arm identity (litert-lm-cpu / -gpu never pool) and
@@ -453,16 +456,16 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             # LiteRT-LM runtime with the Qualcomm dispatch libraries, named by engine-build=
             # (docs/dashboard-cells-v1.md "LiteRT-LM on the NPU"); cpu / gpu run the pinned build,
             # or with engine-build= a LiteRT-LM build other than the pin (android/README.md
-            # "Side builds"), and ynnpack=1 asks a cpu row's build for YNNPACK
+            # "Side builds"), and ynnpack=1|0 overrides the CPU build's default
             if plat == "android" and rt == "litert-lm":
                 if opts.get("backend") == "npu" and not opts.get("engine-build"):
                     errors.append(f"{where}: android litert-lm backend=npu and engine-build=<tag> go "
                                   "together (the NPU runs a LiteRT-LM side build with the Qualcomm "
                                   "dispatch libraries)")
-                if opts.get("ynnpack") == "1" and not (opts.get("backend") == "cpu" and opts.get("engine-build")):
-                    errors.append(f"{where}: ynnpack=1 is a backend=cpu row on a side build "
-                                  "(engine-build=<tag> of a build with --define=litert_enable_ynnpack=true; "
-                                  "the flat pinned build carries no YNNPACK)")
+                if "ynnpack" in opts and not (opts.get("backend") == "cpu" and opts.get("engine-build")
+                                              and not ENDURANCE_TASK.match(task)):
+                    errors.append(f"{where}: ynnpack={opts['ynnpack']} is a backend=cpu row on a side build "
+                                  "(engine-build=<tag>)")
                 if (opts.get("backend") == "npu" and not opts.get("exclude")
                         and (opts.get("context-tokens") or ENDURANCE_TASK.match(task))):
                     errors.append(f"{where}: android litert-lm backend=npu runs on the bundle's own KV "
@@ -492,7 +495,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 # against a LiteRT-LM with --define=litert_enable_ynnpack=true)
                 # ios: the same, through the DDP app (run_ddp_ios_lm.py --app-arg=--litert-ynnpack
                 # --app-arg=on; the LiteRT-LM lab build compiled with LITERTLM_YNNPACK)
-                # windows: litert_lm_advanced_main_windows.exe --litert_lm_enable_ynnpack=true
+                # windows: litert_lm_advanced_main_windows.exe --enable_ynnpack=true
                 if not (plat in ("mac", "ios", "windows") and rt == "litert-lm" and opts.get("backend") == "cpu"):
                     errors.append(f"{where}: ynnpack= is read for android litert-lm rows and mac / ios / windows "
                                   "litert-lm backend=cpu rows only (android/bench/run_cell.py "

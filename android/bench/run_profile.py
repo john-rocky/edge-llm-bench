@@ -18,13 +18,15 @@ Per cell (and per context size when --max-num-tokens is given):
      controls go to <campaign>/profiles/controls-ctx<N>/ instead: rows that
      differ only in context size would pool into one median in the summary,
      and the CPU step scales with the allocated context.
-  2. the PROFILED twin: the same on-device command plus --enable_profiling.
+  2. the PROFILED twin adds --enable_profiling and runs one iteration,
+     even for a regime=warm control that runs two iterations.
      Its console log, a copy of the control's log and a record go to
      <campaign>/profiles/ as <tag>_<backend>_prof.log, <tag>_<backend>_ctrl.log
      and <tag>_<backend>.prof.json — outside app-path*/, so build_summary.py
      never counts the profiled rate as speed (the record also carries
      conditions.profiling=true and provenance.controlRecord). The tag is
-     model + bundle file + PxD + context, and an existing <tag>_<backend>
+     model + bundle file + PxD + context, with _ynnpack for ynnpack=1 or
+     _xnnpack for ynnpack=0. An existing <tag>_<backend>
      pair is never overwritten (the cell is skipped with the reason).
 Then scripts/profile/profile_report.py writes profiles/PROFILE.md and
 profile-table.csv. Exit 0 when every pair is complete, 1 when a pair lacks
@@ -80,7 +82,9 @@ def load_record(path):
 
 def usable_control(path):
     rec = load_record(path)
-    return (rec.get("conditions", {}).get("exitCode") == 0
+    conditions = rec.get("conditions", {})
+    return (conditions.get("exitCode") == 0
+            and "backend-not-registered" not in (conditions.get("protocolFlags") or [])
             and bool(rec.get("metrics", {}).get("decodeTokensPerSecond")))
 
 
@@ -125,9 +129,10 @@ def profiled_run(cell, ctx, serial, timeout, prof_dir, control_path, tag, backen
     if engine_dir:
         model_cmd = run_cell.side_model_path(engine_dir, model_dev)
         run_cell.adb(["shell", f"mkdir -p {os.path.dirname(model_cmd)} && ln -sf {model_dev} {model_cmd}"], serial)
+    ynnpack = run_campaign.ynnpack_option(cell["opts"])
     cmd, binname, sampler, ctx_note = run_cell.engine_command(
         cell["runtime"], backend, model_cmd, cell["task"], None, None, None, ctx,
-        engine_dir=engine_dir, engine_build=engine_build)
+        engine_dir=engine_dir, engine_build=engine_build, ynnpack=ynnpack)
     cmd += " --enable_profiling"
     engine_version, engine_artifact = run_cell.observed_engine(binname, pins, serial, engine_dir)
     raw_status, thermal_name = thermal_status(serial)
@@ -149,7 +154,7 @@ def profiled_run(cell, ctx, serial, timeout, prof_dir, control_path, tag, backen
     rec = {
         "schemaVersion": 1,
         "id": str(uuid.uuid4()),
-        "runtime": f"litert-lm-{backend}",
+        "runtime": run_campaign.arm_of(cell),
         "engineVersion": engine_version,
         "engineArtifact": engine_artifact,
         "engineBuild": engine_build,
@@ -172,7 +177,13 @@ def profiled_run(cell, ctx, serial, timeout, prof_dir, control_path, tag, backen
                        "controlLog": f"{tag}_{backend}_ctrl.log",
                        "note": "profiled run: the rate carries the profiler's cost and is not a speed row"},
     }
+    if backend == "cpu":
+        rec["conditions"].update(parsers.litert_backend_conditions(console, backend, ynnpack, side=bool(engine_build)))
+        if "backendOffReason" in rec["conditions"]:
+            rec["conditions"]["protocolFlags"] = ["backend-not-registered"]
     json.dump(rec, open(os.path.join(prof_dir, f"{tag}_{backend}.prof.json"), "w"), indent=2)
+    if "backendOffReason" in rec["conditions"]:
+        raise PairError(rec["conditions"]["backendOffReason"])
     d = metrics.get("decodeTokensPerSecond")
     if exit_code != 0 or not d:
         raise PairError(f"profiled run exit={exit_code} decode={d}")
@@ -271,6 +282,8 @@ def main():
                 file_stem = os.path.splitext(os.path.basename(cell["opts"].get("file", "")))[0]
                 tag = "_".join(x for x in (cell["model_id"].replace("/", "_"), file_stem, f"{p}x{d}",
                                            f"ctx{ctx}" if ctx else "") if x)
+                if "ynnpack" in cell["opts"]:
+                    tag += "_" + run_campaign.arm_of(cell).rsplit("-", 1)[1]
                 cid = f"{run_campaign.cell_id(cell)} ctx={ctx or 'bundle-default'}"
                 if os.path.exists(os.path.join(prof_dir, f"{tag}_{backend}_prof.log")):
                     note(skipped_path, f"CELL_SKIP {cid} reason=pair-already-stored ({tag}_{backend}); "

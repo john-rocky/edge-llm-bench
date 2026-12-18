@@ -278,13 +278,12 @@ def run(args):
     elapsed_wall = time.time() - t0
     sampler.stop()
 
-    # On-device stderr tail into the console log (engine error text lives
-    # there; the driver keeps stdout machine-parseable).
+    # Delegation is logged at startup, errors can come much later.
+    engine_log = ""
     try:
-        err_tail = rc.adb(["shell", f"tail -c 8192 {rc.DEV_DIR}/endurance_err.txt"],
-                          args.serial)
-        if err_tail.strip():
-            console.append("=== device endurance_err.txt (tail) ===\n" + err_tail)
+        engine_log = rc.adb(["shell", f"cat {rc.DEV_DIR}/endurance_err.txt"], args.serial)
+        if engine_log.strip():
+            console.append("=== device endurance_err.txt ===\n" + engine_log)
     except Exception:
         pass
 
@@ -375,6 +374,10 @@ def run(args):
         "provenance": {"rawLog": log_name,
                        "harness": "android/bench/endurance_cell.py"},
     }
+    if args.backend == "cpu":
+        rec["conditions"].update(rc.parsers.litert_backend_conditions(engine_log, "cpu", None, side=False))
+        if "backendOffReason" in rec["conditions"]:
+            rec["conditions"]["protocolFlags"] = ["backend-not-registered"]
     with open(os.path.join(args.out, base + ".json"), "w") as fh:
         json.dump(rec, fh, indent=2)
 
@@ -388,4 +391,4 @@ def run(args):
     if status != "completed":
         print(f"endurance session did not complete ({status}): "
               f"{failure_detail} — record kept (failed-runs-stay)", file=sys.stderr)
-    return 0 if status == "completed" else 1
+    return 0 if status == "completed" and "backendOffReason" not in rec["conditions"] else 1

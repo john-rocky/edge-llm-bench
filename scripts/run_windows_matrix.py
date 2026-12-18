@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Runs the windows rows of cells files through a pluggable executor.
+LiteRT-LM CPU rows use the engine default unless ynnpack=1 requests --enable_ynnpack=true.
 
 The Windows counterpart of scripts/run_mac_matrix.py and android/ddp/run_ddp.py. It plans the
 `windows` rows of one or more cells files (matrices/README.md grammar) using android/bench/run_cell.py's
@@ -280,7 +281,7 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
                 problems.append(f"{where}: ynnpack=1 is for litert-lm backend=cpu rows only")
             if adapter and ((rt, backend) != ("litert-lm", "gpu") or adapter not in ADAPTERS):
                 problems.append(f"{where}: adapter= is {'|'.join(sorted(ADAPTERS))} on a litert-lm backend=gpu row only")
-            arm = run_cell.arm_name(rt, backend or None, ynnpack) + (f"-{adapter}" if adapter else "")
+            arm = run_cell.arm_name(rt, backend or None, ynnpack or None) + (f"-{adapter}" if adapter else "")
             runs = int(opts.get("runs", "3"))
             rows.append(WinRow(len(rows), rt, backend, mid, task, runs, int(ctx or 0),
                                ynnpack, arm, opts.get("file", ""), adapter))
@@ -322,7 +323,7 @@ def lab_args(row: WinRow, model_filename: str, budget: int, gpu_substr: str = GP
         None,
         row.ctx or None,
         engine_dir="E",
-        ynnpack=row.ynnpack,
+        ynnpack=row.ynnpack or None,
     )[0]
     words, out = cmd.replace(THINKING_OFF_SH, THINKING_OFF_CMD).split()[1:], []
     while words:
@@ -487,15 +488,11 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
         return samples, cond, parsers.context_prompt_texts(console), not parsers.litert_npu_registered(lines)
     if row.runtime == "litert-lm":
         samples, cond = parsers.context_prompt_results(console, row.ctx, ctx["budget"])
-        lines = parsers.litert_side_lines(console)
-        counts = parsers.ynnpack_counts(console)
-        cond["backendRegistered"] = lines
-        if row.backend == "cpu":
-            cond.update(enableYnnpack=row.ynnpack, ynnpackLines=counts)
-        off = parsers.litert_side_off_device(lines, row.backend, row.ynnpack, counts)
+        cond.update(parsers.litert_backend_conditions(console, row.backend, row.ynnpack or None))
+        off = cond.get("backendOffReason")
         if row.backend == "gpu":
             cond["gpuAccelerator"], cond["gpuAcceleratorLine"] = parsers.litert_gpu_accelerator(console)
-            adapters = [ln for ln in lines if ln.startswith(ADAPTER_LINE)]
+            adapters = [ln for ln in cond["backendRegistered"] if ln.startswith(ADAPTER_LINE)]
             # the GPU the run ran on is the one its log selected (the cell's adapter= only asks for it)
             cond["gpuAdapter"] = adapters[-1][len(ADAPTER_LINE):] if adapters else None
             if row.adapter and not adapters:

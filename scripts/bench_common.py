@@ -357,7 +357,8 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
                             and runtime == "litert-lm")
         else:
             in_scope = (row.get("platform") in ("android", "windows")
-                        and runtime in ("litert-lm-cpu", "litert-lm-gpu", "litert-lm-gpu-igpu"))
+                        and runtime in ("litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
+                                    "litert-lm-gpu-igpu"))
         if in_scope:
             for mid, fname, since, carried, label in REPLACED_FILE_LABELS:
                 if (model_id == mid and captured >= since

@@ -740,7 +740,10 @@ def stage_rows(cells_path, platform_token, key):
     for c in load_cells(cells_path):
         if c["platform"] != platform_token or c["exclude"] or (key and key in c["exclude_on"]):
             continue
-        rows.append((launch_label(c["runtime"], c["opts"].get("backend"), c["model_id"], c["task"]),
+        runtime, backend = c["runtime"], c["opts"].get("backend")
+        if platform_token == "android" and "ynnpack" in c["opts"]:
+            runtime, backend = c["arm"], None
+        rows.append((launch_label(runtime, backend, c["model_id"], c["task"]),
                      int(c["opts"].get("runs", "3")), c["anchor"]))
     return rows
 

@@ -412,6 +412,26 @@ class Dashboard(unittest.TestCase):
             "litert-lm-cpu-ynnpack",
         )
 
+    def test_exclusions_name_only_explicit_cpu_overrides(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(render_leaderboard, "ROOT", tmp):
+            matrices = pathlib.Path(tmp) / "matrices"
+            matrices.mkdir()
+            (matrices / "test.cells").write_text("".join(
+                f"android litert-lm org/m short-chat backend=cpu engine-build=a {opt} exclude=memory\n"
+                for opt in ("", "ynnpack=0", "ynnpack=1")))
+            self.assertEqual(render_leaderboard.structural_exclusions(), {
+                "android": {(arm, "org/m", "short-chat", "memory") for arm in
+                            ("litert-lm", "litert-lm-cpu-xnnpack", "litert-lm-cpu-ynnpack")}})
+
+    def test_explicit_xnnpack_keeps_the_default_cpu_results_separate(self):
+        arm = "litert-lm-cpu-xnnpack"
+        cells = "android litert-lm org/model long-context-1024-gen256 backend=cpu engine-build=a ynnpack=0 context-tokens=2048\n"
+        rows = [row(42.0, runtime=arm, minute=i) for i in (21, 22, 23)]
+        out, md, _, _ = self.render(cells, rows)
+        self.assertIn(arm, md)
+        self.assertEqual(out[(arm, "org/model")]["decode_tps"], 42.0)
+        self.assertEqual(out[("litert-lm-cpu", "org/model")]["decode_tps"], 30.0)
+
     def test_a_cpu_arm_keeps_the_line(self):
         # the exemption is a list of arm names (render_leaderboard.CPU_CAP_EXEMPT_ARMS): the arms an
         # Android cells row names for an NPU or GPU backend, and no CPU arm -> a CPU arm's run
@@ -871,6 +891,8 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                     "backend='cuda' (want cpu|gpu|npu)",
                 "windows litert-lm org/model short-chat backend=gpu ynnpack=1 context-tokens=2048\n":
                     "ynnpack= is read for android litert-lm rows and mac / ios / windows litert-lm backend=cpu rows only",
+                "windows litert-lm org/model short-chat backend=cpu ynnpack=0 context-tokens=2048\n":
+                    "flags take only =1",
                 "windows litert-lm org/model short-chat backend=gpu\n":
                     "windows rows need context-tokens=",
                 "windows litert-lm org/model native-benchmark-1024x256 backend=gpu context-tokens=2048\n":
@@ -1136,6 +1158,7 @@ class WindowsRunnerRows(unittest.TestCase):
             self.assertEqual(sorted((m["name"], m["bytes"]) for m in plan.job["models"]),
                              [("m-gpu.litertlm", 20), ("m.litertlm", 10)])
             self.assertIn("--model_path={model:m-gpu.litertlm}", plan.job["launches"][1]["args"])
+            self.assertFalse(any(a.startswith("--enable_ynnpack") for a in plan.job["launches"][0]["args"]))
             # a row that names no file cannot pick among two
             bare = self.cells(tmp, "windows litert-lm org/m short-chat backend=cpu context-tokens=2048\n")
             with self.assertRaisesRegex(ValueError, "--model-file"):
@@ -1157,6 +1180,42 @@ class WindowsRunnerRows(unittest.TestCase):
         self.assertEqual(recs[0]["conditions"]["threads"], 4)
         self.assertEqual(run_windows_matrix.engine_threads("x n_threads = 16 (n_threads_batch = 16) / 16"), 16)
         self.assertEqual(run_windows_matrix.engine_threads("no such line"), "engine default")
+
+    def test_windows_cpu_refuses_explicit_ynnpack_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cells = self.cells(tmp, "windows litert-lm org/m short-chat backend=cpu context-tokens=2048 ynnpack=0\n")
+            with self.assertRaisesRegex(ValueError, "flags take only =1"):
+                run_windows_matrix.load_rows([cells])
+
+    def test_cpu_ynnpack_request_and_partitions(self):
+        y = ("VERBOSE: Replacing 3 out of 3 node(s) with delegate (YNNPackDelegate) node, "
+             "yielding 1 partitions for subgraph 0 (decode).\n")
+        x = y.replace("YNNPackDelegate", "TfLiteXNNPackDelegate")
+        for option, suffix, flag, request, echo, lines, kernels, flagged in (
+                ("", "", None, "default", "auto", y, "ynnpack", False),
+                ("", "", None, "default", None, y, "ynnpack", True),
+                ("", "", None, "default", None, x, "xnnpack", False),
+                ("ynnpack=1", "-ynnpack", "true", "on", None, "", "unknown", True),
+                ("ynnpack=1", "-ynnpack", "true", "on", "1", x + y, "ynnpack", False)):
+            with self.subTest(option=option, echo=echo), tempfile.TemporaryDirectory() as tmp:
+                planned_line = f"windows litert-lm org/m short-chat backend=cpu context-tokens=2048 {option}"
+                cells = self.cells(tmp, planned_line + "\n")
+                planned, = run_windows_matrix.load_rows([cells])
+                self.assertEqual(planned.arm, "litert-lm-cpu" + suffix)
+                opts = validate_cells.parse_line(planned_line)[-1]
+                self.assertEqual(render_dashboard.arm_of("windows", "litert-lm", opts), planned.arm)
+                args = run_windows_matrix.lab_args(planned, "m.litertlm", 128)
+                self.assertEqual([a for a in args if a.startswith("--enable_ynnpack")],
+                                 [f"--enable_ynnpack={flag}"] if flag else [])
+                settings = f"enable_ynnpack: {echo}\n" if echo else ""
+                log = "max_tokens: 2048\n" + settings + lines + self.ITERATION * 2
+                _, c, _, off = run_windows_matrix._launch_fields(planned, log, {"budget": 128})
+                self.assertEqual(off, flagged)
+                self.assertEqual(c["ynnpackRequested"], request)
+                self.assertEqual(c["ynnpackMode"], echo)
+                self.assertIs(c["enableYnnpack"], request == "on")
+                self.assertEqual(c["cpuKernels"], kernels)
+                self.assertEqual(c["ynnpackLines"], {"ops": 0, "partitions": lines.count(y)})
 
     def test_npu_row_runs_the_bundle_on_its_own_cache(self):
         with tempfile.TemporaryDirectory(prefix="render-rules-winnpu-") as tmp:

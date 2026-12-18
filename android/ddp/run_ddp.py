@@ -7,23 +7,24 @@ the static wrapper android/ddp/ddp_cell.sh, our own LiteRT-LM build; docs/ddp-in
   CAMPAIGN=<name>-android android/ddp/run_ddp.py <cells> --device akita-35        # billed
   android/ddp/run_ddp.py --records-only results/raw/<campaign>     # records again from the pulled output
 
-(a) rows: run_campaign.parse_cells, android only; skipped with a reason (printed, SKIPPED.txt):
-    a runtime other than litert-lm, exclude= / manual=, a llama.cpp native-benchmark row (the
-    attached runner times it in two launches; a job runs one command per run), a side build
-    (backend=npu / engine-build=), anchor=1 (no session anchor on DDP), regime=warm on a row that is
+(a) Android rows from run_campaign.parse_cells. By default only litert-lm rows without
+    engine-build= run. --all-runtimes or BENCH_DDP_ALL_RUNTIMES=1 admits CPU and GPU
+    side builds (including LiteRT-LM CPU rows with ynnpack=1|0),
+    llama.cpp and executorch. Skipped with a reason (printed, SKIPPED.txt) are unsupported
+    runtimes, backend=npu, exclude= / manual=, anchor=1 (no session anchor on DDP), regime=warm on a row that is
     not a LiteRT-LM cpu / gpu native-benchmark row, exclude-on= naming the id's schedule key
     (android/ddp/devices.json -> ops/dashboard-v1/schedule.json), any exclude-on= on an id with
     no schedule key.
-(b) one job per row = runs= launches of run_campaign.planned_command's engine command on one
+(b) one job per row = runs= runs (two launches per llama-bench run) on one
     unit, inside the attached-phone route's sampler shell (run_cell.sampler_shell, built by the wrapper);
     one session per <= --jobs-per-session jobs; the CPU-cap wait before each run = the id's
     cpucapWaitSeconds in devices.json (absent: the attached-phone route's run_cell.CPUCAP_WAIT, 300 s).
-(c) pushes: the 9 engine files of android_pins' tag (each checked against engine-pins.json),
+(c) pushes: the engine files (each checked against engine-pins.json),
     the model (HF cache), the prompt; the wrapper is the job's binary; bucket objects are
     content-addressed under <--bucket>/automation/inputs/edge-llm-bench/. --engine-build <label>
     takes the engine files from <--bin-dir>/<label>/ and checks them against the litert-lm entry
-    <label> instead (android/scripts/pins_add.py writes it), for every row of the plan; the records'
-    witness then stamps that label as engineVersion.
+    <label> instead (android/scripts/pins_add.py writes it) for flat LiteRT-LM rows.
+    A row's engine-build= selects its own side build.
 (d) request bodies (the 2026-09-17 session's shape), POSTed to --project's sessions.
 (e) not with --dry-run: missing objects uploaded (gcloud storage ls / cp), one POST per session,
     the operation polled every --poll-seconds, the session read and pulled (gcloud storage cp -r)
@@ -337,7 +338,8 @@ def elapsed_basis(cell, stem, identifier, tag):
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
-                                         cell["task"], opts.get("file"), ctx, round_mode=True)}
+                                         cell["task"], opts.get("file"), ctx, round_mode=True,
+                                         ynnpack=run_campaign.ynnpack_option(opts))}
     found = []
     for s in sorted(stems):
         for path in glob.glob(os.path.join(ROOT, "results", "raw", "*", "app-path-android", s + "_*.json")):
@@ -444,9 +446,7 @@ def plan(cells_file, device_id, campaign, args):
         if per_run < 60:
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in --job-timeout {args.job_timeout}")
-        # ynnpack=1 (a litert-lm cpu row on a side build): the command carries --enable_ynnpack=true
-        # (run_campaign.planned_command), so the arm and the capture stem say so, as in run_cell.py
-        ynnpack = opts.get("ynnpack") == "1"
+        ynnpack = run_campaign.ynnpack_option(opts)
         arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
         stem = run_cell.capture_stem(rt, opts.get("backend"), cell["model_id"], cell["task"],
                                      filename, ctx, ynnpack=ynnpack, regime=regime)
@@ -928,7 +928,7 @@ def main(argv=None):
     ap.add_argument("--campaign", help="campaign dir name (default: env CAMPAIGN, else <date>-ddp-<id>-android)")
     ap.add_argument("--dry-run", action="store_true", help="plan, request bodies and estimate; no subprocess")
     ap.add_argument("--all-runtimes", action="store_true",
-                    help="wire llama.cpp (CPU + GPU side build) and executorch alongside litert-lm")
+                    help="include CPU/GPU side builds, llama.cpp and executorch")
     ap.add_argument("--executor", default="rest", choices=sorted(EXECUTORS),
                     help="session executor registered in EXECUTORS (default: rest)")
     ap.add_argument("--jobs-per-session", type=int, default=8)

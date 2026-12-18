@@ -431,6 +431,8 @@ def main():
             log(f"SKIPPED {rt} {mid} {task} backend={opts.get('backend')} reason={opts['exclude']}")
             skipped.append(f"SKIPPED {rt} {mid} {task} backend={opts.get('backend')} reason={opts['exclude']}")
             continue
+        if "ynnpack" in opts:
+            sys.exit(f"{mid} {task}: this runner takes no ynnpack=")
         if task not in TASK_SETS:
             sys.exit(f"unknown vl task {task!r}; known: {sorted(TASK_SETS)}")
         found = resolve_model(mid, opts["file"], model_dir)

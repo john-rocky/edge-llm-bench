@@ -127,7 +127,7 @@ PROTOCOL_CONTEXT, PROTOCOL_PREFILL, PROTOCOL_DECODE = 2048, 1024, 256
 # a declared context ladder of the protocol: one model id per allocation, ..._ctx<N> (protocol-off reads N)
 DECLARED_LADDER_RE = re.compile(r"_ctx(\d+)$")
 # LiteRT-LM's arms on the release build (registry_pin leaves litert-lm-npu out: a side build)
-LITERT_RUNTIMES = ("litert-lm", "litert-lm-cpu", "litert-lm-gpu")
+LITERT_RUNTIMES = ("litert-lm", "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu")
 # the platform blocks of environment.lock.json arms.litert-lm, each a pin from its since day (before
 # the ios block's since the iPhones read default_tag)
 LITERT_PIN_BLOCKS = ("mac", "android", "ios")
@@ -144,7 +144,7 @@ GPU_ACCELERATOR_ARMS = ("litert-lm-gpu",)
 # in its previous admitted sitting (same device, arm, model id, model sha256, task, context and prompt
 # version) before the sitting is held for a person; the one place the line is set
 PREFILL_DROP_PCT = 25.0
-# the arms prefill-drop reads: LiteRT-LM's (litert-lm, -cpu, -cpu-ynnpack, -gpu, -npu: the page's subject,
+# the arms prefill-drop reads: LiteRT-LM's (litert-lm, -cpu, -cpu-ynnpack, -cpu-xnnpack, -gpu, -npu: the page's subject,
 # ops/autopilot/regression-watch.json subject_arms). llama.cpp's short-chat prefill fell 25-61 % between admitted
 # sittings, mostly the anchor's Qwen3 0.6B row on the Pixel 8a (the dry run of 2026-11-03 over every Android
 # dashboard sitting since 2026-10-01: 19 of the 27 dirs the line would have held on every arm, 18 of them Pixel 8a
@@ -1006,16 +1006,19 @@ class Check:
 
     @staticmethod
     def cell_records(line, recs):
-        """Records of the cell a FAILURES.txt line names ("[FAIL ]<runtime> <model> <task> …"; an
-        Android line names the bare runtime, its records the backend arm)."""
+        """Records of the arm, model and task that a FAILURES.txt line names."""
         parts = line.split()
         if parts[:1] == ["FAIL"]:
             parts = parts[1:]
         if len(parts) < 3:
             return 0
         rt, model, task = parts[:3]
+        # a line of the flat Android build names the bare runtime, its records the backend arm; a side build's line
+        # names its own arm, so the arms only a side build has are never counted for another name
+        side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
         return sum(1 for _, r in recs
-                   if (r.get("runtime") == rt or (r.get("runtime") or "").startswith(rt + "-"))
+                   if (r.get("runtime") == rt or (r.get("runtime") or "").startswith(rt + "-")
+                       and r["runtime"] not in side_only)
                    and (r.get("model") or {}).get("id") == model and r.get("task") == task)
 
     def lines(self, name):

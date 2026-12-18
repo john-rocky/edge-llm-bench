@@ -9,9 +9,10 @@ android/bench/run_cell.py main's extended record (run_cell 1405-1563), plus:
   conditions.engineCache  what the engine's caches did in the run, read from its raw log (D13):
                   xnnpackWeightCache built / loaded / absent, gpuCache loaded / not-loaded / absent
   device.ddp      catalog id, fingerprint, serial (scripts/build_summary.py: the device column)
-  conditions.engineBuild (+ backendRegistered, backendOffReason)  a LiteRT-LM build whose name
-                  engineVersion does not carry (litert_build_name: v0.19.0-pregpu stamps v0.19.0),
-                  with run_cell's LiteRT-LM side-build lines and off-device check
+  conditions.engineBuild  a LiteRT-LM build whose name engineVersion does not carry
+                  (litert_build_name: v0.19.0-pregpu stamps v0.19.0)
+  conditions.backendRegistered, backendOffReason  run_cell's check for those builds and for
+                  CPU side builds even when the tag equals engineVersion
   conditions.gpuAccelerator, gpuAcceleratorLine  a LiteRT-LM GPU run's accelerator, prebuilt-dynamic /
                   static-source / unknown, and the engine's line it was read from
                   (parsers.litert_gpu_accelerator, as run_cell)
@@ -523,19 +524,13 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             launch_checks = {"invalidDecodeCount": invalid,
                              "protocolFlags": ["invalid-decode"] if invalid else []}
         side_cond, backend_flags = {}, []
-        if litert_build:
-            # as run_cell's LiteRT-LM side build: the build's name and lines (the backend it chose,
-            # the accelerators registered, the signatures' delegation; on the CPU, YNNPACK's lines);
-            # a launch that shows another device is flagged and kept out of every pool
-            lines = parsers.litert_side_lines(console)
-            side_cond = {"engineBuild": litert_build, "backendRegistered": lines}
-            counts = parsers.ynnpack_counts(console)
-            ynnpack = job["arm"] == run_cell.arm_name("litert-lm", "cpu", True)
-            if job["backend"] == "cpu":
-                side_cond.update(enableYnnpack=ynnpack, ynnpackLines=counts)
-            off = parsers.litert_side_off_device(lines, job["backend"], ynnpack, counts)
-            if off:
-                side_cond["backendOffReason"] = off
+        if litert_build or (runtime == "litert-lm" and job["backend"] == "cpu"):
+            ynnpack = {"litert-lm-cpu-ynnpack": True, "litert-lm-cpu-xnnpack": False}.get(job["arm"])
+            side_cond = parsers.litert_backend_conditions(console, job["backend"], ynnpack,
+                                                          side=bool(engine_build or litert_build))
+            if litert_build:
+                side_cond["engineBuild"] = litert_build
+            if "backendOffReason" in side_cond:
                 backend_flags = ["backend-not-registered"]
         elif engine_build and (runtime == "executorch" or (runtime == "llama.cpp" and not job["backend"])):
             # an ExecuTorch build other than the pinned tag, or a llama.cpp CPU side build: the
@@ -558,13 +553,6 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             if not parsers.llama_backend_registered(lines, device, run_cell.LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):
                 backend_flags = ["backend-not-registered"]
-        elif runtime == "litert-lm" and job["backend"] == "cpu":
-            # as run_cell's flat build (here also a side build litert_build_name gives no name): a launch that
-            # shows YNNPACK says so, any other record is unchanged
-            counts = parsers.ynnpack_counts(console)
-            if any(counts.values()):
-                side_cond = {"ynnpackMode": parsers.ynnpack_mode(parsers.litert_side_lines(console)),
-                             "ynnpackLines": counts}
         # as run_cell: every LiteRT-LM GPU run, flat or side build, names where its GPU accelerator
         # came from, with the engine's line (scripts/session_check.py gpu-accelerator-static)
         if job["arm"] == "litert-lm-gpu":

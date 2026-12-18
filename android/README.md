@@ -247,20 +247,44 @@ The runner starts the tools by absolute path with `LD_LIBRARY_PATH=$E` (the
 accelerator and sampler libraries load by name), runs the flat build's
 commands, and the witness reads both tools and the seven libs against the
 tag's pin; the flat pinned build is never touched, so the weekly rows keep
-it. `ynnpack=1` on such a cpu row adds `--enable_ynnpack=true` and is the arm
-`litert-lm-cpu-ynnpack`: the build must carry YNNPACK (LiteRT links its
-accelerator only under `--define=litert_enable_ynnpack=true`), and a launch
-that asks for it and logs none of YNNPACK's lines (its per-op
-`tflite/delegates/ynnpack/` lines, its `YNNPackDelegate` partitions), or logs
-them without asking (and without `enable_ynnpack: auto` in its settings echo,
-v0.21.0's default, where the engine picks YNNPACK by itself for some models),
-is flagged `backend-not-registered`
-(`conditions.ynnpackLines`, `backendOffReason`). Since 2026-11-03 such a build
-reads the model through a link of its own, `$E/models/<file>` → the pushed copy
+it.
+
+Omit `ynnpack=` to keep the `litert-lm-cpu` arm and pass no flag.
+Through v0.20.x this ran XNNPACK here. LiteRT-LM v0.21.0 defaults to `auto`.
+On Android a build with YNNPACK can choose it for non-Gemma models with SDPA
+ops and no `odml.fused_sdpa_cache_update` op. Android LiteRT-LM CPU rows
+with `engine-build=<tag>` can override that choice except on endurance,
+ASR and vision-language tasks.
+
+| Cells option | Runner option | Engine flag | Arm |
+| --- | --- | --- | --- |
+| `ynnpack=1` | `--ynnpack` | `--enable_ynnpack=true` | `litert-lm-cpu-ynnpack` |
+| `ynnpack=0` | `--no-ynnpack` | `--enable_ynnpack=false` | `litert-lm-cpu-xnnpack` |
+
+Enabling YNNPACK requires a build with `--define=litert_enable_ynnpack=true`.
+Endurance rows reject `ynnpack=` and run the flat pinned
+`litert_lm_endurance_main` without a YNNPACK flag.
+
+LiteRT-LM CPU speed and endurance records report `conditions.ynnpackRequested` (`default`,
+`on`, `off`), `ynnpackMode` (the settings echo before compilation, or `null`)
+and `ynnpackLines`. Its `ops` and `partitions` fields count per-op log lines
+and delegation lines reporting positive YNNPACK partitions. A single line
+reporting 284 partitions counts once. `cpuKernels` is `ynnpack` for a
+positive `YNNPackDelegate` delegation, `xnnpack` for positive
+`TfLiteXNNPackDelegate` delegations alone and `unknown` with neither.
+The side build's `enableYnnpack` stays true only for an explicit request to
+enable YNNPACK. A side build that logs no YNNPACK lines when asked for it,
+or any when disabled, gets `backend-not-registered` and `backendOffReason`.
+Without a flag, the side build accepts YNNPACK lines only with an
+`enable_ynnpack: auto` echo. A missing echo gives no exemption.
+
+Since 2026-11-03 a side build reads the model through a link of its own,
+`$E/models/<file>` → the pushed copy
 in `models/`: LiteRT-LM names its caches after the model path, so the build's
 GPU program and weight caches and XNNPACK cache sit beside its link, apart from
-the flat build's; its firstEver marker is `<file>.<backend>.<tag>.sidecache…`,
-and on the GPU it counts only while the program cache beside the link is there.
+the flat build's. Its firstEver marker is `<file>.<backend>.<tag>.sidecache…cachebuilt`,
+with `cpu-ynnpack` or `cpu-xnnpack` in place of `cpu` for an explicit override.
+On the GPU it counts only while the program cache beside the link is there.
 `v0.19.0-pregpu` (2026-11-03) is v0.19.0 at the pin's commit with Google's
 prebuilt GPU accelerator loaded at run time instead of the one built from source
 (`LITERTLM_TAG=v0.19.0 LITERTLM_GPU_ACCELERATOR=prebuilt
