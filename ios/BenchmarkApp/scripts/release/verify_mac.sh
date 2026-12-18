@@ -18,7 +18,7 @@ rm -f "$RESULTS/verified-bundle.txt"
     printf 'Symlinks: %s\n' "$count"
     [[ "$count" = 0 ]]
     shasum -a 256 -c BUNDLE.sha256
-    release_python verify-images "$bundle"
+    release_python verify-images "$bundle" "$COREAI_REV"
     DYLD_PRINT_LIBRARIES=1 BENCH_ENGINE_PINS_FILE="$bundle/engine-pins.json" \
         ./yardstick version > "$verify_dir/version.stdout" 2> "$verify_dir/dyld.log"
     printf 'yardstick version exit: 0\n'
@@ -29,8 +29,8 @@ rm -f "$RESULTS/verified-bundle.txt"
     release_python verify-trace "$bundle" "$verify_dir/dyld.log"
     ./yardstick list --json > "$verify_dir/catalog.json"
     /usr/bin/python3 -I -B -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' catalog.json "$verify_dir/catalog.json"
-    /usr/bin/python3 -I -B -c 'import json,sys; assert set(json.load(open(sys.argv[1]))["models"]) == {"llama.cpp", "litert-lm", "mlx-swift"}' "$verify_dir/catalog.json"
-    printf 'Three-engine catalog PASS\n'
+    /usr/bin/python3 -I -B -c 'import json,sys; assert set(json.load(open(sys.argv[1]))["models"]) == {"llama.cpp", "litert-lm", "mlx-swift", "core-ai"}' "$verify_dir/catalog.json"
+    printf 'Four-engine catalog PASS\n'
     release_python check-private-paths "$bundle" "$RUN" "$SRC" "${HOME:?HOME must be set}"
     printf '%s\n' "$bundle" > "$RESULTS/verified-bundle.txt"
 ) 2>&1 | tee "$log"

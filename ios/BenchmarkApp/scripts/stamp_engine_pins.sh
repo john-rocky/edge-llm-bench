@@ -140,7 +140,12 @@ fi
 # knowing which of the two engines ran). --dirty: a checkout with uncommitted edits to
 # tracked files is not the commit it names, so the pin says so (`-dirty` suffix).
 if [ -e "${V}/coreai-models" ]; then
-    COREAI_VER="$(git -C "${V}/coreai-models" describe --tags --always --dirty 2>/dev/null || true)"
+    if [ "${PROJECT_NAME:-}" = "YardstickRelease" ]; then
+        # The release fetches a single commit without tags. Keep its full identity.
+        COREAI_VER="$(git -C "${V}/coreai-models" describe --always --abbrev=40 --dirty)"
+    else
+        COREAI_VER="$(git -C "${V}/coreai-models" describe --tags --always --dirty 2>/dev/null || true)"
+    fi
     if [ -n "${COREAI_VER}" ]; then
         if grep -qrs "public struct StaticInputBuffer" "${V}/coreai-models/swift/Sources" 2>/dev/null; then
             COREAI_VER="${COREAI_VER}+static-inputs-patch"

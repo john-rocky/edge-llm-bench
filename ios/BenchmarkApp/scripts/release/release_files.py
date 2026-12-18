@@ -22,7 +22,7 @@ BUNDLE_KEYS = {
     "build_mode", "deviations", "bench_repo", "bench_commit", "llama_tag", "litertlm",
     "swift_conditions", "engine_pins", "macos", "xcode", "yardstick_version",
 }
-ENGINES = {"llama.cpp", "litert-lm", "mlx-swift"}
+ENGINES = {"llama.cpp", "litert-lm", "mlx-swift", "core-ai"}
 
 
 def require(condition, message):
@@ -56,10 +56,16 @@ def inside(root, *paths):
         require(path.resolve().is_relative_to(root), f"Path escapes {root}: {path}")
 
 
-def resolution(resolved, version, core_rev, lm_rev, packages, locked):
+def resolution(resolved, version, core_rev, lm_rev, packages, locked, mode=""):
     pins = read_json(Path(resolved))["pins"]
-    require(pins == read_json(Path(locked))["pins"],
-            "The staged SwiftPM graph differs from the committed release pins.")
+    original = read_json(Path(locked))["pins"]
+    if mode == "--extend-lock":
+        require(all(pin in pins for pin in original), "An existing release pin changed or disappeared.")
+        for pin in pins:
+            if pin not in original:
+                print(f"Added {pin['identity']} {pin['state']}")
+    else:
+        require(pins == original, "The staged SwiftPM graph differs from the committed release pins.")
     observed = {pin["identity"]: pin["state"] for pin in pins}
     for name, rev, tag in [("mlx-swift", core_rev, version), ("mlx-swift-lm", lm_rev, None)]:
         pin = observed[name]
@@ -131,6 +137,12 @@ def load_commands(binary):
     return libraries, commands, deps, rpaths
 
 
+def grammar_images(dependencies):
+    # CXGrammar is a source bridge at this pin. Only ship a framework if dyld needs it.
+    return sorted({Path("Frameworks") / dep.removeprefix("@rpath/") for dep in dependencies
+                   if re.fullmatch(r"@rpath/(C?XGrammar)\.framework/(?:Versions/[\w-]+/)?\1", dep)})
+
+
 def check_zip_member(archive, filename, binary, slice_prefix="macos-", exact_slice=False):
     expected = digest(binary)
     size = binary.stat().st_size
@@ -152,7 +164,7 @@ def check_zip_member(archive, filename, binary, slice_prefix="macos-", exact_sli
     raise ValueError(f"No matching {slice_prefix} binary for {filename} in {archive}")
 
 
-def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev, lm_rev, target):
+def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev, lm_rev, coreai_rev, target):
     root = Path(run)
     result = root / "results"
     app = root / "cache/release-project/ios/BenchmarkApp"
@@ -160,7 +172,7 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
     products = root / "cache/dd-release/Build/Products/Release"
     inputs = root / "cache/SourcePackages/artifacts/litert-lm/CLiteRTLM_mac"
     stamp = read_json(result / "build.engine-pins.json")
-    require(set(stamp) == {"litert-lm", "llama.cpp", "mlx-swift"}, f"Unexpected stamp: {stamp}")
+    require(set(stamp) == ENGINES, f"Unexpected stamp: {stamp}")
     require(stamp["litert-lm"] == {
         "version": litert,
         "artifact": "CLiteRTLM.xcframework.zip@" + litert + " sha256:" +
@@ -171,6 +183,10 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
             stamp["llama.cpp"] == {"version": llama, "artifact": f"llama-{llama}-xcframework.zip"},
             f"Invalid llama.cpp tag sidecar or stamp: {stamp}")
     require(stamp["mlx-swift"] == {"version": lm_rev}, f"Invalid MLX LM stamp: {stamp}")
+    coreai = vendor / "coreai-models"
+    require(tool("git", "-C", coreai, "rev-parse", "HEAD").strip() == coreai_rev and
+            not tool("git", "-C", coreai, "status", "--porcelain") and
+            stamp["core-ai"] == {"version": coreai_rev}, "Invalid coreai-models checkout or stamp")
 
     executable = products / "yardstick"
     _, commands, dependencies, rpaths = load_commands(executable)
@@ -194,7 +210,7 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
     linkmap = (result / "yardstick.linkmap").read_text(errors="replace")
     require(str(executable) in linkmap.partition("# Object files:")[0],
             "Link map does not name the release executable")
-    for obj in ("Cmlx", "MLX", "MLXLLM", "MLXLMCommon"):
+    for obj in ("Cmlx", "MLX", "MLXLLM", "MLXLMCommon", "CoreAILanguageModels"):
         require(re.search(rf"/{obj}\.o(?:\)|$)", linkmap, re.MULTILINE),
                 f"The release link map has no {obj} object")
     expected_uuids = {}
@@ -205,6 +221,10 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
         require(uuid == arm_uuid(source), f"Source and build UUID differ for {path}")
         require(digest(built) == raw_sum, f"Source and build SHA-256 differ for {path}")
         expected_uuids[path] = {"arm64UUID": uuid, "sourceSHA256": raw_sum}
+    for image in grammar_images(dependencies):
+        built = products / image.relative_to("Frameworks")
+        inside(products, built)
+        expected_uuids[str(image)] = {"arm64UUID": arm_uuid(built), "sourceSHA256": digest(built)}
     expected_uuids["yardstick"] = {"arm64UUID": arm_uuid(executable), "sourceSHA256": digest(executable)}
     locks = read_json(result / "build.Package.resolved")["pins"]
     expected = {entry["identity"]: entry["state"] for entry in locks}
@@ -217,6 +237,7 @@ def build_witness(run, litert, litert_rev, mac_zip_sum, llama, mlx_ver, mlx_rev,
             "llama.cpp": {"tag": llama, "archiveSHA256": (vendor / "llama.xcframework.sha256").read_text().strip()},
             "mlx-swift": {"version": mlx_ver, "revision": mlx_rev, "linkage": "static"},
             "mlx-swift-lm": {"revision": lm_rev, "linkage": "static"},
+            "coreai-models": {"commit": coreai_rev, "linkage": "static"},
         },
         "images": expected_uuids,
         "macOSDeploymentTarget": target,
@@ -281,6 +302,16 @@ def stage_bundle(run, bundle):
     llama_image.parent.mkdir(parents=True)
     copy_materialized(source_version / "llama", llama_image)
     copy_materialized(source_version / "Resources", llama_image.parent / "Resources")
+    grammar = grammar_images(load_commands(bundle / "yardstick")[2])
+    for image in grammar:
+        require(str(image) in witness["images"], f"Missing build witness for {image}")
+        source = products / image.relative_to("Frameworks")
+        resources = source.parent / "Resources"
+        inside(products, source, resources)
+        (bundle / image).parent.mkdir(parents=True)
+        copy_materialized(source, bundle / image)
+        if resources.is_dir():
+            copy_materialized(resources, (bundle / image).parent / "Resources")
     resources = sorted(products.glob("*.bundle"))
     require(resources, "The build did not emit resource bundles")
     for resource in resources:
@@ -305,7 +336,14 @@ def stage_bundle(run, bundle):
     print(f"llama.cpp staged SHA-256 {digest(llama_image)} {LLAMA_BUNDLE_IMAGE}")
     print(f"LiteRT-LM source SHA-256 {lite_hash} {lite_zip.relative_to(root)}!{lite_member}")
     print(f"LiteRT-LM staged SHA-256 {lite_hash} {lite_image.name}")
-    print("No Mach-O bytes changed during staging. Original signatures retained.")
+    for image in grammar:
+        # Sign the witnessed binary alone, outside the symlink-free framework layout.
+        standalone = (bundle / image).rename(bundle / image.name)
+        subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", standalone], check=True)
+        standalone.rename(bundle / image)
+        print(f"Signed {image} SHA-256 {digest(bundle / image)}")
+    if not grammar:
+        print("No Mach-O bytes changed during staging. Original signatures retained.")
 
 
 def payload(bundle):
@@ -335,7 +373,9 @@ def write_manifest(run, bundle, bench_commit, llama_tag, litert_tag):
     require(target == witness["macOSDeploymentTarget"], "Build settings and witness disagree on macOS")
     pins = read_json(bundle / "engine-pins.json")
     require(set(pins) == ENGINES and pins["llama.cpp"]["version"] == llama_tag
-            and pins["litert-lm"]["version"] == litert_tag, "Unexpected build engine pins")
+            and pins["litert-lm"]["version"] == litert_tag
+            and pins["core-ai"] == {"version": witness["engines"]["coreai-models"]["commit"]},
+            "Unexpected build engine pins")
 
     shutil.copyfile(result / "build.Package.resolved", bundle / "Package.resolved")
     env = dict(os.environ, BENCH_ENGINE_PINS_FILE=str(bundle / "engine-pins.json"))
@@ -434,7 +474,7 @@ def relative_loader_path(reference, executable, loader):
     return None
 
 
-def verify_images(bundle):
+def verify_images(bundle, coreai_rev):
     bundle = Path(bundle).resolve()
     manifest = read_json(bundle / "BUNDLE.json")
     require(set(manifest) == BUNDLE_KEYS, "BUNDLE.json does not have exactly the 11 release keys")
@@ -452,17 +492,19 @@ def verify_images(bundle):
             and [entry[1] for entry in entries] == expected_names,
             "BUNDLE.sha256 does not cover each bundle file in bytewise sorted ./path order")
     recorded = {name[2:]: sha for sha, name in entries}
-    require(manifest["engine_pins"] == read_json(bundle / "engine-pins.json"),
-            "The bundled engine stamp differs from the manifest")
+    pins = read_json(bundle / "engine-pins.json")
+    require(manifest["engine_pins"] == pins and set(pins) == ENGINES and
+            pins["core-ai"] == {"version": coreai_rev}, "Unexpected bundled engine pins")
     require(manifest["yardstick_version"] + "\n" == (bundle / "VERSION.txt").read_text(),
             "The bundled version line differs from the manifest")
     require(list(bundle.glob("mlx-swift_Cmlx.bundle/**/*.metallib")), "Missing bundled MLX Metal library")
     require((bundle / "Package.resolved").is_file() and (bundle / "catalog.json").is_file(),
             "Missing release lock or catalog")
-    for name in (LLAMA_BUNDLE_IMAGE, Path("yardstick"), Path("libCLiteRTLM_mac.dylib")):
+    _, _, main_deps, main_rpaths = load_commands(bundle / "yardstick")
+    grammar = grammar_images(main_deps)
+    for name in (LLAMA_BUNDLE_IMAGE, Path("yardstick"), Path("libCLiteRTLM_mac.dylib"), *grammar):
         print(f"arm64 UUID {arm_uuid(bundle / name)} {name}", flush=True)
 
-    _, _, _, main_rpaths = load_commands(bundle / "yardstick")
     require(set(main_rpaths) == {"@executable_path", "@executable_path/Frameworks"},
             f"Unexpected executable rpaths: {main_rpaths}")
     for path in machos(bundle):
@@ -492,15 +534,15 @@ def verify_images(bundle):
                         for candidate in candidates), f"Unbundled dependency on {path}: {reference}")
         relative = path.relative_to(bundle)
         codesign = ["codesign", "--verify", "--strict", "--verbose=2"]
-        if relative == LLAMA_BUNDLE_IMAGE:
-            # The release's arm64 slice is linker-signed and its unused x86_64 slice is unsigned.
+        if relative == LLAMA_BUNDLE_IMAGE or relative in grammar:
+            # llama's arm64 slice is linker-signed and its unused x86_64 slice is unsigned.
             # Verify the arm64 image as a standalone Mach-O so codesign does not infer a sealed
             # framework from the parent directories of the symlink-free layout.
-            with tempfile.TemporaryDirectory(prefix="llama-signature.", dir=bundle.parent) as temp:
+            with tempfile.TemporaryDirectory(prefix="framework-signature.", dir=bundle.parent) as temp:
                 standalone = Path(temp) / path.name
                 copy_materialized(path, standalone)
                 require(digest(standalone) == recorded[relative.as_posix()],
-                        "The standalone signature check does not match the extracted llama image")
+                        f"The standalone signature check does not match the extracted {relative}")
                 subprocess.run([*codesign, "--architecture", "arm64", standalone], check=True)
             print(f"codesign verify PASS {relative} (byte-identical standalone arm64 check)", flush=True)
         else:
@@ -519,7 +561,8 @@ def verify_trace(bundle, log):
     for path in images:
         require(apple_system(path) or Path(path).resolve().is_relative_to(bundle),
                 f"dyld loaded a non-system image outside the extracted bundle: {path}")
-    for name in (LLAMA_BUNDLE_IMAGE, Path("libCLiteRTLM_mac.dylib")):
+    grammar = grammar_images(load_commands(bundle / "yardstick")[2])
+    for name in (LLAMA_BUNDLE_IMAGE, Path("libCLiteRTLM_mac.dylib"), *grammar):
         require(any(Path(path).resolve() == bundle / name for path in images),
                 f"dyld did not report the extracted image: {name}")
         print(f"dyld loaded {bundle / name}")
@@ -574,13 +617,13 @@ def ios_release_asset(metadata, tag, asset, url, sha):
 
 def ios_lock_pins(engine, shared):
     pins = read_json(Path(shared))["pins"]
-    mac_only_for_engine = {
-        "litert": {"mlx-swift", "mlx-swift-lm", "swift-argument-parser", "swift-numerics",
-                   "swift-syntax", "swift-collections", "swift-jinja", "swift-transformers", "yyjson"},
-        "llamacpp": {"mlx-swift", "mlx-swift-lm", "swift-argument-parser", "swift-numerics", "swift-syntax"},
-        "mlx": set(),
-    }
-    return [pin for pin in pins if pin["identity"] not in mac_only_for_engine[engine]]
+    # Keep Mac-only Core AI dependencies (including transitives) out of the iOS 18 locks.
+    common = {"eventsource", "swift-asn1", "swift-crypto", "swift-huggingface"}
+    transformers = common | {"swift-collections", "swift-jinja", "swift-transformers", "yyjson"}
+    mlx = transformers | {"mlx-swift", "mlx-swift-lm", "swift-argument-parser", "swift-numerics",
+                          "swift-syntax"}
+    identities = {"litert": common, "llamacpp": transformers, "mlx": mlx}[engine]
+    return [pin for pin in pins if pin["identity"] in identities]
 
 
 def ios_seed_lock(engine, shared, destination):

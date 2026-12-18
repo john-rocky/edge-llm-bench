@@ -230,7 +230,7 @@ struct YardstickApp {
         // Gated to a legacy gemma4 PLE id (bundle folder `gemma4_*`) so it never leaks into
         // another cell — the stock Gemma 4 ids contain "gemma4" too and must not get it.
         // CoreAIRuntime is not in the SwiftPM build, which has no core-ai runtime at all.
-        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
+        #if !YARDSTICK_SPM
         if (runtimeID == "core-ai" || runtimeID == "coreai"),
            CoreAIRuntime.needsEarlySingleStepPrefill(modelId: modelID ?? ""),
            getenv("COREAI_CHUNK_THRESHOLD") == nil {
@@ -791,7 +791,7 @@ struct YardstickApp {
         runtime: any LLMRuntime, runtimeID: String, model: ModelInfo,
         spec: (prefill: Int, decode: Int), trials: Int, contextTokens: Int?, outputPath: String?
     ) async throws {
-        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
+        #if !YARDSTICK_SPM
         guard let coreAI = runtime as? CoreAIRuntime else {
             throw CLIError.invalidArgument(
                 "--coreai-native-benchmark requires --runtime core-ai (got '\(runtimeID)') — it measures the Core AI stock path")
@@ -848,6 +848,7 @@ struct YardstickApp {
             (.mlxSwift, ModelCatalog.mlx),
             (.llamaCpp, ModelCatalog.llamaCpp),
             (.mediaPipe, ModelCatalog.liteRTLM),
+            (.coreAI, ModelCatalog.coreAI),
         ]
         #else
         return [
@@ -903,9 +904,7 @@ struct YardstickApp {
         print("  apple-fm     — Apple Foundation Models (macOS 26+, Apple-Intelligence-eligible Macs)")
         #endif
         print("  litert-lm    — LiteRT-LM (google-ai-edge/LiteRT-LM, Metal GPU; `--litert-backend cpu` = CPU arm (XNNPACK; `--litert-ynnpack on` = YNNPACK), stamped litert-lm-cpu)")
-        #if !YARDSTICK_MAC_RELEASE
         print("  core-ai      — Apple Core AI (apple/coreai-models, macOS 27; side-loaded .aimodel bundles under BENCH_COREAI_MODELS_DIR)")
-        #endif
         print("")
         print("Available tasks:")
         print("  short-chat   — 128-token reply, measures TTFT + decode tok/s")
@@ -949,6 +948,8 @@ struct YardstickApp {
             return ExecuTorchRuntime()
         case "anemll":
             return AnemllRuntime()
+        #endif
+        #if !YARDSTICK_SPM
         // Apple Core AI (CoreAILM, macOS 27): the same CoreAIRuntime the iOS app
         // ships, side-loaded bundles under BENCH_COREAI_MODELS_DIR. Xcode target
         // only — the coreai-models package is not a SwiftPM dependency of the
@@ -964,7 +965,7 @@ struct YardstickApp {
             return MediaPipeRuntime(backend: litertBackend)
         default:
             #if YARDSTICK_MAC_RELEASE
-            throw CLIError.invalidArgument("unknown runtime '\(id)' — supported: mlx-swift, llama-cpp, litert-lm")
+            throw CLIError.invalidArgument("unknown runtime '\(id)' — supported: mlx-swift, llama-cpp, litert-lm, core-ai")
             #else
             throw CLIError.invalidArgument(
                 "unknown runtime '\(id)' — supported on Mac: mlx-swift, coreml-llm, executorch, llama-cpp, anemll, apple-fm, litert-lm, core-ai"

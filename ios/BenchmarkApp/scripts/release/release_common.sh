@@ -27,6 +27,8 @@ LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/$L
 MLX_VERSION=0.31.6
 MLX_REV=0bb916c67f4b9e5c682cbe02a42c701c93ab5021
 MLX_LM_REV=60bd0d7880c82980f9481f8be78862e9b63c58a3
+COREAI_URL=https://github.com/apple/coreai-models
+COREAI_REV=bd3c539540c1f9aa96675079b38810f51845653c
 DEPLOYMENT=27.0
 
 die() {
@@ -115,7 +117,12 @@ prepare_litert_vendor() {
 prepare_vendors() {
     local vendor="$APP/Vendored" zip="$DOWNLOADS/$LLAMA_ASSET" unpack
     release_python inside "$RUN" "$DOWNLOADS" "$zip" "$zip.sha256" \
-        "$vendor/llama.xcframework" "$vendor/llama.xcframework.tag" "$vendor/LiteRT-LM"
+        "$vendor/llama.xcframework" "$vendor/llama.xcframework.tag" "$vendor/LiteRT-LM" \
+        "$vendor/coreai-models"
+    [[ -d "$vendor/coreai-models/.git" && -f "$vendor/coreai-models/Package.swift" &&
+       "$(git -C "$vendor/coreai-models" rev-parse HEAD)" = "$COREAI_REV" &&
+       -z "$(git -C "$vendor/coreai-models" status --porcelain)" ]] ||
+        die "Expected a clean coreai-models checkout at $COREAI_REV. Start with a fresh release work root."
     [[ "$(cat "$zip.sha256")" = "$LLAMA_SUM" ]] || die "Unexpected llama.cpp release archive digest."
     check_sha256 "$LLAMA_SUM" "$zip"
     check_sha256 "$LITERT_IOS_SUM" "$DOWNLOADS/CLiteRTLM.xcframework.zip"
@@ -151,5 +158,5 @@ generate_project() {
 
 require_pinned_resolution() {
     release_python resolution "$RESOLVED" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$PACKAGES" \
-        "$SCRIPT_DIR/Package.resolved"
+        "$SCRIPT_DIR/Package.resolved" "$@"
 }
