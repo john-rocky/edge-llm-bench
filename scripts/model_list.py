@@ -219,14 +219,14 @@ TRANSIENT = ("HTTPError", "Connection", "URLError", "TimeoutError", "RemoteDisco
 
 
 def published() -> tuple[dict, dict]:
-    """({ref: content} of every .litertlm of a text model on the two accounts, {repo: its card's one base or ""})."""
+    """({ref: content} of every .litertlm on the two accounts, {repo: its card's one base, "" when none or several, None when not a text model})."""
     hub, base_of = {}, {}
     for author in model_files.LITERT_ORGS:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
         for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
             runs = {x["rfilename"] for x in m["siblings"] if x["rfilename"].endswith(".litertlm")
                     and not model_files.TARGETED.search(x["rfilename"])}
-            if not runs or m.get("pipeline_tag") != "text-generation":
+            if not runs:
                 continue
             tree = model_bits.hub_pages(f"models/{m['id']}/tree/{m['sha']}?recursive=true")
             files = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
@@ -234,7 +234,8 @@ def published() -> tuple[dict, dict]:
                 raise ValueError(f"{m['id']}: its listing and its tree differ: run the intake again")
             hub.update({f"{m['id']}/{p}": o for p, o in files.items()})
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
-            base_of[m["id"]] = bases[0] if len(bases) == 1 else ""
+            # None: not a text model, so its files are compared with the list but never taken in as new
+            base_of[m["id"]] = (bases[0] if len(bases) == 1 else "") if m.get("pipeline_tag") == "text-generation" else None
     return hub, base_of
 
 
@@ -261,6 +262,8 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         if (r, o) in listed or o in shas or (e and e["oid"] == o):
             continue
         base = base_of[repo_of(r)]
+        if base is None:
+            continue  # not a text model: its files are only compared with the list
         if base:
             todo.setdefault(base.lower(), set()).add(r)
             spelled.setdefault(base.lower(), base)
@@ -280,7 +283,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             files_now.update({r: {"oid": hub[r], "state": f"left out: {why}"} for r in refs})
             continue
         mine = next((x for x in d["models"] if x["base"].lower() == key), {"files": [], "litert_repos": []})
-        repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b.lower() == key}
+        repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b and b.lower() == key}
                        | {f["repo"] for f in mine["files"] if f["runtime"] == "litert-lm"} | set(mine.get("litert_repos", [])))
         before = json.dumps(d)
         try:
