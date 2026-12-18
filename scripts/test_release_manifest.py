@@ -322,6 +322,14 @@ class ReleaseManifestTest(unittest.TestCase):
         rows = self.load(self.manifest)["archives"]
         self.assertEqual([row["litert_lm_library_version"] for row in rows], ["v0.20.1", "v0.20.2", "v0.20.2"])
 
+    def test_make_macos_reads_the_core_ai_commit(self):
+        record = self.load(DATA / "mac.BUNDLE.json")
+        record["engine_pins"]["core-ai"] = {"version": "a" * 40}
+        path = self.save(self.work / "BUNDLE.json", record)
+        archive = self.archive("mac.tar.gz", "mac.BUNDLE.json")
+        self.make("macos", MAC_TAG, [path], [str(archive)], "default")
+        self.assertEqual(self.load(self.manifest)["engines"]["coreai-models"], {"commit": "a" * 40})
+
     def test_check_refuses_changed_digest_in_index_archive(self):
         self.build_index()
         index = self.load(self.index)
