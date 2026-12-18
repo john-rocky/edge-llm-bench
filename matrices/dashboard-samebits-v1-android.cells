@@ -5,7 +5,8 @@
 # The weights are 8 bits in every group on every runtime; the files differ in how many weights share a scale.
 # Accuracy on one common yardstick is not measured yet: until it is, a speed gap here may come from the files
 # (methodology/fairness-rules.md, section 3).
-# The LiteRT-LM file is declared dynamic int8, so its CPU row also computes the linears on 8-bit activations.
+# The LiteRT-LM file is declared dynamic int8 (litertlm_manifest.json in its repo); how each CPU kernel computes the
+# activations is not read here.
 # The text row of each file comes first; its answer is read by a person before any rate is used.
 #   ./bench matrix matrices/dashboard-samebits-v1-android.cells --platform android --campaign <date>-dashboard-samebits-v1-<device>
 

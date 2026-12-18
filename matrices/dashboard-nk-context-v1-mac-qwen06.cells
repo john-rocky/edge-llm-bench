@@ -25,23 +25,23 @@ mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-31744-gen256 runs=1 co
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-31744-gen256 runs=1 context-tokens=32768
 
 # ---- native counts ----
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=gpu runs=4 context-tokens=2048
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 context-tokens=2048
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 context-tokens=2048
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-3072x256 backend=gpu runs=4 context-tokens=4096
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-3072x256 backend=cpu runs=4 context-tokens=4096
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 context-tokens=4096
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-3072x256 runs=4 context-tokens=4096
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-7168x256 backend=gpu runs=4 context-tokens=8192
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-7168x256 backend=cpu runs=4 context-tokens=8192
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-7168x256 runs=4 context-tokens=8192
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-7168x256 runs=4 context-tokens=8192
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-15360x256 backend=gpu runs=4 context-tokens=16384
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-15360x256 backend=cpu runs=4 context-tokens=16384
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 context-tokens=16384
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-15360x256 runs=4 context-tokens=16384
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=gpu runs=4 context-tokens=32768
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=cpu runs=4 context-tokens=32768
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 context-tokens=32768
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-31744x256 runs=4 context-tokens=32768
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=gpu runs=4 cooldown=100 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cooldown=100 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=100 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 cooldown=100 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-3072x256 backend=gpu runs=4 cooldown=100 context-tokens=4096
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-3072x256 backend=cpu runs=4 cooldown=100 context-tokens=4096
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 cooldown=100 context-tokens=4096
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-3072x256 runs=4 cooldown=100 context-tokens=4096
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-7168x256 backend=gpu runs=4 cooldown=100 context-tokens=8192
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-7168x256 backend=cpu runs=4 cooldown=100 context-tokens=8192
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-7168x256 runs=4 cooldown=100 context-tokens=8192
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-7168x256 runs=4 cooldown=100 context-tokens=8192
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-15360x256 backend=gpu runs=4 cooldown=100 context-tokens=16384
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-15360x256 backend=cpu runs=4 cooldown=100 context-tokens=16384
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=100 context-tokens=16384
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-15360x256 runs=4 cooldown=100 context-tokens=16384
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=gpu runs=4 cooldown=100 context-tokens=32768
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=cpu runs=4 cooldown=100 context-tokens=32768
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 cooldown=100 context-tokens=32768
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-31744x256 runs=4 cooldown=100 context-tokens=32768

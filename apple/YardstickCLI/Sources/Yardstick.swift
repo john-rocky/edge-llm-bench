@@ -526,6 +526,11 @@ struct YardstickApp {
                 let accounting = await sampler.accounting
                 let teardownFootprintMB = MemoryMonitor.footprintMB()
 
+                if info.prefillTokenCount != spec.prefill || info.decodeTokenCount != spec.decode {
+                    print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(info.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(info.decodeTokenCount) want=\(spec.decode)")
+                    mismatch = true
+                    continue   // no record: its rate is not the one asked for
+                }
                 let line = String(
                     format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f context_tokens=%d peak_mb=%.0f median_mb=%.0f median_resident_mb=%.0f samples=%d teardown_footprint_mb=%.0f thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                     runtimeLabel, run, runs, run == 1 ? 1 : 0,
@@ -567,10 +572,6 @@ struct YardstickApp {
                         instrument: "litert-lm native benchmark() via yardstick",
                         run: run, runs: runs))
                 try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
-                if info.prefillTokenCount != spec.prefill || info.decodeTokenCount != spec.decode {
-                    print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(info.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(info.decodeTokenCount) want=\(spec.decode)")
-                    mismatch = true
-                }
             } catch {
                 await sampler.stop()
                 throw error
@@ -630,6 +631,11 @@ struct YardstickApp {
             let accounting = await sampler.accounting
             let teardownFootprintMB = MemoryMonitor.footprintMB()
             let head = r.firstTokenIds.map(String.init).joined(separator: ",")
+            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
+                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=mlx-swift run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
+                mismatch = true
+                continue
+            }
             let line = String(
                 format: "YARDSTICK_NATIVE_OK runtime=mlx-swift run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f prefill_step=%d prefill_chunks=%d mlx_model_class=%@ mlx_prefill_split=%@ vocab=%d seed=%llu ids_head=%@ kv_cache=dynamic thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 run, runs, run == 1 ? 1 : 0,
@@ -670,10 +676,6 @@ struct YardstickApp {
                     instrument: "mlx-swift MLXRuntime.nativeBenchmark via yardstick",
                     run: run, runs: runs, mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
-            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
-                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=mlx-swift run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
-                mismatch = true
-            }
         }
         if mismatch {
             throw CLIError.invalidArgument("--mlx-native-benchmark: a call's counts were not \(spec.prefill)x\(spec.decode)")
@@ -724,6 +726,11 @@ struct YardstickApp {
             let accounting = await sampler.accounting
             let teardownFootprintMB = MemoryMonitor.footprintMB()
             let head = r.firstTokenIds.map(String.init).joined(separator: ",")
+            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
+                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
+                mismatch = true
+                continue
+            }
             let line = String(
                 format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f vocab=%d seed=%llu ids_head=%@ context_tokens=%d thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 runtimeLabel, run, runs, run == 1 ? 1 : 0,
@@ -765,10 +772,6 @@ struct YardstickApp {
                     instrument: "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick",
                     run: run, runs: runs, contextTokensAllocated: contextTokensAllocated))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
-            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
-                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
-                mismatch = true
-            }
         }
         if mismatch {
             throw CLIError.invalidArgument("--llama-native-benchmark: a call's counts were not \(spec.prefill)x\(spec.decode)")
