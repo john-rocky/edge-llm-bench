@@ -23,7 +23,7 @@ ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- LFM2.5-1.2B-Thinking w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5 2B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Qwen3.5 2B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 

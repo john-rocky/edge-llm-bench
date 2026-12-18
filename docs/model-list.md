@@ -84,8 +84,9 @@ architecture does.
 
 ## Adding a model
 
-`intake` reads the Hub: every text-generation model with a `.litertlm` file committed on litert-community or
-mlboydaisuke since the last intake goes through `add`, a listed model with a new file too. Its card must name one base model. Publishing a conversion is
+`intake` reads the Hub: every text-generation model with a new or changed `.litertlm` file on litert-community or
+mlboydaisuke goes through `add`, a listed model with a new file too. `models/litert-published.json` keeps what was seen,
+by file name and content; a file that could not be read stays out of it, and the next intake tries it again. Its card must name one base model. Publishing a conversion is
 therefore the only step that puts it here. A model whose set is not complete enters with the reason.
 A repo whose name says `-base` is left out (it has no chat to check), and files for one chip are not looked at, and so is a model named in `intake_skip`, with its reason.
 

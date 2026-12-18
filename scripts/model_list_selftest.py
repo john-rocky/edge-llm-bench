@@ -97,6 +97,53 @@ def litertlm_cases() -> None:
     raises("a decoder without a token embedding stops the read", lambda: read(tf_lite_prefill_decode=body), "embedding")
 
 
+def intake_cases(d: dict) -> None:
+    """The Hub replaced by a table: what is new, what is tried again, what a failed model leaves behind."""
+    hub = {"litert-community/A": ("aaa", {"a.litertlm": "1"}), "mlboydaisuke/B": ("bbb", {"b.litertlm": "2"})}
+    real = mb.hub_pages, ml.add, ml.PUBLISHED
+
+    def pages(path: str):
+        if "/tree/" in path:
+            repo = "/".join(path.split("/")[1:3])
+            return [{"path": p, "lfs": {"oid": o}} for p, o in hub[repo][1].items()]
+        return [{"id": r, "sha": c, "tags": [f"base_model:x/{r[-1]}"], "pipeline_tag": "text-generation",
+                 "siblings": [{"rfilename": p} for p in f]} for r, (c, f) in hub.items() if f"author={r.split('/')[0]}&" in path]
+
+    with tempfile.TemporaryDirectory() as t:
+        ml.PUBLISHED = Path(t) / "published.json"
+        mb.hub_pages = pages
+        bad = {"litert-community/A/a.litertlm"}
+
+        def add(d, base, why, name, today, repos):
+            m = {"files": [], "unread": []}
+            for r in repos:
+                for p, o in hub[r][1].items():
+                    (m["unread"] if f"{r}/{p}" in bad else m["files"]).append({"ref": f"{r}/{p}", "sha256": o})
+            return m
+        ml.add, save, ml.save, validate, ml.validate = add, ml.save, lambda d: None, ml.validate, lambda d: []
+
+        def run() -> int:
+            return len(ml.intake(d, "2026-01-01", False))
+        try:
+            ml.PUBLISHED.write_text("{}")
+            eq(run(), 2, "two published models enter")
+            eq(run(), 1, "an unreadable file is tried again, a read one is not")
+            bad.clear()
+            eq((run(), run()), (1, 0), "once read it is not tried again")
+            hub["mlboydaisuke/B"] = ("ccc", {"b.litertlm": "3"})
+            eq((run(), run()), (1, 0), "a file replaced under its old name is new")
+            hub["mlboydaisuke/B"] = ("ddd", {"b.litertlm": "3"})
+            eq(run(), 0, "a commit that changes no file is not")
+            hub["mlboydaisuke/B"] = ("eee", {"b.litertlm": "3", "c.litertlm": "4"})
+            ml.validate = lambda d: ["broken"]
+            eq(run(), 0, "a model that fails the checks is not added")
+            ml.validate = lambda d: []
+            eq((run(), run()), (1, 0), "and the next intake takes it")
+        finally:
+            mb.hub_pages, ml.add, ml.PUBLISHED = real
+            ml.save, ml.validate = save, validate
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
@@ -168,8 +215,9 @@ def main() -> int:
 
     eq([ac.judge(x, ac.QUESTIONS[0][1]) for x in ("Paris.", "<think>x</think>Paris", "Paris</think> London", "<think>Paris")],
        [True, True, False, False], "only the text after the thought is the answer")
-    eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "- 42", "42 / 7", "42e+3", "12 + 30 = 42.")],
-       [True, True, False, False, False, False, False, False, False, False, True],
+    eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "- 42", "42 / 7", "42e+3", "42 + 1", "42%", "12 + 30 = 42.",
+                                                      "12 + 30 = 42  Answer: 42", "12 + 30 = 42\n\n42")],
+       [True, True, False, False, False, False, False, False, False, False, False, False, True, True, True],
        "the number is read whole")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
@@ -183,6 +231,7 @@ def main() -> int:
 
     d = ml.load()
     eq(ml.check(d), [], "the committed list passes its check")
+    intake_cases(copy.deepcopy(d))
     i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS] and not m.get("rows_in"))
     s = next(s for s in mf.SETS if ml.set_state(d["models"][i], s) == "complete")
 

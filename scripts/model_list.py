@@ -5,8 +5,7 @@
     python3 scripts/model_list.py counts             # how many models, how many complete same-bits sets
     python3 scripts/model_list.py add ORG/NAME --why pipeline [--name "Display name"]
                                                      # find the files of every runtime, read their bits and the licence
-    python3 scripts/model_list.py intake [--since YYYY-MM-DD] [--dry-run]
-                                                     # add the text models whose .litertlm was published since then
+    python3 scripts/model_list.py intake [--dry-run]   # add the text models whose .litertlm is new on the Hub
     python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"     # a person read the whole text
     python3 scripts/model_list.py answer RECORD.json [...]   # take the verdict of scripts/answer_check.py records
     python3 scripts/model_list.py write              # regenerate the tables and the catalog below
@@ -44,6 +43,7 @@ import model_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "models" / "tracked-models.json"
+PUBLISHED = ROOT / "models" / "litert-published.json"
 CATALOG = ROOT / "models" / "extra-catalog.json"
 SCHEDULE = ROOT / "ops" / "dashboard-v1" / "schedule.json"
 WEEKLY = ROOT / "matrices" / "dashboard-text-v1.cells"
@@ -87,7 +87,7 @@ def standard_licence(raw: bytes) -> str | None:
     owner = re.compile(r"(copyright|\(c\)|©)[^.;:]{0,120}\.?", re.I)
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
-    if any(owner.match(x) and re.search(r"commercial|\bonly\b|\buse\b|restrict|limited to|prohibit", x, re.I) for x in lines):
+    if any(owner.match(x) and re.search(r"commercial|\b(only|use|no|not)\b|restrict|limited to|prohibit|redistribut", x, re.I) for x in lines):
         return None  # a term inside a copyright line
     title = re.compile(r"(the )?mit license( \(mit\))?|apache license|version 2\.0, january 2004|https?://\S+|"
                        r"all rights reserved\.?", re.I)
@@ -101,7 +101,11 @@ def standard_licence(raw: bytes) -> str | None:
     m = re.search(r"terms and conditions for use, reproduction, and distribution(.*?)end of terms and conditions(.*)", text,
                   re.I | re.S)
     if m:
-        after = re.sub(r"copyright .{0,120}? licensed under the apache", "copyright licensed under the apache", words(m[2]))
+        after = words(re.sub(r"https://", "http://", m[2]))
+        mine = re.search(r"third party archives copyright ((?:\w+ ){1,12})licensed under the apache", after)
+        if mine and re.search(r"\b(no|not|only|use|limited|commercial|noncommercial|redistribution)\b", mine[1]):
+            return None
+        after = re.sub(r"(third party archives copyright )(?:\w+ ){1,12}(licensed under the apache)", r"\1\2", after)
         same = hashlib.sha256(words(m[1]).encode()).hexdigest() == STANDARD_LICENCES["apache-2.0"]
         tail = not after or hashlib.sha256(after.encode()).hexdigest() == APACHE_APPENDIX
         return "apache-2.0" if same and tail and plain(text[:m.start()]) else None
@@ -126,6 +130,7 @@ def read_licence(base: str, today: str) -> dict:
         return {**out, "declared": today, "note": f"{tag} on the publisher's own card; no licence file in the repo"}
     if file is None:
         return {**out, "note": "no licence file in the model's repo: a person reads the terms its card names"}
+    out.update(file=f"{base}/{file}", texts=dict.fromkeys(texts))  # a text that does not open stays null
     raws = {}
     for n in texts:
         try:
@@ -134,9 +139,9 @@ def read_licence(base: str, today: str) -> dict:
         except urllib.error.HTTPError as e:
             if e.code not in (401, 403, 404):
                 raise
-            return {**out, "file": f"{base}/{file}", "note": f"{n} did not open (HTTP {e.code})"}
+            return {**out, "note": f"{n} did not open (HTTP {e.code})"}
     raw = raws[file]
-    out.update(file=f"{base}/{file}", sha256=hashlib.sha256(raw).hexdigest(),
+    out.update(sha256=hashlib.sha256(raw).hexdigest(),
                texts={n: hashlib.sha256(x).hexdigest() for n, x in raws.items()})
     kind = standard_licence(raw)
     if kind and len(texts) == 1:
@@ -186,64 +191,70 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
-def published(since: str, seen: set[str]) -> list[tuple[str, list[str], str]]:
-    """(day, LiteRT repos, base model) of the text models with a .litertlm file committed since a day whose content is
-    not in `seen` (the content hashes and the names of unreadable files the list has).
-    The day is the file's, not the repo's: a file can join a repo that is months old."""
-    out = {}
+def published(kept: dict) -> tuple[dict, dict]:
+    """(what is on the Hub now, {base: {file name: content hash}} of what is new against `kept`). Both accounts are read
+    whole; a repo at the commit that was kept is not opened again. Newness is a file name with another content, so no
+    date and no clock decides it."""
+    now, new = {}, {}
     for author in model_files.LITERT_ORGS:
-        fields = "".join(f"&expand[]={x}" for x in ("lastModified", "tags", "siblings", "pipeline_tag"))
+        fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
         for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
-            bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
             runs = {x["rfilename"] for x in m["siblings"] if x["rfilename"].endswith(".litertlm")
                     and not model_files.TARGETED.search(x["rfilename"])}
-            if m["lastModified"][:10] < since or not runs or m.get("pipeline_tag") != "text-generation":
+            if not runs or m.get("pipeline_tag") != "text-generation":
                 continue
-            if len(bases) != 1:
+            old = kept.get(m["id"], {"commit": None, "files": {}})
+            if old["commit"] == m["sha"]:
+                now[m["id"]] = old
+                continue
+            tree = model_bits.hub_pages(f"models/{m['id']}/tree/{m['sha']}?recursive=true")
+            files = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
+            if set(files) != runs or not all(files.values()):
+                raise ValueError(f"{m['id']}: its listing and its tree differ: run the intake again")
+            now[m["id"]] = {"commit": m["sha"], "files": files}
+            fresh = {f"{m['id']}/{p}": oid for p, oid in files.items() if old["files"].get(p) != oid}
+            bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
+            if fresh and len(bases) != 1:
                 print(f"{m['id']}: left out: its card names {len(bases)} base models", file=sys.stderr)
-                continue
-            tree = model_bits.hub_pages(f"models/{m['id']}/tree/main?recursive=true&expand=true")
-            gone = runs - {x["path"] for x in tree}
-            if gone:
-                raise ValueError(f"{m['id']}: {min(gone)} is in the listing and not in the tree: run the intake again")
-            days = [x["lastCommit"]["date"][:10] for x in tree if x["path"] in runs
-                    and not {(x.get("lfs") or {}).get("oid"), f"{m['id']}/{x['path']}"} & seen]
-            if days and max(days) >= since:
-                day, ids, base = out.get(bases[0].lower(), ("", [], bases[0]))
-                out[bases[0].lower()] = (max(day, *days), [*ids, m["id"]], base)
-    return sorted(out.values())
+            elif fresh:
+                new.setdefault(bases[0].lower(), (bases[0], {}))[1].update(fresh)
+    return now, {base: files for base, files in new.values()}
 
 
-def intake(d: dict, since: str, today: str, dry_run: bool) -> list[dict]:
-    """Every newly published text model enters the list; a listed one with a new file is read again. A model whose files are found but whose
-    set is not complete enters too, with the reason."""
-    new = []
+def intake(d: dict, today: str, dry_run: bool) -> list[dict]:
+    """Every text model with a new or changed .litertlm enters the list, or is read again when it is in it. A model whose
+    set is not complete enters too, with the reason. What was published is kept in models/litert-published.json, a file
+    only once it is accounted for: in the list by its content, or left out with a reason. An unreadable one is tried
+    again by the next intake."""
+    kept = json.loads(PUBLISHED.read_text())
+    now, new = published(kept)
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
-    seen = {f["sha256"] for m in d["models"] for f in m["files"]} | {u["ref"] for m in d["models"] for u in m["unread"]}
-    for day, repos, base in published(since, seen):
-        repo = ", ".join(repos)
+    added, open_files = [], set()
+    for base, files in sorted(new.items()):
         why = skip.get(base.lower()) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
-        if why:
-            print(f"{day} {repo} (base {base}): left out: {why}")
-        else:
-            new.append((day, repos, base))
-    for day, repos, base in new:
-        print(f"{day} {', '.join(repos)} (base {base})" + (": would be added" if dry_run else ""), flush=True)
-    if dry_run:
-        return []
-    added = []
-    for day, repos, base in new:
-        m = add(d, base, ["pipeline"], None, today, repos)
-        m["litert_published"] = day
-        got = {f["repo"] for f in m["files"]} | {"/".join(u["ref"].split("/")[:2]) for u in m["unread"]}
-        shas = {f["sha256"] for f in m["files"]}
-        errors = validate(d) + [f"{r} was published and none of its files was found" for r in repos
-                                if r not in got and not (shas and set(repos) & got)]
+        print(f"{base}: {', '.join(files)}: " + (f"left out: {why}" if why else "would be read" if dry_run else "new"), flush=True)
+        if why or dry_run:
+            continue
+        before = json.dumps(d)
+        m = add(d, base, ["pipeline"], None, today, sorted({"/".join(r.split("/")[:2]) for r in files}))
+        shas, unread = {f["sha256"] for f in m["files"]}, {u["ref"] for u in m["unread"]}
+        lost = [r for r, oid in files.items() if oid not in shas and r not in unread]
+        errors = validate(d) + [f"{r} was published and is neither read nor named unreadable" for r in lost]
         if errors:
-            raise ValueError(f"{base}: not added: " + "; ".join(errors[:5]))
+            d.clear()
+            d.update(json.loads(before))
+            print(f"{base}: NOT ADDED, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
+            open_files |= set(files)
+            continue
+        open_files |= unread & set(files)
         added.append(m)
-        save(d)  # a later model that fails does not lose this one; the tables follow at the next write
-    d["intake_until"] = today
+        save(d)  # a later model that fails does not lose this one; the tables follow at the end
+    if not dry_run:
+        for repo, r in now.items():
+            waiting = {p for p in r["files"] if f"{repo}/{p}" in open_files}
+            if waiting:  # no commit: the repo is opened again
+                now[repo] = {"commit": None, "files": {p: o for p, o in r["files"].items() if p not in waiting}}
+        model_files.write_text(PUBLISHED, json.dumps(dict(sorted(now.items())), indent=1) + "\n")
     return added
 
 
@@ -271,7 +282,8 @@ def passed(f: dict) -> bool:
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
     """The file a row runs: one that passed the answer check; for a LiteRT-LM GPU row the newest GPU build first."""
-    files = [f for f in members(m, s, runtime) if passed(f)]
+    failed = {f["sha256"] for f in m["files"] if any(a["result"] == "fail" for a in f["answers"].values())}
+    files = [f for f in members(m, s, runtime) if passed(f) and f["sha256"] not in failed]  # also under another name
     if runtime == "litert-lm" and backend == "gpu":
         files.sort(key=lambda f: (re.findall(r"gpu.*?v(\d+)", f["file"]) or [""])[-1], reverse=True)
     elif runtime == "litert-lm":
@@ -595,7 +607,6 @@ def main() -> int:
     p = sub.add_parser("answer")
     p.add_argument("records", nargs="+", type=Path, help="records of scripts/answer_check.py, inside this repo")
     p = sub.add_parser("intake")
-    p.add_argument("--since", help="default: the day of the last intake, kept in the list")
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("licence")
     p.add_argument("base")
@@ -613,7 +624,7 @@ def main() -> int:
         m = add(d, a.base, a.why, a.name, today)
         say(m)
     if a.cmd == "intake":
-        for m in intake(d, a.since or d["intake_until"], today, a.dry_run):
+        for m in intake(d, today, a.dry_run):
             say(m)
         if a.dry_run:
             return 0
