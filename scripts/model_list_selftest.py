@@ -154,6 +154,12 @@ def intake_cases(d: dict) -> None:
                "a replaced file loses its answers even when the card names no base")
             untagged.clear()
             eq((run(), run()), (1, 0), "and is read once the card names it")
+            bad.add("mlboydaisuke/B/c.litertlm")
+            hub["mlboydaisuke/B"] = ("hhh", {"b.litertlm": "3", "c.litertlm": "7"})
+            run()
+            have["x/B"]["unread"] = []  # a later refresh by hand loses the unread entry
+            bad.clear()
+            eq((run(), run()), (1, 0), "a file left unread is tried again even when the list forgot it")
         finally:
             mb.hub_pages, ml.add, ml.PUBLISHED = real
             ml.save, ml.validate = save, validate
@@ -244,6 +250,10 @@ def main() -> int:
             eq(ml.standard_licence(text.encode()), "apache-2.0", "the standard Apache-2.0 text")
     real = Path(__file__).resolve().parents[1] / "LICENSE"
     if real.exists() and ml.standard_licence(real.read_bytes()):
+        apache = Path("/usr/share/common-licenses/Apache-2.0")
+        if apache.exists():
+            text = apache.read_text().replace("Licensed under the Apache License", "Distribution prohibited.\nLicensed under the Apache License", 1)
+            eq(ml.standard_licence(text.encode()), None, "a line added under the Apache appendix's copyright line")
         for extra in ("Use limited to educational institutions.\n", "商用利用禁止。\n"):
             eq(ml.standard_licence(extra.encode() + real.read_bytes()), None, "a term in front of a standard text")
             eq(ml.standard_licence(real.read_bytes() + extra.encode()), None, "a term after a standard text")

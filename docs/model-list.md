@@ -86,8 +86,9 @@ architecture does.
 
 `intake` reads the Hub: every text-generation model with a new or changed `.litertlm` file on litert-community or
 mlboydaisuke goes through `add`, a listed model with a new file too. `models/litert-published.json` keeps what was seen,
-by file name and content. A file that could not be read, or whose card names no single base model, is tried again by
-every intake, which then ends with exit code 1. A tracked file whose content changed loses its answers, and its rows,
+by file name and content, and holds a file only when nothing is left to do for it: its content is in the list, its form
+cannot be read, or its repo was left out on purpose. Any other file, one whose card names no single base model included,
+is tried again by every intake, which then ends with exit code 1. A tracked file whose content changed loses its answers, and its rows,
 at once. Its card must name one base model. Publishing a conversion is
 therefore the only step that puts it here. A model whose set is not complete enters with the reason.
 A repo whose name says `-base` is left out (it has no chat to check), and files for one chip are not looked at, and so is a model named in `intake_skip`, with its reason.

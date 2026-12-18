@@ -101,11 +101,7 @@ def standard_licence(raw: bytes) -> str | None:
     m = re.search(r"terms and conditions for use, reproduction, and distribution(.*?)end of terms and conditions(.*)", text,
                   re.I | re.S)
     if m:
-        after = words(re.sub(r"https://", "http://", m[2]))
-        mine = re.search(r"third party archives copyright ((?:\w+ ){1,12})licensed under the apache", after)
-        if mine and re.search(r"\b(no|not|only|use|limited|commercial|noncommercial|redistribution)\b", mine[1]):
-            return None
-        after = re.sub(r"(third party archives copyright )(?:\w+ ){1,12}(licensed under the apache)", r"\1\2", after)
+        after = words(re.sub(r"(?im)^[ \t]*copyright\b.*$", "copyright", m[2].replace("https://", "http://")))
         same = hashlib.sha256(words(m[1]).encode()).hexdigest() == STANDARD_LICENCES["apache-2.0"]
         tail = not after or hashlib.sha256(after.encode()).hexdigest() == APACHE_APPENDIX
         return "apache-2.0" if same and tail and plain(text[:m.start()]) else None
@@ -194,15 +190,15 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
 
 
 def settled(d: dict, kept: dict) -> dict:
-    """`kept` without the files the list disagrees with: named unreadable there, or tracked with another content. Their
-    repos are opened again, so whatever went wrong before is tried again by every intake until the two agree."""
-    tracked = {ref_of(f): f["sha256"] for m in d["models"] for f in m["files"]}
-    unread = {u["ref"] for m in d["models"] for u in m["unread"]}
+    """`kept` with only the files that need nothing more: their content is in the list, they could not be read for a
+    lasting reason (a form the reader does not know), or their repo was left out on purpose. Every other file, whatever
+    happened to the list since, sends its repo back to the next intake."""
+    done = {f["sha256"] for m in d["models"] for f in m["files"]}
+    lasting = {u["ref"] for m in d["models"] for u in m["unread"] if not u.get("error", "HTTPError").startswith(("HTTPError", "Connection"))}
     out = {}
     for repo, r in kept.items():
-        files = {p: o for p, o in r["files"].items()
-                 if f"{repo}/{p}" not in unread and tracked.get(f"{repo}/{p}", o) == o}
-        out[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files}
+        files = {p: o for p, o in r["files"].items() if r.get("left_out") or o in done or f"{repo}/{p}" in lasting}
+        out[repo] = {**r, "commit": r["commit"] if files == r["files"] else None, "files": files}
     return out
 
 
@@ -244,7 +240,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     now, new = published(settled(d, json.loads(PUBLISHED.read_text())))
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
     fresh = {r: oid for files in new.values() for r, oid in files.items()}
-    added, pending = [], set()
+    added, pending, left_out = [], set(), {}
     if not dry_run:
         for f in (f for m in d["models"] for f in m["files"]):
             if fresh.get(ref_of(f), f["sha256"]) != f["sha256"]:
@@ -256,6 +252,8 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
               + (f"left out: {why}" if why else "would be read" if dry_run else "new"), flush=True)
         if not base:
             pending |= set(files)  # a card can be corrected without touching the file
+        elif why and not dry_run:
+            left_out.update({"/".join(r.split("/")[:2]): why for r in files})
         if why or dry_run:
             continue
         before = json.dumps(d)
@@ -269,14 +267,17 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             print(f"{base}: NOT READ, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
             pending |= set(files)
             continue
+        pending |= {r for r, oid in files.items() if oid not in shas}  # unread: kept only if lasting, by settled()
         added.append(m)
         save(d)  # a later model that fails does not lose this one; the tables follow at the end
     if not dry_run:
         for repo, r in now.items():
             files = {p: o for p, o in r["files"].items() if f"{repo}/{p}" not in pending}
-            now[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files}
+            now[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files,
+                         **({"left_out": left_out.get(repo) or r.get("left_out")} if left_out.get(repo) or r.get("left_out") else {})}
+        now = settled(d, now)
         model_files.write_text(PUBLISHED, json.dumps(dict(sorted(now.items())), indent=1) + "\n")
-    return added, not pending
+    return added, all(r["commit"] for r in now.values())
 
 
 # ---------------------------------------------------------------- what a set still needs
