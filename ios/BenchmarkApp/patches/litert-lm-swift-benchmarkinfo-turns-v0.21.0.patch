@@ -1,0 +1,50 @@
+diff --git a/swift/Benchmark.swift b/swift/Benchmark.swift
+index 3483ea5..f73c7c8 100644
+--- a/swift/Benchmark.swift
++++ b/swift/Benchmark.swift
+@@ -47,6 +47,16 @@ public struct BenchmarkInfo {
+   /// requested one, e.g. for a model whose KV cache size is fixed when it is compiled. 0 if the
+   /// engine didn't report it.
+   public let maxNumTokens: Int
++
++  /// Every prefill turn's token count and tokens per second, oldest first. One message can run
++  /// more than one prefill turn, so the `last*` fields above can describe a turn other than the
++  /// prompt's.
++  public var prefillTokenCounts: [Int] = []
++  public var prefillTokensPerSecond: [Double] = []
++
++  /// Every decode turn's token count and tokens per second, oldest first.
++  public var decodeTokenCounts: [Int] = []
++  public var decodeTokensPerSecond: [Double] = []
+ }
+ 
+ extension BenchmarkInfo {
+@@ -126,6 +136,28 @@ extension BenchmarkInfo {
+       lastDecodeTokensPerSecond: lastDecodeTokensPerSec,
+       maxNumTokens: maxNumTokens
+     )
++    for i in 0..<numPrefillTurns {
++      prefillTokenCounts.append(
++        try Int(
++          LiteRTLMError.get(0, "litert_lm_benchmark_info_get_prefill_token_count_at", makeError) {
++            litert_lm_benchmark_info_get_prefill_token_count_at(cBenchmarkInfo, i, $0)
++          }))
++      prefillTokensPerSecond.append(
++        try LiteRTLMError.get(0.0, "litert_lm_benchmark_info_get_prefill_tokens_per_sec_at", makeError) {
++          litert_lm_benchmark_info_get_prefill_tokens_per_sec_at(cBenchmarkInfo, i, $0)
++        })
++    }
++    for i in 0..<numDecodeTurns {
++      decodeTokenCounts.append(
++        try Int(
++          LiteRTLMError.get(0, "litert_lm_benchmark_info_get_decode_token_count_at", makeError) {
++            litert_lm_benchmark_info_get_decode_token_count_at(cBenchmarkInfo, i, $0)
++          }))
++      decodeTokensPerSecond.append(
++        try LiteRTLMError.get(0.0, "litert_lm_benchmark_info_get_decode_tokens_per_sec_at", makeError) {
++          litert_lm_benchmark_info_get_decode_tokens_per_sec_at(cBenchmarkInfo, i, $0)
++        })
++    }
+   }
+ }
+ 

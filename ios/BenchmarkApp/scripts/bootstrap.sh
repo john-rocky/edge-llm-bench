@@ -44,7 +44,11 @@ esac
 apply_litertlm_patches() {
     local max_tokens=litert-lm-swift-benchmark-maxnumtokens.patch
     local release_zips="litert-lm-${LITERTLM_TAG}-package-release-zips.patch"
+    # v0.21.0 moved the code this patch changes into BenchmarkInfo: take the form that fits the checkout.
     local benchmark_turns=litert-lm-swift-benchmarkinfo-turns.patch
+    if grep -Fq "init(cBenchmarkInfo:" "${LITERTLM_DIR}/swift/Benchmark.swift"; then
+        benchmark_turns=litert-lm-swift-benchmarkinfo-turns-v0.21.0.patch
+    fi
 
     if [ "${BOOTSTRAP_YARDSTICK_RELEASE:-0}" = "1" ] && [ -n "${LITERTLM_PATCH_INVENTORY:-}" ]; then
         # Record the shared candidates in application order, including fixes already upstream.
