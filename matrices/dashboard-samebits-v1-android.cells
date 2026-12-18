@@ -1,14 +1,12 @@
-# Files with the same weight bits on every runtime, Android, v1 (2026-12-19): MiniCPM5-2B, all files public.
-# Bits per weight, scales included, read from the files' own headers (layers / output head / token embedding):
-#   8 bit  litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm   8.013 / 8.013 / 8.016  (one scale per channel)
-#          openbmb/MiniCPM5-2B-GGUF     MiniCPM5-2B-Q8_0.gguf             8.5   / 8.5   / 8.5    (blocks of 32)
-#   4 bit  litert-community/MiniCPM5-2B MiniCPM5-2B_int4_v0200.litertlm   4.5   / 4.5   / 8.016  (blocks of 32)
-# The 8-bit rows hold 8-bit weights in every group; they differ in how many weights share a scale. The 4-bit rows are the
-# same in the layers and the output head only: the LiteRT-LM file keeps the token table, which is looked up and not
-# streamed, at 8 bits. No 4-bit GGUF row: the public Q4_K_M mixes widths (layers 4.557 to 4.844, output head 6.562).
-# On the CPU the LiteRT-LM 8-bit file also computes its linears with 8-bit activations (dynamic), so its CPU row differs
-# from the others in more than the weights.
-# The text row of each file comes first and is read before the rates.
+# MiniCPM5-2B with 8-bit weights on every runtime, Android, v1 (2026-12-19). Public files only.
+# Bits per weight with the scales counted, read from the files (layers / output head / token embedding):
+#   litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm (sha256 b7e9f597d5)  8.013 / 8.013 / 8.016  one scale per channel
+#   openbmb/MiniCPM5-2B-GGUF     MiniCPM5-2B-Q8_0.gguf           (sha256 c5415f8989)  8.5   / 8.5   / 8.5    blocks of 32
+# The weights are 8 bits in every group on every runtime; the files differ in how many weights share a scale.
+# Accuracy on one common yardstick is not measured yet: until it is, a speed gap here may come from the files
+# (methodology/fairness-rules.md, section 3).
+# The LiteRT-LM file is declared dynamic int8, so its CPU row also computes the linears on 8-bit activations.
+# The text row of each file comes first; its answer is read by a person before any rate is used.
 #   ./bench matrix matrices/dashboard-samebits-v1-android.cells --platform android --campaign <date>-dashboard-samebits-v1-<device>
 
 # ---- session anchor ----
@@ -18,6 +16,3 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048
 android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 cooldown=300 file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048
 android llama.cpp openbmb/MiniCPM5-2B-GGUF long-context-1024-gen256 cooldown=300 file=MiniCPM5-2B-Q8_0.gguf context-tokens=2048
-
-# ---- 4 bit ----
-android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=MiniCPM5-2B_int4_v0200.litertlm context-tokens=2048
