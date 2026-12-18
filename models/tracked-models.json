@@ -2639,7 +2639,14 @@
      "shards": 1,
      "bytes": 2119843840,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2650,7 +2657,14 @@
      "shards": 1,
      "bytes": 2042986496,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-2B_Qwen3.5-2B_int8_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2672,7 +2686,14 @@
      "shards": 1,
      "bytes": 2012012800,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_Qwen3.5-2B-GGUF_Qwen3.5-2B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4505,7 +4526,14 @@
      "shards": 1,
      "bytes": 4418863104,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4516,7 +4544,14 @@
      "shards": 1,
      "bytes": 4367499264,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4527,7 +4562,14 @@
      "shards": 1,
      "bytes": 4354719744,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4571,7 +4613,14 @@
      "shards": 1,
      "bytes": 4482403264,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__ggml-org_Qwen3.5-4B-GGUF_Qwen3.5-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6870,7 +6919,14 @@
      "shards": 1,
      "bytes": 9200910336,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -6881,7 +6937,14 @@
      "shards": 1,
      "bytes": 9168551936,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -6892,7 +6955,14 @@
      "shards": 1,
      "bytes": 9168748544,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -6947,7 +7017,14 @@
      "shards": 1,
      "bytes": 9527502048,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__unsloth_Qwen3.5-9B-GGUF_Qwen3.5-9B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",

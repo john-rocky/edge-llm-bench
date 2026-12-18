@@ -106,24 +106,28 @@ def intake_cases(d: dict) -> None:
         if "/tree/" in path:
             repo = "/".join(path.split("/")[1:3])
             return [{"path": p, "lfs": {"oid": o}} for p, o in hub[repo][1].items()]
-        return [{"id": r, "sha": c, "tags": [f"base_model:x/{r[-1]}"], "pipeline_tag": "text-generation",
+        return [{"id": r, "sha": c, "tags": [f"base_model:x/{r[-1]}"] if r not in untagged else [], "pipeline_tag": "text-generation",
                  "siblings": [{"rfilename": p} for p in f]} for r, (c, f) in hub.items() if f"author={r.split('/')[0]}&" in path]
 
     with tempfile.TemporaryDirectory() as t:
         ml.PUBLISHED = Path(t) / "published.json"
         mb.hub_pages = pages
-        bad = {"litert-community/A/a.litertlm"}
+        bad, untagged = {"litert-community/A/a.litertlm"}, set()
+        d["models"], have = [], {}
 
         def add(d, base, why, name, today, repos):
             m = {"files": [], "unread": []}
             for r in repos:
                 for p, o in hub[r][1].items():
-                    (m["unread"] if f"{r}/{p}" in bad else m["files"]).append({"ref": f"{r}/{p}", "sha256": o})
+                    x = {"ref": f"{r}/{p}", "repo": r, "file": p, "sha256": o, "answers": {"cpu": {"result": "pass"}}}
+                    (m["unread"] if f"{r}/{p}" in bad else m["files"]).append(x)
+            have[base] = m
+            d["models"] = list(have.values())
             return m
         ml.add, save, ml.save, validate, ml.validate = add, ml.save, lambda d: None, ml.validate, lambda d: []
 
         def run() -> int:
-            return len(ml.intake(d, "2026-01-01", False))
+            return len(ml.intake(d, "2026-01-01", False)[0])
         try:
             ml.PUBLISHED.write_text("{}")
             eq(run(), 2, "two published models enter")
@@ -139,6 +143,17 @@ def intake_cases(d: dict) -> None:
             eq(run(), 0, "a model that fails the checks is not added")
             ml.validate = lambda d: []
             eq((run(), run()), (1, 0), "and the next intake takes it")
+            bad.add("mlboydaisuke/B/b.litertlm")
+            hub["mlboydaisuke/B"] = ("fff", {"b.litertlm": "3", "c.litertlm": "5"})
+            run()
+            bad.clear()
+            eq((run(), run()), (1, 0), "an unchanged file lost in a refresh is found again")
+            untagged.add("mlboydaisuke/B")
+            hub["mlboydaisuke/B"] = ("ggg", {"b.litertlm": "3", "c.litertlm": "6"})
+            eq((run(), [f["answers"] for f in have["x/B"]["files"] if f["file"] == "c.litertlm"]), (0, [{}]),
+               "a replaced file loses its answers even when the card names no base")
+            untagged.clear()
+            eq((run(), run()), (1, 0), "and is read once the card names it")
         finally:
             mb.hub_pages, ml.add, ml.PUBLISHED = real
             ml.save, ml.validate = save, validate
@@ -216,13 +231,17 @@ def main() -> int:
     eq([ac.judge(x, ac.QUESTIONS[0][1]) for x in ("Paris.", "<think>x</think>Paris", "Paris</think> London", "<think>Paris")],
        [True, True, False, False], "only the text after the thought is the answer")
     eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "- 42", "42 / 7", "42e+3", "42 + 1", "42%", "12 + 30 = 42.",
-                                                      "12 + 30 = 42  Answer: 42", "12 + 30 = 42\n\n42")],
-       [True, True, False, False, False, False, False, False, False, False, False, False, True, True, True],
+                                                      "12 + 30 = 42  Answer: 42", "12 + 30 = 42\n\n42", "\\boxed{42}")],
+       [True, True, False, False, False, False, False, False, False, False, False, False, True, True, True, True],
        "the number is read whole")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
     mit = "MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, without restriction"
     eq(ml.standard_licence((mit + "\nUse limited to educational institutions.").encode()), None, "an MIT text with a term added")
+    real = Path("/usr/share/common-licenses/Apache-2.0")
+    if real.exists():
+        for text in (real.read_text(), real.read_text().replace("http://", "https://")):
+            eq(ml.standard_licence(text.encode()), "apache-2.0", "the standard Apache-2.0 text")
     real = Path(__file__).resolve().parents[1] / "LICENSE"
     if real.exists() and ml.standard_licence(real.read_bytes()):
         for extra in ("Use limited to educational institutions.\n", "商用利用禁止。\n"):

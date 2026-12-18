@@ -135,7 +135,7 @@ def judge(text: str, want: str) -> bool:
     if not want.isdigit():
         return bool(re.search(want, answer, re.I))
     # a number: the answer ends with it, names no number but it and those of the question, and puts no sign on it
-    plain = re.sub(r"[*`$\\\s]+", " ", answer).strip().rstrip(". ")
+    plain = re.sub(r"[*`$\\\s]+", " ", re.sub(r"\\boxed\{([^{}]*)\}", r"\1", answer)).strip().rstrip(". ")
     return bool(re.search(rf"(?:^|[=:] ?|\b(?:is|equals) |\b{want}\.? ){want}$", plain, re.I)) \
         and set(re.findall(r"\d+(?:[.,/]\d+)*", plain)) <= {"12", "30", want}
 
@@ -143,6 +143,8 @@ def judge(text: str, want: str) -> bool:
 def verdict(record: dict) -> str:
     """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show."""
     got = record.get("answers") or []
+    if record.get("runtime") == "litert-lm" and any(len((x.get("text") or "").encode()) >= LIMIT for x in got):
+        return "fail"  # its stream gives no stop reason: see ask_litert
     ok = [x.get("question") for x in got] == [q for q, _ in QUESTIONS] and all(
         judge(x.get("text") or "", want) and x.get("hit_the_limit") is False for x, (_, want) in zip(got, QUESTIONS))
     return "pass" if ok and not record.get("error") else "fail"

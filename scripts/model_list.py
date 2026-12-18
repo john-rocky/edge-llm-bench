@@ -56,7 +56,7 @@ TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
 HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
-APACHE_APPENDIX = "07a1e9fbb6c537f3245ec2cb39ad22825d440e105817811c7aad439a77ff443c"  # with the copyright line's owner taken out
+APACHE_APPENDIX = "d5b265d40c4de550ad9b09c131afca5b592a997ccc6ceb55646fb42a80c38fd2"  # with the copyright line's owner taken out
 LICENCE_FILE = re.compile(r"(licen[sc]e|copying|terms|policy|eula)[^/]*$", re.I)
 STANDARD_LICENCES = {
     "apache-2.0": "9d6ffee88fef15058256aa822373d159664de97cc7f3b5de14dfde903d7278f3",
@@ -139,10 +139,12 @@ def read_licence(base: str, today: str) -> dict:
         except urllib.error.HTTPError as e:
             if e.code not in (401, 403, 404):
                 raise
-            return {**out, "note": f"{n} did not open (HTTP {e.code})"}
+            out["note"] = f"{n} did not open (HTTP {e.code})"
+    out["texts"].update({n: hashlib.sha256(x).hexdigest() for n, x in raws.items()})
+    out["sha256"] = out["texts"][file]
+    if "note" in out:
+        return out
     raw = raws[file]
-    out.update(sha256=hashlib.sha256(raw).hexdigest(),
-               texts={n: hashlib.sha256(x).hexdigest() for n, x in raws.items()})
     kind = standard_licence(raw)
     if kind and len(texts) == 1:
         return {**out, "read": today, "note": f"the standard {kind} text"}
@@ -191,8 +193,22 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
+def settled(d: dict, kept: dict) -> dict:
+    """`kept` without the files the list disagrees with: named unreadable there, or tracked with another content. Their
+    repos are opened again, so whatever went wrong before is tried again by every intake until the two agree."""
+    tracked = {ref_of(f): f["sha256"] for m in d["models"] for f in m["files"]}
+    unread = {u["ref"] for m in d["models"] for u in m["unread"]}
+    out = {}
+    for repo, r in kept.items():
+        files = {p: o for p, o in r["files"].items()
+                 if f"{repo}/{p}" not in unread and tracked.get(f"{repo}/{p}", o) == o}
+        out[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files}
+    return out
+
+
 def published(kept: dict) -> tuple[dict, dict]:
-    """(what is on the Hub now, {base: {file name: content hash}} of what is new against `kept`). Both accounts are read
+    """(what is on the Hub now, {base: {file name: content hash}} of what is new against `kept`; base "" for a card that
+    names none or several). Both accounts are read
     whole; a repo at the commit that was kept is not opened again. Newness is a file name with another content, so no
     date and no clock decides it."""
     now, new = {}, {}
@@ -214,48 +230,53 @@ def published(kept: dict) -> tuple[dict, dict]:
             now[m["id"]] = {"commit": m["sha"], "files": files}
             fresh = {f"{m['id']}/{p}": oid for p, oid in files.items() if old["files"].get(p) != oid}
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
-            if fresh and len(bases) != 1:
-                print(f"{m['id']}: left out: its card names {len(bases)} base models", file=sys.stderr)
-            elif fresh:
-                new.setdefault(bases[0].lower(), (bases[0], {}))[1].update(fresh)
+            base = bases[0] if len(bases) == 1 else ""
+            if fresh:
+                new.setdefault(base.lower(), (base, {}))[1].update(fresh)
     return now, {base: files for base, files in new.values()}
 
 
-def intake(d: dict, today: str, dry_run: bool) -> list[dict]:
-    """Every text model with a new or changed .litertlm enters the list, or is read again when it is in it. A model whose
-    set is not complete enters too, with the reason. What was published is kept in models/litert-published.json, a file
-    only once it is accounted for: in the list by its content, or left out with a reason. An unreadable one is tried
-    again by the next intake."""
-    kept = json.loads(PUBLISHED.read_text())
-    now, new = published(kept)
+def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
+    """(the models read, whether all went well). Every text model with a new or changed .litertlm enters the list, or is
+    read again when it is in it. A model whose set is not complete enters too, with the reason. A tracked file whose
+    content changed on the Hub loses its answers at once, whatever happens to the refresh, so no row names it.
+    models/litert-published.json keeps a file only when nothing is left to do for it."""
+    now, new = published(settled(d, json.loads(PUBLISHED.read_text())))
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
-    added, open_files = [], set()
+    fresh = {r: oid for files in new.values() for r, oid in files.items()}
+    added, pending = [], set()
+    if not dry_run:
+        for f in (f for m in d["models"] for f in m["files"]):
+            if fresh.get(ref_of(f), f["sha256"]) != f["sha256"]:
+                f["answers"] = {}
     for base, files in sorted(new.items()):
-        why = skip.get(base.lower()) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
-        print(f"{base}: {', '.join(files)}: " + (f"left out: {why}" if why else "would be read" if dry_run else "new"), flush=True)
+        why = "its card does not name one base model" if not base else skip.get(base.lower()) \
+            or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
+        print(f"{base or 'no base'}: {', '.join(files)}: "
+              + (f"left out: {why}" if why else "would be read" if dry_run else "new"), flush=True)
+        if not base:
+            pending |= set(files)  # a card can be corrected without touching the file
         if why or dry_run:
             continue
         before = json.dumps(d)
         m = add(d, base, ["pipeline"], None, today, sorted({"/".join(r.split("/")[:2]) for r in files}))
         shas, unread = {f["sha256"] for f in m["files"]}, {u["ref"] for u in m["unread"]}
-        lost = [r for r, oid in files.items() if oid not in shas and r not in unread]
-        errors = validate(d) + [f"{r} was published and is neither read nor named unreadable" for r in lost]
+        errors = validate(d) + [f"{r} was published and is neither read nor named unreadable"
+                                for r, oid in files.items() if oid not in shas and r not in unread]
         if errors:
             d.clear()
             d.update(json.loads(before))
-            print(f"{base}: NOT ADDED, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
-            open_files |= set(files)
+            print(f"{base}: NOT READ, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
+            pending |= set(files)
             continue
-        open_files |= unread & set(files)
         added.append(m)
         save(d)  # a later model that fails does not lose this one; the tables follow at the end
     if not dry_run:
         for repo, r in now.items():
-            waiting = {p for p in r["files"] if f"{repo}/{p}" in open_files}
-            if waiting:  # no commit: the repo is opened again
-                now[repo] = {"commit": None, "files": {p: o for p, o in r["files"].items() if p not in waiting}}
+            files = {p: o for p, o in r["files"].items() if f"{repo}/{p}" not in pending}
+            now[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files}
         model_files.write_text(PUBLISHED, json.dumps(dict(sorted(now.items())), indent=1) + "\n")
-    return added
+    return added, not pending
 
 
 # ---------------------------------------------------------------- what a set still needs
@@ -624,7 +645,8 @@ def main() -> int:
         m = add(d, a.base, a.why, a.name, today)
         say(m)
     if a.cmd == "intake":
-        for m in intake(d, today, a.dry_run):
+        read, well = intake(d, today, a.dry_run)
+        for m in read:
             say(m)
         if a.dry_run:
             return 0
@@ -650,7 +672,7 @@ def main() -> int:
     save(d)
     for path, text in generated(d).items():
         model_files.write_text(path, text)
-    return 0
+    return int(a.cmd == "intake" and not well)
 
 
 if __name__ == "__main__":

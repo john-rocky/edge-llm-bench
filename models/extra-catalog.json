@@ -36,6 +36,18 @@
    "primaryFile": "Qwen3-1.7B-Q8_0.gguf",
    "onDiskSizeMB": 1834,
    "parameterCountB": 2.03
+  },
+  {
+   "id": "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0",
+   "displayName": "Qwen3.5 2B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "unsloth/Qwen3.5-2B-GGUF",
+   "hfFilePatterns": [
+    "Qwen3.5-2B-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.5-2B-Q8_0.gguf",
+   "onDiskSizeMB": 2012,
+   "parameterCountB": 2.27
   }
  ],
  "mlx-swift": [
@@ -74,6 +86,32 @@
    "primaryFile": "",
    "onDiskSizeMB": 1775,
    "parameterCountB": 2.03
+  },
+  {
+   "id": "mlx-community/Qwen3.5-2B-8bit",
+   "displayName": "Qwen3.5 2B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "mlx-community/Qwen3.5-2B-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2663,
+   "parameterCountB": 2.27
+  }
+ ],
+ "litert-lm": [
+  {
+   "id": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200",
+   "displayName": "Qwen3.5 2B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/Qwen3.5-2B",
+   "hfFilePatterns": [
+    "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
+   "onDiskSizeMB": 2043,
+   "parameterCountB": 2.27
   }
  ]
 }
