@@ -60,7 +60,8 @@ if args[:4] == ["devicectl", "device", "info", "files"]:
                 "metadata": {"size": size}} for i, size in enumerate(sizes)]
     Path(args[args.index("-j") + 1]).write_text(json.dumps({"result": {"files": entries}}))
 elif args[:4] == ["devicectl", "device", "copy", "from"]:
-    assert Path(os.environ["WAIT_EVENTS"]).is_file()
+    waited = Path(os.environ["WAIT_EVENTS"]).is_file()
+    assert waited == (int(os.environ["FAKE_RESULTS_SIZE"]) >= 64 * 1024 * 1024)
     assert args[args.index("--source") + 1] == "Documents/results"
     result = Path(args[args.index("--destination") + 1]) / "copy-observed"
     result.write_text(marks[0].read_text() if marks else "null")
@@ -110,6 +111,33 @@ class PhoneHostGateTest(unittest.TestCase):
         with gate.host_stage("render"):
             self.assertLess(time.monotonic() - start, 2)
         self.assertIsNone(json.loads(self.events.read_text())["window"])
+
+    def test_known_small_step_never_waits(self):
+        self.window({"state": "open", "rank": 1, "wait_s": 5})
+        start = time.monotonic()
+        for size in (0, 48, gate.MIN_TRANSFER - 1):
+            with gate.host_stage("push short-chat.txt", size):
+                pass
+        self.assertLess(time.monotonic() - start, 2)
+        self.assertFalse(self.events.exists())
+        self.assertFalse(self.marks.exists())
+
+    def test_cached_hub_file_counts_as_nothing_to_fetch(self):
+        android = Path(__file__).resolve().parents[1] / "android" / "bench"
+        with patch.object(sys, "path", [str(android), *sys.path]):
+            import run_cell
+        sha = "a" * 64
+        blob = self.root / "blobs" / sha
+        blob.parent.mkdir()
+        blob.write_bytes(b"x" * 10)
+        for name, hub_sha, size, cached, want in (
+                ("same blob", sha, 10, str(blob), 0), ("moved on the Hub", "b" * 64, 10, str(blob), 10),
+                ("cut short", sha, 11, str(blob), 11), ("not cached", sha, 10, None, 10)):
+            with self.subTest(name), patch.dict(sys.modules, {
+                    "huggingface_hub": SimpleNamespace(try_to_load_from_cache=lambda *a, **k: cached)}):
+                entry = SimpleNamespace(rfilename="m", size=size, lfs=SimpleNamespace(sha256=hub_sha))
+                self.assertEqual(run_cell.bytes_to_fetch("org/model", entry), want)
+        self.assertIsNone(run_cell.bytes_to_fetch("org/model", SimpleNamespace(rfilename="m", size=None, lfs=None)))
 
     def test_outside_band_skips_wait_and_marks_large_stage(self):
         self.at(10)

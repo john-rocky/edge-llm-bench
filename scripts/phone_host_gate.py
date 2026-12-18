@@ -125,6 +125,11 @@ def wait_for_step(step, tool, settings, logger):
 def host_stage(step, size=None, *, env=None, prepare_size=None, logger=report):
     """Wait before a host step and hold its transfer mark for the work itself.
 
+    A step whose size is known and under MIN_TRANSFER starts at once: a 48-byte prompt push, a file
+    the host already holds or an iPhone's records waited for whole measurement windows (2026-12-01..19:
+    about 13 h over 650 waits), and that alone ran the 45-minute anchor phase out on five sittings.
+    A step of unknown size still waits.
+
     prepare_size is for sources whose size requires a metadata probe.
     """
     settings = os.environ if env is None else env
@@ -134,7 +139,8 @@ def host_stage(step, size=None, *, env=None, prepare_size=None, logger=report):
         return
     if prepare_size is not None:
         size = prepare_size()
-    if band_at(datetime.datetime.now(), settings):
+    small = size is not None and size < MIN_TRANSFER
+    if not small and band_at(datetime.datetime.now(), settings):
         wait_for_step(step, tool, settings, logger)
     lock = settings.get("QUIET_LOCK")
     if not lock or size is None or size < MIN_TRANSFER:

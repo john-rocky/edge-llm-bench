@@ -446,11 +446,29 @@ def hub_files(model_id, revision=None):
         return []  # Offline use of cached files is supported.
 
 
-def download_model_file(model_id, name, declared, **kwargs):
+def bytes_to_fetch(model_id, entry, revision=None):
+    """What a download of this Hub file moves: 0 when the host cache holds the blob the Hub names
+    now (same sha256, whole), else its size; None when the Hub gives no size."""
+    size = entry.size
+    sha = getattr(getattr(entry, "lfs", None), "sha256", None)
+    if not sha:
+        return size
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        cached = try_to_load_from_cache(model_id, entry.rfilename, revision=revision)
+        if isinstance(cached, str) and hub_blob_sha(cached) == sha and os.path.getsize(cached) == size:
+            return 0
+    except Exception:
+        pass
+    return size
+
+
+def download_model_file(model_id, name, size, **kwargs):
+    """size: the bytes the download is expected to move (0 = in the host cache), None = unknown."""
     from huggingface_hub import hf_hub_download
-    if declared is None and os.environ.get(WAIT_TOOL):
+    if size is None and os.environ.get(WAIT_TOOL):
         report(f"phone host download {name}: source size unavailable")
-    with host_stage(f"download {name}", declared):
+    with host_stage(f"download {name}", size):
         return hf_hub_download(model_id, name, **kwargs)
 
 
@@ -483,8 +501,9 @@ def ensure_model(model_id, file_hint, runtime, serial):
                 f"cell (match the iOS ModelCatalog primaryFile):\n  " + "\n  ".join(sorted(cands)))
         fname = cands[0]
     if os.environ.get(WAIT_TOOL):
-        declared = next((f.size for f in hub_files(model_id) if f.rfilename == fname), None)
-        local = download_model_file(model_id, fname, declared)
+        entry = next((f for f in hub_files(model_id) if f.rfilename == fname), None)
+        declared = entry.size if entry else None
+        local = download_model_file(model_id, fname, bytes_to_fetch(model_id, entry) if entry else None)
     else:
         local = download_model_file(model_id, fname, None)
         declared = next((f.size for f in hub_files(model_id) if f.rfilename == fname), None)
@@ -704,7 +723,8 @@ def resolve_ortgenai_folder(model_id, folder, revision):
         from huggingface_hub import snapshot_download
         declared = None
         if os.environ.get(WAIT_TOOL):
-            sizes = [f.size for f in hub_files(model_id, revision) if f.rfilename.startswith(folder + "/")]
+            sizes = [bytes_to_fetch(model_id, f, revision) for f in hub_files(model_id, revision)
+                     if f.rfilename.startswith(folder + "/")]
             if sizes and all(isinstance(n, int) for n in sizes):
                 declared = sum(sizes)
             else:
