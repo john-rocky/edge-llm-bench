@@ -33,3 +33,7 @@ python3 scripts/release_manifest.py check --releases "$work/releases.json" --ind
 ```
 
 To see what changed on GitHub since the last update, run the block without its `index` line: `check` then prints each release, file name, size or digest that differs, and exits 1.
+
+## License notices
+
+The `LICENSES-*.txt` files of these releases leave out the notices in four of MLX core's own source files (MLX core commit `ce45c525`): `macos-yardstick-20261203-b7de010a`, `macos-yardstick-20261204-3b4571c8`, `ios-yardstick-20261204-3b4571c8`, `macos-yardstick-20261210-5eab7c46`, `ios-yardstick-20261210-5eab7c46`, `macos-yardstick-20261214-3786ea28`, `macos-yardstick-20261218-af48c4ca` and `ios-yardstick-20261218-af48c4ca`. Those notices are in [`notices/mlx-core-ce45c525.txt`](notices/mlx-core-ce45c525.txt). Later releases carry them in their own `LICENSES-*.txt`.
