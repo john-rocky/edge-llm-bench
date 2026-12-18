@@ -97,76 +97,74 @@ def litertlm_cases() -> None:
     raises("a decoder without a token embedding stops the read", lambda: read(tf_lite_prefill_decode=body), "embedding")
 
 
-def intake_cases(d: dict) -> None:
-    """The Hub replaced by a table: what is new, what is tried again, what a failed model leaves behind."""
-    hub = {"litert-community/A": ("aaa", {"a.litertlm": "1"}), "mlboydaisuke/B": ("bbb", {"b.litertlm": "2"})}
-    real = mb.hub_pages, ml.add, ml.PUBLISHED
+def intake_cases() -> None:
+    """The Hub replaced by a table. After each healthy step: no listed file names content its path no longer holds, no
+    published readable file is missing, and the intake exits well only when nothing is left."""
+    hub = {"litert-community/A": {"a.litertlm": "1"}, "mlboydaisuke/B": {"b.litertlm": "2"}}
+    tags = {"litert-community/A": "x/A", "mlboydaisuke/B": "x/B"}
+    transient, lasting = {"litert-community/A/a.litertlm"}, set()
+    real = mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate
+    d = {"models": [], "intake_skip": {}}
 
     def pages(path: str):
         if "/tree/" in path:
-            repo = "/".join(path.split("/")[1:3])
-            return [{"path": p, "lfs": {"oid": o}} for p, o in hub[repo][1].items()]
-        return [{"id": r, "sha": c, "tags": [f"base_model:x/{r[-1]}"] if r not in untagged else [], "pipeline_tag": "text-generation",
-                 "siblings": [{"rfilename": p} for p in f]} for r, (c, f) in hub.items() if f"author={r.split('/')[0]}&" in path]
+            return [{"path": p, "lfs": {"oid": o}} for p, o in hub["/".join(path.split("/")[1:3])].items()]
+        return [{"id": r, "sha": "c", "tags": [f"base_model:{tags[r]}"] if tags.get(r) else [], "pipeline_tag": "text-generation",
+                 "siblings": [{"rfilename": p} for p in f]} for r, f in hub.items() if f"author={r.split('/')[0]}&" in path]
+
+    def add(d, base, why, name, today, repos):
+        m = {"base": base, "files": [], "unread": [], "litert_repos": list(repos)}
+        for r in repos:
+            for p, o in hub.get(r, {}).items():
+                ref = f"{r}/{p}"
+                if ref in transient:
+                    m["unread"].append({"ref": ref, "error": "HTTPError 404"})
+                elif ref in lasting:
+                    m["unread"].append({"ref": ref, "error": "ValueError: this form is not read"})
+                elif o not in {f["sha256"] for f in m["files"]}:
+                    m["files"].append({"repo": r, "file": p, "sha256": o, "runtime": "litert-lm", "answers": {}})
+        d["models"] = [x for x in d["models"] if x["base"] != base] + [m]
+        return m
+
+    def run():
+        got, well = ml.intake(d, "2026-01-01", False)
+        listed = {(ml.ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
+        stale = [r for r, s in listed if hub.get("/".join(r.split("/")[:2]), {}).get(r.split("/", 2)[2]) != s]
+        return len(got), well, stale
 
     with tempfile.TemporaryDirectory() as t:
         ml.PUBLISHED = Path(t) / "published.json"
-        mb.hub_pages = pages
-        bad, untagged = {"litert-community/A/a.litertlm"}, set()
-        d["models"], have = [], {}
-
-        def add(d, base, why, name, today, repos):
-            m = {"files": [], "unread": []}
-            for r in repos:
-                for p, o in hub[r][1].items():
-                    x = {"ref": f"{r}/{p}", "repo": r, "file": p, "sha256": o, "answers": {"cpu": {"result": "pass"}}}
-                    (m["unread"] if f"{r}/{p}" in bad else m["files"]).append(x)
-            have[base] = m
-            d["models"] = list(have.values())
-            return m
-        ml.add, save, ml.save, validate, ml.validate = add, ml.save, lambda d: None, ml.validate, lambda d: []
-
-        def run() -> int:
-            return len(ml.intake(d, "2026-01-01", False)[0])
+        ml.PUBLISHED.write_text('{"retry": [], "files": {}}')
+        mb.hub_pages, ml.add, ml.save, ml.validate = pages, add, lambda d: None, lambda d: []
         try:
-            ml.PUBLISHED.write_text("{}")
-            eq(run(), 2, "two published models enter")
-            eq(run(), 1, "an unreadable file is tried again, a read one is not")
-            bad.clear()
-            eq((run(), run()), (1, 0), "once read it is not tried again")
-            hub["mlboydaisuke/B"] = ("ccc", {"b.litertlm": "3"})
-            eq((run(), run()), (1, 0), "a file replaced under its old name is new")
-            hub["mlboydaisuke/B"] = ("ddd", {"b.litertlm": "3"})
-            eq(run(), 0, "a commit that changes no file is not")
-            hub["mlboydaisuke/B"] = ("eee", {"b.litertlm": "3", "c.litertlm": "4"})
-            ml.validate = lambda d: ["broken"]
-            eq(run(), 0, "a model that fails the checks is not added")
-            ml.validate = lambda d: []
-            eq((run(), run()), (1, 0), "and the next intake takes it")
-            bad.add("mlboydaisuke/B/b.litertlm")
-            hub["mlboydaisuke/B"] = ("fff", {"b.litertlm": "3", "c.litertlm": "5"})
-            run()
-            bad.clear()
-            eq((run(), run()), (1, 0), "an unchanged file lost in a refresh is found again")
-            untagged.add("mlboydaisuke/B")
-            hub["mlboydaisuke/B"] = ("ggg", {"b.litertlm": "3", "c.litertlm": "6"})
-            eq((run(), [f["answers"] for f in have["x/B"]["files"] if f["file"] == "c.litertlm"]), (0, [{}]),
-               "a replaced file loses its answers even when the card names no base")
-            untagged.clear()
-            eq((run(), run()), (1, 0), "and is read once the card names it")
-            bad.add("mlboydaisuke/B/c.litertlm")
-            hub["mlboydaisuke/B"] = ("hhh", {"b.litertlm": "3", "c.litertlm": "7"})
-            run()
-            have["x/B"]["unread"] = []  # a later refresh by hand loses the unread entry
-            bad.clear()
-            eq((run(), run()), (1, 0), "a file left unread is tried again even when the list forgot it")
-            hub["mlboydaisuke/B"] = ("iii", hub["mlboydaisuke/B"][1])
-            untagged.add("mlboydaisuke/B")
-            eq(run(), 0, "a commit that changes no file reads nothing, whatever its card says")
-            untagged.clear()
+            eq(run(), (2, False, []), "two new models; a file the Hub did not give leaves work")
+            transient.clear()
+            eq((run(), run()), ((1, True, []), (0, True, [])), "it is read at the next intake, then nothing is left")
+            hub["mlboydaisuke/B"] = {"b.litertlm": "3"}
+            eq((run(), run()), ((1, True, []), (0, True, [])), "a file replaced under its name")
+            hub["mlboydaisuke/B"] = {"b2.litertlm": "3"}
+            eq(run(), (1, True, []), "a file renamed")
+            hub["mlboydaisuke/C"], tags["mlboydaisuke/C"] = {"b2.litertlm": "3"}, "x/B"
+            eq(run(), (0, True, []), "a copy on the second account is the same content")
+            del hub["mlboydaisuke/B"]
+            eq((run(), run()), ((1, True, []), (0, True, [])), "the original deleted: the copy is listed")
+            hub["litert-community/D"] = {"d.litertlm": "4"}
+            eq(run(), (0, False, []), "a card without a base leaves work")
+            tags["litert-community/D"] = "x/D"
+            eq((run(), run()), ((1, True, []), (0, True, [])), "and is read once the card names one")
+            hub["litert-community/E"], tags["litert-community/E"] = {"e.litertlm": "5"}, "x/E"
+            lasting.add("litert-community/E/e.litertlm")
+            eq((run(), run()), ((1, True, []), (0, True, [])), "a form that cannot be read settles")
+            hub["litert-community/E"] = {"e.litertlm": "6"}
+            lasting.clear()
+            eq((run(), run()), ((1, True, []), (0, True, [])), "and is read when readable content replaces it")
+            transient.add("litert-community/A/a.litertlm")
+            hub["litert-community/A"] = {"a.litertlm": "1", "a2.litertlm": "7"}
+            eq(run()[1:], (False, []), "a refresh the Hub breaks leaves work")
+            transient.clear()
+            eq((run(), run()), ((1, True, []), (0, True, [])), "and finishes at the next intake")
         finally:
-            mb.hub_pages, ml.add, ml.PUBLISHED = real
-            ml.save, ml.validate = save, validate
+            mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate = real
 
 
 def real_mit_terms() -> str:
@@ -278,7 +276,7 @@ def main() -> int:
 
     d = ml.load()
     eq(ml.check(d), [], "the committed list passes its check")
-    intake_cases(copy.deepcopy(d))
+    intake_cases()
     i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS] and not m.get("rows_in"))
     s = next(s for s in mf.SETS if ml.set_state(d["models"][i], s) == "complete")
 

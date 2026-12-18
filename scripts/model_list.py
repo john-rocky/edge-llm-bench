@@ -85,7 +85,7 @@ def standard_licence(raw: bytes) -> str | None:
     text = raw.decode("utf-8", "replace")
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     owner = re.compile(r"(copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? "
-                       r"[A-Za-z0-9&'][A-Za-z0-9&' ]{0,60}(,? (inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?"
+                       r"[A-Za-z0-9&'][A-Za-z0-9&'-]*( [A-Za-z0-9&'][A-Za-z0-9&'-]*){0,8}(,? (inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?"
                        r"( and (its |the )?(affiliates|contributors|authors))?\.?", re.I)
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
@@ -152,16 +152,20 @@ def read_licence(base: str, today: str) -> dict:
     return {**out, "note": "not a standard Apache-2.0 or MIT text: a person reads it first"}
 
 
-def stored_answers(f: dict) -> dict:
-    """{backend: answer} from the records in results/answer-check that name this file and this content; the newest
-    record of a backend counts."""
-    out = {}
-    for path in sorted(ROOT.glob("results/answer-check/*/*.json")):
+@functools.lru_cache(None)
+def records() -> dict:
+    """{(ref, content, runtime): {backend: answer}} from results/answer-check; the newest record of a backend counts."""
+    out: dict = {}
+    for path in sorted(ROOT.glob("results/answer-check/*/*.json"), key=lambda p: (p.parent.name, p.name)):
         r = json.loads(path.read_text())
-        if r.get("ref") == ref_of(f) and r.get("sha256") == f["sha256"] and r.get("runtime") == f["runtime"]:
-            out[r["backend"]] = {"result": answer_check.verdict(r), "on": r["on"], "date": r["date"],
-                                 "record": str(path.relative_to(ROOT))}
+        out.setdefault((r.get("ref"), r.get("sha256"), r.get("runtime")), {})[r.get("backend")] = {
+            "result": answer_check.verdict(r), "on": r.get("on"), "date": r.get("date"),
+            "record": str(path.relative_to(ROOT))}
     return out
+
+
+def stored_answers(f: dict) -> dict:
+    return dict(records().get((ref_of(f), f["sha256"], f["runtime"]), {}))
 
 
 def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
@@ -206,24 +210,17 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
-# models/litert-published.json: {repo: {"commit": sha or null, "files": {path: {"oid": content, "state": why done}}}}.
-# A file is in it only when nothing is left to do for that content at that path: "tracked" (its content is in the list),
-# "unreadable: ..." (its form cannot be read) or "left out: ..." (on purpose). One rule: a path whose content on the Hub
-# differs from the content kept here is read again. Nothing else decides.
-def settled(d: dict, kept: dict) -> dict:
-    """`kept` without the "tracked" files whose content the list no longer has: they are read again."""
-    shas = {f["sha256"] for m in d["models"] for f in m["files"]}
-    out = {}
-    for repo, r in kept.items():
-        files = {p: e for p, e in r["files"].items() if e["state"] != "tracked" or e["oid"] in shas}
-        out[repo] = {"commit": r["commit"] if files == r["files"] else None, "files": files}
-    return out
+# models/litert-published.json: {"retry": [bases], "files": {ref: {"oid": content, "state": "left out: ..." or
+# "unreadable: ..."}}}. It holds only what the list cannot show: a published file left out on purpose or of a form that
+# cannot be read, and the models whose last reading did not finish. Everything else is decided by one rule, each intake,
+# from the Hub as it is: every published path must be in the list with its content (or that content under another
+# name), or settled in this file with that content; every listed LiteRT-LM file must still be published with its content.
+TRANSIENT = ("HTTPError", "Connection", "URLError", "TimeoutError", "RemoteDisconnected")
 
 
-def published(kept: dict) -> tuple[dict, dict]:
-    """(the ledger's entries still true on the Hub, {base: {ref: content}} of every path whose content is not the
-    kept one; base "" when the card names none or several)."""
-    now, new = {}, {}
+def published() -> tuple[dict, dict]:
+    """({ref: content} of every .litertlm of a text model on the two accounts, {repo: its card's one base or ""})."""
+    hub, base_of = {}, {}
     for author in model_files.LITERT_ORGS:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
         for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
@@ -231,91 +228,94 @@ def published(kept: dict) -> tuple[dict, dict]:
                     and not model_files.TARGETED.search(x["rfilename"])}
             if not runs or m.get("pipeline_tag") != "text-generation":
                 continue
-            old = kept.get(m["id"], {"commit": None, "files": {}})
-            if old["commit"] == m["sha"]:
-                now[m["id"]] = old
-                continue
             tree = model_bits.hub_pages(f"models/{m['id']}/tree/{m['sha']}?recursive=true")
-            hub = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
-            if set(hub) != runs or not all(hub.values()):
+            files = {x["path"]: (x.get("lfs") or {}).get("oid") for x in tree if x["path"] in runs}
+            if set(files) != runs or not all(files.values()):
                 raise ValueError(f"{m['id']}: its listing and its tree differ: run the intake again")
-            same = {p: e for p, e in old["files"].items() if hub.get(p) == e["oid"]}
-            now[m["id"]] = {"commit": m["sha"], "files": same, "hub": hub}
-            fresh = {f"{m['id']}/{p}": o for p, o in hub.items() if p not in same}
+            hub.update({f"{m['id']}/{p}": o for p, o in files.items()})
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
-            base = bases[0] if len(bases) == 1 else ""
-            if fresh:
-                new.setdefault(base.lower(), (base, {}))[1].update(fresh)
-    return now, {base: files for base, files in new.values()}
+            base_of[m["id"]] = bases[0] if len(bases) == 1 else ""
+    return hub, base_of
 
 
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
-    """(the models read, whether nothing is left to do). Every text model with a .litertlm path whose content is new
-    enters the list, or is read again when it is in it; a model whose set is not complete enters too, with the reason.
-    A tracked file whose content changed on the Hub loses its answers at once, so no row names it."""
-    now, new = published(settled(d, json.loads(PUBLISHED.read_text())))
-    hub = {repo: r.pop("hub") for repo, r in now.items() if "hub" in r}  # the repos whose tree was read now
+    """(the models read, whether nothing is left to do). See the comment above."""
+    led = json.loads(PUBLISHED.read_text())
+    hub, base_of = published()
+    repo_of = lambda r: "/".join(r.split("/")[:2])  # noqa: E731
+    spelled = {x["base"].lower(): x["base"] for x in d["models"]}
+    todo: dict[str, set] = {}  # base (lower) -> published refs it must account for
     for x in d["models"]:
-        moved = [f for f in x["files"] if f.get("runtime") == "litert-lm" and f["repo"] in hub
-                 and hub[f["repo"]].get(f["file"]) != f["sha256"]]
-        for f in moved:
-            f["answers"] = {}  # changed or gone: no row names it from now on
-        if moved:
-            refs = {f"{r}/{p}": o for r in sorted({f["repo"] for f in x["files"] if f["runtime"] == "litert-lm"} & set(hub))
-                    for p, o in hub[r].items()}
-            new.setdefault(x["base"].lower(), {}).update(refs)
-            print(f"{x['base']}: {', '.join(ref_of(f) for f in moved)}: changed or gone on the Hub, read again", flush=True)
-    new = {b: files for b, files in new.items()}
-    skip = {k.lower(): v for k, v in d["intake_skip"].items()}
-    fresh = {r: o for files in new.values() for r, o in files.items()}
-    added, done = [], {}  # done: {ref: {"oid", "state"}}
-    if not dry_run:
-        for f in (f for m in d["models"] for f in m["files"]):
-            if fresh.get(ref_of(f), f["sha256"]) != f["sha256"]:
-                f["answers"] = {}
-    spelled = {x["base"].lower(): x["base"] for x in d["models"] if x.get("base")}
-    new = {spelled.get(b.lower(), b): f for b, f in new.items()}
-    merged: dict = {}
-    for b, f in new.items():
-        merged.setdefault(b.lower(), (b, {}))[1].update(f)
-    new = dict(merged.values())
-    for base, files in sorted(new.items()):
-        why = "its card does not name one base model" if not base else skip.get(base.lower()) \
-            or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
-        print(f"{base or 'no base'}: {', '.join(files)}: "
-              + (f"left out: {why}" if why else "would be read" if dry_run else "new"), flush=True)
-        if dry_run or not base:
-            continue  # a card can be corrected without touching the file: tried again
-        if why:
-            done.update({r: {"oid": o, "state": f"left out: {why}"} for r, o in files.items()})
+        for f in x["files"]:
+            if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"]:
+                f["answers"] = {}  # changed or gone: no row names it from now on
+                todo.setdefault(x["base"].lower(), set())
+    for b in led["retry"]:
+        todo.setdefault(b.lower(), set())
+        spelled.setdefault(b.lower(), b)
+    listed = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
+    shas = {s for _, s in listed}
+    loose = set()  # published refs nobody can take yet: no single base on the card
+    for r, o in hub.items():
+        e = led["files"].get(r)
+        if (r, o) in listed or o in shas or (e and e["oid"] == o):
             continue
+        base = base_of[repo_of(r)]
+        if base:
+            todo.setdefault(base.lower(), set()).add(r)
+            spelled.setdefault(base.lower(), base)
+        else:
+            loose.add(r)
+    skip = {k.lower(): v for k, v in d["intake_skip"].items()}
+    files_now = {r: e for r, e in led["files"].items() if hub.get(r) == e["oid"]}  # what is no longer published goes
+    added, retry = [], set()
+    for key, refs in sorted(todo.items()):
+        base = spelled[key]
+        why = skip.get(key) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
+        print(f"{base}: {', '.join(sorted(refs)) or 'listed files changed or gone'}: "
+              + (f"left out: {why}" if why else "would be read" if dry_run else "read"), flush=True)
+        if dry_run:
+            continue
+        if why:
+            files_now.update({r: {"oid": hub[r], "state": f"left out: {why}"} for r in refs})
+            continue
+        mine = next((x for x in d["models"] if x["base"].lower() == key), {"files": [], "litert_repos": []})
+        repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b.lower() == key}
+                       | {f["repo"] for f in mine["files"] if f["runtime"] == "litert-lm"} | set(mine.get("litert_repos", [])))
         before = json.dumps(d)
-        m = add(d, base, ["pipeline"], None, today, sorted({"/".join(r.split("/")[:2]) for r in files}))
+        try:
+            m = add(d, base, ["pipeline"], None, today, repos)
+        except (OSError, ValueError) as e:  # the Hub failed under the reading: nothing of it is kept
+            d.clear()
+            d.update(json.loads(before))
+            print(f"{base}: NOT READ ({type(e).__name__}: {e}), the next intake tries again", file=sys.stderr)
+            retry.add(base)
+            continue
         errors = validate(d)
         if errors:
             d.clear()
             d.update(json.loads(before))
             print(f"{base}: NOT READ, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
+            retry.add(base)
             continue
-        shas = {f["sha256"] for f in m["files"]}
-        lasting = {u["ref"]: u["error"] for u in m["unread"] if u.get("error", "").startswith("ValueError")}
-        for r, o in files.items():
-            if o in shas:
-                done[r] = {"oid": o, "state": "tracked"}
-            elif r in lasting:
-                done[r] = {"oid": o, "state": "unreadable: " + lasting[r][:120]}
+        got = {(ref_of(f), f["sha256"]) for f in m["files"]}
+        got_shas = {s for _, s in got}
+        for u in m["unread"]:
+            if u.get("error", "HTTPError").startswith(TRANSIENT):
+                retry.add(base)  # any runtime: a file the Hub did not give is asked for again
+            elif u["ref"] in hub:
+                files_now[u["ref"]] = {"oid": hub[u["ref"]], "state": "unreadable: " + u["error"][:120]}
+        for r in refs:
+            if (r, hub[r]) not in got and hub[r] not in got_shas and r not in files_now:
+                retry.add(base)
         added.append(m)
         save(d)  # a later model that fails does not lose this one; the tables follow at the end
-    left = set(fresh) - set(done)
     if not dry_run:
-        for r, e in done.items():
-            repo, path = "/".join(r.split("/")[:2]), "/".join(r.split("/")[2:])
-            now[repo]["files"][path] = e
-        for repo in now:
-            if any(r.startswith(repo + "/") for r in left):
-                now[repo]["commit"] = None  # its tree is read again
-        model_files.write_text(PUBLISHED, json.dumps(dict(sorted(now.items())), indent=1) + "\n")
-    return added, not left
+        model_files.write_text(PUBLISHED, json.dumps({"retry": sorted(retry), "files": dict(sorted(files_now.items()))},
+                                                     indent=1) + "\n")
+    for r in sorted(loose):
+        print(f"{r}: its card does not name one base model: tried again by the next intake", file=sys.stderr)
+    return added, not retry and not loose
 
 
 # ---------------------------------------------------------------- what a set still needs
@@ -601,8 +601,8 @@ def validate(d: dict) -> list[str]:
                 errors.append(f"{where}: {r}: listed in set {f['set']}, its bits say {in_set.get(r)}")
             if not re.fullmatch(r"[0-9a-f]{40}", f["revision"]) or f["bytes"] <= 0 or f["shards"] < 1:
                 errors.append(f"{where}: {r}: needs a 40-digit revision, bytes and shards")
-            for backend in f.get("answers") or {}:
-                errors += [f"{where}: {r}: {e}" for e in record_errors(f, backend)]
+            if f.get("answers", {}) != stored_answers(f):
+                errors.append(f"{where}: {r}: its answers are not what results/answer-check holds: run write")
             others = [x["base"] for x in d["models"] if x is not m and model_files.own_name(f["runtime"], f["repo"], x["base"])]
             named = model_files.own_name(f["runtime"], f["repo"], m["base"])
             if others or not (named or f["repo"] in m.get("litert_repos", [])):
@@ -696,14 +696,15 @@ def main() -> int:
             return 2
         m["licence"].update(read=today, note=a.note)
     if a.cmd == "answer":
+        known_refs = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
         for path in a.records:
             r = json.loads(path.read_text())
-            hit = [f for m in d["models"] for f in m["files"] if ref_of(f) == r["ref"] and f["sha256"] == r["sha256"]]
-            if len(hit) != 1:
-                print(f"{path}: {r['ref']} with content {r['sha256'][:12]} is not in the list", file=sys.stderr)
+            if (r["ref"], r["sha256"]) not in known_refs or not path.resolve().is_relative_to(ROOT / "results" / "answer-check"):
+                print(f"{path}: {r['ref']} with content {r['sha256'][:12]}: not a listed file, or not under "
+                      f"results/answer-check", file=sys.stderr)
                 return 2
-            hit[0].setdefault("answers", {})[r["backend"]] = {"result": answer_check.verdict(r), "on": r["on"], "date": r["date"],
-                                                              "record": str(path.resolve().relative_to(ROOT))}
+    for f in (f for x in d["models"] for f in x["files"]):
+        f["answers"] = stored_answers(f)
     errors = validate(d)
     if errors:
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
