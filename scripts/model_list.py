@@ -56,6 +56,8 @@ TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
 HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
+APACHE_APPENDIX = "07a1e9fbb6c537f3245ec2cb39ad22825d440e105817811c7aad439a77ff443c"  # with the copyright line's owner taken out
+LICENCE_FILE = re.compile(r"(licen[sc]e|copying|terms|policy|eula)[^/]*$", re.I)
 STANDARD_LICENCES = {
     "apache-2.0": "9d6ffee88fef15058256aa822373d159664de97cc7f3b5de14dfde903d7278f3",
     "mit": "0cf21bdfd1964a97a8615e128534845826afbc887edc95aa5c925cbf64386b5c",
@@ -69,7 +71,7 @@ def load() -> dict:
 
 def save(d: dict) -> None:
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["id"]))
-    LIST.write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+    model_files.write_text(LIST, json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 
 
 def ref_of(f: dict) -> str:
@@ -85,6 +87,8 @@ def standard_licence(raw: bytes) -> str | None:
     owner = re.compile(r"(copyright|\(c\)|©)[^.;:]{0,120}\.?", re.I)
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
+    if any(owner.match(x) and re.search(r"commercial|\bonly\b|\buse\b|restrict|limited to|prohibit", x, re.I) for x in lines):
+        return None  # a term inside a copyright line
     title = re.compile(r"(the )?mit license( \(mit\))?|apache license|version 2\.0, january 2004|https?://\S+|"
                        r"all rights reserved\.?", re.I)
 
@@ -97,10 +101,9 @@ def standard_licence(raw: bytes) -> str | None:
     m = re.search(r"terms and conditions for use, reproduction, and distribution(.*?)end of terms and conditions(.*)", text,
                   re.I | re.S)
     if m:
-        after = words(m[2])
+        after = re.sub(r"copyright .{0,120}? licensed under the apache", "copyright licensed under the apache", words(m[2]))
         same = hashlib.sha256(words(m[1]).encode()).hexdigest() == STANDARD_LICENCES["apache-2.0"]
-        tail = not after or re.fullmatch(r"appendix how to apply the apache license to your work .*limitations under the license",
-                                         after) and len(after) < 1300
+        tail = not after or hashlib.sha256(after.encode()).hexdigest() == APACHE_APPENDIX
         return "apache-2.0" if same and tail and plain(text[:m.start()]) else None
     m = re.search(r"permission is hereby granted", text, re.I)
     if m:
@@ -116,20 +119,25 @@ def read_licence(base: str, today: str) -> dict:
     info = model_bits.hub_json(f"models/{base}")
     names = [s["rfilename"] for s in info["siblings"]]
     tag = next((t.split(":", 1)[1] for t in info.get("tags", []) if t.startswith("license:")), None)
-    texts = sorted(n for n in names if re.match(r"(licen[sc]e|copying|terms|use[-_]policy)", n, re.I))
+    texts = sorted((n for n in names if LICENCE_FILE.search(n)), key=lambda n: (n.upper() != "LICENSE", n))
     file = texts[0] if texts else None
-    out = {"tag": tag, "file": None, "sha256": None, "read": None, "declared": None}
+    out = {"tag": tag, "file": None, "sha256": None, "texts": {}, "read": None, "declared": None}
     if file is None and tag in STANDARD_LICENCES:
         return {**out, "declared": today, "note": f"{tag} on the publisher's own card; no licence file in the repo"}
     if file is None:
         return {**out, "note": "no licence file in the model's repo: a person reads the terms its card names"}
-    url = f"{model_bits.HUB}/{base}/resolve/{info['sha']}/{urllib.parse.quote(file)}"
-    try:
-        with model_bits.open_hub(url) as r:
-            raw = r.read()
-    except urllib.error.HTTPError as e:
-        return {**out, "file": f"{base}/{file}", "note": f"the licence file did not open (HTTP {e.code})"}
-    out.update(file=f"{base}/{file}", sha256=hashlib.sha256(raw).hexdigest())
+    raws = {}
+    for n in texts:
+        try:
+            with model_bits.open_hub(f"{model_bits.HUB}/{base}/resolve/{info['sha']}/{urllib.parse.quote(n)}") as r:
+                raws[n] = r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (401, 403, 404):
+                raise
+            return {**out, "file": f"{base}/{file}", "note": f"{n} did not open (HTTP {e.code})"}
+    raw = raws[file]
+    out.update(file=f"{base}/{file}", sha256=hashlib.sha256(raw).hexdigest(),
+               texts={n: hashlib.sha256(x).hexdigest() for n, x in raws.items()})
     kind = standard_licence(raw)
     if kind and len(texts) == 1:
         return {**out, "read": today, "note": f"the standard {kind} text"}
@@ -143,7 +151,7 @@ def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
     for f in found:
         f = {k: v for k, v in f.items()}
         was = by_ref.pop(ref_of(f), None)
-        f["answer"] = was["answer"] if was and was["sha256"] == f["sha256"] else None
+        f["answers"] = was["answers"] if was and was["sha256"] == f["sha256"] else {}
         out.append(f)
     return out + [f for f in by_ref.values() if f.get("by_hand")]
 
@@ -154,7 +162,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
     litert = sorted({*(entry or {}).get("litert_repos", []), *litert_repos})
     found = model_files.line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True), litert)
-    model_files.BITS_FILE.write_text(json.dumps(dict(sorted(known.items())), indent=1) + "\n")
+    model_files.write_text(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     if entry is None:
         info = model_bits.hub_json(f"models/{base}")
         params = (info.get("safetensors") or {}).get("total")
@@ -167,7 +175,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
         d["models"].append(entry)
     else:
         now = read_licence(base, today)
-        if now["sha256"] != entry["licence"]["sha256"] or now["tag"] != entry["licence"]["tag"]:
+        if any(now[k] != entry["licence"].get(k) for k in ("texts", "file", "tag")):
             entry["licence"] = now  # another text: what was read before does not cover it
     entry["why"] = sorted(set(entry["why"]) | set(why))
     entry["files"] = merge_files(entry["files"], found["files"])
@@ -178,8 +186,9 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
-def published(since: str, listed: set[str]) -> list[tuple[str, list[str], str]]:
-    """(day, LiteRT repos, base model) of the text models with a .litertlm file committed since a day and not listed.
+def published(since: str, seen: set[str]) -> list[tuple[str, list[str], str]]:
+    """(day, LiteRT repos, base model) of the text models with a .litertlm file committed since a day whose content is
+    not in `seen` (the content hashes and the names of unreadable files the list has).
     The day is the file's, not the repo's: a file can join a repo that is months old."""
     out = {}
     for author in model_files.LITERT_ORGS:
@@ -193,10 +202,12 @@ def published(since: str, listed: set[str]) -> list[tuple[str, list[str], str]]:
             if len(bases) != 1:
                 print(f"{m['id']}: left out: its card names {len(bases)} base models", file=sys.stderr)
                 continue
-            if bases[0].lower() in listed:
-                continue
             tree = model_bits.hub_pages(f"models/{m['id']}/tree/main?recursive=true&expand=true")
-            days = [x["lastCommit"]["date"][:10] for x in tree if x["path"] in runs]
+            gone = runs - {x["path"] for x in tree}
+            if gone:
+                raise ValueError(f"{m['id']}: {min(gone)} is in the listing and not in the tree: run the intake again")
+            days = [x["lastCommit"]["date"][:10] for x in tree if x["path"] in runs
+                    and not {(x.get("lfs") or {}).get("oid"), f"{m['id']}/{x['path']}"} & seen]
             if days and max(days) >= since:
                 day, ids, base = out.get(bases[0].lower(), ("", [], bases[0]))
                 out[bases[0].lower()] = (max(day, *days), [*ids, m["id"]], base)
@@ -204,11 +215,12 @@ def published(since: str, listed: set[str]) -> list[tuple[str, list[str], str]]:
 
 
 def intake(d: dict, since: str, today: str, dry_run: bool) -> list[dict]:
-    """Every newly published text model that is not in the list yet enters it. A model whose files are found but whose
+    """Every newly published text model enters the list; a listed one with a new file is read again. A model whose files are found but whose
     set is not complete enters too, with the reason."""
     new = []
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
-    for day, repos, base in published(since, {m["base"].lower() for m in d["models"]}):
+    seen = {f["sha256"] for m in d["models"] for f in m["files"]} | {u["ref"] for m in d["models"] for u in m["unread"]}
+    for day, repos, base in published(since, seen):
         repo = ", ".join(repos)
         why = skip.get(base.lower()) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
         if why:
@@ -223,7 +235,10 @@ def intake(d: dict, since: str, today: str, dry_run: bool) -> list[dict]:
     for day, repos, base in new:
         m = add(d, base, ["pipeline"], None, today, repos)
         m["litert_published"] = day
-        errors = validate(d)
+        got = {f["repo"] for f in m["files"]} | {"/".join(u["ref"].split("/")[:2]) for u in m["unread"]}
+        shas = {f["sha256"] for f in m["files"]}
+        errors = validate(d) + [f"{r} was published and none of its files was found" for r in repos
+                                if r not in got and not (shas and set(repos) & got)]
         if errors:
             raise ValueError(f"{base}: not added: " + "; ".join(errors[:5]))
         added.append(m)
@@ -249,7 +264,9 @@ def licence_ok(m: dict) -> bool:
 
 
 def passed(f: dict) -> bool:
-    return bool(f.get("answer")) and f["answer"]["result"] == "pass"
+    """At least one pass, and no fail on any backend."""
+    got = [a["result"] for a in (f.get("answers") or {}).values()]
+    return bool(got) and set(got) == {"pass"}
 
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
@@ -445,15 +462,15 @@ def covers(m: dict, model_id: str) -> bool:
         or any(model_id == i or model_id.startswith(i + "/") for i in m.get("weekly_ids", []))
 
 
-def record_errors(f: dict) -> list[str]:
+def record_errors(f: dict, backend: str) -> list[str]:
     """What is wrong with a file's answer: the stored record must name this file and content, and show the verdict."""
-    a = f["answer"]
+    a = f["answers"][backend]
     path = ROOT / a["record"]
     if not path.is_file():
         return [f"no answer record {a['record']}"]
     r = json.loads(path.read_text())
     want = {"ref": ref_of(f), "runtime": f["runtime"], "sha256": f["sha256"], "result": answer_check.verdict(r),
-            "on": a["on"], "date": a["date"]}
+            "on": a["on"], "date": a["date"], "backend": backend}
     return [f"{a['record']}: {k} is {r.get(k)}, want {v}" for k, v in want.items() if r.get(k) != v] \
         + ([] if a["result"] == r.get("result") else [f"the list says {a['result']}, the record {r.get('result')}"])
 
@@ -512,8 +529,12 @@ def validate(d: dict) -> list[str]:
                 errors.append(f"{where}: {r}: listed in set {f['set']}, its bits say {in_set.get(r)}")
             if not re.fullmatch(r"[0-9a-f]{40}", f["revision"]) or f["bytes"] <= 0 or f["shards"] < 1:
                 errors.append(f"{where}: {r}: needs a 40-digit revision, bytes and shards")
-            if f.get("answer"):
-                errors += [f"{where}: {r}: {e}" for e in record_errors(f)]
+            for backend in f.get("answers") or {}:
+                errors += [f"{where}: {r}: {e}" for e in record_errors(f, backend)]
+            others = [x["base"] for x in d["models"] if x is not m and model_files.own_name(f["runtime"], f["repo"], x["base"])]
+            named = model_files.own_name(f["runtime"], f["repo"], m["base"])
+            if others or not (named or f["repo"] in m.get("litert_repos", [])):
+                errors.append(f"{where}: {r}: the repo's name is {'that of ' + others[0] if others else 'not this model'}")
         for s in model_files.SETS:
             for r in model_files.RUNTIMES:
                 slot = (m["sets"].get(s) or {}).get(r)
@@ -609,15 +630,15 @@ def main() -> int:
             if len(hit) != 1:
                 print(f"{path}: {r['ref']} with content {r['sha256'][:12]} is not in the list", file=sys.stderr)
                 return 2
-            hit[0]["answer"] = {"result": answer_check.verdict(r), "on": r["on"], "date": r["date"],
-                                "record": str(path.resolve().relative_to(ROOT))}
+            hit[0].setdefault("answers", {})[r["backend"]] = {"result": answer_check.verdict(r), "on": r["on"], "date": r["date"],
+                                                              "record": str(path.resolve().relative_to(ROOT))}
     errors = validate(d)
     if errors:
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
         return 1
     save(d)
     for path, text in generated(d).items():
-        path.write_text(text)
+        model_files.write_text(path, text)
     return 0
 
 

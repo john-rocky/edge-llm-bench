@@ -52,9 +52,9 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 |---|---|
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `pipeline` (a conversion that passed its checks) |
-| `licence` | the Hub tag, the licence file and its hash, and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the publisher names Apache-2.0 or MIT on its own card and ships no file: enough to measure files others published, not to make or host one) |
-| `files` | per file: runtime, repo, file, revision, content hash (for an MLX folder it covers the config, the tokenizer and the template too), size, the set it belongs to, and `answer` |
-| `files[].answer` | pass or fail, the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
+| `licence` | the Hub tag, the licence and policy files and their hashes (a changed or added one ends an approval), and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the publisher names Apache-2.0 or MIT on its own card and ships no file: enough to measure files others published, not to make or host one) |
+| `files` | per file: runtime, repo, file, revision, content hash (for an MLX folder it covers the config, the tokenizer and the template too), size, the set it belongs to, and `answers` |
+| `files[].answers` | per backend: pass or fail, the device, the date and the record of `scripts/answer_check.py` (four short questions, whole answers kept) |
 | `sets` | per set and runtime: the files in it, or `missing` with the reason and the nearest files |
 | `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
 | `skip` | devices that do not run this model, each with its reason |
@@ -70,7 +70,7 @@ A set's rows go into `matrices/dashboard-tracked-v1-<platform>.cells` (`weekly_r
 `matrices/dashboard-tracked-onchange-v1-<platform>.cells` (false) when all of these hold:
 
 1. every runtime has a file at the same bits;
-2. one file of every runtime passed the answer check (an Android table runs two of the three runtimes, and waits for all three);
+2. one file of every runtime passed the answer check and failed it on no backend (an Android table runs two of the three runtimes, and waits for all three);
 3. the licence was read, or is a declared Apache-2.0 or MIT;
 4. the device holds the largest file the table runs (`devices` gives each limit and where it comes from). An Android
    row excludes a device that does not; a Mac or iPhone table, whose rows take no such exclusion, has no row then.
@@ -85,7 +85,7 @@ architecture does.
 ## Adding a model
 
 `intake` reads the Hub: every text-generation model with a `.litertlm` file committed on litert-community or
-mlboydaisuke since the last intake, and that is not in the list, goes through `add`. Its card must name one base model. Publishing a conversion is
+mlboydaisuke since the last intake goes through `add`, a listed model with a new file too. Its card must name one base model. Publishing a conversion is
 therefore the only step that puts it here. A model whose set is not complete enters with the reason.
 A repo whose name says `-base` is left out (it has no chat to check), and files for one chip are not looked at, and so is a model named in `intake_skip`, with its reason.
 

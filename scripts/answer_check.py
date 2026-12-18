@@ -33,7 +33,7 @@ import model_bits  # noqa: E402
 
 QUESTIONS = (
     ("What is the capital of France? Answer in one short sentence.", r"\bparis\b"),
-    ("What is 12 plus 30? Answer with the number only.", r"(?<![\d.,/\-−])42(?!\d|[.,/]\d|e\d)"),
+    ("What is 12 plus 30? Answer with the number only.", r"(?<![\d.,/\-−])(?<![/\-−] )42(?!\d|\s*[.,/*]\s*\d|\s*e[+\-\d])"),
     ("What day comes after Monday? Answer with one word.", r"\btuesday\b"),
     ("What is the chemical formula of water? Answer with the formula only.", r"\bh(2|₂)o\b"),
 )
@@ -72,8 +72,7 @@ def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
                 for part in c.send_message_stream(q, max_output_tokens=LIMIT):
                     n += 1
                     text += "".join(x.get("text", "") for x in part.get("content", []) if x.get("type") == "text")
-                # a part can hold several tokens, so a text this long for a one-line answer counts as one that ran on
-                out.append({"text": text, "full": n >= LIMIT or len(text) >= LIMIT})
+                out.append({"text": text, "full": n >= LIMIT})  # parts, not tokens: ran_on() reads the length too
     return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
 
 
@@ -127,6 +126,11 @@ def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
     return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
 
 
+def ran_on(x: dict) -> bool:
+    """The answer reached the token limit, or is as long in bytes as that many tokens can be short."""
+    return x.get("hit_the_limit") is not False or len((x.get("text") or "").encode()) >= LIMIT
+
+
 def judge(text: str, want: str) -> bool:
     """The text after the last thought holds the expected word; a thought that never closed is no answer."""
     answer = text.rsplit("</think>", 1)[-1]
@@ -137,7 +141,7 @@ def verdict(record: dict) -> str:
     """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show."""
     got = record.get("answers") or []
     ok = [x.get("question") for x in got] == [q for q, _ in QUESTIONS] and all(
-        judge(x.get("text") or "", want) and x.get("hit_the_limit") is False for x, (_, want) in zip(got, QUESTIONS))
+        judge(x.get("text") or "", want) and not ran_on(x) for x, (_, want) in zip(got, QUESTIONS))
     return "pass" if ok and not record.get("error") else "fail"
 
 
@@ -154,7 +158,7 @@ def main() -> int:
     a = ap.parse_args()
     ask = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}[a.runtime]
     record = {"ref": a.ref, "runtime": a.runtime, "sha256": content_key(a.path), "on": a.on, "backend": a.backend,
-              "date": datetime.date.today().isoformat(), "token_limit": LIMIT}
+              "date": datetime.date.today().isoformat(), "time": datetime.datetime.now().strftime("%H%M%S"), "token_limit": LIMIT}
     try:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
@@ -163,7 +167,7 @@ def main() -> int:
         record["error"] = f"{type(e).__name__}: {e}"[:2000]
     record["result"] = verdict(record)
     a.out.mkdir(parents=True, exist_ok=True)
-    name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{a.runtime}__{a.ref}__{a.backend}") + ".json"
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{a.runtime}__{a.ref}__{a.backend}") + f"__{record['time']}.json"
     (a.out / name).write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{record['result']} {a.ref} " + (record.get("error") or " | ".join(
         x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])))

@@ -78,18 +78,31 @@ def same_model(repo: str, base: str, suffix: str) -> bool:
     return norm(own) in {norm(name), norm(f"{org}_{name}")}
 
 
+def write_text(path: Path, text: str) -> None:
+    """Replace a file in one step: a write that fails leaves the old one."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
+def own_name(runtime: str, repo: str, base: str) -> bool:
+    """True when the repo's name is the model's name plus this runtime's format or bit suffix."""
+    return same_model(repo, base, {"litert-lm": r"(-litert(-lm)?)+$", "llama.cpp": r"[-_]gguf$",
+                                   "mlx-swift": r"([-_](mlx|[48]-?bit))+$"}[runtime])
+
+
 def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     """{runtime: [(repo, file)]}; the file is '' for an MLX folder. `litert_repos`: repos known to hold this model
     under another name."""
     org, name = base.split("/")
     found: dict[str, list[tuple[str, str]]] = {r: [] for r in RUNTIMES}
-    named = [r for a in LITERT_ORGS for r in repos_of(a) if same_model(r, base, r"(-litert(-lm)?)+$")]
+    named = [r for a in LITERT_ORGS for r in repos_of(a) if own_name("litert-lm", r, base)]
     for repo in dict.fromkeys((*named, *litert_repos)):
         files = listing(repo)
         found["litert-lm"] += [(repo, f) for f in sorted(files) if f.endswith(".litertlm") and not TARGETED.search(f)]
     for author in dict.fromkeys((org, *GGUF_ORGS)):
         for repo in search(author, name):
-            if not same_model(repo, base, r"[-_]gguf$") or "gguf" not in repo.lower():
+            if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():
                 continue
             for f in sorted(listing(repo)):
                 m = re.fullmatch(r"(?:(.*)[-_.])?(q4_0|q8_0)(-00001-of-\d+)?\.gguf", Path(f).name, re.I)
@@ -97,7 +110,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
                     found["llama.cpp"].append((repo, f))
     for author in dict.fromkeys((org, "mlx-community")):
         for repo in search(author, name):
-            if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and same_model(repo, base, r"([-_](mlx|[48]-?bit))+$"):
+            if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
     return found
 
@@ -232,7 +245,7 @@ def main() -> int:
     for base in a.base:
         r = line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True))
         out.append(r)
-        BITS_FILE.write_text(json.dumps(dict(sorted(known.items())), indent=1) + "\n")
+        write_text(BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
         print(f"{base}: complete sets: {', '.join(r['complete']) or 'none'}")
         for s, slots in r["sets"].items():
             for runtime, v in slots.items():

@@ -168,8 +168,8 @@ def main() -> int:
 
     eq([ac.judge(x, ac.QUESTIONS[0][1]) for x in ("Paris.", "<think>x</think>Paris", "Paris</think> London", "<think>Paris")],
        [True, True, False, False], "only the text after the thought is the answer")
-    eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "12 + 30 = 42.")],
-       [True, True, False, False, False, False, False, True],
+    eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "- 42", "42 / 7", "42e+3", "12 + 30 = 42.")],
+       [True, True, False, False, False, False, False, False, False, False, True],
        "the number is read whole")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
@@ -197,18 +197,23 @@ def main() -> int:
     eq(broken(lambda m: m["files"][0].update(sha256="0" * 64)), True, "a file whose bits were never read is an error")
     eq(broken(lambda m: m.update(why=[])), True, "a model with no reason is an error")
     eq(broken(lambda m: m["sets"][s].update({"llama.cpp": []})), True, "an emptied place in a set is an error")
+    c = copy.deepcopy(d)
+    x, y = (next(m for m in c["models"] if m["base"] == b) for b in ("LiquidAI/LFM2.5-1.2B-Instruct", "LiquidAI/LFM2.5-1.2B-Thinking"))
+    fx, fy = (next(n for n, f in enumerate(m["files"]) if f["runtime"] == "litert-lm" and f["set"] == "w8") for m in (x, y))
+    x["files"][fx], y["files"][fy] = y["files"][fy], x["files"][fx]
+    eq(any("name is that of" in e for e in ml.validate(c)), True, "a sibling model's file of the same size is an error")
     eq(broken(lambda m: m["files"].append(dict(m["files"][0]))), True, "a file listed twice is an error")
-    eq(broken(lambda m: m["files"][0].update(answer={"result": "pass", "on": "x", "date": "x", "record": "none.json"})), True,
+    eq(broken(lambda m: m["files"][0].update(answers={"cpu": {"result": "pass", "on": "x", "date": "x", "record": "none.json"}})), True,
        "a pass without its record is an error")
     c = copy.deepcopy(d)
     m = c["models"][i]
     c["models"] = [m]
     for f in m["files"]:
-        f["answer"] = {"result": "pass"}
+        f["answers"] = {"cpu": {"result": "pass"}}
     eq(len(ml.platform_rows(c, "android")[1]) > 0, True, "a complete set whose files passed gets rows")
     for f in m["files"]:
         if f["runtime"] == "mlx-swift":
-            f["answer"] = {"result": "fail"}
+            f["answers"] = {"cpu": {"result": "pass"}, "gpu": {"result": "fail"}}
     eq([len(ml.platform_rows(c, p)[1]) for p in ml.PLATFORMS], [0, 0, 0], "no rows anywhere when one runtime's files failed")
     other = {"repo": "litert-community/Qwen3-0.6B", "file": "dynamic_int8.litertlm", "runtime": "litert-lm"}
     compiled = {("litert-community/Qwen3-0.6B", "Qwen3-0.6B.litertlm"): "litert-community/Qwen3-0.6B/dynamic_int8"}
