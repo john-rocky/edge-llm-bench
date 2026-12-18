@@ -68,6 +68,12 @@ PROMPTS = {
     "long-context-8192-gen256": (long_context(8192, True, blocks=108, tail=NOREF_TAIL), 256),
     "long-context-16384-gen256": (long_context(16384, True, blocks=216, tail=NOREF_TAIL), 256),
     "long-context-32768-gen256": (long_context(32768, True, blocks=420, tail=NOREF_TAIL), 256),
+    # (N-1)K of prompt + 256 of output for a context of N K (4K / 8K / 16K / 32K): the most blocks
+    # that stay within it on the Qwen3 tokenizer with its chat template
+    "long-context-3072-gen256": (long_context(3072, True, blocks=41, tail=NOREF_TAIL), 256),
+    "long-context-7168-gen256": (long_context(7168, True, blocks=98, tail=NOREF_TAIL), 256),
+    "long-context-15360-gen256": (long_context(15360, True, blocks=210, tail=NOREF_TAIL), 256),
+    "long-context-31744-gen256": (long_context(31744, True, blocks=435, tail=NOREF_TAIL), 256),
 }
 
 # task id -> the version of its text (the Swift tasks' promptVersion, byte for byte): every driver

@@ -79,6 +79,19 @@ public enum BenchmarkTaskCatalog {
                         forceLongOutput: true, blocks: 216, tail: LongContextTask.norefTail),
         LongContextTask(id: "long-context-32768-gen256", targetTokens: 32768, maxTokens: 256,
                         forceLongOutput: true, blocks: 420, tail: LongContextTask.norefTail),
+        // The same text sized for a context of N K tokens as (N-1)K of prompt and 256 of output:
+        // 3,072 / 7,168 / 15,360 / 31,744 for 4K / 8K / 16K / 32K (the 1K task is the 2K rung).
+        // The block counts are the most that stay within that prompt on the Qwen3 tokenizer with
+        // its chat template (3,011 / 7,115 / 15,289 / 31,714), so prompt + output fit the context;
+        // the ids above aim at N itself. Native rows state the counts: native-benchmark-3072x256 ….
+        LongContextTask(id: "long-context-3072-gen256", targetTokens: 3072, maxTokens: 256,
+                        forceLongOutput: true, blocks: 41, tail: LongContextTask.norefTail),
+        LongContextTask(id: "long-context-7168-gen256", targetTokens: 7168, maxTokens: 256,
+                        forceLongOutput: true, blocks: 98, tail: LongContextTask.norefTail),
+        LongContextTask(id: "long-context-15360-gen256", targetTokens: 15360, maxTokens: 256,
+                        forceLongOutput: true, blocks: 210, tail: LongContextTask.norefTail),
+        LongContextTask(id: "long-context-31744-gen256", targetTokens: 31744, maxTokens: 256,
+                        forceLongOutput: true, blocks: 435, tail: LongContextTask.norefTail),
         LongContextTask(),                                              // ~2K
         LongContextTask(id: "long-context-3k", targetTokens: 3072),     // near the 4096 ctx ceiling (room for 128 decode)
         LongContextTask(id: "long-context-8k", targetTokens: 8192),

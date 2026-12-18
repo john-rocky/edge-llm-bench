@@ -72,14 +72,28 @@ fi
     die "Expected LiteRT-LM $LITERT_TAG at $LITERT_REV. Start with a fresh release work root."
 printf '%s\t%s\t%s\n' "$litert" "$LITERT_REV" "$litert_repo@$LITERT_REV" >> "$RESULTS/fetch-inputs.tsv"
 
+coreai="$APP/Vendored/coreai-models"
+release_python inside "$RUN" "$coreai"
+if [[ ! -d "$coreai/.git" ]]; then
+    git init "$coreai"
+    git -C "$coreai" remote add origin "$COREAI_URL"
+    git -C "$coreai" fetch --depth 1 --no-tags origin "$COREAI_REV"
+    git -C "$coreai" -c core.hooksPath="$CACHE/tmp" checkout --detach "$COREAI_REV"
+fi
 prepare_vendors
+printf '%s\t%s\t%s\n' "$coreai" "$COREAI_REV" "$COREAI_URL@$COREAI_REV" >> "$RESULTS/fetch-inputs.tsv"
 generate_project
 mkdir -p "$(dirname "$RESOLVED")"
 cp "$SCRIPT_DIR/Package.resolved" "$RESOLVED"
+resolve_flag=-onlyUsePackageVersionsFromResolvedFile
+if [[ "${1:-}" = --extend-lock ]]; then
+    # Generate a candidate under results/. Release builds still require the committed lock.
+    resolve_flag=-skipPackageUpdates
+fi
 /usr/bin/xcodebuild -resolvePackageDependencies -project "$PROJECT" -scheme yardstick \
     -derivedDataPath "$DD" -clonedSourcePackagesDirPath "$PACKAGES" \
-    -onlyUsePackageVersionsFromResolvedFile -disablePackageRepositoryCache 2>&1 | tee "$RESULTS/fetch.resolve.log"
-require_pinned_resolution
+    "$resolve_flag" -disablePackageRepositoryCache 2>&1 | tee "$RESULTS/fetch.resolve.log"
+require_pinned_resolution "${1:-}"
 cp "$RESOLVED" "$RESULTS/fetch.Package.resolved"
 release_python resolved-inventory "$RESOLVED" "$RESULTS/fetch.swiftpm.tsv" \
     "$PACKAGES" "$RESULTS/fetch.submodules.tsv"

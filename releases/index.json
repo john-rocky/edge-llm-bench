@@ -1,0 +1,1119 @@
+{
+  "latest": {
+    "android-arm64": {
+      "v0.16.0": {
+        "standard": {
+          "archives": [
+            "litert-lm-v0.16.0-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.16.0"
+        }
+      },
+      "v0.17.0": {
+        "standard": {
+          "archives": [
+            "litert-lm-v0.17.0-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.17.0"
+        }
+      },
+      "v0.18.0": {
+        "standard": {
+          "archives": [
+            "litert-lm-v0.18.0-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.18.0"
+        }
+      },
+      "v0.19.0": {
+        "pregpu": {
+          "archives": [
+            "litert-lm-v0.19.0-pregpu-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.19.0-pregpu"
+        },
+        "standard": {
+          "archives": [
+            "litert-lm-v0.19.0-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.19.0"
+        }
+      },
+      "v0.20.0": {
+        "pregpu": {
+          "archives": [
+            "litert-lm-v0.20.0-pregpu-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.20.0-pregpu"
+        },
+        "standard": {
+          "archives": [
+            "litert-lm-v0.20.0-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.20.0"
+        }
+      },
+      "v0.20.1": {
+        "pregpu": {
+          "archives": [
+            "litert-lm-v0.20.1-pregpu-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.20.1-pregpu"
+        },
+        "standard": {
+          "archives": [
+            "litert-lm-v0.20.1-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.20.1"
+        }
+      },
+      "v0.20.2": {
+        "pregpu": {
+          "archives": [
+            "litert-lm-v0.20.2-pregpu-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.20.2-pregpu"
+        },
+        "standard": {
+          "archives": [
+            "litert-lm-v0.20.2-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.20.2"
+        }
+      },
+      "v0.21.0": {
+        "pregpu": {
+          "archives": [
+            "litert-lm-v0.21.0-pregpu-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.21.0-pregpu"
+        },
+        "standard": {
+          "archives": [
+            "litert-lm-v0.21.0-android-arm64.tar.gz"
+          ],
+          "tag": "android-litert-lm-v0.21.0"
+        }
+      }
+    },
+    "ios-arm64": {
+      "v0.19.0": {
+        "standard": {
+          "archives": [
+            "20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz"
+          ],
+          "tag": "ios-yardstick-20261204-3b4571c8"
+        }
+      },
+      "v0.20.1": {
+        "standard": {
+          "archives": [
+            "20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz"
+          ],
+          "tag": "ios-yardstick-20261210-5eab7c46"
+        }
+      }
+    },
+    "macos-arm64": {
+      "v0.19.0": {
+        "standard": {
+          "archives": [
+            "20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz"
+          ],
+          "tag": "macos-yardstick-20261204-3b4571c8"
+        }
+      },
+      "v0.20.1": {
+        "standard": {
+          "archives": [
+            "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz"
+          ],
+          "tag": "macos-yardstick-20261210-5eab7c46"
+        }
+      },
+      "v0.20.2": {
+        "standard": {
+          "archives": [
+            "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz",
+            "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz"
+          ],
+          "tag": "macos-yardstick-20261214-3786ea28"
+        }
+      }
+    }
+  },
+  "releases": [
+    {
+      "archives": [
+        {
+          "bytes": 38406056,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.21.0-android-arm64.tar.gz",
+          "sha256": "2a3730cf0988080e3c4a2be07796cbb5d34e61f51922a7b0dba9cc6330fc98dc",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 38406056,
+          "name": "litert-lm-v0.21.0-android-arm64.tar.gz",
+          "sha256": "2a3730cf0988080e3c4a2be07796cbb5d34e61f51922a7b0dba9cc6330fc98dc"
+        }
+      ],
+      "build_source": {
+        "commit": "99360d19bf1bc881c8ab991fef2b316fa53f44ae",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.21.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-18T17:57:50Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.21.0"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 36041831,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.21.0-pregpu-android-arm64.tar.gz",
+          "sha256": "f33e04b78deb97a234b3f90fb8ba9fde8ce2523d1a7b8deefd48a0bb68078d08",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 36041831,
+          "name": "litert-lm-v0.21.0-pregpu-android-arm64.tar.gz",
+          "sha256": "f33e04b78deb97a234b3f90fb8ba9fde8ce2523d1a7b8deefd48a0bb68078d08"
+        }
+      ],
+      "build_source": {
+        "commit": "99360d19bf1bc881c8ab991fef2b316fa53f44ae",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.21.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-18T17:56:55Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.21.0-pregpu"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 62145569,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.20.1",
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz",
+          "sha256": "18ea2e12f8a98730d9f4fb798a02265109348afb6609df0df0d0b8868d3909ac",
+          "variant": null
+        },
+        {
+          "bytes": 32228992,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.20.2",
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz",
+          "sha256": "e2aa78c744048f616949f93c552599fdc29023a4fd6d629b3a8153f0bc59a446",
+          "variant": null
+        },
+        {
+          "bytes": 36878216,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.20.2",
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz",
+          "sha256": "4043cd8ea3439e861c22e02225cc855a89594efb2f5d7223122966895660a1f6",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 62145569,
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz",
+          "sha256": "18ea2e12f8a98730d9f4fb798a02265109348afb6609df0df0d0b8868d3909ac"
+        },
+        {
+          "bytes": 139,
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz.sha256",
+          "sha256": "ce74ba9fb07ff36acc0052100d362051281c772934fc946d3629cf36b3ca8f89"
+        },
+        {
+          "bytes": 32228992,
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz",
+          "sha256": "e2aa78c744048f616949f93c552599fdc29023a4fd6d629b3a8153f0bc59a446"
+        },
+        {
+          "bytes": 145,
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz.sha256",
+          "sha256": "8a3e3e969e625dd709857d8da33db03640a47f46994dfa65a00150ca75cceaa7"
+        },
+        {
+          "bytes": 36878216,
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz",
+          "sha256": "4043cd8ea3439e861c22e02225cc855a89594efb2f5d7223122966895660a1f6"
+        },
+        {
+          "bytes": 146,
+          "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz.sha256",
+          "sha256": "d5f1d754a0b406c70d62d1c8860fb1f26aaeb62fefd25aa54e4ae97f82722e91"
+        },
+        {
+          "bytes": 2051425,
+          "name": "LICENSES-3786ea28.txt",
+          "sha256": "bc105559712e2dd449b42a8c377dcbee2005eda87e1d44b0bc48bd29a1a42f00"
+        }
+      ],
+      "build_source": {
+        "commit": "3786ea28ec52e015877deb7567bb7238ec6a7dc2",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.2"
+        },
+        "llama.cpp": {
+          "version": "b12110"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-14T19:09:48Z",
+      "source": "bundle-records",
+      "tag": "macos-yardstick-20261214-3786ea28"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 29546349,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.20.1",
+          "name": "20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz",
+          "sha256": "fab5e8bdcef9d3dee8d1f37843f2a1b7f49008ba959fbe2ea1d1ff851ba0d819",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 29546349,
+          "name": "20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz",
+          "sha256": "fab5e8bdcef9d3dee8d1f37843f2a1b7f49008ba959fbe2ea1d1ff851ba0d819"
+        },
+        {
+          "bytes": 142,
+          "name": "20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz.sha256",
+          "sha256": "0741944f2c8dbb5ed839e7832608b69cd3cb414e213719a214e5c58b6eaf2a77"
+        },
+        {
+          "bytes": 2037782,
+          "name": "LICENSES-ios-5eab7c46.txt",
+          "sha256": "8c86b7eea91b8c420c2ba184cd87bb6c148d37d9fff5ff8d3e30f84b4c0e3ef6"
+        }
+      ],
+      "build_source": {
+        "commit": "5eab7c46cd6489ca914a47f9cb711bc03c542e8b",
+        "repo": null
+      },
+      "built": "2026-12-10",
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": "e88157cd09316fbc8d55956c9e46a05c61c31f42",
+          "version": "v0.20.1"
+        },
+        "llama.cpp": {
+          "version": "b12110"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "ios-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-10T03:18:53Z",
+      "source": "bundle-records",
+      "tag": "ios-yardstick-20261210-5eab7c46"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 62145381,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.20.1",
+          "name": "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz",
+          "sha256": "39d4203ebfe622ce96fada49668e44e828f0c3092f9ae8f505d5251124689697",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 62145381,
+          "name": "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz",
+          "sha256": "39d4203ebfe622ce96fada49668e44e828f0c3092f9ae8f505d5251124689697"
+        },
+        {
+          "bytes": 139,
+          "name": "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz.sha256",
+          "sha256": "a3261456d0ec43953d193cb8b81f7651e5653658cd749e269c60ea6ce9f978cb"
+        },
+        {
+          "bytes": 2051425,
+          "name": "LICENSES-5eab7c46.txt",
+          "sha256": "a8c750304c709382124935dd2dbd5997c4fc42c6aec80e4824f45460a2ce9554"
+        }
+      ],
+      "build_source": {
+        "commit": "5eab7c46cd6489ca914a47f9cb711bc03c542e8b",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.1"
+        },
+        "llama.cpp": {
+          "version": "b12110"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-10T03:18:42Z",
+      "source": "bundle-records",
+      "tag": "macos-yardstick-20261210-5eab7c46"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 37263584,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.20.2-android-arm64.tar.gz",
+          "sha256": "9bf51f3a1c292db7b847db99f004c4ac089ed05663dcfe16dedc1aeff3b5fa54",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 37263584,
+          "name": "litert-lm-v0.20.2-android-arm64.tar.gz",
+          "sha256": "9bf51f3a1c292db7b847db99f004c4ac089ed05663dcfe16dedc1aeff3b5fa54"
+        }
+      ],
+      "build_source": {
+        "commit": "57daf8a76c80fcf592a2c4f802e913142653da54",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.2"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-10T01:34:42Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.20.2"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 35599471,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.20.2-pregpu-android-arm64.tar.gz",
+          "sha256": "e668815d636386f4dbae51ce6285fb202530b88c629d58a468114a41565617c6",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 35599471,
+          "name": "litert-lm-v0.20.2-pregpu-android-arm64.tar.gz",
+          "sha256": "e668815d636386f4dbae51ce6285fb202530b88c629d58a468114a41565617c6"
+        }
+      ],
+      "build_source": {
+        "commit": "57daf8a76c80fcf592a2c4f802e913142653da54",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.2"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-10T01:34:26Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.20.2-pregpu"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 37263243,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.20.1-android-arm64.tar.gz",
+          "sha256": "1af1b30dbfe5cd482991d58504c0f243dfe5557aafeb58b203edfa4e0dbbfb1b",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 37263243,
+          "name": "litert-lm-v0.20.1-android-arm64.tar.gz",
+          "sha256": "1af1b30dbfe5cd482991d58504c0f243dfe5557aafeb58b203edfa4e0dbbfb1b"
+        }
+      ],
+      "build_source": {
+        "commit": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.1"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-05T16:01:10Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.20.1"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 35591481,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.20.1-pregpu-android-arm64.tar.gz",
+          "sha256": "a56db15f644b4d1d023f231d7949f12b028cd901646e4d501fd6e63a097f9fea",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 35591481,
+          "name": "litert-lm-v0.20.1-pregpu-android-arm64.tar.gz",
+          "sha256": "a56db15f644b4d1d023f231d7949f12b028cd901646e4d501fd6e63a097f9fea"
+        }
+      ],
+      "build_source": {
+        "commit": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.1"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-05T16:01:00Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.20.1-pregpu"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 35624908,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.20.0-pregpu-android-arm64.tar.gz",
+          "sha256": "3c691dba7e88aef7fd40ef2a8f37fe3f6e17a5770a2ee4afa69657feb56cd84b",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 35624908,
+          "name": "litert-lm-v0.20.0-pregpu-android-arm64.tar.gz",
+          "sha256": "3c691dba7e88aef7fd40ef2a8f37fe3f6e17a5770a2ee4afa69657feb56cd84b"
+        }
+      ],
+      "build_source": {
+        "commit": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-05T16:00:46Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.20.0-pregpu"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 37276456,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.20.0-android-arm64.tar.gz",
+          "sha256": "ba2dd3632b07599e7924b699c429c863cce6e242a79022e3d09e3f83cff8331c",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 37276456,
+          "name": "litert-lm-v0.20.0-android-arm64.tar.gz",
+          "sha256": "ba2dd3632b07599e7924b699c429c863cce6e242a79022e3d09e3f83cff8331c"
+        }
+      ],
+      "build_source": {
+        "commit": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.20.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-05T15:59:59Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.20.0"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 29411240,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.19.0",
+          "name": "20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz",
+          "sha256": "362cf11fe752141a02c4c71acadcbace53ebaa336620e92a078656e36be3a893",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 29411240,
+          "name": "20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz",
+          "sha256": "362cf11fe752141a02c4c71acadcbace53ebaa336620e92a078656e36be3a893"
+        },
+        {
+          "bytes": 142,
+          "name": "20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz.sha256",
+          "sha256": "c7635dec251fb34695c8b297cdeeb1e794851cecf6022cacd735b39b7f2af20d"
+        },
+        {
+          "bytes": 2004388,
+          "name": "LICENSES-ios-3b4571c8.txt",
+          "sha256": "c71a455336fe61745d6a8ecbd151e6e3e657c67b9d3935d36a6eb8092e79d068"
+        }
+      ],
+      "build_source": {
+        "commit": "3b4571c8445a259113fd8f32969130b37886ff79",
+        "repo": null
+      },
+      "built": "2026-12-04",
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": "83ce6067f2e2a3fb697556928f93936693ded971",
+          "version": "v0.19.0"
+        },
+        "llama.cpp": {
+          "version": "b12110"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "ios-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-05T06:26:15Z",
+      "source": "bundle-records",
+      "tag": "ios-yardstick-20261204-3b4571c8"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 62558261,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.19.0",
+          "name": "20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz",
+          "sha256": "e8b560a851af8d1e16728cc6fff74a55093f9d2790b34a7046b85a05d7bdf0ca",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 62558261,
+          "name": "20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz",
+          "sha256": "e8b560a851af8d1e16728cc6fff74a55093f9d2790b34a7046b85a05d7bdf0ca"
+        },
+        {
+          "bytes": 139,
+          "name": "20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz.sha256",
+          "sha256": "2ca0e2f2c3282b3f38021c4ff248d32106cc16b6c668809af8622ce8fb824cc8"
+        },
+        {
+          "bytes": 2018035,
+          "name": "LICENSES-3b4571c8.txt",
+          "sha256": "cb5e727f60832df783c10488aa2d69a0cc3fa8ac3d2c98650dc575d4177123ef"
+        }
+      ],
+      "build_source": {
+        "commit": "3b4571c8445a259113fd8f32969130b37886ff79",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.19.0"
+        },
+        "llama.cpp": {
+          "version": "b12110"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-05T02:09:43Z",
+      "source": "bundle-records",
+      "tag": "macos-yardstick-20261204-3b4571c8"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 62555671,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": "v0.19.0",
+          "name": "20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz",
+          "sha256": "655ab5ca8b0d14d6f1007649bf954e2f58581155c70cfc397fc247db11349efb",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 62555671,
+          "name": "20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz",
+          "sha256": "655ab5ca8b0d14d6f1007649bf954e2f58581155c70cfc397fc247db11349efb"
+        },
+        {
+          "bytes": 139,
+          "name": "20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz.sha256",
+          "sha256": "3d58a0c88509494818f4a1e05d74707eb2e4c9506057c855af22461f192cb98c"
+        },
+        {
+          "bytes": 2018035,
+          "name": "LICENSES-b7de010a.txt",
+          "sha256": "c6d1043b6569ae6b92dd4eb81abf99f45e950d0973f5f57078b7ff94e39d3d92"
+        }
+      ],
+      "build_source": {
+        "commit": "b7de010a7d9dce40573f26d12e4fce5c4a5c7ad5",
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.19.0"
+        },
+        "llama.cpp": {
+          "version": "b12110"
+        },
+        "mlx-swift": {
+          "commit": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+          "version": "0.31.6"
+        },
+        "mlx-swift-lm": {
+          "commit": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+        }
+      },
+      "platform": "macos-arm64",
+      "prerelease": false,
+      "published_at": "2026-12-04T09:14:34Z",
+      "source": "bundle-records",
+      "tag": "macos-yardstick-20261203-b7de010a"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 38226730,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.19.0-pregpu-android-arm64.tar.gz",
+          "sha256": "5b3a9128d95abeae45285c57c0e55e0b1b64d9b466f618459494d7f880b54ac3",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 38226730,
+          "name": "litert-lm-v0.19.0-pregpu-android-arm64.tar.gz",
+          "sha256": "5b3a9128d95abeae45285c57c0e55e0b1b64d9b466f618459494d7f880b54ac3"
+        }
+      ],
+      "build_source": {
+        "commit": null,
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.19.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-11-26T04:04:26Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.19.0-pregpu"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 41356943,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.19.0-android-arm64.tar.gz",
+          "sha256": "29de795010f3934d709b76d26132a6730dd4b7ee0f0baefe590413fb279b5539",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 41356943,
+          "name": "litert-lm-v0.19.0-android-arm64.tar.gz",
+          "sha256": "29de795010f3934d709b76d26132a6730dd4b7ee0f0baefe590413fb279b5539"
+        }
+      ],
+      "build_source": {
+        "commit": null,
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.19.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-10-31T06:07:07Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.19.0"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 42373481,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.18.0-android-arm64.tar.gz",
+          "sha256": "fef0c335b1c552babcbc6322b00ea27b2cb0a7a5edd1b9677e0b63816d107941",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 11829,
+          "name": "LICENSE-Dawn.txt",
+          "sha256": "0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc"
+        },
+        {
+          "bytes": 11357,
+          "name": "LICENSE-LiteRT-LM.txt",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "bytes": 42373481,
+          "name": "litert-lm-v0.18.0-android-arm64.tar.gz",
+          "sha256": "fef0c335b1c552babcbc6322b00ea27b2cb0a7a5edd1b9677e0b63816d107941"
+        }
+      ],
+      "build_source": {
+        "commit": null,
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.18.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-10-15T11:48:36Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.18.0"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 41995132,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.17.0-android-arm64.tar.gz",
+          "sha256": "72f134a6c8ec6f20890c9be41f06a06da2e89c2ea498a3794999b0a351e0f7ef",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 41995132,
+          "name": "litert-lm-v0.17.0-android-arm64.tar.gz",
+          "sha256": "72f134a6c8ec6f20890c9be41f06a06da2e89c2ea498a3794999b0a351e0f7ef"
+        }
+      ],
+      "build_source": {
+        "commit": null,
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.17.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-09-15T01:07:12Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.17.0"
+    },
+    {
+      "archives": [
+        {
+          "bytes": 41814271,
+          "default": null,
+          "gpu": null,
+          "litert_lm_library_version": null,
+          "name": "litert-lm-v0.16.0-android-arm64.tar.gz",
+          "sha256": "1ed97f03a5077be75f7f3c68a6c9853d8275e7ea79464a83ae3990b86808862b",
+          "variant": null
+        }
+      ],
+      "assets": [
+        {
+          "bytes": 41814271,
+          "name": "litert-lm-v0.16.0-android-arm64.tar.gz",
+          "sha256": "1ed97f03a5077be75f7f3c68a6c9853d8275e7ea79464a83ae3990b86808862b"
+        }
+      ],
+      "build_source": {
+        "commit": null,
+        "repo": null
+      },
+      "built": null,
+      "checked_on": null,
+      "engines": {
+        "litert-lm": {
+          "commit": null,
+          "version": "v0.16.0"
+        }
+      },
+      "platform": "android-arm64",
+      "prerelease": false,
+      "published_at": "2026-08-26T06:18:21Z",
+      "source": "derived",
+      "tag": "android-litert-lm-v0.16.0"
+    }
+  ],
+  "schema": 1
+}

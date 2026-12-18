@@ -1,0 +1,35 @@
+# Release index
+
+`index.json` lists every Android, macOS and iOS benchmark bundle published from this repository: its engine versions, archive names, sizes and SHA-256 digests.
+
+`latest` answers "which archive carries this LiteRT-LM version": per platform and version, the newest release of that version and the archives to use. From v0.19.0 on, Android has two builds of each version: `standard`, and `pregpu` with Google's prebuilt GPU accelerator, the one to use for the GPU. Prereleases and releases without an archive are left out. When two releases were published at the same second, the tag that sorts last wins.
+
+```sh
+curl -fsSL -o index.json https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json &&
+  jq '.latest["macos-arm64"]["v0.20.2"]' index.json
+```
+
+In each entry of `releases`, an archive's `litert_lm_library_version` is the version of the LiteRT-LM library inside it, read from its build record; `null` means the index read no record. For Android, the LiteRT-LM tag and the hashes of the tools and libraries inside each archive are in `android/engine-pins.json`. The library version can differ from the one in the file name: one archive of `macos-yardstick-20261214-3786ea28` is named v0.20.2 and holds the v0.20.1 library, so `latest` does not give it for v0.20.2.
+
+`source` says where an entry's engine versions come from: `manifest` (the release's own `release.json`), `bundle-records` (the build records inside the bundle, copied to `records/TAG/ARCHIVE/`; a LiteRT-LM version in the tag or archive names stays) or `derived` (the tag and archive names; `null` where they do not say).
+
+## Update it after a release
+
+From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `macos-yardstick` or `ios-yardstick` are indexed.
+
+A new macOS or iOS release needs a `release.json` among its files (`scripts/release_manifest.py make`), or its build records copied to `releases/records/TAG/ARCHIVE/` (ARCHIVE without `.tar.gz`). Without either, the update stops.
+
+```sh
+(
+set -eo pipefail
+work="$(mktemp -d)"
+gh api --paginate 'repos/john-rocky/edge-llm-bench/releases?per_page=100' |
+  jq -s 'add | [.[] | select(.draft | not) | select(.tag_name | test("^(android-litert-lm|macos-yardstick|ios-yardstick)"))]' > "$work/releases.json"
+jq -r '.[] | select(any(.assets[]; .name == "release.json")) | .tag_name' "$work/releases.json" |
+  while read -r tag; do gh release download "$tag" --repo john-rocky/edge-llm-bench --pattern release.json --dir "$work/manifests/$tag"; done
+python3 scripts/release_manifest.py index --releases "$work/releases.json" --manifests "$work/manifests" --records releases/records --out releases/index.json
+python3 scripts/release_manifest.py check --releases "$work/releases.json" --index releases/index.json
+)
+```
+
+To see what changed on GitHub since the last update, run the block without its `index` line: `check` then prints each release, file name, size or digest that differs, and exits 1.

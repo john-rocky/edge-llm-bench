@@ -18,6 +18,7 @@ require_pinned_resolution
     printf 'macOS SDK: %s (%s)\n' "$(xcrun --sdk macosx --show-sdk-version)" \
         "$(xcrun --sdk macosx --show-sdk-build-version)"
     printf 'macOS deployment target: %s\n' "$DEPLOYMENT"
+    printf 'coreai-models: %s\n' "$COREAI_REV"
     xcrun swift --version
     printf 'XcodeGen: %s\n' "$xcodegen_version"
     printf '\nPackage.resolved %s (SHA-256 %s)\n' "$RESOLVED" "$(sha256 "$RESOLVED")"
@@ -54,4 +55,4 @@ require_pinned_resolution
 
 cp "$APP/Vendored/engine-pins.json" "$RESULTS/build.engine-pins.json"
 release_python build-witness "$RUN" "$LITERT_TAG" "$LITERT_REV" "$LITERT_MAC_SUM" \
-    "$LLAMA_TAG" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$DEPLOYMENT" "$LITERT_ZIPS_TAG"
+    "$LLAMA_TAG" "$MLX_VERSION" "$MLX_REV" "$MLX_LM_REV" "$COREAI_REV" "$DEPLOYMENT" "$LITERT_ZIPS_TAG"

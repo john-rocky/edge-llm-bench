@@ -252,7 +252,9 @@ it. `ynnpack=1` on such a cpu row adds `--enable_ynnpack=true` and is the arm
 accelerator only under `--define=litert_enable_ynnpack=true`), and a launch
 that asks for it and logs none of YNNPACK's lines (its per-op
 `tflite/delegates/ynnpack/` lines, its `YNNPackDelegate` partitions), or logs
-them without asking, is flagged `backend-not-registered`
+them without asking (and without `enable_ynnpack: auto` in its settings echo,
+v0.21.0's default, where the engine picks YNNPACK by itself for some models),
+is flagged `backend-not-registered`
 (`conditions.ynnpackLines`, `backendOffReason`). Since 2026-11-03 such a build
 reads the model through a link of its own, `$E/models/<file>` → the pushed copy
 in `models/`: LiteRT-LM names its caches after the model path, so the build's

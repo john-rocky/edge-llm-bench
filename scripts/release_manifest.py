@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Build release manifests and index a local GitHub release snapshot."""
+
+import argparse
+from datetime import date, datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+import tarfile
+from tempfile import NamedTemporaryFile
+
+PLATFORMS = {name: f"{name}-arm64" for name in ("android", "macos", "ios")}
+COMMIT = re.compile(r"[0-9a-f]{40}", re.IGNORECASE)
+SHA256 = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
+VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+"
+ARCHIVE_SUFFIXES = (".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar", ".tgz", ".zip", ".7z", ".apk", ".ipa")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path, data):
+    payload = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(payload.encode("utf-8"))
+            stream.close()
+            temporary.replace(path)
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+
+
+def utc_date(value):
+    if value is None:
+        return None
+    if re.fullmatch(r"[0-9]{8}", value):
+        return datetime.strptime(value, "%Y%m%d").date().isoformat()
+    if "T" in value:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        require(stamp.tzinfo is not None, "build timestamp must include a UTC offset")
+        return stamp.astimezone(timezone.utc).date().isoformat()
+    return date.fromisoformat(value).isoformat()
+
+
+def merge(target, incoming):
+    for key, value in incoming.items():
+        if key not in target or target[key] is None:
+            target[key] = value
+        elif value is not None:
+            require(target[key] == value, f"records disagree on {key}")
+
+
+def read_build_record(path, platform):
+    text = path.read_text(encoding="utf-8")
+    if platform == "android":
+        record = {}
+        for line in text.splitlines():
+            key, sep, value = line.partition("=")
+            require(sep and key and key not in record, f"{path}: invalid BUILD_INFO line")
+            record[key] = value
+        require("requested" in record, f"{path}: expected Android BUILD_INFO")
+        commit = record.get("commit")
+        return record.get("remote"), commit, utc_date(record.get("built")), {
+            "litert-lm": {"version": record["requested"], "commit": commit},
+        }
+    if platform == "macos" and not text.lstrip().startswith("{"):
+        dates = re.findall(r"^Build date: (\S+)$", text, re.MULTILINE)
+        require(len(dates) == 1, f"{path}: expected one Build date")
+        return None, None, utc_date(dates[0]), {}
+    record = json.loads(text)
+    if platform == "macos":
+        if "pins" in record:  # Packaged SwiftPM Package.resolved.
+            pins = {pin["identity"]: pin["state"] for pin in record["pins"]}
+            return None, None, None, mlx_engines(pins.get("mlx-swift", {}),
+                                                 pins.get("mlx-swift-lm", {}).get("revision"))
+        pins = record["engine_pins"]
+        lite, mlx = pins.get("litert-lm", {}), pins.get("mlx-swift", {})
+        version = lite.get("version") or record.get("litertlm")
+        # The legacy Mac record names the LiteRT-LM source commit in artifact_mac.
+        match = re.search(rf"\bLiteRT-LM tag {re.escape(version or '')} \(([0-9a-f]{{40}})\)",
+                          lite.get("artifact_mac", ""))
+        lm_commit = mlx.get("version")
+        require(lm_commit is None or COMMIT.fullmatch(lm_commit), f"{path}: expected the MLX LM revision")
+        engines = {
+            "litert-lm": {"version": version, "commit": lite.get("commit") or (match[1] if match else None)},
+            "llama.cpp": {"version": pins.get("llama.cpp", {}).get("version") or record.get("llama_tag")},
+        }
+        if "mlx-swift" in pins:
+            engines.update(mlx_engines({}, lm_commit))
+        return record.get("bench_repo"), record.get("bench_commit"), utc_date(record.get("date")), engines
+    context = record.get("context", {})
+    pairs = record.get("engines")
+    if pairs is None:
+        pairs = {record["engine"]: record["pins"]}
+    engines = {}
+    if "litert" in pairs:
+        lite = pairs["litert"]
+        engines["litert-lm"] = {"version": lite.get("tag"), "commit": lite.get("commit")}
+    if "llamacpp" in pairs:
+        engines["llama.cpp"] = {"version": pairs["llamacpp"].get("tag")}
+    if "mlx" in pairs:
+        mlx = pairs["mlx"]
+        engines.update(mlx_engines(mlx, mlx.get("mlx-swift-lm_revision")))
+    require(engines, f"{path}: expected iOS engine build information")
+    return (record.get("bench_repo") or context.get("bench_repo"),
+            context.get("bench_commit") or record.get("bench_commit"),
+            utc_date(context.get("date") or record.get("date")), engines)
+
+
+def mlx_engines(core, lm_commit):
+    return {"mlx-swift": {"version": core.get("version"), "commit": core.get("revision")},
+            "mlx-swift-lm": {"commit": lm_commit}}
+
+
+def archive_row(spec, default):
+    fields = spec.split(":")
+    require(len(fields) <= 3 and fields[0], f"invalid archive specification {spec!r}")
+    file, variant, gpu = (fields + [None] * 3)[:3]
+    variant = variant or "default"
+    path = Path(file)
+    digest, size = hashlib.sha256(), 0
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+            size += len(chunk)
+    return dict(name=path.name, sha256=digest.hexdigest(), bytes=size,
+                variant=variant, gpu=gpu or None, default=variant == default)
+
+
+def packaged_library_version(path):
+    """Read the LiteRT-LM library version from the BUNDLE.json inside a macOS archive."""
+    with tarfile.open(path) as archive:
+        names = [name for name in archive.getnames() if name.rsplit("/", 1)[-1] == "BUNDLE.json"]
+        require(len(names) == 1, f"{path}: expected one BUNDLE.json in the archive")
+        record = json.loads(archive.extractfile(names[0]).read())
+    version = record["engine_pins"]["litert-lm"]["version"]
+    require(version, f"{path}: BUNDLE.json names no LiteRT-LM library version")
+    return version
+
+
+def checked_on(spec):
+    fields = spec.split("|")
+    require(len(fields) == 3 and all(fields), "expected --checked-on DEVICE|OS|DATE")
+    device, os, day = fields
+    return dict(device=device, os=os, date=utc_date(day))
+
+
+def by_key(rows, key):
+    result = {}
+    for row in rows:
+        name = row[key]
+        require(isinstance(name, str) and name not in result, f"invalid or duplicate {key} {name!r}")
+        result[name] = row
+    return result
+
+
+def make(args):
+    source, build, engines = {}, {}, {}
+    for path in args.record:
+        repo, commit, built, pins = read_build_record(path, args.platform)
+        merge(source, dict(repo=repo, commit=commit))
+        merge(build, {"built": built})
+        for engine, fields in pins.items():
+            merge(engines.setdefault(engine, {}), fields)
+    require(engines, "expected at least one engine build record")
+    archives = [archive_row(spec, args.default) for spec in args.archive]
+    for spec, row in zip(args.archive, archives):
+        row["litert_lm_library_version"] = (
+            packaged_library_version(Path(spec.split(":")[0])) if args.platform == "macos"
+            else engines.get("litert-lm", {}).get("version"))
+    by_key(archives, "name")
+    require(sum(row["default"] for row in archives) == 1, "exactly one archive must be the default")
+    write_json(args.out, dict(schema=1, tag=args.tag, platform=PLATFORMS[args.platform], source=source,
+                              **build, engines=engines, archives=archives,
+                              checked_on=[checked_on(spec) for spec in args.checked_on]))
+
+
+def github_assets(release):
+    rows = []
+    for asset in release["assets"]:
+        digest = asset.get("digest")
+        if digest is not None:
+            algorithm, _, digest = digest.partition(":")
+            require(algorithm == "sha256" and SHA256.fullmatch(digest),
+                    f"{release['tag_name']}: invalid digest for {asset['name']}")
+        rows.append(dict(name=asset["name"], sha256=digest.lower() if digest else None,
+                         bytes=asset.get("size")))
+    return sorted(by_key(rows, "name").values(), key=lambda row: row["name"])
+
+
+def archive_assets(assets):
+    return [row for row in assets if row["name"].lower().endswith(ARCHIVE_SUFFIXES)]
+
+
+def explicit_version(pattern, names):
+    versions = {match[1] for name in names for match in re.finditer(pattern, name)}
+    return next(iter(versions)) if len(versions) == 1 else None
+
+
+def legacy_litert_version(tag, archives, platform):
+    names = [tag]
+    for row in archives:
+        name = row["name"]
+        suffix = next(suffix for suffix in ARCHIVE_SUFFIXES if name.lower().endswith(suffix))
+        names.append(name[:-len(suffix)])
+    if platform == PLATFORMS["android"]:
+        labels = [name.removesuffix("-android-arm64").removesuffix("-pregpu") for name in names]
+        prerelease = r"(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?"
+        return explicit_version(rf"^(?:android-)?litert-lm-({VERSION}{prerelease})$", labels)
+    labels = [re.sub(r"(?:-metal|-webgpu)?-[0-9a-f]{7,40}$", "", name) for name in names]
+    engine = r"(?:^|[-_])(?:litert-lm-|yardstick-[0-9a-f]+-llama_b\d+-)"
+    return explicit_version(rf"{engine}({VERSION}(?:-(?:alpha|beta|rc)[.-]?\d+)?)$", labels)
+
+
+def derive(release, assets):
+    tag = release["tag_name"]
+    archives = archive_assets(assets)
+    names = [tag, *(row["name"] for row in archives)]
+    platform = PLATFORMS.get(tag.partition("-")[0])
+    lite = legacy_litert_version(tag, archives, platform)
+    engines = {"litert-lm": {"version": lite, "commit": None}}
+    if platform != PLATFORMS["android"]:
+        engines["llama.cpp"] = {"version": explicit_version(r"(?:^|[-_])llama(?:\.cpp)?[-_](b\d+)(?=$|[-_.])", names)}
+        engines["mlx-swift"] = {"version": explicit_version(r"(?:^|[-_])mlx-swift[-_]v?(\d+\.\d+\.\d+)(?=$|[-_.])", names),
+                                "commit": None}
+        engines["mlx-swift-lm"] = {"commit": None}
+    target = release.get("target_commitish")
+    return dict(platform=platform, built=None, engines=engines, checked_on=None,
+                build_source=dict(repo=None, commit=target if COMMIT.fullmatch(target or "") else None),
+                archives=[dict(row, variant=None, gpu=None, default=None, litert_lm_library_version=None) for row in archives])
+
+
+def add_bundle_records(entry, directory, platform):
+    """Fill an older entry from DIRECTORY/ARCHIVE_STEM/, the build records inside each archive.
+
+    An archive can hold a LiteRT-LM library of another version than its name says.
+    The record decides litert_lm_library_version. The release's own version stays
+    the one in its names, and its commit is set only when every library agrees.
+    """
+    named = entry["engines"]["litert-lm"]["version"]
+    libraries = []
+    for row in entry["archives"]:
+        folder = directory / row["name"].removesuffix(".tar.gz")
+        require(folder.is_dir(), f"{folder}: no build records for this archive")
+        engines = {}
+        for path in sorted(folder.iterdir()):
+            _, commit, built, pins = read_build_record(path, platform)
+            merge(entry["build_source"], dict(commit=commit))
+            merge(entry, dict(built=built))
+            for engine, fields in pins.items():
+                merge(engines.setdefault(engine, {}), fields)
+        library = engines.pop("litert-lm")
+        row["litert_lm_library_version"] = library["version"]
+        libraries.append((library["version"], library["commit"]))
+        for engine, fields in engines.items():
+            merge(entry["engines"].setdefault(engine, {}), fields)
+    if len(set(libraries)) == 1 and named in (None, libraries[0][0]):
+        entry["engines"]["litert-lm"] = dict(zip(("version", "commit"), libraries[0]))
+
+
+def load_manifest(directory, tag, assets):
+    require(directory is not None, f"{tag}: supply --manifests with the downloaded release.json")
+    parts = tag.split("/")
+    require(all(part not in ("", ".", "..") for part in parts), f"invalid release tag {tag!r}")
+    path = directory.joinpath(*parts, "release.json")
+    published = by_key(assets, "name")["release.json"]["sha256"]
+    require(hashlib.sha256(path.read_bytes()).hexdigest() == published,
+            f"{path}: differs from the published release.json")
+    manifest = read_json(path)
+    require(manifest.pop("schema") == 1 and manifest.pop("tag") == tag
+            and manifest["platform"] == PLATFORMS.get(tag.partition("-")[0]), f"{tag}: invalid release manifest")
+    manifest["build_source"] = manifest.pop("source")
+    by_key(manifest["archives"], "name")
+    require(sum(row["default"] is True for row in manifest["archives"]) == 1,
+            f"{tag}: exactly one archive must be the default")
+    return manifest
+
+
+def published_time(release):
+    value = release.get("published_at")
+    return (datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+            if value else datetime.min.replace(tzinfo=timezone.utc))
+
+
+def latest_releases(entries):
+    """Map platform, LiteRT-LM version and build to the newest usable release; entries are newest first."""
+    latest = {platform: {} for platform in PLATFORMS.values()}
+    for entry in entries:
+        tag, version = entry["tag"], entry["engines"].get("litert-lm", {}).get("version")
+        # An archive whose library is known to be another version is not an answer for this one.
+        usable = [row["name"] for row in entry["archives"]
+                  if row["litert_lm_library_version"] in (None, version)]
+        if version and usable and not entry["prerelease"]:
+            # Android publishes two builds of one version; keep them apart.
+            build = "pregpu" if tag.endswith("-pregpu") else "standard"
+            latest[entry["platform"]].setdefault(version, {}).setdefault(
+                build, dict(tag=tag, archives=usable))
+    return latest
+
+
+def index(args):
+    releases = by_key(read_json(args.releases), "tag_name")
+    entries = []
+    for tag in sorted(releases, key=lambda tag: (published_time(releases[tag]), tag), reverse=True):
+        release = releases[tag]
+        assets = github_assets(release)
+        require(tag.partition("-")[0] in PLATFORMS, f"{tag}: expected a tag that starts with a platform name")
+        has_manifest = any(row["name"] == "release.json" for row in assets)
+        entry = load_manifest(args.manifests, tag, assets) if has_manifest else derive(release, assets)
+        if has_manifest:
+            differences = archive_differences(tag, assets, entry["archives"])
+            require(not differences, "\n".join(differences))
+        source = "manifest" if has_manifest else "derived"
+        records = args.records / tag if args.records else None
+        # The names of a macOS or iOS release do not say which library each archive holds.
+        require(has_manifest or records is None or records.is_dir() or entry["platform"] == PLATFORMS["android"]
+                or not entry["archives"], f"{tag}: add a release.json or build records in {records}")
+        if not has_manifest and records is not None and records.is_dir():
+            add_bundle_records(entry, records, entry["platform"].partition("-")[0])
+            source = "bundle-records"
+        entry.update(tag=tag, assets=assets, published_at=release.get("published_at"),
+                     prerelease=bool(release.get("prerelease")), source=source)
+        entries.append(entry)
+    write_json(args.out, dict(schema=1, releases=entries, latest=latest_releases(entries)))
+
+
+def differences(tag, expected, indexed):
+    current, saved = by_key(expected, "name"), by_key(indexed, "name")
+    lines = [f"{tag}: asset missing from index: {name}" for name in sorted(current.keys() - saved.keys())]
+    lines.extend(f"{tag}: indexed asset is gone: {name}" for name in sorted(saved.keys() - current.keys()))
+    for name in sorted(saved.keys() & current.keys()):
+        before, after = saved[name]["sha256"], current[name]["sha256"]
+        if before != after:
+            lines.append(f"{tag}: changed digest for {name}: {before} -> {after}")
+        if saved[name]["bytes"] != current[name]["bytes"]:
+            lines.append(f"{tag}: changed size for {name}: {saved[name]['bytes']} -> {current[name]['bytes']}")
+    return lines
+
+
+def archive_differences(tag, assets, archives):
+    return differences(tag, archive_assets(assets), archives)
+
+
+def check(args):
+    releases = by_key(read_json(args.releases), "tag_name")
+    index_data = read_json(args.index)
+    require(index_data["schema"] == 1, "unsupported index schema")
+    entries = by_key(index_data["releases"], "tag")
+    lines = [f"{tag}: release missing from index" for tag in sorted(releases.keys() - entries.keys())]
+    lines.extend(f"{tag}: indexed release is gone" for tag in sorted(entries.keys() - releases.keys()))
+    for tag in sorted(entries.keys() & releases.keys()):
+        assets = github_assets(releases[tag])
+        for field, value in (("published_at", releases[tag].get("published_at")),
+                             ("prerelease", bool(releases[tag].get("prerelease")))):
+            if entries[tag][field] != value:
+                lines.append(f"{tag}: changed {field}: {entries[tag][field]} -> {value}")
+        lines.extend(differences(tag, assets, entries[tag]["assets"]))
+        lines.extend(archive_differences(tag, assets, entries[tag]["archives"]))
+    for tag, entry in entries.items():
+        if entry["platform"] != PLATFORMS.get(tag.partition("-")[0]):
+            lines.append(f"{tag}: platform {entry['platform']} does not match the tag")
+    if not lines and index_data["latest"] != latest_releases(index_data["releases"]):
+        lines.append("latest does not match the indexed releases")
+    for line in dict.fromkeys(lines):
+        print(line)
+    return bool(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True, dest="command")
+    make_parser = commands.add_parser("make", help="hash local archives and read their build records")
+    make_parser.add_argument("--platform", choices=PLATFORMS, required=True)
+    make_parser.add_argument("--tag", required=True)
+    make_parser.add_argument("--record", action="append", type=Path, required=True)
+    make_parser.add_argument("--archive", action="append", metavar="FILE[:VARIANT[:GPU]]", required=True)
+    make_parser.add_argument("--default", metavar="VARIANT", required=True)
+    make_parser.add_argument("--checked-on", action="append", default=[], metavar="DEVICE|OS|DATE")
+    for command in ("index", "check"):
+        sub = commands.add_parser(command)
+        sub.add_argument("--releases", required=True, type=Path)
+        if command == "index":
+            sub.add_argument("--manifests", type=Path, help="directory of TAG/release.json downloads")
+            sub.add_argument("--records", type=Path,
+                             help="directory of TAG/ build records taken from older bundles")
+        else:
+            sub.add_argument("--index", required=True, type=Path)
+    for sub in (make_parser, commands.choices["index"]):
+        sub.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        return {"make": make, "index": index, "check": check}[args.command](args)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        print(f"{parser.prog}: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,60 @@
+{
+  "context": {
+    "bench_commit": "3b4571c8445a259113fd8f32969130b37886ff79",
+    "date": "20261204",
+    "ios_sdk": {
+      "build": "24A430",
+      "version": "27.0"
+    },
+    "litertlm": {
+      "commit": "83ce6067f2e2a3fb697556928f93936693ded971",
+      "ios_archive_sha256": "b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d",
+      "tag": "v0.19.0"
+    },
+    "llama_tag": "b12110",
+    "macos": {
+      "build": "26A428",
+      "version": "27.0"
+    },
+    "min_ios": "18.0",
+    "mlx-swift": {
+      "mlx-swift-lm_revision": "60bd0d7880c82980f9481f8be78862e9b63c58a3",
+      "revision": "0bb916c67f4b9e5c682cbe02a42c701c93ab5021",
+      "version": "0.31.6"
+    },
+    "xcode": {
+      "build": "27A266a",
+      "version": "27.0"
+    },
+    "xctest_signing": "Yardstick Lab Placeholder"
+  },
+  "engine": "litert",
+  "engine_image": {
+    "asset": "CLiteRTLM.xcframework.zip",
+    "member": "CLiteRTLM.xcframework/ios-arm64/CLiteRTLM.framework/CLiteRTLM",
+    "path": "BenchmarkAppDDP.app/Frameworks/CLiteRTLM.framework/CLiteRTLM",
+    "sha256": "e117c008d70ba2b513d5332100d74c02e2daa8a9a1f2309ddc85c813dc51b5f9",
+    "uuid": "4B9C1362-C2DB-3FD0-8E08-3E0590345ABD"
+  },
+  "images": {
+    "BenchmarkAppDDP.app/BenchmarkAppDDP": {
+      "sha256": "75c43a52aebdb7fddbf9583d7072a7933106b1452001368b7f8dae3ec1815b11",
+      "uuid": "87400BB1-2EE9-37EC-8A82-E20D60CEB08F"
+    },
+    "BenchmarkAppDDPTests.xctest/BenchmarkAppDDPTests": {
+      "sha256": "2798a04559f3ac31c5bf7737158005ca569e4cec28bb5c3e7957cc51a8ff62fc",
+      "uuid": "E1248BEE-B090-3404-BD82-A6B408921F85"
+    }
+  },
+  "pins": {
+    "commit": "83ce6067f2e2a3fb697556928f93936693ded971",
+    "ios_archive_sha256": "b7b2450fc084058adc5185498f8b7810a9297e054a10cf55818b62e1d5f8d65d",
+    "patches": {
+      "litert-lm-swift-benchmark-maxnumtokens.patch": "71fd17a2b3bebd976e28cf8a0c74be4011ff8861c547700b437006b7d633cf52",
+      "litert-lm-swift-benchmarkinfo-turns.patch": "cc757985865e67b96e709c96cf36a6b08d9e0e39a9a8a9c978add40ebcf2eb1d",
+      "litert-lm-v0.19.0-package-release-zips.patch": "6cfb31e9d8c8320051a39ffe4cf8ad959dc6f60fa79825f872ceb04a6664a66a"
+    },
+    "tag": "v0.19.0"
+  },
+  "toolchain_images": []
+}

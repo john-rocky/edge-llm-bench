@@ -19,6 +19,8 @@ packages:
     from: "1.0.0"
   LiteRT-LM:
     path: Vendored/LiteRT-LM
+  coreai-models:
+    path: Vendored/coreai-models
 
 targets:
   yardstick:
@@ -36,6 +38,7 @@ targets:
       - path: Sources/Runtimes/LLMRuntime.swift
       - path: Sources/Runtimes/LlamaCppRuntime.swift
       - path: Sources/Runtimes/MediaPipeRuntime.swift
+      - path: Sources/Runtimes/CoreAIRuntime.swift
       - path: ../../apple/YardstickCLI/Sources
     settings:
       base:
@@ -63,6 +66,8 @@ targets:
         product: Transformers
       - package: LiteRT-LM
         product: LiteRTLM
+      - package: coreai-models
+        product: CoreAILM
       - framework: Vendored/llama.xcframework
         embed: false
         codeSign: false

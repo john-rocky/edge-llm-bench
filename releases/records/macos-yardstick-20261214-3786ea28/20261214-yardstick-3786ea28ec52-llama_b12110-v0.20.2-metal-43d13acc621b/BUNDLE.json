@@ -1,0 +1,31 @@
+{
+  "bench_commit": "3786ea28ec52e015877deb7567bb7238ec6a7dc2",
+  "bench_repo": "https://github.com/john-rocky/edge-llm-bench",
+  "build_mode": "canonical",
+  "deviations": [
+    "Frameworks/llama.framework contains only Versions/Current/llama and Versions/Current/Resources. Copying the framework's top-level entries as regular files makes codesign fail with 'bundle format is ambiguous (could be app or framework)'.",
+    "LiteRT-LM: engine v0.20.2, GPU backend Metal. The Swift package's binary (libCLiteRTLM_mac.dylib) is replaced by a library built from LiteRT-LM tag v0.20.2 (5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83), target //swift:CLiteRTLM_dylib, flags --config=macos_arm64 -c opt --//runtime/executor:gpu_accelerator=metal; one test rule's attribute line removed from swift/BUILD so that the package loads (no library source changed); GPU backend Metal; libCLiteRTLM_mac.dylib sha256:8d3d78f54a4494e9571fd8a8506b518a73a81bf991d3484edd95a1c7adda6031, libGemmaModelConstraintProvider.dylib sha256:f98767361b14bb4ad12866b32d62611875134c8f2de7e64d071df5f4510fe64a. This is not a Google release asset."
+  ],
+  "engine_pins": {
+    "litert-lm": {
+      "artifact_mac": "built from LiteRT-LM tag v0.20.2 (5a1cfa11ddc9c46c81a9641224ab4204c1ae8f83), target //swift:CLiteRTLM_dylib, flags --config=macos_arm64 -c opt --//runtime/executor:gpu_accelerator=metal; one test rule's attribute line removed from swift/BUILD so that the package loads (no library source changed); GPU backend Metal; libCLiteRTLM_mac.dylib sha256:8d3d78f54a4494e9571fd8a8506b518a73a81bf991d3484edd95a1c7adda6031, libGemmaModelConstraintProvider.dylib sha256:f98767361b14bb4ad12866b32d62611875134c8f2de7e64d071df5f4510fe64a",
+      "version": "v0.20.2"
+    },
+    "llama.cpp": {
+      "artifact": "llama-b12110-xcframework.zip",
+      "version": "b12110"
+    },
+    "mlx-swift": {
+      "version": "60bd0d7880c82980f9481f8be78862e9b63c58a3"
+    }
+  },
+  "litertlm": "v0.20.2",
+  "llama_tag": "b12110",
+  "macos": "27.0",
+  "swift_conditions": "YARDSTICK_MAC_RELEASE",
+  "xcode": {
+    "build": "27A266a",
+    "version": "27.0"
+  },
+  "yardstick_version": "yardstick flavor=mac-release harness=2026-07-30-protocol-r4"
+}

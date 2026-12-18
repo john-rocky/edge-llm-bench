@@ -218,6 +218,8 @@ dry_run_ys_cell(){
     if [ "$rt" = "litert-lm" ]; then
       extra+=(--litert-backend "$backend")
       [ "$ynnpack" = "1" ] && extra+=(--litert-ynnpack on)
+    elif [ "$rt" = "llama.cpp" ]; then
+      extra+=(--llama-backend "$backend")
     elif [ "$rt" != "core-ai" ] || [ "$backend" != "ane" ]; then
       printf 'DRY-RUN SKIPPED %s %s %s reason=backend-option-is-litert-lm-only\n' "$rt" "$mid" "$task"
       return
@@ -229,6 +231,8 @@ dry_run_ys_cell(){
       extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
     elif [ "$rt" = "mlx-swift" ]; then
       extra+=(--mlx-native-benchmark "${task#native-benchmark-}")
+    elif [ "$rt" = "llama.cpp" ]; then
+      extra+=(--llama-native-benchmark "${task#native-benchmark-}")
     else
       extra+=(--litert-native-benchmark "${task#native-benchmark-}")
     fi

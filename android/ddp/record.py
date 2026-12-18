@@ -558,6 +558,13 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             if not parsers.llama_backend_registered(lines, device, run_cell.LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):
                 backend_flags = ["backend-not-registered"]
+        elif runtime == "litert-lm" and job["backend"] == "cpu":
+            # as run_cell's flat build (here also a side build litert_build_name gives no name): a launch that
+            # shows YNNPACK says so, any other record is unchanged
+            counts = parsers.ynnpack_counts(console)
+            if any(counts.values()):
+                side_cond = {"ynnpackMode": parsers.ynnpack_mode(parsers.litert_side_lines(console)),
+                             "ynnpackLines": counts}
         # as run_cell: every LiteRT-LM GPU run, flat or side build, names where its GPU accelerator
         # came from, with the engine's line (scripts/session_check.py gpu-accelerator-static)
         if job["arm"] == "litert-lm-gpu":

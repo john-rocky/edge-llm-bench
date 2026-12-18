@@ -133,6 +133,14 @@ public enum ModelCatalog {
             hfRepoId: "mlx-community/LFM2.5-1.2B-Instruct-4bit"
         ),
         ModelInfo(
+            id: "LiquidAI/LFM3-1.7B-MLX-4bit",
+            displayName: "LFM3-1.7B (4-bit)",
+            quantization: "Q4",
+            parameterCountB: 1.7,
+            onDiskSizeMB: 991,
+            hfRepoId: "LiquidAI/LFM3-1.7B-MLX-4bit"
+        ),
+        ModelInfo(
             id: "mlx-community/MiniCPM5-1B-4bit",
             displayName: "MiniCPM5-1B (4-bit)",
             quantization: "Q4",
@@ -898,6 +906,27 @@ public enum ModelCatalog {
             hfRepoId: "litert-community/MiniCPM5-2B",
             hfFilePatterns: ["MiniCPM5-2B_int4.litertlm"],
             primaryFile: "MiniCPM5-2B_int4.litertlm"
+        ),
+        // The same weights on the graphs with a 1,024-token prefill (LiteRT-LM 0.19.0 or newer).
+        ModelInfo(
+            id: "litert-community/MiniCPM5-2B/int8_v0200",
+            displayName: "MiniCPM5-2B (.litertlm, int8, 1,024-token prefill)",
+            quantization: "INT8 (dynamic channelwise, linears + embedding + lm_head)",
+            parameterCountB: 2.52,
+            onDiskSizeMB: 2564,
+            hfRepoId: "litert-community/MiniCPM5-2B",
+            hfFilePatterns: ["MiniCPM5-2B_int8_v0200.litertlm"],
+            primaryFile: "MiniCPM5-2B_int8_v0200.litertlm"
+        ),
+        ModelInfo(
+            id: "litert-community/MiniCPM5-2B/int4_v0200",
+            displayName: "MiniCPM5-2B (.litertlm, int4, 1,024-token prefill)",
+            quantization: "INT4 (blockwise-32 + OCTAV linears, int8 embedding)",
+            parameterCountB: 2.52,
+            onDiskSizeMB: 1547,
+            hfRepoId: "litert-community/MiniCPM5-2B",
+            hfFilePatterns: ["MiniCPM5-2B_int4_v0200.litertlm"],
+            primaryFile: "MiniCPM5-2B_int4_v0200.litertlm"
         ),
         ModelInfo(
             id: "litert-community/LFM2.5-1.2B-Instruct",

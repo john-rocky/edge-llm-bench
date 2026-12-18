@@ -230,7 +230,7 @@ struct YardstickApp {
         // Gated to a legacy gemma4 PLE id (bundle folder `gemma4_*`) so it never leaks into
         // another cell — the stock Gemma 4 ids contain "gemma4" too and must not get it.
         // CoreAIRuntime is not in the SwiftPM build, which has no core-ai runtime at all.
-        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
+        #if !YARDSTICK_SPM
         if (runtimeID == "core-ai" || runtimeID == "coreai"),
            CoreAIRuntime.needsEarlySingleStepPrefill(modelId: modelID ?? ""),
            getenv("COREAI_CHUNK_THRESHOLD") == nil {
@@ -505,6 +505,7 @@ struct YardstickApp {
         FileHandle.standardError.write(Data(
             "yardstick: native benchmark cold=run 1 (the first benchmark() call in this process) warm=\(warmRuns) (same process, no pause between calls; benchmark() builds a new engine on every call, so only the process and the on-disk caches are warm)\n".utf8))
 
+        var mismatch = false
         for run in 1...runs {
             let thermalInitial = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
             let deviceAtStart = DeviceSnapshot.capture()
@@ -525,6 +526,11 @@ struct YardstickApp {
                 let accounting = await sampler.accounting
                 let teardownFootprintMB = MemoryMonitor.footprintMB()
 
+                if info.prefillTokenCount != spec.prefill || info.decodeTokenCount != spec.decode {
+                    print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(info.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(info.decodeTokenCount) want=\(spec.decode)")
+                    mismatch = true
+                    continue   // no record: its rate is not the one asked for
+                }
                 let line = String(
                     format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f context_tokens=%d peak_mb=%.0f median_mb=%.0f median_resident_mb=%.0f samples=%d teardown_footprint_mb=%.0f thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                     runtimeLabel, run, runs, run == 1 ? 1 : 0,
@@ -570,6 +576,9 @@ struct YardstickApp {
                 await sampler.stop()
                 throw error
             }
+        }
+        if mismatch {
+            throw CLIError.invalidArgument("--litert-native-benchmark: a call's counts were not \(spec.prefill)x\(spec.decode)")
         }
         #else
         throw CLIError.invalidArgument(
@@ -622,6 +631,11 @@ struct YardstickApp {
             let accounting = await sampler.accounting
             let teardownFootprintMB = MemoryMonitor.footprintMB()
             let head = r.firstTokenIds.map(String.init).joined(separator: ",")
+            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
+                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=mlx-swift run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
+                mismatch = true
+                continue
+            }
             let line = String(
                 format: "YARDSTICK_NATIVE_OK runtime=mlx-swift run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f prefill_step=%d prefill_chunks=%d mlx_model_class=%@ mlx_prefill_split=%@ vocab=%d seed=%llu ids_head=%@ kv_cache=dynamic thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 run, runs, run == 1 ? 1 : 0,
@@ -662,10 +676,6 @@ struct YardstickApp {
                     instrument: "mlx-swift MLXRuntime.nativeBenchmark via yardstick",
                     run: run, runs: runs, mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
-            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
-                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=mlx-swift run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
-                mismatch = true
-            }
         }
         if mismatch {
             throw CLIError.invalidArgument("--mlx-native-benchmark: a call's counts were not \(spec.prefill)x\(spec.decode)")
@@ -716,6 +726,11 @@ struct YardstickApp {
             let accounting = await sampler.accounting
             let teardownFootprintMB = MemoryMonitor.footprintMB()
             let head = r.firstTokenIds.map(String.init).joined(separator: ",")
+            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
+                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
+                mismatch = true
+                continue
+            }
             let line = String(
                 format: "YARDSTICK_NATIVE_OK runtime=%@ run=%d runs=%d cold=%d prefill_tokens=%d prefill_tok_s=%.2f decode_tokens=%d decode_tok_s=%.2f ttft_ms=%.1f init_s=%.2f prefill_s=%.4f decode_s=%.4f vocab=%d seed=%llu ids_head=%@ context_tokens=%d thermal_initial=%@ thermal_final=%@ wall_s=%.3f harness=%@",
                 runtimeLabel, run, runs, run == 1 ? 1 : 0,
@@ -757,10 +772,6 @@ struct YardstickApp {
                     instrument: "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick",
                     run: run, runs: runs, contextTokensAllocated: contextTokensAllocated))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
-            if r.prefillTokenCount != spec.prefill || r.decodeTokenCount != spec.decode {
-                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=\(runtimeLabel) run=\(run) prefill_tokens=\(r.prefillTokenCount) want=\(spec.prefill) decode_tokens=\(r.decodeTokenCount) want=\(spec.decode)")
-                mismatch = true
-            }
         }
         if mismatch {
             throw CLIError.invalidArgument("--llama-native-benchmark: a call's counts were not \(spec.prefill)x\(spec.decode)")
@@ -780,7 +791,7 @@ struct YardstickApp {
         runtime: any LLMRuntime, runtimeID: String, model: ModelInfo,
         spec: (prefill: Int, decode: Int), trials: Int, contextTokens: Int?, outputPath: String?
     ) async throws {
-        #if !YARDSTICK_SPM && !YARDSTICK_MAC_RELEASE
+        #if !YARDSTICK_SPM
         guard let coreAI = runtime as? CoreAIRuntime else {
             throw CLIError.invalidArgument(
                 "--coreai-native-benchmark requires --runtime core-ai (got '\(runtimeID)') — it measures the Core AI stock path")
@@ -837,6 +848,7 @@ struct YardstickApp {
             (.mlxSwift, ModelCatalog.mlx),
             (.llamaCpp, ModelCatalog.llamaCpp),
             (.mediaPipe, ModelCatalog.liteRTLM),
+            (.coreAI, ModelCatalog.coreAI),
         ]
         #else
         return [
@@ -892,9 +904,7 @@ struct YardstickApp {
         print("  apple-fm     — Apple Foundation Models (macOS 26+, Apple-Intelligence-eligible Macs)")
         #endif
         print("  litert-lm    — LiteRT-LM (google-ai-edge/LiteRT-LM, Metal GPU; `--litert-backend cpu` = CPU arm (XNNPACK; `--litert-ynnpack on` = YNNPACK), stamped litert-lm-cpu)")
-        #if !YARDSTICK_MAC_RELEASE
         print("  core-ai      — Apple Core AI (apple/coreai-models, macOS 27; side-loaded .aimodel bundles under BENCH_COREAI_MODELS_DIR)")
-        #endif
         print("")
         print("Available tasks:")
         print("  short-chat   — 128-token reply, measures TTFT + decode tok/s")
@@ -938,6 +948,8 @@ struct YardstickApp {
             return ExecuTorchRuntime()
         case "anemll":
             return AnemllRuntime()
+        #endif
+        #if !YARDSTICK_SPM
         // Apple Core AI (CoreAILM, macOS 27): the same CoreAIRuntime the iOS app
         // ships, side-loaded bundles under BENCH_COREAI_MODELS_DIR. Xcode target
         // only — the coreai-models package is not a SwiftPM dependency of the
@@ -953,7 +965,7 @@ struct YardstickApp {
             return MediaPipeRuntime(backend: litertBackend)
         default:
             #if YARDSTICK_MAC_RELEASE
-            throw CLIError.invalidArgument("unknown runtime '\(id)' — supported: mlx-swift, llama-cpp, litert-lm")
+            throw CLIError.invalidArgument("unknown runtime '\(id)' — supported: mlx-swift, llama-cpp, litert-lm, core-ai")
             #else
             throw CLIError.invalidArgument(
                 "unknown runtime '\(id)' — supported on Mac: mlx-swift, coreml-llm, executorch, llama-cpp, anemll, apple-fm, litert-lm, core-ai"

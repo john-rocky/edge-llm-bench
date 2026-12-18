@@ -1,0 +1,553 @@
+[
+ {
+  "tag_name": "android-litert-lm-v0.21.0-pregpu",
+  "name": "LiteRT-LM v0.21.0 Android arm64 binaries, prebuilt GPU accelerator",
+  "target_commitish": "99360d19bf1bc881c8ab991fef2b316fa53f44ae",
+  "published_at": "2026-12-18T17:56:55Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.21.0-pregpu",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.21.0-pregpu/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.21.0-pregpu/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.21.0-pregpu-android-arm64.tar.gz",
+    "size": 36041831,
+    "digest": "sha256:f33e04b78deb97a234b3f90fb8ba9fde8ce2523d1a7b8deefd48a0bb68078d08",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.21.0-pregpu/litert-lm-v0.21.0-pregpu-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.21.0",
+  "name": "LiteRT-LM v0.21.0 Android arm64 binaries",
+  "target_commitish": "99360d19bf1bc881c8ab991fef2b316fa53f44ae",
+  "published_at": "2026-12-18T17:57:50Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.21.0",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.21.0/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.21.0/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.21.0-android-arm64.tar.gz",
+    "size": 38406056,
+    "digest": "sha256:2a3730cf0988080e3c4a2be07796cbb5d34e61f51922a7b0dba9cc6330fc98dc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.21.0/litert-lm-v0.21.0-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "macos-yardstick-20261214-3786ea28",
+  "name": "yardstick, a command-line LLM benchmark for Apple silicon Macs (macOS 27), build 3786ea28, with LiteRT-LM v0.20.2's Swift package or libraries built from tag v0.20.2 (WebGPU or Metal), llama.cpp b12110 and MLX Swift built in",
+  "target_commitish": "3786ea28ec52e015877deb7567bb7238ec6a7dc2",
+  "published_at": "2026-12-14T19:09:48Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-yardstick-20261214-3786ea28",
+  "assets": [
+   {
+    "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz",
+    "size": 62145569,
+    "digest": "sha256:18ea2e12f8a98730d9f4fb798a02265109348afb6609df0df0d0b8868d3909ac",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz"
+   },
+   {
+    "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz.sha256",
+    "size": 139,
+    "digest": "sha256:ce74ba9fb07ff36acc0052100d362051281c772934fc946d3629cf36b3ca8f89",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz.sha256"
+   },
+   {
+    "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz",
+    "size": 32228992,
+    "digest": "sha256:e2aa78c744048f616949f93c552599fdc29023a4fd6d629b3a8153f0bc59a446",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz"
+   },
+   {
+    "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz.sha256",
+    "size": 145,
+    "digest": "sha256:8a3e3e969e625dd709857d8da33db03640a47f46994dfa65a00150ca75cceaa7",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-metal-43d13acc621b.tar.gz.sha256"
+   },
+   {
+    "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz",
+    "size": 36878216,
+    "digest": "sha256:4043cd8ea3439e861c22e02225cc855a89594efb2f5d7223122966895660a1f6",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz"
+   },
+   {
+    "name": "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz.sha256",
+    "size": 146,
+    "digest": "sha256:d5f1d754a0b406c70d62d1c8860fb1f26aaeb62fefd25aa54e4ae97f82722e91",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-webgpu-f68a31c061e1.tar.gz.sha256"
+   },
+   {
+    "name": "LICENSES-3786ea28.txt",
+    "size": 2051425,
+    "digest": "sha256:bc105559712e2dd449b42a8c377dcbee2005eda87e1d44b0bc48bd29a1a42f00",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261214-3786ea28/LICENSES-3786ea28.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.20.2-pregpu",
+  "name": "LiteRT-LM v0.20.2 Android arm64 binaries, prebuilt GPU accelerator",
+  "target_commitish": "57daf8a76c80fcf592a2c4f802e913142653da54",
+  "published_at": "2026-12-10T01:34:26Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.20.2-pregpu",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.2-pregpu/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.2-pregpu/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.20.2-pregpu-android-arm64.tar.gz",
+    "size": 35599471,
+    "digest": "sha256:e668815d636386f4dbae51ce6285fb202530b88c629d58a468114a41565617c6",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.2-pregpu/litert-lm-v0.20.2-pregpu-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.20.2",
+  "name": "LiteRT-LM v0.20.2 Android arm64 binaries",
+  "target_commitish": "57daf8a76c80fcf592a2c4f802e913142653da54",
+  "published_at": "2026-12-10T01:34:42Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.20.2",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.2/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.2/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.20.2-android-arm64.tar.gz",
+    "size": 37263584,
+    "digest": "sha256:9bf51f3a1c292db7b847db99f004c4ac089ed05663dcfe16dedc1aeff3b5fa54",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.2/litert-lm-v0.20.2-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "macos-yardstick-20261210-5eab7c46",
+  "name": "yardstick, a command-line LLM benchmark for Apple silicon Macs (macOS 27), build 5eab7c46, with LiteRT-LM v0.20.1, llama.cpp b12110 and MLX Swift 0.31.6 built in",
+  "target_commitish": "5eab7c46cd6489ca914a47f9cb711bc03c542e8b",
+  "published_at": "2026-12-10T03:18:42Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-yardstick-20261210-5eab7c46",
+  "assets": [
+   {
+    "name": "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz",
+    "size": 62145381,
+    "digest": "sha256:39d4203ebfe622ce96fada49668e44e828f0c3092f9ae8f505d5251124689697",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261210-5eab7c46/20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz"
+   },
+   {
+    "name": "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz.sha256",
+    "size": 139,
+    "digest": "sha256:a3261456d0ec43953d193cb8b81f7651e5653658cd749e269c60ea6ce9f978cb",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261210-5eab7c46/20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz.sha256"
+   },
+   {
+    "name": "LICENSES-5eab7c46.txt",
+    "size": 2051425,
+    "digest": "sha256:a8c750304c709382124935dd2dbd5997c4fc42c6aec80e4824f45460a2ce9554",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261210-5eab7c46/LICENSES-5eab7c46.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "ios-yardstick-20261210-5eab7c46",
+  "name": "iOS DDP bundle, build 5eab7c46: an LLM benchmark app and its hosted XCTest for each of LiteRT-LM v0.20.1, llama.cpp b12110 and MLX Swift 0.31.6",
+  "target_commitish": "5eab7c46cd6489ca914a47f9cb711bc03c542e8b",
+  "published_at": "2026-12-10T03:18:53Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/ios-yardstick-20261210-5eab7c46",
+  "assets": [
+   {
+    "name": "20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz",
+    "size": 29546349,
+    "digest": "sha256:fab5e8bdcef9d3dee8d1f37843f2a1b7f49008ba959fbe2ea1d1ff851ba0d819",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/ios-yardstick-20261210-5eab7c46/20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz"
+   },
+   {
+    "name": "20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz.sha256",
+    "size": 142,
+    "digest": "sha256:0741944f2c8dbb5ed839e7832608b69cd3cb414e213719a214e5c58b6eaf2a77",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/ios-yardstick-20261210-5eab7c46/20261210-yardstick-ios-5eab7c46cd64-litert_llamacpp_mlx-a8b3e35bb776.tar.gz.sha256"
+   },
+   {
+    "name": "LICENSES-ios-5eab7c46.txt",
+    "size": 2037782,
+    "digest": "sha256:8c86b7eea91b8c420c2ba184cd87bb6c148d37d9fff5ff8d3e30f84b4c0e3ef6",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/ios-yardstick-20261210-5eab7c46/LICENSES-ios-5eab7c46.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "macos-yardstick-20261204-3b4571c8",
+  "name": "yardstick, a command-line LLM benchmark for Apple silicon Macs (macOS 27), build 3b4571c8, with LiteRT-LM v0.19.0, llama.cpp b12110 and MLX Swift 0.31.6 built in",
+  "target_commitish": "main",
+  "published_at": "2026-12-05T02:09:43Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-yardstick-20261204-3b4571c8",
+  "assets": [
+   {
+    "name": "20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz",
+    "size": 62558261,
+    "digest": "sha256:e8b560a851af8d1e16728cc6fff74a55093f9d2790b34a7046b85a05d7bdf0ca",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261204-3b4571c8/20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz"
+   },
+   {
+    "name": "20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz.sha256",
+    "size": 139,
+    "digest": "sha256:2ca0e2f2c3282b3f38021c4ff248d32106cc16b6c668809af8622ce8fb824cc8",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261204-3b4571c8/20261204-yardstick-3b4571c8445a-llama_b12110-v0.19.0-e4f0de48d67f.tar.gz.sha256"
+   },
+   {
+    "name": "LICENSES-3b4571c8.txt",
+    "size": 2018035,
+    "digest": "sha256:cb5e727f60832df783c10488aa2d69a0cc3fa8ac3d2c98650dc575d4177123ef",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261204-3b4571c8/LICENSES-3b4571c8.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "ios-yardstick-20261204-3b4571c8",
+  "name": "iOS DDP bundle, build 3b4571c8: an LLM benchmark app and its hosted XCTest for each of LiteRT-LM v0.19.0, llama.cpp b12110 and MLX Swift 0.31.6",
+  "target_commitish": "main",
+  "published_at": "2026-12-05T06:26:15Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/ios-yardstick-20261204-3b4571c8",
+  "assets": [
+   {
+    "name": "20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz",
+    "size": 29411240,
+    "digest": "sha256:362cf11fe752141a02c4c71acadcbace53ebaa336620e92a078656e36be3a893",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/ios-yardstick-20261204-3b4571c8/20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz"
+   },
+   {
+    "name": "20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz.sha256",
+    "size": 142,
+    "digest": "sha256:c7635dec251fb34695c8b297cdeeb1e794851cecf6022cacd735b39b7f2af20d",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/ios-yardstick-20261204-3b4571c8/20261204-yardstick-ios-3b4571c8445a-litert_llamacpp_mlx-88c9d6d3dd6f.tar.gz.sha256"
+   },
+   {
+    "name": "LICENSES-ios-3b4571c8.txt",
+    "size": 2004388,
+    "digest": "sha256:c71a455336fe61745d6a8ecbd151e6e3e657c67b9d3935d36a6eb8092e79d068",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/ios-yardstick-20261204-3b4571c8/LICENSES-ios-3b4571c8.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.20.1-pregpu",
+  "name": "LiteRT-LM v0.20.1 Android arm64 binaries, prebuilt GPU accelerator",
+  "target_commitish": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+  "published_at": "2026-12-05T16:01:00Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.20.1-pregpu",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.1-pregpu/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.1-pregpu/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.20.1-pregpu-android-arm64.tar.gz",
+    "size": 35591481,
+    "digest": "sha256:a56db15f644b4d1d023f231d7949f12b028cd901646e4d501fd6e63a097f9fea",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.1-pregpu/litert-lm-v0.20.1-pregpu-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.20.1",
+  "name": "LiteRT-LM v0.20.1 Android arm64 binaries",
+  "target_commitish": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+  "published_at": "2026-12-05T16:01:10Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.20.1",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.1/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.1/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.20.1-android-arm64.tar.gz",
+    "size": 37263243,
+    "digest": "sha256:1af1b30dbfe5cd482991d58504c0f243dfe5557aafeb58b203edfa4e0dbbfb1b",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.1/litert-lm-v0.20.1-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.20.0-pregpu",
+  "name": "LiteRT-LM v0.20.0 Android arm64 binaries, prebuilt GPU accelerator",
+  "target_commitish": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+  "published_at": "2026-12-05T16:00:46Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.20.0-pregpu",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.0-pregpu/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.0-pregpu/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.20.0-pregpu-android-arm64.tar.gz",
+    "size": 35624908,
+    "digest": "sha256:3c691dba7e88aef7fd40ef2a8f37fe3f6e17a5770a2ee4afa69657feb56cd84b",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.0-pregpu/litert-lm-v0.20.0-pregpu-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.20.0",
+  "name": "LiteRT-LM v0.20.0 Android arm64 binaries",
+  "target_commitish": "927e07de0ee13666d148b790300a05b5cf8baf5f",
+  "published_at": "2026-12-05T15:59:59Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.20.0",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.0/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.0/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.20.0-android-arm64.tar.gz",
+    "size": 37276456,
+    "digest": "sha256:ba2dd3632b07599e7924b699c429c863cce6e242a79022e3d09e3f83cff8331c",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.20.0/litert-lm-v0.20.0-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "macos-yardstick-20261203-b7de010a",
+  "name": "yardstick for Apple silicon Macs (macOS 27): LiteRT-LM v0.19.0, llama.cpp b12110, MLX Swift 0.31.6",
+  "target_commitish": "main",
+  "published_at": "2026-12-04T09:14:34Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-yardstick-20261203-b7de010a",
+  "assets": [
+   {
+    "name": "20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz",
+    "size": 62555671,
+    "digest": "sha256:655ab5ca8b0d14d6f1007649bf954e2f58581155c70cfc397fc247db11349efb",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261203-b7de010a/20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz"
+   },
+   {
+    "name": "20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz.sha256",
+    "size": 139,
+    "digest": "sha256:3d58a0c88509494818f4a1e05d74707eb2e4c9506057c855af22461f192cb98c",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261203-b7de010a/20261203-yardstick-b7de010a7d9d-llama_b12110-v0.19.0-70fdaf3a274a.tar.gz.sha256"
+   },
+   {
+    "name": "LICENSES-b7de010a.txt",
+    "size": 2018035,
+    "digest": "sha256:c6d1043b6569ae6b92dd4eb81abf99f45e950d0973f5f57078b7ff94e39d3d92",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/macos-yardstick-20261203-b7de010a/LICENSES-b7de010a.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.19.0-pregpu",
+  "name": "LiteRT-LM v0.19.0 Android arm64 binaries, prebuilt GPU accelerator",
+  "target_commitish": "main",
+  "published_at": "2026-11-26T04:04:26Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.19.0-pregpu",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.19.0-pregpu/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.19.0-pregpu/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.19.0-pregpu-android-arm64.tar.gz",
+    "size": 38226730,
+    "digest": "sha256:5b3a9128d95abeae45285c57c0e55e0b1b64d9b466f618459494d7f880b54ac3",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.19.0-pregpu/litert-lm-v0.19.0-pregpu-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.19.0",
+  "name": "LiteRT-LM v0.19.0 Android arm64 binaries",
+  "target_commitish": "main",
+  "published_at": "2026-10-31T06:07:07Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.19.0",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.19.0/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.19.0/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.19.0-android-arm64.tar.gz",
+    "size": 41356943,
+    "digest": "sha256:29de795010f3934d709b76d26132a6730dd4b7ee0f0baefe590413fb279b5539",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.19.0/litert-lm-v0.19.0-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.18.0",
+  "name": "LiteRT-LM v0.18.0 Android arm64 binaries",
+  "target_commitish": "main",
+  "published_at": "2026-10-15T11:48:36Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.18.0",
+  "assets": [
+   {
+    "name": "LICENSE-Dawn.txt",
+    "size": 11829,
+    "digest": "sha256:0493f897193af1796d5054659f45ec7d4c5af648fa67a99f01d30e55cc805abc",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.18.0/LICENSE-Dawn.txt"
+   },
+   {
+    "name": "LICENSE-LiteRT-LM.txt",
+    "size": 11357,
+    "digest": "sha256:c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.18.0/LICENSE-LiteRT-LM.txt"
+   },
+   {
+    "name": "litert-lm-v0.18.0-android-arm64.tar.gz",
+    "size": 42373481,
+    "digest": "sha256:fef0c335b1c552babcbc6322b00ea27b2cb0a7a5edd1b9677e0b63816d107941",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.18.0/litert-lm-v0.18.0-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.17.0",
+  "name": "LiteRT-LM v0.17.0 Android arm64 binaries",
+  "target_commitish": "main",
+  "published_at": "2026-09-15T01:07:12Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.17.0",
+  "assets": [
+   {
+    "name": "litert-lm-v0.17.0-android-arm64.tar.gz",
+    "size": 41995132,
+    "digest": "sha256:72f134a6c8ec6f20890c9be41f06a06da2e89c2ea498a3794999b0a351e0f7ef",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.17.0/litert-lm-v0.17.0-android-arm64.tar.gz"
+   }
+  ]
+ },
+ {
+  "tag_name": "android-litert-lm-v0.16.0",
+  "name": "LiteRT-LM v0.16.0 Android arm64 binaries",
+  "target_commitish": "main",
+  "published_at": "2026-08-26T06:18:21Z",
+  "draft": false,
+  "prerelease": false,
+  "html_url": "https://github.com/john-rocky/edge-llm-bench/releases/tag/android-litert-lm-v0.16.0",
+  "assets": [
+   {
+    "name": "litert-lm-v0.16.0-android-arm64.tar.gz",
+    "size": 41814271,
+    "digest": "sha256:1ed97f03a5077be75f7f3c68a6c9853d8275e7ea79464a83ae3990b86808862b",
+    "browser_download_url": "https://github.com/john-rocky/edge-llm-bench/releases/download/android-litert-lm-v0.16.0/litert-lm-v0.16.0-android-arm64.tar.gz"
+   }
+  ]
+ }
+]

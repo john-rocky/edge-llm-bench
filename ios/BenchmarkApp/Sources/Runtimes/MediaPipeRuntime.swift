@@ -744,12 +744,14 @@ public actor MediaPipeRuntime: LLMRuntime {
     }
 
     /// Resolve the `.litertlm` file inside a downloaded snapshot.
-    /// Prefers the explicit `primaryFile`, then a standard (non-web, non-NPU)
+    /// A named `primaryFile` must be there. With none named: a standard (non-web, non-NPU)
     /// `.litertlm`, then any `.litertlm`, then a legacy `.task`.
     private func locateModelFile(in dir: URL, expected: String) throws -> URL {
         if !expected.isEmpty {
             let direct = dir.appendingPathComponent(expected)
             if FileManager.default.fileExists(atPath: direct.path) { return direct }
+            // Another file of the repo would run under this model's id.
+            throw LLMRuntimeError.loadFailed("\(expected) not found in \(dir.path)")
         }
         let contents = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
         let litertlm = contents.filter { $0.pathExtension == "litertlm" }

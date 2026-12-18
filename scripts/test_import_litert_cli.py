@@ -118,6 +118,20 @@ class ImportLitertCli(unittest.TestCase):
         self.assertEqual(bare["conditions"]["protocolFlags"], ["backend-not-registered"])
         self.assertEqual(bare["conditions"]["backendOffReason"], "no YNNPACK line")
 
+    def test_explicit_off_is_held_to_it(self):
+        # v0.21.0's auto mode takes YNNPACK by itself, so a launch without the flag may show it; one that asked for
+        # XNNPACK with --enable_ynnpack=false may not
+        took = console(ynn_lines=339).replace("enable_ynnpack: true", "enable_ynnpack: auto")
+        self.assertIn("enable_ynnpack: auto", took)
+        plain, off = self.entry("plain.log", 4096, False, 1), self.entry("off.log", 4096, False, 2)
+        off["command"] = off["command"] + ["--enable_ynnpack=false"]
+        rc, files, err = self.run_import([plain, off], {"plain.log": took, "off.log": took})
+        recs = {r["conditions"]["launchIndex"]: r["conditions"] for r in
+                (json.loads(f.read_text()) for f in files.values())}
+        self.assertEqual(recs[1]["protocolFlags"], [], err)
+        self.assertEqual(recs[2]["protocolFlags"], ["backend-not-registered"], err)
+        self.assertEqual(recs[2]["backendOffReason"], "339 YNNPACK lines with --enable_ynnpack=false")
+
     def test_offtarget_and_overlap_suffixes(self):
         entries = [self.entry("wrong.log", 4096, False, 1), self.entry("try1.log", 4096, False, 2, "superseded"),
                    self.entry("twice.log", 4096, True, 3, "overlap-twice")]

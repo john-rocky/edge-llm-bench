@@ -3596,6 +3596,46 @@ def main():
        f"under its arm (got {[(r['conditions'].get('protocolFlags'), r['conditions'].get('backendOffReason')) for r in s2]}, "
        f"{fails_s2})")
 
+    import parsers
+    # YNNPACK without the flag: v0.21.0's settings echo says auto and the engine picks it by itself (Qwen3 0.6B on
+    # the Pixel 8a, 2026-12-19), so the launch ran as asked; under any other echo it is still another arm's launch.
+    part = ("VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 "
+            "partitions for subgraph 2 (decode).\n")
+    op = "ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.\n"
+    for echo, asked, want in (("enable_ynnpack: auto\n", False, None),
+                              ("enable_ynnpack: auto\n", True, None),
+                              ("enable_ynnpack: 0\n", False, "2 YNNPACK lines without --enable_ynnpack"),
+                              ("enable_ynnpack: false\n", False, "2 YNNPACK lines without --enable_ynnpack"),
+                              ("", False, "2 YNNPACK lines without --enable_ynnpack")):
+        text = "===ENGINE_OUTPUT===\nChoose backend: cpu\n" + echo + part + op
+        got = parsers.litert_side_off_device(parsers.litert_side_lines(text), "cpu", asked,
+                                             parsers.ynnpack_counts(text))
+        ok(got == want, f"YNNPACK lines with echo {echo.strip()!r}, asked {asked}: {want!r} (got {got!r})")
+    # a reply that carries such a line comes after the delegation lines and is not the engine's echo
+    for echo, reply, want in (("enable_ynnpack: auto\n", "enable_ynnpack: false\n", None),
+                              ("enable_ynnpack: false\n", "enable_ynnpack: auto\n",
+                               "2 YNNPACK lines without --enable_ynnpack"),
+                              ("", "enable_ynnpack: auto\n", "2 YNNPACK lines without --enable_ynnpack")):
+        text = "===ENGINE_OUTPUT===\nChoose backend: cpu\n" + echo + part + op + reply
+        got = parsers.litert_side_off_device(parsers.litert_side_lines(text), "cpu", False,
+                                             parsers.ynnpack_counts(text))
+        ok(got == want, f"echo {echo.strip()!r}, the reply says {reply.strip()!r}: {want!r} (got {got!r})")
+    # the same with only a per-op line, or only an inner subgraph's partition, ahead of the reply
+    op_line = "ERROR: external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.\n"
+    inner = ("VERBOSE: Replacing 3 out of 3 node(s) with delegate (YNNPackDelegate) node, yielding 1 partitions "
+             "for subgraph 31 (odml.rms_norm.impl_31).\n")
+    for name, shown in (("per-op", op_line), ("inner partition", inner)):
+        text = "===ENGINE_OUTPUT===\nChoose backend: cpu\n" + shown + "enable_ynnpack: auto\n"
+        got = parsers.litert_side_off_device(parsers.litert_side_lines(text), "cpu", False,
+                                             parsers.ynnpack_counts(text))
+        ok(got == "1 YNNPACK lines without --enable_ynnpack",
+           f"{name} line, then a reply that says auto: flagged (got {got!r})")
+    quiet = "===ENGINE_OUTPUT===\nChoose backend: cpu\nenable_ynnpack: auto\n"
+    ok(parsers.litert_side_off_device(parsers.litert_side_lines(quiet), "cpu", False, parsers.ynnpack_counts(quiet)) is None
+       and parsers.litert_side_off_device(parsers.litert_side_lines(quiet), "cpu", True, parsers.ynnpack_counts(quiet))
+       == "no YNNPACK line",
+       "echo auto and no YNNPACK line (a Gemma model): fine unasked, still flagged when the row asks for YNNPACK")
+
     # --regime warm (2026-12-12, cells regime=warm): a LiteRT-LM gpu native-benchmark row runs advanced_main with
     # --num_iterations=2 in one process; the one record per run is iteration 2's (coldRun false, firstEver false,
     # conditions.regime warm), iteration 1's rates stay in conditions.warmupIteration, and the Aggregated block
