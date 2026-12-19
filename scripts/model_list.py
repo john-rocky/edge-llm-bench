@@ -691,7 +691,10 @@ def validate(d: dict) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
-        own = {f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))
+        if model_files.MADE_REPO in m.get("litert_repos", []):
+            errors.append(f"{where}: litert_repos names {model_files.MADE_REPO}, which holds GGUF files only")
+        own = ({f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))) \
+            - {model_files.MADE_REPO}
         for x in m.get("follow", []):
             ref, on = x.get("ref", ""), x.get("on", [])
             if not re.fullmatch(r"[\w.-]+/[\w.-]+/[\w.-]+\.litertlm", ref):
@@ -727,7 +730,11 @@ def validate(d: dict) -> list[str]:
                 errors.append(f"{where}: {r}: its answers are not what results/answer-check holds: run write")
             others = [x["base"] for x in d["models"] if x is not m and model_files.own_name(f["runtime"], f["repo"], x["base"])]
             named = model_files.own_name(f["runtime"], f["repo"], m["base"])
-            if others or not (named or f["repo"] in m.get("litert_repos", [])):
+            if f["repo"] == model_files.MADE_REPO:  # made for this bench: the folder carries the model's name
+                if not (f["runtime"] == "llama.cpp" and model_files.made_file(f["file"], m["base"])):
+                    errors.append(f"{where}: {r}: a file of {model_files.MADE_REPO} must be a GGUF in the folder "
+                                  f"{m['base'].split('/')[1]}/")
+            elif others or not (named or f["repo"] in m.get("litert_repos", [])):
                 errors.append(f"{where}: {r}: the repo's name is {'that of ' + others[0] if others else 'not this model'}")
         for s in model_files.SETS:
             for r in model_files.RUNTIMES:

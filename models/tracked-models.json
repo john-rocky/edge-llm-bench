@@ -7010,6 +7010,24 @@
      "bytes": 2713190400,
      "set": "w4h8",
      "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "5077614d578571872984476dbcaf476bb4ece023",
+     "sha256": "51a8e651aa5e4d14fdce97648a0d06ef4369e35aa8bbb05b247f9f868ff2dff8",
+     "shards": 1,
+     "bytes": 2697855744,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -7018,7 +7036,7 @@
       "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
       "missing": "no public file"
@@ -7029,7 +7047,7 @@
       "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
       "missing": "no public file"
@@ -7040,7 +7058,7 @@
       "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
       "missing": "no public file"
@@ -7053,9 +7071,9 @@
       "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm",
       "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file"
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf"
+     ],
      "mlx-swift": {
       "missing": "no public file"
      }

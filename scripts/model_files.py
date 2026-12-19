@@ -38,6 +38,7 @@ BITS_FILE = ROOT / "models" / "file-bits.json"
 RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift")
 LITERT_ORGS = ("litert-community", "mlboydaisuke")
 GGUF_ORGS = ("ggml-org", "unsloth", "bartowski", "lmstudio-community")
+MADE_REPO = "mlboydaisuke/edge-llm-bench-files"  # GGUF files made for this bench, a folder per model
 SETS = {"w4": ("4", "4", "4"), "w8": ("8", "8", "8"), "w4e8": ("4", "4", "8"), "w4h8": ("4", "8", "8")}
 # .litertlm files built for one chip or for the browser: not files a CPU or GPU row can run
 TARGETED = re.compile(r"(?<![a-z])(qualcomm|sm\d{4}|tensor_g\d|google_tensor|mediatek|mt\d{4}|intel|npu|web|coreai|vl"
@@ -100,6 +101,12 @@ def own_name(runtime: str, repo: str, base: str) -> bool:
                                    "mlx-swift": r"([-_](mlx|[48]-?bit))+$"}[runtime])
 
 
+def made_file(path: str, base: str) -> bool:
+    """True for a GGUF of MADE_REPO in the folder named as the base model's own name, one level deep."""
+    folder, _, file = path.partition("/")
+    return folder == base.split("/")[1] and file.endswith(".gguf") and "/" not in file and file != ".gguf"
+
+
 def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     """{runtime: [(repo, file)]}; the file is '' for an MLX folder. `litert_repos`: repos known to hold this model
     under another name."""
@@ -117,6 +124,9 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
                 m = re.fullmatch(r"(?:(.*)[-_.])?(q4_0|q8_0)(-00001-of-\d+)?\.gguf", Path(f).name, re.I)
                 if m and not TARGETED.search(f) and (not m[1] or same_model(f"x/{m[1]}", base, "$")):  # not a drafter or a projector
                     found["llama.cpp"].append((repo, f))
+    # the GGUF files made for this bench when no public one matched (docs/model-list.md): one folder per model, named
+    # as the base's own name
+    found["llama.cpp"] += [(MADE_REPO, f) for f in sorted(listing(MADE_REPO)) if made_file(f, base)]
     for author in dict.fromkeys((org, "mlx-community")):
         for repo in search(author, name):
             if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):

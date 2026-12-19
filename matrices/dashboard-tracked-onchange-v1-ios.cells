@@ -175,7 +175,7 @@ ios mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 run
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: llama.cpp, mlx-swift
+# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 

@@ -127,7 +127,7 @@ android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 co
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: llama.cpp, mlx-swift
+# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 

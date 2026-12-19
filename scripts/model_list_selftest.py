@@ -335,6 +335,21 @@ def main() -> int:
     other = {"repo": "litert-community/Qwen3-0.6B", "file": "dynamic_int8.litertlm", "runtime": "litert-lm"}
     compiled = {("litert-community/Qwen3-0.6B", "Qwen3-0.6B.litertlm"): "litert-community/Qwen3-0.6B/dynamic_int8"}
     eq(ml.catalog_id(other, compiled), "litert-community/Qwen3-0.6B/dynamic_int8.litertlm", "an id in use is not given to another file")
+    # files made for this bench: a GGUF one folder deep, in the folder named as the base model's own name
+    for path, want in (("Qwen3-0.6B/a-Q4_0.gguf", True), ("Qwen3-0.6B-Base/a.gguf", False), ("Qwen3/a.gguf", False),
+                       ("Qwen3-0.6B/x/a.gguf", False), ("Qwen3-0.6B/LICENSE", False), ("a.gguf", False)):
+        eq(mf.made_file(path, "Qwen/Qwen3-0.6B"), want, f"a made file at {path}")
+    c = copy.deepcopy(d)
+    m = c["models"][i]
+    g = next(f for f in m["files"] if f["runtime"] == "llama.cpp")
+    for path, bad in ((f"{m['base'].split('/')[1]}/x.gguf", False), ("Other/x.gguf", True), (f"{m['base'].split('/')[1]}/x.bin", True)):
+        g.update(repo=mf.MADE_REPO, file=path)
+        m["litert_repos"] = [mf.MADE_REPO]
+        eq(any(mf.MADE_REPO in e and "folder" in e for e in ml.validate(c)), bad, f"a made file at {path} is {'refused' if bad else 'taken'}")
+    m["follow"] = [{"ref": f"{mf.MADE_REPO}/x.litertlm", "on": ["android"]}]
+    errs = ml.validate(c)
+    eq(any("GGUF files only" in e for e in errs) and any("follow" in e and "holds none" in e for e in errs), True,
+       "the made-files repo is no LiteRT-LM alias, and no follow ref may point into it")
     # followed files: rows on the named platforms in the weekly table only, whether the model is in the round or not
     c = copy.deepcopy(d)
     m = c["models"][i]

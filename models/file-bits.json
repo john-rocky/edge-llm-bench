@@ -5278,6 +5278,36 @@
    }
   }
  },
+ "51a8e651aa5e4d14fdce97648a0d06ef4369e35aa8bbb05b247f9f868ff2dff8": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 5.105,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569090560,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "521774daff6b0ccf4093413feebd5915bfab592b78fa647170e91a606e19c8e0": {
   "read_from": "mlx-community/granite-4.0-350m-4bit",
   "format": "mlx",
