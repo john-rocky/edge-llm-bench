@@ -56,7 +56,8 @@ HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
 APACHE_APPENDIX = "97aac86c586234618bc10d5c8a47c91e1189e12bfa685541442978322621b8fb"  # its placeholder copyright line as published
-LICENCE_FILE = re.compile(r"(licen[sc]e|copying|terms|policy|eula|acceptable|usage|notice|agreement|restrict)[^/]*$", re.I)
+LICENCE_FILE = re.compile(r"licen[sc]e|copying|terms|policy|eula|acceptable|usage|notice|agreement|restrict|aup|"
+                          r"(^|[/_-])use([._-]|$)", re.I)
 # Copyright holders whose licence lines a person has read; a line naming any other holder sends the text to a person,
 # who adds the holder here after reading it.
 KNOWN_HOLDERS = {"alibaba cloud", "xhtoken"}
@@ -323,9 +324,10 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         mine = next((x for x in d["models"] if x["base"].lower() == key), None)
         was = json.dumps(mine, sort_keys=True)
         repos = sorted(r for r, b in base_of.items() if b and b.lower() == key and not rule(r))
+        theirs = {r for r in hub if base_of[repo_of(r)] and base_of[repo_of(r)].lower() != key}  # another base's card
         try:
             hand = mine is not None and set(mine.get("why", [])) - {"pipeline"}
-            m = add(d, base, [] if hand else ["pipeline"], None, today, repos, quiet=True, exclude=left)
+            m = add(d, base, [] if hand else ["pipeline"], None, today, repos, quiet=True, exclude=left | theirs)
         except (OSError, ValueError) as e:  # the Hub failed under the reading: this run cannot finish
             broken.append(f"{base}: not read ({type(e).__name__}: {e})")
             continue
@@ -335,6 +337,10 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         touched.add(m["base"].lower())
         if json.dumps(m, sort_keys=True) != was:
             changed.append(m)
+    for x in d["models"]:
+        if not x.get("retired") and x["base"].lower() not in touched and set(x.get("why", [])) - {"pipeline"}:
+            broken.append(f"{x['base']}: added by a person and not reached by its own reading (renamed on the Hub?): "
+                          f"a person updates the list")
     if not broken:  # a pipeline model no reading reached now (its base was renamed): the renamed one stands for it
         for x in [x for x in d["models"] if not x.get("retired") and x["base"].lower() not in touched
                   and not set(x.get("why", [])) - {"pipeline"}]:
@@ -348,6 +354,10 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         print(f"{r}: its card does not name one base model: tried again by the next intake", file=sys.stderr)
     for r in open_refs:
         print(f"{r}: published, not in the list", file=sys.stderr)
+    if not broken:  # the LiteRT-LM files as published at the end of the run: a file replaced under the reading
+        after, _, _ = published()
+        broken += [f"{ref_of(f)}: replaced on the Hub during this run" for x in d["models"] if not x.get("retired")
+                   for f in x["files"] if f["runtime"] == "litert-lm" and after.get(ref_of(f)) != f["sha256"]]
     errors = broken + validate(d) + coverage(d)
     for e in errors[:20]:
         print(f"not finished: {e}", file=sys.stderr)

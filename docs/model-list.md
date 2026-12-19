@@ -83,20 +83,21 @@ from `models/extra-catalog.json` (`BENCH_EXTRA_CATALOG`), so a new model needs n
 architecture does.
 
 ## Adding a model
+`intake` holds the list to the Hub and to what people wrote, and keeps nothing of its own between runs. Each run, every
+published `.litertlm` file of litert-community and mlboydaisuke is either left out by a rule read anew (last committed
+before 2026-12-01, a base in `intake_skip`, a base checkpoint, a retired model, a card that is not a text model's) or
+belongs to the base its card names. The models are those a person added plus those bases; each is read from the Hub
+again, and a repo whose card names another base is not taken by name. A run ends with exit code 0 only when every
+published file that is not left out is in the list by name or content or cannot be read for a lasting reason, every
+model a person added was reached by its own reading, no listed LiteRT-LM file was replaced on the Hub during the run,
+and the list passes its checks; otherwise it ends with exit code 1, rewrites no table, and nothing is committed after
+it (the next run starts again from the Hub).
 
-`intake` reads the Hub: every text-generation model with a new or changed `.litertlm` file on litert-community or
-mlboydaisuke goes through `add`, a listed model with a new file too. Each intake reads every listed model again from the Hub, and every such repo as it is, and holds the list to one rule: every published file is in the list with its
-content (or that content under another name), or is left out by a rule read anew each time (last committed before
-2026-12-01, `intake_skip`, a base checkpoint), or is noted in `models/litert-published.json` as of a form that cannot
-be read; and every listed LiteRT-LM file is still published with its content. A listed file that
-changed or went (GGUF and MLX files too) leaves the list at once and its model is read again, and so is a model whose
-licence or policy texts changed. A licence is read without a person only when it is the standard Apache-2.0 or MIT
-text and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). An answer belongs to a file's
-content, under any name: a failing record of that content keeps every file with it out of the rows; a repo that answers 404 under a reading stops
-it, and a list that fails its checks after the readings ends the intake with exit code 1, so a person looks. An
-intake that ends with exit code 1 keeps the list on disk but rewrites no table; nothing is committed after it. A reading the Hub broke, or a card that names no
-single base model, is tried again by the next intake, which ends with exit code 1 until nothing is left. A file's
-answers are not kept by hand: they are what the records in `results/answer-check` say for its name and content.
+A licence is read without a person only when it is the standard Apache-2.0 or MIT text, no other licence or policy file
+stands beside it, and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). A person's reading
+covers the licence and policy files by their hashes; terms written only on a model card are not watched. An answer
+belongs to a file's content under any name: a failing record of that content keeps every file with it out of the rows.
+A file's answers are not kept by hand: they are what the records in `results/answer-check` say for its content.
 
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is
