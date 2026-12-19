@@ -548,7 +548,7 @@ def catalog(d: dict) -> str:
                  "primaryFile": f["file"], "onDiskSizeMB": round(f["bytes"] / 1e6)}
             if m["params_b"]:
                 e["parameterCountB"] = m["params_b"]
-            if f["runtime"] == "llama.cpp" and m["thinking"] is not None:
+            if f["runtime"] in ("llama.cpp", "litert-lm") and m["thinking"] is not None:  # the setting every arm runs with
                 e["chatTemplateThinking"] = m["thinking"]
             out.setdefault(f["runtime"], []).append(e)
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"

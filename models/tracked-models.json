@@ -1145,7 +1145,7 @@
      "LICENSE": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
     }
    },
-   "thinking": null,
+   "thinking": false,
    "files": [
     {
      "runtime": "litert-lm",
@@ -2775,7 +2775,7 @@
      "LICENSE": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
     }
    },
-   "thinking": null,
+   "thinking": false,
    "files": [
     {
      "runtime": "litert-lm",
@@ -4697,7 +4697,7 @@
      "LICENSE": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
     }
    },
-   "thinking": null,
+   "thinking": false,
    "files": [
     {
      "runtime": "litert-lm",
@@ -7153,7 +7153,7 @@
      "LICENSE": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a"
     }
    },
-   "thinking": null,
+   "thinking": false,
    "files": [
     {
      "runtime": "litert-lm",

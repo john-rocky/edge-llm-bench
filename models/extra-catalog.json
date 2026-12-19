@@ -59,7 +59,8 @@
    ],
    "primaryFile": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
    "onDiskSizeMB": 2043,
-   "parameterCountB": 2.27
+   "parameterCountB": 2.27,
+   "chatTemplateThinking": false
   },
   {
    "id": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8",
@@ -109,7 +110,8 @@
    ],
    "primaryFile": "Qwen3.5-0.8B-Q8_0.gguf",
    "onDiskSizeMB": 834,
-   "parameterCountB": 0.873
+   "parameterCountB": 0.873,
+   "chatTemplateThinking": false
   },
   {
    "id": "openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0",
@@ -169,7 +171,8 @@
    ],
    "primaryFile": "Qwen3.5-2B-Q8_0.gguf",
    "onDiskSizeMB": 2012,
-   "parameterCountB": 2.27
+   "parameterCountB": 2.27,
+   "chatTemplateThinking": false
   },
   {
    "id": "LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0",
