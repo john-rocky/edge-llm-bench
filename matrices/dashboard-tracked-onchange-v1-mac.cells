@@ -13,11 +13,29 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- LFM2.5-230M (Q4_K_M) w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
 
-# --- Granite 4.0 350M w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Granite 4.0 350M w8: no rows, no file that passed the answer check: litert-lm
 
-# --- LFM2.5-350M (Q4_K_M) w8: no rows, no file that passed the answer check: mlx-swift
+# --- LFM2.5-350M (Q4_K_M) w8 ---
+#   litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm revision a51120746117 content 5666ce3b783f
+#   LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0.gguf revision 657e078c9408 content be036a757295
+#   LiquidAI/LFM2.5-350M-MLX-8bit revision 2eb1bb33c541 content 6644c0719ec2
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- MiniCPM5-1B w8: no rows, no file that passed the answer check: mlx-swift
+# --- MiniCPM5-1B w8 ---
+#   litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32.litertlm revision 4f39a7a6864d content 13ec3c4372dd
+#   openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0.gguf revision 5385560dd3e2 content 0dc763853906
+#   mlx-community/MiniCPM5-1B-8bit revision 3d164befdfbe content a0705a414732
+mac litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/MiniCPM5-1B-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlx-community/MiniCPM5-1B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w8 ---
 #   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision 7a6204d4189f content ed8201f88a1a
@@ -30,7 +48,16 @@ mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 na
 mac llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- LFM2.5-1.2B-Thinking w8: no rows, no file that passed the answer check: mlx-swift
+# --- LFM2.5-1.2B-Thinking w8 ---
+#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8.litertlm revision c8a3dfd7000d content 97129cb622ef
+#   LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf revision b71945805f7d content e346f3d63c9e
+#   LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit revision f3df05e13020 content ab211334af7a
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- Qwen3.5 2B w8 ---
 #   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision 35ec14774165 content 3310d2c2694c

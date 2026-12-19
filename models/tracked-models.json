@@ -341,7 +341,14 @@
      "shards": 1,
      "bytes": 244133373,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-230M-MLX-8bit__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -540,7 +547,14 @@
      "shards": 1,
      "bytes": 374530432,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_granite-4.0-350m-8bit__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -765,7 +779,14 @@
      "shards": 1,
      "bytes": 399018899,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-350M-MLX-8bit__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -1560,7 +1581,14 @@
      "shards": 1,
      "bytes": 1148305460,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-1B-8bit__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -2145,7 +2173,14 @@
      "shards": 1,
      "bytes": 1243645809,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-1.2B-Thinking-MLX-8bit__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
