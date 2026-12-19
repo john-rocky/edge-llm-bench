@@ -1077,7 +1077,7 @@ def phase_b_files(schedule, dev, cells_override, left=None):
         return [cells_override]
     if left is None:
         return ([schedule["cells"]] + [h["cells"] for h in dev.get("split", [])]
-                + [e["cells"] for e in dev.get("extra_cells", [])])
+                + [e["cells"] for e in (dev.get("extra_cells") or [])])
     rest = ([] if left["set"] is None else list(left["set"]) if isinstance(left["set"], list)
             else [schedule["cells"]] + [h["cells"] for h in dev.get("split", [])])
     return rest + [e["cells"] for e in dev.get("extra_cells", []) if e["cells"] in left["extras"]]
@@ -1893,6 +1893,37 @@ def android_footprint_gb(serial, cells_file):
     return total_kb / 1e6
 
 
+# A run file with no measured floor (schedule.json min_free_gb: a single --cells file, the whole set) starts
+# only with room for the model copies it still has to push plus this much. A policy margin for the run's
+# engine caches, logs and records, not a measurement (the measured floors are the halves' min_free_gb).
+# 2026-12-19: the Pixel 8a started a --cells run with 0.0 GB free on /data and "preflight ok".
+PUSH_HEADROOM_GB = 1.0
+
+
+def android_push_need_gb(serial, cells_file):
+    """(GB, unknown names): the host size of the model copies `cells_file` pushes that are not on the
+    phone yet (android_models_of's names, the files in the local HF cache only), and the names whose
+    host file was not found locally (the run downloads them; their size is not counted)."""
+    rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/models"), timeout=60)
+    present = {ln.strip() for ln in out.splitlines()} if rc == 0 else set()
+    total, unknown, seen = 0, [], set()
+    for c in load_cells(os.path.join(ROOT, cells_file)):
+        f = c["opts"].get("file")
+        if c["platform"] != "android" or c["exclude"] or not f or os.path.exists(os.path.expanduser(f)):
+            continue
+        base = f"{c['model_id'].replace('/', '_')}_{f}"
+        if base in present or base in seen:
+            continue
+        seen.add(base)
+        try:
+            from huggingface_hub import hf_hub_download
+            path = hf_hub_download(c["model_id"], f, revision=c["opts"].get("revision"), local_files_only=True)
+            total += os.path.getsize(path)
+        except Exception:  # not in the local cache (or no huggingface_hub): the run downloads it
+            unknown.append(base)
+    return total / 1e9, unknown
+
+
 # ---------------------------------------------------------------- session record
 
 def read_lines(path):
@@ -2233,6 +2264,30 @@ def attempt(schedule, key, dev, attempt_no, args):
                         "skipping this half (needs a human look at the device storage)")
                     worst = max(worst, EXIT_DEVICE)
                     continue
+            elif platform == "android":
+                # a file with no halves rotation: its own floor, or the copies it still pushes plus
+                # PUSH_HEADROOM_GB; short of that, the copies no file of this device and no anchor uses
+                # go (as for a half), and a file still short does not start (a dry run reads the
+                # preflight's free value and only says so)
+                need, unknown = android_push_need_gb(dev["serial"], cells_file)
+                want = max(floor, need + PUSH_HEADROOM_GB)
+                free = android_free_gb(dev["serial"]) if not dry else info.get("free_gb")
+                log(f"free before {tag_of(cells_file)}: " + (f"{free:.1f} GB" if free is not None else "unknown")
+                    + f" (needs {want:.1f} GB: {need:.1f} GB to push + {PUSH_HEADROOM_GB:g} GB"
+                    + (f"; not in the host cache, not counted: {', '.join(unknown)}" if unknown else "") + ")")
+                if free is not None and free < want:
+                    keep_files = ([h["cells"] for h in (dev.get("split") or [])] + [schedule["cells"], cells_file,
+                                  schedule["anchors"]] + [e["cells"] for e in (dev.get("extra_cells") or [])])
+                    stale = android_drop_stale(dev["serial"], keep_files, dry)
+                    free = android_free_gb(dev["serial"]) if not dry else free
+                    log(f"dropped {len(stale)} copies no file of this device or anchor uses; free now "
+                        + (f"{free:.1f} GB" if free is not None else "unknown"))
+                if free is not None and free < want:
+                    log(f"still {free:.1f} GB < {want:.1f} GB for {cells_file} — not started "
+                        "(needs a human look at the device storage)" + (" [dry-run]" if dry else ""))
+                    if not dry:
+                        worst = max(worst, EXIT_DEVICE)
+                        continue
             rel_path = campaign_rel(camp, platform)
             session_timeout = (float(extras[cells_file].get("timeout_hours", 1)) * 3600
                                if cells_file in extras else timeout_s)

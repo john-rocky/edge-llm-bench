@@ -94,7 +94,10 @@ def main(argv):
         elif "scaling_max_freq" in cmd:
             print("2000000 2000000")
         elif cmd.startswith("df -k"):
-            print("/dev/block 100000000 40000000 60000000 40% /data")
+            # the free KB from df_kb.txt when a case sets it, else 60 GB
+            kb = os.path.join(STATE, "df_kb.txt")
+            avail = open(kb).read().strip() if os.path.exists(kb) else "60000000"
+            print(f"/dev/block 100000000 40000000 {avail} 40% /data")
         return 0
     return 0
 
@@ -864,6 +867,28 @@ def main():
     except dj.NotReady as e:
         ok("side build not on the phone" in str(e),
            f"a --cells retake of a side-build file whose build is absent: device not ready ({e})")
+
+    print("--- free space: a run file with no measured floor (a --cells file) needs room for the copies it "
+          "still pushes plus PUSH_HEADROOM_GB; short of it, the copies no file of the device uses go, and a "
+          "file still short does not start (dry-run plan: said, not done; fake adb)")
+    df_kb = os.path.join(state, "df_kb.txt")
+    with open(df_kb, "w") as fh:
+        fh.write("500000")   # 0.5 GB free
+    code, reason, text = plan(cells=half)
+    ok("[dry-run] adb shell rm -rf /data/local/tmp/llmbench/models/fake.gguf " in text,
+       "0.5 GB free: the copy no file of this device or anchor uses (fake.gguf) would go")
+    ok(f"for {half} — not started (needs a human look at the device storage) [dry-run]" in text,
+       "0.5 GB free, under the 1 GB headroom: the --cells file would not start")
+    with open(df_kb, "w") as fh:
+        fh.write("30000000")   # 30 GB free
+    code, reason, text = plan(cells=half)
+    ok("not started" not in text and "adb shell rm -rf" not in text and matrix_line(text, half, base),
+       "30 GB free: nothing dropped, the --cells file runs")
+    os.remove(df_kb)
+    need, unknown = dj.android_push_need_gb("FAKE-S", half)
+    ok(need >= 0 and unknown in ([], ["unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf"]),
+       f"the push need counts the copy the phone lacks from the host cache, or names it when not cached "
+       f"({need:.2f} GB, {unknown})")
 
     print("--- post: a sitting that exits 0 hands the campaign dirs it wrote SESSION.json in to "
           "scripts/dashboard_post.py after its ledger line (a dry run prints the command); any other exit hands none")
