@@ -1508,8 +1508,9 @@ def parts_cases(tmp, dj):
     for key in ("m4max", "iphone18pro", "s26", "pixel8a", "pixel11pro"):
         device = real["devices"][key]
         platform = dj.PLATFORM_TOKEN[device["platform"]]
-        entries = dj.device_parts(device) or device["split"]
-        tags = [p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
+        # a part of another table (own_set) is not the set's order
+        entries = [p for p in dj.device_parts(device) if not p.get("own_set")] or device["split"]
+        tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
         expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"]}.get(platform, ["t", "b", "a"])
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
@@ -2461,6 +2462,8 @@ def ios_gate_cases(tmp, dj):
     monday = dj.week_start(now)
     t1 = max(now - datetime.timedelta(hours=3), monday + datetime.timedelta(minutes=1))
     t2 = max(now - datetime.timedelta(hours=1), t1 + datetime.timedelta(minutes=1))
+    # the cases below are written for the parts t, b and a; a part added later (k) is left out of them
+    dev = dict(dev, parts=[p for p in dev["parts"] if p["tag"] in ("t", "b", "a")])
     pt, pb, pa = (p["cells"] for p in dev["parts"])
     ct = "results/raw/2026-01-05-dashboard-v1-iphone18pro-t-ios"
     cb, ca = "results/raw/2026-01-05-dashboard-v1-iphone18pro-b-ios", "results/raw/2026-01-06-dashboard-v1-iphone18pro-a-ios"

@@ -75,6 +75,13 @@
           "cells": "matrices/dashboard-text-v1-mac-a.cells",
           "mem_gb": 16,
           "expected_hours": 2.0
+        },
+        {
+          "tag": "k",
+          "cells": "matrices/dashboard-tracked-v1-mac.cells",
+          "own_set": "models/tracked-models.json",
+          "mem_gb": 16,
+          "expected_hours": 0.6
         }
       ],
       "_parts_doc": "From 2026-12-19 the weekly order is t, u, b, a, one part per sitting, and the rest before a heavy cell is 60 s (300 s before), which takes 23 x 240 s from part b and 8 x 240 s from part a (their heavy rows that run): expected_hours below are the 2026-10-28 lengths less those rests, and estimates for parts t and u (their cells files). Part a runs last because it holds the session anchor's model. The whole set (61 cells) outgrew the 5 h timeout: on 2026-10-28 it was cut after 58 cells (24 gate re-runs, 159.5 min of cooldowns), about 5.4 h for all 61. expected_hours per part from the 2026-10-28 m4max log: each cell's span that night (its start to the next cell's cooldown; the last started cell's to the timeout; the three cells the night did not reach from the 2026-10-19 02:00 log), each cell's own cooldown before it in the part's order, and that night's preflight (1.3 min) and anchor phase (7.1 min). The original timeout was 1.6 times the longer of a and b. docs/dashboard-recurring-job-v1.md section 3, 'The Mac set in two parts'",
@@ -133,10 +140,17 @@
           "min_free_gb": 7,
           "timeout_hours": 2,
           "_doc": "litert-community/Qwen3.5-0.8B on LiteRT-LM at fixed token counts, context 2048, decode 256 (2026-11-04): the protocol row native-benchmark-1024x256 on the GPU (side build v0.21.0-pregpu) and the CPU (the rows the dashboard page defines this phone's Qwen3.5-0.8B protocol cells from, matrices/qwen35-protocol-s26-android.cells) and three prefill stress counts around the file's signatures, 17 / 1023 / 1025, on the GPU; its own tagged session (-stress) after the NPU one, about 1 h; skipped while /data/local/tmp/llmbench/engines/v0.21.0-pregpu is not on the phone. The 2026-11-04 plan used v0.19.0-pregpu. With every device attached the week's 14 firings are all taken (docs/dashboard-recurring-job-v1.md section 11): after the NPU session the start test counts 71 + 5 min and finds about 69 at most before release_by, so the session stays left that week, at no other device's cost in a simulation of the job's own decisions (2026-11-04: 120 orders of the devices' last sessions, 4 weeks, with no, the newest and every gate re-run), and runs at the first firing a device leaves free. Since 2026-12-19 both stress backends use the file of split t, Qwen3.5-0.8B_mixed48_h1024.litertlm (the int8 file before). Rotation after t can remove it. min_free_gb is the room to push it back with its caches if it is gone: 6.1 GB as the job counts space, KiB / 10^6, on the phone's listing of 2026-11-04 15:21 (the model 0.94, the CPU's XNNPACK weight cache 0.75, the side build's GPU program cache 4.41), rounded up for that cache, which grew from 3.16 GB in the same day"
+        },
+        {
+          "cells": "matrices/dashboard-tracked-v1-android.cells",
+          "tag": "tracked",
+          "min_free_gb": 9,
+          "timeout_hours": 2,
+          "_doc": "the same-bits table of models/tracked-models.json (since 2026-12-19), its own tagged session after the stress one"
         }
       ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the llama.cpp side build in /data/local/tmp/llmbench/engines/b11469-snapdragon on the phone",
-      "expected_hours": 12.2,
+      "expected_hours": 13.5,
       "timeout_hours": 20,
       "env": {}
     },
@@ -171,8 +185,17 @@
           "min_free_gb": 13.2
         }
       ],
+      "extra_cells": [
+        {
+          "cells": "matrices/dashboard-tracked-v1-android.cells",
+          "tag": "tracked",
+          "min_free_gb": 9,
+          "timeout_hours": 2,
+          "_doc": "the same-bits table of models/tracked-models.json (since 2026-12-19), its own tagged session after the set"
+        }
+      ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); storage-limited, so the set runs as four sessions with pushed models rotated out between them",
-      "expected_hours": 13.0,
+      "expected_hours": 14.3,
       "timeout_hours": 24,
       "env": {}
     },
@@ -207,8 +230,17 @@
           "min_free_gb": 13
         }
       ],
+      "extra_cells": [
+        {
+          "cells": "matrices/dashboard-tracked-v1-android.cells",
+          "tag": "tracked",
+          "min_free_gb": 9,
+          "timeout_hours": 2,
+          "_doc": "the same-bits table of models/tracked-models.json (since 2026-12-19), its own tagged session after the set"
+        }
+      ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a, b1, b2 under release_by 08:00 (459.1 GB free on /data at registration as the job reads it, 2026-10-27, 458.3 GB at that day's sitting: far above every half's floor, so no copy is rotated out); every launch under taskset 7c (chosen on llama.cpp's anchor row, devices/pixel-11-pro.md)",
-      "expected_hours": 12.1,
+      "expected_hours": 13.4,
       "timeout_hours": 26.7,
       "env": {}
     },
@@ -264,6 +296,12 @@
           "tag": "a",
           "cells": "matrices/dashboard-text-v1-ios-a.cells",
           "expected_hours": 2.0
+        },
+        {
+          "tag": "k",
+          "cells": "matrices/dashboard-tracked-v1-ios.cells",
+          "own_set": "models/tracked-models.json",
+          "expected_hours": 0.8
         }
       ],
       "_parts_doc": "From 2026-12-19 the weekly order is t, b, a. The iPhone 18 Pro runs one part per 05:30 firing. Part t adds an estimated 0.6 h to the device budgets. Part a runs last because it holds the session anchor's model. Since 2026-11-04 the phone is given back by 08:00 (release_by): the sibling lanes queue for it in the morning (2026-11-04: a ticket queued from 09:04, and a lane took the hold at 09:38:58, when the 05:30 sitting of the whole set gave it back), and the whole set, 4.10 h on 2026-11-04 and 4.72 h on 2026-10-29 (its runs in the job logs), cannot end by 08:00 from 05:30. In the original two-part plan a 05:30 firing came only on a night whose 02:00 job ended before 05:30 (none on 2026-10-26, 10-27, 11-02 and 11-03, when a phone sitting ran past it), and the week of section 11 has two such nights, the Mac's. expected_hours per part from the 2026-11-04 iphone18pro log: each row's span that night (its first CELL line to the next row's cooldown, its gate re-run included; the last row to the run's exit), each row's own cooldown before it in the part's order, and that night's preflight (1 s) and anchor phase (2.7 min): b 2.16 h, a 2.03 h (the 2026-10-29 log gives 2.41 h and 2.41 h). The original timeout was 1.6 times the longer of a and b. Since 2026-11-07 the job hands the iPhone runner BENCH_GATE_DEADLINE (release_by less 2 min) and the runner starts a payload cell's re-run only when it and the cells after it end by then; a later one is deferred to the next sitting's rerun run (section 11). The start test reads the part's newest run on record less its gate re-runs (hold_eta history rounds: b 1h43m on 2026-11-06, a 1h33m on 2026-11-07, of 2h28m and 2h33m): a part whose cells alone take more than about 2.45 h (08:00 less the 05:30 firing and the anchor phase) is TooLate at every 05:30 firing until a shorter run of it is on record (by hand, in the day). docs/dashboard-recurring-job-v1.md section 3, 'The iPhone 18 Pro set in two parts', and section 11",

@@ -209,7 +209,7 @@ public actor MediaPipeRuntime: LLMRuntime {
             self.engine = engine
             self.modelPath = modelFile.path
             self.loadedModelId = model.id
-            self.templateThinking = model.chatTemplateThinking
+            self.templateThinking = model.chatTemplateThinking ?? Self.familyThinking(model.id)
         } catch {
             throw LLMRuntimeError.loadFailed(error.localizedDescription)
         }
@@ -224,6 +224,13 @@ public actor MediaPipeRuntime: LLMRuntime {
 
     /// Every conversation this runtime opens: the sampler, and the catalog's thinking setting when
     /// it has one (`nil` = no thinking config, the config every model had before).
+    /// The thinking setting of a family every runtime runs the same way when the catalog entry
+    /// sets none (methodology/fairness-rules.md, budget-mode-rule): Qwen3.5 off, every size and
+    /// file, as android/bench/run_cell.py THINKING_OFF_FAMILIES; `nil` for the rest.
+    nonisolated static func familyThinking(_ modelId: String) -> Bool? {
+        modelId.lowercased().contains("qwen3.5") ? false : nil
+    }
+
     /// Nonisolated, so the config is a fresh value the call can send to the engine (an
     /// actor-isolated result is not: the non-Sendable config would stay in this actor's region).
     private nonisolated static func conversationConfig(

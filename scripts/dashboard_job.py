@@ -1025,7 +1025,7 @@ def part_budget(dev, part):
 
 def parts_problem(schedule, dev):
     """None when the device's parts hold its platform's rows of the weekly set (schedule.json "cells"),
-    else what is off. Each part's first row of the platform is the set's session anchor row (anchor=1:
+    else what is off. A part with "own_set" holds another table's rows and is held only to the anchor. Each part's first row of the platform is the set's session anchor row (anchor=1:
     each part is a session of its own, re-judged on its own anchor records, §4), each part's other rows
     are rows of the set in the set's order, and together they are the set's rows but that anchor, each
     once. Rows compare as written, comments and blank lines aside. A row added to the set and to no part
@@ -1045,6 +1045,11 @@ def parts_problem(schedule, dev):
             if not own or own[0] != anchor:
                 return (f"part {p['tag']} ({p['cells']}): its first {token} row is not the set's session "
                         "anchor row")
+            if p.get("own_set"):
+                # a part of another table measured in the weekly round (schedule.json "own_set": the
+                # same-bits table of models/tracked-models.json since 2026-12-19): its rows are not the
+                # set's, so only its anchor row is held to the set
+                continue
             rest = iter(whole)
             if not all(r in rest for r in own[1:]):
                 return (f"part {p['tag']} ({p['cells']}): a {token} row that is not in {schedule['cells']}, "
@@ -2816,7 +2821,8 @@ def part_sessions(parts, sessions, session_cells):
     """part tag -> [(ended, campaign)], newest first, of a device's admitted weekly sessions
     (device_sessions) that cover the part: a session whose SESSION.json names a part's cells file
     covers that part; any other (the whole set, a --cells file, a hand run) covers every part, as it
-    covers a device without parts."""
+    covers a device without parts, but a part of another table ("own_set") only by a session of its
+    own cells file: the weekly set's rows are not its rows."""
     by_file = {p["cells"]: p["tag"] for p in parts}
     out = {p["tag"]: [] for p in parts}
     for t, camp in sessions:
@@ -2824,7 +2830,7 @@ def part_sessions(parts, sessions, session_cells):
             continue   # a rerun run carries deferred rows (week_rerun), no part
         tag = by_file.get(session_cells.get(camp))
         for p in parts:
-            if tag in (None, p["tag"]):
+            if tag == p["tag"] or (tag is None and not p.get("own_set")):
                 out[p["tag"]].append((t, camp))
     return out
 
