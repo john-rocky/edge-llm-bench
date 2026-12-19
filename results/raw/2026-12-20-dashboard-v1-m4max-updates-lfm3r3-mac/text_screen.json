@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-20T05:42:16+09:00",
+ "written_by": "scripts/session_check.py 94b8981f",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above a…",
+   "run_rules": {
+    "4645094F-E7C6-4BD4-89B3-2DDAE89EC495": [],
+    "4B24CD12-C73B-46A5-8830-B2E997FCD97D": [],
+    "4EB730E8-AC34-4F19-BDAA-68D66916997C": [],
+    "B87651DD-A447-4CDA-98DC-046BFBE61FA6": []
+   }
+  },
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above a…",
+   "run_rules": {
+    "5A95DFAF-5C3F-4BA5-8057-CDBE9DFB7407": [],
+    "6AC50AF5-01DA-4356-B1F9-AB17267A5303": [],
+    "DC5C4D3F-48F7-4409-939E-1D6327231286": [],
+    "E70742CD-3AEA-4045-99C5-8CEF8B3B5FE1": []
+   }
+  },
+  "litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user request. The user says: \"[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a…",
+   "run_rules": {
+    "8C4368F3-866B-4B6B-B0B9-764F5C503C73": [],
+    "A8882BA0-3858-4BEB-9A05-E11EC4532816": [],
+    "B366C8D1-CFBB-4CAE-9912-6F306C6E71C3": [],
+    "D6D3CA39-43B7-4EBC-B88B-EDDA3C0DF651": []
+   }
+  },
+  "litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user request. The user says: \"[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a…",
+   "run_rules": {
+    "0FDC932B-DEE0-40B4-A19E-BD0C4B2E1F81": [],
+    "65656659-EECD-4F28-A24D-805BF275EE7E": [],
+    "BC8C8B50-6107-4449-AA97-8259A435DE3A": [],
+    "CFD99E75-4EBF-4700-AC89-A2EA41DA0D57": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "9CECBEE9-2366-4FFA-82AF-CD78CCC8CCA6": [],
+    "A4B01CC5-506C-48B6-A449-703B1E7654CE": [],
+    "E417FCA9-4A5D-478A-AB5E-08F4BE1F4B0B": []
+   }
+  }
+ }
+}
