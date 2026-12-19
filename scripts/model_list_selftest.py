@@ -342,6 +342,12 @@ def main() -> int:
                        ("dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf", False), ("mmproj-Muse-Glimmer-1.5-30B-INT4.gguf", False),
                        ("Muse-Glimmer-1.5-30B-assistant-Q4_K.gguf", False)):
         eq(mf.gguf_name(name, "meta-models/Muse-Glimmer-1.5-30B"), want, f"a public GGUF named {name}")
+    for name, want in (("Other-Model/Q4_K.gguf", False), ("Muse-Glimmer-1.5-30B-assistant/Q4_0.gguf", False),
+                       ("Q8_0/Muse-Glimmer-1.5-30B-Q8_0-00001-of-00002.gguf", True)):
+        eq(mf.gguf_name(name, "meta-models/Muse-Glimmer-1.5-30B"), want, f"a public GGUF at {name}")
+    for name, want in (("Ling-3.0-tiny-int4-Q4_0.gguf", True), ("Ling-3.0-tiny-int4-int4-Q4_0.gguf", True),
+                       ("Ling-3.0-tiny-Q4_0.gguf", False)):
+        eq(mf.gguf_name(name, "inclusionAI/Ling-3.0-tiny-int4"), want, f"a model named with a bits word: {name}")
     # files made for this bench: a GGUF one folder deep, in the folder named as the base model's own name
     for path, want in (("Qwen3-0.6B/a-Q4_0.gguf", True), ("Qwen3-0.6B-Base/a.gguf", False), ("Qwen3/a.gguf", False),
                        ("Qwen3-0.6B/x/a.gguf", False), ("Qwen3-0.6B/LICENSE", False), ("a.gguf", False)):

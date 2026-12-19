@@ -107,8 +107,12 @@ def gguf_name(file: str, base: str) -> bool:
     then Q4_0, Q8_0 or Q4_K, the first shard of a split file included. Not a drafter or a projector. The name only
     picks a file to read: its bits, read from the file, decide its set."""
     m = re.fullmatch(r"(?:(.*)[-_.])?(q4_0|q8_0|q4_k)(-00001-of-\d+)?\.gguf", Path(file).name, re.I)
-    return bool(m) and not TARGETED.search(file) and (
-        not m[1] or same_model(f"x/{m[1]}", base, r"([-_](int[48]|[48]-?bit))?$"))
+    if not m or TARGETED.search(file):
+        return False
+    if not m[1]:  # a bare quantization name names no model: only at the repo's root
+        return "/" not in file
+    # the exact name first, so a model whose own name ends in a bits word keeps it
+    return same_model(f"x/{m[1]}", base, "$") or same_model(f"x/{m[1]}", base, r"[-_](int[48]|[48]-?bit)$")
 
 
 def made_file(path: str, base: str) -> bool:
