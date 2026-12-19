@@ -91,10 +91,16 @@ def device_info():
             "batteryState": "unknown", "buildConfiguration": "Release"}
 
 
+BESIDE_VERIFIED = None  # (sha256, tag) once main() checked a beside= run's binary against its own entry
+
+
 def witness(runner, binary_sha, backend="xnnpack"):
     """engineVersion = the tag whose environment.lock.json entry holds this binary's sha256:
     arms.executorch.mac.binaries for the XNNPACK builds, arms.executorch.mac.backends.<backend>
-    .binaries for another delegate's build — the observed build, never the newest pin."""
+    .binaries for another delegate's build — the observed build, never the newest pin. A beside=
+    run's binary, checked in main() against its tag's own BENCH_EXTRA_PINS entry, stamps that tag."""
+    if BESIDE_VERIFIED and BESIDE_VERIFIED[0] == binary_sha:
+        return BESIDE_VERIFIED[1]
     where = "arms.executorch.mac" + ("" if backend == "xnnpack" else f".backends.{backend}")
     tag = None
     try:
@@ -268,7 +274,9 @@ def main():
         ap.error("runs and timeout must be positive, pause nonnegative")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
-    runner_dir = args.runner_dir or Path(os.environ.get("ET_MAC_RUNNER_DIR") or
+    # a beside= line runs the tag's own build dir only (ET_MAC_RUNNER_DIR names the pinned runners)
+    runner_dir = args.runner_dir or Path((None if os.environ.get("BENCH_EXECUTORCH_BESIDE")
+                                          else os.environ.get("ET_MAC_RUNNER_DIR")) or
                                          REPO / ".build" / f"executorch-{TAG}{'' if args.backend == 'xnnpack' else '-' + args.backend}")
     try:
         inputs = parsers.executorch_inputs(str(args.model_dir), args.file, args.task, args.recipe, str(REPO))
@@ -296,6 +304,36 @@ def main():
               "docs/executorch-arm-v1.md)", file=sys.stderr)
         return EXIT_NOT_STAGED
     binary_sha = sha256(binary)
+    beside = os.environ.get("BENCH_EXECUTORCH_BESIDE")
+    if beside:
+        # a beside= line (scripts/bench_matrix_mac.sh): its records must stamp exactly this release, so
+        # the runner's sha256 must be the one BENCH_EXTRA_PINS registers for it; anything else would
+        # stamp the pin or "unknown" and land in the pinned row's cell. Nothing runs.
+        # The tag's own entry only (never another label's), and never the pin's binary.
+        field = (f"mac_{inputs['runner']}_sha256" if args.backend == "xnnpack"
+                 else f"mac_{inputs['runner']}_{args.backend}_sha256")
+        want = None
+        try:
+            with open(os.environ["BENCH_EXTRA_PINS"]) as fh:
+                entry = (json.load(fh).get("executorch") or {}).get(beside)
+            if isinstance(entry, dict) and entry.get("engine_version", beside) == beside:
+                want = entry.get(field)
+        except (KeyError, OSError, ValueError):
+            pass
+        # the pin's own sha256 for this runner and backend, read from the lock directly (no extra labels)
+        try:
+            arm = json.loads((REPO / "environment.lock.json").read_text())["arms"]["executorch"]
+            mac = arm["mac"] if args.backend == "xnnpack" else arm["mac"]["backends"][args.backend]
+            pin_sha = mac["binaries"][inputs["runner"]].get("sha256")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pin_sha = None
+        if beside != TAG or not want or want != binary_sha or not pin_sha or binary_sha == pin_sha:
+            print(f"NOT STAGED executorch beside={beside}: {binary} (sha256 {binary_sha}) is not the "
+                  f"runner BENCH_EXTRA_PINS registers under {beside}.{field} ({want!r}), or it is the pin's "
+                  f"(lock {pin_sha!r}); tag {TAG}", file=sys.stderr)
+            return EXIT_NOT_STAGED
+        global BESIDE_VERIFIED
+        BESIDE_VERIFIED = (binary_sha, beside)
     device = device_info()
     logs_dir = args.campaign_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)

@@ -38,7 +38,10 @@
 # ET_MODEL_DIR (python: ET_PYTHON), run 1 cold and the rest warm (--warmup); backend=
 # picks the runner build (.build/executorch-<tag>[-<backend>]/). A cell whose inputs
 # are not staged is SKIPPED with its reason; the post-capture gate applies as for
-# yardstick cells.
+# yardstick cells. A line with beside=<tag> runs that release instead of the pin
+# (BENCH_EXECUTORCH_TAG=<tag>: .build/executorch-<tag>[-<backend>]/; its binaries' sha256
+# stamped through ops/beside-pins.json as BENCH_EXTRA_PINS) into its own capture file;
+# a beside= line of any other runtime is SKIPPED (reason beside-not-supported).
 #
 # onnxruntime-genai cells (docs/ortgenai-arm-v1.md): scripts/ortgenai_mac.py in
 # its own venv ($ORTGENAI_PYTHON, default ~/.venvs/ortgenai-0.17.1/bin/python; a
@@ -279,8 +282,19 @@ run_et_cell(){
   # One capture attempt of the current executorch cell (bash dynamic scope: et_args/slug
   # are run_cell locals): one runner process per run, records appended to the cell's JSONL.
   # Exit 75 = the cell's inputs or runner are not staged (nothing ran).
-  "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
+  et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --pause "${ET_PAUSE:-30}" \
     --timeout "${CELL_TIMEOUT:-1800}" --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
+}
+
+et_env(){
+  # The pinned release, or a beside= line's (run_cell local `beside`): that release's runner
+  # build and its sha256 registry (ops/beside-pins.json, unless BENCH_EXTRA_PINS names one).
+  if [ -n "${beside:-}" ]; then
+    BENCH_EXECUTORCH_TAG="$beside" BENCH_EXECUTORCH_BESIDE="$beside" \
+      BENCH_EXTRA_PINS="${BENCH_EXTRA_PINS:-$REPO/ops/beside-pins.json}" "$@"
+  else
+    "$@"
+  fi
 }
 
 run_ort_cell(){
@@ -295,8 +309,14 @@ run_ort_cell(){
 mac_cells(){
   # Use the side arm's own name for binary selection, capture and FAILURES.txt
   # (session_check never counts its records towards the yardstick's litert-lm).
+  # A beside= line of a runtime other than executorch is dropped here, before the yardstick
+  # check, the dry run and the round list read the cells (its reason on stderr = SKIPPED.txt).
   cells_for mac "$1" | awk '
     { sub(/\r$/, "") }
+    $1 != "executorch" && / beside=[^ ]+/ {
+      b = $0; sub(/.* beside=/, "", b); sub(/ .*/, "", b)
+      print "SKIPPED " $1 " " $2 " " $3 " beside=" b " reason=beside-not-supported (executorch only on the Mac)" > "/dev/stderr"
+      next }
     $1 == "litert-lm" && / backend=npu( |$)/ { $1 = "litert-lm-npu" }
     { print }'
 }
@@ -382,8 +402,9 @@ run_cell(){
   local rt mid task rest
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
-  local runs cool ctx maxtok backend ynnpack outcap slug
+  local runs cool ctx maxtok backend ynnpack outcap slug beside
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
+  beside="$(cell_opt beside "" ${opts[@]+"${opts[@]}"})"
   cool="$(cell_opt cooldown "$BASE_COOLDOWN" ${opts[@]+"${opts[@]}"})"
   ctx="$(cell_opt context-tokens "" ${opts[@]+"${opts[@]}"})"
   maxtok="$(cell_opt max-tokens "" ${opts[@]+"${opts[@]}"})"
@@ -399,6 +420,8 @@ run_cell(){
   [ -n "$backend" ] && slug="${slug}_${backend}"
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
+  # a beside= line is another release of the same cell: its own capture file
+  [ -n "$beside" ] && slug="${slug}_beside$(echo "$beside" | tr '.' '_')"
 
   if [ "$rt" = "uzu" ]; then
     local uzu_file recipe thinking
@@ -433,7 +456,7 @@ run_cell(){
       --task "$task" --runs "$runs")
     [ -n "$ctx" ] && et_args+=(--context-tokens "$ctx")
     if [ "$DRY_RUN" = 1 ]; then
-      "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run \
+      et_env "$ET_PYTHON" "$REPO/scripts/executorch_mac.py" "${et_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run \
         || echo "DRY-RUN executorch $mid $task: not runnable as staged (above)"
       return 0
     fi

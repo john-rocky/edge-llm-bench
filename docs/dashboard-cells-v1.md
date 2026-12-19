@@ -271,6 +271,16 @@ leaves those records out. Without such a line nothing changes: a cell that holds
 newest one (`render_leaderboard.latest_session`). When the pinned release itself moves, the beside line goes with it.
 Both surfaces read the same lines: `scripts/render_dashboard.py` and `scripts/render_leaderboard.py`.
 
+The beside line is measured in the same capture session as the pinned line, so the two rows never pool across sessions. On the
+Mac, `scripts/bench_matrix_mac.sh` runs an ExecuTorch beside line with that release's runners
+(`BENCH_EXECUTORCH_TAG=<tag>`: `.build/executorch-<tag>[-<backend>]/`) into its own capture file (`…_beside<tag>`),
+and the runner refuses to start (exit 75, SKIPPED, nothing runs) unless that build's sha256 is the one
+`ops/beside-pins.json` registers for `<tag>`, so a beside record never stamps the pin or `unknown` and never lands
+in the pinned row (`ET_MAC_RUNNER_DIR`, which names the pinned runners, is ignored for a beside line). The
+weekly job starts each capture session in a fresh campaign folder, so a beside line added later never resumes an older
+capture. A beside line of another runtime is dropped before the session starts (`beside-not-supported`, in
+SKIPPED.txt) until its runner learns the same.
+
 ## Core AI arm (v3, 2026-10-08): the stock arm
 
 A second Core AI arm runs Apple's own toolchain end to end: bundles made by Apple's export pipeline
