@@ -102,6 +102,15 @@ def own_name(runtime: str, repo: str, base: str) -> bool:
                                    "mlx-swift": r"([-_](mlx|[48]-?bit))+$"}[runtime])
 
 
+def gguf_name(file: str, base: str) -> bool:
+    """True for a GGUF named as one quantization of the base model: its name, an optional bits word (-INT4, -8bit),
+    then Q4_0, Q8_0 or Q4_K, the first shard of a split file included. Not a drafter or a projector. The name only
+    picks a file to read: its bits, read from the file, decide its set."""
+    m = re.fullmatch(r"(?:(.*)[-_.])?(q4_0|q8_0|q4_k)(-00001-of-\d+)?\.gguf", Path(file).name, re.I)
+    return bool(m) and not TARGETED.search(file) and (
+        not m[1] or same_model(f"x/{m[1]}", base, r"([-_](int[48]|[48]-?bit))?$"))
+
+
 def made_file(path: str, base: str) -> bool:
     """True for a GGUF of MADE_REPO in the folder named as the base model's own name, one level deep."""
     folder, _, file = path.partition("/")
@@ -133,10 +142,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
         for repo in search(author, name):
             if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():
                 continue
-            for f in sorted(listing(repo)):
-                m = re.fullmatch(r"(?:(.*)[-_.])?(q4_0|q8_0)(-00001-of-\d+)?\.gguf", Path(f).name, re.I)
-                if m and not TARGETED.search(f) and (not m[1] or same_model(f"x/{m[1]}", base, "$")):  # not a drafter or a projector
-                    found["llama.cpp"].append((repo, f))
+            found["llama.cpp"] += [(repo, f) for f in sorted(listing(repo)) if gguf_name(f, base)]
     # the GGUF files made for this bench when no public one matched (docs/model-list.md): one folder per model, named
     # as the base's own name
     found["llama.cpp"] += [(MADE_REPO, f) for f in sorted(listing(MADE_REPO)) if made_file(f, base)]

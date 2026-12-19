@@ -26,7 +26,7 @@ decoder at the width the other runtimes store that group at:
 
 | Set | Body | Output head | Token embedding | Seen as |
 |---|---|---|---|---|
-| `w4` | 4 | 4 | 4 | INT4 everywhere; `Q4_0` in every tensor; MLX 4-bit |
+| `w4` | 4 | 4 | 4 | INT4 everywhere; `Q4_0` or `Q4_K` in every tensor; MLX 4-bit |
 | `w8` | 8 | 8 | 8 | INT8 everywhere; `Q8_0`; MLX 8-bit |
 | `w4e8` | 4 | 4 | 8 | INT4 with an INT8 embedding table |
 | `w4h8` | 4 | 8 | 8 | INT4 with an INT8 embedding and head, or one INT8 table tied to both |
@@ -105,5 +105,6 @@ A file's answers are not kept by hand: they are what the records in `results/ans
 
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is
-not taken for the model. Running it again refreshes the files; an answer stays with a file only while its content hash
+not taken for the model. In a GGUF repo it reads a file named as the model, an optional bits word (`-INT4`, `-8bit`),
+then `Q4_0`, `Q8_0` or `Q4_K`. Running it again refreshes the files; an answer stays with a file only while its content hash
 is the same.

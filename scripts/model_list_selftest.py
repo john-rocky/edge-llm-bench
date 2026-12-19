@@ -335,6 +335,13 @@ def main() -> int:
     other = {"repo": "litert-community/Qwen3-0.6B", "file": "dynamic_int8.litertlm", "runtime": "litert-lm"}
     compiled = {("litert-community/Qwen3-0.6B", "Qwen3-0.6B.litertlm"): "litert-community/Qwen3-0.6B/dynamic_int8"}
     eq(ml.catalog_id(other, compiled), "litert-community/Qwen3-0.6B/dynamic_int8.litertlm", "an id in use is not given to another file")
+    # public GGUF names: the model's name, an optional bits word, then Q4_0, Q8_0 or Q4_K
+    for name, want in (("Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf", True), ("Muse-Glimmer-1.5-30B-Q4_0.gguf", True),
+                       ("Muse-Glimmer-1.5-30B-Q8_0-00001-of-00002.gguf", True), ("Q4_K.gguf", True),
+                       ("Muse-Glimmer-1.5-30B-Q4_K_M.gguf", False), ("Muse-Glimmer-1.5-30B-INT2-Q4_K.gguf", False),
+                       ("dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf", False), ("mmproj-Muse-Glimmer-1.5-30B-INT4.gguf", False),
+                       ("Muse-Glimmer-1.5-30B-assistant-Q4_K.gguf", False)):
+        eq(mf.gguf_name(name, "meta-models/Muse-Glimmer-1.5-30B"), want, f"a public GGUF named {name}")
     # files made for this bench: a GGUF one folder deep, in the folder named as the base model's own name
     for path, want in (("Qwen3-0.6B/a-Q4_0.gguf", True), ("Qwen3-0.6B-Base/a.gguf", False), ("Qwen3/a.gguf", False),
                        ("Qwen3-0.6B/x/a.gguf", False), ("Qwen3-0.6B/LICENSE", False), ("a.gguf", False)):

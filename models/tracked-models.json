@@ -3514,9 +3514,9 @@
     "texts": {
      "LICENSE.txt": "974b62424d5627567283a4808181293e3ea53894cea7e75341d8e9f5f1b874cc"
     },
-    "read": null,
+    "read": "2026-12-19",
     "declared": null,
-    "note": "not a standard Apache-2.0 or MIT text: a person reads it first",
+    "note": "Apache-2.0 text with a preface from Tencent that adds no restriction; reproduction, derivatives and redistribution allowed with a copy of the licence and a notice of changed files",
     "history": []
    },
    "thinking": null,
@@ -4452,9 +4452,9 @@
      "LICENSE": "202d02b14796563546e1a1d1e761410fa9e399bf7e1b85d8b43c972658341202",
      "NOTICE": "38d39adbe5745a26018633d2b5d8a43ae796d5bccceb3d9e507cc3d85023a76f"
     },
-    "read": null,
+    "read": "2026-12-19",
     "declared": null,
-    "note": "not a standard Apache-2.0 or MIT text: a person reads it first",
+    "note": "the Apache-2.0 text, its appendix copyright line filled with OpenBMB; a NOTICE file names it a derivative of openbmb/MiniCPM5-2B and asks that copies carry its notices; redistribution allowed",
     "history": []
    },
    "thinking": null,
@@ -11011,6 +11011,179 @@
    "skip": {},
    "unread": [],
    "weekly_round": false
+  },
+  {
+   "id": "muse-glimmer-1.5-30b",
+   "name": "Muse-Glimmer-1.5-30B",
+   "base": "meta-models/Muse-Glimmer-1.5-30B",
+   "released": "2026-12-10",
+   "params_b": 29.78,
+   "why": [
+    "aa-desktop"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "meta-models/Muse-Glimmer-1.5-30B/LICENSE",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "texts": {
+     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+     "USAGE_POLICY.md": "d04f6dc1bba1bdef906c089b0e1b773dbdcc2189165f8ee776ba8f54081056af"
+    },
+    "read": "2026-12-19",
+    "declared": null,
+    "note": "the Apache-2.0 text; beside it a usage policy that lists prohibited uses (unlawful, harmful or deceptive use) and adds no limit on measuring or redistributing",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Muse-Glimmer-1.5-30B",
+     "file": "muse-glimmer-1.5-30b.litertlm",
+     "revision": "7d6fbb7034733bdd1ab73eb97cab1b236de45570",
+     "sha256": "0d312bd44e2613cae32a7dc235364fb06c150f15d313e2dc598c719cd752381b",
+     "shards": 1,
+     "bytes": 17746370560,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+     "file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+     "revision": "916bf4e6737f6e99751310a7d4c569f21da516aa",
+     "sha256": "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91",
+     "shards": 1,
+     "bytes": 15686273440,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Muse-Glimmer-1.5-30B-GGUF",
+     "file": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+     "revision": "4d7120d7c9272fb8b6a99856c30d1a551dcbc2aa",
+     "sha256": "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5",
+     "shards": 1,
+     "bytes": 29612982336,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Muse-Glimmer-1.5-30B-GGUF",
+     "file": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+     "revision": "2f2d818a542e31d00203291df69713c8fbbf11bf",
+     "sha256": "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f",
+     "shards": 1,
+     "bytes": 29612982336,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+     "file": "Muse-Glimmer-1.5-30B-Q4_0.gguf",
+     "revision": "3c3ccdaf7ac7a143554f67852ad2979e7ceb3733",
+     "sha256": "117ce2cdcb23392f075617117b85087947255e38deb8d77ae0d766793a0a993e",
+     "shards": 1,
+     "bytes": 16265589376,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+     "file": "Muse-Glimmer-1.5-30B-Q8_0.gguf",
+     "revision": "3c3ccdaf7ac7a143554f67852ad2979e7ceb3733",
+     "sha256": "12d047faeace2e4f4f8869956196039ee234d8bc2c6372402038d3524ff221e9",
+     "shards": 1,
+     "bytes": 29612982656,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/Muse-Glimmer-1.5-30B-GGUF",
+     "file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+     "revision": "85c133da355876bc4d488681b11aa1666b9fee02",
+     "sha256": "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c",
+     "shards": 1,
+     "bytes": 15686273760,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+     "file": "",
+     "revision": "1ede117ae1ba2dc0b9fa8bc840bf5bd809d6b607",
+     "sha256": "3b57fc9f6c29e5ddaaabc83f809ae5b7bd6cee3c6e3bc54af1033543efa79882",
+     "shards": 1,
+     "bytes": 19514287992,
+     "set": "w4",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm"
+     ],
+     "llama.cpp": [
+      "meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+      "lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": [
+      "ggml-org/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
+      "unsloth/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
+      "bartowski/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": []
   },
   {
    "id": "gemma-4-31b-it",

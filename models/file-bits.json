@@ -975,6 +975,47 @@
    }
   }
  },
+ "0d312bd44e2613cae32a7dc235364fb06c150f15d313e2dc598c719cd752381b": {
+  "read_from": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm",
+  "format": "litertlm",
+  "bpw": 4.188,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 4.188,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 256": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 4.188,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 256": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
+    "bpw": 4.188,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 256": 1.0
+    }
+   }
+  }
+ },
  "0dadc6593e5fe790a510fcb7fcd1dc6993664db562b2e8ec7b34825e99d52f4f": {
   "read_from": "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF/MiMo-V2.6-Distill-Qwen-9B-Q4_0.gguf",
   "format": "gguf",
@@ -1236,6 +1277,50 @@
    }
   }
  },
+ "117ce2cdcb23392f075617117b85087947255e38deb8d77ae0d766793a0a993e": {
+  "read_from": "bartowski/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.666,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 4.574,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9718,
+     "6": 0.0282
+    },
+    "forms": {
+     "Q4_0": 0.9401,
+     "Q4_1": 0.0317,
+     "Q6_K": 0.0282
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
+    }
+   }
+  }
+ },
  "11a1d763418ae0a9382678ee6137db2092579faf06ecfea7583b0aa9e681d9e7": {
   "read_from": "litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200.litertlm",
   "format": "litertlm",
@@ -1329,6 +1414,47 @@
    },
    "ple": {
     "weights": 2348810240,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "12d047faeace2e4f4f8869956196039ee234d8bc2c6372402038d3524ff221e9": {
+  "read_from": "bartowski/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
     "bpw": 8.5,
     "width": "8",
     "widths": {
@@ -3865,6 +3991,47 @@
    }
   }
  },
+ "3b57fc9f6c29e5ddaaabc83f809ae5b7bd6cee3c6e3bc54af1033543efa79882": {
+  "read_from": "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
  "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415": {
   "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
   "format": "litertlm",
@@ -4020,6 +4187,47 @@
    },
    "embedding": {
     "weights": 102760448,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "3ecb6a111c87cd1ebf51898b2f5472d2d4faeb639ca9dfa058d34fac19a3e77f": {
+  "read_from": "unsloth/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
     "bpw": 8.5,
     "width": "8",
     "widths": {
@@ -8992,6 +9200,47 @@
    }
   }
  },
+ "84af091514b304c0ca3aee7ab4dbb69e1ea83cc52e805ccb82e4a1b3c66b127c": {
+  "read_from": "lmstudio-community/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   }
+  }
+ },
  "855be85429300602eda72958547614703541b7d6dd965a8f8f6052b85a7aa935": {
   "read_from": "LiquidAI/LFM2.5-230M-GGUF/LFM2.5-230M-Q8_0.gguf",
   "format": "gguf",
@@ -10618,6 +10867,47 @@
    },
    "embedding": {
     "weights": 102760448,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5": {
+  "read_from": "ggml-org/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
     "bpw": 8.5,
     "width": "8",
     "widths": {
@@ -15487,6 +15777,47 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91": {
+  "read_from": "meta-models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25163726848,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
+    }
+   },
+   "head": {
+    "weights": 1344831488,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_K": 1.0
     }
    }
   }
