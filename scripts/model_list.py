@@ -84,12 +84,12 @@ def standard_licence(raw: bytes) -> str | None:
     may only be the title, a version, a URL or a copyright line."""
     text = raw.decode("utf-8", "replace")
     lines = [x.strip() for x in text.splitlines() if x.strip()]
-    owner = re.compile(r"(copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? "
-                       r"[A-Za-z0-9&'][A-Za-z0-9&'-]*( [A-Za-z0-9&'][A-Za-z0-9&'-]*){0,8}(,? (inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?"
-                       r"( and (its |the )?(affiliates|contributors|authors))?\.?", re.I)
+    word = r"([A-Z][A-Za-z0-9&']*|[a-z0-9]+([-_.][a-z0-9]+)+|[a-z]*\d[a-z0-9]*|and|the|of|its|affiliates|contributors|authors)"
+    owner = re.compile(r"(?i:copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? "
+                       + word + "( " + word + "){0,8}(,? (?i:inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?\.?")
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
-    if any(owner.match(x) and re.search(r"commercial|\b(only|use|no|not)\b|restrict|limited to|prohibit|redistribut", x, re.I) for x in lines):
+    if any(owner.match(x) and re.search(r"commercial|\b(only|use|no|not)\b|restrict|limited to|prohibit|redistribut|forbid|resale|resell|permission|requir|licen[cs]e", x, re.I) for x in lines):
         return None  # a term inside a copyright line
     title = re.compile(r"(the )?mit license( \(mit\))?|apache license|version 2\.0, january 2004|https?://\S+|"
                        r"all rights reserved\.?", re.I)
@@ -138,8 +138,8 @@ def read_licence(base: str, today: str) -> dict:
             with model_bits.open_hub(f"{model_bits.HUB}/{base}/resolve/{info['sha']}/{urllib.parse.quote(n)}") as r:
                 raws[n] = r.read()
         except urllib.error.HTTPError as e:
-            if e.code not in (401, 403, 404):
-                raise
+            if e.code not in (401, 403):
+                raise  # 404 included: the next intake reads it again
             out["note"] = f"{n} did not open (HTTP {e.code})"
     out["texts"].update({n: hashlib.sha256(x).hexdigest() for n, x in raws.items()})
     out["sha256"] = out["texts"][file]
@@ -185,7 +185,8 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     base = model_bits.hub_json(f"models/{base}")["id"]  # the Hub's own spelling, also after a rename
     entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
     litert = sorted({*(entry or {}).get("litert_repos", []), *litert_repos})
-    found = model_files.line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True), litert)
+    keep = {ref_of(f) for f in (entry or {}).get("files", [])}
+    found = model_files.line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True), litert, keep)
     model_files.write_text(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     if entry is None:
         info = model_bits.hub_json(f"models/{base}")
@@ -246,11 +247,16 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     repo_of = lambda r: "/".join(r.split("/")[:2])  # noqa: E731
     spelled = {x["base"].lower(): x["base"] for x in d["models"]}
     todo: dict[str, set] = {}  # base (lower) -> published refs it must account for
+    known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
     for x in d["models"]:
         for f in x["files"]:
-            if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"]:
-                f["answers"] = {}  # changed or gone: no row names it from now on
-                todo.setdefault(x["base"].lower(), set())
+            f["answers"] = stored_answers(f)
+        moved = [f for f in x["files"] if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"]]
+        if moved and not dry_run:
+            x["files"] = [f for f in x["files"] if f not in moved]  # changed or gone: no row names it from now on
+            x["sets"] = model_files.sets_of(x["files"], known)
+        if moved:
+            todo.setdefault(x["base"].lower(), set())
     for b in led["retry"]:
         todo.setdefault(b.lower(), set())
         spelled.setdefault(b.lower(), b)
@@ -316,9 +322,20 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     if not dry_run:
         model_files.write_text(PUBLISHED, json.dumps({"retry": sorted(retry), "files": dict(sorted(files_now.items()))},
                                                      indent=1) + "\n")
-    for r in sorted(loose):
-        print(f"{r}: its card does not name one base model: tried again by the next intake", file=sys.stderr)
-    return added, not retry and not loose
+    listed = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
+    shas = {s for _, s in listed}
+    open_refs = sorted(r for r, o in hub.items() if base_of[repo_of(r)] is not None and (r, o) not in listed
+                       and o not in shas and not (files_now.get(r) or {}).get("oid") == o)
+    stale = sorted(ref_of(f) for x in d["models"] for f in x["files"]
+                   if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"])
+    for r in open_refs:
+        print(f"{r}: published, not in the list: tried again by the next intake", file=sys.stderr)
+    for r in stale:
+        print(f"{r}: listed with content its path no longer holds", file=sys.stderr)
+    errors = [] if dry_run else validate(d)
+    for e in errors[:20]:
+        print(f"the list fails its check: {e}", file=sys.stderr)
+    return added, not retry and not open_refs and not stale and not errors
 
 
 # ---------------------------------------------------------------- what a set still needs

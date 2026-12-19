@@ -136,6 +136,7 @@ def intake_cases() -> None:
         ml.PUBLISHED = Path(t) / "published.json"
         ml.PUBLISHED.write_text('{"retry": [], "files": {}}')
         mb.hub_pages, ml.add, ml.save, ml.validate = pages, add, lambda d: None, lambda d: []
+        sets_of, mf.sets_of = mf.sets_of, lambda files, known: {}  # the fake files have no bits
         try:
             eq(run(), (2, False, []), "two new models; a file the Hub did not give leaves work")
             transient.clear()
@@ -163,8 +164,16 @@ def intake_cases() -> None:
             eq(run()[1:], (False, []), "a refresh the Hub breaks leaves work")
             transient.clear()
             eq((run(), run()), ((1, True, []), (0, True, [])), "and finishes at the next intake")
+            hub["litert-community/A"] = {"a.litertlm": "8", "a2.litertlm": "7"}
+            hub["litert-community/E"] = {"e.litertlm": "9"}
+            eq((run(), run()), ((2, True, []), (0, True, [])), "two listed files replaced at once")
+            hub["mlboydaisuke/F"] = {"f.litertlm": "10"}  # a mirror whose card names no base
+            eq(run()[1:], (False, []), "a published file no model takes leaves work")
+            tags["mlboydaisuke/F"] = "x/A"
+            eq((run(), run()), ((1, True, []), (0, True, [])), "until a card names its base")
         finally:
             mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate = real
+            mf.sets_of = sets_of
 
 
 def real_mit_terms() -> str:
@@ -252,10 +261,13 @@ def main() -> int:
     for line in ("Copyright 2026 Acme. Distribution is limited exclusively to universities.",
                  "Copyright (c) 2026 Acme - No redistribution",
                  "Copyright (c) 2026 Acme Research — Distribution requires prior written permission.",
-                 "Copyright 2026 Acme Research - Resale forbidden."):
+                 "Copyright 2026 Acme Research - Resale forbidden.",
+                 "Copyright 2026 Acme Research- Resale forbidden.",
+                 "Copyright 2026 Acme Research-Resale Forbidden"):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "terms on an MIT copyright line")
-    eq(ml.standard_licence(("Copyright (c) 2026 Acme Research, Inc.\n\n" + real_mit_terms()).encode()), "mit",
-       "a plain MIT copyright line")
+    for line in ("Copyright (c) 2026 Acme Research, Inc.", "Copyright (c) 2026 john-rocky and ios-llm-benchmark contributors",
+                 "Copyright 2024 Alibaba Cloud"):
+        eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), "mit", "a plain MIT copyright line")
     mit = "MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, without restriction"
     eq(ml.standard_licence((mit + "\nUse limited to educational institutions.").encode()), None, "an MIT text with a term added")
     real = Path("/usr/share/common-licenses/Apache-2.0")

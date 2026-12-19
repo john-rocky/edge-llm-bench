@@ -88,7 +88,8 @@ architecture does.
 mlboydaisuke goes through `add`, a listed model with a new file too. Each intake reads every such repo as it is and holds the list to one rule: every published file is in the list with its
 content (or that content under another name), or is noted in `models/litert-published.json` as left out on purpose or
 of a form that cannot be read; and every listed LiteRT-LM file is still published with its content. A listed file that
-changed or went loses its rows at once and its model is read again. A reading the Hub broke, or a card that names no
+changed or went leaves the list at once and its model is read again; a repo that answers 404 under a reading stops
+it, and a list that fails its checks after the readings ends the intake with exit code 1, so a person looks. A reading the Hub broke, or a card that names no
 single base model, is tried again by the next intake, which ends with exit code 1 until nothing is left. A file's
 answers are not kept by hand: they are what the records in `results/answer-check` say for its name and content.
 

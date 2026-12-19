@@ -62,11 +62,12 @@ def repos_of(author: str) -> list[str]:
 
 
 def listing(repo: str) -> dict[str, dict]:
-    """The files of a repo; none when it is closed or gone."""
+    """The files of a repo; none when it is closed to us. A repo that answers 404 stops the reading: a person removes a
+    repo that is gone for good from the list."""
     try:
         return model_bits.hub_files(repo)[1]
     except urllib.error.HTTPError as e:
-        if e.code in (401, 403, 404):
+        if e.code in (401, 403):
             return {}
         raise
 
@@ -196,27 +197,8 @@ def describe(bits: dict) -> str:
 UNREADABLE = (ValueError, KeyError, TypeError, IndexError, struct.error)
 
 
-def line_up(base: str, known: dict, log=lambda s: None, litert_repos=()) -> dict:
-    files, unread = [], []
-    for runtime, found in candidates(base, litert_repos).items():
-        for repo, name in found:
-            ref = f"{repo}/{name}".rstrip("/")
-            if re.search(r"[\s,]", ref):
-                unread.append({"runtime": runtime, "ref": ref, "error": "ValueError: a name a table line cannot hold"})
-                continue
-            log(f"reading {ref}")
-            try:
-                f = read_candidate(repo, name, known)
-            except (*UNREADABLE, urllib.error.HTTPError) as e:
-                if isinstance(e, urllib.error.HTTPError) and e.code not in (401, 403, 404):
-                    raise  # the Hub is down, not the file
-                text = str(e)  # the reason stands at the end of a long tensor name
-                unread.append({"runtime": runtime, "ref": ref,
-                               "error": type(e).__name__ + ": " + (text if len(text) < 200 else "..." + text[-190:])})
-                continue
-            if any(x["runtime"] == runtime and x["sha256"] == f["sha256"] for x in files) and runtime == "litert-lm":
-                continue  # the second account mirrors files of the first
-            files.append({"runtime": runtime, **f, "set": None})
+def sets_of(files: list[dict], known: dict) -> dict:
+    """{set: {runtime: [refs] or {"missing": why}}}; marks each file's "set"."""
     in_set = agreed(files, known)
     for s, slots in in_set.items():
         for f in (f for v in slots.values() for f in v):
@@ -234,6 +216,35 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=()) -> dict
                         for f in mine if f["set"] is None]
                 sets[s][r] = {"missing": "no public file at these bits in every group" if mine else "no public file",
                               **({"other_files": near} if near else {})}
+    return sets
+
+
+def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()) -> dict:
+    """`keep`: refs listed before; of two files with the same content the one listed before stays."""
+    files, unread = [], []
+    for runtime, found in candidates(base, litert_repos).items():
+        for repo, name in found:
+            ref = f"{repo}/{name}".rstrip("/")
+            if re.search(r"[\s,]", ref):
+                unread.append({"runtime": runtime, "ref": ref, "error": "ValueError: a name a table line cannot hold"})
+                continue
+            log(f"reading {ref}")
+            try:
+                f = read_candidate(repo, name, known)
+            except (*UNREADABLE, urllib.error.HTTPError) as e:
+                if isinstance(e, urllib.error.HTTPError) and e.code not in (401, 403, 404):
+                    raise  # the Hub is down, not the file
+                text = str(e)  # the reason stands at the end of a long tensor name
+                unread.append({"runtime": runtime, "ref": ref,
+                               "error": type(e).__name__ + ": " + (text if len(text) < 200 else "..." + text[-190:])})
+                continue
+            twin = next((x for x in files if x["runtime"] == runtime == "litert-lm" and x["sha256"] == f["sha256"]), None)
+            if twin is not None:  # the second account mirrors files of the first
+                if ref in keep and f"{twin['repo']}/{twin['file']}".rstrip("/") not in keep:
+                    files[files.index(twin)] = {"runtime": runtime, **f, "set": None}
+                continue
+            files.append({"runtime": runtime, **f, "set": None})
+    sets = sets_of(files, known)
     return {"base": base, "files": files, "unread": unread, "sets": sets,
             "complete": [s for s in SETS if all(isinstance(v, list) for v in sets[s].values())]}
 
