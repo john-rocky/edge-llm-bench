@@ -232,12 +232,14 @@ def sets_of(files: list[dict], known: dict) -> dict:
     return sets
 
 
-def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()) -> dict:
-    """`keep`: refs listed before; of two files with the same content the one listed before stays."""
+def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=(), exclude=frozenset()) -> dict:
+    """`exclude`: refs left out by a rule. Of two LiteRT-LM files with one content the smaller name stays."""
     files, unread = [], []
     for runtime, found in candidates(base, litert_repos).items():
         for repo, name in found:
             ref = f"{repo}/{name}".rstrip("/")
+            if ref in exclude:
+                continue
             if re.search(r"[\s,]", ref):
                 unread.append({"runtime": runtime, "ref": ref, "error": "ValueError: a name a table line cannot hold"})
                 continue

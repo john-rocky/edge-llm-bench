@@ -103,7 +103,7 @@ def intake_cases() -> None:
     hub = {"litert-community/A": {"a.litertlm": "1"}, "mlboydaisuke/B": {"b.litertlm": "2"}}
     tags = {"litert-community/A": "x/A", "mlboydaisuke/B": "x/B"}
     transient, lasting = {"litert-community/A/a.litertlm"}, set()
-    real = mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate
+    real = mb.hub_pages, ml.add, ml.save, ml.validate
     d = {"models": [], "intake_skip": {}}
 
     def pages(path: str):
@@ -112,7 +112,7 @@ def intake_cases() -> None:
         return [{"id": r, "sha": "c", "tags": [f"base_model:{tags[r]}"] if tags.get(r) else [], "pipeline_tag": "text-generation",
                  "siblings": [{"rfilename": p} for p in f]} for r, f in hub.items() if f"author={r.split('/')[0]}&" in path]
 
-    def add(d, base, why, name, today, repos, quiet=False):
+    def add(d, base, why, name, today, repos, quiet=False, exclude=frozenset()):
         m = {"base": base, "files": [], "unread": [], "litert_repos": list(repos)}
         for r in repos:
             for p, o in hub.get(r, {}).items():
@@ -133,8 +133,6 @@ def intake_cases() -> None:
         return len(got), well, stale
 
     with tempfile.TemporaryDirectory() as t:
-        ml.PUBLISHED = Path(t) / "published.json"
-        ml.PUBLISHED.write_text('{"retry": [], "files": {}}')
         mb.hub_pages, ml.add, ml.save, ml.validate = pages, add, lambda d: None, lambda d: []
         sets_of, mf.sets_of = mf.sets_of, lambda files, known: {}  # the fake files have no bits
         coverage, ml.coverage = ml.coverage, lambda d: []  # the fake list covers no real table
@@ -148,7 +146,7 @@ def intake_cases() -> None:
             hub["mlboydaisuke/B"] = {"b2.litertlm": "3"}
             eq(run(), (1, True, []), "a file renamed")
             hub["mlboydaisuke/C"], tags["mlboydaisuke/C"] = {"b2.litertlm": "3"}, "x/B"
-            eq(run(), (0, True, []), "a copy on the second account is the same content")
+            eq((run(), run()), ((1, True, []), (0, True, [])), "a copy on the second account adds its repo, no file")
             del hub["mlboydaisuke/B"]
             eq((run(), run()), ((1, True, []), (0, True, [])), "the original deleted: the copy is listed")
             hub["litert-community/D"] = {"d.litertlm": "4"}
@@ -174,7 +172,7 @@ def intake_cases() -> None:
             tags["mlboydaisuke/F"] = "x/A"
             eq((run(), run()), ((1, True, []), (0, True, [])), "until a card names its base")
         finally:
-            mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate = real
+            mb.hub_pages, ml.add, ml.save, ml.validate = real
             mf.sets_of = sets_of
             ml.coverage = coverage
             ml.read_licence = licence

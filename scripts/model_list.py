@@ -43,7 +43,6 @@ import model_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "models" / "tracked-models.json"
-PUBLISHED = ROOT / "models" / "litert-published.json"
 CATALOG = ROOT / "models" / "extra-catalog.json"
 SCHEDULE = ROOT / "ops" / "dashboard-v1" / "schedule.json"
 WEEKLY = ROOT / "matrices" / "dashboard-text-v1.cells"
@@ -196,7 +195,8 @@ def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
     return out + [f for f in by_ref.values() if f.get("by_hand")]
 
 
-def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None, quiet=False) -> dict:
+def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None, quiet=False,
+        exclude=frozenset()) -> dict:
     """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
     (the add command), a list replaces them (intake, which knows what is published now)."""
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
@@ -205,7 +205,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     litert = sorted((entry or {}).get("litert_repos", []) if litert_repos is None else set(litert_repos))
     keep = {ref_of(f) for f in (entry or {}).get("files", [])}
     found = model_files.line_up(base, known, (lambda s: None) if quiet else lambda s: print(s, file=sys.stderr, flush=True),
-                                litert, keep)
+                                litert, keep, exclude)
     model_files.write_text(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     if entry is None:
         info = model_bits.hub_json(f"models/{base}")
@@ -214,12 +214,15 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
         own = base.split("/")[1].lower()
         entry = {"id": own if own not in taken else base.lower().replace("/", "--"), "name": name or base.split("/")[1], "base": base,
                  "released": info["createdAt"][:10], "params_b": round(params / 1e9, 2) if params else None,
-                 "why": [], "added": today, "licence": read_licence(base, today), "thinking": None, "files": [],
+                 "why": [], "added": today, "licence": {**read_licence(base, today),
+                                                        "history": d.get("licence_readings", {}).get(base.lower(), [])},
+                 "thinking": None, "files": [],
                  "sets": {}, "skip": {}, "weekly_round": False}
         d["models"].append(entry)
-    else:
-        now = read_licence(base, today)
-        if any(now[k] != entry["licence"].get(k) for k in ("texts", "file", "tag")):
+    now = read_licence(base, today)
+    if True:
+        if any(now[k] != entry["licence"].get(k) for k in ("texts", "file", "tag")) or entry["licence"].get("history") \
+                and not (entry["licence"].get("read") or entry["licence"].get("declared")):
             # another text: what was read before does not cover it; a reading of these very texts does
             seen = [*entry["licence"].get("history", []), {k: v for k, v in entry["licence"].items() if k != "history"}]
             again = next((h for h in seen if all(h.get(k) == now[k] for k in ("texts", "file", "tag"))
@@ -234,12 +237,12 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     return entry
 
 
-# models/litert-published.json: {"retry": [bases], "files": {ref: {"oid": content, "state": "unreadable: ..."}}}. It
-# holds only what the list cannot show and the Hub does not say again each time: a published content whose form cannot
-# be read, and the models whose last reading did not finish. What is left out is decided anew each time (LIST_BEGAN,
-# intake_skip, a base checkpoint). Everything else is decided by one rule, each intake,
-# from the Hub as it is: every published path must be in the list with its content (or that content under another
-# name), or settled in this file with that content; every listed LiteRT-LM file must still be published with its content.
+# Intake is a function of the Hub and of what people wrote (the models added by hand, intake_skip, retirements, licence
+# readings, answer records); it keeps nothing of its own between runs. Each run: every published .litertlm of the two
+# accounts is either left out by a rule read now (last committed before LIST_BEGAN, a skipped or base-checkpoint base, a
+# retired model, a card that is not a text model's) or belongs to the base its card names; the models are those added
+# by hand plus those bases; every one is read from the Hub; the run succeeds when every published file that is not left
+# out is in the list by name or content or is unreadable for a lasting reason, and the list passes its checks.
 TRANSIENT = ("HTTPError", "Connection", "URLError", "TimeoutError", "RemoteDisconnected")
 
 
@@ -274,133 +277,70 @@ def published() -> tuple[dict, dict]:
 
 
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
-    """(the models read, whether nothing is left to do). See the comment above."""
-    led = json.loads(PUBLISHED.read_text())
+    """(the models the reading changed, whether nothing is left to do). See the comment above."""
     hub, base_of, text = published()
     repo_of = lambda r: "/".join(r.split("/")[:2])  # noqa: E731
-    spelled = {x["base"].lower(): x["base"] for x in d["models"]}
-    todo: dict[str, set] = {}  # base (lower) -> published refs it must account for
-    known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
-
-    def now_key(f: dict) -> str | None:
-        try:
-            return model_files.published_key(f)
-        except (ValueError, urllib.error.HTTPError) as e:
-            if isinstance(e, urllib.error.HTTPError) and e.code not in (401, 403, 404):
-                raise  # the Hub is down: the intake stops before it changes anything
-            return None  # gone or closed: the file leaves the list
-    live = [x for x in d["models"] if not x.get("retired")]  # a retired model is neither read nor compared
-    flagged = set()  # the models with a reason to be read beyond the reading every model gets
-    for x in d["models"]:
-        for f in x["files"]:
-            f["answers"] = stored_answers(f)
-    for x in live:
-        moved = [f for f in x["files"] if (hub.get(ref_of(f)) if f["runtime"] == "litert-lm" else now_key(f)) != f["sha256"]]
-        if moved and not dry_run:
-            x["files"] = [f for f in x["files"] if f not in moved]  # changed or gone: no row names it from now on
-            x["sets"] = model_files.sets_of(x["files"], known)
-        if moved:
-            flagged.add(x["base"].lower())
-    for x in live:
-        now = read_licence(x["base"], today)
-        if any(now[k] != (x.get("licence") or {}).get(k) for k in ("texts", "file", "tag")):
-            print(f"{x['base']}: its licence or policy texts changed: read again", flush=True)
-            flagged.add(x["base"].lower())
-    for x in live:  # every listed model is read again each time: the list is what the Hub holds now, not what the
-        todo.setdefault(x["base"].lower(), set())  # earlier intakes saw (a restored file or repo is found like a new one)
-    retired = {x["base"].lower() for x in d["models"] if x.get("retired")}
-    retired_repo = lambda repo: base_of[repo].lower() in retired or any(  # noqa: E731
-        model_files.own_name("litert-lm", repo, x["base"]) for x in d["models"] if x.get("retired"))
-    for b in led["retry"]:
-        if b.lower() in retired:
-            continue
-        flagged.add(b.lower())
-        todo.setdefault(b.lower(), set())
-        spelled.setdefault(b.lower(), b)
-    listed = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
-    shas = {s for _, s in listed}
-    loose = set()  # published refs nobody can take yet: no single base on the card
-    left = set()  # published refs left out this time, by a rule read now (never kept)
-    for r, o in hub.items():
-        e = led["files"].get(r)
-        if (r, o) in listed or o in shas or (e and e["oid"] == o):
-            continue
-        if dated.get(r) and dated[r] < LIST_BEGAN:
-            left.add(r)
-            continue
-        base = base_of[repo_of(r)]
-        if repo_of(r) not in text or retired_repo(repo_of(r)):
-            continue  # not a text model, or a retired one: its files are only compared with the list
-        if base:
-            todo.setdefault(base.lower(), set()).add(r)
-            spelled.setdefault(base.lower(), base)
-        else:
-            loose.add(r)
+    retired = [x["base"] for x in d["models"] if x.get("retired")]
     skip = {k.lower(): v for k, v in d["intake_skip"].items()}
-    files_now = {r: e for r, e in led["files"].items() if hub.get(r) == e["oid"] and e["state"].startswith("unreadable")}
-    added, retry = [], set()
-    for key, refs in sorted(todo.items()):
-        base = spelled[key]
-        why = skip.get(key) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
-        if (refs or key in flagged) and not why:
-            print(f"{base}: {', '.join(sorted(refs)) or 'listed files changed or gone, or its licence, or a retry'}: "
-                  + (f"left out: {why}" if why else "would be read" if dry_run else "read"), flush=True)
-        if dry_run:
-            continue
-        if why:
-            left |= refs
-            continue
-        mine = next((x for x in d["models"] if x["base"].lower() == key), {"files": [], "litert_repos": []})
-        # the repos whose card names this model now, and the new files' own; never what an earlier reading took
-        repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b and b.lower() == key})
-        before = json.dumps(d)
-        was = json.dumps([mine.get("files"), mine.get("unread"), mine.get("sets"), mine.get("licence")], sort_keys=True)
+
+    def rule(repo: str) -> str | None:
+        """Why a repo's files are left out now, or None."""
+        base = base_of[repo]
+        if repo not in text:
+            return "not a text model's card"
+        if base.lower() in {b.lower() for b in retired} or any(model_files.own_name("litert-lm", repo, b) for b in retired):
+            return "a retired model"
+        if base and (skip.get(base.lower()) or BASE_NAME.search(base)):
+            return skip.get(base.lower()) or "a base checkpoint, no chat to check"
+        return None
+    left = {r for r in hub if (dated.get(r) and dated[r] < LIST_BEGAN) or rule(repo_of(r))}
+    by_hand = [x for x in d["models"] if set(x.get("why", [])) - {"pipeline"} and not x.get("retired")]
+    bases = {x["base"].lower(): x["base"] for x in by_hand}
+    for r in sorted(set(hub) - left):
+        b = base_of[repo_of(r)]
+        if b:
+            bases.setdefault(b.lower(), b)
+    loose = sorted(r for r in set(hub) - left if not base_of[repo_of(r)])
+    gone = [x for x in d["models"] if x["base"].lower() not in bases and not x.get("retired")]
+    if dry_run:
+        for x in gone:
+            print(f"{x['base']}: no card names it now and no person added it: would leave the list")
+        for b in sorted(set(bases) - {x["base"].lower() for x in d["models"]}):
+            print(f"{bases[b]}: would be read")
+        return [], not loose
+    readings = d.setdefault("licence_readings", {})
+    for x in gone:  # what a person read of its licence is kept for its return
+        lic = x.get("licence") or {}
+        readings[x["base"].lower()] = [h for h in [*lic.get("history", []), lic] if h.get("read")]
+        d["models"].remove(x)
+        print(f"{x['base']}: no card names it now and no person added it: left the list", flush=True)
+    changed, broken = [], []
+    for key, base in sorted(bases.items()):
+        mine = next((x for x in d["models"] if x["base"].lower() == key), None)
+        was = json.dumps(mine, sort_keys=True)
+        repos = sorted(r for r, b in base_of.items() if b and b.lower() == key and not rule(r))
         try:
-            m = add(d, base, [] if mine.get("base") else ["pipeline"], None, today, repos, quiet=True)
-        except (OSError, ValueError) as e:  # the Hub failed under the reading: nothing of it is kept
-            d.clear()
-            d.update(json.loads(before))
-            print(f"{base}: NOT READ ({type(e).__name__}: {e}), the next intake tries again", file=sys.stderr)
-            retry.add(base)
+            m = add(d, base, [] if mine else ["pipeline"], None, today, repos, quiet=True, exclude=left)
+        except (OSError, ValueError) as e:  # the Hub failed under the reading: this run cannot finish
+            broken.append(f"{base}: not read ({type(e).__name__}: {e})")
             continue
-        errors = validate(d)
-        if errors:
-            d.clear()
-            d.update(json.loads(before))
-            print(f"{base}: NOT READ, the next intake tries again: " + "; ".join(errors[:5]), file=sys.stderr)
-            retry.add(base)
-            continue
-        got = {(ref_of(f), f["sha256"]) for f in m["files"]}
-        got_shas = {s for _, s in got}
         for u in m["unread"]:
             if u.get("error", "HTTPError").startswith(TRANSIENT):
-                retry.add(base)  # any runtime: a file the Hub did not give is asked for again
-            elif u["ref"] in hub:
-                files_now[u["ref"]] = {"oid": hub[u["ref"]], "state": "unreadable: " + u["error"][:120]}
-        for r in refs:
-            if (r, hub[r]) not in got and hub[r] not in got_shas and r not in files_now:
-                retry.add(base)
-        if json.dumps([m.get("files"), m.get("unread"), m.get("sets"), m.get("licence")], sort_keys=True) != was:
-            added.append(m)  # only the models the reading changed
-        save(d)  # a later model that fails does not lose this one; the tables follow at the end
-    if not dry_run:
-        model_files.write_text(PUBLISHED, json.dumps({"retry": sorted(retry), "files": dict(sorted(files_now.items()))},
-                                                     indent=1) + "\n")
-    listed = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
-    shas = {s for _, s in listed}
-    open_refs = sorted(r for r, o in hub.items() if repo_of(r) in text and not retired_repo(repo_of(r))
-                       and (r, o) not in listed
-                       and r not in left and o not in shas and not (files_now.get(r) or {}).get("oid") == o)
-    stale = sorted(ref_of(f) for x in live for f in x["files"]
-                   if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"])
+                broken.append(f"{u['ref']}: the Hub did not give it ({u['error'][:80]})")
+        if json.dumps(m, sort_keys=True) != was:
+            changed.append(m)
+    listed = {ref_of(f) for x in d["models"] for f in x["files"]} | {u["ref"] for x in d["models"] for u in x["unread"]
+                                                                      if not u.get("error", "HTTPError").startswith(TRANSIENT)}
+    shas = {f["sha256"] for x in d["models"] for f in x["files"]}
+    open_refs = sorted(r for r in set(hub) - left if r not in listed and hub[r] not in shas)
+    for r in loose:
+        print(f"{r}: its card does not name one base model: tried again by the next intake", file=sys.stderr)
     for r in open_refs:
-        print(f"{r}: published, not in the list: tried again by the next intake", file=sys.stderr)
-    for r in stale:
-        print(f"{r}: listed with content its path no longer holds", file=sys.stderr)
-    errors = [] if dry_run else validate(d) + coverage(d)
+        print(f"{r}: published, not in the list", file=sys.stderr)
+    errors = broken + validate(d) + coverage(d)
     for e in errors[:20]:
-        print(f"the list fails its check: {e}", file=sys.stderr)
-    return added, not retry and not open_refs and not stale and not errors
+        print(f"not finished: {e}", file=sys.stderr)
+    return changed, not loose and not open_refs and not errors
 
 
 # ---------------------------------------------------------------- what a set still needs
