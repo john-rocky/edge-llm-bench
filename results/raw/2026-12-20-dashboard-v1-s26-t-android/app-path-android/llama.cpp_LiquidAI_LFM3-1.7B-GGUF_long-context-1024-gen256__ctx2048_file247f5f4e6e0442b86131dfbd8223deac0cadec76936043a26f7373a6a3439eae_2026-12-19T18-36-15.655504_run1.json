@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "id": "9f827b6d-0862-493a-b70f-0dd448599ea8",
+  "runtime": "llama.cpp",
+  "engineVersion": "b12986",
+  "engineArtifact": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3",
+  "model": {
+    "id": "LiquidAI/LFM3-1.7B-GGUF",
+    "quantization": "Q4_K_M",
+    "file": "LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf",
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+    "bytes": 1099627808
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-19T18:36:15Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "greedy",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "chatMode": "single-turn template default (-st)",
+    "thinking": "template-default",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 33.2,
+    "exitCode": 0,
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "55f5c85d-8c3a-4d3e-9bbd-91ab879cded3",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 32.3,
+    "batteryTemperatureFinalC": 34.2,
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "engineCommand": "./llama-cli -m /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf -t 4 -c 2048 -f /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt -n 256 --temp 0 --top-p 1 -st",
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "iterationIndex": 1,
+    "regime": "cold-process"
+  },
+  "metrics": {
+    "promptTokensPerSecond": 87.4,
+    "decodeTokensPerSecond": 29.1,
+    "coldRun": true,
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 2255.79296875,
+    "memoryPeakResidentMB": 2260.68359375,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "llama.cpp_LiquidAI_LFM3-1.7B-GGUF_long-context-1024-gen256__ctx2048_file247f5f4e6e0442b86131dfbd8223deac0cadec76936043a26f7373a6a3439eae_2026-12-19T18-36-15.655504_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}

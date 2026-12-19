@@ -1,0 +1,142 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1244004 kB
+VmRSS:	 1244004 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 1245028 kB
+VmRSS:	 1245028 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	 1245028 kB
+VmRSS:	 1245028 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+VmHWM:	 1245028 kB
+VmRSS:	 1245028 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 1245156 kB
+VmRSS:	 1245156 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+VmHWM:	 1245156 kB
+VmRSS:	 1245156 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	 1245156 kB
+VmRSS:	 1245156 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+VmHWM:	 1245156 kB
+VmRSS:	 1245156 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 1245156 kB
+VmRSS:	 1245156 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4070400
+VmHWM:	 1264932 kB
+VmRSS:	 1264828 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1287484 kB
+VmRSS:	 1287484 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+VmHWM:	 1287612 kB
+VmRSS:	 1287612 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3763200
+VmHWM:	 1287612 kB
+VmRSS:	 1287612 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3648000
+VmHWM:	 1287740 kB
+VmRSS:	 1287740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1287740 kB
+VmRSS:	 1287740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1287740 kB
+VmRSS:	 1287740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1287740 kB
+VmRSS:	 1287740 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 1287868 kB
+VmRSS:	 1287868 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1287868 kB
+VmRSS:	 1287868 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b12986-78ab1ed22
+model      : /data/local/tmp/llmbench/models/bartowski_Qwen_Qwen3.5-0.8B-GGUF_Qwen_Qwen3.5-0.8B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+1. **Automatic Content Filtering**
+   A cloud-based model can only serve the most up-to-date and accurate information, but a phone's AI can automatically filter out malware, phishing links, and harmful ads before they reach the user's device.
+   This capability allows the phone to act as a digital shield, ensuring that sensitive data remains private and that the user never encounters malicious software or deceptive marketing tactics on their screen.
+
+2. **Real-time Translation**
+   Cloud models are trained on vast global datasets, making them excellent at translating languages, but a phone's AI can instantly translate text in real-time, allowing users to communicate with family members or international partners without needing to wait for a server to process the request.
+   This immediate translation feature is crucial for situations where the user needs to speak to someone in a different language or language region, ensuring that the translation happens instantly rather than taking hours to fetch from a distant server.
+
+3. **Voice-to-Text Conversion**
+   Cloud models excel at converting text into speech, but a phone's AI can convert spoken words into text instantly, enabling users to read their own notes, logs, or conversations directly from their voice without needing to type them out first.
+   This feature is particularly useful for
+
+[ Prompt: 166.5 t/s | Generation: 57.0 t/s ]
+
+
+Exiting...
+EXIT_CODE=0

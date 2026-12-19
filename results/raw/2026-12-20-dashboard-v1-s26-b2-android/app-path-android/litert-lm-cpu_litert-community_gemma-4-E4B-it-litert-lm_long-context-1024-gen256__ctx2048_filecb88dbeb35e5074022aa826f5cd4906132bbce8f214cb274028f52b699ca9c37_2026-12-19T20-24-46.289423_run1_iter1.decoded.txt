@@ -1,0 +1,7 @@
+Here are 25 distinct things on-device AI allows a phone to do that a cloud model cannot:
+
+1. **Real-time private voice transcription:** On-device models can transcribe spoken conversations directly on the phone without sending audio data to a remote server. This ensures that highly sensitive or private conversations remain completely local and are never uploaded to the cloud.
+2. **Ultra-low latency face authentication:** Biometric facial recognition can run on the hardware's dedicated secure element for instant verification. Since the computation is local, there is no network delay, making the unlocking process instantaneous and highly resistant to eavesdropping.
+3. **Instantaneous object recognition in photos:** AI can analyze and categorize objects within an image as soon as the shutter is pressed, even if the user is offline. This immediate analysis allows for instant tagging or searching of personal photos without needing an internet connection.
+4. **Edge-based gesture control:** Mobile operating systems can interpret nuanced physical gestures—like a specific hand movement—using the phone's accelerometer and gyroscope locally. This allows the phone to react instantly to user actions without the latency associated with cloud-to-phone communication.
+5. **Offline natural language processing:** Simple chatbots or dictation features can operate entirely without internet

@@ -1,0 +1,4 @@
+cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-19T20-51-39.860392_run1: policy6 min 4646.4/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-19T21-00-02.244093_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-19T21-10-37.060583_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-19T21-21-12.388103_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)

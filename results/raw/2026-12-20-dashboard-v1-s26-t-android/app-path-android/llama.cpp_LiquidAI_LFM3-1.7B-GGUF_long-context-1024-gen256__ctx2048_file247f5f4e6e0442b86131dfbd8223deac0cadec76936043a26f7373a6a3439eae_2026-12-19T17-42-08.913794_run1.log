@@ -1,0 +1,230 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1608944 kB
+VmRSS:	 1608944 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2073584 kB
+VmRSS:	 2073584 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2304200 kB
+VmRSS:	 2304200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3398400
+VmHWM:	 2304712 kB
+VmRSS:	 2304712 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3398400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3398400
+VmHWM:	 2308424 kB
+VmRSS:	 2308424 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2313288 kB
+VmRSS:	 2313288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2313288 kB
+VmRSS:	 2313288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2313288 kB
+VmRSS:	 2313288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2313288 kB
+VmRSS:	 2313288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2313288 kB
+VmRSS:	 2313288 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2313416 kB
+VmRSS:	 2313416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2313416 kB
+VmRSS:	 2313416 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2313416 kB
+VmRSS:	 2313416 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2313416 kB
+VmRSS:	 2313416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3648000
+VmHWM:	 2313416 kB
+VmRSS:	 2313416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2313416 kB
+VmRSS:	 2313416 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2313544 kB
+VmRSS:	 2313544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+VmHWM:	 2313544 kB
+VmRSS:	 2313544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2313544 kB
+VmRSS:	 2313544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3763200
+VmHWM:	 2313544 kB
+VmRSS:	 2018392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b12986-78ab1ed22
+model      : /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+We need to parse the user's request. The user gave some filler text: "[0] Lorem ipsum ...", repeated many times (blocks 1-17). They say "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce a list of 25 distinct capabilities (on-device AI) that a phone can do that a cloud model cannot. For each, we must number them (1., 2., ... 25.) and provide exactly two full sentences per item.
+
+We need to ensure we have 25 items. Also we should not summarize or evaluate the filler text; just ignore it.
+
+Thus we need to think of on-device AI capabilities that are possible on a phone but require cloud for large models, etc. For example:
+
+- Real-time language translation without internet.
+- On-device summarization and extraction of key points from documents instantly.
+- Personalized recommendations based on user behavior stored locally.
+- Privacy-preserving inference: no data leaves device.
+
+[ Prompt: 109.6 t/s | Generation: 34.1 t/s ]
+
+
+Exiting...
+EXIT_CODE=0
