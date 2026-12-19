@@ -1636,6 +1636,12 @@ def run_profile(cells, campaign, env, timeout_s, dry, watch=None):
 
 def device_env(dev):
     env = dict(dev.get("env", {}))
+    # The schedule's BENCH_EXTRA_CATALOG is the default: a caller that names its own (a --cells sitting
+    # whose ids are another catalog's, such as the model-updates pairs' models/updates-pairs-catalog.json)
+    # keeps it (the ddp path builds its own env: Android only, no catalog). 2026-12-20: the Mac entry's env (since 12-19 17:50) replaced the caller's catalog, and a
+    # pair cell stopped with modelNotInCatalog on an id only the pairs' catalog holds.
+    if os.environ.get("BENCH_EXTRA_CATALOG"):
+        env["BENCH_EXTRA_CATALOG"] = os.environ["BENCH_EXTRA_CATALOG"]   # named, so the run's log shows it
     if dev["platform"] == "android":
         env["BENCH_ANDROID_SERIAL"] = dev["serial"]
         env["BENCH_CPU_MASK"] = dev.get("cpu_mask", "f0")  # "" = unmasked (S26)

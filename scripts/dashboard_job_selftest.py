@@ -153,6 +153,20 @@ def main():
     import dashboard_job as dj
     REAL_PGREP = dj.pgrep   # the module's own; later cases replace dj.pgrep with fakes
 
+    # the schedule's BENCH_EXTRA_CATALOG is a default a caller's own catalog overrides (2026-12-20)
+    mac = {"platform": "mac", "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json", "OTHER": "1"}}
+    saved = os.environ.pop("BENCH_EXTRA_CATALOG", None)
+    try:
+        ok(dj.device_env(mac) == {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json", "OTHER": "1"},
+           "device env: with no caller catalog the schedule's extra catalog goes to the runner")
+        os.environ["BENCH_EXTRA_CATALOG"] = "/x/updates-pairs-catalog.json"
+        ok(dj.device_env(mac) == {"BENCH_EXTRA_CATALOG": "/x/updates-pairs-catalog.json", "OTHER": "1"},
+           "device env: a caller's own BENCH_EXTRA_CATALOG is kept, the rest stays")
+    finally:
+        os.environ.pop("BENCH_EXTRA_CATALOG", None)
+        if saved is not None:
+            os.environ["BENCH_EXTRA_CATALOG"] = saved
+
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
