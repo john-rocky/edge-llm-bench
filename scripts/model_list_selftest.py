@@ -367,6 +367,16 @@ def main() -> int:
     errs = ml.validate(c)
     eq(any("holds no LiteRT-LM file" in e for e in errs) and any("follow" in e and "holds none" in e for e in errs), True,
        "a made MLX repo is no LiteRT-LM alias, and no follow ref may point into it")
+    # not_made: a reason as text, printed beside a model with no complete set
+    c = copy.deepcopy(d)
+    m = next(x for x in c["models"] if not x.get("retired") and "complete" not in
+             {ml.set_state(x, s) for s in mf.SETS})
+    m["not_made"] = ""
+    eq(any("not_made" in e for e in ml.validate(c)), True, "an empty not_made is refused")
+    m["not_made"] = "its publisher is not yet checked"
+    eq(any("not_made" in e for e in ml.validate(c)), False, "a not_made reason is taken")
+    eq(any("No file is made for it: its publisher is not yet checked" in l for l in ml.platform_rows(c, "mac")[0]), True,
+       "the table prints the not_made reason")
     # followed files: rows on the named platforms in the weekly table only, whether the model is in the round or not
     c = copy.deepcopy(d)
     m = c["models"][i]

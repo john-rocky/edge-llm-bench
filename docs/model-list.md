@@ -58,6 +58,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `sets` | per set and runtime: the files in it, or `missing` with the reason and the nearest files |
 | `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
 | `skip` | devices that do not run this model, each with its reason |
+| `not_made` | why the bench makes no file of its own for this model where no public file matches (optional); the table prints it beside the missing set |
 | `follow` | LiteRT-LM files (`ref` = ORG/REPO/FILE.litertlm) and the platforms (`on`) whose weekly table runs them on the GPU every round, whatever their bits and whether or not the model is in the weekly round, so a rebuilt file is measured again on each engine version; on the Mac and the iPhone the id is the ref without `.litertlm`, entered in `models/extra-catalog.json`. These are LiteRT-LM rows alone, not same-bits rows |
 | `thinking` | the `enable_thinking` value passed to llama.cpp's template; null passes nothing |
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |

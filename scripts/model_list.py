@@ -468,7 +468,8 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None) -> tuple[l
             continue
         states = {s: set_state(m, s) for s in model_files.SETS}
         if "complete" not in states.values():
-            lines += ["", f"# --- {m['name']}: no complete set. " + "; ".join(f"{s} {v}" for s, v in states.items())]
+            lines += ["", f"# --- {m['name']}: no complete set. " + "; ".join(f"{s} {v}" for s, v in states.items())
+                      + (f". No file is made for it: {m['not_made']}" if m.get("not_made") else "")]
         for s in model_files.SETS:
             if states[s] != "complete":
                 continue
@@ -691,6 +692,8 @@ def validate(d: dict) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
+        if "not_made" in m and not (isinstance(m["not_made"], str) and m["not_made"].strip()):
+            errors.append(f"{where}: not_made needs its reason as text")
         for x in m.get("litert_repos", []):
             if model_files.made_repo(x):
                 errors.append(f"{where}: litert_repos names {x}, a repo made for the bench, which holds no LiteRT-LM file")
