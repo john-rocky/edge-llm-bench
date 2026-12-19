@@ -6540,6 +6540,24 @@
      "answers": {}
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
+     "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9",
+     "sha256": "30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b",
+     "shards": 1,
+     "bytes": 2269269408,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3-4B_Qwen3-4B-Q4_0-pure.gguf__cpu.json"
+      }
+     }
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "Qwen/Qwen3-4B-MLX-8bit",
      "file": "",
@@ -6589,13 +6607,9 @@
      "litert-lm": [
       "litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "unsloth/Qwen3-4B-GGUF/Qwen3-4B-Q4_0.gguf (body 4, embedding 6)",
-       "bartowski/Qwen_Qwen3-4B-GGUF/Qwen_Qwen3-4B-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"
+     ],
      "mlx-swift": [
       "Qwen/Qwen3-4B-MLX-4bit",
       "mlx-community/Qwen3-4B-4bit"
@@ -10581,7 +10595,7 @@
    "name": "Qwen3.8 27B",
    "base": "Qwen/Qwen3.8-27B",
    "released": "2026-08-05",
-   "params_b": 27,
+   "params_b": 27.78,
    "why": [
     "aa-desktop",
     "core"
@@ -10700,6 +10714,42 @@
      "answers": {}
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9",
+     "sha256": "1ff7b1023e6d081863ab33e93da5eaf05d8ac90c3131cb40d181e1fbff735270",
+     "shards": 1,
+     "bytes": 16659464416,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf",
+     "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9",
+     "sha256": "b52506a168e28ee1f038437acf25d503330f84e9b7a865037763034d7a753a87",
+     "shards": 1,
+     "bytes": 15388066016,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.8-27B_Qwen3.8-27B-Q4_0-pure.gguf__cpu.json"
+      }
+     }
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "mlx-community/Qwen3.8-27B-4bit",
      "file": "",
@@ -10727,13 +10777,9 @@
      "litert-lm": [
       "litert-community/Qwen3.8-27B/Qwen3.8-27B_wi4b32_32k.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_0.gguf (body mixed, embedding 4, head 6)",
-       "bartowski/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf"
+     ],
      "mlx-swift": [
       "mlx-community/Qwen3.8-27B-4bit"
      ]
@@ -10777,13 +10823,9 @@
      "litert-lm": [
       "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_0.gguf (body mixed, embedding 4, head 6)",
-       "bartowski/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf"
+     ],
      "mlx-swift": {
       "missing": "no public file at these bits in every group"
      }
