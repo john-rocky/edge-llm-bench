@@ -56,8 +56,8 @@ HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
 APACHE_APPENDIX = "97aac86c586234618bc10d5c8a47c91e1189e12bfa685541442978322621b8fb"  # its placeholder copyright line as published
-LICENCE_FILE = re.compile(r"licen[sc]e|copying|terms|policy|eula|acceptable|usage|notice|agreement|restrict|aup|"
-                          r"(^|[/_-])use([._-]|$)", re.I)
+LICENCE_FILE = re.compile(r"licen[sc]|copying|copyright|terms|polic|eula|acceptable|usage|notice|agreement|restrict|aup|"
+                          r"(^|[/_-])use([/._-]|$)", re.I)
 # Copyright holders whose licence lines a person has read; a line naming any other holder sends the text to a person,
 # who adds the holder here after reading it.
 KNOWN_HOLDERS = {"alibaba cloud", "xhtoken"}
@@ -86,6 +86,8 @@ def standard_licence(raw: bytes) -> str | None:
     """apache-2.0 or mit when the text is exactly that licence, nothing added or cut; else None. Lines before the terms
     may only be the title, a version, a URL or a copyright line."""
     text = raw.decode("utf-8", "replace")
+    if re.search(r"~~|<(del|s|strike)>", text, re.I):
+        return None  # struck-out words the comparison below would not see
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     word = r"([A-Z][A-Za-z0-9&']*|[a-z0-9]+([-_.][a-z0-9]+)+|[a-z]*\d[a-z0-9]*|and|the|of|its|affiliates|contributors|authors)"
     owner = re.compile(r"(?i:copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? "
@@ -121,7 +123,8 @@ def standard_licence(raw: bytes) -> str | None:
     m = re.search(r"permission is hereby granted", text, re.I)
     if m:
         same = hashlib.sha256(words(text[m.start():]).encode()).hexdigest() == STANDARD_LICENCES["mit"]
-        return "mit" if same and plain(text[:m.start()]) else None
+        held = any(owner.fullmatch(x.strip()) for x in text[:m.start()].splitlines())
+        return "mit" if same and held and plain(text[:m.start()]) else None
     return None
 
 
@@ -139,6 +142,8 @@ def read_licence(base: str, today: str) -> dict:
         return {**out, "declared": today, "note": f"{tag} on the publisher's own card; no licence file in the repo"}
     if file is None:
         return {**out, "note": "no licence file in the model's repo: a person reads the terms its card names"}
+    if not LICENCE_FILE.search(file):
+        out["note"] = f"{file} stands where a licence file would: a person reads it first"
     out.update(file=f"{base}/{file}", texts=dict.fromkeys(texts))  # a text that does not open stays null
     raws = {}
     for n in texts:
@@ -298,7 +303,10 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         if base and (skip.get(base.lower()) or BASE_NAME.search(base)):
             return skip.get(base.lower()) or "a base checkpoint, no chat to check"
         return None
-    left = {r for r in hub if (dated.get(r) and dated[r] < LIST_BEGAN) or rule(repo_of(r))}
+    left = {r for r in hub if (dated.get(r) and dated[r] < LIST_BEGAN) or rule(repo_of(r))}  # bring no model in
+    # files no model may take: those of a retired model, a skipped base or a base checkpoint (an old file, or one on a
+    # card that is not a text model's, still belongs to the model it is a conversion of)
+    refused = {r for r in hub if rule(repo_of(r)) not in (None, "not a text model's card")}
     by_hand = [x for x in d["models"] if set(x.get("why", [])) - {"pipeline"} and not x.get("retired")]
     bases = {x["base"].lower(): x["base"] for x in by_hand}
     for r in sorted(set(hub) - left):
@@ -327,7 +335,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         theirs = {r for r in hub if base_of[repo_of(r)] and base_of[repo_of(r)].lower() != key}  # another base's card
         try:
             hand = mine is not None and set(mine.get("why", [])) - {"pipeline"}
-            m = add(d, base, [] if hand else ["pipeline"], None, today, repos, quiet=True, exclude=left | theirs)
+            m = add(d, base, [] if hand else ["pipeline"], None, today, repos, quiet=True, exclude=refused | theirs)
         except (OSError, ValueError) as e:  # the Hub failed under the reading: this run cannot finish
             broken.append(f"{base}: not read ({type(e).__name__}: {e})")
             continue
@@ -355,9 +363,15 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     for r in open_refs:
         print(f"{r}: published, not in the list", file=sys.stderr)
     if not broken:  # the LiteRT-LM files as published at the end of the run: a file replaced under the reading
-        after, _, _ = published()
+        after, base_after, _ = published()
         broken += [f"{ref_of(f)}: replaced on the Hub during this run" for x in d["models"] if not x.get("retired")
                    for f in x["files"] if f["runtime"] == "litert-lm" and after.get(ref_of(f)) != f["sha256"]]
+        broken += [f"{r}: its card changed during this run" for r in sorted(base_of) if base_after.get(r) != base_of[r]]
+        for x in d["models"]:
+            if not x.get("retired"):
+                now = read_licence(x["base"], today)
+                if any(now[k] != (x.get("licence") or {}).get(k) for k in ("texts", "file", "tag")):
+                    broken.append(f"{x['base']}: its licence or policy texts changed during this run")
     errors = broken + validate(d) + coverage(d)
     for e in errors[:20]:
         print(f"not finished: {e}", file=sys.stderr)
@@ -634,7 +648,7 @@ def validate(d: dict) -> list[str]:
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
         for f in m["files"]:
             r = ref_of(f)
-            if f["runtime"] not in model_files.RUNTIMES or re.search(r"[\s,]", r):
+            if f["runtime"] not in model_files.RUNTIMES or re.search(r"[\s,#]", r):
                 errors.append(f"{where}: {r}: runtime {f['runtime']}, or a name a table line cannot hold")
                 continue
             split = re.search(r"-of-(\d{5})\.gguf$", f["file"])

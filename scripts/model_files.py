@@ -50,9 +50,17 @@ def norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", re.sub(r"(?<=\d)\.(?=\d)", "p", name.lower()))
 
 
-def search(author: str, text: str) -> list[str]:
+def search(author: str, text: str, base: str = "") -> list[str]:
+    """Repos of an account found by a name; with `base`, not those whose card names other base models only."""
     q = urllib.parse.urlencode({"author": author, "search": text, "limit": 100})
-    return [m["id"] for m in model_bits.hub_json(f"models?{q}")]
+    out = []
+    for m in model_bits.hub_json(f"models?{q}"):
+        named = {t.split(":")[-2] + "/" + t.split(":")[-1] if t.count(":") > 1 and "/" not in t.split(":")[-1] else
+                 t.split(":")[-1] for t in m.get("tags", []) if t.startswith("base_model:")}
+        if base and named and base.lower() not in {n.lower() for n in named}:
+            continue  # its card names another model: a fine-tune of the same name, or another base
+        out.append(m["id"])
+    return out
 
 
 @functools.lru_cache(None)
@@ -102,7 +110,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
         files = listing(repo)
         found["litert-lm"] += [(repo, f) for f in sorted(files) if f.endswith(".litertlm") and not TARGETED.search(f)]
     for author in dict.fromkeys((org, *GGUF_ORGS)):
-        for repo in search(author, name):
+        for repo in search(author, name, base):
             if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():
                 continue
             for f in sorted(listing(repo)):
@@ -110,7 +118,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
                 if m and not TARGETED.search(f) and (not m[1] or same_model(f"x/{m[1]}", base, "$")):  # not a drafter or a projector
                     found["llama.cpp"].append((repo, f))
     for author in dict.fromkeys((org, "mlx-community")):
-        for repo in search(author, name):
+        for repo in search(author, name, base):
             if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
     return found
@@ -240,7 +248,7 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
             ref = f"{repo}/{name}".rstrip("/")
             if ref in exclude:
                 continue
-            if re.search(r"[\s,]", ref):
+            if re.search(r"[\s,#]", ref):
                 unread.append({"runtime": runtime, "ref": ref, "error": "ValueError: a name a table line cannot hold"})
                 continue
             log(f"reading {ref}")
