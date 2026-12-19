@@ -13,14 +13,12 @@ from urllib.request import urlopen
 if __name__ == "__main__":
     sys.dont_write_bytecode = True  # The command also works in a read-only checkout.
 
+from litert_weekly_pin import ANDROID_PINS, BOOTSTRAP, LOCK, coherent_tag
 from release_manifest import SHA256, VERSION, by_key, read_json, require
 from validate_cells import parse_line
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_INDEX = "https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json"
-LOCK = "environment.lock.json"
-ANDROID_PINS = "android/engine-pins.json"
-BOOTSTRAP = "ios/BenchmarkApp/scripts/bootstrap.sh"
 SCHEDULE = "ops/dashboard-v1/schedule.json"
 LITERT = "arms.litert-lm"
 WEEKLY = {
@@ -80,7 +78,7 @@ def weekly_android_files(root):
     return sorted(files)
 
 
-def pin_edits(root, target, litert, android, bundles):
+def pin_edits(root, pinned, target, litert, android, bundles):
     edits = []
 
     def add(file, key, old, new, archives):
@@ -97,10 +95,7 @@ def pin_edits(root, target, litert, android, bundles):
     add(ANDROID_PINS, "android_pins.litert-lm", android["android_pins"]["litert-lm"], target, standard)
 
     apple = bundles["macos-arm64"]["standard"] + bundles["ios"]["standard"]
-    defaults = re.findall(rf'^LITERTLM_TAG="\$\{{LITERTLM_TAG:-({VERSION})\}}"$',
-                          (root / BOOTSTRAP).read_text(encoding="utf-8"), re.MULTILINE)
-    require(len(defaults) == 1, f"{BOOTSTRAP}: expected one LiteRT-LM default")
-    add(BOOTSTRAP, "LITERTLM_TAG", defaults[0], target, apple)
+    add(BOOTSTRAP, "LITERTLM_TAG", pinned, target, apple)
 
     build_pins = android.get("litert-lm", {})
     for label, archives in ((target, standard), (f"{target}-pregpu", pregpu)):
@@ -125,29 +120,21 @@ def pin_edits(root, target, litert, android, bundles):
 
 def report(index, root):
     require(index["schema"] == 1, "unsupported release index schema")
-    releases = by_key(index["releases"], "tag")
     android = read_json(root / ANDROID_PINS)
     litert = read_json(root / LOCK)["arms"]["litert-lm"]
+    pinned = coherent_tag(litert, android, (root / BOOTSTRAP).read_text(encoding="utf-8"))
+    releases = by_key(index["releases"], "tag")
     rows, available, complete = {}, {}, {}
     for platform, (block, index_platform, variants) in WEEKLY.items():
-        # The Android flat build is pinned in android_pins. The lock mirrors it and records its date.
-        lock_pin = litert[block]
-        pinned = android["android_pins"]["litert-lm"] if platform == "android" else lock_pin["tag"]
-        require(re.fullmatch(VERSION, pinned), f"{platform}: expected a stable LiteRT-LM pin, got {pinned!r}")
-        require(re.fullmatch(VERSION, lock_pin["tag"]), f"{LOCK}: invalid LiteRT-LM tag for {block}")
-        since = date.fromisoformat(lock_pin["since"]).isoformat()
+        since = date.fromisoformat(litert[block]["since"]).isoformat()
         available[platform] = indexed_bundles(index, index_platform, variants, releases)
         required = set(variants)
         complete[platform] = {tag for tag, builds in available[platform].items() if builds.keys() >= required}
         rows[platform] = dict(pinned=pinned, since=since, variants=list(variants),
                               newest=max(complete[platform], key=version_key, default=None))
-        if lock_pin["tag"] != pinned:
-            rows[platform]["lock_pin"] = lock_pin["tag"]
 
     common = set.intersection(*complete.values())
-    # The session checker requires the same move across platforms, above the newest registered pin.
-    floor = max(version_key(row["pinned"]) for row in rows.values())
-    floor = max(floor, version_key(litert["android"]["tag"]))
+    floor = version_key(pinned)
     target = max((tag for tag in common if version_key(tag) > floor), key=version_key, default=None)
     result = dict(platforms=rows, new_version=target, blocked_version=None, blocked_platforms=[], edits=[], notes=[])
     if target:
@@ -157,7 +144,7 @@ def report(index, root):
                 for archive in archives:
                     require(SHA256.fullmatch(archive["sha256"] or ""), f"{archive['name']}: missing or invalid SHA-256")
         result["verdict"] = f"new version {target} on every platform"
-        result["edits"] = pin_edits(root, target, litert, android, bundles)
+        result["edits"] = pin_edits(root, pinned, target, litert, android, bundles)
         result["notes"] = [
             "The edits above are the pin values only, not the whole move (the lock's previous block, its "
             "captures entry and the Android build facts are left out).",
@@ -182,8 +169,7 @@ def report(index, root):
 def print_text(result):
     for platform, row in result["platforms"].items():
         newest = row["newest"] or "none"
-        registered = f"lock pin {row['lock_pin']} since {row['since']}" if "lock_pin" in row else f"since {row['since']}"
-        print(f"{platform}: pinned {row['pinned']} ({registered}), newest {newest} "
+        print(f"{platform}: pinned {row['pinned']} (since {row['since']}), newest {newest} "
               f"({', '.join(row['variants'])})")
     print(result["verdict"])
     for edit in result["edits"]:

@@ -194,6 +194,23 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertIn("invalid cells path ../outside.cells", error)
 
+    def test_scheduled_matrix_preserves_manual_and_excluded_rows(self):
+        self.write_index()
+        path = self.root / ROWS
+        controls = (
+            f"android litert-lm org/manual-gpu short-chat backend=gpu engine-build={OLD}-pregpu manual=1\n"
+            f"android litert-lm org/excluded-gpu short-chat backend=gpu engine-build={OLD}-pregpu exclude=review-only\n"
+        ).encode()
+        with path.open("ab") as stream:
+            stream.write(controls)
+
+        status, _, error = self.run_bump(allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        changed = path.read_bytes()
+        self.assertTrue(changed.endswith(controls), changed.splitlines()[-2:])
+        self.assertIn(f"engine-build={TARGET}-pregpu file=fixture.litertlm".encode(), changed)
+
     def test_full_move_and_repeat(self):
         self.write_index()
         old_lock = pin_bump.read_json(self.root / pin_bump.LOCK)["arms"]["litert-lm"]
@@ -232,6 +249,7 @@ class PinBumpTest(unittest.TestCase):
         self.assertIn(f"litert-lm-swift-benchmarkinfo-turns-{OLD}.patch", report)
         self.assertIn("android/bench/test_longctx*.py", report)
         for check in ("runs none of them", "android/bench/run_cell.py", "android/bench/parsers.py",
+                      "model filenames and SHA-256", "matrices/dashboard-stress-v1-s26-android.cells",
                       "qwen35-protocol-s26-android.cells", "CLiteRTLM_mac.xcframework.zip",
                       "CLiteRTLM.xcframework.zip", "git apply --check", "iPhone 18 Pro",
                       "Galaxy S26, Pixel 8a and Pixel 11 Pro", "new engine stamp"):

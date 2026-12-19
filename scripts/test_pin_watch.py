@@ -1,9 +1,12 @@
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import pin_watch
 
@@ -54,7 +57,7 @@ class PinWatchTest(unittest.TestCase):
         (self.root / "weekly.cells").write_text(f"android litert-lm model short-chat engine-build={PIN}-pregpu\n")
         bootstrap = self.root / pin_watch.BOOTSTRAP
         bootstrap.parent.mkdir(parents=True)
-        bootstrap.write_text(f'LITERTLM_TAG="${{LITERTLM_TAG:-{PIN}}}"\n')
+        self.write_bootstrap(PIN)
 
     def save(self, path, data):
         path = self.root / path
@@ -64,6 +67,9 @@ class PinWatchTest(unittest.TestCase):
 
     def check(self, index):
         return pin_watch.report(index, self.root)
+
+    def write_bootstrap(self, tag):
+        (self.root / pin_watch.BOOTSTRAP).write_text(f'LITERTLM_TAG="${{LITERTLM_TAG:-{tag}}}"\n')
 
     def test_no_version_newer_than_the_pins(self):
         result = self.check(index_for(PIN))
@@ -125,6 +131,7 @@ class PinWatchTest(unittest.TestCase):
             block["tag"] = "v0.20.1"
         self.save(pin_watch.LOCK, lock)
         self.save(pin_watch.ANDROID_PINS, {"android_pins": {"litert-lm": "v0.20.1"}})
+        self.write_bootstrap("v0.20.1")
         result = self.check(index)
         self.assertIsNone(result["new_version"])
         self.assertEqual(result["blocked_platforms"], ["macos-arm64"])
@@ -134,6 +141,7 @@ class PinWatchTest(unittest.TestCase):
             block["tag"] = "v0.19.0"
         self.save(pin_watch.LOCK, lock)
         self.save(pin_watch.ANDROID_PINS, {"android_pins": {"litert-lm": "v0.19.0"}})
+        self.write_bootstrap("v0.19.0")
         for platform in ("android-arm64", "ios-arm64"):
             for variant in PLATFORMS[platform]:
                 archive(index, platform, "v0.20.1", variant)
@@ -142,14 +150,34 @@ class PinWatchTest(unittest.TestCase):
         mac = next(edit for edit in result["edits"] if edit["key"] == "arms.litert-lm.mac.tag")
         self.assertEqual(mac["archives"][0]["name"], name)
 
-    def test_upgrade_must_be_newer_than_the_highest_platform_pin(self):
+    def test_disagreeing_lock_tags_are_refused_without_newer_bundles(self):
         lock = json.loads((self.root / pin_watch.LOCK).read_text())
         lock["arms"]["litert-lm"]["ios"]["tag"] = NEXT
         self.save(pin_watch.LOCK, lock)
-        result = self.check(index_for(NEXT))
-        self.assertEqual(result["platforms"]["android"]["pinned"], PIN)
-        self.assertEqual(result["platforms"]["ios"]["pinned"], NEXT)
-        self.assertIsNone(result["new_version"])
+        with self.assertRaisesRegex(ValueError, rf"old pin mismatch: .*ios={NEXT}"):
+            self.check(index_for(PIN))
+
+    def test_drifted_bootstrap_exits_without_a_proposal(self):
+        old, target, drifted = "v900.0.0", "v900.0.1", "v900.0.2"
+        self.save(pin_watch.LOCK, {"arms": {"litert-lm": {
+            block: dict(tag=old, since="2099-01-01") for block in ("mac", "ios", "android")
+        }}})
+        self.save(pin_watch.ANDROID_PINS, {"android_pins": {"litert-lm": old}})
+        self.write_bootstrap(drifted)
+        index_path = self.save("index.json", index_for(target))
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.object(pin_watch, "ROOT", self.root), redirect_stdout(stdout), redirect_stderr(stderr):
+            status = pin_watch.main(["--index", str(index_path), "--json"])
+
+        self.assertEqual(status, 2, stdout.getvalue() + stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), "")
+        error = stderr.getvalue()
+        self.assertIn("old pin mismatch", error)
+        for block in ("mac", "ios", "android"):
+            self.assertIn(f"{pin_watch.LOCK} {block}={old}", error)
+        self.assertIn(f"{pin_watch.ANDROID_PINS}={old}", error)
+        self.assertIn(f"{pin_watch.BOOTSTRAP}={drifted}", error)
 
     def test_bench_entrypoint_and_exit_codes(self):
         bench = pin_watch.ROOT / "bench"

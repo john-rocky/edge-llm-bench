@@ -22,6 +22,9 @@ import zlib
 sys.dont_write_bytecode = True
 
 from release_manifest import PLATFORMS, SHA256, VERSION, by_key, read_json, require
+import litert_weekly_pin
+from litert_weekly_pin import DEFAULT_TAG, LOCK_BLOCKS, coherent_tag
+from validate_cells import parse_line
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/scripts"))
 from pins_add import Refused, TOOLS, build_entry, sha256_file
@@ -29,15 +32,13 @@ from release_litert_lm_android import LIBRARY, ReleaseError, checksums
 
 PUBLIC_INDEX = "https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json"
 RELEASE_DOWNLOAD = "https://github.com/john-rocky/edge-llm-bench/releases/download"
-LOCK = Path("environment.lock.json")
-PINS = Path("android/engine-pins.json")
-BOOTSTRAP = Path("ios/BenchmarkApp/scripts/bootstrap.sh")
+LOCK = Path(litert_weekly_pin.LOCK)
+PINS = Path(litert_weekly_pin.ANDROID_PINS)
+BOOTSTRAP = Path(litert_weekly_pin.BOOTSTRAP)
 SCHEDULE = Path("ops/dashboard-v1/schedule.json")
 REPORT = Path("pin-bump-report.md")
 BIN = Path("android/bin")
 WEEKLY = {"macos": ("standard",), "ios": ("standard",), "android": ("standard", "pregpu")}
-LOCK_BLOCKS = ("mac", "ios", "android")
-DEFAULT_TAG = re.compile(r'^(LITERTLM_TAG="\$\{LITERTLM_TAG:-)(' + VERSION + r')(\}")$', re.M)
 HISTORY_FIELDS = (
     "tag", "since", "note", "previous", "tag_built", "observed",
     "litert_lm_main_sha256", "gpu_so_count", "litert_lm_advanced_main_sha256",
@@ -114,18 +115,7 @@ def checkout_lock(root):
 
 
 def current_tag(litert, pins, bootstrap, target, expected):
-    matches = list(DEFAULT_TAG.finditer(bootstrap))
-    require(len(matches) == 1, f"{BOOTSTRAP}: expected one LiteRT-LM default")
-    tags = {f"{LOCK} {block}": litert[block]["tag"] for block in LOCK_BLOCKS}
-    tags[str(PINS)] = pins["android_pins"]["litert-lm"]
-    tags[str(BOOTSTRAP)] = matches[0][2]
-    for field in ("tag_built", "observed"):
-        if field in litert["android"]:
-            tags[f"{LOCK} android.{field}"] = litert["android"][field]
-    require(len(set(tags.values())) == 1,
-            "old pin mismatch: " + ", ".join(f"{path}={tag}" for path, tag in tags.items()))
-    old = next(iter(tags.values()))
-    require(re.fullmatch(VERSION, old), f"invalid old pin {old!r}")
+    old = coherent_tag(litert, pins, bootstrap)
     if old == target and expected:
         require(all(litert[block].get("previous", {}).get("tag") == expected for block in LOCK_BLOCKS),
                 f"{target} is already pinned, but the previous platform pins do not all match {expected}")
@@ -161,9 +151,11 @@ def matrix_edits(root, files, old, target):
         lines, count = [], 0
         for raw in source.splitlines(keepends=True):
             row, mark, comment = raw.partition("#")
-            if row.split()[:2] == ["android", "litert-lm"]:
-                row, changed = pattern.subn(f"engine-build={target}-pregpu", row)
-                count += changed
+            if row.split(maxsplit=2)[:2] == ["android", "litert-lm"] and pattern.search(row):
+                _, _, _, _, opts = parse_line(row)
+                if not (opts.get("manual") or opts.get("exclude")):
+                    row = pattern.sub(f"engine-build={target}-pregpu", row)
+                    count += 1
             lines.append(row + mark + comment)
         if count:
             edits[path] = "".join(lines).encode("utf-8")
