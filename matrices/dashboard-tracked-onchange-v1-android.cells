@@ -178,7 +178,7 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- Qwen3.6 27B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: mlx-swift
 
 # --- Gemma 4 31B: no complete set. w4 no file: litert-lm; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, mlx-swift
 

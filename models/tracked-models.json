@@ -11160,7 +11160,14 @@
      "shards": 1,
      "bytes": 17746370560,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Muse-Glimmer-1.5-30B_muse-glimmer-1.5-30b.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
