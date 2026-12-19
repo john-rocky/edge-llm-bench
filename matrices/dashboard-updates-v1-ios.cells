@@ -1,6 +1,0 @@
-# Model updates on the iPhone 18 Pro: LFM3-1.7B's old and new LiteRT-LM file side by side on the GPU, LiteRT-LM v0.21.0,
-# 1,024 tokens in, 256 out, context 2,048 (since 2026-12-19). The ids are the compiled catalog's. The session anchor row
-# first, as every weekly file. The Mac's rows: matrices/dashboard-updates-v1-mac.cells.
-ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 long-context-1024-gen256 context-tokens=2048
-ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048

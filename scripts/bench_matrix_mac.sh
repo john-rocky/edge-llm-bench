@@ -51,7 +51,10 @@
 # folder, the revision and both options are capture identity. ORTGENAI_SMOKE=<note>
 # stamps the records as a smoke (conditions.capturePurpose smoke) instead of a
 # measurement; ORTGENAI_QUIET_LABEL names the quiet window the session runs in.
-# A cells file whose mac rows are all uzu / onnxruntime-genai needs no yardstick.
+#
+# litert-lm backend=npu cells use the pinned CoreAI dispatch in LITERTLM_NPU_PYTHON.
+# Both instruments append schema-v1 records directly (docs/coreai-arm-v1.md).
+# A file of only these, uzu and onnxruntime-genai cells needs no yardstick.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -74,6 +77,7 @@ UZU_PYTHON="${UZU_PYTHON:-python3}"
 UZU_MODEL_DIR="${UZU_MODEL_DIR:-$REPO/models/uzu}"
 ET_PYTHON="${ET_PYTHON:-python3}"
 ORTGENAI_PYTHON="${ORTGENAI_PYTHON:-$HOME/.venvs/ortgenai-0.17.1/bin/python}"
+LITERTLM_NPU_PYTHON="${LITERTLM_NPU_PYTHON:-/Volumes/NVWORK/work/lm021-npu/bin/python}"
 DRY_RUN=0
 # Core AI bundles are side-loaded, one folder per catalog id (CoreAIRuntime.bundleSpec):
 # <BENCH_COREAI_MODELS_DIR>/<folder>/{metadata.json, <name>.aimodel | .aimodelc, tokenizer/}.
@@ -281,8 +285,31 @@ run_ort_cell(){
     --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
 }
 
+mac_cells(){
+  # Use the side arm's own name for binary selection, capture and FAILURES.txt
+  # (session_check never counts its records towards the yardstick's litert-lm).
+  cells_for mac "$1" | awk '
+    { sub(/\r$/, "") }
+    $1 == "litert-lm" && / backend=npu( |$)/ { $1 = "litert-lm-npu" }
+    { print }'
+}
+
+run_npu_cell(){
+  if [ ! -x "$LITERTLM_NPU_PYTHON" ]; then
+    [ "$DRY_RUN" = 1 ] && printf 'DRY-RUN '
+    echo "SKIPPED $rt $mid $task reason=litertlm-npu-venv-missing ($LITERTLM_NPU_PYTHON)"
+    return 75
+  fi
+  USE_OS_COREAI=1 "$LITERTLM_NPU_PYTHON" "$REPO/scripts/litertlm_npu_mac.py" "${npu_args[@]}" \
+    --output "$OUT/${slug}.jsonl" "$@"
+}
+
 run_capture(){
-  if [ "$rt" = "onnxruntime-genai" ]; then run_ort_cell; else run_ys_cell; fi
+  case "$rt" in
+    onnxruntime-genai) run_ort_cell ;;
+    litert-lm-npu) run_npu_cell ;;
+    *) run_ys_cell ;;
+  esac
 }
 
 guard(){
@@ -403,6 +430,29 @@ run_cell(){
         || echo "DRY-RUN executorch $mid $task: not runnable as staged (above)"
       return 0
     fi
+  fi
+  if [ "$rt" = "litert-lm-npu" ]; then
+    local npu_file npu_rev check rc
+    local -a npu_args
+    npu_file="$(cell_opt file "" "${opts[@]}")"
+    npu_rev="$(cell_opt revision "" "${opts[@]}")"
+    slug="${slug}_$(printf '%s' "$npu_file|$npu_rev" | shasum -a 256 | cut -c1-12)"
+    npu_args=(--model-id "$mid" --file "$npu_file" --revision "$npu_rev" --backend "$backend"
+              --task "$task" --context-tokens "$ctx" --runs "$runs" --pause "${LITERTLM_NPU_PAUSE:-0}")
+    if [ "$DRY_RUN" = 1 ]; then
+      run_npu_cell --dry-run
+      rc=$?
+      [ "$rc" = 75 ] && return 0
+      return "$rc"
+    fi
+    # Missing inputs cost no cooldown.
+    check="$(run_npu_cell --check)"
+    rc=$?
+    case "$rc" in
+      0) ;;
+      75) echo "$check" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      *) echo "FAIL $rt $mid $task preflight (exit $rc)" | tee -a "$OUT/FAILURES.txt"; return ;;
+    esac
   fi
   local -a ort_args=()
   if [ "$rt" = "onnxruntime-genai" ]; then
@@ -550,11 +600,14 @@ run_cell(){
     return ;;
   esac
 
-  if [ "$rt" = "onnxruntime-genai" ]; then
+  if [ "$rt" = "onnxruntime-genai" ] || [ "$rt" = "litert-lm-npu" ]; then
     log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
-    if ! run_capture; then
-      echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt"
-    fi
+    run_capture
+    case "$rt:$?" in
+      *:0) ;;
+      litert-lm-npu:75) echo "SKIPPED $rt $mid $task reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      *) echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt" ;;
+    esac
     post_capture_gate
     return
   fi
@@ -610,7 +663,7 @@ post_capture_gate(){
   # quarantined (.jsonl.attempt1 — kept in raw, outside build_summary's
   # *.jsonl glob) and the cell re-runs ONCE after a real cooldown. SHORT is
   # never retried here — that is a failure, and failed runs stay. bash dynamic
-  # scope: rt/mid/task/runs/slug (and ort_args / extra) are run_cell locals.
+  # scope: rt/mid/task/runs/slug (and ort_args / npu_args / extra) are run_cell locals.
   local gate gate2
   if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
     gate="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
@@ -644,14 +697,13 @@ cmd_run(){
   python3 "$REPO/scripts/validate_cells.py" "$cells_file" || exit 1
   if [ "$DRY_RUN" = 1 ]; then
     local first=1 dry_line
-    while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(cells_for mac "$cells_file")
+    while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(mac_cells "$cells_file")
     return
   fi
-  # The yardstick runs every mac row but the uzu and onnxruntime-genai ones (own drivers).
-  if cells_for mac "$cells_file" 2>/dev/null | awk '{print $1}' | grep -qvxE 'uzu|onnxruntime-genai'; then
+  if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu' >/dev/null; then
     check_binary
   else
-    echo "yardstick: not needed (every mac cell is uzu / onnxruntime-genai)"
+    echo "yardstick: not needed (every mac cell uses a Python driver)"
   fi
   guard
   mkdir -p "$OUT"
@@ -660,7 +712,7 @@ cmd_run(){
   local -a cell_lines=()
   local line
   while IFS= read -r line; do cell_lines+=("$line"); done \
-    < <(cells_for mac "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
+    < <(mac_cells "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
 
   # ROUNDS=N (default 1): the whole cell list N times, one launch of `runs`
   # runs per cell per round, order reversed on even rounds (ROUND_ALTERNATE=1,

@@ -99,6 +99,8 @@ def arm_of(plat, runtime, opts):
     GPU arm keeps the bare `litert-lm` every Apple row has carried (yardstick
     --litert-backend). onnxruntime-genai carries its backend on every platform
     (onnxruntime-genai-cpu / onnxruntime-genai-webgpu)."""
+    if plat == "mac" and runtime == "litert-lm" and opts.get("backend") == "npu":
+        return "litert-lm-npu"
     if runtime == "onnxruntime-genai" and opts.get("backend"):
         return f"{runtime}-{opts['backend']}"
     if plat == "android" and runtime == "litert-lm" and opts.get("ynnpack") == "0":

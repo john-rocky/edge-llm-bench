@@ -82,7 +82,7 @@ REGIMES = {"cold", "warm"}
 # tool moves it (windows/README.md "Two GPUs")
 ADAPTERS = {"igpu"}
 BACKENDS = {"cpu", "gpu", "npu"}
-# the backends of the Mac / iPhone LiteRT-LM rows and of the asr / vl instruments
+# the yardstick and iPhone LiteRT-LM backends and the asr / vl instruments
 CPU_GPU = {"cpu", "gpu"}
 # an Android llama.cpp row: no backend= = the CPU arm `llama.cpp` (the pinned official CPU
 # build, or with engine-build= another CPU build, e.g. one built from source, as a side
@@ -286,7 +286,18 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     errors.append(f"{where}: an ios executorch row needs runs>=2 (run 1 cold, the rest warm)")
             if rt != "uzu" and "thinking" in opts:
                 errors.append(f"{where}: thinking= currently belongs to uzu cells only")
-            if rt == "onnxruntime-genai":
+            mac_npu = plat == "mac" and rt == "litert-lm" and opts.get("backend") == "npu"
+            if mac_npu:
+                # Only the pinned CoreAI file has this recipe and KV allocation.
+                import litertlm_npu_mac as npu
+                if mid != npu.MODEL or task not in (npu.TEXT, npu.NATIVE):
+                    errors.append(f"{where}: Mac LiteRT-LM NPU needs {npu.MODEL} and {npu.TEXT} or {npu.NATIVE}")
+                for key, want in (("context-tokens", str(npu.CONTEXT)), ("file", npu.FILE), ("revision", npu.REVISION)):
+                    if opts.get(key) != want:
+                        errors.append(f"{where}: Mac LiteRT-LM NPU needs {key}={want}")
+                if int(opts.get("runs", "1")) < 1 or "output-cap" in opts or "engine-counters" in opts:
+                    errors.append(f"{where}: Mac LiteRT-LM NPU needs positive runs and uses fixed engine counters and cap")
+            elif rt == "onnxruntime-genai":
                 # Every budget is explicit (docs/ortgenai-arm-v1.md): the backend is arm
                 # identity, file= is the GenAI folder in the repo, revision= its HF commit
                 # (one per repo: the three onnx-community Qwen3 repos have three), and
@@ -317,7 +328,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     if not local and not HF_REVISION.match(opts.get("revision", "")):
                         errors.append(f"{where}: onnxruntime-genai needs revision=<the 40-hex HF commit of the repo>")
             elif "revision" in opts:
-                errors.append(f"{where}: revision= currently belongs to onnxruntime-genai cells only")
+                errors.append(f"{where}: revision= is for onnxruntime-genai or Mac LiteRT-LM NPU cells only")
             if rt == "core-ai":
                 # The stock arm (docs/coreai-arm-v1.md): Apple's own exports on the stock path stamp
                 # core-ai-ane (CoreAIRuntime.recordRuntimeLabel), so backend=ane names the arm and
@@ -438,11 +449,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "actually run until the S26 first session hit it)")
             # backend=npu: the Android arms llama.cpp-npu (a side build's Hexagon HTP) and
             # litert-lm-npu (the Qualcomm dispatch), the Windows arm litert-lm-npu (the Intel
-            # OpenVINO dispatch); the Mac / iPhone runners take cpu|gpu
+            # OpenVINO dispatch), and the Mac Python arm (Apple CoreAI dispatch)
             if opts.get("backend") == "npu" and not (
                     (plat == "android" and rt in ("llama.cpp", "litert-lm"))
-                    or (plat == "windows" and rt == "litert-lm")):
-                errors.append(f"{where}: backend=npu is an android llama.cpp / litert-lm or a windows "
+                    or (plat in ("mac", "windows") and rt == "litert-lm")):
+                errors.append(f"{where}: backend=npu is an android llama.cpp / litert-lm or a mac / windows "
                               "litert-lm row only")
             if plat == "android" and rt == "llama.cpp":
                 if opts.get("backend") and opts["backend"] not in ANDROID_LLAMA_BACKENDS:
@@ -548,10 +559,10 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     elif SCHEDULE_PLATFORM.get(dev.get("platform"), dev.get("platform")) != plat:
                         errors.append(f"{where}: exclude-on device {key!r} is a "
                                       f"{dev.get('platform')} device; the row is {plat}")
-            # uzu and the Mac onnxruntime-genai driver resolve HF ids themselves (no
+            # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
             if (catalog is not None and plat not in ("android", "windows") and rt != "uzu"
-                    and not (plat == "mac" and rt == "onnxruntime-genai")
+                    and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):
                     errors.append(f"{where}: model id {mid!r} not in the "

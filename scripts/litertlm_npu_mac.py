@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""One Mac litert-lm backend=npu cell, using LiteRT-LM's Apple CoreAI dispatch.
+
+Run with LITERTLM_NPU_PYTHON through bench_matrix_mac.sh (docs/coreai-arm-v1.md).
+One process per cell, one schema-v1 line per run. Exit 75 means missing inputs.
+"""
+import argparse
+from contextlib import contextmanager, ExitStack
+import datetime as dt
+import hashlib
+import importlib.metadata
+import json
+import math
+import os
+from pathlib import Path
+import re
+import sys
+import time
+import traceback
+import uuid
+
+from asr_rtf_mac import device_info, host_snapshot, sha256
+from cell_gate import degenerate
+from gen_task_prompts import PROMPTS, VERSIONS
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "android" / "bench"))
+from parsers import text_integrity  # noqa: E402  (the screen the ORT Mac long-context runs carry)
+MODEL = "litert-community/gemma-4-E2B-it-litert-lm"
+FILE = "gemma-4-E2B-it_coreai_4k.litertlm"
+REVISION = "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+SHA256 = "b2fd0e7f8e1c13ff99b4046b1d6184595e8ad607c71ad8dba1b46f08c858293e"
+CONTEXT = 4096
+TEXT = "long-context-1024-gen256"
+NATIVE = "native-benchmark-1024x256"
+PROMPT, BUDGET = PROMPTS[TEXT]
+RUNTIME = "litert-lm-npu"
+PACKAGES = {"litert-lm": "0.21.0", "ai-edge-litert-sdk-apple-coreai": "2.5.0"}
+QUANT = ("compiled Neural Engine decoder (weight types unreadable), prefer_activation_type fp16, "
+         "embedding INT2, per-layer embedding INT4")
+STAMP = "litert-lm-npu-mac-v1"
+DISPATCH = "Initializing Apple CoreAI Dispatch backend"
+DELEGATE = "DispatchDelegate::Initialize "
+PREFILL = re.compile(r'Detected NPU prefill size: ([1-9]\d*) \(signature "(prefill_\1)"\)\.$')
+# liblitert-lm.dylib 0.21.0 has no message for an NPU graph moved to the CPU; its
+# CPU fallback wordings are for other paths. A run that logs one still fails.
+# CPU sampling is only the token pick, not the model.
+FALLBACK = re.compile(r"fall(?:ing)?\s*back to (?:the )?CPU(?! sampling)", re.I)
+
+
+def model_path():
+    home = Path(os.environ.get("HF_HOME", "~/.cache/huggingface")).expanduser()
+    hub = Path(os.environ.get("HF_HUB_CACHE", home / "hub")).expanduser()
+    return hub / ("models--" + MODEL.replace("/", "--")) / "snapshots" / REVISION / FILE
+
+
+def rel(path):
+    return os.path.relpath(path, REPO)
+
+
+def hide_home(value):
+    home = str(Path.home().resolve())
+    return "~" if value == home else value.replace(home + os.sep, "~/")
+
+
+@contextmanager
+def capture_log(path):
+    """Capture the native library's file descriptors, including C++ stderr."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    with path.open("wb") as log, ExitStack() as stack:
+        for fd in (1, 2):
+            saved = os.dup(fd)
+            stack.callback(os.close, saved)
+            stack.callback(os.dup2, saved, fd)
+            os.dup2(log.fileno(), fd)
+        with path.open(errors="replace") as reader:
+            yield reader
+    # LiteRT echoes the absolute cache path and Python warnings name the script.
+    # session_check scans the log alongside the JSONL.
+    raw = path.read_bytes()
+    clean = raw.replace(os.fsencode(Path.home().resolve()) + b"/", b"~/")
+    if clean != raw:
+        path.write_bytes(clean)
+
+
+def read_evidence(log, dispatch, engine_lines):
+    # The dispatch API initializes once per process. Each new engine must supply
+    # its own delegate lines, even if the compiled model came from the cache.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    for line in log:
+        line = line.rstrip()
+        message = line.rsplit("] ", 1)[-1]
+        if message == DISPATCH:
+            dispatch = [line]
+        elif message.startswith(DELEGATE) or PREFILL.fullmatch(message) or FALLBACK.search(line):
+            engine_lines.append(line)
+    return dispatch, engine_lines
+
+
+def cache_built(cache_dir):
+    # LiteRT-LM 0.21.0 writes the compiled Core AI model as
+    # litert_coreai_cache_<hash>/main.aimodel/. Any other entry, or an empty
+    # bundle, is not a built cache.
+    for entry in cache_dir.iterdir():
+        bundle = entry / "main.aimodel"
+        if entry.name.startswith("litert_coreai_cache_") and bundle.is_dir() and any(bundle.iterdir()):
+            return True
+    return False
+
+
+def backend_registered(dispatch, engine_lines):
+    # The prefill signature is the engine's chunk size, not the prompt length.
+    prefills = {m.group(2) for line in engine_lines if (m := PREFILL.search(line))}
+    initialized = {line.split(DELEGATE, 1)[1] for line in engine_lines if DELEGATE in line}
+    fallback = any(FALLBACK.search(line) for line in engine_lines)
+    return bool(dispatch and prefills) and {"decode", *prefills} <= initialized and not fallback
+
+
+def benchmark(lm, path, options, metrics):
+    start = time.perf_counter()
+    with lm.Benchmark(str(path), **options, prefill_tokens=1024, decode_tokens=256,
+                      enable_speculative_decoding=False) as bench:
+        bench._get_or_create_engine()
+        metrics["engineCreateSeconds"] = time.perf_counter() - start
+        info = bench.run()
+        if not math.isfinite(info.init_time_in_second) or info.init_time_in_second < 0:
+            raise ValueError("invalid native init time")
+        metrics["engineInitSeconds"] = info.init_time_in_second
+        metrics["firstTokenLatencyMS"] = info.time_to_first_token_in_second * 1000
+        return info
+
+
+def generate(lm, engine, metrics):
+    start = time.perf_counter()
+    with engine.create_conversation(sampler_config=lm.SamplerConfig(top_k=1, temperature=0.0),
+                                    max_output_tokens=BUDGET, enable_speculative_decoding=False) as conv:
+        parts = []
+        for chunk in conv.send_message_stream(PROMPT):
+            if not parts:
+                metrics["firstTokenLatencyMS"] = (time.perf_counter() - start) * 1000
+            parts.append(str(chunk))
+        return conv.get_benchmark_info(), "".join(parts)
+
+
+def read_metrics(info, metrics, native):
+    # BenchmarkInfo counts tokens. A streamed chunk need not be one token.
+    counts = info.last_prefill_token_count, info.last_decode_token_count
+    if not all(type(n) is int and n > 0 for n in counts):
+        raise ValueError(f"invalid token counts {counts}")
+    metrics.update(promptTokenCount=counts[0], generatedTokenCount=counts[1])
+    valid_counts = counts == (1024, 256) if native else counts[0] >= 1000
+    if not valid_counts or counts[1] > BUDGET or sum(counts) > CONTEXT:
+        raise ValueError(f"unexpected token counts {counts}")
+    rates = {"promptTokensPerSecond": info.last_prefill_tokens_per_second,
+             "decodeTokensPerSecond": info.last_decode_tokens_per_second}
+    for key, value in {**rates, "firstTokenLatencyMS": metrics.get("firstTokenLatencyMS")}.items():
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"invalid {key}: {value}")
+    metrics.update(rates)
+
+
+def start_record(args, k, model, device, log_path):
+    native = args.task == NATIVE
+    before = host_snapshot()
+    metrics = {"coldRun": k == 1, "firstEver": k == 1 and args.first_ever,
+               "contextTokensConfigured": CONTEXT, "harnessStamp": STAMP,
+               "initialThermalState": before["thermal"]}
+    conditions = {"backend": "npu", "contextTokens": CONTEXT, "contextBudget": CONTEXT,
+                  "maxOutputTokens": BUDGET, "outputTokenBudget": BUDGET, "speculativeDecoding": False,
+                  "runIndex": k, "runsInProcess": args.runs, "warm": k > 1,
+                  "regime": "cold" if k == 1 else "warm", "pauseBetweenRunsSeconds": args.pause,
+                  "cacheDir": hide_home(str(args.cache_dir)), "engineReused": not native and k > 1}
+    provenance = {"harness": "scripts/litertlm_npu_mac.py", "campaign": rel(args.output.parent),
+                  "rawLog": rel(log_path), "enginePid": os.getpid(), "packages": PACKAGES,
+                  "USE_OS_COREAI": os.environ["USE_OS_COREAI"], "hostBefore": before}
+    record = {"schemaVersion": 1, "id": str(uuid.uuid4()),
+              "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+              "runtime": RUNTIME, "engineVersion": PACKAGES["litert-lm"],
+              "engineArtifact": "ai-edge-litert-sdk-apple-coreai " + PACKAGES["ai-edge-litert-sdk-apple-coreai"],
+              "model": model, "task": args.task, "device": device, "metrics": metrics,
+              "harnessStamp": STAMP, "conditions": conditions, "provenance": provenance}
+    if native:
+        conditions["nativeBenchmark"] = {"prefillTokens": 1024, "decodeTokens": 256}
+    else:
+        conditions.update(promptVersion=VERSIONS[TEXT], sampler="greedy", thinking=False)
+        provenance.update(promptSource="scripts/gen_task_prompts.py",
+                          promptSha256=hashlib.sha256(PROMPT.encode()).hexdigest())
+    return record
+
+
+def run_cell(args, path):
+    native = args.task == NATIVE
+    logs = args.output.parent / "litertlm-npu-logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    log_path = logs / f"{args.output.stem}_{uuid.uuid4().hex}.log"
+    args.cache_dir = args.cache_dir.expanduser().resolve()
+    device = device_info()
+    model = {"id": MODEL, "file": FILE, "hfRevision": REVISION, "sha256": SHA256,
+             "bytes": path.stat().st_size, "quantization": QUANT}
+    dispatch, engine_lines = [], []
+    engine = None
+    failures = []
+    with capture_log(log_path) as log, ExitStack() as stack:
+        import litert_lm as lm
+
+        for k in range(1, args.runs + 1):
+            if k > 1 and args.pause:
+                time.sleep(args.pause)
+            record = start_record(args, k, model, device, log_path)
+            metrics, conditions = record["metrics"], record["conditions"]
+            errors = []
+            repetition = False
+            try:
+                if native or engine is None:
+                    engine_lines = []
+                    # The SDK reports caching enabled but no per-load hit counter.
+                    args.cache_dir.mkdir(parents=True, exist_ok=True)
+                    hit = cache_built(args.cache_dir)
+                    conditions.update(cachePopulatedBefore=hit, cacheHit=hit)
+                    metrics["firstEver"] = metrics["firstEver"] or not hit
+                    options = dict(backend=lm.Backend.NPU(), max_num_tokens=CONTEXT, cache_dir=str(args.cache_dir))
+                if native:
+                    info = benchmark(lm, path, options, metrics)
+                else:
+                    if engine is None:
+                        start = time.perf_counter()
+                        engine = stack.enter_context(lm.Engine(str(path), **options, enable_benchmark=True))
+                        metrics["engineCreateSeconds"] = time.perf_counter() - start
+                    info, text = generate(lm, engine, metrics)
+                    decoded = logs / f"{log_path.stem}_run{k}.decoded.txt"
+                    decoded.write_text(text)
+                    record["provenance"]["decodedText"] = rel(decoded)
+                    record["outputSample"] = text[:200]
+                    if not text.strip():
+                        errors.append("empty reply")
+                    # Every text run carries its own verdict: a record with textCheck turns
+                    # the session's reply screen off for the whole cell.
+                    verdict = text_integrity(text)
+                    if degenerate(record["outputSample"], 0.5) and "text-repetition-loop" not in verdict["flags"]:
+                        verdict["flags"].append("text-repetition-loop")
+                        verdict["status"] = "FAIL"
+                        verdict["method"] += " + cell_gate.degenerate(outputSample, 0.5)"
+                    conditions["textCheck"] = verdict
+                    repetition = verdict["status"] == "FAIL"
+                read_metrics(info, metrics, native)
+            except Exception as exc:
+                traceback.print_exc()
+                errors.append(f"{type(exc).__name__}: {exc}")
+            after = host_snapshot()
+            metrics["finalThermalState"] = after["thermal"]
+            record["provenance"]["hostAfter"] = after
+            dispatch, engine_lines = read_evidence(log, dispatch, engine_lines)
+            conditions["backendRegistered"] = dispatch + engine_lines
+            if not backend_registered(dispatch, engine_lines):
+                conditions["protocolFlags"] = ["backend-not-registered"]
+                errors.append("missing Apple CoreAI dispatch, decode or matching prefill delegate evidence")
+            record["status"] = "failed" if errors or repetition else "ok"
+            if errors:
+                record["failureDetail"] = hide_home("; ".join(errors))
+                for key in ("decodeTokensPerSecond", "promptTokensPerSecond", "firstTokenLatencyMS"):
+                    metrics.pop(key, None)
+            elif repetition:
+                # Keep rates and finish the capture so the gate sees DEGENERATE,
+                # never DEAD or SHORT. textCheck excludes this run from pools.
+                record["failureDetail"] = ",".join(conditions["textCheck"]["flags"])
+            with args.output.open("a") as out:
+                out.write(json.dumps(record, ensure_ascii=True, allow_nan=False) + "\n")
+            if record["status"] == "failed":
+                failures.append(f"run {k}: {record['failureDetail']}")
+            if errors:
+                break
+    print(f"{'FAILED' if failures else 'OK'} {RUNTIME} {args.task} {k}/{args.runs} runs, log {rel(log_path)}")
+    for failure in failures:
+        print(failure, file=sys.stderr)
+    return 1 if failures else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--model-id", choices=[MODEL], required=True)
+    ap.add_argument("--file", choices=[FILE], required=True)
+    ap.add_argument("--revision", choices=[REVISION], required=True)
+    ap.add_argument("--backend", choices=["npu"], required=True)
+    ap.add_argument("--context-tokens", type=int, choices=[CONTEXT], required=True)
+    ap.add_argument("--task", choices=[TEXT, NATIVE], required=True)
+    ap.add_argument("--runs", type=int, default=1)
+    ap.add_argument("--pause", type=float, default=0)
+    ap.add_argument("--first-ever", action="store_true")
+    ap.add_argument("--cache-dir", type=Path, default=Path(os.environ.get(
+        "LITERTLM_NPU_CACHE_DIR", Path.home() / ".cache/edge-llm-bench/litert-lm-npu" / REVISION)))
+    ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check", action="store_true", help="check staging and package versions before cooldown")
+    args = ap.parse_args(argv)
+    if args.runs < 1 or not math.isfinite(args.pause) or args.pause < 0:
+        ap.error("runs must be positive and pause nonnegative")
+    path = model_path()
+    if args.dry_run:
+        print(f"DRY-RUN {RUNTIME} {args.task} runs={args.runs} context-tokens={CONTEXT} "
+              f"model={path} staged={path.is_file()} cache={args.cache_dir} -> {args.output}")
+        return 0
+    if not path.is_file():
+        print(f"SKIPPED {RUNTIME} {MODEL} {args.task} reason=model-file-not-staged ({path})")
+        return 75
+    os.environ["USE_OS_COREAI"] = "1"
+    for package, expected in PACKAGES.items():
+        try:
+            actual = importlib.metadata.version(package)
+        except importlib.metadata.PackageNotFoundError:
+            print(f"SKIPPED {RUNTIME} {MODEL} {args.task} reason=missing-package ({package})")
+            return 75
+        if actual != expected:
+            ap.error(f"expected {package} {expected}, found {actual}")
+    if args.check:
+        return 0
+    digest = sha256(path)
+    if digest != SHA256:
+        ap.error(f"{path} sha256 {digest} does not match {SHA256}")
+    return run_cell(args, path)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

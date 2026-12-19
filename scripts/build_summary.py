@@ -290,8 +290,8 @@ def cpu_cap_start_drop_of(d):
 
 def backend_registered_of(d):
     """conditions.backendRegistered as the summary's backend_registered: "true" when the
-    Android runner read a llama.cpp side build's device lines and they showed the cell's
-    device (npu / gpu), "false" when the run carries protocolFlags backend-not-registered,
+    Android llama.cpp device lines or Mac LiteRT-LM CoreAI dispatch lines showed the
+    cell's backend, "false" when the run carries protocolFlags backend-not-registered,
     "" when the runner did not read them (every other row). A "false" run stays a row here;
     render_leaderboard.arm_row keeps it out of every metric pool."""
     c = d.get("conditions")
@@ -678,9 +678,9 @@ def main(argv=None):
             "pools into no number when `cpu_cap_drop_pct` is above the line\n"
             "(`render_leaderboard.CPU_CAP_MAX_DROP_PCT`, 15) and pools, counted, when it is at or\n"
             "below it (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` cpu-cap-rule).\n\n"
-            "`backend_registered` (after `cpu_max_freq`, 2026-10-07) is the Android runner's reading of a\n"
-            "llama.cpp side build's own device lines (`conditions.backendRegistered`; the\n"
-            "`llama.cpp-npu` / `llama.cpp-gpu` arms): `true` when they show the cell's device,\n"
+            "`backend_registered` (after `cpu_max_freq`, 2026-10-07) reads the device lines in\n"
+            "`conditions.backendRegistered` for Android llama.cpp side builds and Mac LiteRT-LM NPU.\n"
+            "It is `true` when they show the cell's device,\n"
             "`false` when the record carries `backend-not-registered`, empty on every other row. A\n"
             "`false` run stays a row here and in raw but pools into no number\n"
             "(`render_leaderboard.arm_row`; `docs/dashboard-cells-v1.md` \"NPU and Android GPU\n"

@@ -2834,7 +2834,8 @@ def main():
          "recipe=r engine-build=v1.5.1-rebuild-x", None),
         ("mac executorch own-export/q-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-0.6B-x.pte "
          "recipe=r engine-build=v1.5.1-rebuild-x", "engine-build= is read for android"),
-        ("mac litert-lm m/l short-chat backend=npu", "backend=npu is an android"),
+        ("mac litert-lm m/l short-chat backend=npu", "Mac LiteRT-LM NPU needs"),
+        ("ios litert-lm m/l short-chat backend=npu", "backend=npu is an android"),
         ("android litert-lm m/l short-chat backend=npu file=x.litertlm", "go together"),
         # windows: the Intel dispatch, one file per SoC, the bundle's own KV cache
         ("windows litert-lm m/l short-chat backend=npu file=x_intel_PTL.litertlm", None),

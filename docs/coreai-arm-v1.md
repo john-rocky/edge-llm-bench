@@ -159,7 +159,7 @@ line says this launch's load specialized the bundle (`PreparedModel.isCached`, 4
 load), and the importer marks that launch's first record `firstEver` (fairness rule 2: a cache
 build is never the engine's speed).
 
-**The LiteRT-LM rows of the same cells** use LiteRT-LM's own `benchmark()` for the protocol
+**The yardstick LiteRT-LM rows of the same cells** use LiteRT-LM's own `benchmark()` for the protocol
 (`--litert-native-benchmark 1024x256 --context-tokens 2048`; `MediaPipeRuntime.nativeBenchmark`,
 185–209): the engine's `BenchmarkInfo`, on the engine's clock — prefill tok/s = the prefill turn's
 tokens ÷ its duration, decode tok/s = the decode turn's tokens ÷ its duration, TTFT = the prefill
@@ -179,6 +179,49 @@ page's tooltip and inspector, `cold_tps`; the detail table of `scripts/render_da
 session whose launches made one call each (the LiteRT-LM protocol sittings before 2026-10-08)
 headlines its cold median. One rule for both arms and every platform:
 `scripts/render_dashboard.py` `headline_regime`, which the dashboard page's `make_cell` follows.
+
+## Gemma 4 E2B on the Mac with LiteRT-LM NPU
+
+Run `scripts/bench_matrix_mac.sh run matrices/dashboard-coreai-v1-mac.cells` to include
+both `litert-lm backend=npu` cells beside `core-ai-ane`. The runner sets `USE_OS_COREAI=1`
+and calls `scripts/litertlm_npu_mac.py` with `$LITERTLM_NPU_PYTHON` (default
+`/Volumes/NVWORK/work/lm021-npu/bin/python`). Use a private venv with `litert-lm==0.21.0`,
+`litert-lm-api==0.21.0`, `ai-edge-litert-sdk-apple-coreai==2.5.0` and `coreai-core==1.0.0`.
+Stage `gemma-4-E2B-it_coreai_4k.litertlm` in the local Hub cache for
+`litert-community/gemma-4-E2B-it-litert-lm` at `c6a1202a829ddd234650c1adaebfa7215c935c8b`.
+The driver checks SHA-256 `b2fd0e7f8e1c13ff99b4046b1d6184595e8ad607c71ad8dba1b46f08c858293e`
+offline. Missing inputs produce a skip (exit 75).
+
+**These deployment profiles differ in context and bits.** The NPU file fixes context at
+4096. The Core AI rows use 2048. The compiled Neural Engine decoder hides its weight types.
+`prefer_activation_type` is fp16, the embedding is INT2 and the per-layer embedding is INT4.
+Core AI uses 4-bit k-means g32, 8-bit PLE gate/projection and int8 embedding and PLE tables.
+The LiteRT-LM GPU file mixes INT2, INT4 and INT8 decoder weights with INT8 matrix inputs
+and uses INT2 and INT4 for the two embedding tables.
+
+Both instruments write `litert-lm-npu` schema-v1 JSONL directly. Run 1 is cold and runs
+2..N are warm in one process. The text task uses a fresh greedy conversation on one engine
+per cell. Its TTFT runs from conversation creation to the first streamed chunk. Native
+calls build a fresh `Benchmark` engine each time and take TTFT from `BenchmarkInfo`.
+Both use its token counts and rates with speculative decoding off. Native runs require
+exactly 1024 prompt and 256 generated tokens. The text prompt requires at least 1000
+tokens. A repetition loop in the output sample fails `conditions.textCheck`. Its rates
+stay in the record so the gate can flag the loop without retrying. The summary excludes
+the failed text check from speed comparisons.
+
+`metrics.engineCreateSeconds` measures compilation or cache loading separately on each
+engine creation. `conditions.cacheDir` names the shared directory (override with
+`LITERTLM_NPU_CACHE_DIR`), with the home folder written as `~`. At each engine load,
+`conditions.cacheHit` uses `cachePopulatedBefore` as an estimate. The SDK reports
+whether caching is enabled but does not confirm individual hits. A missing or empty
+directory marks the launch `metrics.firstEver=true`, excluding it from speed comparisons.
+
+`conditions.backendRegistered` keeps `Initializing Apple CoreAI Dispatch backend` for
+the process and the engine's detected prefill signature and `DispatchDelegate::Initialize`
+lines. Each engine needs the process banner and its own delegates for both `decode` and
+the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
+`backend-not-registered`.
+`provenance.rawLog` points to the full log under the campaign's `litertlm-npu-logs/`.
 
 ## Inputs and staging
 

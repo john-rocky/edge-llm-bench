@@ -6,19 +6,21 @@
 # for it. The bundle fixes the KV allocation (the export's --max-context-length, the model id's
 # -ctx2048); context-tokens=2048 names it, as the other arms' 1K rows name theirs.
 #
-# Two instruments per model, both arms:
+# Each arm runs two instruments per model. Gemma 4 E2B has a third arm, LiteRT-LM NPU.
+# Its driver scripts/litertlm_npu_mac.py writes both instruments directly as schema-v1 records.
 #   long-context-1024-gen256  the 1K text task through the harness (the same prompt and record for
 #                             every arm); runs=4 = run 1 cold, runs 2-4 warm (the Mac headline is warm)
 #   native-benchmark-1024x256 each engine's own benchmark: Core AI = Apple's llm-benchmark
 #                             measurement (yardstick --coreai-native-benchmark; runs=4 = 4 timed
 #                             trials after the warmup trial, which is printed as trial 0, cold);
-#                             LiteRT-LM = its benchmark() (yardstick --litert-native-benchmark;
+#                             LiteRT-LM GPU = its benchmark() (yardstick --litert-native-benchmark;
 #                             runs=4 = 4 calls in one process, call 1 cold)
+#                             LiteRT-LM NPU = four Python Benchmark calls in one process, call 1 cold
 # The two instruments count differently (docs/coreai-arm-v1.md "Record fields and definitions"),
-# so their rows never pool. The LiteRT-LM rows are the same cells as
+# so their rows never pool. The yardstick LiteRT-LM rows are the same cells as
 # matrices/dashboard-longctx1024-v1.cells and dashboard-protocol1024-v1.cells (same keys), here so
-# that both arms run in one sitting: the same yardstick build, the same OS, the same hour.
-# Native lines land in the cell's .jsonl (no schema-v1 record; build_summary skips them); lift them
+# that the yardstick arms run in one set of runs with the same build, OS and hour.
+# Yardstick native lines land in the cell's .jsonl (no schema-v1 record; build_summary skips them); lift them
 # with scripts/import_native_benchmark.py --schema-v1 into <campaign>/app-path-native/
 # (docs/coreai-arm-v1.md "Run one cell"). Bundles are staged under BENCH_COREAI_MODELS_DIR (default
 # ~/.cache/edge-llm-bench/CoreAIModels/stock_<model>_ctx2048/); a missing one logs SKIPPED. The first
@@ -56,6 +58,10 @@ mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 context-toke
 # --- Gemma 4 E2B ---
 mac core-ai core-ai/gemma4-e2b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=4
 mac core-ai core-ai/gemma4-e2b-stock-ctx2048 native-benchmark-1024x256 backend=ane cooldown=300 context-tokens=2048 runs=4
+# LiteRT-LM NPU uses a 4096-token context; Core AI uses 2048. The files are not the same bits.
+# Both Python instruments write schema-v1 JSONL directly, including native (no import).
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b cooldown=300 context-tokens=4096 runs=4
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b cooldown=300 context-tokens=4096 runs=4
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4
 

@@ -644,6 +644,8 @@ def registry_pin(platform, runtime, pins, lock, day=None):
                        aar.group(1) if aar else None)
                 return pin, f"environment.lock.json arms.{key} (android)"
         return None, "no registry entry"
+    if platform == "mac" and runtime == "litert-lm-npu":
+        return None, "side build (LiteRT-LM Python package with Apple CoreAI dispatch)"
     if runtime in ("litert-lm", "litert-lm-cpu"):
         litert = arms.get("litert-lm") or {}
         block = (litert.get(platform) or {}) if platform in ("mac", "ios") else {}
