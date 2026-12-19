@@ -83,7 +83,9 @@ from `models/extra-catalog.json` (`BENCH_EXTRA_CATALOG`), so a new model needs n
 architecture does.
 
 ## Adding a model
-`intake` holds the list to the Hub and to what people wrote, and keeps nothing of its own between runs. Each run, every
+`intake` proposes and writes nothing: it reads the Hub as below on a copy of the list and prints (or writes with
+`--out`) which models it would add, change or remove; a person adds a model with `add`. It keeps nothing of its own
+between runs. Each run, every
 published `.litertlm` file of litert-community and mlboydaisuke is either left out by a rule read anew (last committed
 before 2026-12-01, a base in `intake_skip`, a base checkpoint, a retired model, a card that is not a text model's) or
 belongs to the base its card names. The models are those a person added plus those bases; each is read from the Hub

@@ -26,6 +26,7 @@ Field reference: docs/model-list.md. Stdlib only.
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime
 import functools
 import hashlib
@@ -734,8 +735,9 @@ def main() -> int:
     p.add_argument("--name")
     p = sub.add_parser("answer")
     p.add_argument("records", nargs="+", type=Path, help="records of scripts/answer_check.py, inside this repo")
-    p = sub.add_parser("intake")
-    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("intake", help="propose: what the Hub would add to or change in the list; writes nothing")
+    p.add_argument("--dry-run", action="store_true", help="list the bases only, without reading them")
+    p.add_argument("--out", type=Path, help="the proposal as JSON (default: stdout)")
     p = sub.add_parser("licence")
     p.add_argument("base")
     p.add_argument("--note", required=True, help="what the text allows, after reading all of it")
@@ -751,12 +753,18 @@ def main() -> int:
     if a.cmd == "add":
         m = add(d, a.base, a.why, a.name, today)
         say(m)
-    if a.cmd == "intake":
-        read, well = intake(d, today, a.dry_run)
-        for m in read:
-            say(m)
-        if a.dry_run:
-            return 0
+    if a.cmd == "intake":  # a proposal only: a person adds a model with the add command
+        before = {x["base"]: json.dumps(x, sort_keys=True) for x in d["models"]}
+        trial = copy.deepcopy(d)
+        read, well = intake(trial, today, a.dry_run)
+        after = {x["base"]: x for x in trial["models"]}
+        proposal = {"finished": well, "new": sorted(set(after) - set(before)), "gone": sorted(set(before) - set(after)),
+                    "changed": sorted(b for b in set(after) & set(before) if json.dumps(after[b], sort_keys=True) != before[b]),
+                    "models": {x["base"]: {"sets": {s: set_state(x, s) for s in model_files.SETS},
+                                           "licence": licence_ok(x)} for x in read}}
+        text = json.dumps(proposal, indent=1, ensure_ascii=False) + "\n"
+        a.out.write_text(text) if a.out else print(text)
+        return 0 if well else 1
     if a.cmd == "licence":
         m = next((m for m in d["models"] if m["base"] == a.base), None)
         if m is None:
@@ -776,11 +784,6 @@ def main() -> int:
     errors = validate(d)
     if errors:
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
-        return 1
-    if a.cmd == "intake" and not well:
-        print("intake not finished: the list is kept, the tables are not rewritten, nothing is to be committed",
-              file=sys.stderr)
-        save(d)
         return 1
     save(d)
     for path, text in generated(d).items():

@@ -110,7 +110,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
         files = listing(repo)
         found["litert-lm"] += [(repo, f) for f in sorted(files) if f.endswith(".litertlm") and not TARGETED.search(f)]
     for author in dict.fromkeys((org, *GGUF_ORGS)):
-        for repo in search(author, name, base):
+        for repo in search(author, name):
             if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():
                 continue
             for f in sorted(listing(repo)):
@@ -118,7 +118,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
                 if m and not TARGETED.search(f) and (not m[1] or same_model(f"x/{m[1]}", base, "$")):  # not a drafter or a projector
                     found["llama.cpp"].append((repo, f))
     for author in dict.fromkeys((org, "mlx-community")):
-        for repo in search(author, name, base):
+        for repo in search(author, name):
             if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
     return found
