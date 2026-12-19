@@ -32,6 +32,7 @@ Neutrality invariants (why cells look the way they do):
 import argparse
 import csv
 import glob
+import math
 import os
 import re
 import statistics
@@ -40,6 +41,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_utilization,  # noqa: E402
                           corrected_quant, fmt_bw, logical_model)
+from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "results", "summary")
@@ -47,7 +49,6 @@ TARGET = os.path.join(ROOT, "LEADERBOARD.md")
 BEGIN = "<!-- BEGIN GENERATED: scripts/render_leaderboard.py -->"
 END = "<!-- END GENERATED: scripts/render_leaderboard.py -->"
 HEADLINE_TASK = "short-chat"
-SPREAD_FLAG = 5.0  # % — same bar the regression differ uses
 # cpu-cap-rule line (2026-10-08, methodology/fairness-rules.md §13): a run
 # flagged cpu-capped still pools, counted and marked, while the clock ceiling of the CPUs
 # the engine ran on fell by at most this many percent (summary cpu_cap_drop_pct: the
@@ -115,9 +116,10 @@ def load(name):
 
 def fnum(v):
     try:
-        return float(v)
+        n = float(v)
     except (TypeError, ValueError):
         return None
+    return n if math.isfinite(n) else None
 
 
 def device_name(model_identifier):

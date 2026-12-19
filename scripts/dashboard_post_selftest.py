@@ -34,8 +34,9 @@ tools/publish_gcs.sh writing a marker; a local bare remote). Pins:
   and: a page check FAIL (the bench commit stands, the page repo untouched), --allow-subset,
   --dry-run (nothing written), the lock, a post over dirs already committed; the red segment (a
   stub scripts/regression_watch.py in the commit's tree: run over the sitting's dirs and the page
-  build's regression.json, its mismatch and notes in the ledger note, the exit code unchanged,
-  --dry-run passed on) and the page's number changes (cells.csv statuses before and after).
+  build's regression.json, an equal comparison required for the page to advance, the bench push and
+  response state preserved on a page hold, --dry-run passed on) and the page's number changes
+  (cells.csv statuses before and after).
 
   python3 scripts/dashboard_post_selftest.py     # exit 0 = pass
 """
@@ -74,18 +75,42 @@ os.makedirs(os.path.join(ROOT, "results", "summary"), exist_ok=True)
 with open(os.path.join(ROOT, "results", "summary", "device-runs.csv"), "w") as fh:
     fh.write("campaign,file\\n" + "".join(f"{os.path.dirname(p)},{os.path.basename(p)}\\n" for p in rows))
 '''
+RED_FIXTURE = '''
+series = {"device": "Mac16,9", "arm": "litert-lm", "model_id": "fixture", "task": "short-chat"}
+point = {"campaign": "fixture-campaign", "shown": True,
+         "vs_prev": {"decode_tps": {"pct": -10, "verdict": "regression"}}}
+report = {"meta": {"regression_rule": "fixture-rule"}, "series": [dict(series, points=[point])],
+          "red": [dict(series, campaign=point["campaign"], metric="decode_tps", pct=-10)]}
+'''
 STUB_PAGE_BUILD = '''#!/usr/bin/env python3
-"""Stub page build: every page file carries the bench summary it was built from."""
-import argparse, os
+"""Stub page build: the bench summary and a synthetic regression report."""
+import argparse, json, os
 ap = argparse.ArgumentParser()
 ap.add_argument("--out-dir", required=True)
 a = ap.parse_args()
 summary = open(os.path.join(os.environ["EDGE_LLM_BENCH"], "results", "summary", "device-runs.csv")).read()
+summary = os.environ.get("FAKE_PAGE_SUMMARY", summary)    # the same page from two sittings
 os.makedirs(a.out_dir, exist_ok=True)
 for n in ("index.html", "cells.json", "regression.json", "regression.csv", "aa.json", "aa.csv"):
     open(os.path.join(a.out_dir, n), "w").write(n + "\\n" + summary)
 open(os.path.join(a.out_dir, "cells.csv"), "w").write(summary)
 print("wrote", a.out_dir)
+''' + RED_FIXTURE + '''
+case = os.environ.get("FAKE_RED")
+out = os.path.join(a.out_dir, "regression.json")
+if case == "missing":
+    os.remove(out)
+else:
+    if case == "mismatch":
+        point["vs_prev"]["decode_tps"]["verdict"] = "within-spread"
+    elif case == "older":
+        report["meta"]["regression_rule"] = "older"
+    elif case == "bad-meta":
+        report["meta"] = ["unexpected metadata"]
+    elif case == "list":
+        report = []
+    with open(out, "w") as fh:
+        json.dump(report, fh)
 '''
 STUB_CHECK = '''#!/usr/bin/env python3
 import os, sys
@@ -97,20 +122,36 @@ if name == "render_check":
     open(os.path.join(dist, "screenshot-overview.png"), "wb").write(b"png " + open(os.path.join(dist, "index.html"), "rb").read())
 print("PASS")
 '''
-# the red segment's script as the commit's tree carries it: the JSON a real one writes (FAKE_RED=mismatch:
-# the page's red set differs), and the arguments it was given
+# The watch in the commit's tree. Use the comparison code with a synthetic report and response state.
 STUB_RED = '''#!/usr/bin/env python3
 import json, os, sys
+from pathlib import Path
+''' + f"sys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n" + '''
+from regression_watch import compare
+''' + RED_FIXTURE + '''
 a = sys.argv[1:]
 names = a[a.index("--respond") + 1:a.index("--state-dir")]
+case = os.environ.get("FAKE_RED")
+state_dir = Path(a[a.index("--state-dir") + 1])
+if case and "--dry-run" not in a:
+    state = state_dir / "retakes.json"
+    retakes = json.loads(state.read_text())["retakes"] if state.exists() else []
+    retakes.append({"campaign": names[-1], "status": "pending"})
+    state.write_text(json.dumps({"retakes": retakes}))
 cmp = None
-if "--compare" in a:
-    same = os.environ.get("FAKE_RED") != "mismatch"
-    cmp = {"equal": same, "red": {"bench": 1, "page": 1 if same else 0}, "counts": {"series": {"bench": 1, "page": 1}}}
+if "--compare" in a and case != "no-result":
+    try:
+        with open(a[a.index("--compare") + 1]) as fh:
+            page = json.load(fh)
+    except OSError as e:
+        cmp = {"equal": False, "older_rule": False, "unreadable": str(e)}
+    else:
+        cmp = compare(report, page)
 note = "stub red over " + " ".join(names) + (" with --dry-run" if "--dry-run" in a else "") + (
-    " and --compare" if cmp else "") + " into " + os.path.basename(os.path.dirname(a[a.index("--state-dir") + 1]))
+    " and --compare" if "--compare" in a else "") + " into " + state_dir.parent.name
 json.dump({"compare": cmp, "respond": {"notes": [note]}}, open(a[a.index("--json") + 1], "w"))
 print("stub red segment")
+sys.exit(1 if cmp and not cmp["equal"] else 0)
 '''
 STUB_PUBLISH = '''#!/usr/bin/env bash
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -515,6 +556,46 @@ MESSAGE_EXCEPTIONS = (r"command[- ]lines?", r"(?:first|last|one|single|each|per|
                       r"end of line", r"round[- ]trips?", r"round[- ]robin", r"walk[- ]?through", r"pin (?:code|number)")
 
 
+def untracked_page_file_case(tmp):
+    """page_commit: an untracked dist/regression.json that differs from the build holds the page
+    (`git add dist` would commit it in place of the file the red step compared); one equal to the
+    build is committed as it is."""
+    print("--- the page commit: an untracked dist/regression.json that differs from the build holds the page")
+    import dashboard_post
+    base = os.path.join(tmp, "untracked-page")
+    repo, remote, out = (os.path.join(base, n) for n in ("page", "page.git", "out"))
+    new_repo(repo, remote)
+    write(os.path.join(repo, "dist", "index.html"), "old page\n")
+    commit_paths(repo, "dist: the first page", "dist")
+    for n, text in (("index.html", "new page\n"), ("cells.csv", "cell\n"), ("regression.json", '{"red": 4}\n')):
+        write(os.path.join(out, n), text)
+    stale = os.path.join(repo, "dist", "regression.json")
+    write(stale, '{"red": 3}\n')
+    head = sh(repo, "git", "rev-parse", "HEAD")
+    sha, why = dashboard_post.page_commit(repo, out, lambda old, new: "dist: the page\n", base)
+    ok(sha is None and "regression.json" in (why or "") and sh(repo, "git", "rev-parse", "HEAD") == head
+       and open(stale).read() == '{"red": 3}\n' and open(os.path.join(repo, "dist", "index.html")).read() == "old page\n",
+       f"held, nothing committed, the untracked file as it was ({why})")
+    os.chmod(stale, 0)
+    try:
+        sha, why = dashboard_post.page_commit(repo, out, lambda old, new: "dist: the page\n", base)
+    finally:
+        os.chmod(stale, 0o644)
+    ok(sha is None and "cannot be read" in (why or "") and sh(repo, "git", "rev-parse", "HEAD") == head,
+       f"an unreadable untracked copy: held, no exception ({why})")
+    os.remove(stale)
+    write(os.path.join(base, "saved.json"), '{"red": 4}\n')
+    os.symlink(os.path.join("..", "..", "saved.json"), stale)
+    sha, why = dashboard_post.page_commit(repo, out, lambda old, new: "dist: the page\n", base)
+    ok(sha is None and "link" in (why or "") and os.path.islink(stale) and sh(repo, "git", "rev-parse", "HEAD") == head,
+       f"an untracked link with the build's bytes: held, the link as it was ({why})")
+    os.remove(stale)
+    write(stale, '{"red": 4}\n')
+    sha, why = dashboard_post.page_commit(repo, out, lambda old, new: "dist: the page\n", base)
+    ok(sha is not None and sh(repo, "git", "show", "HEAD:dist/regression.json") == '{"red": 4}',
+       f"an untracked copy equal to the build: committed ({why})")
+
+
 def message_words(text):
     scan = re.sub(r"`[^`\n]*`", " ", text)
     for phrase in MESSAGE_EXCEPTIONS:
@@ -601,6 +682,7 @@ def main():
     write(os.path.join(bench, ".gitignore"), "/logs/\n")
     write(os.path.join(bench, "README.md"), "bench\n")
     write(os.path.join(bench, "scripts", "build_summary.py"), STUB_BUILD_SUMMARY)
+    write(os.path.join(bench, "scripts", "regression_watch.py"), STUB_RED)
     sh(bench, sys.executable, "scripts/build_summary.py")
     commit_paths(bench, "initial", ".gitignore", "README.md", "scripts", "results/summary")
     new_repo(page, page_remote)
@@ -616,7 +698,7 @@ def main():
 
     switches = {}
     for name, on in (("off", ()), ("bench", ("push_bench",)), ("page", ("push_page",)),
-                     ("publish", ("publish",))):
+                     ("publish", ("publish",)), ("all", ("push_bench", "push_page", "publish"))):
         sw = {k: k in on for k in ("push_bench", "push_page", "publish")}
         sw["page_repo"] = page
         switches[name] = os.path.join(tmp, f"switch-{name}.json")
@@ -764,6 +846,37 @@ def main():
     ok(rc == 1 and remote_main(bench_remote) == pushed and row["push_bench"].startswith("push refused")
        and "not made by this step" in row["push_bench"],
        f"push_bench on with another lane's local commit in between: refused, the remote unchanged ({row['push_bench'][:90]})")
+    s3b = sitting(raw, 40)
+    page_remote_now = remote_main(page_remote)
+    fixed = {"FAKE_PAGE_SUMMARY": "the same page\n"}
+    rc, out = post(s3b, "all", env=fixed)
+    row = ledger()[-1]
+    ok(rc == 1 and remote_main(bench_remote) == pushed and remote_main(page_remote) == page_remote_now
+       and row["page_commit"] and row["push_page"].startswith("page push held") and not os.path.exists(marker),
+       f"all on, the bench push refused: the page stays committed locally, not pushed, not published ({row['push_page']})")
+    # the same build again once the bench push can go through (the other lane's commit pushed by
+    # its lane): the held page commit goes out with it
+    sh(bench, "git", "push", "-q", "origin", "HEAD:refs/heads/main")
+    held_page = sh(page, "git", "rev-parse", "HEAD")
+    rc, out = post(sitting(raw, 41), "all", env=fixed)
+    row = ledger()[-1]
+    ok(remote_main(page_remote) == held_page and os.path.exists(marker),
+       f"the bench pushed later: the held page commit pushed and published ({row['push_page']}; {row['publish']})")
+    os.remove(marker) if os.path.exists(marker) else None
+    page_out_now = remote_main(page_remote)
+    rc, out = post(sitting(raw, 42), "all", env=fixed)
+    row = ledger()[-1]
+    ok(rc == 0 and remote_main(page_remote) == page_out_now and not os.path.exists(marker)
+       and row["push_page"] == "no page commit to push",
+       f"the same page again, already on its remote: no page push, no publish, exit {rc} ({row['push_page']})")
+    write(os.path.join(page, "NOTES.txt"), "a person's commit\n")
+    commit_paths(page, "a person's note", "NOTES.txt")
+    rc, out = post(sitting(raw, 43), "all", env=fixed)
+    row = ledger()[-1]
+    ok(rc == 0 and remote_main(page_remote) == sh(page, "git", "rev-parse", "HEAD") and not os.path.exists(marker)
+       and row["push_page"] == "no page commit to push",
+       f"the same page under a person's page commit: not pushed by the post, exit {rc} ({row['push_page']})")
+    pushed = remote_main(bench_remote)
     s4 = sitting(raw, 4)
     rc, out = post(s4, "page")
     ok(rc == 0 and remote_main(page_remote) == sh(page, "git", "rev-parse", "HEAD") and remote_main(bench_remote) == pushed
@@ -885,19 +998,47 @@ def main():
     rc, out = post(s1, "off")
     ok(rc == 0 and head() == h and "nothing to commit" in ledger()[-1]["note"], f"exit {rc}: {ledger()[-1]['note']}")
 
-    print("--- the red segment: the commit's own scripts/regression_watch.py, after the page; its note, never the exit code")
-    write(os.path.join(bench, "scripts", "regression_watch.py"), STUB_RED)
-    sh(bench, "git", "add", "--", "scripts/regression_watch.py")
-    sh(bench, "git", "commit", "-q", "-m", "the red stub", "--", "scripts/regression_watch.py")
+    print("--- the red segment: the commit's own scripts/regression_watch.py, after the page build")
     r1 = sitting(raw, 11)
     rc, out = post(r1, "off", "--dry-run")
     ok(rc == 0 and "red: stub red over " + " ".join(os.path.basename(d) for d in r1) + " with --dry-run into logs" in out,
        "--dry-run: the red segment runs over the sitting's dirs with --dry-run, the state dir is the checkout's logs/")
-    rc, out = post(r1, "off", env={"FAKE_RED": "mismatch"})
+    sh(bench, "git", "push", "-q", "origin", "main")
+    sh(page, "git", "push", "-q", "origin", "main")
+    page_before = remote_main(page_remote)
+    published_before = open(marker).read()
+    state = os.path.join(bench, "logs", "dashboard-job", "retakes.json")
+    retakes = []
+    for day, case, reason in (
+        (11, "mismatch", "red: bench 1, page 0;"),
+        (12, "older", "page uses the older regression rule"),
+        (15, "bad-meta", "unreadable (meta must be an object)"),
+        (16, "list", "unreadable (document must be an object)"),
+        (17, "missing", "page regression.json unreadable"),
+        (18, "no-result", "regression comparison did not establish a match"),
+    ):
+        dirs = r1 if day == 11 else sitting(raw, day)
+        bench_before = head()
+        rc, out = post(dirs, "all", env={"FAKE_RED": case})
+        row = ledger()[-1]
+        ok(rc == 0 and row["bench_commit"] == head() != bench_before and remote_main(bench_remote) == head()
+           and row["push_bench"].startswith("pushed bench"),
+           f"{case}: the bench commit and push succeed (exit {rc})")
+        retakes.append({"campaign": os.path.basename(dirs[-1]), "status": "pending"})
+        ok(os.path.isfile(state) and json.load(open(state))["retakes"] == retakes,
+           f"{case}: the response writes a pending retake and preserves the existing ones")
+        hold = "page: not published (regression comparison did not establish a match)"
+        ok(not row["page_commit"] and sh(page, "git", "rev-parse", "HEAD") == remote_main(page_remote) == page_before
+           and open(marker).read() == published_before and reason in row["note"]
+           and row["note"].count(hold) == 1 and "and --compare into logs" in row["note"],
+           f"{case}: one page hold in the ledger, no page commit, push or publish")
+    rc, out = post(sitting(raw, 19), "all")
     row = ledger()[-1]
-    ok(rc == 0 and row["bench_commit"] == head() and "red: mismatch with the page's regression.json (red: bench 1, page 0;" in row["note"]
-       and "and --compare into logs" in row["note"],
-       f"a red set that differs from the page build's: 'red: mismatch' in the note, exit {rc}, committed")
+    ok(rc == 0 and remote_main(bench_remote) == head() and row["page_commit"] == remote_main(page_remote) != page_before
+       and open(marker).read().startswith(published_before)
+       and len(open(marker).read().splitlines()) == len(published_before.splitlines()) + 1
+       and "page and bench agree" in row["note"],
+       "a matching rule lets the next page commit, push and publish")
     import dashboard_post as dp
     job_message_case(os.path.join(tmp, "job-message"))
     hand_message_case(os.path.join(tmp, "hand-message"))
@@ -1002,6 +1143,7 @@ def main():
 
     device_id_scrub_cases(tmp)
     ff_cases(tmp)
+    untracked_page_file_case(tmp)
 
     print("--- usage")
     rc, out = post([os.path.join("results", "raw", "no-such-dir")], "off")

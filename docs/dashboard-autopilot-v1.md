@@ -56,10 +56,10 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     the bench commit stands, no page commit, exit 1
   number_changes()  the page committed before vs this build's cells.csv: the cells that had a
                     number and have none now (and the reverse) -> the ledger note, the page message
-  page_commit()     dist/ := the checked build, committed in the page repo the same way
   red_step()        the tree's own scripts/regression_watch.py --respond <dirs> (§8): the
-                    sitting's red points -> retakes, a retake sitting's verdict -> a bisect request;
-                    --compare the build's regression.json; its phrase -> the ledger note, never the exit
+                    sitting's eligible drops -> retakes, a retake sitting's verdict -> a bisect request;
+                    --compare the build's regression.json and record the result in the ledger
+  page_commit()     dist/ := the checked build, committed in the page repo if the comparison is equal
   push() publish()  each only when its switch is true; off: "would …" in the ledger
   write_ledger()    one line per post
 ```
@@ -238,41 +238,67 @@ message, as before, or stays uncommitted.
 
 ## 8. Stage 3a: the regression response
 
-A red point is the dashboard page's (litert-bench-dashboard `build.py` `build_regression`), computed in
-the bench by `scripts/regression_watch.py` with the same rule, so the night that makes it can act on
-it without the page.
+`scripts/regression_watch.py` computes dashboard drop verdicts from the bench records. The watch
+and the dashboard page builder share `scripts/regression_rule.py`.
 
 ```bash
 python3 scripts/regression_watch.py [--summary <device-runs.csv>] [--compare <page>/dist/regression.json]
         [--json <out>] [--markdown <out>] [--device <key>]
-#   exit 0 = computed (with --compare: the same red set); 1 = --compare found a difference; 2 = usage
+#   exit 0 = computed (with --compare: matching rule, red points and counts)
+#   exit 1 = --compare found a difference or an older rule
+#   exit 2 = usage
 ```
 
-**The rule (the page's).** Per LiteRT-LM cell of the page's devices (Galaxy S26, iPhone 18 Pro,
-Mac Studio, Pixel 8a) x models (Qwen 3 0.6B, Gemma 4 E2B) x workloads (the 1K text task, short chat,
+**The comparisons.** Per LiteRT-LM cell of the page's devices x models (Qwen 3 0.6B, Gemma 4 E2B)
+x workloads (the 1K text task, short chat,
 the protocol task), from the cells files' definitions (a cell excluded on its device has no series);
 the rows of the admitted weekly sittings (`SESSION.json`, a campaign name holding `dashboard`, a lab
 unit's stand-in rows out); one point per sitting = `render_leaderboard.arm_row` of that campaign's
 rows, read by `render_dashboard.headline_regime`; one point a day (`latest_session` over the day's
-rows); per metric (decode, prefill, peak memory) a shown point with a value against the nearest
-earlier shown point with a value, on decode of the same regime only, by the page's `diff_pct`;
-red = below `-render_leaderboard.SPREAD_FLAG` (5 %). `ops/autopilot/regression-watch.json` holds the
-page's constants, read out of `build.py` at 8100b64 with their line numbers; the aggregation, the
-regime, the exclusions and the threshold are the bench's own functions, which `build.py` imports.
-`--compare` checks the copy: on 2026-10-18 the bench's summary at HEAD and at e3010721 (the commit
-the page was built from) give the page's 8 red points, 29 series, 78 sittings and 64 shown.
-Every post repeats the check against the
-page it just built (`red: mismatch` in the ledger note when they differ; it stops nothing). When
-`build.py`'s rule changes, the definitions file and `regression_watch.py` change with it.
+rows); per metric (decode, prefill, peak memory) a shown point with a finite value against the nearest
+earlier shown point with a finite value and the same prompt version and harness stamp. Decode also
+requires the same regime. The percentage uses `diff_pct`. The page's series definitions live in
+`ops/autopilot/regression-watch.json`.
 
-**A red point -> a retake.** After the page (`red_step()` in `dashboard_post.py`), the commit's
-tree's own `regression_watch.py --respond <the sitting's dirs>` looks at the red points of the
-sitting just committed. One that is its cell's newest sitting (the number the page shows now) and
+**The drop verdicts.** A drop beyond 5% is a red regression when the engine build changed and
+the drop strictly exceeds ordinary spread. A change in the engine label or known artifact set
+establishes a build change. Equal labels with no artifacts on either side count as the same
+build. If only one side has a known artifact and the labels match, the build change is unknown.
+Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
+touching either sitting under review, including comparisons from other cells. Use at least four
+samples from the cell, or pool comparisons from cells with the same device, backend and task.
+With four to nine samples, use the second largest so one outlier cannot set the spread. With ten
+or more, use nearest-rank P90. With fewer than four even in the pool, spread is unknown.
+
+Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**.
+A drop above spread on a changed build is a **regression**. On the same build, a drop above
+spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
+spread or build identity is unknown. On the checked-in records, the old rule marked all 100
+drops red. The current rule reports these verdicts.
+
+| Metric | Regression | Within spread | Same build | Unjudged |
+|---|---:|---:|---:|---:|
+| Decode | 9 | 7 | 13 | 0 |
+| Prefill | 11 | 25 | 15 | 1 |
+| Peak memory | 6 | 4 | 7 | 2 |
+| Total | 26 | 36 | 35 | 3 |
+
+`--compare` requires matching `meta.regression_rule` (`build-and-spread-v2`) and checks the red
+set, percentages and series counts. A missing or different rule is reported as an older rule. A
+missing, invalid or malformed page document is reported as unreadable. Both results and differences
+exit 1. The bench response runs independently of the comparison. The post records the result in
+its ledger and requires equality for the page commit, push and publication. The bench commit and
+push proceed under the usual switch.
+
+**A drop that queues a retake.** After the page build (`red_step()` in `dashboard_post.py`), the commit's
+tree's own `regression_watch.py --respond <the sitting's dirs>` looks for drops beyond 5% on a changed
+or unknown build. The display verdict does not affect eligibility. `--device` scopes both the
+display and the response. An eligible drop that is its cell's newest sitting (the number the page shows now) and
 that no retake already covers (the same cell and previous point) becomes one pending entry in
 `logs/dashboard-job/retakes.json`: the device key, the cells row byte for byte (the line of the
 cells file the red sitting ran, its `SESSION.json` `cells`, else the page definition's file), the
-red metrics with their percentage, value, previous campaign and engines, `created`, `status:
-pending`. A retake sitting's red points never queue retakes.
+queued metrics with their percentage, value, spread, verdict, previous campaign and engines,
+`created` and `status: pending`. Retake sittings are judged for a bisect request.
 
 **The retake sitting (`dashboard_job.py`).** Before a device's weekly set, its pending retakes run
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows
@@ -297,15 +323,15 @@ counts as before). `--cells` (a run by hand) and `--no-retake` take no retake. T
 payload has the device's whole-sitting timeout, as every single-file sitting.
 
 **The verdict -> a bisect request.** The post of a retake sitting judges each retake: the retake
-payload's point on each red metric against the red point's own previous point (the page's
-`diff_pct` and threshold). On the red point's UTC day the retake is the page's shown point and this
-is its `vs_prev`; on a later day the page compares the retake with the red point itself, which a
-regression that stays passes, so the retake is judged against the point before the red one.
+payload's point on each queued metric against the original comparison's previous point. The
+drop must still exceed both 5% and the spread recorded when the retake was queued. Entries
+without a saved spread use the 5% line, including older entries. The page's own `vs_prev` can refer to a different sitting
+when the retake is on a later day.
 `red-stays`, `cleared` or `unjudged` (no value: the retake's status, a regime change) goes into the
-entry. Red stays and the engine build differs from the previous point's -> one pending entry in
+entry. Red stays and the engine label differs from the previous point's -> one pending entry in
 `logs/dashboard-job/bisect-requests.json`: the device, the row, `good` = the previous point's engine
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
-(`engine_bisect.py`'s form; memory has no verdict there), `route` = the lab unit of the phone's
+(`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's
 model on the Developer Device Platform (Galaxy S26 `ddp:m1q-36`, Pixel 8a `ddp:akita-35`; the
 iPhone and the Mac `none`), and, when `scripts/engine_bisect.py` is in the tree (stage 3b, branch
 `bench-autopilot-bisect`), the command with `--good/--bad/--cells/--row/--verdict/--route`; without
@@ -315,7 +341,9 @@ the m1q-36 lab units started every 2026-10-15 run with a CPU ceiling below the c
 `logs/dashboard-job/regression-<date>-<slug>.md`: the issue draft's skeleton in English and
 Japanese (the two points and the retake's number, their sittings and engine labels, the row, the
 command that re-measures it, the bisect command or why there is none, the profile). Red stays on
-the same engine build -> no request (not an engine change; the ledger note says so).
+the same engine label or across a model file change ends without a request and is recorded in
+the ledger. An artifact-only change can be red and queue a retake, but a bisect needs two
+engine refs.
 
 **The per-op profile.** A retake row that is an Android LiteRT-LM CPU or GPU native-benchmark row
 adds `./bench profile <the retake cells file> --campaign <the payload campaign>` after the payload,
@@ -331,7 +359,7 @@ attached phone over adb); the NPU side build (no route covers it). The wiring is
 printed by a dry run; it has not run on a phone yet (2026-10-18).
 
 **In the morning.** The ledger note of the night's post: `red: page and bench agree (<n> red
-points)` or `red: mismatch …`, then one phrase per red point of the sitting (`retake <id> queued`,
+points)` or `red: mismatch …`, then one phrase per eligible drop in the sitting (`retake <id> queued`,
 `not its cell's newest sitting`, `retake <id> (pending) covers it`), per retake verdict (`retake
 <id>: red-stays (decode -7.10 % vs <campaign>)`) and per request (`bisect request <id>: v0.16.0 ->
 v0.18.0, speed:decode<=-5%, route ddp:m1q-36 (tooling not on this branch …)`); `page cells: …` as
@@ -340,9 +368,8 @@ committed as any sitting's.
 
 **Where a person is needed.** Running a bisect request (billed lab sessions: the GO, after a look at
 the route and the row); posting a draft (the GO); a retake that stays red on the same engine build,
-an `unjudged`, `abandoned` or `superseded` retake (read the sittings); `red: mismatch` (the page's rule moved:
-bring `ops/autopilot/regression-watch.json` and `regression_watch.py` to `build.py` again, then
-`--compare` until it says equal).
+an `unjudged`, `abandoned` or `superseded` retake (read the sittings), or `red: mismatch` (check
+the page builder's series definitions and use of the shared rule).
 
 ## 9. Stage 4: the Developer Device Platform weekly slot
 

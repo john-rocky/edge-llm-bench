@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""regression_watch — the dashboard page's red points, computed in the bench, and what follows one.
+"""regression_watch — dashboard drop verdicts and retakes from the bench records.
 
   python3 scripts/regression_watch.py [--root DIR] [--summary CSV] [--definitions JSON]
                                       [--compare regression.json] [--json OUT] [--markdown OUT]
@@ -7,19 +7,16 @@
   python3 scripts/regression_watch.py --compare ~/code/litert-bench-dashboard/dist/regression.json
   python3 scripts/regression_watch.py --root <tree> --respond <campaign dir>... --state-dir logs/dashboard-job
 
-Design: docs/dashboard-autopilot-v1.md section 8 (stage 3a of the autopilot). The rule is the
-private dashboard page's Regression section (litert-bench-dashboard build.py build_regression), run on
-the bench's own data: the constants are copied in ops/autopilot/regression-watch.json with their
-build.py lines, the aggregation, the regime, the exclusions and the threshold are the bench's own
-functions that build.py imports, and what build.py computes itself is restated below with its
-lines. Per LiteRT-LM cell of the page's devices x models x workloads (the cells files'
+Design: docs/dashboard-autopilot-v1.md section 8 (stage 3a of the autopilot). The dashboard's
+series definitions are recorded in ops/autopilot/regression-watch.json. Per LiteRT-LM cell
+of the page's devices x models x workloads (the cells files'
 definitions; a cell excluded on its device has no series), one point per sitting (campaign) of
 the admitted weekly rows (SESSION.json, campaign names holding 'dashboard', a lab unit's stand-in
 rows out): render_leaderboard.arm_row of that campaign's rows alone, read by
 render_dashboard.headline_regime. One point a day (render_leaderboard.latest_session over the
 day's rows). Per metric, a shown point with a value against the nearest earlier shown point with
-a value of the same prompt version - on decode also of the same regime - by the page's diff_pct;
-red = below -render_leaderboard.SPREAD_FLAG. The prompt version (the summary's prompt_version: the 1K
+a value of the same prompt version and harness stamp, and for decode also of the same regime,
+using diff_pct. The prompt version (the summary's prompt_version: the 1K
 task's tail changed under its id on 2026-10-19) cuts a series as the regime does: the first point of
 a new version is compared with none (prompt_changed, "prompt <old> -> <new>: not compared"), so a
 changed task text never reads as a regression or queues a retake. The harness stamp (the summary's
@@ -27,20 +24,30 @@ harness_stamp; on the Apple LiteRT-LM rows since 2026-11-10 its suffix says wher
 output budget and that the channel KV filter is off) cuts a series the same way (harness_changed,
 "harness <old> -> <new>: not compared"): a changed measurement contract is not the engine's change.
 
+regression_rule classifies each drop past 5%. Red requires a different engine label or known
+artifact set and a drop greater than ordinary spread. Spread uses absolute percentages from
+finite same-build comparisons that touch neither sitting, first from the cell, then from the
+same device, backend and task. With four to nine samples, use the second largest so a single
+outlier cannot set the spread. From ten samples on, use nearest-rank P90. The checked-in
+records had 100 red drops under the old rule. They now have 26 regressions, 36 within spread,
+35 same build and 3 unjudged.
+
 --compare reads the page's regression.json and compares the red sets (device, arm, model id,
-task, context, file, campaign, metric) and each red point's percentage: exit 0 when they agree,
-1 when they do not (each difference printed).
+task, context, file, campaign, metric), percentages and point counts. Exit 0 requires matching
+meta.regression_rule and matching results. Exit 1 reports a difference, an older rule or an
+unreadable page. The bench response runs independently of the comparison.
 
 --respond <campaign dir>... is the post step's red segment (scripts/dashboard_post.py runs it on
-the commit's own tree after the page build): the sitting's red points become retakes and a
-retake's verdict a bisect request, in the state files under --state-dir:
-  retakes.json          a red point that is its cell's newest sitting -> one pending retake: the
+the commit's own tree after the page build). --device scopes the red list and the response.
+State files under --state-dir:
+  retakes.json          a drop past 5% at its cell's newest sitting whose build changed or is unknown
+                        -> one pending retake, regardless of the display verdict: the
                         device key, the cells row byte for byte (the line of the cells file the
-                        red sitting ran), the red metrics with their percentage, previous campaign
-                        and engine. scripts/dashboard_job.py runs a device's pending retakes as one
+                        original sitting ran), the queued metrics with their percentage, spread,
+                        previous campaign and engine. scripts/dashboard_job.py runs pending retakes as one
                         sitting before its weekly set (retake_cells_text) and marks them done.
-  bisect-requests.json  a retake sitting's point still red against the red point's own previous
-                        point (diff_pct, the same threshold) on another engine build than that
+  bisect-requests.json  a retake sitting's point still below the original comparison's previous
+                        point by more than 5% and any saved spread, on another engine label than that
                         point's and on the same model file (the two points' records' model.sha256;
                         a red that stays across a file change gets a note, "file changed (<sha> ->
                         <sha>, ...)", and no request and no draft, whatever the engines) -> one
@@ -51,8 +58,8 @@ retake's verdict a bisect request, in the state files under --state-dir:
   regression-<date>-<slug>.md  the issue draft's skeleton beside each request, EN and JA: the two
                         points, their sittings and engines, the row, the command that re-measures
                         it. Never posted by the job.
-A retake sitting's red points never queue retakes (the second time goes to a request or ends).
---dry-run writes no state. Exit codes: 0 done; 1 --compare found a difference; 2 usage or a
+Entries with no saved spread use 5%. A retake sitting goes to a request or ends.
+--dry-run writes no state. Exit codes: 0 done; 1 --compare could not establish a match; 2 usage or a
 definition the data cannot meet. Reads the tree (--root), never the page repo but the file
 --compare names.
 """
@@ -64,6 +71,7 @@ import datetime
 import fcntl
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -71,9 +79,11 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts,  # noqa: E402
+                             beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               load_cells, load_schedule, model_row)
-from render_leaderboard import CPU_CAP_MAX_DROP_PCT, SPREAD_FLAG, arm_row, latest_session  # noqa: E402
+from render_leaderboard import CPU_CAP_MAX_DROP_PCT, arm_row, latest_session  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
 
 DEFINITIONS = os.path.join(ROOT, "ops", "autopilot", "regression-watch.json")
@@ -102,6 +112,8 @@ BISECT_ROUTE = {"s26": "ddp:m1q-36", "pixel8a": "ddp:akita-35"}
 BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 # engine_bisect.py's speed verdicts (its SPEED_SPEC): decode and prefill; memory has none
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
+VERDICT_LABEL = {"regression": "regressions", "within-spread": "within spread",
+                 "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
 # the options engine_bisect.py probe_row refuses on a probe row
 PROBE_REFUSED_OPTS = ("anchor", "exclude", "manual", "engine-build", "exclude-on")
@@ -245,8 +257,9 @@ def headline_status(a, dec):
 
 
 def regression_value(p, key):
-    """build.py regression_value (l.1232): a point's value on a metric where its status is measured."""
-    return p[key] if p and p["status"] == "measured" else None
+    """A finite value from a measured point."""
+    value = p[key] if p and p["status"] == "measured" else None
+    return value if value is not None and math.isfinite(value) else None
 
 
 def prompt_of(crows):
@@ -313,6 +326,7 @@ def build_series(defs, devices, rows, cfg):
                 points.append({
                     "campaign": os.path.basename(a["campaign"]), "captured": a["date"], "shown": True,
                     "sittings_that_day": 1, "regime": regime, "engine": a["engine"], "prompt": prompt_of(crows),
+                    "engine_artifact": sorted({r.get("engine_artifact") or "" for r in crows}),
                     "harness": harness_of(crows),
                     "status": status,
                     "decode_tps": dec, "n": n, "spread_pct": None if status.startswith(NO_NUMBER) else spread,
@@ -356,7 +370,7 @@ def build_series(defs, devices, rows, cfg):
                     pct = diff_pct(v, regression_value(prev, key), cfg["better"][key] == "higher") if prev else None
                     p["vs_prev"][key] = {
                         "pct": pct, "prev_campaign": prev["campaign"] if prev else None,
-                        "regression": pct is not None and pct < -SPREAD_FLAG, "regime_changed": changed,
+                        "regression": False, "regime_changed": changed,
                         "engine_changed": prev["engine"] != p["engine"] if prev else None,
                         "prompt_changed": prompt_changed, "prev_prompt": before if prompt_changed else None,
                         "harness_changed": harness_changed, "prev_harness": h_before if harness_changed else None,
@@ -368,6 +382,7 @@ def build_series(defs, devices, rows, cfg):
                            "arm": d["arm"], "backend": backend, "task": d["task"], "ctx": d["ctx"],
                            "artifact_file": d["file"], "source": d["source"], "line": d["line"],
                            "current": current, "points": points})
+    apply_verdicts(series, metrics)
     return series, excluded
 
 
@@ -384,11 +399,15 @@ def compute(root, summary, cfg):
     series, excluded = build_series(defs, regression_devices(root, cfg), rows, cfg)
     pts = [p for s in series for p in s["points"]]
     red = red_points(series)
-    return {"meta": {"threshold_pct": SPREAD_FLAG, "source": cfg.get("source"),
+    counts = collections.Counter((x["metric"], x["verdict"]) for x in drop_points(series))
+    by_metric = {m: {v: counts[m, v] for v in VERDICTS} for m in cfg["metric_keys"]}
+    return {"meta": {"threshold_pct": SPREAD_FLAG, "regression_rule": RULE_VERSION, "source": cfg.get("source"),
                      "summary_rows": len(all_rows), "rows_read": len(rows), "stand_in_rows": stood,
                      "cells_files_skipped": skipped, "series": len(series), "points": len(pts),
                      "shown": sum(p["shown"] for p in pts), "red": len(red),
-                     "red_by_metric": {m: sum(1 for x in red if x["metric"] == m) for m in cfg["metric_keys"]},
+                     "red_by_metric": {m: c["regression"] for m, c in by_metric.items()},
+                     "verdicts": {v: sum(c[v] for c in by_metric.values()) for v in VERDICTS},
+                     "verdicts_by_metric": by_metric,
                      "regime_changes": sum(1 for p in pts if p["vs_prev"].get("decode_tps")
                                            and p["vs_prev"]["decode_tps"]["regime_changed"]),
                      "prompt_changes": sum(1 for p in pts if p["vs_prev"].get("decode_tps")
@@ -404,20 +423,23 @@ def series_key(s):
 
 
 def red_points(series):
-    out = []
+    return list(drop_points(series, ("regression",)))
+
+
+def drop_points(series, verdicts=VERDICTS):
     for s in series:
         for p in s["points"]:
             for metric, vp in p["vs_prev"].items():
-                if vp and vp["regression"]:
-                    out.append({"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
-                                "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"],
-                                "artifact_file": s["artifact_file"], "campaign": p["campaign"],
-                                "captured": p["captured"], "metric": metric, "pct": vp["pct"], "value": vp["value"],
-                                "prev_campaign": vp["prev_campaign"], "prev_value": vp["prev_value"],
-                                "engine": p["engine"], "prev_engine": vp["prev_engine"],
-                                "engine_changed": vp["engine_changed"], "regime": p["regime"],
-                                "current": p["campaign"] == s["current"]})
-    return out
+                if vp and vp.get("verdict") in verdicts:
+                    yield {"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
+                           "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"],
+                           "artifact_file": s["artifact_file"], "campaign": p["campaign"],
+                           "captured": p["captured"], "metric": metric, "pct": vp["pct"], "value": vp["value"],
+                           "prev_campaign": vp["prev_campaign"], "prev_value": vp["prev_value"],
+                           "engine": p["engine"], "prev_engine": vp["prev_engine"],
+                           "engine_changed": vp["engine_changed"], "regime": p["regime"],
+                           "current": p["campaign"] == s["current"],
+                           **{k: vp[k] for k in ("build_changed", "spread", "spread_from", "spread_n", "verdict")}}
 
 
 def prompt_breaks(series):
@@ -453,13 +475,48 @@ def red_key(x):
 
 # ---------------------------------------------------------------- --compare
 
-def page_red(doc):
+def page_shape_error(page):
+    """Check the types used to read, key and format the page's points."""
+    if not isinstance(page, dict):
+        return "document must be an object"
+    if not isinstance(page.get("meta", {}), dict):
+        return "meta must be an object"
+    if not isinstance(page.get("series"), list):
+        return "series must be an array"
+    for s in page["series"]:
+        if not isinstance(s, dict) or not isinstance(s.get("points"), list):
+            return "each series must be an object with a points array"
+        if any(not isinstance(s.get(k), str) for k in ("device", "arm", "model_id", "task")):
+            return "invalid series identity"
+        if any(s.get(k) is not None and not isinstance(s[k], str) for k in ("ctx", "artifact_file")):
+            return "invalid series context or file"
+        for p in s["points"]:
+            if not isinstance(p, dict) or not isinstance(p.get("campaign"), str):
+                return "each point must be an object with a campaign name"
+            vs_prev = p.get("vs_prev")
+            if vs_prev is None:
+                continue
+            if not isinstance(vs_prev, dict):
+                return "vs_prev must be an object"
+            for v in vs_prev.values():
+                if v is None:
+                    continue
+                if not isinstance(v, dict):
+                    return "each metric comparison must be an object or null"
+                pct = v.get("pct")
+                if pct is not None and (type(pct) not in (int, float)
+                                        or not -sys.float_info.max <= pct <= sys.float_info.max):
+                    return "invalid comparison percentage"
+    return None
+
+
+def page_red(doc, older_rule=False):
     """The red points of the page's regression.json (build.py regression_doc)."""
     out = []
     for s in doc.get("series", []):
         for p in s.get("points", []):
             for metric, vp in (p.get("vs_prev") or {}).items():
-                if vp and vp.get("regression"):
+                if vp and (vp.get("regression") if older_rule else vp.get("verdict") == "regression"):
                     out.append({"device": s.get("device"), "model": s.get("model"), "task": s.get("task"),
                                 "backend": s.get("backend"), "arm": s.get("arm"), "model_id": s.get("model_id"),
                                 "ctx": s.get("ctx") or "", "artifact_file": s.get("artifact_file") or "",
@@ -469,13 +526,21 @@ def page_red(doc):
 
 
 def compare(doc, page_doc, device=None):
-    """The red sets and their percentages (2 decimals), and the series / point / shown counts ->
-    {"equal", "only_bench", "only_page", "pct_differs", "counts"}."""
+    """Compare red sets, percentages (2 decimals), and series, point and shown counts."""
+    if error := page_shape_error(page_doc):
+        return {"equal": False, "older_rule": False, "unreadable": error}
+    page_series = page_doc["series"]
+    page_points = [p for s in page_series for p in s.get("points", [])]
+    page_comparisons = [vp for p in page_points for vp in (p.get("vs_prev") or {}).values()
+                        if vp and vp.get("pct") is not None]
+    page_rule = (page_doc.get("meta") or {}).get("regression_rule")
+    older_rule = (not page_rule or page_rule != doc["meta"]["regression_rule"]
+                  or any("verdict" not in vp for vp in page_comparisons))
     mine = {red_key(x): x for x in doc["red"] if device in (None, x["device"])}
-    theirs = {red_key(x): x for x in page_red(page_doc) if device in (None, x["device"])}
+    theirs = {red_key(x): x for x in page_red(page_doc, older_rule) if device in (None, x["device"])}
     pct = [(k, mine[k]["pct"], theirs[k]["pct"]) for k in sorted(set(mine) & set(theirs))
            if round(mine[k]["pct"], 2) != round(theirs[k]["pct"] or 0.0, 2)]
-    ss = [s for s in page_doc.get("series", []) if device in (None, s.get("device"))]
+    ss = [s for s in page_series if device in (None, s.get("device"))]
     ps = [p for s in ss for p in s.get("points", [])]
     bench_ss = [s for s in doc["series"] if device in (None, s["device"])]
     bench_ps = [p for s in bench_ss for p in s["points"]]
@@ -483,8 +548,8 @@ def compare(doc, page_doc, device=None):
               "shown": (sum(p["shown"] for p in bench_ps), sum(1 for p in ps if p.get("shown")))}
     only_b = [mine[k] for k in sorted(set(mine) - set(theirs))]
     only_p = [theirs[k] for k in sorted(set(theirs) - set(mine))]
-    equal = not only_b and not only_p and not pct and all(a == b for a, b in counts.values())
-    return {"equal": equal, "only_bench": only_b, "only_page": only_p,
+    equal = not older_rule and not only_b and not only_p and not pct and all(a == b for a, b in counts.values())
+    return {"equal": equal, "older_rule": older_rule, "only_bench": only_b, "only_page": only_p,
             "pct_differs": [{"key": list(k), "bench": a, "page": b} for k, a, b in pct],
             "counts": {k: {"bench": a, "page": b} for k, (a, b) in counts.items()},
             "red": {"bench": len(mine), "page": len(theirs)}}
@@ -497,23 +562,38 @@ def fmt_pct(v):
 
 
 def summary_line(doc):
-    """build.py main's regression line, for reading the two side by side."""
+    """The four drop verdict counts alongside the existing series and red totals."""
     m = doc["meta"]
     r = m["red_by_metric"]
+    verdicts = ", ".join(f"{m['verdicts'][v]} {VERDICT_LABEL[v]}" for v in VERDICTS)
     return (f"regression: {m['series']} series, {m['points']} sittings ({m['shown']} shown), red points decode "
             f"{r.get('decode_tps', 0)} / prefill {r.get('prefill_tps', 0)} / memory {r.get('mem_peak_mb', 0)}, "
+            f"{verdicts}, "
             f"regime changes {m['regime_changes']}, prompt changes {m['prompt_changes']}, "
             f"harness changes {m.get('harness_changes', 0)}")
 
 
-def markdown(doc, cmp=None, respond=None):
+def compare_line(cmp):
+    if cmp.get("unreadable"):
+        return f"unreadable ({cmp['unreadable']})"
+    if cmp["older_rule"]:
+        return "DIFFERENT (page uses the older regression rule)"
+    return (f"{'equal' if cmp['equal'] else 'DIFFERENT'} (red bench {cmp['red']['bench']}, page {cmp['red']['page']}; "
+            + ", ".join(f"{k} {v['bench']} / {v['page']}" for k, v in cmp["counts"].items()) + ")")
+
+
+def markdown(doc, cmp=None, respond=None, device=None):
     lines = [summary_line(doc), "",
-             "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | engine_changed | current |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for x in doc["red"]:
+             "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | build changed | spread (%) | verdict | current |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for x in drop_points(doc["series"]):
+        if device is not None and x["device"] != device:
+            continue
+        spread = "unknown" if x["spread"] is None else f"{x['spread']:.2f} ({x['spread_from']}, n={x['spread_n']})"
         lines.append(f"| {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
-                     f"{x['prev_engine']} -> {x['engine']} | {x['engine_changed']} | {x['current']} |")
+                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {x['verdict']} | "
+                     f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]
         lines += [f"- {b['device']} {b['model']} {b['task']} {b['backend']} {b['campaign']}: prompt "
@@ -523,9 +603,8 @@ def markdown(doc, cmp=None, respond=None):
         lines += [f"- {b['device']} {b['model']} {b['task']} {b['backend']} {b['campaign']}: harness "
                   f"{b['prev_harness']} -> {b['harness']}" for b in doc["harness_breaks"]]
     if cmp is not None:
-        lines += ["", f"compare: {'equal' if cmp['equal'] else 'DIFFERENT'} (red bench {cmp['red']['bench']}, page "
-                      f"{cmp['red']['page']}; " + ", ".join(f"{k} {v['bench']} / {v['page']}" for k, v in cmp["counts"].items())
-                  + ")"]
+        lines += ["", f"compare: {compare_line(cmp)}"]
+    if cmp is not None and not (cmp["older_rule"] or cmp.get("unreadable")):
         for side, rows in (("only in the bench", cmp["only_bench"]), ("only in the page", cmp["only_page"])):
             for x in rows:
                 lines.append(f"- {side}: {x['device']} {x['model']} {x['task']} {x['backend']} {x['campaign']} "
@@ -683,10 +762,10 @@ def retake_cells_text(root, anchors_rel, platform_token, entries):
     head = ["# generated by scripts/dashboard_job.py: a retake sitting of the autopilot "
             "(docs/dashboard-autopilot-v1.md section 8); not a committed matrix",
             f"# the {platform_token} rows of {anchors_rel}, then each retake's row byte for byte from the cells "
-            "file its red sitting ran"]
+            "file its original sitting ran"]
     for e in entries:
         m = ", ".join(f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']}" for x in e["metrics"])
-        head.append(f"# {e['id']}: {e['model']} {e['backend']} {e['task']} on {e['identifier']}, red {m} "
+        head.append(f"# {e['id']}: {e['model']} {e['backend']} {e['task']} on {e['identifier']}, drop {m} "
                     f"in {e['red_campaign']} ({e['cells_file']} line {e['line']})")
     body = head + notes + anchors + take
     return "\n".join(body) + "\n", anchors + take
@@ -809,6 +888,8 @@ def bisect_command(root, entry, metric, good, bad, route):
     g, b = bisect_ref(good), bisect_ref(bad)
     if not g or not b:
         return None, f"no LiteRT-LM ref for the engine label {good if not g else bad!r}", notes
+    if g == b:
+        return None, f"both engine labels resolve to the same LiteRT-LM ref {g}", notes
     _, rt, _, _, opts = parse_line(entry["row"].split("#", 1)[0].strip())
     refused = [k for k in PROBE_REFUSED_OPTS if opts.get(k)]
     if entry["platform"] != "android" or rt != "litert-lm" or refused or opts.get("backend") == "npu":
@@ -865,10 +946,9 @@ def file_change_text(fc):
 
 
 def judge(entry, s, retake_name, cfg, root=None):
-    """A retake's verdict -> (result, per metric): each red metric of the retake sitting's point
-    against the red point's own previous point (the page's diff_pct and threshold). On the red
-    point's UTC day the retake is the page's shown point and this is its vs_prev; on a later day
-    the page compares the retake with the red point itself, which a regression that stays passes.
+    """Compare each queued metric with the original previous point and spread.
+
+    With no saved spread, use the 5% threshold, including for older entries.
     With `root`, each compared metric also says whether the model file moved between the two points
     (file_change of their records' model.sha256, None when it did not or a side names none): a red
     that stays across a file change is not an engine build's alone (respond writes no request)."""
@@ -897,8 +977,10 @@ def judge(entry, s, retake_name, cfg, root=None):
             row["why"] = f"the retake's regime is {p['regime']}, the previous point's {prev['regime']}"
         else:
             pct = diff_pct(v, pv, cfg["better"][key] == "higher")
-            row.update(pct=pct, value=v, prev_value=pv, red=pct < -SPREAD_FLAG, engine=p["engine"],
+            spread = m.get("spread")
+            row.update(pct=pct, value=v, prev_value=pv, spread=spread, red=beyond_spread(pct, spread), engine=p["engine"],
                        prev_engine=prev["engine"], engine_changed=p["engine"] != prev["engine"],
+                       build_changed=build_changed(p, prev),
                        captured=p["captured"])
             if root is not None:
                 row["file_changed"] = file_change(point_files(root, prev, cache), point_files(root, p, cache))
@@ -959,9 +1041,11 @@ def draft_text(entry, req, judged, retake_name, profile):
     return "\n".join(en) + "\n"
 
 
-def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False):
-    """The sitting's red points -> retakes; a retake sitting's verdicts -> bisect requests and
-    drafts. -> {"queued", "judged", "requests", "notes"} (the post's ledger note reads it)."""
+def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None):
+    """Queue drops past 5% unless the build is the same. Judge retakes for bisect requests.
+
+    With a device identifier, queue and judge only that device's entries.
+    """
     now = now or datetime.datetime.now()
     date = now.strftime("%Y-%m-%d")
     names = [os.path.basename(os.path.normpath(d)) for d in sitting]
@@ -971,24 +1055,26 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False):
     is_retake = bool(retake_ids) or any(RETAKE_DIR_RE.search(n) for n in names)
     by_key = {series_key(s): s for s in doc["series"]}
     out = {"queued": [], "judged": [], "requests": [], "notes": []}
-    mine = [x for x in doc["red"] if x["campaign"] in names]
+    mine = [x for x in drop_points(doc["series"]) if x["campaign"] in names and device in (None, x["device"])]
     with state_lock(state_dir):
         retakes, requests = load_state(state_dir, RETAKES), load_state(state_dir, REQUESTS)
         if is_retake:
             payload = next((n for n in names if sessions[n].get("phase") == "payload"
                             and (sessions[n].get("retake") or not retake_ids)), None)
-            targets = [e for e in retakes if e.get("id") in retake_ids]
+            entries = [e for e in retakes if e.get("id") in retake_ids]
+            targets = [e for e in entries if device is None or e["series"][0] == device]
             for i in retake_ids:
-                if i not in [e.get("id") for e in targets]:
+                if i not in [e.get("id") for e in entries]:
                     out["notes"].append(f"retake {i}: not in {RETAKES}, not judged")
             target_keys = {tuple(e["series"]) for e in targets}
-            for x in mine:
+            reds = [x for x in mine if x["verdict"] == "regression"]
+            for x in reds:
                 if tuple(red_key(x)[:6]) not in target_keys:
                     out["notes"].append(f"red in this retake sitting on a cell it did not target: {x['device']} "
                                         f"{x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} "
                                         f"{fmt_pct(x['pct'])} % (logged; a retake sitting queues no retake)")
-            if not retake_ids and mine:
-                out["notes"].append(f"{len(mine)} red in a retake sitting without a queued retake (by hand): logged")
+            if not retake_ids and reds:
+                out["notes"].append(f"{len(reds)} red in a retake sitting without a queued retake (by hand): logged")
             for e in targets:
                 s = by_key.get(tuple(e["series"]))
                 result, judged = judge(e, s, payload, cfg, root=root)
@@ -1013,8 +1099,10 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False):
                     continue
                 changed = [r for r in staying if r["engine_changed"]]
                 if not changed:
-                    out["notes"].append(f"retake {e['id']}: red stays on the same engine ({staying[0]['engine']}): "
-                                        "not an engine build change, no bisect request")
+                    why = (f"red stays after an artifact change at the same engine label ({staying[0]['engine']})"
+                           if any(r["build_changed"] is True for r in staying)
+                           else f"red stays on the same engine label ({staying[0]['engine']})")
+                    out["notes"].append(f"retake {e['id']}: {why}, no bisect request")
                     continue
                 pick = next((r for r in changed if r["metric"] in BISECT_VERDICTS), changed[0])
                 route = BISECT_ROUTE.get(e["device"], "none") if e["platform"] == "android" else "none"
@@ -1049,52 +1137,57 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False):
                     with open(os.path.join(state_dir, f"regression-{date}-{e['slug']}.md"), "w") as fh:
                         fh.write(draft_text(e, req, judged, payload, profile))
         else:
+            mine = [x for x in mine if x["build_changed"] is not False]
             for x in mine:
                 if not x["current"]:
-                    out["notes"].append(f"red not queued (not its cell's newest sitting): {x['device']} {x['model']} "
+                    out["notes"].append(f"{x['verdict']} not queued (not its cell's newest sitting): "
+                                        f"{x['device']} {x['model']} "
                                         f"{x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {x['campaign']}")
             grouped = collections.OrderedDict()
             for x in mine:
                 if x["current"]:
                     grouped.setdefault((tuple(red_key(x)[:6]), x["campaign"]), []).append(x)
-            for (skey, camp), reds in grouped.items():
+            for (skey, camp), drops in grouped.items():
                 s = by_key[skey]
-                prevs = {x["prev_campaign"] for x in reds}
+                prevs = {x["prev_campaign"] for x in drops}
                 dup = next((e for e in retakes if tuple(e.get("series") or ()) == skey
                             and e.get("status") in ("pending", "done")
                             and prevs & {m["prev_campaign"] for m in e.get("metrics", [])}), None)
                 desc = (f"{s['device']} {s['model']} {s['backend']} {s['task']} "
-                        + ", ".join(f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']}" for x in reds))
+                        + ", ".join(f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} "
+                                    f"({x['verdict']})" for x in drops))
                 if dup:
-                    out["notes"].append(f"red {desc}: retake {dup['id']} ({dup['status']}) covers it")
+                    out["notes"].append(f"{desc}: retake {dup['id']} ({dup['status']}) covers it")
                     continue
-                if not key:
-                    out["notes"].append(f"red {desc}: no device key in the sitting's SESSION.json, no retake")
+                camp_key = (sessions.get(camp) or {}).get("device_key") or key
+                if not camp_key:
+                    out["notes"].append(f"{desc}: no device key in the sitting's SESSION.json, no retake")
                     continue
                 cells_file, line, row = row_for(root, s, sessions.get(camp) or {})
                 if row is None:
-                    out["notes"].append(f"red {desc}: no cells row found for the cell, no retake")
+                    out["notes"].append(f"{desc}: no cells row found for the cell, no retake")
                     continue
-                rid, n = f"{date}-{key}-{slug_of(s)}", 2
+                rid, n = f"{date}-{camp_key}-{slug_of(s)}", 2
                 while any(e.get("id") == rid for e in retakes):
-                    rid, n = f"{date}-{key}-{slug_of(s)}-{n}", n + 1
-                e = {"id": rid, "slug": slug_of(s), "device": key, "identifier": s["device"],
+                    rid, n = f"{date}-{camp_key}-{slug_of(s)}-{n}", n + 1
+                e = {"id": rid, "slug": slug_of(s), "device": camp_key, "identifier": s["device"],
                      "display": (sessions.get(camp) or {}).get("device_display") or s["device"], "platform": s["platform"],
                      "model": s["model"], "backend": s["backend"], "arm": s["arm"], "model_id": s["model_id"],
                      "task": s["task"], "ctx": s["ctx"], "artifact_file": s["artifact_file"], "series": list(skey),
                      "cells_file": cells_file, "line": line, "row": row, "red_campaign": camp,
-                     "captured": reds[0]["captured"], "engine": reds[0]["engine"],
+                     "captured": drops[0]["captured"], "engine": drops[0]["engine"],
                      "metrics": [{k: x[k] for k in ("metric", "pct", "value", "prev_campaign", "prev_value",
-                                                    "prev_engine", "engine_changed", "regime")} for x in reds],
+                                                    "prev_engine", "engine_changed", "build_changed", "regime",
+                                                    "spread", "spread_from", "spread_n", "verdict")} for x in drops],
                      "created": now_text(now), "status": "pending"}
                 retakes.append(e)
                 out["queued"].append(e)
-                out["notes"].append(f"red {desc}: retake {rid} queued")
+                out["notes"].append(f"{desc}: retake {rid} queued")
         if not dry:
             save_state(state_dir, RETAKES, retakes)
             save_state(state_dir, REQUESTS, requests)
     if not out["notes"]:
-        out["notes"].append(f"no red point in this sitting ({len(doc['red'])} on the page)")
+        out["notes"].append(f"no drop eligible for a retake in these runs ({len(doc['red'])} red on the page)")
     return out
 
 
@@ -1106,9 +1199,9 @@ def main(argv=None):
                                                  "schedule are read (default: this checkout)")
     ap.add_argument("--summary", help="device-runs.csv (default: <root>/results/summary/device-runs.csv)")
     ap.add_argument("--definitions", default=DEFINITIONS, help="the page's constants (default: %(default)s)")
-    ap.add_argument("--compare", metavar="REGRESSION_JSON", help="the page's regression.json: exit 1 when the red sets differ")
+    ap.add_argument("--compare", metavar="REGRESSION_JSON", help="the page's regression.json: exit 1 unless it matches")
     ap.add_argument("--json", metavar="OUT", help="write the series, the red points, the comparison, the response")
-    ap.add_argument("--markdown", metavar="OUT", help="write the red points as a table")
+    ap.add_argument("--markdown", metavar="OUT", help="write all drops past the threshold as a table")
     ap.add_argument("--device", metavar="KEY", help="one device: its schedule.json key")
     ap.add_argument("--respond", nargs="+", metavar="DIR", help="the post step: this sitting's campaign dirs")
     ap.add_argument("--state-dir", default=STATE_DIR, help="retakes.json, bisect-requests.json and the drafts "
@@ -1126,23 +1219,28 @@ def main(argv=None):
                 raise Config(f"unknown device key {args.device!r}; known: {sorted(keys)}")
             ident = keys[args.device]["identifier"]
             doc["red"] = [x for x in doc["red"] if x["device"] == ident]
-        cmp = None
-        if args.compare:
-            try:
-                with open(args.compare) as fh:
-                    cmp = compare(doc, json.load(fh), ident)
-            except (OSError, ValueError) as e:
-                raise Config(f"--compare unreadable: {args.compare}: {e}")
-        resp = (respond(doc, args.respond, root, os.path.abspath(args.state_dir), cfg, dry=args.dry_run)
+        resp = (respond(doc, args.respond, root, os.path.abspath(args.state_dir), cfg, dry=args.dry_run, device=ident)
                 if args.respond else None)
     except Config as e:
         print(f"regression_watch: {e}", file=sys.stderr)
         return 2
+    cmp = None
+    if args.compare:
+        try:
+            with open(args.compare, encoding="utf-8") as fh:
+                page_doc = json.load(fh)
+        except (OSError, ValueError, RecursionError) as e:
+            cmp = {"equal": False, "older_rule": False, "unreadable": str(e)}
+        else:
+            cmp = compare(doc, page_doc, ident)
     print(summary_line(doc))
-    for x in doc["red"]:
-        print(f"  red  {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
+    for x in drop_points(doc["series"]):
+        if ident is not None and x["device"] != ident:
+            continue
+        label = "red" if x["verdict"] == "regression" else x["verdict"]
+        print(f"  {label}  {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
               f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} | "
-              f"engine {x['prev_engine']} -> {x['engine']}{' (changed)' if x['engine_changed'] else ''}"
+              f"engine {x['prev_engine']} -> {x['engine']}{' (build changed)' if x['build_changed'] else ''}"
               f"{'' if x['current'] else ' | not the cell newest'}")
     for b in doc.get("prompt_breaks", []):
         print(f"  prompt  {b['device']} | {b['model']} | {b['task']} | {b['backend']} | {b['campaign']} | "
@@ -1151,9 +1249,8 @@ def main(argv=None):
         print(f"  harness  {b['device']} | {b['model']} | {b['task']} | {b['backend']} | {b['campaign']} | "
               f"harness {b['prev_harness']} -> {b['harness']} (not compared)")
     if cmp is not None:
-        print(f"compare with {args.compare}: {'equal' if cmp['equal'] else 'DIFFERENT'} (red bench "
-              f"{cmp['red']['bench']}, page {cmp['red']['page']}; "
-              + ", ".join(f"{k} {v['bench']} / {v['page']}" for k, v in cmp["counts"].items()) + ")")
+        print(f"compare with {args.compare}: {compare_line(cmp)}")
+    if cmp is not None and not (cmp["older_rule"] or cmp.get("unreadable")):
         for side, rows in (("only in the bench", cmp["only_bench"]), ("only in the page", cmp["only_page"])):
             for x in rows:
                 print(f"  {side}: {x['device']} {x['model']} {x['task']} {x['backend']} {x['campaign']} "
@@ -1170,7 +1267,7 @@ def main(argv=None):
             fh.write("\n")
     if args.markdown:
         with open(args.markdown, "w") as fh:
-            fh.write(markdown(doc, cmp, resp))
+            fh.write(markdown(doc, cmp, resp, ident))
     return 1 if cmp is not None and not cmp["equal"] else 0
 
 

@@ -42,14 +42,13 @@ repo it commits to. In this order:
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
            held, one ledger line, exit 1, no REVIEW.md (the generator is at fault, not the dirs)
   page     the private page (switch page_repo) built from the commit's own tree into --page-out,
-           its four checks; every one PASS -> dist/ committed in the page repo the same way; the
-           cells that had a number on the page before and have none now (and the reverse) go into
-           the page message and the ledger note
+           its four checks; the cells that had a number before and have none now (and the reverse)
+           go into the page message and the ledger note
   red      the commit's own scripts/regression_watch.py over its summary, the page's rule
-           (docs/dashboard-autopilot-v1.md §8): this sitting's red points become retakes, a retake
+           (docs/dashboard-autopilot-v1.md §8): drops past 5% can queue retakes unless the build is the same, a retake
            sitting's verdict a bisect request (logs/dashboard-job/retakes.json,
-           bisect-requests.json); the page build's regression.json must hold the same red points
-           ("red: mismatch" in the ledger note otherwise); it never changes the exit code
+           bisect-requests.json); compare the page's regression rule and red points. The page commit,
+           push and publication require an equal comparison, and the ledger records the result
   switch   push the bench, push the page, publish — each only when ops/autopilot/switch.json says
            true, and a push only of commits this step made; while false, the ledger line says
            what it would have pushed or published
@@ -913,6 +912,25 @@ def page_commit(repo, page_out, msg_for, tmp):
     rc_old, old_cells = git(repo, "show", f"{head}:dist/cells.csv")
     dist = os.path.join(repo, "dist")
     os.makedirs(dist, exist_ok=True)
+    # an untracked file of someone else's in dist/ stays as it is, but `git add dist` below would
+    # commit it in place of the build: a page file that differs from the build (above all
+    # regression.json, the one the red step compared) holds the page, before anything is written
+    for n in PAGE_DATA:
+        src, there = os.path.join(page_out, n), os.path.join(dist, n)
+        if n in tracked or not os.path.isfile(src) or not os.path.lexists(there):
+            continue
+        if os.path.islink(there) or not os.path.isfile(there):
+            return None, (f"dist/{n} in the page repo is an untracked link or special file: the page "
+                          "would carry it, not the build: page held")
+        try:
+            # read both whole (no filecmp: its cache answers from size and mtime alone)
+            with open(src, "rb") as a, open(there, "rb") as b:
+                same = a.read() == b.read()
+        except OSError as e:
+            return None, f"dist/{n} in the page repo is an untracked file that cannot be read ({e}): page held"
+        if not same:
+            return None, (f"dist/{n} in the page repo is an untracked file that differs from "
+                          "this build: the page would carry it, not the build")
     written = []
     for n in sorted(tracked | set(PAGE_DATA)):
         src = os.path.join(page_out, n)
@@ -989,18 +1007,17 @@ def number_changes(old_text, new_text):
 
 def red_step(top, tree, page_out, dirs, dry, tmp):
     """The red segment (docs/dashboard-autopilot-v1.md §8): the commit's own tree's
-    scripts/regression_watch.py over its summary with this sitting's dirs -> the ledger note's phrase.
+    scripts/regression_watch.py over its summary with this sitting's dirs -> (ledger note, page_equal).
     The state it writes (retakes, bisect requests, drafts) goes under this checkout's
-    logs/dashboard-job/; with a page build, its regression.json is compared. Nothing here changes
-    the post's exit code: a mismatch or an error is the phrase."""
+    logs/dashboard-job/. Only an equal comparison lets the page commit proceed."""
     script = os.path.join(tree, RED_SCRIPT)
     if not os.path.isfile(script):
-        return f"red: skipped (no {RED_SCRIPT} in the commit's tree)"
+        return f"red: skipped (no {RED_SCRIPT} in the commit's tree)", False
     out = os.path.join(tmp, "red.json")
     cmd = ([sys.executable, script, "--root", tree, "--respond"] + [os.path.basename(d) for d in dirs]
            + ["--state-dir", os.path.join(top, LOG_REL), "--json", out])
     page_json = os.path.join(page_out, "regression.json") if page_out else None
-    if page_json and os.path.isfile(page_json):
+    if page_json:
         cmd += ["--compare", page_json]
     if dry:
         cmd.append("--dry-run")
@@ -1009,27 +1026,36 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
         rc, text = p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
     except subprocess.TimeoutExpired:
-        return "red: error (regression_watch.py ran past 600 s)"
+        return "red: error (regression_watch.py ran past 600 s)", False
     except OSError as e:
-        return f"red: error (regression_watch.py did not start: {e})"
+        return f"red: error (regression_watch.py did not start: {e})", False
     for ln in text.splitlines():
         log(f"  red | {ln}")
-    if rc == 2 or not os.path.isfile(out):
-        return f"red: error (regression_watch.py exit {rc}: {short(text.splitlines()[-1] if text else '', 160)})"
+    if rc not in (0, 1) or not os.path.isfile(out):
+        return f"red: error (regression_watch.py exit {rc}: {short(text.splitlines()[-1] if text else '', 160)})", False
+    parts = []
+    equal = False
     try:
         with open(out) as fh:
             doc = json.load(fh)
         cmp, resp = doc.get("compare"), doc.get("respond") or {}
-    except (OSError, ValueError, AttributeError) as e:
-        return f"red: error (its output unreadable: {e})"
-    parts = []
-    if cmp is not None:
-        parts.append(f"page and bench agree ({cmp['red']['page']} red points)" if cmp["equal"] else
-                     f"mismatch with the page's regression.json (red: bench {cmp['red']['bench']}, page "
-                     f"{cmp['red']['page']}; " + ", ".join(f"{k} {v['bench']} / {v['page']}"
-                                                          for k, v in cmp["counts"].items()) + ")")
-    parts += resp.get("notes") or []
-    return "red: " + "; ".join(parts) + (" (dry-run: nothing written)" if dry else "")
+        if cmp is not None:
+            if cmp.get("unreadable"):
+                parts.append(f"page regression.json unreadable ({short(cmp['unreadable'], 160)})")
+            elif cmp.get("older_rule"):
+                parts.append("mismatch with the page's regression.json (page uses the older regression rule)")
+            elif rc == 0 and cmp.get("equal") is True:
+                parts.append(f"page and bench agree ({cmp['red']['page']} red points)")
+                equal = True
+            else:
+                parts.append(f"mismatch with the page's regression.json (red: bench {cmp['red']['bench']}, page "
+                             f"{cmp['red']['page']}; " + ", ".join(f"{k} {v['bench']} / {v['page']}"
+                                                                  for k, v in cmp["counts"].items()) + ")")
+        parts += resp.get("notes") or []
+        note = "red: " + "; ".join(parts) + (" (dry-run: nothing written)" if dry else "")
+    except (OSError, ValueError, AttributeError, KeyError, TypeError, RecursionError) as e:
+        return f"red: error (its output unreadable: {e})", False
+    return note, equal
 
 
 # ---------------------------------------------------------------- the switch
@@ -1421,8 +1447,9 @@ def post(top, dirs, sw, args, row, tmp):
             if args.dry_run:
                 row["summary_lines"] = f"{lines_a} -> {lines_b}"
                 page_step(sw, tree, args.page_out or os.path.join(top, PAGE_OUT_DEFAULT), row, True)
-                notes.append(red_step(top, tree, None, dirs, True, work))
-                log(notes[-1])
+                red_note, _ = red_step(top, tree, None, dirs, True, work)
+                notes.append(red_note)
+                log(red_note)
                 for key in SWITCH_KEYS:
                     row[key] = f"{'on' if sw[key] else 'off'} (dry-run)"
                 row["note"] = "; ".join(notes + ["dry-run: nothing written"])
@@ -1461,9 +1488,15 @@ def post(top, dirs, sw, args, row, tmp):
         if numbers:
             notes.append(f"page cells: {numbers}")
             log(notes[-1])
+    red_note, page_equal = red_step(top, tree, page_out if repo else None, dirs, False, tmp)
+    notes.append(red_note)
+    log(red_note)
+    page_hold = "not published (regression comparison did not establish a match)" if passed and not page_equal else ""
     if repo and not passed:
         code = 1
         notes.append("page: not committed (a check failed; the bench commit stands)")
+    elif page_hold:
+        notes.append(f"page: {page_hold}")
     elif passed and args.no_page_commit:
         row["page_commit"] = ""
         notes.append(f"page: built and checked in {page_out}, not committed (--no-page-commit)")
@@ -1478,12 +1511,32 @@ def post(top, dirs, sw, args, row, tmp):
             log(f"page not committed: {why}")
             if not why.startswith("unchanged"):
                 code = 1
-    notes.append(red_step(top, tree, page_out if repo else None, dirs, False, tmp))
-    log(notes[-1])
+            else:
+                # the build is the page repo's HEAD already: when that HEAD is a page commit of an
+                # earlier post whose push was held (its bench commit was not pushed then), it is
+                # pushed now with this post's bench push
+                held = rev(repo, "HEAD") if sw["push_page"] else None
+                if held not in ledger_commits(top, "page_commit"):
+                    held = None    # a HEAD this step did not make is never pushed by it
+                if held:
+                    git(repo, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+                    rc_in, _ = git(repo, "merge-base", "--is-ancestor", held, f"refs/remotes/origin/{PUSH_BRANCH}")
+                    held = None if rc_in == 0 else held    # already out: nothing held
+                if held:
+                    page_sha = held
+                    notes.append(f"page: the held page commit {held[:8]} goes out with this post")
     row["push_bench"] = push(top, sha, ledger_commits(top, "bench_commit") | {sha}, sw["push_bench"], "bench")
-    row["push_page"] = (push(repo, page_sha, ledger_commits(top, "page_commit") | {page_sha}, sw["push_page"], "page")
-                        if page_sha else "no page commit to push")
-    row["publish"] = publish(repo, bool(page_sha), sw["publish"])
+    # the page names the bench commit it was built from: with the bench push on and not done, the
+    # page stays local (committed) and is pushed by the next post whose bench push goes through
+    bench_unpushed = sw["push_bench"] and sha and not row["push_bench"].startswith("pushed")
+    if not page_sha:
+        row["push_page"] = "no page commit to push"
+    elif bench_unpushed:
+        row["push_page"] = "page push held: the bench commit it names was not pushed"
+    else:
+        row["push_page"] = push(repo, page_sha, ledger_commits(top, "page_commit") | {page_sha}, sw["push_page"], "page")
+    row["publish"] = (page_hold or ("not published: the bench commit the page names was not pushed" if page_sha and bench_unpushed else "")
+                      or publish(repo, bool(page_sha), sw["publish"]))
     for key in SWITCH_KEYS:
         log(f"{key}: {row[key]}")
         if sw[key] and re.match(r"(push refused|push failed|publish failed)", row[key]):

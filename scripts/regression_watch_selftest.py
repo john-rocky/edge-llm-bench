@@ -5,17 +5,17 @@ A temp bench tree (cells files, schedule.json, SESSION.json files, a synthetic
 results/summary/device-runs.csv) and its own definitions file stand in for the page's constants.
 Pins:
 
-  (a) the red points: the threshold on both sides (-4.9 % is not red, -5.05 % is), decode compared
+  (a) drop verdicts: the strict threshold, build identity, ordinary spread, decode compared
       within its regime only (a protocol cell's cold sitting is never the warm one's previous
       point), one point a day (the day's newest sitting shown, the other hidden and never red),
       engine_changed, a lower-is-better metric as a rate, a lab unit's stand-in rows, a sitting
       SESSION.json refused and a campaign that is not a weekly sitting all left out; --compare
       exit 0 on the same red set and 1 with the difference named; the prompt version cuts a series
       as the regime does (a -20 % first point on a new task text is not compared, prompt_changed,
-      listed "prompt none -> <version>"; the next point compares within the version and can be red;
+      listed "prompt none -> <version>"; the next point compares within the version and gets its drop verdict;
       a retake on another version than its previous point is not judged); the harness stamp cuts a
       series the same way (harness_changed, "harness <old> -> <new>", a retake across it not judged)
-  (b) a red point that is its cell's newest sitting -> one pending retake whose row is the cells
+  (b) a regression or unjudged drop at its cell's newest sitting -> one pending retake whose row is the cells
       file's line byte for byte; the same sitting again adds none; a red point a newer sitting has
       replaced adds none; the job's close marks it done (exit 0) or counts the attempt (abandoned
       after two); a pending retake past seven days expires
@@ -51,6 +51,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import regression_watch as rw  # noqa: E402
+from regression_rule import apply_verdicts  # noqa: E402
 
 _fails = []
 
@@ -98,13 +99,12 @@ def write(path, text):
         fh.write(text)
 
 
-def runs(camp, device, plat, arm, mid, task, day, hour, engine, decode, prefill, mem, n=3, warm=0, ctx=""):
-    """n cold runs (Android) or one cold run then `warm` warm runs, two minutes apart, from
-    2026-09-<day> <hour>:00 UTC."""
+def runs(camp, device, plat, arm, mid, task, day, hour, engine, decode, prefill, mem, n=3, warm=0, ctx="", month=9):
+    """n cold runs (Android) or one cold run then `warm` warm runs, two minutes apart in 2026 UTC."""
     out = []
     kinds = ["True"] * n if not warm else ["True"] + ["False"] * warm
     for i, cold in enumerate(kinds):
-        ts = datetime.datetime(2026, 9, day, hour, 2 * i, tzinfo=datetime.timezone.utc)
+        ts = datetime.datetime(2026, month, day, hour, 2 * i, tzinfo=datetime.timezone.utc)
         r = dict.fromkeys(COLUMNS, "")
         r.update(campaign=f"results/raw/{camp}", platform=plat, timestamp=ts.strftime("%Y-%m-%dT%H:%M:%SZ"),
                  runtime=arm, engine_version=engine, model_id=mid, task=task, decode_tps=str(decode),
@@ -139,7 +139,82 @@ def point(s, camp):
     return next((p for p in s["points"] if p["campaign"] == camp), None) if s else None
 
 
+def rule_cases():
+    print("--- ordinary spread and the four drop verdicts")
+    metric = "decode_tps"
+
+    def cell(samples, device="phone", backend="GPU", task="short-chat"):
+        points = {}
+        for before, after, pct, old, new in samples:
+            for name, (label, artifact) in ((before, old), (after, new)):
+                points.setdefault(name, {"campaign": name, "shown": True, "engine": label,
+                                         "engine_artifact": artifact, "vs_prev": {}})
+            points[after]["vs_prev"][metric] = {"pct": pct, "prev_campaign": before}
+        return {"device": device, "backend": backend, "task": task, "points": list(points.values())}
+
+    def independent(values, build):
+        return [(f"sample {i} before", f"sample {i} after", v, build, build) for i, v in enumerate(values)]
+
+    a, b, missing = ("v1", ["old"]), ("v1", ["new"]), ("v1", [""])
+    for n, spread, verdict in ((3, None, "unjudged"), (4, 3, "regression"),
+                               (9, 8, "regression"), (10, 9, "regression"), (11, 10, "regression")):
+        s = cell(independent([*range(1, n), 90], a) + [("before", "after", -20, a, b)])
+        apply_verdicts([s], [metric])
+        v = point(s, "after")["vs_prev"][metric]
+        ok((v["spread_n"], v["spread"], v["verdict"]) == (n, spread, verdict),
+           f"{n} spread samples with one outlier: spread {spread}, verdict {verdict}")
+    ordinary = independent([1, -2, 3, -4, 5, -6, 7, -8, 20, -90], a)
+    for pct, old, new, changed, verdict in (
+        (-21, a, b, True, "regression"),
+        (-20, a, b, True, "within-spread"),
+        (-20, a, missing, None, "within-spread"),
+        (-21, a, missing, None, "unjudged"),
+        (-21, a, a, False, "same-build"),
+        (-20, a, a, False, "within-spread"),
+        (-5, a, b, True, None),
+        (30, a, b, True, None),
+    ):
+        s = cell(ordinary + [("before", "after", pct, old, new)])
+        apply_verdicts([s], [metric])
+        v = point(s, "after")["vs_prev"][metric]
+        ok(v["verdict"] == verdict and v["build_changed"] is changed and v["spread"] == 20
+           and v["spread_from"] == "cell" and v["spread_n"] == 10 and v["regression"] is (verdict == "regression"),
+           f"{pct:+g} % with build_changed={changed}: {verdict}, nearest-rank spread 20 %")
+
+    focal = cell([("lead", "before", -60, a, a), ("before", "after", -20, a, b),
+                  ("after", "next", -70, b, b)])
+    peers = [cell([("before", "after", -90, a, a), ("lead", "before", 80, a, a),
+                   ("after", "another model", 70, a, a), *independent([1, 2, -3, 4], a)]),
+             cell(independent([90], a), device="another phone"),
+             cell(independent([90], a), backend="CPU"),
+             cell(independent([90], a), task="another task")]
+    apply_verdicts([focal, *peers], [metric])
+    v = point(focal, "after")["vs_prev"][metric]
+    ok(v["build_changed"] is True and v["verdict"] == "regression" and v["spread"] == 3
+       and v["spread_from"] == "device" and v["spread_n"] == 4,
+       "fallback excludes the target pair and both endpoints in every series of the same device/backend/task")
+    peers[0] = cell(independent([10, -20], a))
+    apply_verdicts([focal, *peers], [metric])
+    v = point(focal, "after")["vs_prev"][metric]
+    ok(v["verdict"] == "unjudged" and v["spread"] is None and v["spread_from"] is None and v["spread_n"] == 2,
+       "two samples are insufficient, even after the device fallback")
+    s = cell(independent([1, -2, 3, 4, float("nan"), float("inf"), -float("inf")], a)
+             + [("before", "after", -20, a, b)])
+    apply_verdicts([s], [metric])
+    v = point(s, "after")["vs_prev"][metric]
+    invalid = [point(s, f"sample {i} after")["vs_prev"][metric] for i in (4, 5, 6)]
+    ok((v["spread_n"], v["spread"], v["verdict"]) == (4, 3, "regression")
+       and all("verdict" not in comparison for comparison in invalid),
+       "NaN and infinities leave no verdict and cannot enter spread")
+    s = cell([("before", "after", -40, a, ("v2", [""]))])
+    apply_verdicts([s], [metric])
+    v = point(s, "after")["vs_prev"][metric]
+    ok(v["build_changed"] is True and v["verdict"] == "unjudged" and v["spread_n"] == 0,
+       "a changed label establishes a build change with a missing artifact. No spread leaves the drop unjudged")
+
+
 def main():
+    rule_cases()
     tmp = tempfile.mkdtemp(prefix="regression-watch-selftest-")
     root = os.path.join(tmp, "bench")
     state = os.path.join(tmp, "state")
@@ -171,6 +246,9 @@ def main():
     rows = []
     cpu, gpu = "litert-lm-cpu", "litert-lm-gpu"
     # the CPU series: 10.0 -> 9.51 (-4.9 %, not red) -> 9.03 on another engine (-5.05 %, red)
+    for day in (27, 28, 29, 30):
+        rows += runs(f"2026-08-{day}-dashboard-v1-s26-android", S, "android", cpu, GEMMA, "short-chat",
+                     day, 17, "v0.16.0", 10.0, 50.0, 2000, month=8)
     rows += runs(W1, S, "android", cpu, GEMMA, "short-chat", 1, 17, "v0.16.0", 10.0, 50.0, 2000)
     rows += runs(W2, S, "android", cpu, GEMMA, "short-chat", 8, 17, "v0.16.0", 9.51, 50.0, 2000)
     rows += runs(W3, S, "android", cpu, GEMMA, "short-chat", 15, 17, "v0.18.0", 9.03, 50.0, 2000)
@@ -190,6 +268,11 @@ def main():
     # the Mac: peak memory 1000 -> 1060 MB, a lower-is-better metric as a rate (-5.66 %)
     rows += runs(M1, "Mac16,9", "mac", "litert-lm", QWEN, "short-chat", 1, 20, "v0.16.0", 100.0, 1000.0, 1000, warm=3)
     rows += runs(M2, "Mac16,9", "mac", "litert-lm", QWEN, "short-chat", 8, 20, "v0.16.0", 100.0, 1000.0, 1060, warm=3)
+    for r in rows:
+        if r["campaign"] == f"results/raw/{M1}":
+            r["engine_artifact"] = "old"
+        elif r["campaign"] == f"results/raw/{M2}":
+            r["engine_artifact"] = "new-b" if r["cold_run"] == "True" else "new-a"
     summary = os.path.join(root, "results", "summary", "device-runs.csv")
     write_summary(summary, rows)
     for camp in (W1, W2, W3, G2a, G2b, P1, P2, DDP):
@@ -225,13 +308,20 @@ def main():
        and q["vs_prev"]["decode_tps"]["regime_changed"] is True and not q["vs_prev"]["decode_tps"]["regression"],
        "regime: the protocol cell's warm sitting is never compared with its cold one (20 vs 30 tok/s, no pct)")
     m = point(mac, M2)["vs_prev"]["mem_peak_mb"]
-    ok(m["regression"] is True and round(m["pct"], 2) == -5.66, f"peak memory 1000 -> 1060 MB: {m['pct']:.2f} %, red")
-    ok(sorted((x["campaign"], x["metric"]) for x in doc["red"]) == [(M2, "mem_peak_mb"), (W3, "decode_tps")],
+    ok(m["verdict"] == "unjudged" and m["build_changed"] is True and m["engine_changed"] is False
+       and point(mac, M2)["engine_artifact"] == ["new-a", "new-b"] and round(m["pct"], 2) == -5.66,
+       f"peak memory 1000 -> 1060 MB: {m['pct']:.2f} %, unjudged after an artifact change at the same label")
+    ok(sorted((x["campaign"], x["metric"]) for x in doc["red"]) == [(W3, "decode_tps")],
        f"the red set: {[(x['campaign'], x['metric']) for x in doc['red']]}")
-    page = {"series": [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
+    ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["unjudged"] == 1
+       and "1 regressions, 0 within spread, 0 same build, 1 unjudged" in rw.summary_line(doc)
+       and "| unjudged |" in rw.markdown(doc), "the counts and Markdown include non-red drops")
+    page = {"meta": {"regression_rule": doc["meta"]["regression_rule"]},
+            "series": [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                         "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"], "artifact_file": s["artifact_file"],
                         "points": [{"campaign": p["campaign"], "shown": p["shown"],
-                                    "vs_prev": {k: ({"pct": v["pct"], "regression": v["regression"]} if v else None)
+                                    "vs_prev": {k: ({"pct": v["pct"], "regression": v["regression"],
+                                                     "verdict": v.get("verdict")} if v else None)
                                                 for k, v in p["vs_prev"].items()}} for p in s["points"]]}
                        for s in doc["series"]]}
     page_path = os.path.join(tmp, "regression.json")
@@ -239,12 +329,95 @@ def main():
     cli = [sys.executable, os.path.join(ROOT, "scripts", "regression_watch.py"), "--root", root, "--definitions",
            defs_path, "--compare", page_path]
     p = subprocess.run(cli, capture_output=True, text=True)
-    ok(p.returncode == 0 and "equal (red bench 2, page 2;" in p.stdout, f"--compare, the same red set: exit {p.returncode}")
-    page["series"][0]["points"][2]["vs_prev"]["decode_tps"]["regression"] = False
+    ok(p.returncode == 0 and "equal (red bench 1, page 1;" in p.stdout, f"--compare, the same red set: exit {p.returncode}")
+    for meta in ({}, {"regression_rule": "another-rule"}):
+        write(page_path, json.dumps(dict(page, meta=meta)))
+        p = subprocess.run(cli, capture_output=True, text=True)
+        ok(p.returncode == 1 and "page uses the older regression rule" in p.stdout,
+           f"--compare, identical verdicts with page meta {meta}: older rule, exit {p.returncode}")
+    page_v = point(series_of(page, S, cpu, "short-chat"), W3)["vs_prev"]["decode_tps"]
+    page_v["verdict"] = "within-spread"
+    sample_series = page["series"][0]
+    sample_point = sample_series["points"][0]
+    malformed = [
+        ("non-object meta", dict(page, meta=[])),
+        ("list document", []),
+        ("non-array series", dict(page, series={})),
+        ("non-object series", dict(page, series=[[]])),
+        ("non-object point", dict(page, series=[dict(sample_series, points=[[]])])),
+        ("non-object vs_prev", dict(page, series=[dict(sample_series, points=[dict(sample_point, vs_prev=[])])])),
+        ("non-object metric", dict(page, series=[
+            dict(sample_series, points=[dict(sample_point, vs_prev={"decode_tps": ["bad"]})])])),
+    ]
+    cases = [("one red point missing", json.dumps(page), "DIFFERENT")]
+    cases += [(name, json.dumps(body), "unreadable") for name, body in malformed]
+    cases += [("invalid JSON", "{", "unreadable"), ("missing file", None, "unreadable")]
+    for i, (name, body, expected) in enumerate(cases):
+        case = os.path.join(tmp, f"compare-{i}")
+        os.makedirs(case)
+        compare_path = os.path.join(case, "regression.json")
+        if body is not None:
+            write(compare_path, body)
+        state_path = os.path.join(case, "state")
+        json_path = os.path.join(case, "watch.json")
+        md_path = os.path.join(case, "watch.md")
+        p = subprocess.run(cli[:-2] + ["--compare", compare_path, "--respond", W3, "--state-dir", state_path,
+                                        "--json", json_path, "--markdown", md_path], capture_output=True, text=True)
+        report = {}
+        if os.path.isfile(json_path):
+            with open(json_path) as fh:
+                report = json.load(fh)
+        cmp = report.get("compare") or {}
+        retakes = rw.load_state(state_path, rw.RETAKES)
+        ok(p.returncode == 1 and cmp.get("equal") is False
+           and f"compare with {compare_path}: {expected}" in p.stdout and not p.stderr
+           and os.path.isfile(md_path) and f"compare: {expected}" in open(md_path).read()
+           and len(retakes) == 1 and retakes[0]["status"] == "pending" and retakes[0]["red_campaign"] == W3
+           and len(report["respond"]["queued"]) == 1,
+           f"--compare with --respond, {name}: {expected}, exit {p.returncode}, one pending retake saved")
+        if expected == "DIFFERENT":
+            ok(cmp.get("red") == {"bench": 1, "page": 0}
+               and "only in the bench: SM-S942Q Gemma 4 E2B short-chat CPU " + W3 in p.stdout,
+               "one red point fewer on the page: the difference is named")
+        else:
+            ok(bool(cmp.get("unreadable")), f"{name}: unreadable in the JSON report")
+    for s in page["series"]:
+        for p in s["points"]:
+            for v in p["vs_prev"].values():
+                if v:
+                    v.pop("verdict")
+    page.pop("meta")
     write(page_path, json.dumps(page))
     p = subprocess.run(cli, capture_output=True, text=True)
-    ok(p.returncode == 1 and "only in the bench: SM-S942Q Gemma 4 E2B short-chat CPU " + W3 in p.stdout,
-       f"--compare, one red point fewer on the page: exit {p.returncode}, the difference named")
+    ok(p.returncode == 1 and "page uses the older regression rule" in p.stdout and not p.stderr
+       and not any(ln.startswith("  only in") for ln in p.stdout.splitlines()),
+       f"--compare, old page with the same red set: one compatibility message and exit {p.returncode}")
+
+    finite_path = os.path.join(tmp, "nonfinite.csv")
+    bad_camp = "2026-09-14-dashboard-v1-s26-android"
+    bad_rows = runs(bad_camp, S, "android", cpu, GEMMA, "short-chat", 14, 17, "v0.16.0",
+                    float("nan"), float("inf"), -float("inf"))
+    session(root, bad_camp, "s26")
+    mixed_rows = [dict(r) for r in rows]
+    one_bad = next(r for r in mixed_rows if r["campaign"] == f"results/raw/{W2}" and r["runtime"] == cpu)
+    one_bad.update(decode_tps="nan", prefill_tps="inf", mem_resident_peak_mb="-inf")
+    write_summary(finite_path, mixed_rows + bad_rows)
+    finite_cpu = series_of(rw.compute(root, finite_path, cfg), S, cpu, "short-chat")
+    bad_point = point(finite_cpu, bad_camp)
+    ok(all(v is None for v in bad_point["vs_prev"].values())
+       and all(bad_point[m] is None for m in cfg["metric_keys"])
+       and all(v["prev_campaign"] == W2 for v in point(finite_cpu, W3)["vs_prev"].values()),
+       "non-finite values are dropped before pooling, and a sitting with no finite values is skipped")
+
+    watch_cli = cli[:-2]
+    response_path = os.path.join(tmp, "device-response.json")
+    p = subprocess.run(watch_cli + ["--device", "s26", "--respond", M2, "--dry-run",
+                                   "--state-dir", os.path.join(tmp, "device-state"), "--json", response_path],
+                       capture_output=True, text=True, check=True)
+    with open(response_path) as fh:
+        device_doc = json.load(fh)
+    ok(all(x["device"] == S for x in device_doc["red"]) and not device_doc["respond"]["queued"],
+       "--respond honors --device s26 when the sitting is on the Mac")
 
     print("--- (a') the prompt version cuts a series as the regime does (2026-10-19: the 1K task's tail)")
     root_p = os.path.join(tmp, "bench-prompt")
@@ -276,8 +449,8 @@ def main():
        "the first point on a new prompt version is compared with none on every metric: prompt_changed, the old "
        "version kept, never red (80 vs 100 tok/s, no pct)")
     ok(v4["decode_tps"]["prev_campaign"] == M3 and v4["decode_tps"]["prompt_changed"] is False
-       and v4["decode_tps"]["regression"] is True and round(v4["decode_tps"]["pct"], 2) == -5.5,
-       f"the next point compares within the version: -5.50 % vs {M3}, red ({v4['decode_tps']['pct']:.2f})")
+       and v4["decode_tps"]["verdict"] == "same-build" and round(v4["decode_tps"]["pct"], 2) == -5.5,
+       f"the next point compares within the version: -5.50 % vs {M3}, same build ({v4['decode_tps']['pct']:.2f})")
     ok(doc_p["meta"]["prompt_changes"] == 1 and [(b["campaign"], b["prev_prompt"], b["prompt"]) for b in doc_p["prompt_breaks"]]
        == [(M3, "", "noref-2026-10-19")] and "prompt changes 1" in rw.summary_line(doc_p)
        and f"- Mac16,9 Qwen 3 0.6B short-chat GPU {M3}: prompt none -> noref-2026-10-19" in rw.markdown(doc_p),
@@ -326,8 +499,8 @@ def main():
        "the first point on a new harness stamp is compared with none on every metric: harness_changed, the old "
        "stamp kept, never red (80 vs 100 tok/s, no pct)")
     ok(v6["decode_tps"]["prev_campaign"] == M5 and v6["decode_tps"]["harness_changed"] is False
-       and v6["decode_tps"]["regression"] is True and round(v6["decode_tps"]["pct"], 2) == -5.5,
-       f"the next point compares within the stamp: -5.50 % vs {M5}, red ({v6['decode_tps']['pct']:.2f})")
+       and v6["decode_tps"]["verdict"] == "same-build" and round(v6["decode_tps"]["pct"], 2) == -5.5,
+       f"the next point compares within the stamp: -5.50 % vs {M5}, same build ({v6['decode_tps']['pct']:.2f})")
     ok(doc_h["meta"]["harness_changes"] == 1 and doc_h["meta"]["prompt_changes"] == 0
        and [(b["campaign"], b["prev_harness"], b["harness"]) for b in doc_h["harness_breaks"]] == [(M5, H_OLD, H_NEW)]
        and "harness changes 1" in rw.summary_line(doc_h)
@@ -355,8 +528,8 @@ def main():
        "its row is line 3 of the cells file the red sitting ran, byte for byte (spaces and comment kept)")
     mm = (e.get("metrics") or [{}])[0]
     ok(mm.get("metric") == "decode_tps" and mm.get("prev_campaign") == W2 and mm.get("engine_changed") is True
-       and mm.get("prev_engine") == "v0.16.0" and round(mm.get("pct"), 2) == -5.05,
-       "the red metric, its percentage, previous campaign and engines in the retake")
+       and mm.get("prev_engine") == "v0.16.0" and round(mm.get("pct"), 2) == -5.05 and mm["spread"] == 0,
+       "the retake stores the percentage, previous campaign, engines and original spread")
     rw.respond(doc, sitting, root, state, cfg, now=now)
     ok(len(rw.load_state(state, rw.RETAKES)) == 1, "the same sitting again: no second retake (the first covers it)")
     later = rows + runs("2026-09-22-dashboard-v1-s26-android", S, "android", cpu, GEMMA, "short-chat", 22, 17,
@@ -369,7 +542,26 @@ def main():
     rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
     ok(mac_e.get("row") == "mac litert-lm litert-community/Qwen3-0.6B short-chat"
-       and mac_e["metrics"][0]["metric"] == "mem_peak_mb", "the Mac's memory red point -> its own retake")
+       and mac_e["metrics"][0]["metric"] == "mem_peak_mb"
+       and mac_e["metrics"][0]["verdict"] == "unjudged", "the Mac's unjudged memory drop queues a retake")
+    resp = rw.respond(doc_p, [M4], root_p, os.path.join(tmp, "state-same-build"), cfg, now=now)
+    ok(not resp["queued"], "a newest same-build drop queues no retake")
+    for i, pct in enumerate((5, 10, 20, 30)):
+        prev = f"peer {i} before"
+        mac_h["points"].extend([
+            {"campaign": prev, "engine": "v0.16.0", "vs_prev": {}},
+            {"campaign": f"peer {i} after", "engine": "v0.16.0",
+             "vs_prev": {"decode_tps": {"pct": pct, "prev_campaign": prev}}},
+        ])
+    for artifact, changed in (([], False), (["new"], None), (["new"], True)):
+        point(mac_h, M5)["engine_artifact"] = ["old"] if changed is True else []
+        point(mac_h, M6)["engine_artifact"] = artifact
+        apply_verdicts([mac_h], ["decode_tps"])
+        vp = point(mac_h, M6)["vs_prev"]["decode_tps"]
+        resp = rw.respond(doc_h, [M6], root_h, os.path.join(tmp, f"state-within-{changed}"), cfg, now=now)
+        ok(vp["verdict"] == "within-spread" and vp["build_changed"] is changed
+           and [x["metrics"][0]["verdict"] for x in resp["queued"]] == ([] if changed is False else ["within-spread"]),
+           f"within-spread stays a page verdict, retake eligibility follows build_changed={changed}")
     st2 = os.path.join(tmp, "state-attempts")
     rw.save_state(st2, rw.RETAKES, [dict(e, id="x1"), dict(e, id="x2")])
     rw.finish_retakes(st2, ["x1"], 0, "ok", "results/raw/2026-09-16-dashboard-v1-s26-retake-x-android")
@@ -422,12 +614,14 @@ def main():
     import dashboard_job as dj
     import dashboard_job_selftest as djs
     dj.LOG_DIR = os.path.join(tmp, "joblogs")
+    dj.ANDROID_LOCK_DIR = tmp
     bin_dir, fstate = os.path.join(tmp, "bin"), os.path.join(tmp, "adbstate")
     os.makedirs(bin_dir)
     os.makedirs(fstate)
-    write(os.path.join(bin_dir, "adb"), djs.FAKE_ADB.replace("__STATE__", repr(fstate)))
-    os.chmod(os.path.join(bin_dir, "adb"), 0o755)
-    os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
+    fake_adb = os.path.join(bin_dir, "fake-adb.py")
+    write(fake_adb, djs.FAKE_ADB.replace("__STATE__", repr(fstate)))
+    real_sh = dj.sh
+    dj.sh = lambda cmd, **kw: real_sh([sys.executable, fake_adb, *cmd[1:]] if cmd[0] == "adb" else cmd, **kw)
     write(os.path.join(fstate, "devices.txt"), "FAKE-A\nFAKE-B\nFAKE-S\n")
     # the fake phone holds every side build the real anchors file launches: a retake sitting's file starts with
     # those anchor rows, and the job skips a file whose build the phone lacks (android_side_builds_missing)
@@ -564,10 +758,7 @@ def main():
     ok(code == 0 and index(lines, "WARN retake state unusable") is not None and index(lines, "-retake-") is None
        and index(lines, f"--campaign {wbase}-anchor ") is not None,
        "an unreadable retakes.json: one WARN line, no retake, the weekly set as before")
-    dj.pgrep = real_pgrep
-    lock = "/tmp/edge-llm-bench-android-FAKE-S.lock"   # the preflight's campaign-lock probe
-    if os.path.exists(lock):
-        os.remove(lock)
+    dj.pgrep, dj.sh = real_pgrep, real_sh
 
     print("--- (d) a retake still red on another engine -> one bisect request; the same engine or back within the line -> none")
     RT = "2026-09-16-dashboard-v1-s26-retake-gemma4e2b-cpu-short-chat-android"
@@ -596,6 +787,44 @@ def main():
     ok(len(reqs) == 1 and req.get("good") == "v0.16.0" and req.get("bad") == "v0.18.0" and req.get("route") == "ddp:m1q-36"
        and req.get("verdict") == "speed:decode<=-5%" and req.get("row") == CPU_ROW and req.get("status") == "pending",
        f"one bisect request: good v0.16.0, bad v0.18.0, verdict speed:decode<=-5%, route ddp:m1q-36 ({req.get('id')})")
+    bad_page_state = os.path.join(tmp, "state-unreadable-page")
+    rw.save_state(bad_page_state, rw.RETAKES, rw.load_state(state, rw.RETAKES)[:1])
+    write(page_path, "[]")
+    p = subprocess.run(cli + ["--summary", os.path.join(tmp, "retake-9.0-16-v0.18.0.csv"),
+                              "--respond", RTA, RT, "--state-dir", bad_page_state], capture_output=True, text=True)
+    bad_page_requests = rw.load_state(bad_page_state, rw.REQUESTS)
+    ok(p.returncode == 1 and "unreadable" in p.stdout and len(bad_page_requests) == 1
+       and bad_page_requests[0]["status"] == "pending" and bad_page_requests[0]["good_campaign"] == W2,
+       "a retake still writes its pending bisect request when the page document is unreadable")
+    known_state = os.path.join(tmp, "state-known-spread")
+    rw.save_state(known_state, rw.RETAKES, [dict(e, metrics=[dict(mm, spread=20)])])
+    known_doc = retake_world(8.94, 16)
+    resp_known = rw.respond(known_doc, [RT], root, known_state, cfg, now=now)
+    judged = resp_known["judged"][0]
+    ok(judged["result"] == "cleared" and round(judged["metrics"][0]["pct"], 1) == -6.0
+       and judged["metrics"][0]["spread"] == 20 and not resp_known["requests"]
+       and not rw.load_state(known_state, rw.REQUESTS),
+       "a retake 6 % low against a known 20 % spread clears without a bisect request")
+    legacy_state = os.path.join(tmp, "state-legacy")
+    legacy_metric = {k: mm[k] for k in ("metric", "pct", "value", "prev_campaign", "prev_value",
+                                       "prev_engine", "engine_changed", "regime")}
+    legacy_retake = dict(e, metrics=[legacy_metric])
+    write(os.path.join(legacy_state, rw.RETAKES),
+          json.dumps({"schema": "autopilot-retakes.v1", "retakes": [legacy_retake]}))
+    write(os.path.join(legacy_state, rw.REQUESTS),
+          json.dumps({"schema": "autopilot-requests.v1", "requests": [req]}))
+    legacy_pending = rw.pending_retakes(legacy_state, "s26", now=now)
+    legacy_resp = rw.respond(later_day, [RT], root, legacy_state, cfg, now=now)
+    ok(legacy_pending == [legacy_retake] and rw.load_state(legacy_state, rw.REQUESTS) == [req]
+       and not legacy_resp["requests"], "old retakes and bisect requests load and keep their ids")
+    s_legacy = series_of(known_doc, S, cpu, "short-chat")
+    point(s_legacy, W3)["vs_prev"]["decode_tps"]["spread"] = 24.71
+    result, legacy_judged = rw.judge(legacy_retake, s_legacy, RT, cfg)
+    ok(result == "red-stays" and legacy_judged[0]["spread"] is None,
+       "an old retake uses 5% even when its original comparison has a 24.71% spread")
+    result, legacy_judged = rw.judge(dict(legacy_retake, red_campaign="unknown"), s_legacy, RT, cfg)
+    ok(result == "red-stays" and legacy_judged[0]["spread"] is None,
+       "an old retake with no original comparison also uses 5%")
     ok(req.get("tooling") == "not on this branch" and req.get("command") is None
        and "tooling not on this branch" in (req.get("why_no_command") or "")
        and any("tooling not on this branch" in n for n in resp["notes"]),
@@ -610,6 +839,8 @@ def main():
     ok(cmd == ("python3 scripts/engine_bisect.py --good v0.16.0 --bad 1dadd00c --cells matrices/st-text.cells --row 3 "
                "--verdict 'speed:decode<=-5%' --route ddp:m1q-36") and why is None and notes,
        f"with scripts/engine_bisect.py in the tree: the command (--good/--bad/--cells/--row/--verdict/--route): {cmd}")
+    cmd, why, _ = rw.bisect_command(root, e, "decode_tps", "v0.18.0", "v0.18.0", "ddp:m1q-36")
+    ok(cmd is None and "same LiteRT-LM ref" in why, "an artifact-only change supplies no two distinct bisect refs")
     cmd, why, _ = rw.bisect_command(root, dict(mac_e), "mem_peak_mb", "v0.16.0", "v0.18.0", "none")
     ok(cmd is None and why.startswith("no route"), f"the Mac: route none, no command ({why})")
     cmd, why, _ = rw.bisect_command(root, dict(e, row=CPU_ROW), "mem_peak_mb", "v0.16.0", "v0.18.0", "ddp:m1q-36")
