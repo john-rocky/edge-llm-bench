@@ -111,3 +111,5 @@ failures	2026-12-19-dashboard-v1-m4max-t-mac	FAIL llama.cpp LiquidAI/LFM3-1.7B-G
 partial	2026-12-19-dashboard-v1-m4max-t-mac	11 of 13 cells	69c680f7	the same two llama.cpp LFM3 1.7B cells; retaken in 2026-12-19-dashboard-v1-m4max-retake-lfm3-llamacpp-mac
 prompt-tokens	2026-12-19-dashboard-v1-m4max-t-r2-mac	litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat (v0.21.0): prompt 23 	613c507c	thinking off since 613c507c: the template now renders its empty thinking block, 21 -> 23 tokens; the earlier 21 ran with thinking on
 flagged	2026-12-19-dashboard-v1-m4max-updates-mac	litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8	1265ebe6ab	Xiaomi-OCR-0, an OCR model, repeats one line on the text task on both files
+failures	2026-12-19-dashboard-v1-*-updates-android	litert-community/Xiaomi-OCR-0 long-context-1024-gen256 rc=1	1265ebe6ab	Xiaomi-OCR-0, an OCR model, fails the text check of the text task on both files
+text-fail	2026-12-19-dashboard-v1-*-updates-android	litert-community/Xiaomi-OCR-0 long-context-1024-gen256	1265ebe6ab	Xiaomi-OCR-0, an OCR model, fails the text check of the text task on both files
