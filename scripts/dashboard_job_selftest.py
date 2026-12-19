@@ -877,8 +877,10 @@ def main():
     code, reason, text = plan(cells=half)
     ok("[dry-run] adb shell rm -rf /data/local/tmp/llmbench/models/fake.gguf " in text,
        "0.5 GB free: the copy no file of this device or anchor uses (fake.gguf) would go")
-    ok(f"for {half} — not started (needs a human look at the device storage) [dry-run]" in text,
-       "0.5 GB free, under the 1 GB headroom: the --cells file would not start")
+    ok(f"for {half} — not started (needs a human look at the device storage) [dry-run]" in text
+       and code == dj.EXIT_OK and matrix_line(text, half, base),
+       "0.5 GB free, under the 1 GB headroom: the --cells file would not start (a dry run says so, its plan "
+       "line stays, exit 0)")
     with open(df_kb, "w") as fh:
         fh.write("30000000")   # 30 GB free
     code, reason, text = plan(cells=half)

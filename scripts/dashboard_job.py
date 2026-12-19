@@ -1903,9 +1903,12 @@ PUSH_HEADROOM_GB = 1.0
 def android_push_need_gb(serial, cells_file):
     """(GB, unknown names): the host size of the model copies `cells_file` pushes that are not on the
     phone yet (android_models_of's names, the files in the local HF cache only), and the names whose
-    host file was not found locally (the run downloads them; their size is not counted)."""
+    host file was not found locally (the run downloads them; their size is not counted). (None, [])
+    when the phone's model list cannot be read: the need is unknown, not every copy."""
     rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/models"), timeout=60)
-    present = {ln.strip() for ln in out.splitlines()} if rc == 0 else set()
+    if rc != 0:
+        return None, []
+    present = {ln.strip() for ln in out.splitlines()}
     total, unknown, seen = 0, [], set()
     for c in load_cells(os.path.join(ROOT, cells_file)):
         f = c["opts"].get("file")
@@ -2270,14 +2273,17 @@ def attempt(schedule, key, dev, attempt_no, args):
                 # go (as for a half), and a file still short does not start (a dry run reads the
                 # preflight's free value and only says so)
                 need, unknown = android_push_need_gb(dev["serial"], cells_file)
-                want = max(floor, need + PUSH_HEADROOM_GB)
+                # the phone's model list unreadable: the need is unknown, the headroom alone stands
+                want = max(floor, (need or 0.0) + PUSH_HEADROOM_GB)
                 free = android_free_gb(dev["serial"]) if not dry else info.get("free_gb")
                 log(f"free before {tag_of(cells_file)}: " + (f"{free:.1f} GB" if free is not None else "unknown")
-                    + f" (needs {want:.1f} GB: {need:.1f} GB to push + {PUSH_HEADROOM_GB:g} GB"
+                    + f" (needs {want:.1f} GB: " + (f"{need:.1f} GB" if need is not None else "unknown")
+                    + f" to push + {PUSH_HEADROOM_GB:g} GB"
                     + (f"; not in the host cache, not counted: {', '.join(unknown)}" if unknown else "") + ")")
                 if free is not None and free < want:
                     keep_files = ([h["cells"] for h in (dev.get("split") or [])] + [schedule["cells"], cells_file,
-                                  schedule["anchors"]] + [e["cells"] for e in (dev.get("extra_cells") or [])])
+                                  schedule["anchors"]] + [e["cells"] for e in (dev.get("extra_cells") or [])]
+                                  + [p["cells"] for p in device_parts(dev)])
                     stale = android_drop_stale(dev["serial"], keep_files, dry)
                     free = android_free_gb(dev["serial"]) if not dry else free
                     log(f"dropped {len(stale)} copies no file of this device or anchor uses; free now "
