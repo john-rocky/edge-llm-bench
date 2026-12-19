@@ -180,7 +180,7 @@ run_ys_cell(){
   command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
   ${to[@]+"${to[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
     ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
-    | awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
+    | LC_ALL=C awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
            END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
   local rc=$?
   drop_big_caches
