@@ -194,6 +194,10 @@ def load_cells(path):
                     "anchor": opts.get("anchor") == "1",
                     "context_tokens": ctx_key(opts.get("context-tokens")),
                 })
+                if opts.get("beside"):
+                    # a newer release beside the pinned row: its own slot, its own records only
+                    cells[-1]["base_arm"] = cells[-1]["arm"]
+                    cells[-1]["arm"] = f"{cells[-1]['arm']} {opts['beside']}"
     # two artifacts of one arm on one row would collide in the matrix view —
     # give those cells their full logical name back (recipe visible in the row);
     # one artifact at several context-tokens= allocations is a row per
@@ -295,7 +299,7 @@ MEM_NOTE = ("mem MB / mem peak MB = the median over the session's runs of each r
 
 def _is_deep_cpu_cap_counted(c):
     """True when a CPU arm pooled runs capped >CPU_CAP_MAX_DROP_PCT via --include-cpu-capped."""
-    if c.get("arm") in CPU_CAP_EXEMPT_ARMS:
+    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS:
         return False
     drop = c.get("cpu_capped_counted_max_drop")
     return (drop is not None and drop > CPU_CAP_MAX_DROP_PCT) or (
@@ -313,7 +317,7 @@ def cap_mark(c):
     k, _, n = (c.get("cpu_capped_counted") or "").partition("/")
     if k in ("", "0"):
         return ""
-    if c.get("arm") in CPU_CAP_EXEMPT_ARMS:
+    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS:
         drop = c.get("cpu_capped_counted_max_drop")
         drop = "not recorded" if drop is None else f"{drop:.1f} %"
         return f"◇ cpu-capped, counted (accelerator arm), max drop {drop} ({k} of {n} runs)"
@@ -335,7 +339,7 @@ def cap_marked_text(cells):
     """The coverage line's count of measured cells marked ◇ or ⚠ (cap_mark), CPU arms and
     accelerator arms apart."""
     marked = [c for c in cells if c["status"] == "measured" and cap_mark(c)]
-    accel = sum(1 for c in marked if c.get("arm") in CPU_CAP_EXEMPT_ARMS)
+    accel = sum(1 for c in marked if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS)
     deep_cpu = sum(1 for c in marked if _is_deep_cpu_cap_counted(c))
     shallow_cpu = len(marked) - accel - deep_cpu
     parts = []
@@ -395,6 +399,19 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     schedule = load_schedule(schedule_path)
     keys_of = device_keys(schedule)
 
+    # the beside= cells per standing cell (platform, arm, model id, task, allocation, file): only the standing cell
+    # the beside line copies leaves its release out, so a claim never empties another task's cell; and only on a
+    # device where the beside cell itself is not excluded (claimed(), per device)
+    def slot_key(c):
+        return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], c["context_tokens"],
+                c["opts"].get("file") or "")
+    beside_cells = {}
+    for c in cells:
+        if c.get("base_arm"):
+            beside_cells.setdefault(slot_key(c), []).append(c)
+
+    def claimed(c, keys):
+        return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
     out_cells = []
     for plat in ("mac", "ios", "android", "windows"):
         plat_cells = [c for c in cells if c["platform"] == plat]
@@ -403,9 +420,12 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
         for ident, display in devices_for(plat, schedule, rows):
             for c in plat_cells:
                 why = exclusion(c, keys_of.get(ident, ()))
+                taken = set() if c.get("base_arm") else claimed(c, keys_of.get(ident, ()))
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
-                       and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
+                       and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
+                       and ((r.get("engine_version") or "") == c["opts"]["beside"] if c.get("base_arm")
+                            else (r.get("engine_version") or "") not in taken)
                        and r["task"] == c["task"]
                        and (not c["context_tokens"]
                             or ctx_key(r.get("context_tokens")) == c["context_tokens"])
@@ -496,8 +516,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                    reason=f"cpu-capped >{CAP_LINE} ({a['cpu_capped_n']} of {would} runs)")
                     # Mac LiteRT-LM matrices can name just the catalog model. Use the
                     # session file for a dated entry when the matrix has no file=.
-                    session_file = a["model_file"] if plat == "mac" and c["arm"] == "litert-lm" else ""
-                    u = bandwidth_utilization(dec, c["arm"], c["model_id"], ident, plat,
+                    session_file = a["model_file"] if plat == "mac" and c.get("base_arm", c["arm"]) == "litert-lm" else ""
+                    u = bandwidth_utilization(dec, c.get("base_arm", c["arm"]), c["model_id"], ident, plat,
                                               c["opts"].get("file") or "", captured, session_file=session_file)
                     if u:
                         rec.update(artifact_bytes=u["artifact_bytes"], stream_bytes=u["bytes"],

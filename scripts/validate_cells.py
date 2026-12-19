@@ -60,10 +60,15 @@ NATIVE_TASK = re.compile(r"^native-benchmark-\d+x\d+$")
 # endurance-chat-<N>m — multi-turn endurance sessions (methodology/endurance.md);
 # duration is part of the task id, like the long-context sweep variants.
 ENDURANCE_TASK = re.compile(r"^endurance-chat-\d+m$")
+BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+)$")
 INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait"}
 FLAG_KEYS = {"anchor", "manual", "local"}          # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
+            # a competitor's release newer than the bench's pin, shown beside the pinned row: the cell's slot is
+            # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
+            # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
+            "beside",
             # litert-lm on Mac / iPhone: where a task run stops at its output budget — engine (the
             # default: the engine's maxOutputTokens, counters over exactly the budget, as the Android
             # CLI's --max_output_tokens rows) or drain (the legacy path: the app caps and drains)
@@ -180,6 +185,8 @@ def parse_line(line):
                 raise ValueError(f"adapter={v!r} (want {'|'.join(sorted(ADAPTERS))})")
             if k == "regime" and v not in REGIMES:
                 raise ValueError(f"regime={v!r} (want {'|'.join(sorted(REGIMES))})")
+            if k == "beside" and not BESIDE_TAG.match(v):
+                raise ValueError(f"beside={v!r} (want a release tag: v1.6.0, b13368)")
         else:
             raise ValueError(f"unknown option key {k!r}")
         opts[k] = v
@@ -524,7 +531,9 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                    opts.get("thinking", "model-default") if rt == "uzu" else "",
                    opts.get("ynnpack", ""), opts.get("adapter", ""),
                    # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
-                   opts.get("regime", "cold"))
+                   opts.get("regime", "cold"),
+                   # a beside= line is another slot of the same cell (the newer release's records)
+                   opts.get("beside", ""))
             if key in seen:
                 errors.append(f"{where}: duplicate cell (first at line {seen[key]})")
             else:

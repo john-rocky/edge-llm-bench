@@ -354,6 +354,49 @@ def structural_exclusions():
     return out
 
 
+def beside_label(r, plat, beside):
+    """The line a record goes to: "<runtime> <tag>" when a beside= cell claims its release on the record's device,
+    else its runtime. beside = (claims, device keys) from beside_tags()."""
+    claims, keys_of = beside
+    tag = r.get("engine_version") or ""
+    keys = keys_of.get(r["device"], ())
+    on = [eo for t, eo in claims.get((plat, r["runtime"], r["model_id"]), ()) if t == tag]
+    # the same rule as the dashboard (render_dashboard.exclusion): a beside line excluded on this device claims nothing
+    return f"{r['runtime']} {tag}" if any(not any(k in eo for k in keys) for eo in on) else r["runtime"]
+
+
+def beside_tags():
+    """The releases beside= cells claim, per (platform, arm, model id), for this page's headline task only, each with
+    its exclude-on= map; and the schedule's device keys per device identifier. Their records form their own line
+    "<arm> <tag>", so a newer release never takes the pinned line's place. The arms come from render_dashboard.arm_of
+    and the exclusion rule is the dashboard's, so both surfaces claim the same records."""
+    # here, not at the top: render_dashboard imports this module
+    from render_dashboard import arm_of, device_keys, load_schedule, DEFAULT_SCHEDULE
+    from validate_cells import parse_exclude_on, parse_line
+    out = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "matrices", "*.cells"))):
+        for raw in open(path):
+            line = raw.split("#", 1)[0].strip()
+            if "beside=" not in line:
+                continue  # only beside lines are parsed: a malformed other line never stops this page
+            try:
+                plat, rt, mid, task, opts = parse_line(line)
+                eo = parse_exclude_on(opts["exclude-on"]) if opts.get("exclude-on") else {}
+            except ValueError:
+                continue
+            if (not opts.get("beside") or task != HEADLINE_TASK or opts.get("manual") == "1"
+                    or opts.get("exclude")):
+                continue
+            out.setdefault((plat, arm_of(plat, rt, opts), mid), []).append((opts["beside"], eo))
+    if not out:
+        return out, {}
+    try:
+        keys_of = device_keys(load_schedule(os.path.join(ROOT, DEFAULT_SCHEDULE)))
+    except (OSError, ValueError):
+        keys_of = {}
+    return out, keys_of
+
+
 def fmt(v, unit=""):
     if v is None:
         return "—"
@@ -364,6 +407,7 @@ def generate():
     device_rows = load("device-runs.csv")
     qlook = quality_lookup(load("quality.csv"))
     excl = structural_exclusions()
+    beside = beside_tags()
 
     # (platform, device) -> logical model -> (runtime, model_id) -> rows
     tree = {}
@@ -375,7 +419,7 @@ def generate():
         plat = r.get("platform") or "?"
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
-            .setdefault((r["runtime"], r["model_id"]), []).append(r)
+            .setdefault((beside_label(r, plat, beside), r["model_id"]), []).append(r)
 
     lines = [
         BEGIN,
@@ -434,7 +478,7 @@ def generate():
                 entries = []
                 for (rt, mid), rows in arms.items():
                     a = arm_row(rows)
-                    q = qlook.get((mid, rt))
+                    q = qlook.get((mid, rt.split(" ")[0]))
                     if q:
                         qbest = q[-1]
                         thinking = qbest.get("thinking") or "off"
@@ -447,7 +491,7 @@ def generate():
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
                     headline = a["warm"] if plat != "android" else a["cold_median"]
-                    bw = fmt_bw(bandwidth_utilization(headline, rt, mid, dev, plat, a["model_file"], a["date"]))
+                    bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"]))
                     lines.append(
                         f"| {rt} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{fmt(a['cold'])} | {bw} | {fmt(a['prefill'])} | {fmt(a['ttft'])} | "

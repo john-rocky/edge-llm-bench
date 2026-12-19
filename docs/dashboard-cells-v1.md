@@ -262,6 +262,15 @@ design.
 | Mirai (uzu) | Mac | separate cells | wired on Mac 2026-09-24, smoke only; [docs/uzu-arm-v1.md](uzu-arm-v1.md) |
 | ONNX Runtime GenAI | Mac (CPU, WebGPU), Android (CPU) | separate cells | wired 2026-10-07, not measured yet; "ONNX Runtime GenAI arm (v1, 2026-10-07)" below |
 
+### A newer release beside the pinned row (`beside=`, 2026-12-19)
+
+A competitor's rows stay on the release they are compared at; a newer release is added beside them, not in their
+place. A cells line with `beside=<tag>` (a release tag such as `v1.6.0` or `b13368`) is its own slot, `<arm> <tag>`,
+and takes only the records stamped `engineVersion` = `<tag>`; the standing cell of the same platform, arm and model
+leaves those records out. Without such a line nothing changes: a cell that holds several release tags still shows the
+newest one (`render_leaderboard.latest_session`). When the pinned release itself moves, the beside line goes with it.
+Both surfaces read the same lines: `scripts/render_dashboard.py` and `scripts/render_leaderboard.py`.
+
 ## Core AI arm (v3, 2026-10-08): the stock arm
 
 A second Core AI arm runs Apple's own toolchain end to end: bundles made by Apple's export pipeline
