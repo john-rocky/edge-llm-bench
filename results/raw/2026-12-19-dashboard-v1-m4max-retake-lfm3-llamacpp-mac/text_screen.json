@@ -1,0 +1,77 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-19T10:14:17+09:00",
+ "written_by": "scripts/session_check.py e3f1c19c",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "60D4AA42-33A8-4111-89DF-8B7529146A65": [],
+    "6294A007-B702-4D8A-8A89-9BAB34CD56EA": [],
+    "B3FC50CA-05DB-4586-9C2F-C6A47DD2249B": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b12986)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies name none of the prompt's subject terms (sample: \"We need to parse the user's request. The user gave a block …\")",
+   "sample": "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user…",
+   "run_rules": {
+    "24F6446F-B40E-4CD9-9C0F-CFA944430DC2": [
+     "reply-off-task"
+    ],
+    "30A30AEE-A9D8-4854-8FA9-3481AF6B1300": [
+     "reply-off-task"
+    ],
+    "8D4518EE-FC8D-485F-B3D1-270A3AD7831B": [
+     "reply-off-task"
+    ],
+    "EFE8208F-54C1-4991-B67F-1EE065304989": [
+     "reply-off-task"
+    ]
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks for a simple explanation of \"on-device AI\". This is a straightforward definition question. I need to give a clear, non-technical explanation. On-…",
+   "run_rules": {
+    "04182B67-578B-4D8C-9B18-49F47E41697E": [],
+    "32B79B13-9AAB-46D8-A01B-842FC96A0F94": [],
+    "663786AD-FD67-4C04-B725-1C1A150E09B9": [],
+    "A2FBA8B0-7127-4373-BD05-2D0233F0C96C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "080D312A-C8D7-4854-911D-0DA216B1D38C": [],
+    "4DCA82BB-D012-4CA0-983C-A896BD504FFC": [],
+    "75C97ACD-1F61-4279-9EDE-7DF537184145": []
+   }
+  }
+ }
+}
