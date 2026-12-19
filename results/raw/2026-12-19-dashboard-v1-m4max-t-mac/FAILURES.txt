@@ -1,0 +1,2 @@
+FAIL llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat round=1
+FAIL llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 ctx=2048 round=1
