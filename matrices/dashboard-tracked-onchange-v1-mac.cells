@@ -97,11 +97,11 @@ mac mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 coo
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Falcon-H1R-7B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Falcon-H1R-7B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- K2 Horizon 7B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- Ling 3.0 Tiny: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -117,11 +117,11 @@ mac mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 coo
 
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Ornith-1.5-9B (Q4_K_M) w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Ornith-1.5-9B (Q4_K_M) w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Gemma 4 12B w4: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Gemma 4 12B w4: no rows, no file that passed the answer check: mlx-swift
 
 # --- Inkling 2 Mini: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

@@ -1,0 +1,41 @@
+{
+ "ref": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int8.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "62cb69ea46f2dc1fca7a82289f63858a8bdf081387617c6d2981331b2aa1f403",
+ "on": "Linux x86_64 (WSL)",
+ "backend": "cpu",
+ "date": "2026-12-19",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\n\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "(?<![\\d.,/\\-−])42(?!\\d|[.,/]\\d|e\\d)",
+   "text": "",
+   "hit_the_limit": true,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\n\nTuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\n\nH₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "fail"
+}
