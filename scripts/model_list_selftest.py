@@ -137,6 +137,7 @@ def intake_cases() -> None:
         ml.PUBLISHED.write_text('{"retry": [], "files": {}}')
         mb.hub_pages, ml.add, ml.save, ml.validate = pages, add, lambda d: None, lambda d: []
         sets_of, mf.sets_of = mf.sets_of, lambda files, known: {}  # the fake files have no bits
+        coverage, ml.coverage = ml.coverage, lambda d: []  # the fake list covers no real table
         try:
             eq(run(), (2, False, []), "two new models; a file the Hub did not give leaves work")
             transient.clear()
@@ -174,6 +175,7 @@ def intake_cases() -> None:
         finally:
             mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate = real
             mf.sets_of = sets_of
+            ml.coverage = coverage
 
 
 def real_mit_terms() -> str:
@@ -263,7 +265,8 @@ def main() -> int:
                  "Copyright (c) 2026 Acme Research — Distribution requires prior written permission.",
                  "Copyright 2026 Acme Research - Resale forbidden.",
                  "Copyright 2026 Acme Research- Resale forbidden.",
-                 "Copyright 2026 Acme Research-Resale Forbidden"):
+                 "Copyright 2026 Acme Research-Resale Forbidden",
+                 "Copyright 2026 ACME ALL SALES BANNED."):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "terms on an MIT copyright line")
     for line in ("Copyright (c) 2026 Acme Research, Inc.", "Copyright (c) 2026 john-rocky and ios-llm-benchmark contributors",
                  "Copyright 2024 Alibaba Cloud"):

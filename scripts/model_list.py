@@ -86,10 +86,16 @@ def standard_licence(raw: bytes) -> str | None:
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     word = r"([A-Z][A-Za-z0-9&']*|[a-z0-9]+([-_.][a-z0-9]+)+|[a-z]*\d[a-z0-9]*|and|the|of|its|affiliates|contributors|authors)"
     owner = re.compile(r"(?i:copyright|\(c\)|©)( (\(c\)|©))* \d{4}([-–, ]+\d{4})*,? "
-                       + word + "( " + word + "){0,8}(,? (?i:inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?\.?")
+                       + word + "( " + word + r"){0,8}(,? (?i:inc|ltd|co|corp|llc|gmbh|ag|sa|bv)\.?)?\.?")
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
-    if any(owner.match(x) and re.search(r"commercial|\b(only|use|no|not)\b|restrict|limited to|prohibit|redistribut|forbid|resale|resell|permission|requir|licen[cs]e", x, re.I) for x in lines):
+    def odd(x: str) -> bool:
+        holder = owner.match(x)[0].split(None, 2)[-1] if owner.match(x) else ""
+        return len(holder.split()) > 6 or bool(re.search(r"\b(?!(LLC|GMBH|INC|LTD|CORP)\b)[A-Z]{4,}\b", holder)) \
+            or bool(re.search(r"commercial|\b(only|use|no|not|all)\b|restrict|limited to|prohibit|redistribut|forbid|resale|"
+                              r"resell|sale|ban|permission|requir|licen[cs]e|exclusiv|except|without",
+                              re.sub(r"all rights reserved", "", x, flags=re.I), re.I))
+    if any(owner.match(x) and odd(x) for x in lines):
         return None  # a term inside a copyright line
     title = re.compile(r"(the )?mit license( \(mit\))?|apache license|version 2\.0, january 2004|https?://\S+|"
                        r"all rights reserved\.?", re.I)
@@ -248,10 +254,18 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     spelled = {x["base"].lower(): x["base"] for x in d["models"]}
     todo: dict[str, set] = {}  # base (lower) -> published refs it must account for
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
+
+    def now_key(f: dict) -> str | None:
+        try:
+            return model_files.published_key(f)
+        except (ValueError, urllib.error.HTTPError) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code not in (401, 403, 404):
+                raise  # the Hub is down: the intake stops before it changes anything
+            return None  # gone or closed: the file leaves the list
     for x in d["models"]:
         for f in x["files"]:
             f["answers"] = stored_answers(f)
-        moved = [f for f in x["files"] if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"]]
+        moved = [f for f in x["files"] if (hub.get(ref_of(f)) if f["runtime"] == "litert-lm" else now_key(f)) != f["sha256"]]
         if moved and not dry_run:
             x["files"] = [f for f in x["files"] if f not in moved]  # changed or gone: no row names it from now on
             x["sets"] = model_files.sets_of(x["files"], known)
@@ -332,7 +346,7 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         print(f"{r}: published, not in the list: tried again by the next intake", file=sys.stderr)
     for r in stale:
         print(f"{r}: listed with content its path no longer holds", file=sys.stderr)
-    errors = [] if dry_run else validate(d)
+    errors = [] if dry_run else validate(d) + coverage(d)
     for e in errors[:20]:
         print(f"the list fails its check: {e}", file=sys.stderr)
     return added, not retry and not open_refs and not stale and not errors
@@ -644,15 +658,21 @@ def validate(d: dict) -> list[str]:
     return errors
 
 
-def check(d: dict) -> list[str]:
-    errors = validate(d)
-    if errors:
-        return errors
+def coverage(d: dict) -> list[str]:
+    errors = []
     for path in weekly_tables():
         for n, line in enumerate(path.read_text().splitlines(), 1):
             parts = line.split()
             if len(parts) > 3 and not line.startswith("#") and not any(covers(m, parts[2]) for m in d["models"]):
                 errors.append(f"{path.name}:{n}: {parts[2]} is measured weekly and is in no model of the list")
+    return errors
+
+
+def check(d: dict) -> list[str]:
+    errors = validate(d)
+    if errors:
+        return errors
+    errors += coverage(d)
     for path, text in generated(d).items():
         if not path.exists() or path.read_text() != text:
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
@@ -729,10 +749,15 @@ def main() -> int:
     if errors:
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
         return 1
+    if a.cmd == "intake" and not well:
+        print("intake not finished: the list is kept, the tables are not rewritten, nothing is to be committed",
+              file=sys.stderr)
+        save(d)
+        return 1
     save(d)
     for path, text in generated(d).items():
         model_files.write_text(path, text)
-    return int(a.cmd == "intake" and not well)
+    return 0
 
 
 if __name__ == "__main__":

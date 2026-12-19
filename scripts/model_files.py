@@ -133,6 +133,14 @@ def identity(repo: str, commit: str, files: dict[str, dict]) -> str:
     return model_bits.content_key(shas)
 
 
+def published_key(f: dict) -> str:
+    """The content key a listed GGUF or MLX file has on the Hub now; HTTPError when its repo or file is gone."""
+    commit, files = weight_files(f["repo"], f["file"])
+    if not files:
+        raise ValueError(f"{f['repo']}/{f['file']}: no such file on the Hub now")
+    return identity(f["repo"], commit, files)
+
+
 def weight_files(repo: str, name: str) -> tuple[str, dict[str, dict]]:
     commit, files = model_bits.hub_files(repo)
     if name:
@@ -199,6 +207,8 @@ UNREADABLE = (ValueError, KeyError, TypeError, IndexError, struct.error)
 
 def sets_of(files: list[dict], known: dict) -> dict:
     """{set: {runtime: [refs] or {"missing": why}}}; marks each file's "set"."""
+    for f in files:
+        f["set"] = None
     in_set = agreed(files, known)
     for s, slots in in_set.items():
         for f in (f for v in slots.values() for f in v):
