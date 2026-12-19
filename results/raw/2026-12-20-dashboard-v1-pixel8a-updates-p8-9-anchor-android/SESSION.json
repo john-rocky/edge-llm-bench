@@ -1,0 +1,99 @@
+{
+ "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-9-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "pixel8a",
+ "device_display": "Pixel 8a",
+ "device_identifier": "Pixel 8a",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-20 06:54:48",
+ "ended": "2026-12-20 07:05:47",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 0.990 vs reference (b12986)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 51.7,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b12986",
+    "reference": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-1-android",
+     "median": 52.2,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-1-android",
+     "median": 52.2,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-1-android",
+     "median": 52.2,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "ratio": 0.9904214559386973
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 42.63,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-1-anchor-android",
+     "median": 42.33,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-1-anchor-android",
+     "median": 42.33,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-pixel8a-updates-p8-1-anchor-android",
+     "median": 42.33,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.007087172218285
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
