@@ -110,3 +110,4 @@ engine-stamp	2026-12-11-dashboard-v1-iphone18pro-v0201-q3-18pro-ios	ios litert-l
 failures	2026-12-19-dashboard-v1-m4max-t-mac	FAIL llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M 	69c680f7	the Mac log filter stopped on a broken UTF-8 byte and the two cells wrote no record; retaken in 2026-12-19-dashboard-v1-m4max-retake-lfm3-llamacpp-mac
 partial	2026-12-19-dashboard-v1-m4max-t-mac	11 of 13 cells	69c680f7	the same two llama.cpp LFM3 1.7B cells; retaken in 2026-12-19-dashboard-v1-m4max-retake-lfm3-llamacpp-mac
 prompt-tokens	2026-12-19-dashboard-v1-m4max-t-r2-mac	litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat (v0.21.0): prompt 23 	613c507c	thinking off since 613c507c: the template now renders its empty thinking block, 21 -> 23 tokens; the earlier 21 ran with thinking on
+flagged	2026-12-19-dashboard-v1-m4max-updates-mac	litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8	1265ebe6ab	Xiaomi-OCR-0, an OCR model, repeats one line on the text task on both files
