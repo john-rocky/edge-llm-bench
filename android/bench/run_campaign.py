@@ -210,6 +210,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         cmd += ["--backend", cell["opts"]["backend"]]
     if cell["opts"].get("engine-build"):
         cmd += ["--engine-build", cell["opts"]["engine-build"]]
+    if cell["opts"].get("beside"):
+        cmd += ["--beside", cell["opts"]["beside"]]
     ynnpack = ynnpack_option(cell["opts"])
     if ynnpack is not None:
         cmd += ["--ynnpack" if ynnpack else "--no-ynnpack"]
@@ -267,6 +269,9 @@ def cell_id(cell, round_mode=False):
         # a warm row is another cell than the cold row of the same model and task (its own captures,
         # run_cell.capture_stem); a cold or unset regime keeps every id it had
         legacy += " regime=warm"
+    if cell["opts"].get("beside"):
+        # a beside= row is another cell than the pinned row it copies (its own captures, capture_stem)
+        legacy += f" beside={cell['opts']['beside']}"
     if not round_mode and (not cell["opts"].get("context-tokens") or cell["task"].startswith(("native-", "endurance-"))):
         return legacy
     return (legacy + " " +
@@ -282,7 +287,7 @@ def cell_records(cell, out_dir):
     regime = opts.get("regime", "cold")
     stem = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                         cell["task"], opts.get("file"), ctx, ynnpack=ynnpack_option(opts),
-                        regime=regime)
+                        regime=regime, beside=opts.get("beside"))
     paths = glob.glob(os.path.join(out_dir, stem + "_*.json"))
     if regime != "warm":
         # the cold pattern <stem>_*.json also matches the warm captures <stem>__warm_*.json

@@ -462,6 +462,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     or (plat in ("mac", "windows") and rt == "litert-lm")):
                 errors.append(f"{where}: backend=npu is an android llama.cpp / litert-lm or a mac / windows "
                               "litert-lm row only")
+            # a beside=<tag> row on Android runs that release's side build, engine-build=<tag> with the same
+            # label (run_cell refuses otherwise); the Mac runner takes executorch rows and skips the rest
+            if opts.get("beside") and plat == "android" and opts.get("engine-build") != opts["beside"]:
+                errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label "
+                              "(the side build of that release, android/engine-pins.json)")
             if plat == "android" and rt == "llama.cpp":
                 if opts.get("backend") and opts["backend"] not in ANDROID_LLAMA_BACKENDS:
                     errors.append(f"{where}: android llama.cpp takes backend=npu|gpu (a side build's "

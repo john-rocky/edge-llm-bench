@@ -281,6 +281,13 @@ weekly job starts each capture session in a fresh campaign folder, so a beside l
 capture. A beside line of another runtime is dropped before the session starts (`beside-not-supported`, in
 SKIPPED.txt) until its runner learns the same.
 
+On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`
+(`validate_cells.py` and `run_cell.py` refuse anything else): `android/bench/run_campaign.py` runs it from
+`{ENGINES_DIR}/<tag>` like any side build, its captures get a name of their own (`capture_stem` … `__beside<tag>`),
+and the session's pin check stamps the tag only when the tools and every `so_files` library match that tag's
+`android/engine-pins.json` entry (llama.cpp's launchers are byte-identical across releases; the libraries tell
+them apart).
+
 ## Core AI arm (v3, 2026-10-08): the stock arm
 
 A second Core AI arm runs Apple's own toolchain end to end: bundles made by Apple's export pipeline

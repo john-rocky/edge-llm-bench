@@ -925,7 +925,7 @@ def litert_marker(model_dev, arm, side_build):
 
 
 def capture_stem(runtime, backend, model_id, task, file_hint=None,
-                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold"):
+                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None):
     arm = arm_name(runtime, backend, ynnpack)
     stem = f"{arm}_{model_id.replace('/', '_')}_{task}"
     # Preserve legacy filenames, including native/endurance captures. The new
@@ -933,6 +933,10 @@ def capture_stem(runtime, backend, model_id, task, file_hint=None,
     if round_mode or (context_tokens is not None and not task.startswith(("native-", "endurance-"))):
         artifact = hashlib.sha256((file_hint or "auto").encode()).hexdigest()
         stem += f"__ctx{context_tokens or 'default'}_file{artifact}"
+    # a beside=<tag> row (a newer release beside the pinned row, docs/dashboard-cells-v1.md) is the same
+    # cell on another build: a name of its own, so its captures never mix with the pinned row's
+    if beside:
+        stem += f"__beside{beside}"
     # A warm row's captures keep a name of their own, so run_campaign.cell_records (and the gate's
     # quarantine) never mix them with the cold captures of the same cell; cold names are unchanged.
     if regime == "warm":
@@ -1623,6 +1627,9 @@ def main():
     ap.add_argument("--backend", default=None, choices=["cpu", "gpu", "npu"],
                     help="litert-lm: cpu|gpu, npu on a side build (--engine-build); llama.cpp: "
                          "npu|gpu on a side build, none = the CPU arm; onnxruntime-genai: cpu")
+    ap.add_argument("--beside", default=None,
+                    help="a cells line's beside=<tag>: the newer release beside the pinned row; needs "
+                         "--engine-build <tag> (the same label), and its captures get a name of their own")
     ap.add_argument("--engine-build", default=None,
                     help=f"side build on the device, {ENGINES_DIR}/<tag> (an android/engine-pins.json "
                          "key): llama.cpp's {bin,lib}, a LiteRT-LM build flat (the NPU build, or a "
@@ -1685,6 +1692,9 @@ def main():
                  f"{ENGINES_DIR}/<tag>)")
     if args.ynnpack is not None and endurance_cell.ENDURANCE_TASK.match(args.task):
         ap.error("endurance-chat takes neither --ynnpack nor --no-ynnpack")
+    if args.beside and args.engine_build != args.beside:
+        ap.error("--beside <tag> runs the side build of that release: pass --engine-build <tag> with the same "
+                 "label (its android/engine-pins.json entry; the session's pin check reads it)")
     if args.ynnpack is not None and not (args.runtime == "litert-lm" and args.backend == "cpu" and args.engine_build):
         flag = "--ynnpack" if args.ynnpack else "--no-ynnpack"
         ap.error(f"{flag} is a litert-lm --backend cpu row on a side build (--engine-build <tag>)")
@@ -2172,7 +2182,7 @@ def main():
         stamp = now.strftime("%Y-%m-%dT%H-%M-%S.%f")
         stem = capture_stem(args.runtime, args.backend, args.model_id, args.task,
                             args.file, args.context_tokens, args.round_index is not None,
-                            ynnpack=args.ynnpack, regime=args.regime)
+                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside)
         console_name = f"{stem}_{stamp}_run{i}.log"
         with open(os.path.join(args.out, console_name), "w") as fh:
             fh.write(console)

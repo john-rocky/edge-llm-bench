@@ -135,6 +135,28 @@
         "libllama-cli-impl.so": "607fe4cadb44667c64b5acbacc4560960859cf850310e7c4943971c64b3c4474",
         "libllama-bench-impl.so": "6d3c4037b4be1e7040acb3d236fcc3faea15304c83acd39e3bd8b2d09976b701"
       }
+    },
+    "b13368": {
+      "artifact": "llama-b13368-bin-android-arm64.tar.gz",
+      "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
+      "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3",
+      "so_files": {
+        "libggml-base.so": "29e4340028ee8c975f018db72310b15f99f7c7d4b09338261f406d566b4b7ae5",
+        "libggml-cpu-android_armv8.0_1.so": "f43089be5f1a54af3ef653deb49329a153cf966f6caed06b37229f93f2d5b239",
+        "libggml-cpu-android_armv8.2_1.so": "265dac060d4d971032dffe82647808d56f3258620a07303a8231151a5620213c",
+        "libggml-cpu-android_armv8.2_2.so": "d7fe321a11a8ba29d3288bdefeb5cf9f1b7c023ba7dba2f553f22d36c03b9f24",
+        "libggml-cpu-android_armv8.6_1.so": "6234b313ce2c6c0bd43f51506a65460e8bab0962206d85430f7617c2ac93e615",
+        "libggml-cpu-android_armv9.0_1.so": "c34425d71e764d843f1f4d0e2c33f7ccfa66bd3033a43fabdc06a94f8ed16969",
+        "libggml-cpu-android_armv9.2_1.so": "8594e61f820c8972c86117b226496125dcdcf5850221128db81600df8ddab8f7",
+        "libggml-cpu-android_armv9.2_2.so": "87b24fa3049951a0c059b8af401fac0de2521cb7414a2f25ea5ff1a4b316bc31",
+        "libggml.so": "6cf3a6f4b3b0502aad5714fe96f5ec3376747978f0fd18dbb5727195c0cbe6c2",
+        "libllama-bench-impl.so": "1cd1081890c93880eb39428bf68ba5e54d18b8c4c27389376aebb7fc15b01e73",
+        "libllama-cli-impl.so": "9f2a4ec1aab7d739b8267cd43c35db7fada07d97eaa56f3bbd155ba0d31798ea",
+        "libllama-common.so": "78e83f3febc42274a080b681662a566f93dab676dfc3b13fe57de810ac34a8c8",
+        "libllama-server-impl.so": "01bac701f362a0f378706e3313997b994d7543b9f516da329dcb117eebb00bbf",
+        "libllama.so": "080cf73f94a97a8b10f92481176aa0bf72cff5e0653879683ae2924d08522c3e",
+        "libmtmd.so": "37f6af6b3649aadef3f242e00fd3c880a2abac6032de8d800b3d73dff0325fb2"
+      }
     }
   },
   "litert-lm": {
