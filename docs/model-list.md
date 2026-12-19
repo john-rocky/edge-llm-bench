@@ -8,7 +8,7 @@ cannot hold it. Tables that measure these models are generated from it. No speed
 python3 scripts/model_list.py check                                   # also in CI
 python3 scripts/model_list.py counts
 python3 scripts/model_list.py add ORG/NAME --why pipeline             # find files, read bits, read the licence
-python3 scripts/model_list.py intake --dry-run                       # what was published since the last intake
+python3 scripts/model_list.py intake                                  # a proposal from the Hub; writes nothing
 python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"
 python3 scripts/model_list.py answer results/answer-check/DATE/*.json   # take the records' verdicts
 python3 scripts/model_list.py write                                   # regenerate the tables and the catalog
@@ -92,8 +92,8 @@ belongs to the base its card names. The models are those a person added plus tho
 again, and a repo whose card names another base is not taken by name. A run ends with exit code 0 only when every
 published file that is not left out is in the list by name or content or cannot be read for a lasting reason, every
 model a person added was reached by its own reading, no listed LiteRT-LM file was replaced on the Hub during the run,
-and the list passes its checks; otherwise it ends with exit code 1, rewrites no table, and nothing is committed after
-it (the next run starts again from the Hub).
+and the list passes its checks; otherwise it ends with exit code 1, and its proposal is not to be taken as it stands
+(the next run starts again from the Hub).
 
 A licence is read without a person only when it is the standard Apache-2.0 or MIT text, no other licence or policy file
 stands beside it, and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). A person's reading
