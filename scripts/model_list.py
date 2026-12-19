@@ -737,7 +737,7 @@ def main() -> int:
     p.add_argument("records", nargs="+", type=Path, help="records of scripts/answer_check.py, inside this repo")
     p = sub.add_parser("intake", help="propose: what the Hub would add to or change in the list; writes nothing")
     p.add_argument("--dry-run", action="store_true", help="list the bases only, without reading them")
-    p.add_argument("--out", type=Path, help="the proposal as JSON (default: stdout)")
+    p.add_argument("--out", type=Path, help="the proposal as JSON, outside the repository (default: stdout)")
     p = sub.add_parser("licence")
     p.add_argument("base")
     p.add_argument("--note", required=True, help="what the text allows, after reading all of it")
@@ -754,7 +754,10 @@ def main() -> int:
         m = add(d, a.base, a.why, a.name, today)
         say(m)
     if a.cmd == "intake":  # a proposal only: a person adds a model with the add command
-        before = {x["base"]: json.dumps(x, sort_keys=True) for x in d["models"]}
+        if a.out and a.out.resolve().is_relative_to(ROOT.resolve()):
+            print(f"{a.out}: the proposal is written outside the repository", file=sys.stderr)
+            return 2
+        before ={x["base"]: json.dumps(x, sort_keys=True) for x in d["models"]}
         trial = copy.deepcopy(d)
         read, well = intake(trial, today, a.dry_run)
         after = {x["base"]: x for x in trial["models"]}
