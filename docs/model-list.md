@@ -85,7 +85,7 @@ architecture does.
 ## Adding a model
 
 `intake` reads the Hub: every text-generation model with a new or changed `.litertlm` file on litert-community or
-mlboydaisuke goes through `add`, a listed model with a new file too. Each intake reads every such repo as it is and holds the list to one rule: every published file is in the list with its
+mlboydaisuke goes through `add`, a listed model with a new file too. Each intake reads every listed model again from the Hub, and every such repo as it is, and holds the list to one rule: every published file is in the list with its
 content (or that content under another name), or is noted in `models/litert-published.json` as left out on purpose or
 of a form that cannot be read; and every listed LiteRT-LM file is still published with its content. A listed file that
 changed or went (GGUF and MLX files too) leaves the list at once and its model is read again, and so is a model whose

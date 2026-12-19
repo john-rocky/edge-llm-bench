@@ -196,11 +196,13 @@ def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
     return out + [f for f in by_ref.values() if f.get("by_hand")]
 
 
-def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=()) -> dict:
+def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None) -> dict:
+    """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
+    (the add command), a list replaces them (intake, which knows what is published now)."""
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
     base = model_bits.hub_json(f"models/{base}")["id"]  # the Hub's own spelling, also after a rename
     entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
-    litert = sorted({*(entry or {}).get("litert_repos", []), *litert_repos})
+    litert = sorted((entry or {}).get("litert_repos", []) if litert_repos is None else set(litert_repos))
     keep = {ref_of(f) for f in (entry or {}).get("files", [])}
     found = model_files.line_up(base, known, lambda s: print(s, file=sys.stderr, flush=True), litert, keep)
     model_files.write_text(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
@@ -222,7 +224,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     entry["files"] = merge_files(entry["files"], found["files"])
     entry["sets"] = found["sets"]
     entry["unread"] = found["unread"]
-    if litert:
+    if litert or litert_repos is not None:
         entry["litert_repos"] = litert
     return entry
 
@@ -286,6 +288,9 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         if any(now[k] != (x.get("licence") or {}).get(k) for k in ("texts", "file", "tag")):
             print(f"{x['base']}: its licence or policy texts changed: read again", flush=True)
             todo.setdefault(x["base"].lower(), set())
+    for x in d["models"]:  # every listed model is read again each time: the list is what the Hub holds now, not what
+        if not x.get("retired"):  # the earlier intakes saw (a restored file or repo is found like a new one)
+            todo.setdefault(x["base"].lower(), set())
     for b in led["retry"]:
         todo.setdefault(b.lower(), set())
         spelled.setdefault(b.lower(), b)
@@ -318,11 +323,14 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             files_now.update({r: {"oid": hub[r], "state": f"left out: {why}"} for r in refs})
             continue
         mine = next((x for x in d["models"] if x["base"].lower() == key), {"files": [], "litert_repos": []})
+        published_repos = {repo_of(r) for r in hub}
         repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b and b.lower() == key}
-                       | {f["repo"] for f in mine["files"] if f["runtime"] == "litert-lm"} | set(mine.get("litert_repos", [])))
+                       | ({f["repo"] for f in mine["files"] if f["runtime"] == "litert-lm"} | set(mine.get("litert_repos", [])))
+                       & published_repos)
         before = json.dumps(d)
+        was = json.dumps([mine.get("files"), mine.get("unread"), mine.get("sets"), mine.get("licence")], sort_keys=True)
         try:
-            m = add(d, base, ["pipeline"], None, today, repos)
+            m = add(d, base, [] if mine.get("base") else ["pipeline"], None, today, repos)
         except (OSError, ValueError) as e:  # the Hub failed under the reading: nothing of it is kept
             d.clear()
             d.update(json.loads(before))
@@ -346,7 +354,8 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         for r in refs:
             if (r, hub[r]) not in got and hub[r] not in got_shas and r not in files_now:
                 retry.add(base)
-        added.append(m)
+        if json.dumps([m.get("files"), m.get("unread"), m.get("sets"), m.get("licence")], sort_keys=True) != was:
+            added.append(m)  # only the models the reading changed
         save(d)  # a later model that fails does not lose this one; the tables follow at the end
     if not dry_run:
         model_files.write_text(PUBLISHED, json.dumps({"retry": sorted(retry), "files": dict(sorted(files_now.items()))},
