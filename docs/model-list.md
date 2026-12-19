@@ -89,7 +89,9 @@ mlboydaisuke goes through `add`, a listed model with a new file too. Each intake
 content (or that content under another name), or is noted in `models/litert-published.json` as left out on purpose or
 of a form that cannot be read; and every listed LiteRT-LM file is still published with its content. A listed file that
 changed or went (GGUF and MLX files too) leaves the list at once and its model is read again, and so is a model whose
-licence or policy texts changed; a repo that answers 404 under a reading stops
+licence or policy texts changed. A licence is read without a person only when it is the standard Apache-2.0 or MIT
+text and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). An answer belongs to a file's
+content, under any name: a failing record of that content keeps every file with it out of the rows; a repo that answers 404 under a reading stops
 it, and a list that fails its checks after the readings ends the intake with exit code 1, so a person looks. An
 intake that ends with exit code 1 keeps the list on disk but rewrites no table; nothing is committed after it. A reading the Hub broke, or a card that names no
 single base model, is tried again by the next intake, which ends with exit code 1 until nothing is left. A file's

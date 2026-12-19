@@ -1372,7 +1372,14 @@
      "shards": 1,
      "bytes": 1001176958,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-0.8B-8bit__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -2944,7 +2951,14 @@
      "shards": 1,
      "bytes": 2662910403,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_Qwen3.5-2B-8bit__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",

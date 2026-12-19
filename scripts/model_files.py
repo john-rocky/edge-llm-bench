@@ -253,7 +253,7 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
                 continue
             twin = next((x for x in files if x["runtime"] == runtime == "litert-lm" and x["sha256"] == f["sha256"]), None)
             if twin is not None:  # the second account mirrors files of the first
-                if ref in keep and f"{twin['repo']}/{twin['file']}".rstrip("/") not in keep:
+                if ref < f"{twin['repo']}/{twin['file']}".rstrip("/"):  # one rule, whatever was read before
                     files[files.index(twin)] = {"runtime": runtime, **f, "set": None}
                 continue
             files.append({"runtime": runtime, **f, "set": None})

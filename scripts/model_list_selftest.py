@@ -271,8 +271,10 @@ def main() -> int:
                  "Copyright 2026 ACME ALL SALES BANNED.",
                  "Copyright 2026 Acme AI Distribution Needs Written Consent."):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "terms on an MIT copyright line")
-    for line in ("Copyright (c) 2026 Acme Research, Inc.", "Copyright (c) 2026 john-rocky and ios-llm-benchmark contributors",
-                 "Copyright 2024 Alibaba Cloud"):
+    for line in ("Copyright (c) 2026 Acme AI Confidential and Proprietary.", "Copyright (c) 2026 Acme AI Citation Mandatory.",
+                 "Copyright (c) 2026 Acme Research, Inc."):
+        eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "a holder no person has read")
+    for line in ("Copyright 2024 Alibaba Cloud", "Copyright 2026 XHToken."):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), "mit", "a plain MIT copyright line")
     mit = "MIT License\n\nCopyright (c) 2026 Someone\n\nPermission is hereby granted, free of charge, without restriction"
     eq(ml.standard_licence((mit + "\nUse limited to educational institutions.").encode()), None, "an MIT text with a term added")

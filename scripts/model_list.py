@@ -57,7 +57,10 @@ HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
 APACHE_APPENDIX = "97aac86c586234618bc10d5c8a47c91e1189e12bfa685541442978322621b8fb"  # its placeholder copyright line as published
-LICENCE_FILE = re.compile(r"(licen[sc]e|copying|terms|policy|eula)[^/]*$", re.I)
+LICENCE_FILE = re.compile(r"(licen[sc]e|copying|terms|policy|eula|acceptable|usage|notice|agreement|restrict)[^/]*$", re.I)
+# Copyright holders whose licence lines a person has read; a line naming any other holder sends the text to a person,
+# who adds the holder here after reading it.
+KNOWN_HOLDERS = {"alibaba cloud", "xhtoken"}
 STANDARD_LICENCES = {
     "apache-2.0": "9d6ffee88fef15058256aa822373d159664de97cc7f3b5de14dfde903d7278f3",
     "mit": "0cf21bdfd1964a97a8615e128534845826afbc887edc95aa5c925cbf64386b5c",
@@ -90,13 +93,10 @@ def standard_licence(raw: bytes) -> str | None:
     if any(not x.isascii() and not owner.match(x) for x in lines):
         return None  # words the comparison below would not see
     def odd(x: str) -> bool:
-        holder = owner.match(x)[0].split(None, 2)[-1] if owner.match(x) else ""
-        names = [w for w in re.findall(r"[^\s,.]+", holder) if not re.fullmatch(
-            r"\d{4}|\(c\)|©|and|the|of|its|affiliates|contributors|authors|inc|ltd|co|corp|llc|gmbh|ag|sa|bv", w, re.I)]
-        return len(names) > 4 or bool(re.search(r"\b(?!(LLC|GMBH|INC|LTD|CORP)\b)[A-Z]{4,}\b", holder)) \
-            or bool(re.search(r"commercial|\b(only|use|no|not|all)\b|restrict|limited to|prohibit|redistribut|forbid|resale|"
-                              r"resell|sale|ban|permission|requir|licen[cs]e|exclusiv|except|without|consent|need|approv|agree|written",
-                              re.sub(r"all rights reserved", "", x, flags=re.I), re.I))
+        """True unless the copyright line names a holder a person has read before (KNOWN_HOLDERS)."""
+        holder = re.sub(r"^((?i:copyright)|\(c\)|©|\d{4}|[-–,\s])+", "", x)
+        holder = re.sub(r"[.\s]*((?i:all rights reserved)\.?)?\s*$", "", holder)
+        return holder.lower() not in KNOWN_HOLDERS
     if any(owner.match(x) and odd(x) for x in lines):
         return None  # a term inside a copyright line
     title = re.compile(r"(the )?mit license( \(mit\))?|apache license|version 2\.0, january 2004|https?://\S+|"
@@ -173,7 +173,15 @@ def records() -> dict:
 
 
 def stored_answers(f: dict) -> dict:
-    return dict(records().get((ref_of(f), f["sha256"], f["runtime"]), {}))
+    """{backend: answer} from every record of this content and runtime, under any name: a failing record wins, else the
+    first passing one by path."""
+    out: dict = {}
+    for (_, sha, runtime), got in sorted(records().items(), key=lambda kv: str(kv[0])):
+        if sha == f["sha256"] and runtime == f["runtime"]:
+            for backend, a in got.items():
+                if backend not in out or (a["result"] == "fail" and out[backend]["result"] != "fail"):
+                    out[backend] = a
+    return out
 
 
 def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
