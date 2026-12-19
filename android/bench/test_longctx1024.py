@@ -47,12 +47,16 @@ VALIDATE = load_module("validate_cells", ROOT / "scripts/validate_cells.py")
 
 
 def rows(path):
-    """(line, platform, runtime, model id, task, opts) per active or excluded row."""
+    """(line, platform, runtime, model id, task, opts) per active or excluded row. A beside=<tag> row is
+    left out: it is a pinned row run on a newer release (docs/dashboard-cells-v1.md), not a row of the set
+    these tests define; the pinned row it copies is checked."""
     out = []
     for raw in Path(path).read_text().splitlines():
         line = raw.split("#", 1)[0].strip()
         if line:
-            out.append((line, *VALIDATE.parse_line(line)))
+            row = (line, *VALIDATE.parse_line(line))
+            if not row[5].get("beside"):
+                out.append(row)
     return out
 
 
