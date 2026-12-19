@@ -47,17 +47,20 @@ VALIDATE = load_module("validate_cells", ROOT / "scripts/validate_cells.py")
 
 
 def rows(path):
-    """(line, platform, runtime, model id, task, opts) per active or excluded row. A beside=<tag> row is
-    left out: it is a pinned row run on a newer release (docs/dashboard-cells-v1.md), not a row of the set
-    these tests define; the pinned row it copies is checked."""
+    """(line, platform, runtime, model id, task, opts) per active or excluded row."""
     out = []
     for raw in Path(path).read_text().splitlines():
         line = raw.split("#", 1)[0].strip()
         if line:
-            row = (line, *VALIDATE.parse_line(line))
-            if not row[5].get("beside"):
-                out.append(row)
+            out.append((line, *VALIDATE.parse_line(line)))
     return out
+
+
+def pinned_rows(path):
+    """rows() without the beside=<tag> rows: a beside row is a pinned row run on a newer release
+    (docs/dashboard-cells-v1.md), not a row of the set the twin and inventory checks define; the pinned row
+    it copies is checked there, and the mirror checks still see every row."""
+    return [r for r in rows(path) if not r[5].get("beside")]
 
 
 def android_cell(line):
@@ -124,7 +127,7 @@ class CellsContract(unittest.TestCase):
     TWIN_RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift", "executorch", "onnxruntime-genai")
 
     def test_every_short_chat_row_has_one_1024_twin(self):
-        weekly = rows(WEEKLY)
+        weekly = pinned_rows(WEEKLY)
         twins = [r for r in weekly if r[4] == TASK]
         expected = 0
         for line, plat, rt, mid, task, opts in weekly:
@@ -152,7 +155,7 @@ class CellsContract(unittest.TestCase):
         self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 5))
 
     def test_weekly_rows_are_the_1024_set(self):
-        weekly = {r[0] for r in rows(WEEKLY) if r[4] == TASK}
+        weekly = {r[0] for r in pinned_rows(WEEKLY) if r[4] == TASK}
         # The standalone 1024 files retain their original Android GPU build and the Mac's 300 s rest.
         def now(row):
             row = row.replace("engine-build=v0.19.0-pregpu", "engine-build=v0.21.0-pregpu")
