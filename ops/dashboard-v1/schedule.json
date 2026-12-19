@@ -82,6 +82,14 @@
           "own_set": "models/tracked-models.json",
           "mem_gb": 16,
           "expected_hours": 0.6
+        },
+        {
+          "tag": "c",
+          "cells": "matrices/dashboard-coreai-v1-mac.cells",
+          "own_set": "matrices/dashboard-coreai-v1-mac.cells",
+          "mem_gb": 16,
+          "expected_hours": 2.2,
+          "_doc": "Since 2026-12-19: the Core AI table's Mac rows (Core AI on the Neural Engine, LiteRT-LM on the GPU and LiteRT-LM NPU) in the weekly round. 22 rows at about 5 min each with the 300 s cooldowns of its Gemma 4 rows; the LiteRT-LM NPU rows read LITERTLM_NPU_PYTHON (run_cell's default) and their first run builds the compiled cache (firstEver, out of cold)."
         }
       ],
       "_parts_doc": "From 2026-12-19 the weekly order is t, u, b, a, one part per sitting, and the rest before a heavy cell is 60 s (300 s before), which takes 23 x 240 s from part b and 8 x 240 s from part a (their heavy rows that run): expected_hours below are the 2026-10-28 lengths less those rests, and estimates for parts t and u (their cells files). Part a runs last because it holds the session anchor's model. The whole set (61 cells) outgrew the 5 h timeout: on 2026-10-28 it was cut after 58 cells (24 gate re-runs, 159.5 min of cooldowns), about 5.4 h for all 61. expected_hours per part from the 2026-10-28 m4max log: each cell's span that night (its start to the next cell's cooldown; the last started cell's to the timeout; the three cells the night did not reach from the 2026-10-19 02:00 log), each cell's own cooldown before it in the part's order, and that night's preflight (1.3 min) and anchor phase (7.1 min). The original timeout was 1.6 times the longer of a and b. docs/dashboard-recurring-job-v1.md section 3, 'The Mac set in two parts'",
