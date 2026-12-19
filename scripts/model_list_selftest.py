@@ -112,7 +112,7 @@ def intake_cases() -> None:
         return [{"id": r, "sha": "c", "tags": [f"base_model:{tags[r]}"] if tags.get(r) else [], "pipeline_tag": "text-generation",
                  "siblings": [{"rfilename": p} for p in f]} for r, f in hub.items() if f"author={r.split('/')[0]}&" in path]
 
-    def add(d, base, why, name, today, repos):
+    def add(d, base, why, name, today, repos, quiet=False):
         m = {"base": base, "files": [], "unread": [], "litert_repos": list(repos)}
         for r in repos:
             for p, o in hub.get(r, {}).items():

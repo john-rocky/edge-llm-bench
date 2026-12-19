@@ -86,8 +86,9 @@ architecture does.
 
 `intake` reads the Hub: every text-generation model with a new or changed `.litertlm` file on litert-community or
 mlboydaisuke goes through `add`, a listed model with a new file too. Each intake reads every listed model again from the Hub, and every such repo as it is, and holds the list to one rule: every published file is in the list with its
-content (or that content under another name), or is noted in `models/litert-published.json` as left out on purpose or
-of a form that cannot be read; and every listed LiteRT-LM file is still published with its content. A listed file that
+content (or that content under another name), or is left out by a rule read anew each time (last committed before
+2026-12-01, `intake_skip`, a base checkpoint), or is noted in `models/litert-published.json` as of a form that cannot
+be read; and every listed LiteRT-LM file is still published with its content. A listed file that
 changed or went (GGUF and MLX files too) leaves the list at once and its model is read again, and so is a model whose
 licence or policy texts changed. A licence is read without a person only when it is the standard Apache-2.0 or MIT
 text and its copyright line names a holder a person has read before (`KNOWN_HOLDERS`). An answer belongs to a file's
