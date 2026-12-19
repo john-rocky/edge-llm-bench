@@ -55,6 +55,10 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 . "$REPO/scripts/lib/matrix_common.sh"
 
+# BenchmarkRunner records keep the whole retained reply (up to its 4,000 characters) in outputSample (the app's BENCH_FULL_OUTPUT_SAMPLE, handed through
+# devicectl's DEVICECTL_CHILD_ prefix), as on the Mac: the text screen reads the whole reply, as the Android
+# phones' check does, not its first 200 characters (2026-12-20, LFM3). The run itself is the same.
+export DEVICECTL_CHILD_BENCH_FULL_OUTPUT_SAMPLE="${DEVICECTL_CHILD_BENCH_FULL_OUTPUT_SAMPLE:-1}"
 DEV="${BENCH_UDID:-${DEV:-}}"  # devicectl id, iPhone 18 Pro (the bench iPhone from
                                                                        # 2026-09-25; the 17 Pro <device-id> only when phones run short)
 APP="${APP:-com.example.CoreMLLLMChat}"              # borrowed App ID (memory entitlements)

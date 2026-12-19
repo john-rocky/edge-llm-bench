@@ -98,6 +98,11 @@ DRY_RUN=0
 # 09-22, so the three Core AI cells produced no records. Staging recipe:
 # docs/dashboard-cells-v1.md "Core AI arm".
 export BENCH_COREAI_MODELS_DIR="${BENCH_COREAI_MODELS_DIR:-$HOME/.cache/edge-llm-bench/CoreAIModels}"
+# BenchmarkRunner records keep the whole retained reply (up to its 4,000 characters) in outputSample (BENCH_FULL_OUTPUT_SAMPLE), so the
+# text screen (scripts/session_check.py) reads on the Mac what the Android phones' check reads: the whole reply,
+# not its first 200 characters (2026-12-20: LFM3's replies named the question's subject words only after
+# character 200 and failed here while passing on Android). The run itself is the same.
+export BENCH_FULL_OUTPUT_SAMPLE="${BENCH_FULL_OUTPUT_SAMPLE:-1}"
 
 log(){ printf '\n=== %s ===\n' "$*"; }
 
