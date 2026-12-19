@@ -73,6 +73,9 @@ import run_ddp  # noqa: E402
 import record  # noqa: E402
 
 TAG = run_cell.load_pins()["android_pins"]["litert-lm"]  # the pinned LiteRT-LM Android tag (android/engine-pins.json)
+# a library the pinned build ships (its pins entry's so_files: v0.21.0 carries libwebgpu_dawn.so, the builds before it
+# libLiteRtOpenClAccelerator.so), the file the tamper checks change one byte of
+PIN_LIB = next(iter(run_cell.load_pins()["litert-lm"][TAG]["so_files"]))
 # the pin's engine files: its two tools and its so_files (v0.18.0: seven .so, v0.19.0: five)
 ENGINE_FILES = 2 + len(run_cell.load_pins()["litert-lm"][TAG]["so_files"])
 import scrub  # noqa: E402
@@ -277,7 +280,7 @@ def check_plan(tmp, bin_dir, models):
     # one changed byte in one engine file stops the plan before anything else
     bad_bin = os.path.join(tmp, "bad-bin")
     shutil.copytree(os.path.join(bin_dir, TAG), os.path.join(bad_bin, TAG))
-    victim = os.path.join(bad_bin, TAG, "libLiteRtOpenClAccelerator.so")
+    victim = os.path.join(bad_bin, TAG, PIN_LIB)
     os.chmod(victim, 0o644)
     with open(victim, "r+b") as fh:
         fh.seek(1000)
@@ -289,7 +292,7 @@ def check_plan(tmp, bin_dir, models):
         stopped = None
     except SystemExit as exc:
         stopped = str(exc)
-    ok(stopped is not None and "libLiteRtOpenClAccelerator.so" in stopped and "is not the pin's" in stopped,
+    ok(stopped is not None and PIN_LIB in stopped and "is not the pin's" in stopped,
        f"an engine file one byte off its pin stops the plan, naming it ({stopped})")
     shutil.rmtree(bad_bin)
     return plans
@@ -1625,10 +1628,8 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
             ok(False, f"{label}: a DDP and an attached-phone record to compare")
             continue
         d, a = set(key_layout(ddp_rec)), set(key_layout(att_rec))
-        # The v0.21.0 CPU fixture also shows automatic YNNPACK delegation.
-        expected = added | ({"conditions.ynnpackMode", "conditions.ynnpackLines"} if label == "short-chat" else set())
-        ok(d >= a and d - a == expected, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
-           f"{sorted(expected)} (missing {sorted(a - d)}, extra {sorted(d - a - expected)})")
+        ok(d >= a and d - a == added, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
+           f"{sorted(added)} (missing {sorted(a - d)}, extra {sorted(d - a - added)})")
     pins = run_cell.load_pins()["litert-lm"][TAG]
     s1 = short[0][1] if short else {}
     l1 = long_[0][1] if long_ else {}
@@ -1744,8 +1745,8 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     job = plan_s["jobs"][0]
     jr = session["sessionReport"]["jobReports"][0]
     ex, rel = record.execution_dirs("session-test0001", jr)[0]
-    for victim, want in (("libLiteRtOpenClAccelerator.so",
-                          f"unknown (on-device {TAG} litert_lm_advanced_main with lib libLiteRtOpenClAccelerator.so unmatched"),
+    for victim, want in ((PIN_LIB,
+                          f"unknown (on-device {TAG} litert_lm_advanced_main with lib {PIN_LIB} unmatched"),
                          ("litert_lm_advanced_main", "unknown (on-device litert_lm_advanced_main sha unmatched")):
         copy_dir = os.path.join(tmp, f"tamper-{victim}")
         shutil.copytree(os.path.join(ddp, rel), copy_dir)
@@ -2163,7 +2164,9 @@ def check_latest_session(tmp, sum_root):
                 r = dict.fromkeys(fields, "")
                 r.update(platform="android", device=dev(c), runtime="litert-lm-gpu", model_id=model, task="short-chat",
                          campaign=camp(s), timestamp=f"{day}T0{run}:00:00Z", engine_version=engine,
-                         first_ever="False", cold_run="True", decode_tps="20.0")
+                         # the runner's <repo>_<file> form, as the DDP summary rows carry it
+                         model_file=f"{model.replace('/', '_')}_{name}", first_ever="False", cold_run="True",
+                         decode_tps="20.0")
                 rows.append(r)
     path = os.path.join(tmp, "latest-session", "summary", "device-runs.csv")
     os.makedirs(os.path.dirname(path))
