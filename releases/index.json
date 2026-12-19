@@ -134,9 +134,9 @@
       "v0.20.1": {
         "standard": {
           "archives": [
-            "20261210-yardstick-5eab7c46cd64-llama_b12110-v0.20.1-1bb62c29e8fd.tar.gz"
+            "20261214-yardstick-3786ea28ec52-llama_b12110-v0.20.2-a475237d972c.tar.gz"
           ],
-          "tag": "macos-yardstick-20261210-5eab7c46"
+          "tag": "macos-yardstick-20261214-3786ea28"
         }
       },
       "v0.20.2": {

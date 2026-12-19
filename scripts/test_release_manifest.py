@@ -157,7 +157,7 @@ class ReleaseManifestTest(unittest.TestCase):
                 self.assertEqual(entry["engines"]["mlx-swift"]["version"], "0.31.6", tag)
         self.check_index()
 
-    def test_archive_with_another_library_version_is_not_an_answer(self):
+    def test_latest_groups_archives_by_their_library_version(self):
         self.build_index(RELEASES, "--records", RECORDS)
         data = self.load(self.index)
         mac = next(entry for entry in data["releases"] if entry["tag"] == MAC_TAG)
@@ -165,6 +165,8 @@ class ReleaseManifestTest(unittest.TestCase):
         older = [name for name, version in libraries.items() if version == "v0.20.1"]
         self.assertEqual(len(older), 1)
         self.assertIn("-v0.20.2-a475237d972c", older[0])
+        self.assertEqual(data["latest"]["macos-arm64"]["v0.20.1"]["standard"],
+                         dict(tag=MAC_TAG, archives=older))
         self.assertEqual(sorted(data["latest"]["macos-arm64"]["v0.20.2"]["standard"]["archives"]),
                          sorted(set(libraries) - set(older)))
 
@@ -322,13 +324,87 @@ class ReleaseManifestTest(unittest.TestCase):
         rows = self.load(self.manifest)["archives"]
         self.assertEqual([row["litert_lm_library_version"] for row in rows], ["v0.20.1", "v0.20.2", "v0.20.2"])
 
-    def test_make_macos_reads_the_core_ai_commit(self):
-        record = self.load(DATA / "mac.BUNDLE.json")
-        record["engine_pins"]["core-ai"] = {"version": "a" * 40}
-        path = self.save(self.work / "BUNDLE.json", record)
-        archive = self.archive("mac.tar.gz", "mac.BUNDLE.json")
-        self.make("macos", MAC_TAG, [path], [str(archive)], "default")
-        self.assertEqual(self.load(self.manifest)["engines"]["coreai-models"], {"commit": "a" * 40})
+    def test_latest_uses_archive_build_time_to_break_publication_ties(self):
+        records = self.work / "records"
+        published = "2026-12-19T01:00:00Z"
+        releases = []
+        for tag, publication, builds in (
+            ("macos-yardstick-v0.20.2-z", published, {"older": "2026-12-18T18:00:00+02:00"}),
+            ("macos-yardstick-v0.20.2-a", published, {"winner": "2026-12-18T17:00:00Z",
+                                                     "other": "2026-12-18T16:00:00Z"}),
+            ("macos-yardstick-v0.20.2-x", "2026-12-19T00:00:00Z", {"early": "2026-12-19T00:00:00Z"}),
+        ):
+            assets = []
+            for name, built in builds.items():
+                folder = records / tag / name
+                folder.mkdir(parents=True)
+                record = self.load(DATA / "mac.BUNDLE.json")
+                self.save(folder / "BUNDLE.json", dict(record, date=built))
+                assets.append(dict(name=f"{name}.tar.gz"))
+            releases.append(dict(tag_name=tag, published_at=publication, assets=assets))
+        snapshot = self.save(self.work / "github.json", releases)
+        self.build_index(snapshot, "--records", records)
+        result = self.load(self.index)["latest"]["macos-arm64"]["v0.20.2"]["standard"]
+        self.assertEqual(result, dict(tag="macos-yardstick-v0.20.2-a", archives=["winner.tar.gz"]))
+        self.check_index(snapshot)
+
+    def test_core_ai_pins_come_from_each_archive(self):
+        records = self.work / "records"
+        manifests = self.work / "manifests"
+        manifest = manifests / MAC_TAG / "release.json"
+        manifest.parent.mkdir(parents=True)
+        for second_pin in (None, "b" * 40, "a" * 40):
+            with self.subTest(second_pin=second_pin):
+                archives = []
+                for name, pin in (("first", "a" * 40), ("second", second_pin)):
+                    folder = records / MAC_TAG / name
+                    folder.mkdir(parents=True, exist_ok=True)
+                    record = self.load(DATA / "mac.BUNDLE.json")
+                    record["date"] = ("2026-12-18T18:00:00Z" if name == "first"
+                                      else "2026-12-19T00:00:00Z")
+                    if pin:
+                        record["engine_pins"]["core-ai"] = {"version": pin}
+                    path = self.save(folder / "BUNDLE.json", record)
+                    archive = self.work / f"{name}.tar.gz"
+                    with tarfile.open(archive, "w:gz") as stream:
+                        stream.add(path, arcname="bundle/BUNDLE.json")
+                    archives.append(archive)
+
+                self.make("macos", MAC_TAG, [records / MAC_TAG / "first" / "BUNDLE.json"],
+                          [str(archives[0]), f"{archives[1]}:other"], "default")
+                data = self.load(self.manifest)
+                # Seed an old release-level claim to verify that index checks the archive pins.
+                self.save(manifest, dict(data, engines={
+                    **data["engines"], "coreai-models": {"commit": "a" * 40},
+                }))
+                entries = [data]
+                for files, option, directory in ((archives, "--records", records),
+                                                 ([*archives, manifest], "--manifests", manifests)):
+                    snapshot = self.save(self.work / "github.json", [dict(tag_name=MAC_TAG, assets=[
+                        dict(name=file.name, size=file.stat().st_size,
+                             digest="sha256:" + hashlib.sha256(file.read_bytes()).hexdigest())
+                        for file in files
+                    ])])
+                    self.build_index(snapshot, option, directory)
+                    self.check_index(snapshot)
+                    indexed = self.load(self.index)
+                    self.assertEqual(indexed["latest"]["macos-arm64"]["v0.20.2"]["standard"],
+                                     dict(tag=MAC_TAG, archives=[archives[1].name]))
+                    entries.append(indexed["releases"][0])
+                for entry in entries:
+                    self.assertEqual(entry["archives"][0]["coreai_models_commit"], "a" * 40)
+                    self.assertEqual(entry["archives"][1].get("coreai_models_commit"), second_pin)
+                    self.assertEqual(entry["archives"][1]["built"], "2026-12-19T00:00:00+00:00")
+                    if second_pin == "a" * 40:
+                        self.assertEqual(entry["engines"]["coreai-models"], {"commit": second_pin})
+                    else:
+                        self.assertNotIn("coreai-models", entry["engines"])
+                if second_pin is None:
+                    self.assertNotIn("coreai_models_commit", data["archives"][1])
+                    index = self.load(self.index)
+                    index["releases"][0]["engines"]["coreai-models"] = {"commit": "a" * 40}
+                    self.save(self.index, index)
+                    self.assertIn("release-level Core AI pin", self.check_index(snapshot, code=1).stdout)
 
     def test_check_refuses_changed_digest_in_index_archive(self):
         self.build_index()

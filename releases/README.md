@@ -2,7 +2,7 @@
 
 `index.json` lists every Android, macOS and iOS benchmark bundle published from this repository: its engine versions, archive names, sizes and SHA-256 digests.
 
-`latest` answers "which archive carries this LiteRT-LM version": per platform and version, the newest release of that version and the archives to use. From v0.19.0 on, Android has two builds of each version: `standard`, and `pregpu` with Google's prebuilt GPU accelerator, the one to use for the GPU. Prereleases and releases without an archive are left out. When two releases were published at the same second, the tag that sorts last wins.
+`latest` answers "which archive carries this LiteRT-LM version" for each platform and build. From v0.19.0 on, Android has two builds of each version: `standard`, and `pregpu` with Google's prebuilt GPU accelerator, the one to use for the GPU. Prereleases and releases without an archive are left out. Among archives carrying the requested library version, the newest release publication time wins, followed by the newest archive build time and then the release tag that sorts last, with equally ranked archives from the winning release listed together.
 
 ```sh
 curl -fsSL -o index.json https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json &&
@@ -10,6 +10,10 @@ curl -fsSL -o index.json https://raw.githubusercontent.com/john-rocky/edge-llm-b
 ```
 
 In each entry of `releases`, an archive's `litert_lm_library_version` is the version of the LiteRT-LM library inside it, read from its build record; `null` means the index read no record. For Android, the LiteRT-LM tag and the hashes of the tools and libraries inside each archive are in `android/engine-pins.json`. The library version can differ from the one in the file name: one archive of `macos-yardstick-20261214-3786ea28` is named v0.20.2 and holds the v0.20.1 library, so `latest` does not give it for v0.20.2.
+
+An archive without a recorded library version uses the release's LiteRT-LM version. An archive's optional `built` timestamp comes from its own build record. When it is absent, a date at the start of the archive name or the build date of a single-archive release can supply the time.
+
+An archive has `coreai_models_commit` when its own `BUNDLE.json` pins Core AI. The release's `engines.coreai-models.commit` is present only when every archive has that same pin.
 
 `source` says where an entry's engine versions come from: `manifest` (the release's own `release.json`), `bundle-records` (the build records inside the bundle, copied to `records/TAG/ARCHIVE/`; a LiteRT-LM version in the tag or archive names stays) or `derived` (the tag and archive names; `null` where they do not say).
 

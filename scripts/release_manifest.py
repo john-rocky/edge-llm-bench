@@ -16,6 +16,7 @@ COMMIT = re.compile(r"[0-9a-f]{40}", re.IGNORECASE)
 SHA256 = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
 VERSION = r"v[0-9]+\.[0-9]+\.[0-9]+"
 ARCHIVE_SUFFIXES = (".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar", ".tgz", ".zip", ".7z", ".apk", ".ipa")
+EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 
 
 def require(condition, message):
@@ -40,16 +41,20 @@ def write_json(path, data):
                 temporary.unlink()
 
 
-def utc_date(value):
+def build_time(value):
     if value is None:
-        return None
+        return EARLIEST
     if re.fullmatch(r"[0-9]{8}", value):
-        return datetime.strptime(value, "%Y%m%d").date().isoformat()
+        return datetime.strptime(value, "%Y%m%d").replace(tzinfo=timezone.utc)
     if "T" in value:
         stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
         require(stamp.tzinfo is not None, "build timestamp must include a UTC offset")
-        return stamp.astimezone(timezone.utc).date().isoformat()
-    return date.fromisoformat(value).isoformat()
+        return stamp.astimezone(timezone.utc)
+    return datetime.combine(date.fromisoformat(value), datetime.min.time(), tzinfo=timezone.utc)
+
+
+def utc_date(value):
+    return build_time(value).date().isoformat() if value is not None else None
 
 
 def merge(target, incoming):
@@ -58,6 +63,31 @@ def merge(target, incoming):
             target[key] = value
         elif value is not None:
             require(target[key] == value, f"records disagree on {key}")
+
+
+def core_ai_commit(pins, path):
+    if "core-ai" not in pins:
+        return None
+    commit = pins["core-ai"].get("version")
+    require(COMMIT.fullmatch(commit or ""), f"{path}: expected the coreai-models commit")
+    return commit
+
+
+def shared_core_ai_pin(archives):
+    commits = {row.get("coreai_models_commit") for row in archives}
+    for commit in commits - {None}:
+        require(COMMIT.fullmatch(commit), "expected the archive's coreai-models commit")
+    if len(commits) == 1 and None not in commits:
+        return {"commit": commits.pop()}
+    return None
+
+
+def set_release_core_ai_pin(engines, archives):
+    pin = shared_core_ai_pin(archives)
+    if pin is None:
+        engines.pop("coreai-models", None)
+    else:
+        engines["coreai-models"] = pin
 
 
 def read_build_record(path, platform):
@@ -70,13 +100,13 @@ def read_build_record(path, platform):
             record[key] = value
         require("requested" in record, f"{path}: expected Android BUILD_INFO")
         commit = record.get("commit")
-        return record.get("remote"), commit, utc_date(record.get("built")), {
+        return record.get("remote"), commit, record.get("built"), {
             "litert-lm": {"version": record["requested"], "commit": commit},
         }
     if platform == "macos" and not text.lstrip().startswith("{"):
         dates = re.findall(r"^Build date: (\S+)$", text, re.MULTILINE)
         require(len(dates) == 1, f"{path}: expected one Build date")
-        return None, None, utc_date(dates[0]), {}
+        return None, None, dates[0], {}
     record = json.loads(text)
     if platform == "macos":
         if "pins" in record:  # Packaged SwiftPM Package.resolved.
@@ -97,11 +127,10 @@ def read_build_record(path, platform):
         }
         if "mlx-swift" in pins:
             engines.update(mlx_engines({}, lm_commit))
-        if "core-ai" in pins:  # Its version is the commit of the coreai-models checkout.
-            commit = pins["core-ai"].get("version")
-            require(COMMIT.fullmatch(commit or ""), f"{path}: expected the coreai-models commit")
+        commit = core_ai_commit(pins, path)
+        if commit:
             engines["coreai-models"] = {"commit": commit}
-        return record.get("bench_repo"), record.get("bench_commit"), utc_date(record.get("date")), engines
+        return record.get("bench_repo"), record.get("bench_commit"), record.get("date"), engines
     context = record.get("context", {})
     pairs = record.get("engines")
     if pairs is None:
@@ -118,7 +147,7 @@ def read_build_record(path, platform):
     require(engines, f"{path}: expected iOS engine build information")
     return (record.get("bench_repo") or context.get("bench_repo"),
             context.get("bench_commit") or record.get("bench_commit"),
-            utc_date(context.get("date") or record.get("date")), engines)
+            context.get("date") or record.get("date"), engines)
 
 
 def mlx_engines(core, lm_commit):
@@ -141,15 +170,20 @@ def archive_row(spec, default):
                 variant=variant, gpu=gpu or None, default=variant == default)
 
 
-def packaged_library_version(path):
-    """Read the LiteRT-LM library version from the BUNDLE.json inside a macOS archive."""
+def add_macos_archive_record(row, path):
+    """Use this archive's own BUNDLE.json for archive-specific metadata."""
     with tarfile.open(path) as archive:
         names = [name for name in archive.getnames() if name.rsplit("/", 1)[-1] == "BUNDLE.json"]
         require(len(names) == 1, f"{path}: expected one BUNDLE.json in the archive")
         record = json.loads(archive.extractfile(names[0]).read())
     version = record["engine_pins"]["litert-lm"]["version"]
     require(version, f"{path}: BUNDLE.json names no LiteRT-LM library version")
-    return version
+    row["litert_lm_library_version"] = version
+    commit = core_ai_commit(record["engine_pins"], path)
+    if commit:
+        row["coreai_models_commit"] = commit
+    if record.get("date") is not None:
+        row["built"] = build_time(record["date"]).isoformat()
 
 
 def checked_on(spec):
@@ -173,15 +207,18 @@ def make(args):
     for path in args.record:
         repo, commit, built, pins = read_build_record(path, args.platform)
         merge(source, dict(repo=repo, commit=commit))
-        merge(build, {"built": built})
+        merge(build, {"built": utc_date(built)})
+        pins.pop("coreai-models", None)  # Only the packaged record can pin an archive.
         for engine, fields in pins.items():
             merge(engines.setdefault(engine, {}), fields)
     require(engines, "expected at least one engine build record")
     archives = [archive_row(spec, args.default) for spec in args.archive]
     for spec, row in zip(args.archive, archives):
-        row["litert_lm_library_version"] = (
-            packaged_library_version(Path(spec.split(":")[0])) if args.platform == "macos"
-            else engines.get("litert-lm", {}).get("version"))
+        if args.platform == "macos":
+            add_macos_archive_record(row, Path(spec.split(":", 1)[0]))
+        else:
+            row["litert_lm_library_version"] = engines.get("litert-lm", {}).get("version")
+    set_release_core_ai_pin(engines, archives)
     by_key(archives, "name")
     require(sum(row["default"] for row in archives) == 1, "exactly one archive must be the default")
     write_json(args.out, dict(schema=1, tag=args.tag, platform=PLATFORMS[args.platform], source=source,
@@ -253,21 +290,35 @@ def add_bundle_records(entry, directory, platform):
     """
     named = entry["engines"]["litert-lm"]["version"]
     libraries = []
+    build_dates = set()
     for row in entry["archives"]:
         folder = directory / row["name"].removesuffix(".tar.gz")
         require(folder.is_dir(), f"{folder}: no build records for this archive")
         engines = {}
+        timestamps = []
         for path in sorted(folder.iterdir()):
             _, commit, built, pins = read_build_record(path, platform)
             merge(entry["build_source"], dict(commit=commit))
-            merge(entry, dict(built=built))
+            if built is not None:
+                timestamps.append(build_time(built))
             for engine, fields in pins.items():
                 merge(engines.setdefault(engine, {}), fields)
         library = engines.pop("litert-lm")
         row["litert_lm_library_version"] = library["version"]
         libraries.append((library["version"], library["commit"]))
+        core_ai = engines.pop("coreai-models", None)
+        if core_ai:
+            row["coreai_models_commit"] = core_ai["commit"]
+        if timestamps:
+            days = {stamp.date().isoformat() for stamp in timestamps}
+            require(len(days) == 1, f"{folder}: records disagree on built")
+            build_dates.update(days)
+            stamp = max(timestamps)
+            if len(entry["archives"]) > 1 or stamp.time() != datetime.min.time():
+                row["built"] = stamp.isoformat()
         for engine, fields in engines.items():
             merge(entry["engines"].setdefault(engine, {}), fields)
+    entry["built"] = build_dates.pop() if len(build_dates) == 1 else None
     if len(set(libraries)) == 1 and named in (None, libraries[0][0]):
         entry["engines"]["litert-lm"] = dict(zip(("version", "commit"), libraries[0]))
 
@@ -293,22 +344,45 @@ def load_manifest(directory, tag, assets):
 def published_time(release):
     value = release.get("published_at")
     return (datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
-            if value else datetime.min.replace(tzinfo=timezone.utc))
+            if value else EARLIEST)
+
+
+def archive_build_time(row, entry):
+    if row.get("built") is not None:
+        return build_time(row["built"])
+    date_prefix = re.match(r"^([0-9]{8})-", row["name"])
+    if date_prefix:
+        try:
+            return build_time(date_prefix[1])
+        except ValueError:
+            pass  # An eight-digit prefix is only a build date if it is a valid date.
+    return build_time(entry.get("built")) if len(entry["archives"]) == 1 else EARLIEST
 
 
 def latest_releases(entries):
-    """Map platform, LiteRT-LM version and build to the newest usable release; entries are newest first."""
+    """Group compatible archives by library version and keep the newest publication and build."""
     latest = {platform: {} for platform in PLATFORMS.values()}
+    ranks = {}
     for entry in entries:
-        tag, version = entry["tag"], entry["engines"].get("litert-lm", {}).get("version")
-        # An archive whose library is known to be another version is not an answer for this one.
-        usable = [row["name"] for row in entry["archives"]
-                  if row["litert_lm_library_version"] in (None, version)]
-        if version and usable and not entry["prerelease"]:
-            # Android publishes two builds of one version; keep them apart.
-            build = "pregpu" if tag.endswith("-pregpu") else "standard"
-            latest[entry["platform"]].setdefault(version, {}).setdefault(
-                build, dict(tag=tag, archives=usable))
+        if entry["prerelease"]:
+            continue
+        platform, tag = entry["platform"], entry["tag"]
+        published = published_time(entry)
+        release_version = entry["engines"].get("litert-lm", {}).get("version")
+        # Android publishes two builds of one version; keep them apart.
+        variant = "pregpu" if tag.endswith("-pregpu") else "standard"
+        for row in entry["archives"]:
+            version = row["litert_lm_library_version"] or release_version
+            if not version:
+                continue
+            key = (platform, version, variant)
+            rank = (published, archive_build_time(row, entry), tag)
+            current = ranks.get(key)
+            if current is None or rank > current:
+                ranks[key] = rank
+                latest[platform].setdefault(version, {})[variant] = dict(tag=tag, archives=[row["name"]])
+            elif rank == current:
+                latest[platform][version][variant]["archives"].append(row["name"])
     return latest
 
 
@@ -332,6 +406,7 @@ def index(args):
         if not has_manifest and records is not None and records.is_dir():
             add_bundle_records(entry, records, entry["platform"].partition("-")[0])
             source = "bundle-records"
+        set_release_core_ai_pin(entry["engines"], entry["archives"])
         entry.update(tag=tag, assets=assets, published_at=release.get("published_at"),
                      prerelease=bool(release.get("prerelease")), source=source)
         entries.append(entry)
@@ -373,6 +448,8 @@ def check(args):
     for tag, entry in entries.items():
         if entry["platform"] != PLATFORMS.get(tag.partition("-")[0]):
             lines.append(f"{tag}: platform {entry['platform']} does not match the tag")
+        if entry["engines"].get("coreai-models") != shared_core_ai_pin(entry["archives"]):
+            lines.append(f"{tag}: release-level Core AI pin does not match every archive")
     if not lines and index_data["latest"] != latest_releases(index_data["releases"]):
         lines.append("latest does not match the indexed releases")
     for line in dict.fromkeys(lines):
