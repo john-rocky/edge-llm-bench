@@ -32,6 +32,7 @@ RELEASE_DOWNLOAD = "https://github.com/john-rocky/edge-llm-bench/releases/downlo
 LOCK = Path("environment.lock.json")
 PINS = Path("android/engine-pins.json")
 BOOTSTRAP = Path("ios/BenchmarkApp/scripts/bootstrap.sh")
+SCHEDULE = Path("ops/dashboard-v1/schedule.json")
 REPORT = Path("pin-bump-report.md")
 BIN = Path("android/bin")
 WEEKLY = {"macos": ("standard",), "ios": ("standard",), "android": ("standard", "pregpu")}
@@ -133,6 +134,23 @@ def current_tag(litert, pins, bootstrap, target, expected):
     require(tuple(map(int, target[1:].split("."))) >= tuple(map(int, old[1:].split("."))),
             f"target {target} is older than the current pin {old}")
     return old
+
+
+def weekly_matrix_files(root):
+    schedule = read_json(checkout_path(root, SCHEDULE))
+    # These are the default inputs to the dashboard job's anchor, payload and DDP phases.
+    files = {schedule["anchors"], schedule["cells"]}
+    for device in schedule["devices"].values():
+        if device["platform"] == "ddp":
+            files.add(device["cells"])
+        else:
+            for group in ("parts", "split", "extra_cells"):
+                files.update(entry["cells"] for entry in device.get(group, []))
+    paths = sorted(map(Path, files))
+    for path in paths:
+        require(not path.is_absolute() and ".." not in path.parts and path.suffix == ".cells",
+                f"{SCHEDULE}: invalid cells path {path}")
+    return paths
 
 
 def matrix_edits(root, files, old, target):
@@ -261,7 +279,7 @@ def json_edit(data, original):
 
 def review_report(root, old, target, since, archives):
     patch_dir = checkout_path(root, Path("ios/BenchmarkApp/patches"))
-    patches = sorted(patch_dir.glob(f"*{old}*.patch"))
+    patches = sorted(patch_dir.glob("litert-lm-*.patch"))
     lines = [
         f"{REPORT_HEADER}{old} to {target}", "", f"Weekly rollout date: {since}.", "",
         "## Public benchmark archives", "",
@@ -271,25 +289,38 @@ def review_report(root, old, target, since, archives):
             lines.append(f"- {platform} {variant}: `{row['name']}` (SHA-256 `{row['sha256']}`)")
     lines.extend([
         "", "## Review before rollout", "",
-        "- Compare the Android CLI's arguments and output with `android/bench/run_cell.py`, "
-        "`android/bench/parsers.py`, `android/bench/selftest.py`, `android/bench/test_longctx*.py`, "
-        "`android/bench/testdata/litert-lm/`, and `android/ddp/*`. Check prompt and thought-channel "
-        "handling and the pinned test commands.",
-        "- Review unsupported rows in `matrices/dashboard-text-v1*.cells`, `matrices/*-android-*.cells`, "
-        "`matrices/dashboard-stress*.cells`, `matrices/dashboard-ddp*.cells`, and "
-        "`matrices/qwen35-protocol-s26-android.cells`. Check the Gemma 4 26B Mac short-chat context "
-        "and the Qwen3.5 thinking settings using the new release's outputs.",
-        "- Check `ios/BenchmarkApp/scripts/bootstrap.sh` and the Swift patches under "
-        "`ios/BenchmarkApp/patches/`. Verify the new tag's Package.swift ZIP references and "
-        "decide which patches to reapply, especially the BenchmarkInfo turn counts.",
+        "The rollout seat runs these checks before accepting the move. This script runs none of them.", "",
+        "- Compare the command built by `android/bench/run_cell.py` with the new release's CLI on CPU and GPU. "
+        "Check the executable, prompt arguments, output budget and native benchmark flags. "
+        "Capture the new release's output and verify that `android/bench/parsers.py` reads the reply, "
+        "thought channel and the intended turn's token counts and rates. "
+        "Update fixtures in `android/bench/testdata/litert-lm/` as needed and run "
+        "`android/bench/selftest.py` and `android/bench/test_longctx*.py`. "
+        "Check the DDP command and parser in `android/ddp/` and run its selftest.",
+        "- Verify the model filenames and SHA-256 of the files selected for the S26 CPU and GPU rows. "
+        "Compare the weekly split with `matrices/dashboard-stress-v1-s26-android.cells` "
+        "and the corresponding rows in `matrices/qwen35-protocol-s26-android.cells`. "
+        "Review any file switch and confirm that the selected files and their caches fit the schedule's storage budget.",
+        "- Review rows the new release cannot run in the weekly matrices. "
+        "Check the Gemma 4 26B Mac short-chat context and Qwen3.5 thinking settings against the new output.",
+        "- Check the macOS and iOS ZIP URLs and expected SHA-256 in the new tag's `Package.swift` "
+        "and any release ZIP patch used by `ios/BenchmarkApp/scripts/bootstrap.sh`. "
+        "Hash the actual `CLiteRTLM_mac.xcframework.zip` and `CLiteRTLM.xcframework.zip` bytes "
+        "and record the verified framework ZIP hashes separately from the benchmark archive hashes above.",
+        "- Review the LiteRT-LM Swift patches under `ios/BenchmarkApp/patches/` against the new tag. "
+        "Check which fixes are upstream, run `git apply --check` for the patches still needed, "
+        "and verify that BenchmarkInfo records the prefill and decode counts for each turn.",
     ])
     lines.extend(f"  - `{patch.relative_to(root)}`" for patch in patches)
     lines.extend([
-        "- Review the Mac yardstick's small and large answer sets, the iPhone app's 12 answer rows, "
-        "and each Android phone's answers. The manual checklist names `w0210_mac.sh`, "
-        "`w0210_ios.sh`, `answers/ios_install.sh`, `answers/phone.sh`, and `answers/android.cells`.",
-        "- Check response content, engine stamps and row failures. Record the deployed builds and "
-        "Apple framework ZIP hashes in the lock when verified.", "",
+        "- Run the Mac yardstick's small and large answer sets and the iPhone 18 Pro app's 12 answer rows "
+        "using builds from the candidate checkout. Run the Android answer matrix on each phone "
+        "(Galaxy S26, Pixel 8a and Pixel 11 Pro). Use the timing queue and device holds as applicable. "
+        "The v0.21.0 checklist used `w0210_mac.sh`, `w0210_ios.sh`, `answers/ios_install.sh`, "
+        "`answers/phone.sh`, and `answers/android.cells`.",
+        "- Read each device's replies, confirm that each answers its task and carries the new engine stamp, "
+        "and investigate failed rows. Record the verified deployed builds and Apple framework ZIP hashes "
+        "in `environment.lock.json`.", "",
     ])
     return "\n".join(lines).encode("utf-8")
 
@@ -299,7 +330,7 @@ def validate(root, files):
     require(regression and Path("matrices/anchors.cells") in files,
             "expected release-regression matrices and matrices/anchors.cells")
     validator = checkout_path(root, Path("scripts/validate_cells.py"))
-    checkout_path(root, Path("ops/dashboard-v1/schedule.json"))
+    checkout_path(root, SCHEDULE)
     sys.stdout.flush()
     for args in (files, ["--require-anchor", *regression, "matrices/anchors.cells"]):
         subprocess.run([sys.executable, "-B", str(validator.relative_to(root)), *map(str, args)],
@@ -355,8 +386,11 @@ def move(root, args, archives):
             "--date precedes a current platform pin")
     capture = f"{args.date} Android, Mac and iPhone dashboard pin"
     require(capture not in litert["captures"], f"{LOCK}: already has a capture for {args.date}")
-    files = sorted(path.relative_to(root) for path in checkout_path(root, Path("matrices")).glob("*.cells"))
-    edits, counts = matrix_edits(root, files, old, args.target)
+    weekly_files = weekly_matrix_files(root)
+    files = sorted(set(weekly_files) | {
+        path.relative_to(root) for path in checkout_path(root, Path("matrices")).glob("*.cells")
+    })
+    edits, counts = matrix_edits(root, weekly_files, old, args.target)
     report_path = checkout_path(root, REPORT)
     if report_path.exists():
         require(report_path.read_bytes().startswith(REPORT_HEADER.encode()),

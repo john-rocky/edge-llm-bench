@@ -44,11 +44,17 @@ class PinBumpTest(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name).resolve()
         for relative in (pin_bump.LOCK, pin_bump.PINS, pin_bump.BOOTSTRAP,
-                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py",
-                         "ops/dashboard-v1/schedule.json"):
+                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py"):
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, target)
+        self.schedule = {
+            "cells": str(ROWS),
+            "anchors": str(ANCHORS),
+            "devices": {key: {"platform": "android"} for key in ("s26", "pixel8a", "pixel11pro")},
+        }
+        (self.root / pin_bump.SCHEDULE).parent.mkdir(parents=True)
+        self.write_schedule()
 
         lock_path = self.root / pin_bump.LOCK
         lock = json.loads(lock_path.read_text())
@@ -126,6 +132,9 @@ class PinBumpTest(unittest.TestCase):
     def write_index(self):
         self.index_path.write_text(json.dumps(self.index), encoding="utf-8")
 
+    def write_schedule(self):
+        (self.root / pin_bump.SCHEDULE).write_text(json.dumps(self.schedule), encoding="utf-8")
+
     def test_missing_platform_and_variant(self):
         self.index["latest"]["ios-arm64"] = {}
         del self.index["latest"]["android-arm64"][TARGET]["pregpu"]
@@ -149,6 +158,41 @@ class PinBumpTest(unittest.TestCase):
         self.assertIn(f"{OLD} -> {TARGET}", plan)
         self.assertIn(str(ROWS), plan)
         self.assertIn(str(pin_bump.REPORT), plan)
+
+    def test_only_scheduled_matrices_retarget(self):
+        self.write_index()
+        split = "matrices/split-fixture.cells"
+        extra = "matrices/extra-fixture.cells"
+        part = "matrices/part-fixture.cells"
+        ddp = "matrices/lab-fixture.cells"
+        manual = "matrices/dashboard-text-v1-android-manual.cells"
+        self.schedule["devices"]["s26"].update(split=[{"cells": split}], extra_cells=[{"cells": extra}])
+        self.schedule["devices"]["pixel8a"]["split"] = [{"cells": split}]
+        self.schedule["devices"]["iphone"] = {"platform": "iphone", "parts": [{"cells": part}]}
+        self.schedule["devices"]["lab"] = {"platform": "ddp", "cells": ddp}
+        self.schedule["_doc"] = f"Run {manual} manually."
+        self.write_schedule()
+        row = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu\n"
+        for path in (split, extra, part, ddp, manual):
+            (self.root / path).write_text(row)
+        regression = (self.root / REGRESSION).read_bytes()
+
+        status, _, error = self.run_bump(allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        for path in (split, extra, part, ddp):
+            self.assertEqual((self.root / path).read_text(), row.replace(OLD, TARGET), path)
+        self.assertIn(f"engine-build={TARGET}-pregpu", (self.root / ANCHORS).read_text())
+        self.assertEqual((self.root / manual).read_text(), row)
+        self.assertEqual((self.root / REGRESSION).read_bytes(), regression)
+
+    def test_schedule_refuses_paths_outside_checkout(self):
+        self.write_index()
+        self.schedule["cells"] = "../outside.cells"
+        self.write_schedule()
+        status, _, error = self.run_bump()
+        self.assertEqual(status, 2)
+        self.assertIn("invalid cells path ../outside.cells", error)
 
     def test_full_move_and_repeat(self):
         self.write_index()
@@ -187,6 +231,11 @@ class PinBumpTest(unittest.TestCase):
         report = (self.root / pin_bump.REPORT).read_text()
         self.assertIn(f"litert-lm-swift-benchmarkinfo-turns-{OLD}.patch", report)
         self.assertIn("android/bench/test_longctx*.py", report)
+        for check in ("runs none of them", "android/bench/run_cell.py", "android/bench/parsers.py",
+                      "qwen35-protocol-s26-android.cells", "CLiteRTLM_mac.xcframework.zip",
+                      "CLiteRTLM.xcframework.zip", "git apply --check", "iPhone 18 Pro",
+                      "Galaxy S26, Pixel 8a and Pixel 11 Pro", "new engine stamp"):
+            self.assertIn(check, report)
         status, message, error = self.run_bump("--from", OLD)
         self.assertEqual(status, 0, error)
         self.assertIn("already pinned", message)
