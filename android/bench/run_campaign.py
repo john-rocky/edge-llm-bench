@@ -292,6 +292,9 @@ def cell_records(cell, out_dir):
     if regime != "warm":
         # the cold pattern <stem>_*.json also matches the warm captures <stem>__warm_*.json
         paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__warm_")]
+    if not opts.get("beside"):
+        # ... and a beside row's captures <stem>__beside<tag>[__warm]_*.json (capture_stem)
+        paths = [p for p in paths if not os.path.basename(p)[len(stem):].startswith("__beside")]
     return sorted(paths)
 
 
