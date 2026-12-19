@@ -113,3 +113,4 @@ prompt-tokens	2026-12-19-dashboard-v1-m4max-t-r2-mac	litert-community/Qwen3.5-0.
 flagged	2026-12-19-dashboard-v1-m4max-updates-mac	litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8	1265ebe6ab	Xiaomi-OCR-0, an OCR model, repeats one line on the text task on both files
 failures	2026-12-19-dashboard-v1-*-updates-android	litert-community/Xiaomi-OCR-0 long-context-1024-gen256 rc=1	1265ebe6ab	Xiaomi-OCR-0, an OCR model, fails the text check of the text task on both files
 text-fail	2026-12-19-dashboard-v1-*-updates-android	litert-community/Xiaomi-OCR-0 long-context-1024-gen256	1265ebe6ab	Xiaomi-OCR-0, an OCR model, fails the text check of the text task on both files
+flagged	*-dashboard-v1-m4max-*	Xiaomi-OCR-0/Xiaomi-OCR-0_int8	1265ebe6ab	Xiaomi-OCR-0, an OCR model, repeats one line on the text task on both files (the Mac weekly parts too)
