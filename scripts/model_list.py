@@ -91,9 +91,11 @@ def standard_licence(raw: bytes) -> str | None:
         return None  # words the comparison below would not see
     def odd(x: str) -> bool:
         holder = owner.match(x)[0].split(None, 2)[-1] if owner.match(x) else ""
-        return len(holder.split()) > 6 or bool(re.search(r"\b(?!(LLC|GMBH|INC|LTD|CORP)\b)[A-Z]{4,}\b", holder)) \
+        names = [w for w in re.findall(r"[^\s,.]+", holder) if not re.fullmatch(
+            r"\d{4}|\(c\)|©|and|the|of|its|affiliates|contributors|authors|inc|ltd|co|corp|llc|gmbh|ag|sa|bv", w, re.I)]
+        return len(names) > 4 or bool(re.search(r"\b(?!(LLC|GMBH|INC|LTD|CORP)\b)[A-Z]{4,}\b", holder)) \
             or bool(re.search(r"commercial|\b(only|use|no|not|all)\b|restrict|limited to|prohibit|redistribut|forbid|resale|"
-                              r"resell|sale|ban|permission|requir|licen[cs]e|exclusiv|except|without",
+                              r"resell|sale|ban|permission|requir|licen[cs]e|exclusiv|except|without|consent|need|approv|agree|written",
                               re.sub(r"all rights reserved", "", x, flags=re.I), re.I))
     if any(owner.match(x) and odd(x) for x in lines):
         return None  # a term inside a copyright line
@@ -271,6 +273,11 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             x["sets"] = model_files.sets_of(x["files"], known)
         if moved:
             todo.setdefault(x["base"].lower(), set())
+    for x in d["models"]:
+        now = read_licence(x["base"], today)
+        if any(now[k] != (x.get("licence") or {}).get(k) for k in ("texts", "file", "tag")):
+            print(f"{x['base']}: its licence or policy texts changed: read again", flush=True)
+            todo.setdefault(x["base"].lower(), set())
     for b in led["retry"]:
         todo.setdefault(b.lower(), set())
         spelled.setdefault(b.lower(), b)
@@ -376,7 +383,8 @@ def passed(f: dict) -> bool:
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
     """The file a row runs: one that passed the answer check; for a LiteRT-LM GPU row the newest GPU build first."""
-    failed = {f["sha256"] for f in m["files"] if any(a["result"] == "fail" for a in f["answers"].values())}
+    failed = {f["sha256"] for f in m["files"] if any(a["result"] == "fail" for a in f["answers"].values())} \
+        | {sha for (_, sha, _), got in records().items() if any(a["result"] == "fail" for a in got.values())}
     files = [f for f in members(m, s, runtime) if passed(f) and f["sha256"] not in failed]  # also under another name
     if runtime == "litert-lm" and backend == "gpu":
         files.sort(key=lambda f: (re.findall(r"gpu.*?v(\d+)", f["file"]) or [""])[-1], reverse=True)

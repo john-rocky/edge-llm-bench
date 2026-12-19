@@ -138,6 +138,7 @@ def intake_cases() -> None:
         mb.hub_pages, ml.add, ml.save, ml.validate = pages, add, lambda d: None, lambda d: []
         sets_of, mf.sets_of = mf.sets_of, lambda files, known: {}  # the fake files have no bits
         coverage, ml.coverage = ml.coverage, lambda d: []  # the fake list covers no real table
+        licence, ml.read_licence = ml.read_licence, lambda base, today: dict.fromkeys(("texts", "file", "tag"))
         try:
             eq(run(), (2, False, []), "two new models; a file the Hub did not give leaves work")
             transient.clear()
@@ -176,6 +177,7 @@ def intake_cases() -> None:
             mb.hub_pages, ml.add, ml.PUBLISHED, ml.save, ml.validate = real
             mf.sets_of = sets_of
             ml.coverage = coverage
+            ml.read_licence = licence
 
 
 def real_mit_terms() -> str:
@@ -266,7 +268,8 @@ def main() -> int:
                  "Copyright 2026 Acme Research - Resale forbidden.",
                  "Copyright 2026 Acme Research- Resale forbidden.",
                  "Copyright 2026 Acme Research-Resale Forbidden",
-                 "Copyright 2026 ACME ALL SALES BANNED."):
+                 "Copyright 2026 ACME ALL SALES BANNED.",
+                 "Copyright 2026 Acme AI Distribution Needs Written Consent."):
         eq(ml.standard_licence((line + "\n\n" + real_mit_terms()).encode()), None, "terms on an MIT copyright line")
     for line in ("Copyright (c) 2026 Acme Research, Inc.", "Copyright (c) 2026 john-rocky and ios-llm-benchmark contributors",
                  "Copyright 2024 Alibaba Cloud"):
@@ -292,7 +295,9 @@ def main() -> int:
     d = ml.load()
     eq(ml.check(d), [], "the committed list passes its check")
     intake_cases()
-    i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS] and not m.get("rows_in"))
+    failed = {sha for (_, sha, _), got in ml.records().items() if any(a["result"] == "fail" for a in got.values())}
+    i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS]
+             and not m.get("rows_in") and not any(f["sha256"] in failed for f in m["files"]))
     s = next(s for s in mf.SETS if ml.set_state(d["models"][i], s) == "complete")
 
     def broken(edit) -> bool:

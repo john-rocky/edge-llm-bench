@@ -135,7 +135,10 @@ def identity(repo: str, commit: str, files: dict[str, dict]) -> str:
 
 def published_key(f: dict) -> str:
     """The content key a listed GGUF or MLX file has on the Hub now; HTTPError when its repo or file is gone."""
-    commit, files = weight_files(f["repo"], f["file"])
+    try:
+        commit, files = weight_files(f["repo"], f["file"])
+    except KeyError:
+        files = {}
     if not files:
         raise ValueError(f"{f['repo']}/{f['file']}: no such file on the Hub now")
     return identity(f["repo"], commit, files)
