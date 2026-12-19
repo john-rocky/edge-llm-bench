@@ -100,6 +100,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shlex
 import statistics
 import subprocess
@@ -853,13 +854,47 @@ DEFAULT_LLAMA_CTX = 4096  # llama-cli otherwise defaults to the model's TRAINING
 # other arm run Gemma 4 off. A Gemma 4 row hands the template enable_thinking = false (what the
 # Apple llama.cpp adapter passes); every other family keeps the template's default (Qwen3: thinks,
 # as on every arm).
+# Qwen3.5 (2026-12-19): the Hub template MLX and llama.cpp render on the Mac does not think, the
+# .litertlm file's own template does: every Qwen3.5 prompt row hands enable_thinking = false,
+# llama-cli through its template kwargs and LiteRT-LM through advanced_main --enable_thinking.
 LLAMA_THINKING_OFF_FLAGS = "--chat-template-kwargs " + shlex.quote('{"enable_thinking":false}')
+LITERT_THINKING_OFF_FLAG = "--enable_thinking=false"
+THINKING_OFF_FAMILIES = ("gemma-4", "qwen3.5")
+
+
+def thinking_off(model):
+    """True for a family every arm runs with thinking off (THINKING_OFF_FAMILIES, any case) in the
+    model's device path basename, which starts with the model id (<model id with / -> _>_<file>),
+    or in a bare model id."""
+    name = os.path.basename(model).lower()
+    return any(f in name for f in THINKING_OFF_FAMILIES)
 
 
 def llama_thinking_off(model):
-    """True for a Gemma 4 GGUF: "gemma-4" (any case) in the model's device path basename, which
-    starts with the model id (<model id with / -> _>_<file>), or in a bare model id."""
-    return "gemma-4" in os.path.basename(model).lower()
+    """True for a Gemma 4 or Qwen3.5 GGUF (thinking_off)."""
+    return thinking_off(model)
+
+
+def litert_thinking_off(model):
+    """True for a Qwen3.5 .litertlm (thinking_off; LiteRT-LM's Gemma 4 files do not think by
+    default, and their command stays as it was)."""
+    return "qwen3.5" in os.path.basename(model).lower()
+
+
+def litert_thinking_flag_ok(engine_build):
+    """advanced_main takes --enable_thinking from LiteRT-LM 0.21 on: the flat build (no
+    engine-build) is the pinned v0.21.0; a side build passes when its tag's first X.Y is 0.21 or
+    later, and a tag with no version in it gets no flag (an older build refuses unknown flags)."""
+    if not engine_build:
+        return True
+    m = re.search(r"(\d+)\.(\d+)", engine_build)
+    return bool(m) and (int(m.group(1)), int(m.group(2))) >= (0, 21)
+
+
+def litert_chat_conditions(cmd):
+    """conditions.thinking of a LiteRT-LM prompt row, read from the command that ran: false only
+    where engine_command passed LITERT_THINKING_OFF_FLAG, else nothing (as before)."""
+    return {"thinking": False} if LITERT_THINKING_OFF_FLAG in cmd else {}
 
 
 def llama_chat_conditions(model):
@@ -1045,6 +1080,8 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 f"--input_prompt_file={prompt_dev}{ctx} --max_output_tokens={max_tokens or budget} "
                 f"--num_iterations={iterations} --async=false --benchmark --benchmark_prefill_tokens=0 "
                 f"--benchmark_decode_tokens=0 --use_session=false{ynn}")
+        if litert_thinking_off(model_dev) and litert_thinking_flag_ok(engine_build):
+            core += f" {LITERT_THINKING_OFF_FLAG}"
         return core, "litert_lm_advanced_main", "engine-default", ctx_note
     if runtime == "llama.cpp":
         # -t matches the taskset f0 mask (4 mid cores): llama-bench defaults to
@@ -2167,6 +2204,8 @@ def main():
                            **(llama_chat_conditions(model_dev)
                               if args.runtime == "llama.cpp"
                               and not args.task.startswith("native-") else {}),
+                           **(litert_chat_conditions(cmd)
+                              if args.runtime.startswith("litert-lm") else {}),
                            "thermalRawStatus": raw_status,
                            "thermalRawStatusFinal": end_status,
                            **screen, "elapsedSeconds": round(elapsed, 1),

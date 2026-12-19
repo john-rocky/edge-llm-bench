@@ -139,6 +139,10 @@ public actor MediaPipeRuntime: LLMRuntime {
 
     private var engine: Engine?
     private var modelPath: String?
+    /// `enable_thinking` handed to the model file's chat template (`ModelInfo.chatTemplateThinking`,
+    /// the setting every arm of the family runs: budget-mode-rule); `nil` = nothing passed, the
+    /// template's own default decides.
+    private var templateThinking: Bool?
     // LiteRT-LM pre-allocates KV for `maxNumTokens`, so an over-provisioned context
     // inflates peak memory for short tasks. Sized to the task's output budget by
     // `prepareContext` (called before loadModel); default covers a long-ish chat.
@@ -205,6 +209,7 @@ public actor MediaPipeRuntime: LLMRuntime {
             self.engine = engine
             self.modelPath = modelFile.path
             self.loadedModelId = model.id
+            self.templateThinking = model.chatTemplateThinking
         } catch {
             throw LLMRuntimeError.loadFailed(error.localizedDescription)
         }
@@ -214,6 +219,25 @@ public actor MediaPipeRuntime: LLMRuntime {
         engine = nil
         modelPath = nil
         loadedModelId = nil
+        templateThinking = nil
+    }
+
+    /// Every conversation this runtime opens: the sampler, and the catalog's thinking setting when
+    /// it has one (`nil` = no thinking config, the config every model had before).
+    /// Nonisolated, so the config is a fresh value the call can send to the engine (an
+    /// actor-isolated result is not: the non-Sendable config would stay in this actor's region).
+    private nonisolated static func conversationConfig(
+        _ sampler: SamplerConfig, thinking: Bool?
+    ) -> ConversationConfig {
+        ConversationConfig(
+            samplerConfig: sampler,
+            thinkingConfig: thinking.map { ThinkingConfig(enableThinking: $0) })
+    }
+
+    /// What the chat template was told about thinking when the catalog sets it; otherwise no
+    /// conditions, as before.
+    public var recordConditions: RunConditions? {
+        get async { templateThinking.map { RunConditions(chatTemplate: nil, thinking: .passed($0)) } }
     }
 
     /// LiteRT-LM's own benchmark entry point (`LiteRTLM.benchmark`), which prefills
@@ -341,7 +365,7 @@ public actor MediaPipeRuntime: LLMRuntime {
         )
         func makeConversation() async throws -> Conversation {
             try await engine.createConversation(
-                with: ConversationConfig(samplerConfig: sampler))
+                with: Self.conversationConfig(sampler, thinking: templateThinking))
         }
 
         var conversation = try await makeConversation()
@@ -544,7 +568,7 @@ public actor MediaPipeRuntime: LLMRuntime {
         var out: [String] = []
         let sampler = try SamplerConfig(topK: 40, topP: 0.9, temperature: 0.7)
         let conversation = try await engine.createConversation(
-            with: ConversationConfig(samplerConfig: sampler))
+            with: Self.conversationConfig(sampler, thinking: templateThinking))
         out.append("PREFACE=[\(esc((try? conversation.renderPrefaceIntoString()) ?? "<err>"))]")
         for (i, p) in prompts.enumerated() {
             let n = i + 1
@@ -608,7 +632,7 @@ public actor MediaPipeRuntime: LLMRuntime {
         // is optional here; if a future release makes it required, pass
         // `Message("")` or fall back to `engine.createConversation()`.
         let conversation = try await engine.createConversation(
-            with: ConversationConfig(samplerConfig: sampler)
+            with: Self.conversationConfig(sampler, thinking: templateThinking)
         )
 
         let prefillStart = CFAbsoluteTimeGetCurrent()

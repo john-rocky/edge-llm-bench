@@ -1521,7 +1521,10 @@ public enum ModelCatalog {
             onDiskSizeMB: 487,
             hfRepoId: "litert-community/Qwen3.5-0.8B",
             hfFilePatterns: ["Qwen3.5-0.8B_mixed48_h1024.litertlm"],
-            primaryFile: "Qwen3.5-0.8B_mixed48_h1024.litertlm"
+            primaryFile: "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+            // The file's own template thinks unless told otherwise, while the Hub template that
+            // MLX and llama.cpp render does not: hand it the same setting (budget-mode-rule).
+            chatTemplateThinking: false
         ),
         // Qwen3.8-27B, `Qwen3.8-27B_wi4b32_32k.litertlm` in litert-community/Qwen3.8-27B (Hub commit 392f105a of 2026-11-20):
         // the weight types below are read from the file. Its metadata asks for LiteRT-LM 0.20.0; the weekly Mac rows run it

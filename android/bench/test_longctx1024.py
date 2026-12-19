@@ -209,6 +209,11 @@ class AndroidLaunchContract(unittest.TestCase):
                          f"--max_num_tokens={CTX}", f"--max_output_tokens={BUDGET}", "--num_iterations=2",
                          "--benchmark_prefill_tokens=0", "--benchmark_decode_tokens=0", "--use_session=false"):
                 self.assertIn(flag, command)
+            # Qwen3.5 runs with thinking off (2026-12-19); the other files' command is unchanged
+            if "qwen3.5" in c["model_id"].lower():
+                self.assertTrue(command.endswith(" --enable_thinking=false"))
+            else:
+                self.assertNotIn("--enable_thinking", command)
             stem = cell.capture_stem("litert-lm", o["backend"], c["model_id"], TASK, o["file"], CTX)
             self.assertTrue(stem.endswith(f"__ctx{CTX}_file" + hashlib.sha256(o["file"].encode()).hexdigest()))
             self.assertEqual(campaign.records_per_launch(c), 2)
@@ -222,14 +227,28 @@ class AndroidLaunchContract(unittest.TestCase):
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
-            # Gemma 4 runs with thinking off (2026-10-19), every other family the template's default
-            think = " --chat-template-kwargs '{\"enable_thinking\":false}'" if "gemma-4" in c["model_id"].lower() else ""
+            # Gemma 4 (2026-10-19) and Qwen3.5 (2026-12-19) run with thinking off, every other family
+            # the template's default
+            off = any(f in c["model_id"].lower() for f in ("gemma-4", "qwen3.5"))
+            think = " --chat-template-kwargs '{\"enable_thinking\":false}'" if off else ""
             self.assertEqual(cell.engine_command("llama.cpp", None, model, TASK, prompt, BUDGET, None, CTX),
                              (f"./llama-cli -m {model} -t 4 -c {CTX} -f {prompt} -n {BUDGET} "
                               f"--temp 0 --top-p 1 -st{think}", "llama-cli", "greedy", CTX))
             self.assertEqual(campaign.records_per_launch(c), 1)
             self.assertIn(f"__ctx{CTX}_file", cell.capture_stem("llama.cpp", None, c["model_id"], TASK,
                                                                 c["opts"]["file"], CTX))
+
+    def test_qwen35_thinking_flag_only_on_builds_that_take_it(self):
+        for build, ok in ((None, True), ("v0.21.0-pregpu", True), ("v0.22.1", True), ("v0.19.0-pregpu", False),
+                          ("public-0.19.0-20261029", False), ("native-pregpu", False)):
+            self.assertEqual(cell.litert_thinking_flag_ok(build), ok, build)
+        model = f"{cell.DEV_DIR}/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm"
+        prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
+        on = cell.engine_command("litert-lm", "cpu", model, TASK, prompt, BUDGET, None, CTX)[0]
+        old = cell.engine_command("litert-lm", "cpu", model, TASK, prompt, BUDGET, None, CTX,
+                                  engine_dir="/data/local/tmp/x", engine_build="v0.19.0-pregpu")[0]
+        self.assertEqual(cell.litert_chat_conditions(on), {"thinking": False})
+        self.assertEqual(cell.litert_chat_conditions(old), {})
 
     def test_short_chat_rows_run_one_advanced_iteration(self):
         for line, plat, rt, mid, task, opts in rows(WEEKLY):
