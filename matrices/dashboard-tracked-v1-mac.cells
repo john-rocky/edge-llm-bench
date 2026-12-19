@@ -88,6 +88,15 @@ mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int
 
 # --- Qwen3.8 27B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
-# --- Qwen3.8 27B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.8 27B w4h8 ---
+#   litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm revision 0fa1c11295ea content c3a33a2c17b5
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf revision cb4d5877f7cf content 1ff7b1023e6d
+#   mlboydaisuke/Qwen3.8-27B-MLX-w4h8 revision 86c37b8b25b8 content c0027b0da199
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen4 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift

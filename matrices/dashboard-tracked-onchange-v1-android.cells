@@ -70,7 +70,12 @@ android llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF long-context-1024-gen256 fi
 
 # --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Hy-MT3-1.8B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- Hy-MT3-1.8B w8 ---
+#   litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm revision df61635c9b4b content 3f85ee21ad6b
+#   tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf revision 02969629feae content 03e246991a57
+android litert-lm litert-community/Hy-MT3-1.8B long-context-1024-gen256 backend=cpu file=Hy-MT3-1.8B_int8.litertlm context-tokens=2048
+android litert-lm litert-community/Hy-MT3-1.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Hy-MT3-1.8B_int8.litertlm context-tokens=2048
+android llama.cpp tencent/Hy-MT3-1.8B-GGUF long-context-1024-gen256 file=Hy-MT3-1.8B-Q8_0.gguf context-tokens=2048
 
 # --- LFM3-VL-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp
 
@@ -83,7 +88,12 @@ android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=c
 android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-2B_int8.litertlm context-tokens=2048
 android llama.cpp unsloth/Qwen3.5-2B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3.5-2B-Q8_0.gguf context-tokens=2048
 
-# --- MiniTranslator-2B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- MiniTranslator-2B w8 ---
+#   litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm revision 48a555e6894f content 4276ba7d3936
+#   Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0.gguf revision 9651d6ea24e6 content 5999502dd1e5
+android litert-lm litert-community/MiniTranslator-2B long-context-1024-gen256 backend=cpu cooldown=300 file=MiniTranslator-2B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/MiniTranslator-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=MiniTranslator-2B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp Caldalis/MiniTranslator-2B-GGUF long-context-1024-gen256 cooldown=300 file=MiniTranslator-2B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
@@ -127,7 +137,12 @@ android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 co
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5-4B-3D-Coder w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.5-4B-3D-Coder w4h8 ---
+#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm revision 1a0bb539dd7e content 9e4dba638917
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf revision cb4d5877f7cf content 51a8e651aa5e
+android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -163,7 +178,7 @@ android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 co
 
 # --- Qwen3.6 27B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- Gemma 4 31B: no complete set. w4 no file: litert-lm; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, mlx-swift
 

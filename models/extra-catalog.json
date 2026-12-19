@@ -99,6 +99,30 @@
    "parameterCountB": 1.17
   },
   {
+   "id": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8",
+   "displayName": "Hy-MT3-1.8B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/Hy-MT3-1.8B",
+   "hfFilePatterns": [
+    "Hy-MT3-1.8B_int8.litertlm"
+   ],
+   "primaryFile": "Hy-MT3-1.8B_int8.litertlm",
+   "onDiskSizeMB": 1827,
+   "parameterCountB": 1.79
+  },
+  {
+   "id": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8",
+   "displayName": "MiniTranslator-2B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/MiniTranslator-2B",
+   "hfFilePatterns": [
+    "MiniTranslator-2B_int8.litertlm"
+   ],
+   "primaryFile": "MiniTranslator-2B_int8.litertlm",
+   "onDiskSizeMB": 2547,
+   "parameterCountB": 2.52
+  },
+  {
    "id": "litert-community/LFM2-2.6B/LFM2-2.6B_int8",
    "displayName": "LFM2-2.6B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel",
@@ -147,6 +171,18 @@
    "parameterCountB": 3.4
   },
   {
+   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384",
+   "displayName": "Qwen3.5-4B-3D-Coder (w4h8)",
+   "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel",
+   "hfRepoId": "litert-community/Qwen3.5-4B-3D-Coder",
+   "hfFilePatterns": [
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm",
+   "onDiskSizeMB": 2711,
+   "parameterCountB": 4.54
+  },
+  {
    "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel; head INT8 per channel",
@@ -157,6 +193,18 @@
    "primaryFile": "Ornith-1.5-9B_int8.litertlm",
    "onDiskSizeMB": 9201,
    "parameterCountB": 9.65
+  },
+  {
+   "id": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4",
+   "displayName": "Qwen3.8 27B (w4h8)",
+   "quantization": "body INT4 block 128, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/Qwen3.8-27B",
+   "hfFilePatterns": [
+    "Qwen3.8-27B_mixed_int4.litertlm"
+   ],
+   "primaryFile": "Qwen3.8-27B_mixed_int4.litertlm",
+   "onDiskSizeMB": 15380,
+   "parameterCountB": 27.78
   },
   {
    "id": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1",
@@ -369,6 +417,18 @@
    "parameterCountB": 1.17
   },
   {
+   "id": "tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0",
+   "displayName": "Hy-MT3-1.8B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "tencent/Hy-MT3-1.8B-GGUF",
+   "hfFilePatterns": [
+    "Hy-MT3-1.8B-Q8_0.gguf"
+   ],
+   "primaryFile": "Hy-MT3-1.8B-Q8_0.gguf",
+   "onDiskSizeMB": 1909,
+   "parameterCountB": 1.79
+  },
+  {
    "id": "Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0",
    "displayName": "Qwen3-1.7B (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -392,6 +452,18 @@
    "onDiskSizeMB": 2012,
    "parameterCountB": 2.27,
    "chatTemplateThinking": false
+  },
+  {
+   "id": "Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0",
+   "displayName": "MiniTranslator-2B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "Caldalis/MiniTranslator-2B-GGUF",
+   "hfFilePatterns": [
+    "MiniTranslator-2B-Q8_0.gguf"
+   ],
+   "primaryFile": "MiniTranslator-2B-Q8_0.gguf",
+   "onDiskSizeMB": 2680,
+   "parameterCountB": 2.52
   },
   {
    "id": "LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0",
@@ -442,6 +514,18 @@
    "parameterCountB": 3.4
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "Qwen3.5-4B-3D-Coder (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 2698,
+   "parameterCountB": 4.54
+  },
+  {
    "id": "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
@@ -465,6 +549,18 @@
    "onDiskSizeMB": 6738,
    "parameterCountB": 12,
    "chatTemplateThinking": false
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "Qwen3.8 27B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 16659,
+   "parameterCountB": 27.78
   }
  ],
  "mlx-swift": [
@@ -577,6 +673,18 @@
    "parameterCountB": 1.17
   },
   {
+   "id": "mlboydaisuke/Hy-MT3-1.8B-MLX-w8",
+   "displayName": "Hy-MT3-1.8B (w8)",
+   "quantization": "body 8-bit group 32; embedding 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/Hy-MT3-1.8B-MLX-w8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2015,
+   "parameterCountB": 1.79
+  },
+  {
    "id": "Qwen/Qwen3-1.7B-MLX-8bit",
    "displayName": "Qwen3-1.7B (w8)",
    "quantization": "body 8-bit group 128; embedding 8-bit group 128",
@@ -599,6 +707,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 2663,
    "parameterCountB": 2.27
+  },
+  {
+   "id": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
+   "displayName": "MiniTranslator-2B (w8)",
+   "quantization": "body 8-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2832,
+   "parameterCountB": 2.52
   },
   {
    "id": "mlx-community/LFM2-2.6B-8bit",
@@ -649,6 +769,18 @@
    "parameterCountB": 3.4
   },
   {
+   "id": "mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8",
+   "displayName": "Qwen3.5-4B-3D-Coder (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2948,
+   "parameterCountB": 4.54
+  },
+  {
    "id": "ornith-ai/Ornith-1.5-9B-MLX-8bit",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body 8-bit group 64; embedding 8-bit group 64; head 8-bit group 64",
@@ -671,6 +803,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 6741,
    "parameterCountB": 12
+  },
+  {
+   "id": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",
+   "displayName": "Qwen3.8 27B (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 18085,
+   "parameterCountB": 27.78
   }
  ]
 }

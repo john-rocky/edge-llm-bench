@@ -98,7 +98,16 @@ mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 r
 
 # --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Hy-MT3-1.8B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- Hy-MT3-1.8B w8 ---
+#   litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm revision df61635c9b4b content 3f85ee21ad6b
+#   tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf revision 02969629feae content 03e246991a57
+#   mlboydaisuke/Hy-MT3-1.8B-MLX-w8 revision 6c570d246d60 content 29760e4a35be
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- LFM3-VL-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp
 
@@ -115,7 +124,16 @@ mac litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 coold
 mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- MiniTranslator-2B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- MiniTranslator-2B w8 ---
+#   litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm revision 48a555e6894f content 4276ba7d3936
+#   Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0.gguf revision 9651d6ea24e6 content 5999502dd1e5
+#   mlboydaisuke/MiniTranslator-2B-MLX-w8 revision b2d02da5b41c content 7a1324a45ad5
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
@@ -175,7 +193,16 @@ mac mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 run
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5-4B-3D-Coder w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.5-4B-3D-Coder w4h8 ---
+#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm revision 1a0bb539dd7e content 9e4dba638917
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf revision cb4d5877f7cf content 51a8e651aa5e
+#   mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 revision c44f2c71eaac content 9cf215f49ea5
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -229,7 +256,7 @@ mac mlx-swift mlx-community/gemma-4-12B-it-4bit native-benchmark-1024x256 runs=4
 
 # --- Qwen3.6 27B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- Gemma 4 31B: no complete set. w4 no file: litert-lm; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, mlx-swift
 
