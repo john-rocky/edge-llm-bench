@@ -758,7 +758,11 @@ def public_text(text):
 
 
 def quote_matrix(description):
-    """A session may append a selection note after its matrix filename."""
+    """A session may append a selection note after its matrix filename. A cells file outside the repository (an
+    absolute path, a hand sitting's --cells) is named by its file name only: its folder is a private path of the machine
+    that ran it, and the pre-push insider check stops a message that names it, which left such sittings' commits
+    unpushed and every later rebase of their checkout in conflict (2026-12-20)."""
+    description = re.sub(r"^(?:/|~/)\S*/(\S+?\.cells)\b", r"\1 (a cells file outside the repository)", description)
     return re.sub(r"^(\S+?\.cells)\b", r"`\1`", description)
 
 

@@ -629,6 +629,13 @@ def job_message_case(tmp):
     dirs = sitting(os.path.join(tmp, "results/raw"), 1, names=True)
     facts = dp.sitting_facts(tmp, dirs)
     public_message_case(facts)
+    # a hand sitting's cells file outside the repository: its file name only, never its private folder
+    for outside in ("/Users/someone/work/drafts/p8/pair-3.cells", "~/work/pair-3.cells"):
+        named = dp.quote_matrix(outside)
+        ok(named == "`pair-3.cells` (a cells file outside the repository)" and "/" not in named,
+           f"a cells file outside the repository is named by its file name only: {named!r}")
+    ok(dp.quote_matrix("matrices/x.cells (android rows)") == "`matrices/x.cells` (android rows)",
+       "a repository cells file keeps its path, quoted")
     annotated = dict(facts, cells=[("matrices/vl-response-v1.cells (android rows)", 12, 12)])
     msg = dp.commit_message(annotated, 1, 4, [])
     ok("12/12 configurations of `matrices/vl-response-v1.cells` (android rows) in one" in msg,
