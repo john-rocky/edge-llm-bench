@@ -239,7 +239,7 @@ TRANSIENT = ("HTTPError", "Connection", "URLError", "TimeoutError", "RemoteDisco
 
 def published() -> tuple[dict, dict]:
     """({ref: content} of every .litertlm on the two accounts, {repo: its card's one base, "" when none or several, None when not a text model})."""
-    hub, base_of = {}, {}
+    hub, base_of, text = {}, {}, set()
     for author in model_files.LITERT_ORGS:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
         for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
@@ -254,14 +254,16 @@ def published() -> tuple[dict, dict]:
             hub.update({f"{m['id']}/{p}": o for p, o in files.items()})
             bases = [t.split(":", 1)[1] for t in m["tags"] if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]
             # None: not a text model, so its files are compared with the list but never taken in as new
-            base_of[m["id"]] = (bases[0] if len(bases) == 1 else "") if m.get("pipeline_tag") == "text-generation" else None
-    return hub, base_of
+            base_of[m["id"]] = bases[0] if len(bases) == 1 else ""
+            if m.get("pipeline_tag") == "text-generation":
+                text.add(m["id"])
+    return hub, base_of, text
 
 
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     """(the models read, whether nothing is left to do). See the comment above."""
     led = json.loads(PUBLISHED.read_text())
-    hub, base_of = published()
+    hub, base_of, text = published()
     repo_of = lambda r: "/".join(r.split("/")[:2])  # noqa: E731
     spelled = {x["base"].lower(): x["base"] for x in d["models"]}
     todo: dict[str, set] = {}  # base (lower) -> published refs it must account for
@@ -274,24 +276,30 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
             if isinstance(e, urllib.error.HTTPError) and e.code not in (401, 403, 404):
                 raise  # the Hub is down: the intake stops before it changes anything
             return None  # gone or closed: the file leaves the list
+    live = [x for x in d["models"] if not x.get("retired")]  # a retired model is neither read nor compared
+    flagged = set()  # the models with a reason to be read beyond the reading every model gets
     for x in d["models"]:
         for f in x["files"]:
             f["answers"] = stored_answers(f)
+    for x in live:
         moved = [f for f in x["files"] if (hub.get(ref_of(f)) if f["runtime"] == "litert-lm" else now_key(f)) != f["sha256"]]
         if moved and not dry_run:
             x["files"] = [f for f in x["files"] if f not in moved]  # changed or gone: no row names it from now on
             x["sets"] = model_files.sets_of(x["files"], known)
         if moved:
-            todo.setdefault(x["base"].lower(), set())
-    for x in d["models"]:
+            flagged.add(x["base"].lower())
+    for x in live:
         now = read_licence(x["base"], today)
         if any(now[k] != (x.get("licence") or {}).get(k) for k in ("texts", "file", "tag")):
             print(f"{x['base']}: its licence or policy texts changed: read again", flush=True)
-            todo.setdefault(x["base"].lower(), set())
-    for x in d["models"]:  # every listed model is read again each time: the list is what the Hub holds now, not what
-        if not x.get("retired"):  # the earlier intakes saw (a restored file or repo is found like a new one)
-            todo.setdefault(x["base"].lower(), set())
+            flagged.add(x["base"].lower())
+    for x in live:  # every listed model is read again each time: the list is what the Hub holds now, not what the
+        todo.setdefault(x["base"].lower(), set())  # earlier intakes saw (a restored file or repo is found like a new one)
+    retired = {x["base"].lower() for x in d["models"] if x.get("retired")}
     for b in led["retry"]:
+        if b.lower() in retired:
+            continue
+        flagged.add(b.lower())
         todo.setdefault(b.lower(), set())
         spelled.setdefault(b.lower(), b)
     listed = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
@@ -302,8 +310,8 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         if (r, o) in listed or o in shas or (e and e["oid"] == o):
             continue
         base = base_of[repo_of(r)]
-        if base is None:
-            continue  # not a text model: its files are only compared with the list
+        if repo_of(r) not in text or base.lower() in retired:
+            continue  # not a text model, or a retired one: its files are only compared with the list
         if base:
             todo.setdefault(base.lower(), set()).add(r)
             spelled.setdefault(base.lower(), base)
@@ -315,18 +323,17 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
     for key, refs in sorted(todo.items()):
         base = spelled[key]
         why = skip.get(key) or ("a base checkpoint, no chat to check" if BASE_NAME.search(base) else None)
-        print(f"{base}: {', '.join(sorted(refs)) or 'listed files changed or gone'}: "
-              + (f"left out: {why}" if why else "would be read" if dry_run else "read"), flush=True)
+        if refs or key in flagged:
+            print(f"{base}: {', '.join(sorted(refs)) or 'listed files changed or gone, or its licence, or a retry'}: "
+                  + (f"left out: {why}" if why else "would be read" if dry_run else "read"), flush=True)
         if dry_run:
             continue
         if why:
             files_now.update({r: {"oid": hub[r], "state": f"left out: {why}"} for r in refs})
             continue
         mine = next((x for x in d["models"] if x["base"].lower() == key), {"files": [], "litert_repos": []})
-        published_repos = {repo_of(r) for r in hub}
-        repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b and b.lower() == key}
-                       | ({f["repo"] for f in mine["files"] if f["runtime"] == "litert-lm"} | set(mine.get("litert_repos", [])))
-                       & published_repos)
+        # the repos whose card names this model now, and the new files' own; never what an earlier reading took
+        repos = sorted({repo_of(r) for r in refs} | {r for r, b in base_of.items() if b and b.lower() == key})
         before = json.dumps(d)
         was = json.dumps([mine.get("files"), mine.get("unread"), mine.get("sets"), mine.get("licence")], sort_keys=True)
         try:
@@ -362,9 +369,10 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
                                                      indent=1) + "\n")
     listed = {(ref_of(f), f["sha256"]) for x in d["models"] for f in x["files"]}
     shas = {s for _, s in listed}
-    open_refs = sorted(r for r, o in hub.items() if base_of[repo_of(r)] is not None and (r, o) not in listed
+    open_refs = sorted(r for r, o in hub.items() if repo_of(r) in text and base_of[repo_of(r)].lower() not in retired
+                       and (r, o) not in listed
                        and o not in shas and not (files_now.get(r) or {}).get("oid") == o)
-    stale = sorted(ref_of(f) for x in d["models"] for f in x["files"]
+    stale = sorted(ref_of(f) for x in live for f in x["files"]
                    if f["runtime"] == "litert-lm" and hub.get(ref_of(f)) != f["sha256"])
     for r in open_refs:
         print(f"{r}: published, not in the list: tried again by the next intake", file=sys.stderr)
