@@ -70,7 +70,7 @@ android llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF long-context-1024-gen256 fi
 
 # --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Hy-MT3-1.8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Hy-MT3-1.8B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
 # --- LFM3-VL-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp
 
@@ -83,7 +83,7 @@ android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=c
 android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-2B_int8.litertlm context-tokens=2048
 android llama.cpp unsloth/Qwen3.5-2B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3.5-2B-Q8_0.gguf context-tokens=2048
 
-# --- MiniTranslator-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- MiniTranslator-2B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
@@ -127,7 +127,7 @@ android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 co
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
+# --- Qwen3.5-4B-3D-Coder w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 

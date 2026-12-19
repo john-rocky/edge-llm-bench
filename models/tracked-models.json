@@ -3553,6 +3553,24 @@
      "bytes": 1908528448,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/Hy-MT3-1.8B-MLX-w8",
+     "file": "",
+     "revision": "6c570d246d6060d369440ee876b9c0f454e2479f",
+     "sha256": "29760e4a35be9dfeaa55d5ec42ea29efd74c0aa0e27b17215f819fecd9f741f6",
+     "shards": 1,
+     "bytes": 2015181064,
+     "set": "w8",
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "on": "Apple M4 Max",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Hy-MT3-1.8B-MLX-w8__gpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -3564,7 +3582,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w8": {
@@ -3575,9 +3593,9 @@
      "llama.cpp": [
       "tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/Hy-MT3-1.8B-MLX-w8"
+     ]
     },
     "w4e8": {
      "litert-lm": {
@@ -3587,7 +3605,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4h8": {
@@ -3598,7 +3616,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     }
    },
@@ -4491,6 +4509,24 @@
      "bytes": 2679710496,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
+     "file": "",
+     "revision": "b2d02da5b41c07a56598fc72f589959bc4cab4e0",
+     "sha256": "7a1324a45ad578012305ede8910177606f058d400c0eb1f4bd339ede77d2c730",
+     "shards": 1,
+     "bytes": 2831614296,
+     "set": "w8",
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "on": "Apple M4 Max",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_MiniTranslator-2B-MLX-w8__gpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -4502,7 +4538,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w8": {
@@ -4513,9 +4549,9 @@
      "llama.cpp": [
       "Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/MiniTranslator-2B-MLX-w8"
+     ]
     },
     "w4e8": {
      "litert-lm": {
@@ -4525,7 +4561,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4h8": {
@@ -4536,7 +4572,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     }
    },
@@ -7031,7 +7067,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf",
-     "revision": "5077614d578571872984476dbcaf476bb4ece023",
+     "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9",
      "sha256": "51a8e651aa5e4d14fdce97648a0d06ef4369e35aa8bbb05b247f9f868ff2dff8",
      "shards": 1,
      "bytes": 2697855744,
@@ -7042,6 +7078,24 @@
        "on": "Linux x86_64",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__mlboydaisuke_edge-llm-bench-files_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8",
+     "file": "",
+     "revision": "c44f2c71eaac487752551fa2bbb5492cdde030c1",
+     "sha256": "9cf215f49ea5b73c2899d6ab5e0fa8a58227720f716a3bce3f298d7ba1e95d1e",
+     "shards": 1,
+     "bytes": 2947886368,
+     "set": "w4h8",
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "on": "Apple M4 Max",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.5-4B-3D-Coder-MLX-w4h8__gpu.json"
       }
      }
     }
@@ -7055,7 +7109,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w8": {
@@ -7066,7 +7120,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4e8": {
@@ -7077,7 +7131,7 @@
       "missing": "no public file at these bits in every group"
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4h8": {
@@ -7090,9 +7144,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8"
+     ]
     }
    },
    "skip": {},
@@ -10770,6 +10824,24 @@
      "bytes": 29501218479,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",
+     "file": "",
+     "revision": "86c37b8b25b8277aea1913ff111863ca92af56ee",
+     "sha256": "c0027b0da1999903d89095ad4bacacf07c76ca99cedf3c0ff45eeb9174c95be5",
+     "shards": 1,
+     "bytes": 18085278184,
+     "set": "w4h8",
+     "answers": {
+      "gpu": {
+       "result": "pass",
+       "on": "Apple M4 Max",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/mlx-swift__mlboydaisuke_Qwen3.8-27B-MLX-w4h8__gpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -10826,9 +10898,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/Qwen3.8-27B-MLX-w4h8"
+     ]
     }
    },
    "skip": {},

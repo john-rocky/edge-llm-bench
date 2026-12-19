@@ -98,7 +98,7 @@ mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 r
 
 # --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Hy-MT3-1.8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Hy-MT3-1.8B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
 # --- LFM3-VL-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp
 
@@ -115,7 +115,7 @@ mac litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 coold
 mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- MiniTranslator-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- MiniTranslator-2B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
@@ -175,7 +175,7 @@ mac mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 run
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
+# --- Qwen3.5-4B-3D-Coder w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
