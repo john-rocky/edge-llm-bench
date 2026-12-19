@@ -1,0 +1,22 @@
+# 2026-12-19 LiteRT-LM v0.21.0 on the CPU, YNNPACK on and off in one session per phone (Pixel 8a, Galaxy S26,
+# Pixel 11 Pro): what the YNNPACK default of the v0.21.0 release does to CPU speed, for Qwen3 0.6B and Qwen3.5 0.8B
+# at the context lengths 2k and 4k.
+#   form  = context allocation --max_num_tokens 2,048 / 4,096, the weekly set's prompt task (1,024 tokens in, 256
+#           out), as in matrices/ctx-ladder-q06-e2-ynnpack-a-android.cells.
+#   build = the side build v0.21.0 (android/engine-pins.json), the same binary for both arms: the row without
+#           ynnpack= passes no flag and leaves the choice to the engine (v0.21.0: YNNPACK where it applies; arm
+#           litert-lm-cpu); ynnpack=0 passes --enable_ynnpack=false (arm litert-lm-cpu-xnnpack). The text rows
+#           record ynnpackRequested and the CPU kernels the engine's log names, so each row shows which ran.
+#   files = the weekly set's files: Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm, Qwen3.5-0.8B_mixed48_h1024.litertlm.
+#   rows  = long-context-1024-gen256 at context-tokens=2048 and 4096; at each size the YNNPACK row, then the
+#           XNNPACK row; the smaller allocation first. The payload runs round-robin, each round every row once.
+#   GPU   = not here: the GPU numbers of the same phones come from the weekly sessions.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 ynnpack=0 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 ynnpack=0 file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=4096
+android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 ynnpack=0 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=4096
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=4096
+android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu engine-build=v0.21.0 ynnpack=0 file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=4096
