@@ -359,7 +359,7 @@ def payload(bundle):
 
 def build_setting(log, key):
     prefix = f"export {key}\\="
-    values = {shlex.split(line.strip())[1].partition("=")[2].strip()
+    values = {shlex.split(line.lstrip())[1].partition("=")[2].strip()
               for line in log.read_text(errors="replace").splitlines()
               if line.strip().startswith(prefix)}
     require(len(values) == 1, f"Expected one {key} value in {log}, got {values}")
