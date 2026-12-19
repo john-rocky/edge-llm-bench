@@ -97,11 +97,11 @@ mac mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 coo
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Falcon-H1R-7B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- K2 Horizon 7B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Falcon-H1R-7B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- Ling 3.0 Tiny: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

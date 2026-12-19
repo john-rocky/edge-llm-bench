@@ -5259,341 +5259,6 @@
    "weekly_round": true
   },
   {
-   "id": "falcon-h1r-7b",
-   "name": "Falcon-H1R-7B",
-   "base": "tiiuae/Falcon-H1R-7B",
-   "released": "2025-10-29",
-   "params_b": 7,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-18",
-   "licence": {
-    "tag": "other",
-    "file": null,
-    "sha256": null,
-    "read": "2026-12-18",
-    "declared": null,
-    "note": "TII Falcon License (December 2024, on the page the card links): use, derivatives and redistribution, commercial use included, under TII's acceptable use policy; a derivative's publication carries TII's statement",
-    "texts": {}
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/Falcon-H1R-7B",
-     "file": "Falcon-H1R-7B_int4.litertlm",
-     "revision": "69f35580553fd83e9b742c807d274cc3103ecd87",
-     "sha256": "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804",
-     "shards": 1,
-     "bytes": 4689166336,
-     "set": "w4h8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/Falcon-H1R-7B",
-     "file": "Falcon-H1R-7B_int8.litertlm",
-     "revision": "69f35580553fd83e9b742c807d274cc3103ecd87",
-     "sha256": "91c0783b97ab477fdb90a00a63146cd05e6e999b48e02cc143ecc7fa3f7c0250",
-     "shards": 1,
-     "bytes": 7810236416,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Falcon-H1R-7B_Falcon-H1R-7B_int8.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "tiiuae/Falcon-H1R-7B-GGUF",
-     "file": "Falcon-H1R-7B-Q4_0.gguf",
-     "revision": "2dc053e015a9e3c5b954aa81e00aaed24bef830f",
-     "sha256": "764736bbedf7a4c96b8b91a0b5f8c0992ac14c2549c97cbd2a733351a7d57124",
-     "shards": 1,
-     "bytes": 4379777056,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "tiiuae/Falcon-H1R-7B-GGUF",
-     "file": "Falcon-H1R-7B-Q8_0.gguf",
-     "revision": "2dc053e015a9e3c5b954aa81e00aaed24bef830f",
-     "sha256": "4c96b2ff690766257852dfd51044996521ba0bacaf9939953e5aaabdfd50898a",
-     "shards": 1,
-     "bytes": 8069003296,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/llama.cpp__tiiuae_Falcon-H1R-7B-GGUF_Falcon-H1R-7B-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "unsloth/Falcon-H1R-7B-GGUF",
-     "file": "Falcon-H1R-7B-Q4_0.gguf",
-     "revision": "d8eec3b6115723ecadb829f096e796810a25dead",
-     "sha256": "80876a886cbb451a525d4542eeb95b80a094062b0c790abc64578599d51adefc",
-     "shards": 1,
-     "bytes": 4391574112,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "unsloth/Falcon-H1R-7B-GGUF",
-     "file": "Falcon-H1R-7B-Q8_0.gguf",
-     "revision": "d8eec3b6115723ecadb829f096e796810a25dead",
-     "sha256": "7eda9c400737469b7f3a574fefbf01475046027f9bb01b48393c72f5baea1602",
-     "shards": 1,
-     "bytes": 8069003872,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/Falcon-H1R-7B-4bit",
-     "file": "",
-     "revision": "0e3ed6b0e4de5581f22500d2cfdc58e6f37568c6",
-     "sha256": "ff1f8884d98791134d77959adda7f304a806031ac19c0f924ae3a58f6ab3c4fb",
-     "shards": 1,
-     "bytes": 4268829059,
-     "set": "w4",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/Falcon-H1R-7B-8bit",
-     "file": "",
-     "revision": "2c25ee05aa8f3bbc78aad225a86d4d906da7b65e",
-     "sha256": "97969caa4d8180677caed4d62d8f363022c8413f0b1c33b64db590cdc45973e7",
-     "shards": 1,
-     "bytes": 8061053079,
-     "set": "w8",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": [
-      "mlx-community/Falcon-H1R-7B-4bit"
-     ]
-    },
-    "w8": {
-     "litert-lm": [
-      "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8.litertlm"
-     ],
-     "llama.cpp": [
-      "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0.gguf",
-      "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/Falcon-H1R-7B-8bit"
-     ]
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    },
-    "w4h8": {
-     "litert-lm": [
-      "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4.litertlm"
-     ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "weekly_round": false
-  },
-  {
-   "id": "k2-horizon-7b",
-   "name": "K2 Horizon 7B",
-   "base": "IFM/K2-Horizon-7B",
-   "released": "2026-09-01",
-   "params_b": 7,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-18",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": "IFM/K2-Horizon-7B/LICENSE",
-    "sha256": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909",
-    "texts": {
-     "LICENSE": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909"
-    },
-    "read": null,
-    "declared": null,
-    "note": "not a standard Apache-2.0 or MIT text: a person reads it first"
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "llama.cpp",
-     "repo": "IFM/K2-Horizon-7B-GGUF",
-     "file": "K2-Horizon-7B-Q8_0.gguf",
-     "revision": "d263b697e5b882110bba9f7213107e8c2368ef34",
-     "sha256": "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf",
-     "shards": 1,
-     "bytes": 9573964160,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/K2-Horizon-7B-GGUF",
-     "file": "K2-Horizon-7B-Q4_0.gguf",
-     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
-     "sha256": "01db6be9544924e3c949ad5389e45ba3ef24a76a78a7cc04f0d66c71fa3a6fa6",
-     "shards": 1,
-     "bytes": 5429632288,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/K2-Horizon-7B-GGUF",
-     "file": "K2-Horizon-7B-Q8_0.gguf",
-     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
-     "sha256": "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b",
-     "shards": 1,
-     "bytes": 9573973280,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/K2-Horizon-7B-4bit",
-     "file": "",
-     "revision": "c8698376a102bc5e7ad49089b21b62c096a2506c",
-     "sha256": "535845d71ecc228aaf0b97c35163915a62bba9b7b82b0d516a06e54e573cac5a",
-     "shards": 1,
-     "bytes": 7183832504,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/K2-Horizon-7B-8bit",
-     "file": "",
-     "revision": "713b027d9416161ef6d03e50691b523aed66acea",
-     "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
-     "shards": 1,
-     "bytes": 9562002650,
-     "set": "w8",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
-      ]
-     }
-    },
-    "w8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": [
-      "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
-      "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/K2-Horizon-7B-8bit"
-     ]
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
-      ]
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
-      ]
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "weekly_round": false
-  },
-  {
    "id": "olmo-3-7b-think",
    "name": "Olmo 3 7B Think",
    "base": "allenai/Olmo-3-7B-Think",
@@ -5793,6 +5458,341 @@
       "other_files": [
        "unsloth/Olmo-3-7B-Think-GGUF/Olmo-3-7B-Think-Q4_0.gguf (body 4, embedding 4, head 6)",
        "bartowski/allenai_Olmo-3-7B-Think-GGUF/allenai_Olmo-3-7B-Think-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "weekly_round": false
+  },
+  {
+   "id": "k2-horizon-7b",
+   "name": "K2 Horizon 7B",
+   "base": "IFM/K2-Horizon-7B",
+   "released": "2026-09-01",
+   "params_b": 7,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-18",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": "IFM/K2-Horizon-7B/LICENSE",
+    "sha256": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909",
+    "texts": {
+     "LICENSE": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909"
+    },
+    "read": null,
+    "declared": null,
+    "note": "not a standard Apache-2.0 or MIT text: a person reads it first"
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "llama.cpp",
+     "repo": "IFM/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q8_0.gguf",
+     "revision": "d263b697e5b882110bba9f7213107e8c2368ef34",
+     "sha256": "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf",
+     "shards": 1,
+     "bytes": 9573964160,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q4_0.gguf",
+     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
+     "sha256": "01db6be9544924e3c949ad5389e45ba3ef24a76a78a7cc04f0d66c71fa3a6fa6",
+     "shards": 1,
+     "bytes": 5429632288,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q8_0.gguf",
+     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
+     "sha256": "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b",
+     "shards": 1,
+     "bytes": 9573973280,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/K2-Horizon-7B-4bit",
+     "file": "",
+     "revision": "c8698376a102bc5e7ad49089b21b62c096a2506c",
+     "sha256": "535845d71ecc228aaf0b97c35163915a62bba9b7b82b0d516a06e54e573cac5a",
+     "shards": 1,
+     "bytes": 7183832504,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/K2-Horizon-7B-8bit",
+     "file": "",
+     "revision": "713b027d9416161ef6d03e50691b523aed66acea",
+     "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
+     "shards": 1,
+     "bytes": 9562002650,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
+      ]
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file"
+     },
+     "llama.cpp": [
+      "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
+      "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/K2-Horizon-7B-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
+      ]
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
+      ]
+     }
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "weekly_round": false
+  },
+  {
+   "id": "falcon-h1r-7b",
+   "name": "Falcon-H1R-7B",
+   "base": "tiiuae/Falcon-H1R-7B",
+   "released": "2025-10-29",
+   "params_b": 7,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-18",
+   "licence": {
+    "tag": "other",
+    "file": null,
+    "sha256": null,
+    "read": "2026-12-18",
+    "declared": null,
+    "note": "TII Falcon License (December 2024, on the page the card links): use, derivatives and redistribution, commercial use included, under TII's acceptable use policy; a derivative's publication carries TII's statement",
+    "texts": {}
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Falcon-H1R-7B",
+     "file": "Falcon-H1R-7B_int4.litertlm",
+     "revision": "69f35580553fd83e9b742c807d274cc3103ecd87",
+     "sha256": "d095f0806c707bc6ae73b902f5bf265a11c91d1b69c6ef288fd2ea5a4df79804",
+     "shards": 1,
+     "bytes": 4689166336,
+     "set": "w4h8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Falcon-H1R-7B",
+     "file": "Falcon-H1R-7B_int8.litertlm",
+     "revision": "69f35580553fd83e9b742c807d274cc3103ecd87",
+     "sha256": "91c0783b97ab477fdb90a00a63146cd05e6e999b48e02cc143ecc7fa3f7c0250",
+     "shards": 1,
+     "bytes": 7810236416,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_Falcon-H1R-7B_Falcon-H1R-7B_int8.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "tiiuae/Falcon-H1R-7B-GGUF",
+     "file": "Falcon-H1R-7B-Q4_0.gguf",
+     "revision": "2dc053e015a9e3c5b954aa81e00aaed24bef830f",
+     "sha256": "764736bbedf7a4c96b8b91a0b5f8c0992ac14c2549c97cbd2a733351a7d57124",
+     "shards": 1,
+     "bytes": 4379777056,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "tiiuae/Falcon-H1R-7B-GGUF",
+     "file": "Falcon-H1R-7B-Q8_0.gguf",
+     "revision": "2dc053e015a9e3c5b954aa81e00aaed24bef830f",
+     "sha256": "4c96b2ff690766257852dfd51044996521ba0bacaf9939953e5aaabdfd50898a",
+     "shards": 1,
+     "bytes": 8069003296,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__tiiuae_Falcon-H1R-7B-GGUF_Falcon-H1R-7B-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Falcon-H1R-7B-GGUF",
+     "file": "Falcon-H1R-7B-Q4_0.gguf",
+     "revision": "d8eec3b6115723ecadb829f096e796810a25dead",
+     "sha256": "80876a886cbb451a525d4542eeb95b80a094062b0c790abc64578599d51adefc",
+     "shards": 1,
+     "bytes": 4391574112,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/Falcon-H1R-7B-GGUF",
+     "file": "Falcon-H1R-7B-Q8_0.gguf",
+     "revision": "d8eec3b6115723ecadb829f096e796810a25dead",
+     "sha256": "7eda9c400737469b7f3a574fefbf01475046027f9bb01b48393c72f5baea1602",
+     "shards": 1,
+     "bytes": 8069003872,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Falcon-H1R-7B-4bit",
+     "file": "",
+     "revision": "0e3ed6b0e4de5581f22500d2cfdc58e6f37568c6",
+     "sha256": "ff1f8884d98791134d77959adda7f304a806031ac19c0f924ae3a58f6ab3c4fb",
+     "shards": 1,
+     "bytes": 4268829059,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/Falcon-H1R-7B-8bit",
+     "file": "",
+     "revision": "2c25ee05aa8f3bbc78aad225a86d4d906da7b65e",
+     "sha256": "97969caa4d8180677caed4d62d8f363022c8413f0b1c33b64db590cdc45973e7",
+     "shards": 1,
+     "bytes": 8061053079,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": [
+      "mlx-community/Falcon-H1R-7B-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8.litertlm"
+     ],
+     "llama.cpp": [
+      "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0.gguf",
+      "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/Falcon-H1R-7B-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": [
+      "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int4.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "tiiuae/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf (body 4, embedding 4, head 6)"
       ]
      },
      "mlx-swift": {

@@ -72,7 +72,7 @@ def load() -> dict:
 
 
 def save(d: dict) -> None:
-    d["models"].sort(key=lambda m: (m["params_b"] or 0, m["id"]))
+    d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))  # from the Hub, not from arrival
     model_files.write_text(LIST, json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 
 
@@ -200,8 +200,12 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
     (the add command), a list replaces them (intake, which knows what is published now)."""
     known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
-    base = model_bits.hub_json(f"models/{base}")["id"]  # the Hub's own spelling, also after a rename
+    hub_info = model_bits.hub_json(f"models/{base}")
+    base = hub_info["id"]  # the Hub's own spelling, also after a rename
     entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
+    params_now = (hub_info.get("safetensors") or {}).get("total")
+    if entry is not None and params_now:
+        entry["params_b"] = round(params_now / 1e9, 2)
     litert = sorted((entry or {}).get("litert_repos", []) if litert_repos is None else set(litert_repos))
     keep = {ref_of(f) for f in (entry or {}).get("files", [])}
     found = model_files.line_up(base, known, (lambda s: None) if quiet else lambda s: print(s, file=sys.stderr, flush=True),
@@ -314,21 +318,28 @@ def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
         readings[x["base"].lower()] = [h for h in [*lic.get("history", []), lic] if h.get("read")]
         d["models"].remove(x)
         print(f"{x['base']}: no card names it now and no person added it: left the list", flush=True)
-    changed, broken = [], []
+    changed, broken, touched = [], [], set()
     for key, base in sorted(bases.items()):
         mine = next((x for x in d["models"] if x["base"].lower() == key), None)
         was = json.dumps(mine, sort_keys=True)
         repos = sorted(r for r, b in base_of.items() if b and b.lower() == key and not rule(r))
         try:
-            m = add(d, base, [] if mine else ["pipeline"], None, today, repos, quiet=True, exclude=left)
+            hand = mine is not None and set(mine.get("why", [])) - {"pipeline"}
+            m = add(d, base, [] if hand else ["pipeline"], None, today, repos, quiet=True, exclude=left)
         except (OSError, ValueError) as e:  # the Hub failed under the reading: this run cannot finish
             broken.append(f"{base}: not read ({type(e).__name__}: {e})")
             continue
         for u in m["unread"]:
             if u.get("error", "HTTPError").startswith(TRANSIENT):
                 broken.append(f"{u['ref']}: the Hub did not give it ({u['error'][:80]})")
+        touched.add(m["base"].lower())
         if json.dumps(m, sort_keys=True) != was:
             changed.append(m)
+    if not broken:  # a pipeline model no reading reached now (its base was renamed): the renamed one stands for it
+        for x in [x for x in d["models"] if not x.get("retired") and x["base"].lower() not in touched
+                  and not set(x.get("why", [])) - {"pipeline"}]:
+            d["models"].remove(x)
+            print(f"{x['base']}: no reading reached it now: left the list", flush=True)
     listed = {ref_of(f) for x in d["models"] for f in x["files"]} | {u["ref"] for x in d["models"] for u in x["unread"]
                                                                       if not u.get("error", "HTTPError").startswith(TRANSIENT)}
     shas = {f["sha256"] for x in d["models"] for f in x["files"]}
@@ -584,7 +595,8 @@ def validate(d: dict) -> list[str]:
     known = json.loads(model_files.BITS_FILE.read_text())
     errors += [f"{i}: listed twice" for i in twice(m["id"] for m in d["models"])]
     errors += [f"{b}: two models of one base" for b in twice(m["base"].lower() for m in d["models"])]
-    errors += [f"{r}: a file listed twice" for r in twice(ref_of(f) for m in d["models"] for f in m["files"])]
+    errors += [f"{r}: a file listed twice" for r in twice(ref_of(f) for m in d["models"] if not m.get("retired")
+                                                          for f in m["files"])]
     keys = set(json.loads(SCHEDULE.read_text())["devices"])
     errors += [f"device {k}: not in the schedule" for k in d["devices"] if k not in keys]
     errors += [f"device {k}: both with rows and without" for k in set(d["devices"]) & set(d["devices_without_rows"])]
