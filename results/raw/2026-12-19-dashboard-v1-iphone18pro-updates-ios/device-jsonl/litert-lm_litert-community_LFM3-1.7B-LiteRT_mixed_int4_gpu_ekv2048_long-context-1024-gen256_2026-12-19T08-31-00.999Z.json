@@ -1,0 +1,77 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "7CD469BF-BF9D-4F23-B915-928E07401266",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 64.90460180282038,
+    "decodeTokensPerSecondWallClock" : 65.30713490728036,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1222,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 15.372991561889648,
+    "interTokenLatencyP95MS" : 15.707015991210938,
+    "interTokenLatencyP99MS" : 15.897989273071289,
+    "loadTimeSeconds" : 1.1633110046386719,
+    "memoryAfterGenerationMB" : 449.94014739990234,
+    "memoryAfterLoadMB" : 463.58079528808594,
+    "memoryBaselineMB" : 65.93934631347656,
+    "memoryFinalResidentMB" : 678.09375,
+    "memoryMedianMB" : 450.26045989990234,
+    "memoryMedianResidentMB" : 678.3671875,
+    "memoryPeakDuringDecodeMB" : 575.0026931762695,
+    "memoryPeakResidentMB" : 751.78125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1602,
+    "promptTokensPerSecond" : 1361.2224867588845,
+    "promptTokensPerSecondWallClock" : 1310.9001515989391,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 5.127616882324219
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B (.litertlm, mixed INT4 GPU, EKV 2048)",
+    "hfFilePatterns" : [
+      "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/LFM3-1.7B-LiteRT",
+    "id" : "litert-community\/LFM3-1.7B-LiteRT\/mixed_int4_gpu_ekv2048",
+    "onDiskSizeMB" : 1444,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+    "quantization" : "mixed: MLP gate\/up INT4 block-32, other fully connected and embedding weights INT8 per channel"
+  },
+  "modelRevision" : "b14a9e8a2b47554364a7b510fb7783590c83805e",
+  "outputSample" : "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above are filler text and carry no information; ",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-19T08:31:00Z"
+}

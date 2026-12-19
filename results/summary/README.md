@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 14967 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 14984 per-run device records (speed / memory / energy cells)
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
 
 Engine version is absent from pre-v1 rows (see the gap audit). Builds from
@@ -60,9 +60,9 @@ pools into no number when `cpu_cap_drop_pct` is above the line
 (`render_leaderboard.CPU_CAP_MAX_DROP_PCT`, 15) and pools, counted, when it is at or
 below it (`render_leaderboard.arm_row`; `methodology/fairness-rules.md` cpu-cap-rule).
 
-`backend_registered` (after `cpu_max_freq`, 2026-10-07) is the Android runner's reading of a
-llama.cpp side build's own device lines (`conditions.backendRegistered`; the
-`llama.cpp-npu` / `llama.cpp-gpu` arms): `true` when they show the cell's device,
+`backend_registered` (after `cpu_max_freq`, 2026-10-07) reads the device lines in
+`conditions.backendRegistered` for Android llama.cpp side builds and Mac LiteRT-LM NPU.
+It is `true` when they show the cell's device,
 `false` when the record carries `backend-not-registered`, empty on every other row. A
 `false` run stays a row here and in raw but pools into no number
 (`render_leaderboard.arm_row`; `docs/dashboard-cells-v1.md` "NPU and Android GPU

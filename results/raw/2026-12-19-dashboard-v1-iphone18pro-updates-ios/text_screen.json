@@ -1,0 +1,74 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-19T17:31:34+09:00",
+ "written_by": "scripts/session_check.py e3f1c19c",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies name none of the prompt's subject terms (sample: \"We need to parse the user's request. The user gave a list o…\")",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above a…",
+   "run_rules": {
+    "061B9553-6C24-46C8-9F25-884AB8556EF1": [
+     "reply-off-task"
+    ],
+    "49A1A07A-C93A-4392-955C-853B70D51EAB": [
+     "reply-off-task"
+    ],
+    "96FCE4AF-6807-475C-8D93-31D81D33C9E2": [
+     "reply-off-task"
+    ],
+    "E0D418B7-4034-421A-AC03-635045DA7D66": [
+     "reply-off-task"
+    ]
+   }
+  },
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies name none of the prompt's subject terms (sample: \"We need to parse the user's request. The user gave a list o…\")",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above a…",
+   "run_rules": {
+    "09FCC5CD-3E2C-4A95-9A0B-2AB91B054C22": [
+     "reply-off-task"
+    ],
+    "494AB593-EFE3-4F8B-BE19-3682F717CC1B": [
+     "reply-off-task"
+    ],
+    "7CD469BF-BF9D-4F23-B915-928E07401266": [
+     "reply-off-task"
+    ],
+    "B68B407D-BB3E-45F4-9230-C59C1AD1E685": [
+     "reply-off-task"
+    ]
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "32A49228-2501-414A-80AA-B17F50EB192D": [],
+    "7C820F09-4E40-4C53-9A5C-9AB6179E32DE": [],
+    "E2701D37-EB41-4DE3-992E-2394038DB292": []
+   }
+  }
+ }
+}
