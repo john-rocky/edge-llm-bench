@@ -1,0 +1,114 @@
+{
+ "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-android",
+ "phase": "payload",
+ "cells": "matrices/dashboard-updates-v1-android-2.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-19 19:44:55",
+ "ended": "2026-12-19 20:50:31",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.991 vs reference (b12986)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 104.7,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b12986",
+    "reference": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+     "median": 105.7,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+     "median": 105.7,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+     "median": 105.7,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "ratio": 0.9905392620624409
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+     "median": 109.8,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+     "median": 109.8,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+     "median": 109.8,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-19T10-55-24.563804_run1: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-19T10-57-26.951836_run2: policy6 min 4339.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-19T10-59-29.337111_run3: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_file4d70e5b1c6921aba36565d1ebf5258a42a4473f60bc0f26963b0909e5cee066f_2026-12-19T11-01-57.180849_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3398.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577_2026-12-19T11-04-20.694044_run1: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 3974.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-Omni-2B-LiteRT_long-context-1024-gen256__ctx2048_file52c6d8973b0963686acaab83a50a57c299552accb412eaaf1d22512ba83f2487_2026-12-19T11-10-03.982239_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-Omni-2B-LiteRT_long-context-1024-gen256__ctx2048_file99b971e3d0a32494d349fd029c6d37ea20c87eb7a4224a9d36ece7a837b28df7_2026-12-19T11-29-56.840450_run1: policy0 min 3513.6/3628.8 MHz (cpus 0-5); policy6 min 4070.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_file4d70e5b1c6921aba36565d1ebf5258a42a4473f60bc0f26963b0909e5cee066f_2026-12-19T11-32-22.177206_run1: policy0 min 3187.2/3628.8 MHz (cpus 0-5); policy6 min 3398.4/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577_2026-12-19T11-34-46.135585_run1: policy0 min 3302.4/3628.8 MHz (cpus 0-5); policy6 min 3648/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-Omni-2B-LiteRT_long-context-1024-gen256__ctx2048_file52c6d8973b0963686acaab83a50a57c299552accb412eaaf1d22512ba83f2487_2026-12-19T11-37-14.676412_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-Omni-2B-LiteRT_long-context-1024-gen256__ctx2048_file99b971e3d0a32494d349fd029c6d37ea20c87eb7a4224a9d36ece7a837b28df7_2026-12-19T11-39-39.596457_run1: policy0 min 2227.2/3628.8 MHz (cpus 0-5); policy6 min 2227.2/4742.4 MHz (cpus 6-7)",
+  "cpu-capped litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_file4d70e5b1c6921aba36565d1ebf5258a42a4473f60bc0f26963b0909e5cee066f_2026-12-19T11-42-04.924299_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

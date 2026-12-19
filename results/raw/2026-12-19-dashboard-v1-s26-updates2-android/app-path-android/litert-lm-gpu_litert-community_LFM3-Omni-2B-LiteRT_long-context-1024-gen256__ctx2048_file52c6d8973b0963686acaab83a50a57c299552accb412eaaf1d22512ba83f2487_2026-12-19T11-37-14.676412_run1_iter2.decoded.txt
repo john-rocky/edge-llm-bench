@@ -1,0 +1,9 @@
+1. **On‑device inference** – A phone can run a trained model locally, producing predictions without sending data to a remote server, which is essential for privacy and low‑latency applications. This capability is impossible for cloud models because they must offload computation to external infrastructure.
+
+2. **Real‑time multimodal processing** – Phones can simultaneously process text, images, audio, and video directly on the device, enabling tasks such as live captioning, facial recognition, and speech‑to‑text without relying on cloud APIs. Cloud models typically require separate, slower pipelines for each modality.
+
+3. **Edge‑optimized model compression** – Techniques like quantization, pruning, and knowledge distillation allow phone‑size models to achieve near‑cloud accuracy while consuming far less memory and power, making on‑device inference practical for everyday use.
+
+4. **Local knowledge base management** – A phone can store and retrieve its own database of facts, user preferences, and context, allowing personalized responses without needing constant connectivity to a cloud server. Cloud models lack this ability because they depend on external data sources.
+
+5. **On‑device fine‑tuning** – Users can adapt a pre‑trained model to their specific domain (e.g., medical, legal

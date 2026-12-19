@@ -1,0 +1,389 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	  589596 kB
+VmRSS:	  510520 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  589596 kB
+VmRSS:	  346724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  589596 kB
+VmRSS:	  369356 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  589596 kB
+VmRSS:	  416024 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  589596 kB
+VmRSS:	  448916 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  589596 kB
+VmRSS:	  488788 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  501852 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  510708 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  642032 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643680 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643680 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643824 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643700 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643232 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643616 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643872 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643872 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  644124 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  644408 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  644536 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  644792 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+VmHWM:	 1013852 kB
+VmRSS:	  645024 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  645180 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  645308 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  645436 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4185600
+VmHWM:	 1013852 kB
+VmRSS:	  645692 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  645948 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  646076 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  646200 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+VmHWM:	 1013852 kB
+VmRSS:	  643032 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643032 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643032 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643032 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3648000
+VmHWM:	 1013852 kB
+VmRSS:	  643028 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643028 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643028 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643028 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 1013852 kB
+VmRSS:	  642896 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  642896 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  642896 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  642896 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 1013852 kB
+VmRSS:	  642896 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  642896 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643024 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643024 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 1013852 kB
+VmRSS:	  643016 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643016 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643016 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 1013852 kB
+VmRSS:	  642884 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  642884 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1013852 kB
+VmRSS:	  643000 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797678575.894603    2108 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1797678575.896709    2108 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797678575.896732    2108 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797678575.896735    2108 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797678575.896739    2108 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797678575.897685    2112 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797678575.897765    2112 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797678575.897791    2112 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000072fe20f590, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000072fe20f670, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000072fe20f830, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1797678575.956247    2108 delegate_opencl.cc:716] options->hint_waiting_for_completion: true
+I0000 00:00:1797678575.956291    2108 delegate_opencl.cc:718] options->kernel_batch_size: 4
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+I0000 00:00:1797678577.065762    2108 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678577.065828    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).
+I0000 00:00:1797678577.870402    2108 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678577.870429    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).
+I0000 00:00:1797678578.156179    2108 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678578.156204    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).
+I0000 00:00:1797678578.467216    2108 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678578.467240    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).
+I0000 00:00:1797678578.996748    2108 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678578.996782    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 896 out of 896 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).
+I0000 00:00:1797678579.362974    2108 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678579.363010    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 897 out of 897 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode).
+I0000 00:00:1797678580.399363    2108 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797678580.399746    2108 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000072fe247590, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000072fe23ebc0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000072fe2368f0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1797678580.574819    2108 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797678580.575362    2108 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797678582.590190    2108 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+1. **On‑device inference** – A phone can run a trained model locally, producing predictions without sending data to a remote server, which is essential for privacy and low‑latency applications. This capability is impossible for cloud models because they must offload computation to external infrastructure.
+
+2. **Real‑time multimodal processing** – Phones can simultaneously process text, images, audio, and video directly on the device, enabling tasks such as live captioning, facial recognition, and speech‑to‑text without relying on cloud APIs. Cloud models typically require separate, slower pipelines for each modality.
+
+3. **Edge‑optimized model compression** – Techniques like quantization, pruning, and knowledge distillation allow phone‑size models to achieve near‑cloud accuracy while consuming far less memory and power, making on‑device inference practical for everyday use.
+
+4. **Local knowledge base management** – A phone can store and retrieve its own database of facts, user preferences, and context, allowing personalized responses without needing constant connectivity to a cloud server. Cloud models lack this ability because they depend on external data sources.
+
+5. **On‑device fine‑tuning** – Users can adapt a pre‑trained model to their specific domain (e.g., medical, legal
+I0000 00:00:1797678591.859283    2108 litert_lm_lib.cc:261] Captured model output: 1. **On‑device inference** – A phone can run a trained model locally, producing predictions without sending data to a remote server, which is essential for privacy and low‑latency applications. This capability is impossible for cloud models because they must offload computation to external infrastructure.
+
+2. **Real‑time multimodal processing** – Phones can simultaneously process text, images, audio, and video directly on the device, enabling tasks such as live captioning, facial recognition, and speech‑to‑text without relying on cloud APIs. Cloud models typically require separate, slower pipelines for each modality.
+
+3. **Edge‑optimized model compression** – Techniques like quantization, pruning, and knowledge distillation allow phone‑size models to achieve near‑cloud accuracy while consuming far less memory and power, making on‑device inference practical for everyday use.
+
+4. **Local knowledge base management** – A phone can store and retrieve its own database of facts, user preferences, and context, allowing personalized responses without needing constant connectivity to a cloud server. Cloud models lack this ability because they depend on external data sources.
+
+5. **On‑device fine‑tuning** – Users can adapt a pre‑trained model to their specific domain (e.g., medical, legal
+
+I0000 00:00:1797678591.859914    2108 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 4675.88 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.82 ms
+    - Init Tokenizer: 435.83 ms
+    - Init Total: 4678.06 ms
+--------------------------------------------------
+  Time to first token: 1.84 s
+  Init to first token: 6.69 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1603 tokens in 1.801742864s duration.
+      Prefill Speed: 889.69 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 9.480432028s duration.
+      Decode Speed: 27.00 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797678591.861278    2108 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797678591.865556    2108 litert_lm_lib.cc:1612] Running single-turn conversation
+1. **On‑device inference** – A phone can run a trained model locally, producing predictions without sending data to a remote server, which is essential for privacy and low‑latency applications. This capability is impossible for cloud models because they must offload computation to external infrastructure.
+
+2. **Real‑time multimodal processing** – Phones can simultaneously process text, images, audio, and video directly on the device, enabling tasks such as live captioning, facial recognition, and speech‑to‑text without relying on cloud APIs. Cloud models typically require separate, slower pipelines for each modality.
+
+3. **Edge‑optimized model compression** – Techniques like quantization, pruning, and knowledge distillation allow phone‑size models to achieve near‑cloud accuracy while consuming far less memory and power, making on‑device inference practical for everyday use.
+
+4. **Local knowledge base management** – A phone can store and retrieve its own database of facts, user preferences, and context, allowing personalized responses without needing constant connectivity to a cloud server. Cloud models lack this ability because they depend on external data sources.
+
+5. **On‑device fine‑tuning** – Users can adapt a pre‑trained model to their specific domain (e.g., medical, legal
+I0000 00:00:1797678602.959098    2108 litert_lm_lib.cc:261] Captured model output: 1. **On‑device inference** – A phone can run a trained model locally, producing predictions without sending data to a remote server, which is essential for privacy and low‑latency applications. This capability is impossible for cloud models because they must offload computation to external infrastructure.
+
+2. **Real‑time multimodal processing** – Phones can simultaneously process text, images, audio, and video directly on the device, enabling tasks such as live captioning, facial recognition, and speech‑to‑text without relying on cloud APIs. Cloud models typically require separate, slower pipelines for each modality.
+
+3. **Edge‑optimized model compression** – Techniques like quantization, pruning, and knowledge distillation allow phone‑size models to achieve near‑cloud accuracy while consuming far less memory and power, making on‑device inference practical for everyday use.
+
+4. **Local knowledge base management** – A phone can store and retrieve its own database of facts, user preferences, and context, allowing personalized responses without needing constant connectivity to a cloud server. Cloud models lack this ability because they depend on external data sources.
+
+5. **On‑device fine‑tuning** – Users can adapt a pre‑trained model to their specific domain (e.g., medical, legal
+
+I0000 00:00:1797678602.959273    2108 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.14 ms
+    - Init Executor: 4675.88 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.82 ms
+    - Init Tokenizer: 435.83 ms
+    - Init Total: 4678.06 ms
+--------------------------------------------------
+  Time to first token: 1.83 s
+  Init to first token: 17.81 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1603 tokens in 1.793996093s duration.
+      Prefill Speed: 893.54 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 9.28970109s duration.
+      Decode Speed: 27.56 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797678602.960771    2108 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.08 ms
+    - Init Executor: 4675.88 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.82 ms
+    - Init Session: 0.04 ms
+    - Init Tokenizer: 435.83 ms
+    - Init Total: 4678.06 ms
+--------------------------------------------------
+  Time to first token: 1.83 s
+  Init to first token: 12.25 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 891.62 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 27.28 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000072fe20f830, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000072fe20f670, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000072fe20f590, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000072fe2368f0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000072fe23ebc0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000072fe247590, name=LiteRT GPU
+EXIT_CODE=0

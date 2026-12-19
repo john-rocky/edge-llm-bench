@@ -1,0 +1,598 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	  594028 kB
+VmRSS:	  593408 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  594028 kB
+VmRSS:	  581124 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  594028 kB
+VmRSS:	  576492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  693312 kB
+VmRSS:	  693312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  716608 kB
+VmRSS:	  662656 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	  721628 kB
+VmRSS:	  721152 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	  859568 kB
+VmRSS:	  853116 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	  859568 kB
+VmRSS:	  854140 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	  859568 kB
+VmRSS:	  857724 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+VmHWM:	  859568 kB
+VmRSS:	  856500 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	  859568 kB
+VmRSS:	  858596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  934776 kB
+VmRSS:	  908664 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  934776 kB
+VmRSS:	  905268 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  934776 kB
+VmRSS:	  905384 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3763200
+VmHWM:	  934776 kB
+VmRSS:	  908532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  934776 kB
+VmRSS:	  911724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  934776 kB
+VmRSS:	  916524 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3302400 3648000
+VmHWM:	  934776 kB
+VmRSS:	  918564 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  934776 kB
+VmRSS:	  934264 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  961540 kB
+VmRSS:	  961540 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1020624 kB
+VmRSS:	 1020624 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 1161252 kB
+VmRSS:	 1161252 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1452228 kB
+VmRSS:	 1452228 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1543640 kB
+VmRSS:	 1407148 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1543640 kB
+VmRSS:	 1488792 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1543640 kB
+VmRSS:	 1512360 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1611996 kB
+VmRSS:	 1579380 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1611996 kB
+VmRSS:	 1605616 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1611996 kB
+VmRSS:	 1605564 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1611996 kB
+VmRSS:	 1605532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1611996 kB
+VmRSS:	 1611740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1660208 kB
+VmRSS:	 1644668 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1660208 kB
+VmRSS:	 1647712 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1663000 kB
+VmRSS:	 1663000 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1720476 kB
+VmRSS:	 1720476 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1853800 kB
+VmRSS:	 1853800 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2091348 kB
+VmRSS:	 1985532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2091348 kB
+VmRSS:	 1985532 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2091348 kB
+VmRSS:	 2041840 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2091348 kB
+VmRSS:	 2070404 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2164764 kB
+VmRSS:	 2156872 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2164764 kB
+VmRSS:	 2161216 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2164764 kB
+VmRSS:	 2160436 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2165324 kB
+VmRSS:	 2164948 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2208864 kB
+VmRSS:	 2197216 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2209772 kB
+VmRSS:	 2209148 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2243192 kB
+VmRSS:	 2243192 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2343416 kB
+VmRSS:	 2333252 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2541380 kB
+VmRSS:	 2470800 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2541380 kB
+VmRSS:	 2470800 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2541380 kB
+VmRSS:	 2510656 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2541380 kB
+VmRSS:	 2535336 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2623952 kB
+VmRSS:	 2604328 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2623952 kB
+VmRSS:	 2607528 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2623952 kB
+VmRSS:	 2607784 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2623952 kB
+VmRSS:	 2610848 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 2645672 kB
+VmRSS:	 2634600 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2647136 kB
+VmRSS:	 2646132 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2677416 kB
+VmRSS:	 2677416 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2770852 kB
+VmRSS:	 2770852 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 2973484 kB
+VmRSS:	 2909668 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2973484 kB
+VmRSS:	 2909668 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2973484 kB
+VmRSS:	 2939944 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2973484 kB
+VmRSS:	 2965252 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 3059560 kB
+VmRSS:	 3029340 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3059560 kB
+VmRSS:	 3044136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3059560 kB
+VmRSS:	 3044208 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3059560 kB
+VmRSS:	 3045204 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 3081604 kB
+VmRSS:	 3072524 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3081604 kB
+VmRSS:	 3077812 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3117732 kB
+VmRSS:	 3114904 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3222296 kB
+VmRSS:	 3222296 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 3420952 kB
+VmRSS:	 3333968 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3420952 kB
+VmRSS:	 3339900 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3818232 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3169364 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3162812 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3191868 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3213876 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3213248 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 3819000 kB
+VmRSS:	 3220172 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3219872 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3219712 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3219988 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3186984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3187128 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3187128 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3187128 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 3819000 kB
+VmRSS:	 3187128 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3187128 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3164984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 3819000 kB
+VmRSS:	 3164984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3164984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3161284 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3161284 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 3819000 kB
+VmRSS:	 3161284 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3131460 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3130992 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3130992 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 3819000 kB
+VmRSS:	 3130992 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3130992 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3130992 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3128560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3128560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3128560 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3096176 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3096176 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3072368 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3062000 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 3062000 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 2770480 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 1578196 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 1471364 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3819000 kB
+VmRSS:	 1474732 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797670066.293359    6231 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1797670066.294555    6231 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797670066.294600    6231 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797670066.294612    6231 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797670066.294626    6231 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797670066.294834    6231 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797670066.294849    6231 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797670066.294853    6233 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797670066.294887    6233 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797670066.294909    6233 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007c9ea101a0, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007c9ea107c0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007c9ea0fb80, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1797670066.790128    6231 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+I0000 00:00:1797670066.790177    6231 delegate_opencl.cc:718] options->kernel_batch_size: 0
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 25703 out of 25703 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+I0000 00:00:1797670068.467211    6231 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670068.467459    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [gpu_backend_opencl_litert.cc:145] Splitting OpenCL dispatch into 6 FLOPs-bounded batches (nodes=28467, total_flops=1220238918274, budget=240000000000).
+VERBOSE: Replacing 18791 out of 18791 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).
+I0000 00:00:1797670079.276226    6231 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670079.276271    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [gpu_backend_opencl_litert.cc:145] Splitting OpenCL dispatch into 2 FLOPs-bounded batches (nodes=19174, total_flops=305071010050, budget=240000000000).
+VERBOSE: Replacing 16775 out of 16775 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).
+I0000 00:00:1797670086.820236    6231 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670086.820282    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 16865 out of 16865 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).
+I0000 00:00:1797670093.044387    6231 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670093.044438    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 16865 out of 16865 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).
+I0000 00:00:1797670099.300890    6231 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670099.300936    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 2067 out of 2067 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).
+I0000 00:00:1797670104.521413    6231 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670104.521449    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 2121 out of 2121 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode).
+I0000 00:00:1797670106.026148    6231 delegate_kernel.cc:455] Total 97 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797670106.026320    6231 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007c9eab8d70, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007c9eb09c70, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007c9eb09ab0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797670106.513294    6231 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797670106.513350    6231 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797670106.519094    6231 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797670106.519588    6231 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797670108.697614    6231 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+1. A phone can access private Wi-Fi networks without a cellular data plan, providing secure connectivity for calls and data usage.
+2. An AI-powered phone can perform voice and image recognition on its own, without requiring a cloud-based image database.
+3. A phone can access the internet from anywhere in the world, regardless of location or network coverage.
+4. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+5. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+6. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+7. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+8. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+9. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+10. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+I0000 00:00:1797670115.463073    6231 litert_lm_lib.cc:261] Captured model output: 1. A phone can access private Wi-Fi networks without a cellular data plan, providing secure connectivity for calls and data usage.
+2. An AI-powered phone can perform voice and image recognition on its own, without requiring a cloud-based image database.
+3. A phone can access the internet from anywhere in the world, regardless of location or network coverage.
+4. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+5. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+6. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+7. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+8. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+9. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+10. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+
+I0000 00:00:1797670115.464726    6231 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 40218.41 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 0.03 ms
+    - Init Tokenizer: 438.03 ms
+    - Init Total: 40224.43 ms
+--------------------------------------------------
+  Time to first token: 1.94 s
+  Init to first token: 42.41 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 1.912316613s duration.
+      Prefill Speed: 710.66 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 7.017783435s duration.
+      Decode Speed: 36.48 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797670115.500644    6231 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797670115.501476    6231 litert_lm_lib.cc:1612] Running single-turn conversation
+1. A phone can access private Wi-Fi networks without a cellular data plan, providing secure connectivity for calls and data usage.
+2. An AI-powered phone can perform voice and image recognition on its own, without requiring a cloud-based image database.
+3. A phone can access the internet from anywhere in the world, regardless of location or network coverage.
+4. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+5. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+6. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+7. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+8. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+9. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+10. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+I0000 00:00:1797670124.279372    6231 litert_lm_lib.cc:261] Captured model output: 1. A phone can access private Wi-Fi networks without a cellular data plan, providing secure connectivity for calls and data usage.
+2. An AI-powered phone can perform voice and image recognition on its own, without requiring a cloud-based image database.
+3. A phone can access the internet from anywhere in the world, regardless of location or network coverage.
+4. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+5. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+6. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+7. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+8. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+9. A phone can access the internet from any Wi-Fi network, including public hotspots, without the need for a cellular data plan.
+10. A phone can run multiple applications simultaneously without interrupting the current screen, thanks to its multitasking capabilities.
+
+I0000 00:00:1797670124.279637    6231 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.04 ms
+    - Init Executor: 40218.41 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 0.03 ms
+    - Init Tokenizer: 438.03 ms
+    - Init Total: 40224.43 ms
+--------------------------------------------------
+  Time to first token: 1.95 s
+  Init to first token: 51.18 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 1.924512708s duration.
+      Prefill Speed: 706.15 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 6.829498748s duration.
+      Decode Speed: 37.48 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797670124.316106    6231 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 40218.41 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 0.03 ms
+    - Init Session: 0.02 ms
+    - Init Tokenizer: 438.03 ms
+    - Init Total: 40224.43 ms
+--------------------------------------------------
+  Time to first token: 1.95 s
+  Init to first token: 46.80 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 708.40 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 36.98 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007c9ea0fb80, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007c9ea107c0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007c9ea101a0, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007c9eb09ab0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007c9eb09c70, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007c9eab8d70, name=LiteRT GPU
+EXIT_CODE=0

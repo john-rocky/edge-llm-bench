@@ -1,0 +1,645 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	  708920 kB
+VmRSS:	  652632 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  708920 kB
+VmRSS:	  633604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  708920 kB
+VmRSS:	  621872 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  739804 kB
+VmRSS:	  739804 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  758236 kB
+VmRSS:	  668484 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4608000
+VmHWM:	  758236 kB
+VmRSS:	  728032 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	  867796 kB
+VmRSS:	  862084 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+VmHWM:	  867796 kB
+VmRSS:	  862980 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4262400
+VmHWM:	  867796 kB
+VmRSS:	  866692 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  867796 kB
+VmRSS:	  865200 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  867796 kB
+VmRSS:	  865456 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  911104 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+VmHWM:	  942676 kB
+VmRSS:	  908132 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  908132 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  911688 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  913300 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	  942676 kB
+VmRSS:	  917356 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  920900 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  923416 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  942676 kB
+VmRSS:	  939324 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  968012 kB
+VmRSS:	  968012 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1011848 kB
+VmRSS:	 1011848 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1150856 kB
+VmRSS:	 1150856 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1442492 kB
+VmRSS:	 1442492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1549032 kB
+VmRSS:	 1413396 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1549032 kB
+VmRSS:	 1494836 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1549032 kB
+VmRSS:	 1515660 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1593800 kB
+VmRSS:	 1578380 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1617292 kB
+VmRSS:	 1610056 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1617292 kB
+VmRSS:	 1610012 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1617292 kB
+VmRSS:	 1609972 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1617292 kB
+VmRSS:	 1616448 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1664392 kB
+VmRSS:	 1648268 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1664392 kB
+VmRSS:	 1651832 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1671188 kB
+VmRSS:	 1671188 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1728720 kB
+VmRSS:	 1728720 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1868620 kB
+VmRSS:	 1868620 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2094724 kB
+VmRSS:	 1989224 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2094724 kB
+VmRSS:	 1989224 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 2094724 kB
+VmRSS:	 2024732 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2094724 kB
+VmRSS:	 2067340 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2128092 kB
+VmRSS:	 2114872 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2168188 kB
+VmRSS:	 2164476 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 2168188 kB
+VmRSS:	 2163688 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2168188 kB
+VmRSS:	 2166944 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2212292 kB
+VmRSS:	 2200380 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2212292 kB
+VmRSS:	 2203620 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2235268 kB
+VmRSS:	 2235268 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2277252 kB
+VmRSS:	 2277252 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2544960 kB
+VmRSS:	 2472124 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2544960 kB
+VmRSS:	 2474420 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 2544960 kB
+VmRSS:	 2457788 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2544960 kB
+VmRSS:	 2524768 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2555284 kB
+VmRSS:	 2555284 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 2627516 kB
+VmRSS:	 2609992 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2627516 kB
+VmRSS:	 2611060 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2627516 kB
+VmRSS:	 2612780 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2649292 kB
+VmRSS:	 2634876 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 2649292 kB
+VmRSS:	 2641720 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2666620 kB
+VmRSS:	 2666620 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2704740 kB
+VmRSS:	 2704740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2978456 kB
+VmRSS:	 2883352 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2978456 kB
+VmRSS:	 2914524 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2978456 kB
+VmRSS:	 2888280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2978456 kB
+VmRSS:	 2956204 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2987208 kB
+VmRSS:	 2987208 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3058292 kB
+VmRSS:	 3038852 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3058292 kB
+VmRSS:	 3042488 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3058292 kB
+VmRSS:	 3042448 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3058292 kB
+VmRSS:	 3045000 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3080328 kB
+VmRSS:	 3068200 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3080784 kB
+VmRSS:	 3080784 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3112268 kB
+VmRSS:	 3081408 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3182912 kB
+VmRSS:	 3177280 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 3304768 kB
+VmRSS:	 3214504 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3304768 kB
+VmRSS:	 3228136 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 2740540 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 2834220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3010316 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3061120 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3134460 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3182928 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 3370968 kB
+VmRSS:	 3183428 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183124 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183124 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3183272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179664 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179664 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 3370968 kB
+VmRSS:	 3179664 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179664 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179664 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3179384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 3148036 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 2161768 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 1474332 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 1425876 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 1397992 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 3370968 kB
+VmRSS:	 1396876 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3370968 kB
+VmRSS:	 1331152 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797669663.852101    3866 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1797669663.852845    3866 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0-pregpu/models/litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797669663.852865    3866 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797669663.852868    3866 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797669663.852872    3866 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797669663.853024    3866 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797669663.853031    3866 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797669663.853193    3893 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797669663.853275    3893 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797669663.853304    3893 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000747ec154b0, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000747ec15d70, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000747ec15590, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1797669664.176588    3866 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+I0000 00:00:1797669664.176635    3866 delegate_opencl.cc:718] options->kernel_batch_size: 0
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 25703 out of 25703 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+I0000 00:00:1797669666.052041    3866 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669666.052319    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [gpu_backend_opencl_litert.cc:145] Splitting OpenCL dispatch into 6 FLOPs-bounded batches (nodes=28467, total_flops=1220238918274, budget=240000000000).
+VERBOSE: Replacing 18791 out of 18791 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).
+I0000 00:00:1797669677.298131    3866 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669677.298177    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [gpu_backend_opencl_litert.cc:145] Splitting OpenCL dispatch into 2 FLOPs-bounded batches (nodes=19174, total_flops=305071010050, budget=240000000000).
+VERBOSE: Replacing 16775 out of 16775 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).
+I0000 00:00:1797669684.852139    3866 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669684.852187    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 16865 out of 16865 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).
+I0000 00:00:1797669691.234313    3866 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669691.234368    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 16865 out of 16865 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).
+I0000 00:00:1797669697.503058    3866 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669697.503122    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 2067 out of 2067 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).
+I0000 00:00:1797669702.942150    3866 delegate_kernel.cc:455] Total 96 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669702.942197    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+VERBOSE: Replacing 2121 out of 2121 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode).
+I0000 00:00:1797669704.365467    3866 delegate_kernel.cc:455] Total 97 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797669704.365508    3866 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+INFO: [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000747ed0e880, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000747ed0e420, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000747ed0e960, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797669704.820167    3866 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797669704.820216    3866 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797669704.824410    3866 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797669704.824828    3866 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797669706.994872    3866 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+1. 手机可以实时查看视频通话，无需等待。
+2. 手机可以实时查看社交媒体动态，无需等待。
+3. 手机可以实时查看天气，无需等待。
+4. 手机可以实时查看新闻，无需等待。
+5. 手机可以实时查看音乐，无需等待。
+6. 手机可以实时查看视频，无需等待。
+7. 手机可以实时查看视频通话，无需等待。
+8. 手机可以实时查看视频通话，无需等待。
+9. 手机可以实时查看视频通话，无需等待。
+10. 手机可以实时查看视频通话，无需等待。
+11. 手机可以实时查看视频通话，无需等待。
+12. 手机可以实时查看视频通话，无需等待。
+13. 手机可以实时查看视频通话，无需等待。
+14. 手机可以实时查看视频通话，无需等待。
+15. 手机可以实时查看视频通话，无需等待。
+16. 手机可以实时查看视频通话，无需等待。
+17. 手机可以实时查看视频通话，无需等待。
+18. 手机可以实时查看视频通话，无需等待。
+I0000 00:00:1797669713.740677    3866 litert_lm_lib.cc:261] Captured model output: 1. 手机可以实时查看视频通话，无需等待。
+2. 手机可以实时查看社交媒体动态，无需等待。
+3. 手机可以实时查看天气，无需等待。
+4. 手机可以实时查看新闻，无需等待。
+5. 手机可以实时查看音乐，无需等待。
+6. 手机可以实时查看视频，无需等待。
+7. 手机可以实时查看视频通话，无需等待。
+8. 手机可以实时查看视频通话，无需等待。
+9. 手机可以实时查看视频通话，无需等待。
+10. 手机可以实时查看视频通话，无需等待。
+11. 手机可以实时查看视频通话，无需等待。
+12. 手机可以实时查看视频通话，无需等待。
+13. 手机可以实时查看视频通话，无需等待。
+14. 手机可以实时查看视频通话，无需等待。
+15. 手机可以实时查看视频通话，无需等待。
+16. 手机可以实时查看视频通话，无需等待。
+17. 手机可以实时查看视频通话，无需等待。
+18. 手机可以实时查看视频通话，无需等待。
+
+I0000 00:00:1797669713.741191    3866 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 40967.12 ms
+    - Init LLM metadata: 0.08 ms
+    - Init Model assets: 0.02 ms
+    - Init Tokenizer: 474.71 ms
+    - Init Total: 40971.52 ms
+--------------------------------------------------
+  Time to first token: 1.95 s
+  Init to first token: 43.15 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 1.923967291s duration.
+      Prefill Speed: 706.35 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 6.979777341s duration.
+      Decode Speed: 36.68 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797669713.777151    3866 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797669713.778015    3866 litert_lm_lib.cc:1612] Running single-turn conversation
+1. 手机可以实时查看视频通话，无需等待。
+2. 手机可以实时查看社交媒体动态，无需等待。
+3. 手机可以实时查看天气，无需等待。
+4. 手机可以实时查看新闻，无需等待。
+5. 手机可以实时查看音乐，无需等待。
+6. 手机可以实时查看视频，无需等待。
+7. 手机可以实时查看视频通话，无需等待。
+8. 手机可以实时查看视频通话，无需等待。
+9. 手机可以实时查看视频通话，无需等待。
+10. 手机可以实时查看视频通话，无需等待。
+11. 手机可以实时查看视频通话，无需等待。
+12. 手机可以实时查看视频通话，无需等待。
+13. 手机可以实时查看视频通话，无需等待。
+14. 手机可以实时查看视频通话，无需等待。
+15. 手机可以实时查看视频通话，无需等待。
+16. 手机可以实时查看视频通话，无需等待。
+17. 手机可以实时查看视频通话，无需等待。
+18. 手机可以实时查看视频通话，无需等待。
+I0000 00:00:1797669722.809721    3866 litert_lm_lib.cc:261] Captured model output: 1. 手机可以实时查看视频通话，无需等待。
+2. 手机可以实时查看社交媒体动态，无需等待。
+3. 手机可以实时查看天气，无需等待。
+4. 手机可以实时查看新闻，无需等待。
+5. 手机可以实时查看音乐，无需等待。
+6. 手机可以实时查看视频，无需等待。
+7. 手机可以实时查看视频通话，无需等待。
+8. 手机可以实时查看视频通话，无需等待。
+9. 手机可以实时查看视频通话，无需等待。
+10. 手机可以实时查看视频通话，无需等待。
+11. 手机可以实时查看视频通话，无需等待。
+12. 手机可以实时查看视频通话，无需等待。
+13. 手机可以实时查看视频通话，无需等待。
+14. 手机可以实时查看视频通话，无需等待。
+15. 手机可以实时查看视频通话，无需等待。
+16. 手机可以实时查看视频通话，无需等待。
+17. 手机可以实时查看视频通话，无需等待。
+18. 手机可以实时查看视频通话，无需等待。
+
+I0000 00:00:1797669722.809918    3866 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.04 ms
+    - Init Executor: 40967.12 ms
+    - Init LLM metadata: 0.08 ms
+    - Init Model assets: 0.02 ms
+    - Init Tokenizer: 474.71 ms
+    - Init Total: 40971.52 ms
+--------------------------------------------------
+  Time to first token: 1.97 s
+  Init to first token: 51.91 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 1.937911041s duration.
+      Prefill Speed: 701.27 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 7.073041925s duration.
+      Decode Speed: 36.19 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797669722.844063    3866 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 40967.12 ms
+    - Init LLM metadata: 0.08 ms
+    - Init Model assets: 0.02 ms
+    - Init Session: 0.02 ms
+    - Init Tokenizer: 474.71 ms
+    - Init Total: 40971.52 ms
+--------------------------------------------------
+  Time to first token: 1.96 s
+  Init to first token: 47.53 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 703.81 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 36.44 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000747ec15590, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000747ec15d70, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000747ec154b0, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000747ed0e960, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000747ed0e420, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000747ed0e880, name=LiteRT GPU
+EXIT_CODE=0

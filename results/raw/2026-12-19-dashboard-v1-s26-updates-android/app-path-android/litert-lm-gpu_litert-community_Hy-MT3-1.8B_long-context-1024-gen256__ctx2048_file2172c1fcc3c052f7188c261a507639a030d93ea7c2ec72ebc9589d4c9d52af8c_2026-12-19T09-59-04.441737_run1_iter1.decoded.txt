@@ -1,0 +1,6 @@
+1.  **Real-time image generation:** A phone can instantly generate and display a new, unique image of a scene—such as a person walking through a forest—using on-device AI, whereas cloud models require waiting for a server response, which can be slow or even unavailable during high-demand moments.
+2.  **On-device voice cloning:** The phone can generate a realistic voice for a voice assistant or a call, using its own processing power, which is impossible to achieve with cloud-based voice synthesis that relies on external servers.
+3.  **Privacy-preserving data processing:** On-device AI can securely process sensitive personal data, such as health records or financial information, without it ever leaving the device, whereas cloud models often require data to be sent to the cloud for processing.
+4.  **Offline navigation and maps:** A phone can use on-device AI to display and navigate offline maps, allowing users to explore unfamiliar areas without needing an internet connection, which is not possible with cloud-based maps.
+5.  **Real-time translation:** The phone can provide instant, accurate translation of spoken or written text in real time, without waiting for a cloud server to translate the data, which is a significant advantage of on-device AI.
+6.

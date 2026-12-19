@@ -1,0 +1,71 @@
+{
+ "campaign": "results/raw/2026-12-19-dashboard-v1-s26-updates2-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-19 19:44:55",
+ "ended": "2026-12-19 19:55:20",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, first session with engine version b12986 on this device (newest admitted session ran b11721)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 105.7,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b12986",
+    "reference": null,
+    "reference_nominal": null,
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-14-dashboard-v1-s26-b1-android",
+     "median": 110.9,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b11721"
+    },
+    "ratio": null
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 109.8,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": null,
+    "reference_nominal": null,
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-14-dashboard-v1-s26-a-android",
+     "median": 89.63,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.19.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-19T10-51-10.941964_run1: policy6 min 4396.8/4742.4 MHz (cpus 6-7)",
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-19T10-55-15.685087_run3: policy6 min 4646.4/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

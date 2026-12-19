@@ -1,0 +1,99 @@
+{
+ "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "pixel11pro",
+ "device_display": "Pixel 11 Pro",
+ "device_identifier": "Pixel 11 Pro",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-19 21:11:57",
+ "ended": "2026-12-19 21:24:30",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 0.971 vs reference (b12986)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 77.1,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b12986",
+    "reference": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates-android",
+     "median": 79.4,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates-android",
+     "median": 79.4,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates-android",
+     "median": 79.4,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "ratio": 0.9710327455919394
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 40.3,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates-anchor-android",
+     "median": 40.09,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates-anchor-android",
+     "median": 40.09,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates-anchor-android",
+     "median": 40.09,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.0052382140184584
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

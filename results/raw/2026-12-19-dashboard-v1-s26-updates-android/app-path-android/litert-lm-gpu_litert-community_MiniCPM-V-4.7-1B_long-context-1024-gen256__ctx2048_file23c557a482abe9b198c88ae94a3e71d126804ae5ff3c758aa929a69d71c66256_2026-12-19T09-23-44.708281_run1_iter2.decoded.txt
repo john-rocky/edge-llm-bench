@@ -1,0 +1,23 @@
+1. Can detect motion in real time without latency.  
+   A phone’s on-device AI can monitor movement instantly, whereas cloud models often introduce delay.
+
+2. Can analyze facial expressions without human interaction.  
+   A device can recognize emotions through facial cues, while cloud models require additional data and processing.
+
+3. Can run security scans on personal devices.  
+   On-device AI performs immediate malware detection, unlike cloud-based solutions that may require manual review.
+
+4. Can record and store video without bandwidth.  
+   Phones can capture and save video locally, whereas cloud storage may require internet access and bandwidth.
+
+5. Can identify objects in real-world scenes.  
+   A device can recognize cars, people, or furniture instantly, while cloud models may miss details due to distance or ambiguity.
+
+6. Can adjust volume automatically.  
+   On-device AI can lower or raise volume based on ambient noise, unlike cloud settings that often require manual adjustment.
+
+7. Can play music or podcasts locally.  
+   Phones can start and pause media without downloading, whereas cloud-based services may require downloading first.
+
+8. Can communicate with other devices.  
+   A device can pair with smartphones or wearables wirelessly, unlike cloud-based systems that may involve separate hardware.

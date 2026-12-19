@@ -1,0 +1,100 @@
+{
+ "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-android",
+ "phase": "payload",
+ "cells": "matrices/dashboard-updates-v1-android-2.cells",
+ "device_key": "pixel11pro",
+ "device_display": "Pixel 11 Pro",
+ "device_identifier": "Pixel 11 Pro",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-19 21:11:57",
+ "ended": "2026-12-19 22:36:15",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 1.010 vs reference (b12986)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 77.9,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b12986",
+    "reference": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+     "median": 77.1,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+     "median": 77.1,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+     "median": 77.1,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "ratio": 1.0103761348897538
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": null,
+    "n": 0,
+    "thermal": [],
+    "engine_version": null,
+    "reference": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+     "median": 40.3,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+     "median": 40.3,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+     "median": 40.3,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": null
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-19-dashboard-v1-pixel11pro-updates2-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
