@@ -65,9 +65,14 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   llm-release`, then `cmake --workflow --preset llama-release` in `examples/models/llama`
   (Release; ET_LOG compiled out; the preset also builds Core ML and the torchao kernels,
   XNNPACK with KleidiAI); `gemma4_e2e_runner` from `examples/models/gemma4` in the same
-  `cmake-out`. Copy both runners to `.build/executorch-v1.5.1/` (or point
-  `ET_MAC_RUNNER_DIR` at a directory holding them); `scripts/executorch_mac.py` stamps
-  `engineVersion` from the binary's sha256 against the lock.
+  `cmake-out`, built through `scripts/executorch/gemma4_runner` (the tree's own CMake file
+  there compiles `e2e_runner.cpp` alone and stops on a missing header). Both runners are also a release,
+  [macos-executorch-v1.5.1](https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-executorch-v1.5.1)
+  (packed by `scripts/executorch/package_executorch_mac.sh`; minimum macOS 27.0), and the Mac
+  pins are that release's: unpack it and copy both runners to `.build/executorch-v1.5.1/` (or
+  point `ET_MAC_RUNNER_DIR` at the unpacked directory); a runner of another build stamps
+  `unknown`. `scripts/executorch_mac.py` stamps `engineVersion` from the binary's sha256
+  against the lock.
 - Export venv: CPython 3.12, `executorch==1.5.1` (PyPI wheel; its export sources are
   byte-identical to the tag's tree), `torch==2.14.0` (the tag's `torch_pin.py`),
   `torchao==0.18.0`, `transformers==5.0.0rc1`.
