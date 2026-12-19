@@ -16,6 +16,9 @@ android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=c
 android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B.litertlm context-tokens=2048
 android llama.cpp Qwen/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q8_0.gguf context-tokens=2048
 
+# --- Xiaomi-OCR-0: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/Xiaomi-OCR-0 long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm context-tokens=2048
+
 # --- Qwen3.5 0.8B w8 ---
 #   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 3c9bcc8abb15 content 63f10ec01fcc
 #   ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf revision 1c0b5292de5c content 49738991d8d1
@@ -23,7 +26,19 @@ android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend
 android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm context-tokens=2048
 android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen3.5-0.8B-Q8_0.gguf context-tokens=2048
 
+# --- MiniCPM-OCR-1.0: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm context-tokens=2048
+
+# --- MiniCPM-V-4.7-1B: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm context-tokens=2048
+
 # --- LFM3-1.7B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
+
+# --- Hy-MT3-1.8B: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/Hy-MT3-1.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm context-tokens=2048
+
+# --- LFM3-VL-2B: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048
 
 # --- Qwen3-1.7B w8 ---
 #   litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm revision 3e71fdc616e5 content e40599625f3e
@@ -31,6 +46,16 @@ android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen3
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3_1.7B.litertlm context-tokens=2048
 android llama.cpp Qwen/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q8_0.gguf context-tokens=2048
+
+# --- LFM3-Omni-2B: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-Omni-2B_int8_gpu.litertlm context-tokens=2048
+
+# --- MiniTranslator-2B: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/MiniTranslator-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniTranslator-2B_int8_v0200.litertlm context-tokens=2048
+
+# --- MiniCPM5-2B: followed LiteRT-LM files, GPU, every engine version ---
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM5-2B_int4_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048
 
 # --- Qwen3-4B: no complete set. w4 no file: llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

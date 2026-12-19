@@ -73,6 +73,105 @@
    "primaryFile": "LFM2.5-2.6B_int8.litertlm",
    "onDiskSizeMB": 2868,
    "parameterCountB": 2.7
+  },
+  {
+   "id": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1",
+   "displayName": "Xiaomi-OCR-0 (Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm)",
+   "quantization": "as the file name says (Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm)",
+   "hfRepoId": "litert-community/Xiaomi-OCR-0",
+   "hfFilePatterns": [
+    "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm"
+   ],
+   "primaryFile": "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
+   "parameterCountB": 0.87
+  },
+  {
+   "id": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200",
+   "displayName": "MiniCPM-OCR-1.0 (MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm)",
+   "quantization": "as the file name says (MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm)",
+   "hfRepoId": "litert-community/MiniCPM-OCR-1.0",
+   "hfFilePatterns": [
+    "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm",
+   "parameterCountB": 1.3
+  },
+  {
+   "id": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200",
+   "displayName": "MiniCPM-V-4.7-1B (MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm)",
+   "quantization": "as the file name says (MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm)",
+   "hfRepoId": "litert-community/MiniCPM-V-4.7-1B",
+   "hfFilePatterns": [
+    "MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
+   "parameterCountB": 1.55
+  },
+  {
+   "id": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200",
+   "displayName": "Hy-MT3-1.8B (Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm)",
+   "quantization": "as the file name says (Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm)",
+   "hfRepoId": "litert-community/Hy-MT3-1.8B",
+   "hfFilePatterns": [
+    "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm",
+   "parameterCountB": 1.79
+  },
+  {
+   "id": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210",
+   "displayName": "LFM3-VL-2B (LFM3-VL-2B_int4_gpu_composite_v0210.litertlm)",
+   "quantization": "as the file name says (LFM3-VL-2B_int4_gpu_composite_v0210.litertlm)",
+   "hfRepoId": "litert-community/LFM3-VL-2B-LiteRT",
+   "hfFilePatterns": [
+    "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm"
+   ],
+   "primaryFile": "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+   "parameterCountB": 1.92
+  },
+  {
+   "id": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu",
+   "displayName": "LFM3-Omni-2B (LFM3-Omni-2B_int8_gpu.litertlm)",
+   "quantization": "as the file name says (LFM3-Omni-2B_int8_gpu.litertlm)",
+   "hfRepoId": "litert-community/LFM3-Omni-2B-LiteRT",
+   "hfFilePatterns": [
+    "LFM3-Omni-2B_int8_gpu.litertlm"
+   ],
+   "primaryFile": "LFM3-Omni-2B_int8_gpu.litertlm",
+   "parameterCountB": 2.17
+  },
+  {
+   "id": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200",
+   "displayName": "MiniTranslator-2B (MiniTranslator-2B_int8_v0200.litertlm)",
+   "quantization": "as the file name says (MiniTranslator-2B_int8_v0200.litertlm)",
+   "hfRepoId": "litert-community/MiniTranslator-2B",
+   "hfFilePatterns": [
+    "MiniTranslator-2B_int8_v0200.litertlm"
+   ],
+   "primaryFile": "MiniTranslator-2B_int8_v0200.litertlm",
+   "parameterCountB": 2.52
+  },
+  {
+   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200",
+   "displayName": "Qwen3.5-4B-3D-Coder (Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm)",
+   "quantization": "as the file name says (Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm)",
+   "hfRepoId": "litert-community/Qwen3.5-4B-3D-Coder",
+   "hfFilePatterns": [
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
+   "parameterCountB": 4.54
+  },
+  {
+   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200",
+   "displayName": "Qwen3.5-4B-3D-Coder (Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm)",
+   "quantization": "as the file name says (Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm)",
+   "hfRepoId": "litert-community/Qwen3.5-4B-3D-Coder",
+   "hfFilePatterns": [
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm",
+   "parameterCountB": 4.54
   }
  ],
  "llama.cpp": [

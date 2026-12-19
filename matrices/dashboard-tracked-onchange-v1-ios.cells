@@ -26,6 +26,10 @@ ios litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 native-benchmark-102
 ios llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- LFM2-700M w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+
+# --- Xiaomi-OCR-0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
 # --- MiniCPM5-1B w8 ---
 #   litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32.litertlm revision 4f39a7a6864d content 13ec3c4372dd
 #   openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0.gguf revision 5385560dd3e2 content 0dc763853906
@@ -48,6 +52,10 @@ ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 na
 ios llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- LFM2.5-1.2B-JP w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+
+# --- LFM2.5-1.2B-JP-202606 w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+
 # --- LFM2.5-1.2B-Thinking w8 ---
 #   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8.litertlm revision c8a3dfd7000d content 97129cb622ef
 #   LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf revision b71945805f7d content e346f3d63c9e
@@ -59,6 +67,16 @@ ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 na
 ios llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Hy-MT3-1.8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- LFM3-VL-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp
+
+# --- LFM3-Omni-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
 # --- Qwen3.5 2B w8 ---
 #   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision 35ec14774165 content c2438cb9c050
 #   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed content 1b04acba8248
@@ -69,6 +87,12 @@ ios mlx-swift mlx-community/Qwen3.5-2B-8bit long-context-1024-gen256 runs=4 cool
 ios litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+
+# --- MiniTranslator-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- LFM2-2.6B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+
+# --- LFM2-2.6B-Exp w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
@@ -89,11 +113,15 @@ ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 coo
 
 # --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
+# --- granite-4.0-micro w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+
 # --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Spark-X2.6-4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Qwen3.5-4B-3D-Coder: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: llama.cpp, mlx-swift
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -122,6 +150,8 @@ ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 coo
 # --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- Gemma 4 12B w4: no rows, no file that passed the answer check: mlx-swift
+
+# --- MiniCPM5-15B-A2.5B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Inkling 2 Mini: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

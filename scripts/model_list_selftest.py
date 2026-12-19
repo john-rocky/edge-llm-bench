@@ -335,6 +335,46 @@ def main() -> int:
     other = {"repo": "litert-community/Qwen3-0.6B", "file": "dynamic_int8.litertlm", "runtime": "litert-lm"}
     compiled = {("litert-community/Qwen3-0.6B", "Qwen3-0.6B.litertlm"): "litert-community/Qwen3-0.6B/dynamic_int8"}
     eq(ml.catalog_id(other, compiled), "litert-community/Qwen3-0.6B/dynamic_int8.litertlm", "an id in use is not given to another file")
+    # followed files: rows on the named platforms in the weekly table only, whether the model is in the round or not
+    c = copy.deepcopy(d)
+    m = c["models"][i]
+    c["models"] = [m]
+    repo = next(f["repo"] for f in m["files"] if f["runtime"] == "litert-lm")
+    m["follow"] = [{"ref": f"{repo}/new_gpu.litertlm", "on": ["mac", "android"]}]
+    for weekly_round in (True, False):
+        m["weekly_round"] = weekly_round
+        rows = {p: [x for x in ml.platform_rows(c, p, True)[0] if "new_gpu" in x] for p in ml.PLATFORMS}
+        eq([len(rows[p]) for p in ml.PLATFORMS], [len(ml.TASKS["mac"]), 0, len(ml.TASKS["android"])],
+           f"a followed file runs on its platforms each round (weekly round {weekly_round})")
+        eq([x for p in ml.PLATFORMS for x in ml.platform_rows(c, p, False)[0] if "new_gpu" in x], [],
+           "a followed file is not in the on-change table")
+    eq("file=new_gpu.litertlm" in rows["android"][0] and "backend=gpu" in rows["android"][0], True, "an Android follow row names the file, GPU")
+    eq(any(e["id"] == f"{repo}/new_gpu" for e in json.loads(ml.catalog(c))["litert-lm"]), True, "a Mac follow file is in the catalog")
+    eq(ml.covers(m, f"{repo}/new_gpu"), True, "a followed file's id is the model's")
+    m["weekly_round"] = True
+    for f in m["files"]:
+        f["answers"] = {"cpu": {"result": "pass"}}
+    same = next((ml.ref_of(f) for f in ml.platform_rows(c, "android", True)[1] if f["runtime"] == "litert-lm"), None)
+    if same:
+        m["follow"] = [{"ref": same, "on": ["mac", "android"]}]
+        lines = [x for p in ml.PLATFORMS for x in ml.platform_rows(c, p, True)[0] if not x.startswith("#") and x]
+        eq(len(lines), len(set(lines)), "a followed file that a same-bits row runs is not written twice")
+    big = copy.deepcopy(m)
+    big.update(params_b=4.5, follow=[{"ref": f"{repo}/new_gpu.litertlm", "on": ["mac", "android"]}])
+    eq(all("cooldown=300" in x for x in ml.follow_rows(big, "mac") + ml.follow_rows(big, "android") if x and not x.startswith("#")),
+       True, "a followed file of a 3B model rests before each row")
+    # an id of the app's catalog that names a file other than its own last part (Qwen3-0.6B/dynamic_int8 -> Qwen3-0.6B.litertlm)
+    clash = [(f"{r}/{f}", i) for (r, f), i in ml.compiled_ids().items()
+             if i.count("/") == 2 and f.endswith(".litertlm") and f"{r}/{f}" != f"{i}.litertlm"]
+    eq(bool(clash), True, "the app's catalog has an id that is not its file's name")
+    meant, cid = clash[0]
+    m["litert_repos"] = sorted(set(m.get("litert_repos", [])) | {cid.rsplit("/", 1)[0]})
+    m["follow"] = [{"ref": f"{cid}.litertlm", "on": ["mac"]}]
+    eq(any("already means" in e for e in ml.validate(c)), True, "a follow id that the app's catalog gives another file is an error")
+    for bad in ({"ref": "elsewhere/repo/x.litertlm", "on": ["mac"]}, {"ref": f"{repo}/x.bin", "on": ["mac"]},
+                {"ref": f"{repo}/x.litertlm", "on": ["windows"]}):
+        m["follow"] = [bad]
+        eq(any("follow" in e for e in ml.validate(c)), True, f"a bad follow entry is an error: {bad}")
     return 0
 
 

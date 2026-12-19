@@ -460,7 +460,11 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None) -> tuple[l
     runtimes = [r for r in model_files.RUNTIMES if platform != "android" or r != "mlx-swift"]
     lines, used = [], []
     for m in d["models"]:
-        if m.get("retired") or (weekly is not None and m["weekly_round"] != weekly):
+        if m.get("retired"):
+            continue
+        if weekly is not None and m["weekly_round"] != weekly:
+            if weekly:  # a followed file runs each round, the model in the weekly round or not
+                lines += follow_rows(m, platform)
             continue
         states = {s: set_state(m, s) for s in model_files.SETS}
         if "complete" not in states.values():
@@ -510,7 +514,35 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None) -> tuple[l
                     model = f["repo"] if platform == "android" else catalog_id(f, compiled)
                     lines.append(" ".join([platform, r, model, task, *o]))
                     used.append(f)
+        if weekly is not False:
+            lines += follow_rows(m, platform, {ref_of(f) for f in used})
     return lines, used
+
+
+def follow_id(ref: str) -> str:
+    """The catalog id of a followed file: its Hub reference without the extension."""
+    return re.sub(r"\.litertlm$", "", ref)
+
+
+def follow_rows(m: dict, platform: str, taken: frozenset = frozenset()) -> list[str]:
+    """Rows of the LiteRT-LM files a model follows on this platform: each round, on the GPU, whatever their bits, so a
+    rebuilt file is measured again on every engine version. No other runtime runs beside them: these are not same-bits
+    rows. `taken`: refs a same-bits row of the table already runs, left out here so no cell is written twice. A model
+    of 3B parameters or more rests before each row (matrices/README.md, Conventions)."""
+    refs = [x["ref"] for x in m.get("follow", []) if platform in x["on"] and x["ref"] not in taken]
+    if not refs:
+        return []
+    rest = ["cooldown=300"] if (m["params_b"] or 0) >= 3 else []
+    lines = ["", f"# --- {m['name']}: followed LiteRT-LM files, GPU, every engine version ---"]
+    for task in TASKS[platform]:
+        for ref in refs:
+            repo, file = ref.rsplit("/", 1)
+            if platform == "android":
+                lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
+                                       *rest, f"file={file}", "context-tokens=2048"]))
+            else:
+                lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048"]))
+    return lines
 
 
 def table(d: dict, platform: str, weekly: bool) -> str:
@@ -550,6 +582,20 @@ def catalog(d: dict) -> str:
             if f["runtime"] in ("llama.cpp", "litert-lm") and m["thinking"] is not None:  # the setting every arm runs with
                 e["chatTemplateThinking"] = m["thinking"]
             out.setdefault(f["runtime"], []).append(e)
+    for m in d["models"]:
+        for x in m.get("follow", []):
+            i = follow_id(x["ref"])
+            if m.get("retired") or not set(x["on"]) & {"mac", "ios"} or i in seen or i in compiled.values():
+                continue
+            seen.add(i)
+            repo, file = x["ref"].rsplit("/", 1)
+            e = {"id": i, "displayName": f"{m['name']} ({file})", "quantization": f"as the file name says ({file})",
+                 "hfRepoId": repo, "hfFilePatterns": [file], "primaryFile": file}
+            if m["params_b"]:
+                e["parameterCountB"] = m["params_b"]
+            if m["thinking"] is not None:
+                e["chatTemplateThinking"] = m["thinking"]
+            out.setdefault("litert-lm", []).append(e)
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
 
@@ -592,7 +638,8 @@ def weekly_tables() -> list[Path]:
 def covers(m: dict, model_id: str) -> bool:
     """True when a weekly row's model id is this model's: a tracked file's repo, or a name the list gives it."""
     return any(model_id == f["repo"] or model_id.startswith(f["repo"] + "/") for f in m["files"]) \
-        or any(model_id == i or model_id.startswith(i + "/") for i in m.get("weekly_ids", []))
+        or any(model_id == i or model_id.startswith(i + "/") for i in m.get("weekly_ids", [])) \
+        or any(model_id in (follow_id(x["ref"]), x["ref"].rsplit("/", 1)[0]) for x in m.get("follow", []))
 
 
 def record_errors(f: dict, backend: str) -> list[str]:
@@ -644,6 +691,19 @@ def validate(d: dict) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
+        own = {f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))
+        for x in m.get("follow", []):
+            ref, on = x.get("ref", ""), x.get("on", [])
+            if not re.fullmatch(r"[\w.-]+/[\w.-]+/[\w.-]+\.litertlm", ref):
+                errors.append(f"{where}: follow {ref!r} is not ORG/REPO/FILE.litertlm")
+            elif ref.rsplit("/", 1)[0] not in own:
+                errors.append(f"{where}: follow {ref} is in a repo that holds none of this model's LiteRT-LM files")
+            if not on or not set(on) <= set(PLATFORMS):
+                errors.append(f"{where}: follow {ref} names platforms {on}, not some of {list(PLATFORMS)}")
+            meant = {v: f"{r}/{f}" for (r, f), v in compiled_ids().items()}.get(follow_id(ref))
+            if meant is not None and meant != ref and set(on) & {"mac", "ios"}:
+                errors.append(f"{where}: follow {ref}: its id {follow_id(ref)} already means {meant} in the app's catalog")
+        errors += [f"{where}: follows {r} twice" for r in twice(x.get("ref") for x in m.get("follow", []))]
         agreed = model_files.agreed(m["files"], known)
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
         for f in m["files"]:
@@ -691,7 +751,10 @@ def coverage(d: dict) -> list[str]:
     for path in weekly_tables():
         for n, line in enumerate(path.read_text().splitlines(), 1):
             parts = line.split()
-            if len(parts) > 3 and not line.startswith("#") and not any(covers(m, parts[2]) for m in d["models"]):
+            # the list follows the three runtimes of the same-bits sets; a row of another runtime (core-ai, uzu, ...) is
+            # another table's matter
+            if len(parts) > 3 and not line.startswith("#") and parts[1] in model_files.RUNTIMES \
+                    and not any(covers(m, parts[2]) for m in d["models"]):
                 errors.append(f"{path.name}:{n}: {parts[2]} is measured weekly and is in no model of the list")
     return errors
 

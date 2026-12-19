@@ -20,6 +20,10 @@ mac litert-lm litert-community/Qwen3-0.6B/dynamic_int8 native-benchmark-1024x256
 mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- Xiaomi-OCR-0: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 native-benchmark-1024x256 runs=4 context-tokens=2048
+
 # --- Qwen3.5 0.8B w8 ---
 #   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 3c9bcc8abb15 content 63f10ec01fcc
 #   ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf revision 1c0b5292de5c content 49738991d8d1
@@ -31,7 +35,23 @@ mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 nativ
 mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- MiniCPM-OCR-1.0: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+
+# --- MiniCPM-V-4.7-1B: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+
 # --- LFM3-1.7B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
+
+# --- Hy-MT3-1.8B: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+
+# --- LFM3-VL-2B: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- Qwen3-1.7B w8 ---
 #   litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm revision 3e71fdc616e5 content e40599625f3e
@@ -44,7 +64,21 @@ mac litert-lm litert-community/Qwen3-1.7B/int8 native-benchmark-1024x256 runs=4 
 mac llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift Qwen/Qwen3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- LFM3-Omni-2B: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu native-benchmark-1024x256 runs=4 context-tokens=2048
+
+# --- MiniTranslator-2B: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+
 # --- Qwen3-4B: no complete set. w4 no file: llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Qwen3.5-4B-3D-Coder: followed LiteRT-LM files, GPU, every engine version ---
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- Gemma 4 E2B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
