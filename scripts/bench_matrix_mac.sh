@@ -199,15 +199,16 @@ run_ys_cell(){
 
 drop_big_caches(){
   # LiteRT-LM keeps a GPU weight cache per model file beside its other caches, as large as the weights: three
-  # models left 90 GB on 2026-12-19. One over 8 GB, written since this campaign began and open in no
-  # process, goes after its launch; every launch of such a model then builds it again (load time only).
+  # models left 90 GB on 2026-12-19, and the model-updates sitting's 19 smaller ones 27 GB the same evening.
+  # Every one written since this campaign began and open in no process goes after its launch; every launch
+  # then builds it again (load time only, before the timed runs).
   [ "$rt" = "litert-lm" ] || return 0
   local f r o
   find "${BENCH_LITERT_CACHE_DIR:-${TMPDIR:-/tmp}}" -maxdepth 1 -type f -name '*_mldrift_weight_cache.bin' \
-    -size +8388608k -newer "$OUT/session_provenance.txt" -print0 2>/dev/null | while IFS= read -r -d '' f; do
+    -newer "$OUT/session_provenance.txt" -print0 2>/dev/null | while IFS= read -r -d '' f; do
     # lsof with status 1 and nothing printed = nobody has the file open; anything else keeps the file
     r=0; o=$(lsof -t "$f" 2>&1) || r=$?
-    [ "$r" = 1 ] && [ -z "$o" ] && rm -f "$f" && echo "dropped a weight cache over 8 GB: $f"
+    [ "$r" = 1 ] && [ -z "$o" ] && rm -f "$f" && echo "dropped a weight cache: $f"
   done || true
   return 0
 }
