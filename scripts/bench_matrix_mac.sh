@@ -58,6 +58,12 @@
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+# A relative BENCH_EXTRA_CATALOG (the schedule's env: models/extra-catalog.json) is the repo's file, whatever the
+# caller's working folder; the yardstick resolves the path against its own.
+case "${BENCH_EXTRA_CATALOG:-}" in
+  ""|/*|"~"*) ;;
+  *) export BENCH_EXTRA_CATALOG="$REPO/$BENCH_EXTRA_CATALOG" ;;
+esac
 . "$REPO/scripts/lib/matrix_common.sh"
 
 # Repo-local build dir: an out-of-repo default (~/bench-dd-mac) let a fresh
