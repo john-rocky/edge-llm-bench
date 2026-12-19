@@ -1,0 +1,18 @@
+# Model updates: each model's old and new LiteRT-LM file side by side on the Mac GPU, LiteRT-LM v0.21.0, 1,024 tokens in, 256 out,
+# context 2,048 (since 2026-12-19). The ids are models/updates-pairs-catalog.json's (BENCH_EXTRA_CATALOG for these sittings)
+# and the compiled catalog's for LFM3-1.7B. The session anchor row first, as every weekly file.
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
