@@ -16,3 +16,9 @@ mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 long-context-1024-ge
 mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 context-tokens=2048
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048 long-context-1024-gen256 context-tokens=2048
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768 long-context-1024-gen256 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 long-context-1024-gen256 context-tokens=2048
