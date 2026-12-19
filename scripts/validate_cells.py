@@ -467,6 +467,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             if opts.get("beside") and plat == "android" and opts.get("engine-build") != opts["beside"]:
                 errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label "
                               "(the side build of that release, android/engine-pins.json)")
+            if opts.get("beside") and ENDURANCE_TASK.match(task):
+                errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
             if plat == "android" and rt == "llama.cpp":
                 if opts.get("backend") and opts["backend"] not in ANDROID_LLAMA_BACKENDS:
                     errors.append(f"{where}: android llama.cpp takes backend=npu|gpu (a side build's "

@@ -1692,6 +1692,8 @@ def main():
                  f"{ENGINES_DIR}/<tag>)")
     if args.ynnpack is not None and endurance_cell.ENDURANCE_TASK.match(args.task):
         ap.error("endurance-chat takes neither --ynnpack nor --no-ynnpack")
+    if args.beside and args.task.startswith("endurance-"):
+        ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
     if args.beside and args.engine_build != args.beside:
         ap.error("--beside <tag> runs the side build of that release: pass --engine-build <tag> with the same "
                  "label (its android/engine-pins.json entry; the session's pin check reads it)")
@@ -1860,6 +1862,12 @@ def main():
         # a pins entry may name its build for the record (ORT GenAI: the release AAR's
         # libraries + Maven's onnxruntime-android); the witness stays the tag's shas
         engine_version = pins.get(args.runtime, {}).get(engine_tag, {}).get("engine_version", engine_tag)
+    if args.beside and (engine_tag != args.beside or engine_version != args.beside):
+        # a beside= row stamps its own release or nothing, in a sitting or not: any other build's
+        # record would land in the pinned row's cell on the page
+        print(f"PIN MISMATCH before launch: beside={args.beside} but {binname} is {engine_version} "
+              f"({engine_artifact}) — push that release's side build (android/README.md, 'Side builds')", flush=True)
+        return 5
     if os.environ.get("BENCH_SITTING") == "1":
         # the expected build: the cell's side build, else the engine's current Android pin
         # (engine-pins.json android_pins: one place, bumped by hand); the field follows the

@@ -113,6 +113,9 @@ def parse_cells(path):
         if "ynnpack" in opts and not (opts["ynnpack"] in ("1", "0") and cell["runtime"] == "litert-lm"
                                       and opts.get("backend") == "cpu" and opts.get("engine-build")):
             raise SystemExit(f"{path}:{lineno}: ynnpack=1|0 requires litert-lm backend=cpu engine-build=<tag>")
+        if "beside" in opts and (opts.get("engine-build") != opts["beside"] or ENDURANCE_TASK.match(cell["task"])):
+            raise SystemExit(f"{path}:{lineno}: beside=<tag> requires engine-build=<tag> (the same label) and "
+                             "no endurance task (its driver runs the flat pinned build)")
         reason = cell["opts"].get("exclude") or ("manual" if cell["opts"].get("manual") else None)
         if reason:
             skipped.append((cell, reason))
@@ -246,17 +249,20 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
             # the bare runtime it always had
             identity = (cell_id(cell, True) if rnd is not None else
                         f"{arm_of(cell) if cell['opts'].get('engine-build') else cell['runtime']} "
-                        f"{cell['model_id']} {cell['task']}")
+                        f"{cell['model_id']} {cell['task']}"
+                        + (f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""))
             fh.write(f"{identity} rc={rc}\n")
     return rc
 
 
 def launch_label(cell):
-    """Launch label with the full arm for an explicit CPU override, runtime[/backend] otherwise."""
+    """Launch label with the full arm for an explicit CPU override, runtime[/backend] otherwise; a
+    beside= row says its release."""
+    tail = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
     if "ynnpack" in cell["opts"]:
-        return f"{arm_of(cell)} {cell['model_id']} {cell['task']}"
+        return f"{arm_of(cell)} {cell['model_id']} {cell['task']}{tail}"
     backend = cell["opts"].get("backend")
-    return f"{cell['runtime']}{'/' + backend if backend else ''} {cell['model_id']} {cell['task']}"
+    return f"{cell['runtime']}{'/' + backend if backend else ''} {cell['model_id']} {cell['task']}{tail}"
 
 
 def arm_of(cell):
@@ -573,7 +579,9 @@ def main():
         return 2
     os.makedirs(out_dir, exist_ok=True)
     for cell, reason in skipped:
-        line = f"CELL_SKIP {arm_of(cell) if 'ynnpack' in cell['opts'] else cell['runtime']} {cell['model_id']} {cell['task']} reason={reason}"
+        beside = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
+        line = (f"CELL_SKIP {arm_of(cell) if 'ynnpack' in cell['opts'] else cell['runtime']} {cell['model_id']} "
+                f"{cell['task']}{beside} reason={reason}")
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:
             fh.write(line + "\n")
