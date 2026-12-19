@@ -14,6 +14,19 @@
    "parameterCountB": 0.35
   },
   {
+   "id": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32",
+   "displayName": "Qwen3.5 0.8B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/Qwen3.5-0.8B",
+   "hfFilePatterns": [
+    "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+   "onDiskSizeMB": 791,
+   "parameterCountB": 0.873,
+   "chatTemplateThinking": false
+  },
+  {
    "id": "litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32",
    "displayName": "MiniCPM5-1B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
@@ -48,19 +61,6 @@
    "primaryFile": "LFM2.5-1.2B-Thinking_int8.litertlm",
    "onDiskSizeMB": 1245,
    "parameterCountB": 1.17
-  },
-  {
-   "id": "litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200",
-   "displayName": "Qwen3.5 2B (w8)",
-   "quantization": "body INT8 per channel; embedding INT8 per channel",
-   "hfRepoId": "litert-community/Qwen3.5-2B",
-   "hfFilePatterns": [
-    "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm"
-   ],
-   "primaryFile": "Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
-   "onDiskSizeMB": 2043,
-   "parameterCountB": 2.27,
-   "chatTemplateThinking": false
   },
   {
    "id": "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8",

@@ -402,14 +402,13 @@ def passed(f: dict) -> bool:
 
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
-    """The file a row runs: one that passed the answer check; for a LiteRT-LM GPU row the newest GPU build first."""
+    """The file a row runs: one that passed the answer check. For LiteRT-LM a plain file first, as the weekly tables run:
+    a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19)."""
     failed = {f["sha256"] for f in m["files"] if any(a["result"] == "fail" for a in f["answers"].values())} \
         | {sha for (_, sha, _), got in records().items() if any(a["result"] == "fail" for a in got.values())}
     files = [f for f in members(m, s, runtime) if passed(f) and f["sha256"] not in failed]  # also under another name
-    if runtime == "litert-lm" and backend == "gpu":
-        files.sort(key=lambda f: (re.findall(r"gpu.*?v(\d+)", f["file"]) or [""])[-1], reverse=True)
-    elif runtime == "litert-lm":
-        files.sort(key=lambda f: "gpu" in f["file"].lower())
+    if runtime == "litert-lm":
+        files.sort(key=lambda f: ("gpu" in f["file"].lower(), f["file"]))
     return files[0] if files else None
 
 

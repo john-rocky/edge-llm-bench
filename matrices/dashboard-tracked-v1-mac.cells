@@ -21,13 +21,13 @@ mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 native-benchmark-1024x256 run
 mac mlx-swift Qwen/Qwen3-0.6B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- Qwen3.5 0.8B w8 ---
-#   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_int8_gpu_composite_v0190.litertlm revision 3c9bcc8abb15 content 177b57e1da08
+#   litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm revision 3c9bcc8abb15 content 63f10ec01fcc
 #   ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf revision 1c0b5292de5c content 49738991d8d1
 #   mlx-community/Qwen3.5-0.8B-8bit revision 87e768fbfa03 content 69ecf711c8b5
-mac litert-lm litert-community/Qwen3.5-0.8B/int8_gpu_composite_v0190 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-0.8B/int8_gpu_composite_v0190 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 

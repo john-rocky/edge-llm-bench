@@ -45,10 +45,9 @@ android llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF long-context-1024-gen256 fi
 
 # --- Qwen3.5 2B w8 ---
 #   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision 35ec14774165 content c2438cb9c050
-#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision 35ec14774165 content 3310d2c2694c
 #   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed content 1b04acba8248
 android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-2B_int8.litertlm context-tokens=2048
-android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-2B_int8_gpu_composite_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-2B_int8.litertlm context-tokens=2048
 android llama.cpp unsloth/Qwen3.5-2B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3.5-2B-Q8_0.gguf context-tokens=2048
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
