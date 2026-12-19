@@ -68,13 +68,13 @@
           "tag": "b",
           "cells": "matrices/dashboard-text-v1-mac-b.cells",
           "mem_gb": 16,
-          "expected_hours": 1.6
+          "expected_hours": 1.9
         },
         {
           "tag": "a",
           "cells": "matrices/dashboard-text-v1-mac-a.cells",
           "mem_gb": 16,
-          "expected_hours": 2.0
+          "expected_hours": 2.5
         },
         {
           "tag": "k",
