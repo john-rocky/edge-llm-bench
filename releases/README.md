@@ -20,8 +20,8 @@ weekly variants on each platform. Android needs both `standard` and `pregpu`. Th
 iPhone each need `standard`. A pin move requires one version newer than every platform pin.
 For a local snapshot, run `./bench pin-watch --index releases/index.json`. Add `--json` for
 JSON output. Exit codes are `0` when there is no common upgrade, `10` when there is one, and
-`2` for a usage or input error. The command prints the proposed edits and archive SHA-256
-digests. The rollout date and facts about the deployed builds are recorded when a pin moves.
+`2` for a usage or input error. The command prints the new pin values and archive SHA-256
+digests; `scripts/pin_bump.py` writes the whole move.
 
 `source` says where an entry's engine versions come from: `manifest` (the release's own `release.json`), `bundle-records` (the build records inside the bundle, copied to `records/TAG/ARCHIVE/`; a LiteRT-LM version in the tag or archive names stays) or `derived` (the tag and archive names; `null` where they do not say).
 

@@ -159,8 +159,9 @@ def report(index, root):
         result["verdict"] = f"new version {target} on every platform"
         result["edits"] = pin_edits(root, target, litert, android, bundles)
         result["notes"] = [
-            "Preserve each outgoing platform block under previous and set since to the actual rollout date.",
-            "Record the deployed Android build facts in the lock and use member hashes for its build records.",
+            "The edits above are the pin values only, not the whole move (the lock's previous block, its "
+            "captures entry and the Android build facts are left out).",
+            f"The whole move: python3 scripts/pin_bump.py {target} --date <rollout date> --dry-run, then without --dry-run.",
         ]
     else:
         seen = set().union(*(versions.keys() for versions in available.values()))
