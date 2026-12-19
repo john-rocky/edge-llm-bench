@@ -39,6 +39,7 @@ RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift")
 LITERT_ORGS = ("litert-community", "mlboydaisuke")
 GGUF_ORGS = ("ggml-org", "unsloth", "bartowski", "lmstudio-community")
 MADE_REPO = "mlboydaisuke/edge-llm-bench-files"  # GGUF files made for this bench, a folder per model
+MADE_MLX_OWNER = "mlboydaisuke"  # MLX folders made for this bench: one repo each, named <model>-MLX-<set>
 SETS = {"w4": ("4", "4", "4"), "w8": ("8", "8", "8"), "w4e8": ("4", "4", "8"), "w4h8": ("4", "8", "8")}
 # .litertlm files built for one chip or for the browser: not files a CPU or GPU row can run
 TARGETED = re.compile(r"(?<![a-z])(qualcomm|sm\d{4}|tensor_g\d|google_tensor|mediatek|mt\d{4}|intel|npu|web|coreai|vl"
@@ -107,6 +108,18 @@ def made_file(path: str, base: str) -> bool:
     return folder == base.split("/")[1] and file.endswith(".gguf") and "/" not in file and file != ".gguf"
 
 
+def made_mlx(repo: str, base: str) -> bool:
+    """True for an MLX repo made for this bench for the base model: MADE_MLX_OWNER/<the base's own name>-MLX-<a set>."""
+    owner, _, name = repo.partition("/")
+    return owner == MADE_MLX_OWNER and name in {f"{base.split('/')[1]}-MLX-{s}" for s in SETS}
+
+
+def made_repo(repo: str) -> bool:
+    """True for a repo made for this bench (the GGUF folders' repo, or an MLX one): it holds no LiteRT-LM file."""
+    owner, _, name = repo.partition("/")
+    return repo == MADE_REPO or (owner == MADE_MLX_OWNER and name.endswith(tuple(f"-MLX-{s}" for s in SETS)))
+
+
 def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     """{runtime: [(repo, file)]}; the file is '' for an MLX folder. `litert_repos`: repos known to hold this model
     under another name."""
@@ -131,6 +144,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
         for repo in search(author, name):
             if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
+    found["mlx-swift"] += [(r, "") for r in search(MADE_MLX_OWNER, name) if made_mlx(r, base)]
     return found
 
 

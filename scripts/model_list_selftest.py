@@ -348,8 +348,25 @@ def main() -> int:
         eq(any(mf.MADE_REPO in e and "folder" in e for e in ml.validate(c)), bad, f"a made file at {path} is {'refused' if bad else 'taken'}")
     m["follow"] = [{"ref": f"{mf.MADE_REPO}/x.litertlm", "on": ["android"]}]
     errs = ml.validate(c)
-    eq(any("GGUF files only" in e for e in errs) and any("follow" in e and "holds none" in e for e in errs), True,
+    eq(any("holds no LiteRT-LM file" in e for e in errs) and any("follow" in e and "holds none" in e for e in errs), True,
        "the made-files repo is no LiteRT-LM alias, and no follow ref may point into it")
+    # MLX folders made for this bench: one repo each, <owner>/<model>-MLX-<set>, the set its bits say
+    for repo, want in (("mlboydaisuke/Qwen3-0.6B-MLX-w4h8", True), ("mlboydaisuke/Qwen3-0.6B-MLX-w5", False),
+                       ("mlboydaisuke/Qwen3-0.6B-Base-MLX-w4", False), ("other/Qwen3-0.6B-MLX-w4", False)):
+        eq(mf.made_mlx(repo, "Qwen/Qwen3-0.6B"), want, f"a made MLX repo {repo}")
+    c = copy.deepcopy(d)
+    m = c["models"][i]
+    x = next(f for f in m["files"] if f["runtime"] == "mlx-swift")
+    own = m["base"].split("/")[1]
+    for repo, bad in ((f"{mf.MADE_MLX_OWNER}/{own}-MLX-{x['set']}", False), (f"{mf.MADE_MLX_OWNER}/Other-MLX-{x['set']}", True),
+                      (f"{mf.MADE_MLX_OWNER}/{own}-MLX-{'w8' if x['set'] != 'w8' else 'w4'}", True)):
+        x["repo"] = repo
+        eq(any("made for the bench" in e for e in ml.validate(c)), bad, f"a made MLX repo {repo} is {'refused' if bad else 'taken'}")
+    m["litert_repos"] = [f"{mf.MADE_MLX_OWNER}/{own}-MLX-w4"]
+    m["follow"] = [{"ref": f"{mf.MADE_MLX_OWNER}/{own}-MLX-w4/x.litertlm", "on": ["android"]}]
+    errs = ml.validate(c)
+    eq(any("holds no LiteRT-LM file" in e for e in errs) and any("follow" in e and "holds none" in e for e in errs), True,
+       "a made MLX repo is no LiteRT-LM alias, and no follow ref may point into it")
     # followed files: rows on the named platforms in the weekly table only, whether the model is in the round or not
     c = copy.deepcopy(d)
     m = c["models"][i]

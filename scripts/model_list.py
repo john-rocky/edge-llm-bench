@@ -691,10 +691,11 @@ def validate(d: dict) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
-        if model_files.MADE_REPO in m.get("litert_repos", []):
-            errors.append(f"{where}: litert_repos names {model_files.MADE_REPO}, which holds GGUF files only")
-        own = ({f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))) \
-            - {model_files.MADE_REPO}
+        for x in m.get("litert_repos", []):
+            if model_files.made_repo(x):
+                errors.append(f"{where}: litert_repos names {x}, a repo made for the bench, which holds no LiteRT-LM file")
+        own = {x for x in {f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))
+               if not model_files.made_repo(x)}
         for x in m.get("follow", []):
             ref, on = x.get("ref", ""), x.get("on", [])
             if not re.fullmatch(r"[\w.-]+/[\w.-]+/[\w.-]+\.litertlm", ref):
@@ -734,6 +735,10 @@ def validate(d: dict) -> list[str]:
                 if not (f["runtime"] == "llama.cpp" and model_files.made_file(f["file"], m["base"])):
                     errors.append(f"{where}: {r}: a file of {model_files.MADE_REPO} must be a GGUF in the folder "
                                   f"{m['base'].split('/')[1]}/")
+            elif model_files.made_repo(f["repo"]):  # an MLX folder made for this bench
+                want = f"{model_files.MADE_MLX_OWNER}/{m['base'].split('/')[1]}-MLX-{f['set']}"
+                if f["runtime"] != "mlx-swift" or f["repo"] != want:
+                    errors.append(f"{where}: {r}: an MLX repo made for the bench must be {want}, as named by its set")
             elif others or not (named or f["repo"] in m.get("litert_repos", [])):
                 errors.append(f"{where}: {r}: the repo's name is {'that of ' + others[0] if others else 'not this model'}")
         for s in model_files.SETS:
