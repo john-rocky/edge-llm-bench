@@ -3402,7 +3402,7 @@ def main():
         SimpleNamespace(model_id=f"own-export/{stem}", backend="xnnpack", task="short-chat", context_tokens=None,
                         campaign_dir=os.path.join(tmp, "mac")),
         inputs, 1, True, rd("mac-short-chat-cold-1.stdout.txt"), "", 0, 1256194048, 1.619, host, host,
-        {"systemName": "macOS", "modelIdentifier": "Mac16,9"}, ["llama_main"], "61e7e881a4e3e12d38e3d102e01e15119b33395c164229fa21ab351b6a174e0e",
+        {"systemName": "macOS", "modelIdentifier": "Mac16,9"}, ["llama_main"], "9dcd02e2c51e9c6a3366e68080b4d15995648e15bce93aa58325b5367f887290",
         {k: os.path.join(tmp, "mac", f"x.{k}") for k in ("stdout", "stderr", "log")})
     unchecked = executorch_mac.validate(mac)
     ok(mac["runtime"] == "executorch-xnnpack" and mac["status"] == "ok" and mac["engineVersion"] == "v1.5.1"

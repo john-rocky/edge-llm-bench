@@ -71,7 +71,7 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   (packed by `scripts/executorch/package_executorch_mac.sh`; minimum macOS 27.0), and the Mac
   pins are that release's: unpack it and copy both runners to `.build/executorch-v1.5.1/` (or
   point `ET_MAC_RUNNER_DIR` at the unpacked directory); a runner of another build stamps
-  `unknown`. `scripts/executorch_mac.py` stamps `engineVersion` from the binary's sha256
+  `unknown` unless `BENCH_EXTRA_PINS` names it. `scripts/executorch_mac.py` stamps `engineVersion` from the binary's sha256
   against the lock.
 - Export venv: CPython 3.12, `executorch==1.5.1` (PyPI wheel; its export sources are
   byte-identical to the tag's tree), `torch==2.14.0` (the tag's `torch_pin.py`),
