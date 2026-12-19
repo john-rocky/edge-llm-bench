@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""Prepare a weekly LiteRT-LM pin move in the current benchmark checkout."""
+
+import argparse
+from contextlib import contextmanager
+from datetime import date
+import fcntl
+from http.client import HTTPException
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
+from urllib.request import urlopen
+import zlib
+
+sys.dont_write_bytecode = True
+
+from release_manifest import PLATFORMS, SHA256, VERSION, by_key, read_json, require
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/scripts"))
+from pins_add import Refused, TOOLS, build_entry, sha256_file
+from release_litert_lm_android import LIBRARY, ReleaseError, checksums
+
+PUBLIC_INDEX = "https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json"
+RELEASE_DOWNLOAD = "https://github.com/john-rocky/edge-llm-bench/releases/download"
+LOCK = Path("environment.lock.json")
+PINS = Path("android/engine-pins.json")
+BOOTSTRAP = Path("ios/BenchmarkApp/scripts/bootstrap.sh")
+REPORT = Path("pin-bump-report.md")
+BIN = Path("android/bin")
+WEEKLY = {"macos": ("standard",), "ios": ("standard",), "android": ("standard", "pregpu")}
+LOCK_BLOCKS = ("mac", "ios", "android")
+DEFAULT_TAG = re.compile(r'^(LITERTLM_TAG="\$\{LITERTLM_TAG:-)(' + VERSION + r')(\}")$', re.M)
+HISTORY_FIELDS = (
+    "tag", "since", "note", "previous", "tag_built", "observed",
+    "litert_lm_main_sha256", "gpu_so_count", "litert_lm_advanced_main_sha256",
+)
+REPORT_HEADER = "# LiteRT-LM pin move "
+
+
+def read_index(path):
+    if path is not None:
+        return read_json(path)
+    with urlopen(PUBLIC_INDEX, timeout=60) as stream:
+        return json.load(stream)
+
+
+def weekly_archives(index, target):
+    require(index["schema"] == 1, "unsupported release index schema")
+    releases = by_key(index["releases"], "tag")
+    available, missing = {}, []
+    for platform, variants in WEEKLY.items():
+        key = PLATFORMS[platform]
+        builds = index["latest"].get(key, {}).get(target, {})
+        for variant in variants:
+            choice = builds.get(variant)
+            archives = []
+            if choice:
+                release = releases[choice["tag"]]
+                release_variant = "pregpu" if release["tag"].endswith("-pregpu") else "standard"
+                require(release["platform"] == key and release_variant == variant,
+                        f"{release['tag']}: expected {key} {variant}")
+                if not release["prerelease"]:
+                    rows = by_key(release["archives"], "name")
+                    version = release["engines"].get("litert-lm", {}).get("version")
+                    for name in choice["archives"]:
+                        row = rows[name]
+                        if (row.get("litert_lm_library_version") or version) == target:
+                            archives.append((release["tag"], row))
+            if archives:
+                available[platform, variant] = archives
+            else:
+                missing.append(f"{key} {variant}")
+    require(not missing, f"{target} is missing from the weekly release index for: {', '.join(missing)}")
+    for archives in available.values():
+        for _, row in archives:
+            require(SHA256.fullmatch(row["sha256"] or ""), f"{row['name']}: missing or invalid SHA-256")
+    for variant in WEEKLY["android"]:
+        archives = available["android", variant]
+        require(len(archives) == 1, f"{target}: expected one Android {variant} archive, found {len(archives)}")
+        tag, row = archives[0]
+        require(re.fullmatch(r"android-litert-lm-[A-Za-z0-9][A-Za-z0-9._-]*", tag)
+                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.tar\.gz", row["name"])
+                and type(row["bytes"]) is int and row["bytes"] > 0,
+                f"{target}: invalid Android {variant} archive entry")
+    return available
+
+
+def checkout_path(root, relative):
+    path = root / relative
+    require(path.resolve() == path, f"{relative}: expected a path inside this checkout without symlinks")
+    return path
+
+
+@contextmanager
+def checkout_lock(root):
+    # Lock the directory so that dry runs and refused moves leave no lock file.
+    fd = os.open(root, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("another pin move is using this checkout") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def current_tag(litert, pins, bootstrap, target, expected):
+    matches = list(DEFAULT_TAG.finditer(bootstrap))
+    require(len(matches) == 1, f"{BOOTSTRAP}: expected one LiteRT-LM default")
+    tags = {f"{LOCK} {block}": litert[block]["tag"] for block in LOCK_BLOCKS}
+    tags[str(PINS)] = pins["android_pins"]["litert-lm"]
+    tags[str(BOOTSTRAP)] = matches[0][2]
+    for field in ("tag_built", "observed"):
+        if field in litert["android"]:
+            tags[f"{LOCK} android.{field}"] = litert["android"][field]
+    require(len(set(tags.values())) == 1,
+            "old pin mismatch: " + ", ".join(f"{path}={tag}" for path, tag in tags.items()))
+    old = next(iter(tags.values()))
+    require(re.fullmatch(VERSION, old), f"invalid old pin {old!r}")
+    if old == target and expected:
+        require(all(litert[block].get("previous", {}).get("tag") == expected for block in LOCK_BLOCKS),
+                f"{target} is already pinned, but the previous platform pins do not all match {expected}")
+    elif expected:
+        require(old == expected, f"old pin mismatch: expected {expected}, found {old}")
+    require(tuple(map(int, target[1:].split("."))) >= tuple(map(int, old[1:].split("."))),
+            f"target {target} is older than the current pin {old}")
+    return old
+
+
+def matrix_edits(root, files, old, target):
+    pattern = re.compile(rf"(?<!\S)engine-build={re.escape(old)}-pregpu(?!\S)")
+    edits, counts = {}, {}
+    for path in files:
+        source = checkout_path(root, path).read_bytes().decode("utf-8")
+        lines, count = [], 0
+        for raw in source.splitlines(keepends=True):
+            row, mark, comment = raw.partition("#")
+            if row.split()[:2] == ["android", "litert-lm"]:
+                row, changed = pattern.subn(f"engine-build={target}-pregpu", row)
+                count += changed
+            lines.append(row + mark + comment)
+        if count:
+            edits[path] = "".join(lines).encode("utf-8")
+            counts[path] = count
+    return edits, counts
+
+
+def download_archive(release_tag, row, path):
+    name = row["name"]
+    url = f"{RELEASE_DOWNLOAD}/{quote(release_tag, safe='')}/{quote(name, safe='')}"
+    remaining = row["bytes"]
+    with urlopen(url, timeout=60) as response, path.open("xb") as dest:
+        while chunk := response.read(1 << 20):
+            remaining -= len(chunk)
+            require(remaining >= 0, f"{name}: exceeds indexed size")
+            dest.write(chunk)
+    require(remaining == 0 and sha256_file(path) == row["sha256"].lower(),
+            f"{name}: archive size or SHA-256 differs from index")
+
+
+def stage_android(stage, archive, label, target, pregpu):
+    release_tag, row = archive
+    name = row["name"]
+    compressed = stage / name
+    download_archive(release_tag, row, compressed)
+    directory = stage / label
+    directory.mkdir()
+    top = name.removesuffix(".tar.gz")
+    members = set()
+    with tarfile.open(compressed, "r|gz") as tar:
+        for member in tar:
+            if member.name == top and member.isdir():
+                continue
+            prefix, _, filename = member.name.partition("/")
+            valid_name = filename in (*TOOLS, "SHA256SUMS") or LIBRARY.fullmatch(filename)
+            require(prefix == top and valid_name and member.isfile() and filename not in members,
+                    f"{name}: unexpected or duplicate archive member {member.name!r}")
+            members.add(filename)
+            dest = directory / filename
+            with tar.extractfile(member) as source, dest.open("xb") as output:
+                shutil.copyfileobj(source, output, length=1 << 20)
+            dest.chmod(0o755 if filename in TOOLS else 0o644)
+    require("SHA256SUMS" in members, f"{name}: missing SHA256SUMS")
+    declared = checksums((directory / "SHA256SUMS").read_text(encoding="utf-8"))
+    entry = build_entry(label, directory, requested=target, observed=target,
+                        note=f"Verified public benchmark release {release_tag}, archive {name}.",
+                        engine_version=target if pregpu else None)
+    actual = {**entry["so_files"], **{tool: entry[f"{tool}_sha256"] for tool in TOOLS}}
+    require(declared == actual, f"{name}: archive members differ from SHA256SUMS")
+    print(f"Verified {name} ({row['bytes']} bytes, sha256 {row['sha256']}); {len(actual)} payload files")
+    return directory, entry, actual
+
+
+def check_local_build(directory, actual):
+    if not directory.exists():
+        return
+    require(directory.is_dir(), f"{directory}: expected a build directory")
+    for name, digest in actual.items():
+        file = directory / name
+        require(not file.is_symlink() and file.is_file() and sha256_file(file) == digest,
+                f"{file}: existing local build differs from the release archive")
+        if name in TOOLS:
+            require(file.stat().st_mode & 0o111, f"{file}: existing local tool is not executable")
+    require({file.name for file in directory.glob("*.so")} == set(actual) - set(TOOLS),
+            f"{directory}: existing shared libraries differ from the release archive")
+    manifest = directory / "SHA256SUMS"
+    require(not manifest.is_symlink() and manifest.is_file()
+            and checksums(manifest.read_text(encoding="utf-8")) == actual,
+            f"{manifest}: expected checksums for the release archive files")
+
+
+def register_android(pins, label, entry):
+    records = pins["litert-lm"]
+    if label in records:
+        existing = records[label]
+        for key, value in entry.items():
+            if key != "built":
+                require(existing.get(key, value) == value,
+                        f"{PINS}: existing {label} {key} differs from the release archive")
+        records[label] = {**entry, **existing}  # Keep provenance already recorded for these bytes.
+    else:
+        records[label] = entry
+
+
+def update_lock(litert, flat, archives, target, since):
+    common = f"Weekly LiteRT-LM pin prepared for every platform from {since}."
+    notes = {
+        "mac": f"{common} macOS bootstrap defaults to {target}. Confirm the vendored build before rollout.",
+        "ios": f"{common} iOS bootstrap defaults to {target}. Confirm the installed app before rollout.",
+        "android": f"{common} The CPU build is {target} and the GPU side build is {target}-pregpu. "
+                   "Hashes below are from the verified flat archive.",
+    }
+    for block in LOCK_BLOCKS:
+        pin = litert[block]
+        previous = {key: pin[key] for key in HISTORY_FIELDS if key in pin}
+        pin.update(tag=target, since=since, previous=previous, note=notes[block])
+    litert["android"].update(
+        tag_built=target, observed=target, gpu_so_count=len(flat["so_files"]),
+        **{f"{tool}_sha256": flat[f"{tool}_sha256"] for tool in TOOLS},
+    )
+    litert["captures"][f"{since} Android, Mac and iPhone dashboard pin"] = {
+        "tag": target,
+        "artifacts": {row["name"]: f"sha256:{row['sha256']}"
+                      for platform in ("ios", "macos") for _, row in archives[platform, "standard"]},
+        "note": "Indexed iOS and macOS benchmark archives for the weekly pin.",
+    }
+
+
+def json_edit(data, original):
+    text = json.dumps(data, indent=2, ensure_ascii=b"\\u" in original)
+    return text.encode("utf-8") + (b"\n" if original.endswith(b"\n") else b"")
+
+
+def review_report(root, old, target, since, archives):
+    patch_dir = checkout_path(root, Path("ios/BenchmarkApp/patches"))
+    patches = sorted(patch_dir.glob(f"*{old}*.patch"))
+    lines = [
+        f"{REPORT_HEADER}{old} to {target}", "", f"Weekly rollout date: {since}.", "",
+        "## Public benchmark archives", "",
+    ]
+    for (platform, variant), choices in archives.items():
+        for _, row in choices:
+            lines.append(f"- {platform} {variant}: `{row['name']}` (SHA-256 `{row['sha256']}`)")
+    lines.extend([
+        "", "## Review before rollout", "",
+        "- Compare the Android CLI's arguments and output with `android/bench/run_cell.py`, "
+        "`android/bench/parsers.py`, `android/bench/selftest.py`, `android/bench/test_longctx*.py`, "
+        "`android/bench/testdata/litert-lm/`, and `android/ddp/*`. Check prompt and thought-channel "
+        "handling and the pinned test commands.",
+        "- Review unsupported rows in `matrices/dashboard-text-v1*.cells`, `matrices/*-android-*.cells`, "
+        "`matrices/dashboard-stress*.cells`, `matrices/dashboard-ddp*.cells`, and "
+        "`matrices/qwen35-protocol-s26-android.cells`. Check the Gemma 4 26B Mac short-chat context "
+        "and the Qwen3.5 thinking settings using the new release's outputs.",
+        "- Check `ios/BenchmarkApp/scripts/bootstrap.sh` and the Swift patches under "
+        "`ios/BenchmarkApp/patches/`. Verify the new tag's Package.swift ZIP references and "
+        "decide which patches to reapply, especially the BenchmarkInfo turn counts.",
+    ])
+    lines.extend(f"  - `{patch.relative_to(root)}`" for patch in patches)
+    lines.extend([
+        "- Review the Mac yardstick's small and large answer sets, the iPhone app's 12 answer rows, "
+        "and each Android phone's answers. The manual checklist names `w0210_mac.sh`, "
+        "`w0210_ios.sh`, `answers/ios_install.sh`, `answers/phone.sh`, and `answers/android.cells`.",
+        "- Check response content, engine stamps and row failures. Record the deployed builds and "
+        "Apple framework ZIP hashes in the lock when verified.", "",
+    ])
+    return "\n".join(lines).encode("utf-8")
+
+
+def validate(root, files):
+    regression = [path for path in files if path.match("release-regression-*.cells")]
+    require(regression and Path("matrices/anchors.cells") in files,
+            "expected release-regression matrices and matrices/anchors.cells")
+    validator = checkout_path(root, Path("scripts/validate_cells.py"))
+    checkout_path(root, Path("ops/dashboard-v1/schedule.json"))
+    sys.stdout.flush()
+    for args in (files, ["--require-anchor", *regression, "matrices/anchors.cells"]):
+        subprocess.run([sys.executable, "-B", str(validator.relative_to(root)), *map(str, args)],
+                       cwd=root, check=True)
+
+
+def apply(root, stage, edits, builds, files):
+    replacements = []
+    for number, (relative, updated) in enumerate(edits.items()):
+        path = checkout_path(root, relative)
+        new = stage / f"edit-{number}"
+        backup = stage / f"backup-{number}" if path.exists() else None
+        if backup is not None:
+            shutil.copy2(path, backup)
+        new.write_bytes(updated)
+        if backup is not None:
+            shutil.copymode(backup, new)
+        replacements.append((new, path, backup))
+    installed = []
+    bin_path = checkout_path(root, BIN)
+    made_bin = bool(builds) and not bin_path.exists()
+    if made_bin:
+        bin_path.mkdir()
+    try:
+        for new, path, backup in [*builds, *replacements]:
+            new.replace(path)
+            installed.append((path, backup))
+        validate(root, files)
+    except (Exception, KeyboardInterrupt):
+        for path, backup in reversed(installed):
+            if backup is not None:
+                backup.replace(path)
+            elif path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        if made_bin:
+            bin_path.rmdir()
+        raise
+
+
+def move(root, args, archives):
+    lock_path, pins_path, bootstrap_path = (checkout_path(root, path) for path in (LOCK, PINS, BOOTSTRAP))
+    lock_bytes, pins_bytes, bootstrap = lock_path.read_bytes(), pins_path.read_bytes(), bootstrap_path.read_bytes()
+    lock, pins = json.loads(lock_bytes), json.loads(pins_bytes)
+    litert = lock["arms"]["litert-lm"]
+    text = bootstrap.decode("utf-8")
+    old = current_tag(litert, pins, text, args.target, args.old)
+    if old == args.target:
+        print(f"{args.target} is already pinned on every platform.")
+        return
+    require(all(args.date >= litert[block]["since"] for block in LOCK_BLOCKS),
+            "--date precedes a current platform pin")
+    capture = f"{args.date} Android, Mac and iPhone dashboard pin"
+    require(capture not in litert["captures"], f"{LOCK}: already has a capture for {args.date}")
+    files = sorted(path.relative_to(root) for path in checkout_path(root, Path("matrices")).glob("*.cells"))
+    edits, counts = matrix_edits(root, files, old, args.target)
+    report_path = checkout_path(root, REPORT)
+    if report_path.exists():
+        require(report_path.read_bytes().startswith(REPORT_HEADER.encode()),
+                f"{REPORT}: existing file is not a pin move report")
+    report = review_report(root, old, args.target, args.date, archives)
+    print(f"{old} -> {args.target} on {args.date}")
+    print(f"{LOCK}: update mac, ios and android tags and dates, preserve previous pins, add capture")
+    print(f"{BOOTSTRAP}: update default LITERTLM_TAG")
+    print(f"{PINS}: update the Android default and record the verified standard and pregpu member hashes")
+    for variant in WEEKLY["android"]:
+        label = args.target if variant == "standard" else f"{args.target}-pregpu"
+        destination = BIN / label
+        checkout_path(root, destination)
+        _, row = archives["android", variant][0]
+        print(f"{destination}: install {row['name']} (sha256 {row['sha256']})")
+    for path, count in counts.items():
+        print(f"{path}: update engine-build in {count} row(s)")
+    print(f"{REPORT}: write rollout review checklist")
+    if args.dry_run:
+        print("Dry run: no archives downloaded and no files written.")
+        return
+
+    with TemporaryDirectory(prefix=".pin-bump-", dir=root) as temporary:
+        stage, builds = Path(temporary), []
+        for variant in WEEKLY["android"]:
+            pregpu = variant == "pregpu"
+            label = f"{args.target}-pregpu" if pregpu else args.target
+            unpacked, entry, hashes = stage_android(stage, archives["android", variant][0],
+                                                   label, args.target, pregpu)
+            register_android(pins, label, entry)
+            destination = checkout_path(root, BIN / label)
+            check_local_build(destination, hashes)
+            if not destination.exists():
+                builds.append((unpacked, destination, None))
+
+        pins["android_pins"]["litert-lm"] = args.target
+        update_lock(litert, pins["litert-lm"][args.target], archives, args.target, args.date)
+        edits.update({
+            LOCK: json_edit(lock, lock_bytes),
+            PINS: json_edit(pins, pins_bytes),
+            BOOTSTRAP: DEFAULT_TAG.sub(lambda m: m[1] + args.target + m[3], text).encode("utf-8"),
+            REPORT: report,
+        })
+        apply(root, stage, edits, builds, files)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", help="stable LiteRT-LM tag, e.g. v0.21.0")
+    parser.add_argument("--date", required=True, help="weekly rollout date (YYYY-MM-DD)")
+    parser.add_argument("--from", dest="old", metavar="TAG", help="require this current pin")
+    parser.add_argument("--index", type=Path, help="read a local snapshot of the release index")
+    parser.add_argument("--dry-run", action="store_true", help="print edits without writing or downloading archives")
+    args = parser.parse_args(argv)
+    try:
+        for tag in (args.target,) if args.old is None else (args.target, args.old):
+            require(re.fullmatch(VERSION, tag), f"invalid stable LiteRT-LM tag {tag!r}")
+        require(date.fromisoformat(args.date).isoformat() == args.date, "--date must be YYYY-MM-DD")
+        root = Path.cwd().resolve()
+        shared = (Path.home() / "code/edge-llm-bench").resolve()
+        require(not root.is_relative_to(shared), "use a separate checkout from ~/code/edge-llm-bench")
+        require((root / "scripts/validate_cells.py").is_file(), "run from the benchmark checkout root")
+        with checkout_lock(root):
+            move(root, args, weekly_archives(read_index(args.index), args.target))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, HTTPException, EOFError, zlib.error,
+            tarfile.TarError, subprocess.CalledProcessError, Refused, ReleaseError) as error:
+        print(f"{parser.prog}: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

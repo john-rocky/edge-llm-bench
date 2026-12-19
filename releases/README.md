@@ -25,6 +25,23 @@ digests. The rollout date and facts about the deployed builds are recorded when 
 
 `source` says where an entry's engine versions come from: `manifest` (the release's own `release.json`), `bundle-records` (the build records inside the bundle, copied to `records/TAG/ARCHIVE/`; a LiteRT-LM version in the tag or archive names stays) or `derived` (the tag and archive names; `null` where they do not say).
 
+## Prepare a weekly LiteRT-LM pin move
+
+Run the command from the root of a separate checkout.
+
+```sh
+python3 scripts/pin_bump.py v0.21.0 --date 2026-12-19 --from v0.19.0 --dry-run
+```
+
+Remove `--dry-run` to apply it. The command reads the public index by default.
+`--index PATH` selects a local copy of the index. `--from TAG` checks the
+expected old pin against the lock, Android registry, and Apple bootstrap.
+
+The command verifies the two Android archives, updates the pin files and matching
+Android LiteRT-LM rows in `matrices/*.cells`, and runs the matrix and anchor
+checks. `pin-bump-report.md` lists the command, row, patch, and device-output
+reviews needed before rollout.
+
 ## Update it after a release
 
 From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `macos-yardstick` or `ios-yardstick` are indexed.

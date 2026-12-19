@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Fixture tests for the weekly LiteRT-LM pin move."""
+from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
+import io
+import json
+from pathlib import Path
+import re
+import shutil
+import tarfile
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import pin_bump
+
+
+ROOT = Path(__file__).resolve().parents[1]
+OLD = "v900.0.0"
+TARGET = "v900.0.1"
+DATE = "2099-01-06"
+ROWS = Path("matrices/dashboard-text-v1-android-a.cells")
+ANCHORS = Path("matrices/anchors.cells")
+REGRESSION = Path("matrices/release-regression-litert.cells")
+
+
+def archive_bytes(name, payloads):
+    output = io.BytesIO()
+    payloads = {**payloads, "SHA256SUMS": "".join(
+        f"{sha256(data).hexdigest()}  {filename}\n" for filename, data in payloads.items()
+    ).encode()}
+    with tarfile.open(fileobj=output, mode="w:gz") as tar:
+        top = name.removesuffix(".tar.gz")
+        for filename, data in payloads.items():
+            info = tarfile.TarInfo(f"{top}/{filename}")
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return output.getvalue()
+
+
+class PinBumpTest(unittest.TestCase):
+    def setUp(self):
+        work = TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name).resolve()
+        for relative in (pin_bump.LOCK, pin_bump.PINS, pin_bump.BOOTSTRAP,
+                         ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py",
+                         "ops/dashboard-v1/schedule.json"):
+            target = self.root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / relative, target)
+
+        lock_path = self.root / pin_bump.LOCK
+        lock = json.loads(lock_path.read_text())
+        litert = lock["arms"]["litert-lm"]
+        original_tag = litert["mac"]["tag"]
+        for block in pin_bump.LOCK_BLOCKS:
+            litert[block].update(tag=OLD, since="2099-01-01")
+        litert["android"].update(tag_built=OLD, observed=OLD)
+        lock_path.write_text(json.dumps(lock, indent=2) + "\n")
+        pins_path = self.root / pin_bump.PINS
+        pins = json.loads(pins_path.read_text())
+        pins["android_pins"]["litert-lm"] = OLD
+        pins_path.write_text(json.dumps(pins, indent=2) + "\n")
+        bootstrap = self.root / pin_bump.BOOTSTRAP
+        bootstrap.write_text(bootstrap.read_text().replace(f"LITERTLM_TAG:-{original_tag}", f"LITERTLM_TAG:-{OLD}"))
+        patch_dir = self.root / "ios/BenchmarkApp/patches"
+        patch_dir.mkdir()
+        (patch_dir / f"litert-lm-swift-benchmarkinfo-turns-{OLD}.patch").touch()
+
+        for relative in (ROWS, ANCHORS, REGRESSION):
+            path = self.root / relative
+            path.write_text(re.sub(r"engine-build=v[0-9]+\.[0-9]+\.[0-9]+-pregpu(?=\s|$)",
+                                   f"engine-build={OLD}-pregpu", path.read_text()))
+        source = self.root / ROWS
+        self.comment = f"# historical reference engine-build={OLD}-pregpu\n"
+        self.other = f"android litert-lm org/other short-chat backend=gpu engine-build={OLD}-pregpu-special\n"
+        active = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu file=fixture.litertlm\n"
+        with source.open("a", encoding="utf-8") as stream:
+            stream.write(self.comment + self.other + active)
+
+        self.downloads, self.payloads = {}, {}
+        self.index = {"schema": 1, "latest": {}, "releases": []}
+        for platform, variants in pin_bump.WEEKLY.items():
+            platform_key = pin_bump.PLATFORMS[platform]
+            choices = self.index["latest"].setdefault(platform_key, {TARGET: {}})[TARGET]
+            for variant in variants:
+                label = f"{TARGET}-pregpu" if variant == "pregpu" else TARGET
+                tag = f"android-litert-lm-{label}" if platform == "android" else f"{platform}-fixture"
+                name = f"litert-lm-{label}-{platform_key}.tar.gz"
+                payloads = {tool: f"{label} {tool}".encode() for tool in pin_bump.TOOLS}
+                payloads["libwebgpu_dawn.so"] = b"shared library fixture"
+                if variant == "pregpu":
+                    payloads["libLiteRtClGlAccelerator.so"] = b"prebuilt accelerator fixture"
+                body = archive_bytes(name, payloads)
+                if platform == "android":
+                    self.downloads[f"{pin_bump.RELEASE_DOWNLOAD}/{tag}/{name}"] = body
+                    self.payloads[label] = payloads
+                self.index["releases"].append({
+                    "tag": tag, "platform": platform_key, "prerelease": False,
+                    "engines": {"litert-lm": {"version": TARGET}},
+                    "archives": [{"name": name, "sha256": sha256(body).hexdigest(), "bytes": len(body),
+                                  "litert_lm_library_version": TARGET}],
+                })
+                choices[variant] = {"tag": tag, "archives": [name]}
+        self.index_path = self.root / "release-fixture.json"
+
+    def snapshot(self):
+        return {path.relative_to(self.root): (path.read_bytes(), path.stat().st_mode, path.stat().st_mtime_ns)
+                for path in self.root.rglob("*") if path.is_file()}
+
+    def run_bump(self, *options, allow_downloads=False):
+        expected_before = self.snapshot()
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (patch("pin_bump.Path.cwd", return_value=self.root),
+              patch("pin_bump.urlopen", side_effect=lambda url, **_: io.BytesIO(self.downloads[url])) as get,
+              redirect_stdout(stdout), redirect_stderr(stderr)):
+            status = pin_bump.main([TARGET, "--date", DATE, "--index", str(self.index_path), *options])
+        if not allow_downloads:
+            get.assert_not_called()
+            self.assertEqual(self.snapshot(), expected_before)
+            self.assertFalse((self.root / pin_bump.BIN).exists() and
+                             pin_bump.REPORT not in expected_before)
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def write_index(self):
+        self.index_path.write_text(json.dumps(self.index), encoding="utf-8")
+
+    def test_missing_platform_and_variant(self):
+        self.index["latest"]["ios-arm64"] = {}
+        del self.index["latest"]["android-arm64"][TARGET]["pregpu"]
+        self.write_index()
+        status, _, error = self.run_bump()
+        self.assertEqual(status, 2)
+        self.assertIn("ios-arm64 standard", error)
+        self.assertIn("android-arm64 pregpu", error)
+
+    def test_archive_holds_another_library_version(self):
+        self.index["releases"][0]["archives"][0]["litert_lm_library_version"] = OLD
+        self.write_index()
+        status, _, error = self.run_bump()
+        self.assertEqual(status, 2)
+        self.assertIn("macos-arm64 standard", error)
+
+    def test_dry_run(self):
+        self.write_index()
+        status, plan, error = self.run_bump("--dry-run")
+        self.assertEqual(status, 0, error)
+        self.assertIn(f"{OLD} -> {TARGET}", plan)
+        self.assertIn(str(ROWS), plan)
+        self.assertIn(str(pin_bump.REPORT), plan)
+
+    def test_full_move_and_repeat(self):
+        self.write_index()
+        old_lock = pin_bump.read_json(self.root / pin_bump.LOCK)["arms"]["litert-lm"]
+        status, _, error = self.run_bump("--from", OLD, allow_downloads=True)
+        self.assertEqual(status, 0, error)
+        lock = pin_bump.read_json(self.root / pin_bump.LOCK)["arms"]["litert-lm"]
+        pins = pin_bump.read_json(self.root / pin_bump.PINS)
+        for platform in pin_bump.LOCK_BLOCKS:
+            self.assertEqual(lock[platform]["tag"], TARGET)
+            self.assertEqual(lock[platform]["since"], DATE)
+            for key, value in lock[platform]["previous"].items():
+                self.assertEqual(value, old_lock[platform][key])
+            self.assertEqual(lock[platform]["previous"]["tag"], OLD)
+        capture = lock["captures"][f"{DATE} Android, Mac and iPhone dashboard pin"]
+        self.assertEqual(capture["tag"], TARGET)
+        self.assertEqual(len(capture["artifacts"]), 2)
+        self.assertEqual(pins["android_pins"]["litert-lm"], TARGET)
+        for label, payloads in self.payloads.items():
+            for name, data in payloads.items():
+                installed = self.root / pin_bump.BIN / label / name
+                self.assertEqual(installed.read_bytes(), data)
+                digest = sha256(data).hexdigest()
+                if name in pin_bump.TOOLS:
+                    self.assertTrue(installed.stat().st_mode & 0o111)
+                    self.assertEqual(pins["litert-lm"][label][f"{name}_sha256"], digest)
+                    if label == TARGET:
+                        self.assertEqual(lock["android"][f"{name}_sha256"], digest)
+                else:
+                    self.assertEqual(pins["litert-lm"][label]["so_files"][name], digest)
+        self.assertIn(f'LITERTLM_TAG:-{TARGET}', (self.root / pin_bump.BOOTSTRAP).read_text())
+        changed = (self.root / ROWS).read_text()
+        self.assertIn(f"engine-build={TARGET}-pregpu ", changed)
+        self.assertIn(self.comment, changed)
+        self.assertIn(self.other, changed)
+        report = (self.root / pin_bump.REPORT).read_text()
+        self.assertIn(f"litert-lm-swift-benchmarkinfo-turns-{OLD}.patch", report)
+        self.assertIn("android/bench/test_longctx*.py", report)
+        status, message, error = self.run_bump("--from", OLD)
+        self.assertEqual(status, 0, error)
+        self.assertIn("already pinned", message)
+
+    def test_wrong_expected_pin(self):
+        self.write_index()
+        status, _, error = self.run_bump("--from", "v0.19.0")
+        self.assertEqual(status, 2)
+        self.assertIn(f"expected v0.19.0, found {OLD}", error)
+
+    def test_disagreeing_platform_pins(self):
+        self.write_index()
+        path = self.root / pin_bump.BOOTSTRAP
+        path.write_text(path.read_text().replace(f"LITERTLM_TAG:-{OLD}", "LITERTLM_TAG:-v0.20.0"))
+        status, _, error = self.run_bump()
+        self.assertEqual(status, 2)
+        self.assertIn("old pin mismatch", error)
+
+    def test_bad_archive_digest_leaves_checkout_unchanged(self):
+        for release in self.index["releases"]:
+            if release["tag"] == f"android-litert-lm-{TARGET}-pregpu":
+                release["archives"][0]["sha256"] = "0" * 64
+        self.write_index()
+        before = self.snapshot()
+        status, _, error = self.run_bump(allow_downloads=True)
+        self.assertEqual(status, 2)
+        self.assertIn("SHA-256 differs from index", error)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse((self.root / pin_bump.BIN).exists())
+
+    def test_failed_anchor_check_rolls_back_files_and_binaries(self):
+        self.write_index()
+        path = self.root / REGRESSION
+        path.write_text(path.read_text().replace(" anchor=1", ""))
+        before = self.snapshot()
+        status, _, error = self.run_bump(allow_downloads=True)
+        self.assertEqual(status, 2)
+        self.assertIn("--require-anchor", error)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse((self.root / pin_bump.BIN).exists())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
