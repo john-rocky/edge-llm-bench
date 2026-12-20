@@ -1,5 +1,5 @@
 # Android split t of dashboard-text-v1.cells. LiteRT-LM GPU uses v0.21.0-pregpu.
-# beside twins (2026-12-20): each llama.cpp CPU line is followed by its engine-build=b13368 beside=b13368 twin, the b13368 release run
+# beside twins (2026-12-20): each llama.cpp CPU line but the anchor is followed by its engine-build=b13368 beside=b13368 twin, the b13368 release run
 # from engines/b13368 in the same set of runs (docs/dashboard-cells-v1.md, beside lines); the pinned row stays b12986. The time lines below count the pinned rows only: each twin adds one launch per round.
 # The anchor phase already pushed the shared GGUF. Count each new file once across both tasks.
 # Qwen3.5 (one .litertlm for CPU and GPU + GGUF) and LFM3 (CPU + GPU + GGUF) pushes, in bytes from the 2026-12-19 Hub listing
