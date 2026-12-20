@@ -1,0 +1,2 @@
+CELL_SKIP mlx-swift mlx-community/Qwen4-35B-A3B-4bit short-chat reason=pinned-mlx-swift-lm-has-no-qwen4
+CELL_SKIP mlx-swift mlx-community/Qwen4-35B-A3B-4bit long-context-1024-gen256 reason=pinned-mlx-swift-lm-has-no-qwen4
