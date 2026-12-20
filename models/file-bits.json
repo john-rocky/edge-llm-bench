@@ -1146,6 +1146,47 @@
    }
   }
  },
+ "0e516292eca02eec2755f286d1a1e93e5756209a6b31d90a7557e6880a5b0b03": {
+  "read_from": "mlboydaisuke/G9v3-3B-MLX-w8",
+  "format": "mlx",
+  "bpw": 9.0,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2453667840,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "0e9fdf207ebccd3763024b8a33a65eeb3b7b522fae320dce865ee9df4a3a3cdd": {
   "read_from": "ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0.gguf",
   "format": "gguf",
@@ -3453,6 +3494,47 @@
     },
     "forms": {
      "Q6_K": 1.0
+    }
+   }
+  }
+ },
+ "3419435aa7dcfec7ba4ddc153266a6b2c37b1ac2dab19d416939b992ab8b67ec": {
+  "read_from": "mlboydaisuke/G9v3-3B-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.716,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2453667840,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
     }
    }
   }
@@ -6453,6 +6535,36 @@
    }
   }
  },
+ "5a0e4e044d62e9bd8bd179d36f4087e347a763233600c261ffab4bcb56b4c5a0": {
+  "read_from": "mlboydaisuke/Qwen3.5-4B-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.605,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569090560,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "5a3bfad2493c71434d5b30f24dbd12c0646c3f5800bdeca57aa5d5c006e2e9b2": {
   "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0190.litertlm",
   "format": "litertlm",
@@ -9342,6 +9454,47 @@
    }
   }
  },
+ "7ff149d09db49debd7ee72ede210b8b44e183e87687bdf65d6f8b5100059a056": {
+  "read_from": "mlboydaisuke/granite-4.2-3b-MLX-w8",
+  "format": "mlx",
+  "bpw": 9.0,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "80876a886cbb451a525d4542eeb95b80a094062b0c790abc64578599d51adefc": {
   "read_from": "unsloth/Falcon-H1R-7B-GGUF/Falcon-H1R-7B-Q4_0.gguf",
   "format": "gguf",
@@ -10480,6 +10633,47 @@
     },
     "forms": {
      "8-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "8eea13b2ba54685fc376cef8a8b5d2b171ee2e3094362a576484394c27614e93": {
+  "read_from": "mlboydaisuke/Qwen3.5-9B-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.909,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
     }
    }
   }
@@ -13828,6 +14022,47 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "b804f00e22f19691593a73f9c4ef8195d6d063335cac7d989a6c679575c95686": {
+  "read_from": "mlboydaisuke/granite-4.2-3b-MLX-w4e8",
+  "format": "mlx",
+  "bpw": 5.281,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
     }
    }
   }

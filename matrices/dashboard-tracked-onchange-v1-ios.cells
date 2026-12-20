@@ -170,7 +170,9 @@ ios litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 native-benchmark-102
 ios llama.cpp LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- G9v3-3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
+# --- G9v3-3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+
+# --- G9v3-3B w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -185,7 +187,9 @@ ios litert-lm litert-community/granite-4.0-micro/granite-4.0-micro_int8 native-b
 ios llama.cpp ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- Granite 4.2 3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Granite 4.2 3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+
+# --- Granite 4.2 3B w4e8: no rows, no file that passed the answer check: litert-lm
 
 # --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -205,6 +209,8 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3
 ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
+
+# --- Qwen3.5 4B w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
@@ -229,6 +235,8 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 # --- Ornith-1.5-9B (Q4_K_M) w8: no rows, iphone18pro: the largest file is 9.8 GB, over this device's 5.0 GB
 
 # --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
+
+# --- Qwen3.5 9B w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- Gemma 4 12B w4: no rows, iphone18pro: the largest file is 6.9 GB, over this device's 5.0 GB
 
