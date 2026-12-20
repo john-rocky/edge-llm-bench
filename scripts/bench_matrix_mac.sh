@@ -26,7 +26,8 @@
 # only (records stamp core-ai-ane; nothing is passed), and its native-benchmark-* rows
 # run the same measurement in-process: yardstick --coreai-native-benchmark <P>x<D>
 # --runs N (N timed trials after the warmup trial), the lines appended to the cell's
-# .jsonl like LiteRT-LM's --litert-native-benchmark rows (import: docs/coreai-arm-v1.md).
+# .jsonl as console lines; native_import lifts them into app-path-native/ records after the
+# cell (scripts/import_native_benchmark.py --schema-v1, docs/coreai-arm-v1.md; since 2026-12-20).
 # mlx-swift native-benchmark-* rows run yardstick --mlx-native-benchmark <P>x<D> --runs N
 # (MLXRuntime.nativeBenchmark: forced counts, token ids, one model load, run 1 cold), the
 # same line shape with runtime=mlx-swift, appended to the cell's .jsonl.
@@ -337,11 +338,99 @@ run_npu_cell(){
 }
 
 run_capture(){
-  case "$rt" in
-    onnxruntime-genai) run_ort_cell ;;
-    litert-lm-npu) run_npu_cell ;;
-    *) run_ys_cell ;;
+  # A Core AI stock native-benchmark cell prints YARDSTICK_NATIVE_OK console lines, not records:
+  # each launch that printed one gets its UTC start in app-path-native/<slug>.launch_times, which
+  # native_import passes to scripts/import_native_benchmark.py (--launch-times counts launches).
+  local native_t0="" ok0=0 ok1=0 rc=0
+  case "$rt:$task" in core-ai:native-benchmark-*)
+    native_t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    ok0="$(grep -c '^YARDSTICK_NATIVE_OK' "$OUT/${slug}.jsonl" 2>/dev/null)" || true
+    # a fresh capture file (none before, or the gate moved it to .attempt1) starts a fresh list
+    if [ ! -f "$OUT/${slug}.jsonl" ]; then
+      mkdir -p "$OUT/app-path-native"; : > "$OUT/app-path-native/${slug}.launch_times"
+    fi ;;
   esac
+  case "$rt" in
+    onnxruntime-genai) run_ort_cell || rc=$? ;;
+    litert-lm-npu) run_npu_cell || rc=$? ;;
+    *) run_ys_cell || rc=$? ;;
+  esac
+  if [ -n "$native_t0" ]; then
+    ok1="$(grep -c '^YARDSTICK_NATIVE_OK' "$OUT/${slug}.jsonl" 2>/dev/null)" || true
+    if [ "${ok1:-0}" -gt "${ok0:-0}" ]; then
+      mkdir -p "$OUT/app-path-native"
+      echo "$native_t0" >> "$OUT/app-path-native/${slug}.launch_times"
+    fi
+  fi
+  return "$rc"
+}
+
+native_like(){ # <model-id> -> this campaign folder.s Core AI task record (not native) of the model, for --like
+  python3 - "$OUT" "$1" <<'PY'
+import glob, json, os, sys
+out, mid = sys.argv[1], sys.argv[2]
+best = None
+for f in sorted(glob.glob(os.path.join(out, "*.jsonl"))):
+    try:
+        with open(f, encoding="utf-8") as fh:
+            r = json.loads(fh.readline())
+    except (OSError, ValueError):
+        continue
+    if not isinstance(r, dict):
+        continue
+    task, device, model = r.get("task"), r.get("device"), r.get("model")
+    dev = device.get("modelIdentifier") if isinstance(device, dict) else None
+    # the stock arm's runtime exactly (records stamp core-ai-ane), as the iPhone runner's native_like;
+    # a record of another shape is no --like
+    if (r.get("runtime") != "core-ai-ane" or not isinstance(model, dict) or model.get("id") != mid
+            or not isinstance(task, str) or task.startswith("native-benchmark-")
+            or not isinstance(dev, str) or not dev):
+        continue
+    key = (task == "long-context-1024-gen256", str(r.get("timestamp") or ""))
+    if best is None or key > best[0]:
+        best = (key, f, dev)
+if best:
+    print(best[1] + "\t" + best[2])
+PY
+}
+
+native_import(){ # the Core AI native cell's console lines -> schema-v1 records in app-path-native/, or NATIVE_IMPORT_PENDING
+  local logf="$OUT/${slug}.jsonl" times="$OUT/app-path-native/${slug}.launch_times" found like dev rc=0
+  # the import numbers the console's lines 1..N: earlier imports of this cell (a capture the gate moved to
+  # .attempt1, an earlier round) go first, on every path, so no record of a line no longer in the file stays
+  # (a line number follows the slug: another cell's slug that extends this one ends in _ctx..., not a digit)
+  rm -f "$OUT/app-path-native/native_${slug}_"[0-9]*.json
+  if [ ! -s "$times" ]; then
+    echo "NATIVE_IMPORT_PENDING ${slug}.jsonl (no launch printed a YARDSTICK_NATIVE_OK line)" \
+      | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
+    return 0
+  fi
+  found="$(native_like "$mid")" || found=""
+  like="${found%%	*}"; dev="${found#*	}"
+  if [ -z "$found" ] || [ -z "$dev" ]; then
+    echo "NATIVE_IMPORT_PENDING ${slug}.jsonl (no Core AI task record of $mid with a device in this campaign folder for --like)" \
+      | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
+    return 0
+  fi
+  python3 "$REPO/scripts/import_native_benchmark.py" --schema-v1 "$logf" --out "$OUT/app-path-native" \
+    --like "$like" --launch-times "$(paste -sd, "$times")" --device "$dev" \
+    --instrument "core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via yardstick --coreai-native-benchmark" \
+    2>> "$OUT/native_import.log" || rc=$?
+  if [ "$rc" = 0 ]; then
+    echo "NATIVE_IMPORTED ${slug}.jsonl -> app-path-native/ (--like $(basename "$like"))"
+    # an earlier round's or launch's pending line for this cell no longer holds
+    if [ -f "$OUT/NATIVE_IMPORT_PENDING.txt" ]; then
+      grep -vF "NATIVE_IMPORT_PENDING ${slug}.jsonl " "$OUT/NATIVE_IMPORT_PENDING.txt" > "$OUT/NATIVE_IMPORT_PENDING.txt.tmp" || true
+      if [ -s "$OUT/NATIVE_IMPORT_PENDING.txt.tmp" ]; then
+        mv "$OUT/NATIVE_IMPORT_PENDING.txt.tmp" "$OUT/NATIVE_IMPORT_PENDING.txt"
+      else
+        rm -f "$OUT/NATIVE_IMPORT_PENDING.txt.tmp" "$OUT/NATIVE_IMPORT_PENDING.txt"
+      fi
+    fi
+  else
+    echo "NATIVE_IMPORT_PENDING ${slug}.jsonl (importer exit $rc; native_import.log)" \
+      | tee -a "$OUT/NATIVE_IMPORT_PENDING.txt"
+  fi
 }
 
 guard(){
@@ -691,6 +780,7 @@ run_cell(){
     echo "FAIL $rt $mid $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
   fi
   post_capture_gate
+  case "$rt:$task" in core-ai:native-benchmark-*) native_import ;; esac
 }
 
 post_capture_gate(){

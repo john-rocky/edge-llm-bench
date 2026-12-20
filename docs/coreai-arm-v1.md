@@ -314,6 +314,7 @@ $YS run --runtime core-ai --model-id core-ai/gemma4-e2b-stock-ctx2048 --task lon
   --runs 4 --context-tokens 2048 --output results/raw/<campaign>/<task cell>.jsonl
 $YS run --runtime core-ai --model-id core-ai/gemma4-e2b-stock-ctx2048 --task short-chat --runs 4 \
   --context-tokens 2048 --coreai-native-benchmark 1024x256 --output results/raw/<campaign>/<native cell>.jsonl
+# (a matrix row: scripts/bench_matrix_mac.sh runs this import itself after the cell, since 2026-12-20)
 python3 scripts/import_native_benchmark.py --schema-v1 results/raw/<campaign>/<native cell>.jsonl \
   --out results/raw/<campaign>/app-path-native --like results/raw/<campaign>/<task cell>.jsonl \
   --launch-times <each launch's UTC start> --device Mac16,9 \

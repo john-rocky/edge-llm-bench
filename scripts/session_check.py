@@ -416,8 +416,9 @@ def repo_of(path, cache):
 def load_records(d):
     """(path, record) of every run record build_summary.py reads from this dir: app-path*/*.json
     and device-jsonl/*.json at any depth, the dir's own *.jsonl; deduplicated by id. Files that
-    do not parse come back as (path, None), except a Mac native-benchmark cell's .jsonl, which is
-    one YARDSTICK_NATIVE_OK text line by design (c32f470) and is read through app-path-native."""
+    do not parse come back as (path, None), except a Mac native-benchmark cell's .jsonl of console
+    lines only (YARDSTICK_NATIVE_OK by design, c32f470; a Core AI stock cell's opens with
+    YARDSTICK_BEGIN), which is read through the records imported to app-path-native."""
     out, seen = [], set()
 
     def add(path, rec):
@@ -440,7 +441,30 @@ def load_records(d):
             add(f, rec)
     for f in sorted(glob.glob(os.path.join(d, "*.jsonl"))):
         text = (read_text(f) or "").strip()
-        if not text or text.startswith("YARDSTICK_NATIVE_OK"):
+        if not text:
+            continue
+        lines = [ln for ln in text.splitlines() if ln.strip()]
+        n_ok = sum(ln.startswith("YARDSTICK_NATIVE_OK") for ln in lines)
+        if n_ok and all(ln.startswith("YARDSTICK_") for ln in lines):
+            # console lines only: a native-benchmark cell's capture (a Core AI stock one opens with
+            # YARDSTICK_BEGIN), read through the records the import wrote beside it, one per
+            # YARDSTICK_NATIVE_OK line: app-path-native/native_<stem>_<i>.json for i = 1..N; one that is
+            # missing or does not parse with metrics = a row missing
+            stem = os.path.splitext(os.path.basename(f))[0].replace("console_", "")
+            for i in range(1, n_ok + 1):
+                try:
+                    rec = json.load(open(os.path.join(os.path.dirname(f), "app-path-native",
+                                                      f"native_{stem}_{i}.json")))
+                except (OSError, ValueError):
+                    rec = None
+                if not (isinstance(rec, dict) and isinstance(rec.get("metrics"), dict) and rec["metrics"]):
+                    out.append((f, None))
+                    break
+            else:
+                # a record numbered past the lines is left from an earlier capture of the cell
+                if os.path.exists(os.path.join(os.path.dirname(f), "app-path-native",
+                                               f"native_{stem}_{n_ok + 1}.json")):
+                    out.append((f, None))
             continue
         try:
             recs = [json.loads(text)]
@@ -993,6 +1017,9 @@ class Check:
                 self.add("flagged", short(line, 200))
             else:
                 self.note(f"FLAGGED (retry kept, renders ⚠): {short(line, 160)}")
+        for line in self.lines("NATIVE_IMPORT_PENDING.txt"):
+            # a native cell's console lines with no records in app-path-native: its row would be missing
+            self.add("native-import", short(line, 200))
         for line in self.lines("SKIPPED.txt"):
             self.note(f"SKIPPED: {short(line, 160)}")
         for line in self.lines("GATE_DEFERRED.txt"):

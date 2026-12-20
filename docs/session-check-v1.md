@@ -49,8 +49,9 @@ run, or dirs that are not this checkout's to change: another lane's backlog). 77
   `SESSION.json` with another `job` text.
 - **Records** — what `scripts/build_summary.py` reads: `app-path*/*.json` and
   `device-jsonl/*.json` at any depth and the dir's own `*.jsonl` (a Mac native-benchmark cell's
-  `.jsonl` is one `YARDSTICK_NATIVE_OK` line by design, c32f4705, and is read through
-  `app-path-native/`); quarantined captures (`*.attempt1`, `device-jsonl-flagged/`,
+  `.jsonl` of console lines only, `YARDSTICK_NATIVE_OK` by design, c32f4705, or a Core AI stock
+  cell's, which opens with `YARDSTICK_BEGIN`, is read through the records imported to
+  `app-path-native/`; the Mac runner imports a Core AI stock cell's lines itself since 2026-12-20); quarantined captures (`*.attempt1`, `device-jsonl-flagged/`,
   `*.quarantine-*`) are not records here either.
 - **Files the commit would carry** — tracked or untracked and not ignored (`git ls-files`); outside
   a git work tree every file counts.
@@ -97,6 +98,7 @@ that sets it. A finding carries the rule id and a detail; one finding per cell o
 | `debug-build` | HOLD | fairness-rules §7 same-build-config; 5ad10ba8 (a Debug-build launch set aside) | `device.buildConfiguration` | not a Debug build |
 | `raw-log-missing` | HOLD | ca5dfe6e, 0a6717bd (stored-report-rule: a number without a stored report is not a measurement) | `provenance.rawLog` beside the record, in the dir, or at its `results/raw/` path | every named log is there |
 | `record-unreadable` | HOLD | c32f4705, 43fe4ffb (a record the summary cannot parse is never read: the Mac native line is lifted into `app-path-native/`); `build_summary.py` skips what it cannot parse | the record files | every one parses |
+| `native-import` | HOLD | 2026-12-20: the weekly job's Core AI stock native cells left console lines and no records, so their rows were missing | `NATIVE_IMPORT_PENDING.txt` (the Mac runner writes a line when it cannot import a native cell's lines) | no line |
 | `pair-incomplete` | HOLD | e998c56c, 936c5ca3, 422983c7 (the anchor and payload dirs of a sitting committed together) | `anchor_phase` both ways; git index | the other half is committed or in the same check |
 | `reference-uncommitted` | HOLD | 0684f014 ("the anchor SESSION.json name the two skill-smoke campaigns as their admission reference, and the records existed on disk only"); 422983c7 | the primary anchor's `reference.campaign` | the reference is committed or in the same check |
 | `user-name` | HOLD | d25a9985 / 8208edff / dde2149e / ceeaa362 (the account name → `USER` in `/Users/<name>`, `-Users-<name>-`, `_bazel_<name>` and `ls` owner columns); edab6ed9, af2c8b42 ("The user name in paths reads USER") | text of the files the commit would carry | none of those forms. Hygiene, not a secret: a HOLD to scrub, never a FAIL |
