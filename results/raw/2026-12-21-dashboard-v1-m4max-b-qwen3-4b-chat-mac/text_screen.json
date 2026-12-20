@@ -1,0 +1,110 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T01:51:41+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "core-ai core-ai/qwen3-4b-gpu short-chat (1.0.0-10-gbd3c539)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of \"on-device AI\" in simple terms. Let me start by recalling what I know about on-device AI. From what I re…",
+   "run_rules": {
+    "0958BBF6-F09A-4862-A230-BC67BCE52216": [],
+    "3F627904-1C16-47FA-85D9-9FD3D5FBF932": [],
+    "A158B089-938A-474B-8EC1-049D780F966E": [],
+    "AEEABBEA-A87B-48F1-B4BD-C378A6B0B7CB": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-4B short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user is asking for an explanation of \"on-device AI\" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, …",
+   "run_rules": {
+    "88E0C812-6EB0-4E8A-AB39-41519894A2E8": [],
+    "97D2D870-4F60-4908-B94C-B3E3DCB9EBF0": [],
+    "9EDBBFFF-3673-402D-B746-EE90F5CAD94D": [],
+    "AE559098-9EE1-4124-BFC1-BE590EB2C5B3": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I r…",
+   "run_rules": {
+    "3342A39D-BBC7-494B-A9F5-EE09D49EF935": [],
+    "4C26A72D-AC6E-4A4B-A178-A8147CB031F7": [],
+    "AEC5CF04-7035-4980-BC26-58C0B21ACD3F": [],
+    "D0864049-CF32-47E6-8218-E75F53FD0DCF": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "5E927C76-8DA7-4C24-8FF6-FCCABC8F7917": [],
+    "ADFACFA6-CB3A-48AD-9417-8804FBB97892": [],
+    "CBC09D2F-AFB9-4688-9FB3-E31A9B401C2B": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-4B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI is. From what I know, it's whe…",
+   "run_rules": {
+    "25FF0AA4-345D-4047-8C79-516D0A21B2C2": [],
+    "662D6490-D38F-481F-8B8B-3D186DB51D7C": [],
+    "BB902599-65A7-462F-8EA7-4BECCBE434B7": [],
+    "CE136271-2FCB-4AF8-AABD-FCD3E8D95166": []
+   }
+  },
+  "onnxruntime-genai-cpu onnx-community/Qwen3-4B-ONNX short-chat (onnxruntime-genai 0.17.1 + onnxruntime 1.30.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI means. So, on-device AI refers…",
+   "run_rules": {
+    "06526fc9-d7a1-4623-9516-bb946acbcf11": [],
+    "b9a566cd-d44e-40d8-8815-f114f18e0ace": [],
+    "f30a515f-871e-4c1a-99a9-f2b2b619ae7e": [],
+    "f9519705-58d9-41c9-9eec-4f07a76c6e82": []
+   }
+  },
+  "onnxruntime-genai-webgpu onnx-community/Qwen3-4B-ONNX short-chat (onnxruntime-genai 0.17.1 + onnxruntime 1.30.0 + onnxruntime-ep-webgpu 0.4.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to explain what on-device AI means in simple terms. Let me start by recalling what on-device AI is. From what I remember, on-de…",
+   "run_rules": {
+    "16b177a2-751f-4425-b2e9-b8001943bccf": [],
+    "664f52e1-6f16-401f-b09e-2fe8dcb8c55f": [],
+    "66ceb40a-d642-4450-a327-436ebe5338d8": [],
+    "e52b4f57-6539-4927-9ff7-8762a2688c42": []
+   }
+  }
+ }
+}
