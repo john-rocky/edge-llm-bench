@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T02:26:40+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-4B long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants a list of 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI entails. It's …",
+   "run_rules": {
+    "06E9E234-3768-4CE2-895C-957377D2C657": [],
+    "A199B28F-B055-4D97-9970-9EDC4BBDB2A4": [],
+    "F15C3D85-011F-4541-B7B2-FB41558FC783": [],
+    "FDC7C9D7-A59B-4D04-85AB-5F802A2BC70E": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means…",
+   "run_rules": {
+    "359D78BE-16D0-464A-AE70-F3E282D2F5DA": [],
+    "94D9F84F-67AD-4053-9D6F-7679ACCC50F9": [],
+    "A771D128-A776-4F7B-8E0D-FFA67133F215": [],
+    "D5F9A25A-D047-4C8F-89CE-454D2489D860": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "2D4E583C-0B01-41C2-8A56-0F62B7901A3B": [],
+    "76957F44-F416-402B-887C-5CAAB3E477B0": [],
+    "BB82DEA9-31A5-4B17-AEF6-1A8A59BAB838": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling the differences between…",
+   "run_rules": {
+    "11F16D16-1F54-4D50-AA8F-18FBCB4C6FF3": [],
+    "6E57006B-8345-496E-B0FD-F0D74CEEF4AF": [],
+    "8C4DB494-F1E9-4C8C-BB70-F0149CDB5707": [],
+    "999023FE-E263-46F5-AE46-0CA5D31E38F0": []
+   }
+  }
+ }
+}
