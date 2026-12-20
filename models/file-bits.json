@@ -6391,6 +6391,47 @@
    }
   }
  },
+ "5c2802cf05ff84576aa9c1ac17ce7bcb6df2a10b1f7a36023b46123c25e44f27": {
+  "read_from": "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.664,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7969177600,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "5c43a91e9d200cb2444a8ddc4f1b64c06adca98f86ae390e12c23605dfddef1c": {
   "read_from": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf",
   "format": "gguf",
@@ -6738,6 +6779,49 @@
    "head": {
     "weights": 254279680,
     "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "5f3d424d79a2f8f7107a1646aa6f911ab530d3f1aba4e42733765b4548e46d6a": {
+  "read_from": "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm",
+  "format": "litertlm",
+  "bpw": 5.889,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6945767424,
+    "bpw": 5.263,
+    "width": "mixed",
+    "widths": {
+     "4": 0.7826,
+     "8": 0.2174
+    },
+    "forms": {
+     "INT4 block 32": 0.7826,
+     "INT8 per channel": 0.2174
+    }
+   },
+   "embedding": {
+    "weights": 1026555904,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1026555904,
+    "bpw": 8.008,
     "width": "8",
     "widths": {
      "8": 1.0

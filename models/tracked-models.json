@@ -7937,154 +7937,6 @@
    "weekly_round": false
   },
   {
-   "id": "k2-horizon-7b",
-   "name": "K2 Horizon 7B",
-   "base": "IFM/K2-Horizon-7B",
-   "released": "2026-09-01",
-   "params_b": 7,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-18",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": "IFM/K2-Horizon-7B/LICENSE",
-    "sha256": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909",
-    "texts": {
-     "LICENSE": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909"
-    },
-    "read": null,
-    "declared": null,
-    "note": "not a standard Apache-2.0 or MIT text: a person reads it first"
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "llama.cpp",
-     "repo": "IFM/K2-Horizon-7B-GGUF",
-     "file": "K2-Horizon-7B-Q8_0.gguf",
-     "revision": "d263b697e5b882110bba9f7213107e8c2368ef34",
-     "sha256": "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf",
-     "shards": 1,
-     "bytes": 9573964160,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/K2-Horizon-7B-GGUF",
-     "file": "K2-Horizon-7B-Q4_0.gguf",
-     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
-     "sha256": "01db6be9544924e3c949ad5389e45ba3ef24a76a78a7cc04f0d66c71fa3a6fa6",
-     "shards": 1,
-     "bytes": 5429632288,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/K2-Horizon-7B-GGUF",
-     "file": "K2-Horizon-7B-Q8_0.gguf",
-     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
-     "sha256": "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b",
-     "shards": 1,
-     "bytes": 9573973280,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/K2-Horizon-7B-4bit",
-     "file": "",
-     "revision": "c8698376a102bc5e7ad49089b21b62c096a2506c",
-     "sha256": "535845d71ecc228aaf0b97c35163915a62bba9b7b82b0d516a06e54e573cac5a",
-     "shards": 1,
-     "bytes": 7183832504,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/K2-Horizon-7B-8bit",
-     "file": "",
-     "revision": "713b027d9416161ef6d03e50691b523aed66acea",
-     "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
-     "shards": 1,
-     "bytes": 9562002650,
-     "set": "w8",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
-      ]
-     }
-    },
-    "w8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": [
-      "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
-      "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/K2-Horizon-7B-8bit"
-     ]
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
-      ]
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
-      ]
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "weekly_round": false
-  },
-  {
    "id": "falcon-h1r-7b",
    "name": "Falcon-H1R-7B",
    "base": "tiiuae/Falcon-H1R-7B",
@@ -8579,147 +8431,6 @@
    "weekly_round": true
   },
   {
-   "id": "granite-4.2-8b",
-   "name": "Granite 4.2 8B",
-   "base": "ibm-granite/granite-4.2-8b",
-   "released": "2026-08-07",
-   "params_b": 8,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-19",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": null,
-    "sha256": null,
-    "read": null,
-    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
-    "declared": "2026-12-19",
-    "texts": {}
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "llama.cpp",
-     "repo": "ibm-granite/granite-4.2-8b-GGUF",
-     "file": "granite-4.2-8b-Q4_0.gguf",
-     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
-     "sha256": "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2",
-     "shards": 1,
-     "bytes": 5055955072,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "ibm-granite/granite-4.2-8b-GGUF",
-     "file": "granite-4.2-8b-Q8_0.gguf",
-     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
-     "sha256": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
-     "shards": 1,
-     "bytes": 9345613952,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/granite-4.2-8b-GGUF",
-     "file": "granite-4.2-8b-Q4_0.gguf",
-     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
-     "sha256": "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5",
-     "shards": 1,
-     "bytes": 5158846880,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/granite-4.2-8b-GGUF",
-     "file": "granite-4.2-8b-Q8_0.gguf",
-     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
-     "sha256": "b06eac4b12ee3b65a8bf9c6fd122fe46203291fd9c09cba7765d4d6400419aa9",
-     "shards": 1,
-     "bytes": 9345614240,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "lmstudio-community/granite-4.2-8b-GGUF",
-     "file": "granite-4.2-8b-Q8_0.gguf",
-     "revision": "edfcfe19f018f8810eda22609d6a58ebc91341b3",
-     "sha256": "61eebd6f1178ba0c8808588479a0acf1b82abae7e969be113c38278b889b136d",
-     "shards": 1,
-     "bytes": 9345613344,
-     "set": "w8",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": [
-      "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
-      "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
-      "lmstudio-community/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf"
-     ],
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "weekly_round": false
-  },
-  {
    "id": "ministral-3-8b-instruct-2512",
    "name": "Ministral 3 8B",
    "base": "mistralai/Ministral-3-8B-Instruct-2512",
@@ -9169,6 +8880,329 @@
    "skip": {},
    "unread": [],
    "weekly_round": false
+  },
+  {
+   "added": "2026-12-19",
+   "base": "ibm-granite/granite-4.2-8b",
+   "files": [
+    {
+     "answers": {},
+     "bytes": 5155864576,
+     "file": "granite-4.2-8b_int4.litertlm",
+     "repo": "litert-community/granite-4.2-8b",
+     "revision": "0d3ec7236a89afce268aec69d960866dcd8c4ddb",
+     "runtime": "litert-lm",
+     "set": "w4e8",
+     "sha256": "5c2802cf05ff84576aa9c1ac17ce7bcb6df2a10b1f7a36023b46123c25e44f27",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 5055955072,
+     "file": "granite-4.2-8b-Q4_0.gguf",
+     "repo": "ibm-granite/granite-4.2-8b-GGUF",
+     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+     "runtime": "llama.cpp",
+     "set": null,
+     "sha256": "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 9345613952,
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "repo": "ibm-granite/granite-4.2-8b-GGUF",
+     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+     "runtime": "llama.cpp",
+     "set": "w8",
+     "sha256": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 5158846880,
+     "file": "granite-4.2-8b-Q4_0.gguf",
+     "repo": "bartowski/granite-4.2-8b-GGUF",
+     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
+     "runtime": "llama.cpp",
+     "set": null,
+     "sha256": "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 9345614240,
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "repo": "bartowski/granite-4.2-8b-GGUF",
+     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
+     "runtime": "llama.cpp",
+     "set": "w8",
+     "sha256": "b06eac4b12ee3b65a8bf9c6fd122fe46203291fd9c09cba7765d4d6400419aa9",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 9345613344,
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "repo": "lmstudio-community/granite-4.2-8b-GGUF",
+     "revision": "edfcfe19f018f8810eda22609d6a58ebc91341b3",
+     "runtime": "llama.cpp",
+     "set": "w8",
+     "sha256": "61eebd6f1178ba0c8808588479a0acf1b82abae7e969be113c38278b889b136d",
+     "shards": 1
+    }
+   ],
+   "id": "granite-4.2-8b",
+   "licence": {
+    "declared": "2026-12-19",
+    "file": null,
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "read": null,
+    "sha256": null,
+    "tag": "apache-2.0",
+    "texts": {}
+   },
+   "name": "Granite 4.2 8B",
+   "params_b": 8.79,
+   "released": "2026-08-07",
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": [
+      "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
+      "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
+      "lmstudio-community/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    }
+   },
+   "skip": {},
+   "thinking": null,
+   "unread": [],
+   "weekly_round": false,
+   "why": [
+    "aa-phone"
+   ]
+  },
+  {
+   "added": "2026-12-18",
+   "base": "IFM/K2-Horizon-7B",
+   "files": [
+    {
+     "answers": {},
+     "bytes": 6659506176,
+     "file": "K2-Horizon-7B.litertlm",
+     "repo": "litert-community/K2-Horizon-7B",
+     "revision": "9a8291f8976158bc3a86a1f8cecc11696bbaf201",
+     "runtime": "litert-lm",
+     "set": null,
+     "sha256": "5f3d424d79a2f8f7107a1646aa6f911ab530d3f1aba4e42733765b4548e46d6a",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 9573964160,
+     "file": "K2-Horizon-7B-Q8_0.gguf",
+     "repo": "IFM/K2-Horizon-7B-GGUF",
+     "revision": "e8af51bf1a8cd34d52cd3c824301cfcb8565324b",
+     "runtime": "llama.cpp",
+     "set": "w8",
+     "sha256": "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 5429632288,
+     "file": "K2-Horizon-7B-Q4_0.gguf",
+     "repo": "bartowski/K2-Horizon-7B-GGUF",
+     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
+     "runtime": "llama.cpp",
+     "set": null,
+     "sha256": "01db6be9544924e3c949ad5389e45ba3ef24a76a78a7cc04f0d66c71fa3a6fa6",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 9573973280,
+     "file": "K2-Horizon-7B-Q8_0.gguf",
+     "repo": "bartowski/K2-Horizon-7B-GGUF",
+     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
+     "runtime": "llama.cpp",
+     "set": "w8",
+     "sha256": "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 7183832504,
+     "file": "",
+     "repo": "mlx-community/K2-Horizon-7B-4bit",
+     "revision": "c8698376a102bc5e7ad49089b21b62c096a2506c",
+     "runtime": "mlx-swift",
+     "set": null,
+     "sha256": "535845d71ecc228aaf0b97c35163915a62bba9b7b82b0d516a06e54e573cac5a",
+     "shards": 1
+    },
+    {
+     "answers": {},
+     "bytes": 9562002650,
+     "file": "",
+     "repo": "mlx-community/K2-Horizon-7B-8bit",
+     "revision": "713b027d9416161ef6d03e50691b523aed66acea",
+     "runtime": "mlx-swift",
+     "set": "w8",
+     "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
+     "shards": 1
+    }
+   ],
+   "id": "k2-horizon-7b",
+   "licence": {
+    "declared": null,
+    "file": "IFM/K2-Horizon-7B/LICENSE",
+    "note": "not a standard Apache-2.0 or MIT text: a person reads it first",
+    "read": null,
+    "sha256": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909",
+    "tag": "apache-2.0",
+    "texts": {
+     "LICENSE": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909"
+    }
+   },
+   "name": "K2 Horizon 7B",
+   "params_b": 9.0,
+   "released": "2026-09-01",
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
+      ]
+     }
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
+      ]
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
+      ]
+     }
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": [
+      "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
+      "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/K2-Horizon-7B-8bit"
+     ]
+    }
+   },
+   "skip": {},
+   "thinking": null,
+   "unread": [],
+   "weekly_round": false,
+   "why": [
+    "aa-phone"
+   ]
   },
   {
    "id": "nvidia-nemotron-nano-9b-v2",
