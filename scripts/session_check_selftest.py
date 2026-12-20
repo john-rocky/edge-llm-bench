@@ -37,6 +37,8 @@ live rules against the set it expects, and only the pin rules' own cases expect 
 """
 import csv
 import datetime
+import hashlib
+import io
 import json
 import os
 import re
@@ -45,6 +47,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -639,6 +642,119 @@ def check_gpu_gate(tmp):
        "an allow-list line excuses prefill-drop")
 
 
+def beside_stamp_cases(tmp, raw, hist):
+    print("--- engine-stamp: a beside release has its own slot, identified by the capture")
+    bcells = os.path.join(tmp, "beside.cells")
+    with open(bcells, "w") as fh:
+        row = "mac executorch m/A short-chat backend=mlx file=a.pte recipe=r"
+        fh.write(row + "\n" + row + " beside=v1.6.0\n")
+    et_pin = LOCK["arms"]["executorch"]["tag"]
+    artifact = hashlib.sha256(b"a.pte|r").hexdigest()[:12]
+    pinned_name = f"executorch_m_A_short-chat_mlx_{artifact}.jsonl"
+    beside_name = f"executorch_m_A_short-chat_mlx_besidev1_6_0_{artifact}.jsonl"
+    ba = anchor_dir(raw, "2099-01-10-dashboard-v1-m4max-anchor-mac")
+    bp = payload_dir(raw, "2099-01-10-dashboard-v1-m4max-mac", os.path.basename(ba),
+                     cells=bcells, cells_expected=3, cells_with_records=3)
+    os.remove(os.path.join(bp, jsonl_of(cell("llama.cpp", LLAMA_MODEL, LLAMA))))
+    for pinned_stamp, beside_stamps, expected in (
+            (et_pin, ["v1.6.0"] * 4, set()),
+            (et_pin, [et_pin] * 4, {"engine-stamp"}),
+            (et_pin, ["v1.6.0"] * 3 + [et_pin], {"engine-stamp"}),
+            ("v1.6.0", ["v1.6.0"] * 4, {"engine-stamp"})):
+        write_jsonl(bp, pinned_name, cell("executorch-mlx", "m/A", pinned_stamp))
+        twins = cell("executorch-mlx", "m/A", "v1.6.0")
+        for rec, stamp in zip(twins, beside_stamps):
+            rec["engineVersion"] = stamp
+        write_jsonl(bp, beside_name, twins)
+        rc, res, out = run([ba, bp], history=hist)
+        r = res[os.path.basename(bp)]
+        ok(r["verdict"] == ("HOLD" if expected else "PASS") and rules(r) == expected
+           and clean(r, expected, pin=True),
+           f"pinned {pinned_stamp}, beside {beside_stamps}: {r['verdict']} ({sorted(rules(r))})")
+
+    pinned_runs = cell("executorch-mlx", "m/A", et_pin)
+    pinned_runs[-1]["engineVersion"] = "v1.6.0"
+    write_jsonl(bp, pinned_name, pinned_runs)
+    rc, res, out = run([ba, bp], history=hist)
+    r = res[os.path.basename(bp)]
+    ok(rc == 1 and r["verdict"] == "HOLD" and rules(r) == {"engine-stamp"}
+       and any("mac executorch-mlx: one session, 2 engine stamps" in f["detail"] for f in r["findings"]),
+       "the pinned capture still holds on mixed engine stamps")
+
+    # Exercise the real registry lookup with the file absent or the runtime absent.
+    # The fixture overrides only that open, without changing the checkout's registry.
+    import session_check
+    write_jsonl(bp, pinned_name, cell("executorch-mlx", "m/A", et_pin))
+    registry = os.path.join(ROOT, "ops", "beside-pins.json")
+    args = SimpleNamespace(user="testuser", allow_list=os.devnull, history=hist,
+                           ledger=None, job_logs=None, text_screen=False)
+    for entries in (None, {}):
+        def registry_open(path, *args, **kwargs):
+            if path == registry:
+                if entries is None:
+                    raise FileNotFoundError(path)
+                return io.StringIO(json.dumps(entries))
+            return open(path, *args, **kwargs)
+
+        with patch.object(session_check, "open", side_effect=registry_open, create=True):
+            ctx = session_check.make_context(args, {os.path.basename(ba), os.path.basename(bp)})
+            r = session_check.Check(bp, ctx).run().result()
+        ok(r["verdict"] == "HOLD" and rules(r) == {"engine-stamp"}
+           and any("ops/beside-pins.json" in f["detail"] for f in r["findings"]),
+           f"beside registry {'missing' if entries is None else 'without executorch'}: "
+           f"{r['verdict']} ({sorted(rules(r))})")
+
+    # A declared tag missing from the runtime's extra registry still holds, even with its own stamp.
+    with open(bcells, "w") as fh:
+        fh.write(row + "\n" + row + " beside=v9.9.9\n")
+    os.remove(os.path.join(bp, beside_name))
+    write_jsonl(bp, pinned_name, cell("executorch-mlx", "m/A", et_pin))
+    write_jsonl(bp, beside_name.replace("v1_6_0", "v9_9_9"), cell("executorch-mlx", "m/A", "v9.9.9"))
+    rc, res, out = run([ba, bp], history=hist)
+    r = res[os.path.basename(bp)]
+    ok(r["verdict"] == "HOLD" and rules(r) == {"engine-stamp"}
+       and any("ops/beside-pins.json" in f["detail"] for f in r["findings"]),
+       f"a beside tag missing from the extra registry: {r['verdict']} ({sorted(rules(r))})")
+
+    # A beside capture no beside row claims (here: the cells file has the pinned row only) is never
+    # checked as a pinned record, even when it stamps the pin.
+    with open(bcells, "w") as fh:
+        fh.write(row + "\n")
+    os.remove(os.path.join(bp, beside_name.replace("v1_6_0", "v9_9_9")))
+    write_jsonl(bp, beside_name, cell("executorch-mlx", "m/A", et_pin))
+    rc, res, out = run([ba, bp], history=hist)
+    r = res[os.path.basename(bp)]
+    ok(r["verdict"] == "HOLD" and "engine-stamp" in rules(r)
+       and any("no beside row of the cells file claims it" in f["detail"] for f in r["findings"]),
+       f"a beside capture no row claims, stamping the pin: {r['verdict']} ({sorted(rules(r))})")
+    os.remove(os.path.join(bp, beside_name))
+    write_jsonl(bp, beside_name.replace("v1_6_0", "v9_9_9"), cell("executorch-mlx", "m/A", "v9.9.9"))
+
+    # A missing cells file cannot establish which release a beside capture should stamp.
+    os.remove(bcells)
+    os.remove(os.path.join(bp, beside_name.replace("v1_6_0", "v9_9_9")))
+    for stamp in ("v1.6.0", et_pin):
+        write_jsonl(bp, beside_name, cell("executorch-mlx", "m/A", stamp))
+        rc, res, out = run([ba, bp], history=hist)
+        r = res[os.path.basename(bp)]
+        ok(rc == 1 and r["verdict"] == "HOLD" and rules(r) == {"engine-stamp"}
+           and any("cells file was missing" in f["detail"] for f in r["findings"]),
+           f"missing cells file, beside stamps {stamp}: {r['verdict']} ({sorted(rules(r))})")
+
+    os.remove(os.path.join(bp, beside_name))
+    write_jsonl(bp, pinned_name, cell("executorch-mlx", "m/A", "v1.6.0"))
+    rc, res, out = run([ba, bp], history=hist)
+    r = res[os.path.basename(bp)]
+    ok(rc == 1 and r["verdict"] == "HOLD" and rules(r) == {"engine-stamp"}
+       and any("cells file was missing" in f["detail"] for f in r["findings"]),
+       f"missing cells file, stamp differs from the pin: {r['verdict']} ({sorted(rules(r))})")
+    write_jsonl(bp, pinned_name, cell("executorch-mlx", "m/A", et_pin))
+    rc, res, out = run([ba, bp], history=hist)
+    r = res[os.path.basename(bp)]
+    ok(rc == 0 and r["verdict"] == "PASS" and not rules(r),
+       f"missing cells file, ordinary pinned capture: {r['verdict']} ({sorted(rules(r))})")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     raw = os.path.join(tmp, "results", "raw")
@@ -714,6 +830,8 @@ def main():
            f"{n}: PASS ({sorted(rules(res.get(n, {'findings': []})))})")
     ok(res[os.path.basename(p)]["samples"] and "on-device" in res[os.path.basename(p)]["samples"][0]["text"].lower(),
        "a sample per cell is listed for a person to read")
+
+    beside_stamp_cases(tmp, raw, hist)
 
     print("--- HOLD: one rule each")
     holds = {

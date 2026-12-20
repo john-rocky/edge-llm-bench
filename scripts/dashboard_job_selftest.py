@@ -30,6 +30,7 @@ was admitted.
 import argparse
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -1360,6 +1361,8 @@ def main():
     ok(counts == [(1, 1), (2, 1), (2, 1)],
        f"cells_with_records: the exclude-on=pixel8a row is not expected on pixel8a, expected elsewhere: {counts}")
 
+    beside_count_cases(tmp, dj)
+
     parts_cases(tmp, dj)
     hold_estimate_cases(tmp, dj)
     release_by_cases(tmp, dj)
@@ -1376,6 +1379,68 @@ def main():
 
 
 HOLD_ETA_DATA = os.path.join(ROOT, "scripts", "testdata", "hold-eta")
+
+
+def beside_count_cases(tmp, dj):
+    # The Mac ExecuTorch twins have separate captures, with beside before the artifact hash.
+    bcells = os.path.join(tmp, "beside.cells")
+    with open(bcells, "w") as fh:
+        row = "mac executorch m/A short-chat backend=mlx file=a.pte recipe=r context-tokens=2048"
+        fh.write(row + "\n" + row + " beside=v1.6.0\n")
+    artifact = hashlib.sha256(b"a.pte|r").hexdigest()[:12]
+    stem = "executorch_m_A_short-chat_mlx_ctx2048"
+    pinned = dict(campaign="results/raw/x-mac", device="Mac16,9", runtime="executorch-mlx",
+                  model_id="m/A", task="short-chat", source=f"{stem}_{artifact}.jsonl")
+    beside = dict(pinned, source=f"{stem}_besidev1_6_0_{artifact}.jsonl")
+    real_rows = dj.load_rows
+    try:
+        counts = []
+        wrong_artifact = dict(beside, source=beside["source"].replace(artifact, "0" * 12))
+        for rows in ([pinned], [beside], [pinned, beside], [pinned, wrong_artifact],
+                     [wrong_artifact], [beside, wrong_artifact]):
+            dj.load_rows = lambda path=None: rows
+            counts.append(dj.cells_with_records("results/raw/x-mac", bcells, "mac", "Mac16,9"))
+    finally:
+        dj.load_rows = real_rows
+    ok(counts == [(2, 1), (2, 1), (2, 2), (2, 1), (2, 0), (2, 1)],
+       f"cells_with_records: pinned and beside captures count separately, with their own artifact: {counts}")
+
+    # The Android runner uses a double underscore and keeps the tag verbatim.
+    with open(bcells, "w") as fh:
+        row = "android llama.cpp m/A short-chat"
+        fh.write(row + "\n" + row + " engine-build=b13368 beside=b13368\n")
+    pinned = dict(campaign="results/raw/x-android", device="Pixel 8a", runtime="llama.cpp",
+                  model_id="m/A", task="short-chat", source="llama.cpp_m_A_short-chat_2099-01-01T00-00-00.000000_run1.json")
+    beside = dict(pinned, source=pinned["source"].replace("_2099", "__besideb13368_2099"))
+    try:
+        dj.load_rows = lambda path=None: [pinned, beside]
+        counts = dj.cells_with_records("results/raw/x-android", bcells, "android", "Pixel 8a")
+    finally:
+        dj.load_rows = real_rows
+    ok(counts == (2, 2), f"cells_with_records: Android beside capture: {counts}")
+
+    # A warm capture must never satisfy a cold row, in either file order.
+    cold_row = row + " engine-build=b13368 beside=b13368"
+    warm_row = cold_row + " regime=warm"
+    warm = dict(beside, source=beside["source"].replace("_2099", "__warm_2099"))
+    wrong_tag = dict(beside, source=beside["source"].replace("b13368", "b99999"))
+    counts, regimes = [], []
+    try:
+        for pair in ((cold_row, warm_row), (warm_row, cold_row)):
+            with open(bcells, "w") as fh:
+                fh.write("\n".join((row, *pair)) + "\n")
+            for rows in ([beside], [warm], [beside, warm], [wrong_tag]):
+                dj.load_rows = lambda path=None: rows
+                counts.append(dj.cells_with_records("results/raw/x-android", bcells, "android", "Pixel 8a"))
+            cells = dj.load_cells(bcells)
+            for capture in (beside, warm):
+                matched = dj.beside_cell_of(cells, "android", capture["runtime"], capture["model_id"],
+                                            capture["task"], capture["source"])
+                regimes.append(matched["opts"].get("regime", "cold") if matched else None)
+    finally:
+        dj.load_rows = real_rows
+    ok(counts == [(3, 1), (3, 1), (3, 2), (3, 0)] * 2 and regimes == ["cold", "warm"] * 2,
+       f"cells_with_records: Android beside cold and warm capture slots in either row order: {counts}, {regimes}")
 
 
 def hold_estimate_cases(tmp, dj):

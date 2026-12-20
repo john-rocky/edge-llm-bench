@@ -111,6 +111,7 @@ import csv
 import datetime
 import fcntl
 import glob
+import hashlib
 import importlib.util
 import json
 import os
@@ -1985,18 +1986,74 @@ def campaign_notes(rel_path):
     return notes
 
 
+def beside_cell_of(cells, platform, arm, model, task, source):
+    """The declared beside row owning a record's capture, independently of its engine stamp."""
+    name = os.path.basename(source or "")
+    for c in cells:
+        if not c.get("base_arm") or (c["platform"], c["base_arm"], c["model_id"], c["task"]) != (
+                platform, arm, model, task):
+            continue
+        opts = c["opts"]
+        tag = opts["beside"]
+        if platform == "mac" and c["runtime"] == "executorch":
+            # bench_matrix_mac.sh run_cell: beside precedes the file/recipe hash.
+            stem = f"{c['runtime']}_{model}_{task}".replace("/", "_").replace(".", "_")
+            if opts.get("backend"):
+                stem += "_" + opts["backend"]
+            if opts.get("ynnpack") == "1":
+                stem += "_ynnpack"
+            if opts.get("context-tokens"):
+                stem += "_ctx" + opts["context-tokens"]
+            artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
+            stem += f"_beside{tag.replace('.', '_')}_{hashlib.sha256(artifact.encode()).hexdigest()[:12]}"
+            if name == stem + ".jsonl":
+                return c
+        elif platform == "android":
+            # run_cell.capture_stem: allocation/file hash in round mode or with an explicit context.
+            stem = f"{arm}_{model.replace('/', '_')}_{task}"
+            ctx = opts.get("context-tokens")
+            artifact = hashlib.sha256(opts.get("file", "auto").encode()).hexdigest()
+            allocated = f"{stem}__ctx{int(ctx) if ctx else 'default'}_file{artifact}"
+            stems = [allocated] if ctx and not task.startswith(("native-", "endurance-")) else [stem, allocated]
+            suffix = f"__beside{tag}" + ("__warm" if opts.get("regime") == "warm" else "") + "_"
+            # The cold suffix also prefixes __warm; a capture has a single underscore
+            # before its timestamp, following the complete regime suffix.
+            if name.endswith(".json") and any(name.startswith(s + suffix)
+                                              and not name.startswith(s + suffix + "_") for s in stems):
+                return c
+    return None
+
+
+def is_beside_capture(platform, arm, model, task, source):
+    """Does the capture name mark a beside release, even without a matching cells row?"""
+    name = os.path.basename(source or "")
+    if platform == "mac" and arm.startswith("executorch"):
+        stem = f"executorch_{model}_{task}".replace("/", "_").replace(".", "_")
+        return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
+    if platform == "android":
+        stem = f"{arm}_{model.replace('/', '_')}_{task}"
+        return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")
+    return False
+
+
 def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     """(cells the device was to run, cells with a record): the file's rows of the platform minus its
     exclude= rows and, given the device key, the rows exclude-on= names for that device (the runner
     skips those with a CELL_SKIP line and no record; counting them read every Pixel 8a sitting of a
-    file with 4B-class rows as partial, 2026-10-19)."""
+    file with 4B-class rows as partial, 2026-10-19). Each beside row needs records in its own capture
+    file, as named in the summary's source column."""
     plat = PLATFORM_TOKEN[platform]
-    want = {(c["arm"], c["model_id"], c["task"]) for c in load_cells(os.path.join(ROOT, cells_file))
-            if c["platform"] == plat and not c["exclude"] and not (key and key in c["exclude_on"])}
+    cells = load_cells(os.path.join(ROOT, cells_file))
+    want = {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None)
+            for c in cells if c["platform"] == plat and not c["exclude"]
+            and not (key and key in c["exclude_on"])}
     have = set()
     for r in load_rows():
         if r["campaign"] == rel_path and r["device"] == ident:
-            have.add((r["runtime"], r["model_id"], r["task"]))
+            c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
+            if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
+                continue
+            have.add((c["arm"] if c else r["runtime"], r["model_id"], r["task"], c["line"] if c else None))
     return len(want), len(want & have)
 
 

@@ -62,7 +62,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, platform_of, prompt_version_of)
 from cell_gate import degenerate  # noqa: E402
-from dashboard_job import anchor_cells, session_stats  # noqa: E402
+from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import (GPU_ACCELERATOR_PREBUILT, RE_LLAMA_BRACKET, RE_LLAMA_LOG,  # noqa: E402
                      RE_ORTGENAI_OUTPUT, litert_gpu_accelerator, litert_reply, llama_cli_reply,
                      text_integrity)
@@ -1122,7 +1122,24 @@ class Check:
         by_cell = collections.defaultdict(list)
         for p, r in recs:
             by_cell[cell_of(r)].append((p, r))
+        base = self.repo.top or ROOT
+        cells_path = (self.session or {}).get("cells")
+        key = (self.session or {}).get("device_key")
+        cells = []
+        cells_error = "cells file was missing (none named in SESSION.json)"
+        if isinstance(cells_path, str) and cells_path:
+            try:
+                cells = [c for c in load_cells(os.path.join(base, cells_path))
+                         if c.get("base_arm") and not c["exclude"] and key not in c["exclude_on"]]
+                cells_error = None
+            except FileNotFoundError:
+                cells_error = f"cells file was missing ({cells_path})"
+            except (OSError, ValueError) as e:
+                cells_error = f"cannot read cells file {cells_path}: {e}"
         stamps = collections.defaultdict(collections.Counter)
+        beside_runtimes = {}
+        unresolved_beside = set()
+        drift_stamps = collections.defaultdict(collections.Counter)
         sha_fix = self.ctx["sha_fix"]
         raw_missing, debug = [], []
         for cell, items in by_cell.items():
@@ -1130,7 +1147,19 @@ class Check:
             rt, task = r0.get("runtime") or "", r0.get("task") or ""
             plat = platform_of(r0)
             for p, r in items:
-                stamps[(plat, rt)][r.get("engineVersion") or "(none)"] += 1
+                model = (r.get("model") or {}).get("id") or ""
+                c = beside_cell_of(cells, plat, rt, model, task, p)
+                tag = c["opts"]["beside"] if c else ""
+                slot = (plat, rt, tag)
+                if c:
+                    beside_runtimes[slot] = c["runtime"]
+                elif is_beside_capture(plat, rt, model, task, p):
+                    # a beside capture no declared beside row claims (no cells file, or a row of the other
+                    # regime only): never checked as a pinned record
+                    unresolved_beside.add(slot)
+                stamp = r.get("engineVersion") or "(none)"
+                stamps[slot][stamp] += 1
+                drift_stamps[(plat, rt)][stamp] += 1
                 dev = r.get("device") or {}
                 if "debug" in str(dev.get("buildConfiguration") or "").lower():
                     debug.append(os.path.basename(p))
@@ -1154,16 +1183,49 @@ class Check:
         if raw_missing:
             self.add("raw-log-missing", f"{len(raw_missing)} records name a rawLog that is not on disk "
                                         f"(first: {raw_missing[0]})")
-        for (plat, rt), c in sorted(stamps.items()):
-            pin, src = registry_pin(plat, rt, pins, lock, day)
+        beside_pins = {}
+        if beside_runtimes:
+            try:
+                with open(os.path.join(base, "ops", "beside-pins.json")) as fh:
+                    beside_pins = json.load(fh)
+                if not isinstance(beside_pins, dict):
+                    beside_pins = {}
+                    raise ValueError("expected a JSON object")
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError) as e:
+                self.add("engine-stamp", f"cannot read ops/beside-pins.json: {e}")
+        for (plat, rt, tag), c in sorted(stamps.items()):
             have = ", ".join(f"{v} x{n}" for v, n in c.most_common())
+            if tag:
+                label = f"{plat} {rt} beside={tag}"
+                runtime = beside_runtimes[(plat, rt, tag)]
+                if len(c) > 1:
+                    self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})")
+                elif set(c) != {tag}:
+                    self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}")
+                # a Mac beside release runs a build ops/beside-pins.json registers (the runner checks its
+                # sha256 there), so it needs its release there, as does any runtime the file names; an
+                # Android release the file does not name (llama.cpp) keeps the tag-only check above
+                entries = beside_pins.get(runtime)
+                entry = entries.get(tag) if isinstance(entries, dict) else None
+                if (plat == "mac" or runtime in beside_pins) and (
+                        not isinstance(entry, dict) or entry.get("engine_version", tag) != tag):
+                    self.add("engine-stamp", f"{label}: release {tag} is not registered with that stamp "
+                                             f"in ops/beside-pins.json {runtime}")
+                continue
+            pin, src = registry_pin(plat, rt, pins, lock, day)
+            missing = f"; {cells_error}" if cells_error else ""
             if len(c) > 1:
-                self.add("engine-stamp", f"{plat} {rt}: one session, {len(c)} engine stamps ({have})")
+                self.add("engine-stamp", f"{plat} {rt}: one session, {len(c)} engine stamps ({have}){missing}")
+            elif (plat, rt, tag) in unresolved_beside:
+                self.add("engine-stamp", f"{plat} {rt}: beside capture stamps {have}; "
+                                         f"{cells_error or 'no beside row of the cells file claims it'}")
             elif pin is None:
                 self.note(f"engine {plat} {rt}: {have}; registry: {src}")
             elif not all(stamp_matches(v, pin) for v in c):
-                self.add("engine-stamp", f"{plat} {rt}: stamps {have}; registry {pin} ({src} at {where})")
-        self.check_pin_drift(stamps, pins, lock, where, day)
+                self.add("engine-stamp", f"{plat} {rt}: stamps {have}; registry {pin} ({src} at {where}){missing}")
+        self.check_pin_drift(drift_stamps, pins, lock, where, day)
         self.note_caps(recs)
         if self.kind == JOB_DDP:
             self.note("cpu-cap: a lab unit holds its CPU clock ceilings below the line from the start "
