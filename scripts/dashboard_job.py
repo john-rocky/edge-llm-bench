@@ -629,19 +629,44 @@ def mac_guard():
         time.sleep(min(10, left))
 
 
+_EXECUTORCH_PARSERS = []
+
+
+def executorch_parsers():
+    """android/bench/parsers.py (stdlib only), loaded once: its executorch_runner_for is the rule
+    run_cell.py launches by."""
+    if not _EXECUTORCH_PARSERS:
+        spec = importlib.util.spec_from_file_location(
+            "bench_android_parsers", os.path.join(ROOT, "android", "bench", "parsers.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _EXECUTORCH_PARSERS.append(mod)
+    return _EXECUTORCH_PARSERS[0]
+
+
 def side_build_tools(cells_file):
     """On-device paths of the tools a cells file's side-build rows launch (engine-build=<tag>,
     android/README.md "Side builds"), laid out as android/bench/run_cell.py looks for them:
     llama.cpp's release asset keeps its tools in <dev dir>/engines/<tag>/bin/ (llama-bench for a
     native-benchmark task, llama-cli otherwise), LiteRT-LM's advanced_main sits flat in
     <dev dir>/engines/<tag>/. Excluded rows launch nothing; a file that is not there is left
-    to `bench matrix` to report, as before."""
+    to `bench matrix` to report, as before. An ExecuTorch row's runner, pushed by hand as its
+    cells file says, counts the same way (since 2026-12-20, when the S26's weekly round took
+    ExecuTorch): <dev dir>/<run_cell.executorch_binname> of the model family's runner."""
     path = os.path.join(ROOT, cells_file)
     if not os.path.exists(path):
         return []
     tools = set()
     for c in load_cells(path):
         tag = c["opts"].get("engine-build")
+        if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "executorch":
+            runner = executorch_parsers().executorch_runner_for(c["opts"].get("file") or c["model_id"])
+            if runner:
+                backend = c["opts"].get("backend", "xnnpack")
+                label = tag or os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
+                tools.add(f"{ANDROID_DEV_DIR}/executorch-{label}"
+                          f"{'' if backend == 'xnnpack' else '-' + backend}/{runner}")
+            continue
         if c["platform"] != "android" or c["exclude"] or not tag:
             continue
         build = f"{ANDROID_DEV_DIR}/engines/{tag}"

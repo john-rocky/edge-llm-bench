@@ -975,6 +975,22 @@ def main():
        and dj.side_build_tools(half) == [] and dj.side_build_tools(side) == [tool],
        "the tool each side-build row launches: llama-bench for a native benchmark, llama-cli for a "
        "prompt, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
+    et = cells_file("et-android-x.cells",
+                    "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
+                    "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "
+                    "backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+                    "android executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "
+                    "backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+                    "android executorch own-export/Qwen3-1.7B-ET1.5.1-vulkan-8da4w-emb8-ctx2048 short-chat "
+                    "backend=vulkan local=1 file=Qwen3-1.7B-ET1.5.1-vulkan-8da4w-emb8-ctx2048.pte",
+                    "android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "
+                    "backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte exclude=gone")
+    ok(dj.side_build_tools(et) == [
+        "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/llama_main",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/gemma4_e2e_runner",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/llama_main"],
+       "an ExecuTorch row's runner counts as its file's tool: the family's runner under executorch-<tag>[-<backend>]/; "
+       "none for the anchor row or an excluded row")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it
     # only in its environment (BENCH_ANDROID_SERIAL, read by driver_serial), and one that names
     # no phone either way counts as busy
