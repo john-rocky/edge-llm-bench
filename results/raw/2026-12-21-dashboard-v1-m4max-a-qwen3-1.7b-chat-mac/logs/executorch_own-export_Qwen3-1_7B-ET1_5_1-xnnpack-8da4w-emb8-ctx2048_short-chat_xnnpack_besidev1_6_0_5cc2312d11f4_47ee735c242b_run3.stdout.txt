@@ -1,0 +1,8 @@
+<|im_start|>user
+Explain what on-device AI means in simple terms.<|im_end|>
+<|im_start|>assistant
+<think>
+Okay, the user is asking for a simple explanation of "on-device AI" in their own words. Let me start by recalling what on-device AI is. From what I remember, it's related to processing data locally on a device, like a smartphone or a computer, instead of sending it to the cloud. But I need to make sure I explain it clearly without technical jargon.
+
+First, I should break down the key points. On-device AI means that the AI model runs on the device itself, not in the cloud. So, when you use an app that uses AI, like a camera app that uses machine learning
+PyTorchObserver {"prefill_token_per_sec":345.455,"decode_token_per_sec":74.662,"prompt_tokens":19,"generated_tokens":127,"model_load_start_ms":1797793000623,"model_load_end_ms":1797793001226,"inference_start_ms":1797793002999,"inference_end_ms":1797793004755,"model_execution_start_ms":1797793004741,"model_execution_end_ms":1797793004755,"prompt_eval_end_ms":1797793003054,"first_token_ms":1797793003054,"aggregate_sampling_time_ms":17,"aggregate_model_execution_time_ms":1730,"SCALING_FACTOR_UNITS_PER_SECOND":1000}
