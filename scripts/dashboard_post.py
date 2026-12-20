@@ -1214,7 +1214,11 @@ def fast_forward(top, branch, on, dry):
     if not on:
         log("fast-forward: not tried (push_bench off: the commit stays local)")
         return None, None
-    if branch != PUSH_BRANCH:
+    # a job worktree on its own branch (it cannot check out main beside the main checkout) is moved the
+    # same way when the job names that branch: without it, any push to main during a sitting left the
+    # post's commit off origin/main and its push refused (2026-12-20, twice)
+    allowed = {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
+    if branch not in allowed:
         log(f"fast-forward: not tried (the checkout is on {branch}, not {PUSH_BRANCH})")
         return None, None
     if not dry:
@@ -1291,7 +1295,7 @@ def fast_forward(top, branch, on, dry):
         said = " ".join(ln.strip() for ln in out.splitlines()
                         if ln.strip() and not ln.startswith(("Please", "Aborting", "hint:")))
         return no(f"git refused it ({short(said, 200)})")
-    note = f"fast-forwarded {PUSH_BRANCH} {span} before the commit"
+    note = f"fast-forwarded {branch} {span} before the commit"
     log(note + (f"; {len(saved)} {SUMMARY_REL} file{'' if len(saved) == 1 else 's'} modified on disk set aside "
                 "for it (put back if nothing is committed)" if saved else ""))
     return note, saved or None

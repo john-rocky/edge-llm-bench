@@ -545,6 +545,33 @@ def ff_cases(tmp):
        and "fast-forward" not in row["note"] and row["push_bench"].startswith("would push bench"),
        f"f: exit {rc}, no fast-forward, the ledger as before ({row['push_bench'][:60]})")
 
+    print("--- (ix) g: a job worktree's own branch: not tried unless DASHBOARD_POST_FF_BRANCHES names it")
+    for named in (False, True):
+        b, r, w, raw = repo(f"ff-g{int(named)}")
+        sh(b, "git", "switch", "-q", "-c", "weekly-job")
+        h0 = at(b)
+        w1 = win_commit(w, "windows: a runner script", {"scripts/run_windows_matrix.py": "# windows\n"})
+        s = sitting(raw, 27 + int(named))
+        old = os.environ.get("DASHBOARD_POST_FF_BRANCHES")
+        os.environ["DASHBOARD_POST_FF_BRANCHES"] = "other, weekly-job" if named else ""
+        try:
+            rc, out = post_in(b, s, sw_on)
+        finally:
+            if old is None:
+                os.environ.pop("DASHBOARD_POST_FF_BRANCHES", None)
+            else:
+                os.environ["DASHBOARD_POST_FF_BRANCHES"] = old
+        row = last_row(b)
+        if named:
+            ok(rc == 0 and at(b, "HEAD~1") == w1 and remote_main(r) == at(b)
+               and f"fast-forwarded weekly-job {h0[:8]}..{w1[:8]} (1 commit) before the commit" in row["note"],
+               f"g: named: the branch fast-forwarded, the commit on origin's tip and pushed ({row['note'][:90]})")
+        else:
+            ok(at(b, "HEAD~1") == h0 and remote_main(r) == w1
+               and "fast-forward: not tried (the checkout is on weekly-job, not main)" in out
+               and "push refused" in row["push_bench"],
+               f"g: not named: not tried, the push refused as before ({row['push_bench'][:70]})")
+
 
 # ---------------------------------------------------------------- main
 
