@@ -19,6 +19,7 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
    other key byte for byte, its refusals), the plan and record.witness with that copy, bench passing
    the flag; build_litert_lm_main.sh's dry run with a stand-in git (each ref form's label, nothing run
    but ls-remote).
+   Paired cells use a fake pinned build and prompt fixture, independently of the installed engine.
 2. the wrapper: --print_shell = run_cell.sampler_shell for every planned job, the command arg
    whole or split at its spaces; a host run with stand-in device tools (runs, files, exit codes, a
    failing and a timed-out engine, the budget, bad args; always exit 0).
@@ -844,6 +845,192 @@ def engine_lines(fixture):
     text = open(fixture).read()
     text = text.split("===ENGINE_OUTPUT===\n", 1)[1]
     return text[:text.rindex("EXIT_CODE=")]
+
+
+def check_pair(tmp):
+    print("--- 1b. paired cells: plan, wrapper alternation, split records (fake pinned build)")
+    root = os.path.join(tmp, "pair-fixture")
+    bin_dir = os.path.join(root, "bin")
+    tag = "v0.21.0-pregpu"
+    build = os.path.join(bin_dir, tag)
+    # Log the model actually selected by each engine process and emit a real two-iteration fixture.
+    engine = '''#!/bin/sh
+for arg in "$@"; do
+  case "$arg" in
+    --model_path=*) echo "${arg##*/}" >> "$PAIR_TRACE"; echo "$arg" ;;
+  esac
+done
+''' + FAKE_ENGINE.split("\n", 1)[1]
+    write(os.path.join(build, "litert_lm_advanced_main"), engine)
+    write(os.path.join(build, "litert_lm_main"), "unused\n")
+    write(os.path.join(build, "libFake.so"), "library\n")
+    sha = lambda name: run_cell.sha256_file(os.path.join(build, name))
+    pins = {"android_pins": {"litert-lm": tag}, "litert-lm": {tag: {
+        "litert_lm_main_sha256": sha("litert_lm_main"),
+        "litert_lm_advanced_main_sha256": sha("litert_lm_advanced_main"),
+        "so_files": {"libFake.so": sha("libFake.so")}}}}
+    task = "long-context-1024-gen256"
+    write(os.path.join(root, "prompts", "text", "budgets.tsv"), f"{task}\t256\n")
+    write(os.path.join(root, "prompts", "text", "versions.tsv"), f"{task}\tv1\n")
+    write(os.path.join(root, "prompts", "text", task + ".txt"), "test prompt\n")
+    files = ("old.litertlm", "new.litertlm")
+    for filename in files:
+        write(os.path.join(root, filename), f"weights of {filename}\n")
+
+    def fake_model(model_id, filename, dry_run):
+        path = os.path.join(root, filename)
+        return {"local": path, "bytes": os.path.getsize(path), "sha256": run_cell.sha256_file(path)}
+
+    cells = os.path.join(root, "pair.cells")
+    base = f"android litert-lm org/model {task} backend=gpu engine-build={tag} context-tokens=2048 runs=2 cooldown=1"
+    a, b = (f"{base} file={filename} pair=old-new\n" for filename in files)
+    args = plan_args(bin_dir)
+    args.all_runtimes = True
+
+    def make_plan(rows):
+        write(cells, "".join(rows))
+        return run_ddp.plan(cells, "m1q-36", "selftest-pair-android", args)
+
+    with patch.object(run_ddp, "ROOT", root), patch.object(run_campaign, "ROOT", root), \
+            patch.object(run_cell, "ROOT", root), patch.object(run_cell, "load_pins", return_value=pins), \
+            patch.object(run_ddp, "model_file", fake_model), patch.object(subprocess, "run", side_effect=AssertionError("subprocess in a plan")):
+        plan = make_plan([a, b])
+        separate = make_plan([a.replace(" pair=old-new", ""), b.replace(" pair=old-new", "")])
+        job = plan["jobs"][0]
+        request = plan["sessions"][0]["request"]["sessionConfig"]["jobConfigs"]
+        ok(len(plan["jobs"]) == len(request) == 1 and len(separate["jobs"]) == 2
+           and job["pair"] == "old-new" and [c["file"] for c in job["cells"]] == list(files),
+           "two pair=old-new rows become one job/request; unlabelled rows remain separate jobs")
+        pushed_models = [f for f in job["push"] if f["kind"] == "model"]
+        ok([f["name"] for f in pushed_models] == list(files) and len(job["push"]) == 6
+           and all(c["modelDevice"] in c["command"] for c in job["cells"])
+           and f"--pair_command={job['cells'][1]['command']}" in job["args"]
+           and job["args"][-1] == f"--command={job['cells'][0]['command']}",
+           "paired job pushes both models, shared engine/prompt once, and carries both commands")
+        ok(job["totalLaunches"] == 4 and job["executionTimeout"] == 2 * args.job_timeout
+           and job["perRunTimeout"] == min(run_ddp.RUN_TIMEOUT_CAP, (2 * args.job_timeout - run_ddp.PULL_MARGIN - 60 - 3) // 4)
+           and job["estimate"]["jobSeconds"] == sum(j["estimate"]["jobSeconds"] for j in separate["jobs"]) + 1,
+           "pair timeout and estimate account for four launches and three cooldowns")
+        args.job_timeout = 7200
+        capped = make_plan([a, b])["jobs"][0]
+        ok(capped["executionTimeout"] == run_ddp.JOB_TIMEOUT_CAP, "pair job timeout is capped at the API limit")
+        args.job_timeout = 3600
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            run_ddp.print_plan(plan)
+        lines = output.getvalue().splitlines()
+        summary = next(json.loads(line)["summary"] for line in lines if line.startswith('{"summary":'))
+        ok(json.loads(lines[0])["cells"][1]["file"] == files[1] and "2x2" in output.getvalue()
+           and summary["jobs"] == 1 and summary["deviceMinutes"] == round(job["estimate"]["jobSeconds"] / 60, 1),
+           "print_plan lists both cells, 2x2 runs, one job and its combined device minutes")
+        mixed = make_plan([a, a.replace(" pair=old-new", ""), b])
+        ok(len(mixed["jobs"]) == 2 and [j["index"] for j in mixed["jobs"]] == [1, 2]
+           and mixed["jobs"][0]["pair"] == "old-new" and "pair" not in mixed["jobs"][1],
+           "nonconsecutive paired rows merge in first-occurrence order alongside a normal job")
+        for rows, why in (([a], "exactly two"), ([a, b, b], "exactly two"),
+                          ([a, b.replace("org/model", "org/other")], "model_id"),
+                          ([a, b.replace(task, "short-chat")], "task"),
+                          ([a, b.replace("backend=gpu", "backend=cpu")], "backend"),
+                          ([a, b.replace("litert-lm", "llama.cpp")], "runtime"),
+                          ([a, b.replace("2048", "4096")], "context-tokens"),
+                          ([a, b.replace("runs=2", "runs=3")], "runs"),
+                          ([a, b.replace("cooldown=1", "cooldown=2")], "cooldown"),
+                          ([a, a], "different file"), ([a, b.strip() + " manual=1\n"], "only one row")):
+            try:
+                make_plan(rows)
+                refused = None
+            except SystemExit as exc:
+                refused = str(exc)
+            ok(refused is not None and "pair=old-new" in refused and why in refused,
+               f"pair plan refuses {why} ({refused})")
+
+    tools = os.path.join(root, "host-tools")
+    for name, contents in FAKE_DEVICE_TOOLS.items():
+        write(os.path.join(tools, name), contents, 0o755)
+    dev = os.path.join(root, "host-dev")
+    for f in job["push"]:
+        dest = f["device"].replace(run_cell.DEV_DIR, dev, 1)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copyfile(f["local"], dest)
+    out = os.path.join(dev, "ddp-out")
+    trace = os.path.join(root, "trace.txt")
+    engine_out = os.path.join(root, "engine-out.txt")
+    write(engine_out, engine_lines(os.path.join(FIXTURES, "s26-v0.19.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")))
+    env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""),
+               FAKE_ENGINE_OUT=engine_out, PAIR_TRACE=trace)
+    argv = [arg.replace(run_cell.DEV_DIR, dev) for arg in job["args"]]
+    argv = ["--timeout=20" if arg.startswith("--timeout=") else
+            "--budget=0" if arg.startswith("--budget=") else
+            "--thermal_wait=0" if arg.startswith("--thermal_wait=") else arg for arg in argv]
+    # Simulate the platform splitting both command arguments at their spaces.
+    argv = [word for arg in argv for word in arg.split(" ")]
+    r = subprocess.run(["sh", run_ddp.WRAPPER] + argv, env=env, capture_output=True, text=True, timeout=120)
+    expected = [os.path.basename(c["modelDevice"]) for c in job["cells"]]
+    actual = record.read(trace).splitlines() if os.path.isfile(trace) else []
+    ok(r.returncode == 0 and actual == expected * 2,
+       f"wrapper runs A B A B with split command arguments ({actual}, rc {r.returncode})")
+    ok(record.read(os.path.join(out, "wrapper.log")).count("cooldown 1 s") == 3
+       and all(os.path.isfile(os.path.join(out, side, f"run{i}{suffix}"))
+               for side in ("a", "b") for i in (1, 2)
+               for suffix in (".log", ".state", ".exit", ".err", ".engine.txt", "_logcat.txt"))
+       and all(record.parse_state(record.read(os.path.join(out, side, f"run{i}.state")))["gate"].get("cpucap_waited_s") is not None
+               for side in ("a", "b") for i in (1, 2)),
+       "three cooldowns, per-launch gate state and separate logs/exits/logcats for both cells")
+    # An insufficient budget must stop both sides before either starts.
+    budget_out = os.path.join(dev, "budget-out")
+    budget_args = ["--budget=99" if arg == "--budget=0" else
+                   f"--output_dir={budget_out}" if arg.startswith("--output_dir=") else arg for arg in argv]
+    r = subprocess.run(["sh", run_ddp.WRAPPER] + budget_args, env=env, capture_output=True, text=True, timeout=120)
+    ok(r.returncode == 0 and record.read(trace).splitlines() == expected * 2
+       and all(os.path.isfile(os.path.join(budget_out, side, "run1.skipped")) for side in ("a", "b")),
+       "pair budget refuses to start a round without time for both launches")
+
+    campaign = os.path.join(root, "campaign")
+    rel = f"session-pair/{job['displayName']}/execution-pair"
+    art = os.path.join(campaign, "ddp", rel, "artifacts", record.OUTPUT_DIR.lstrip("/"))
+    shutil.copytree(out, art)
+    prov = os.path.join(art, "provenance.txt")
+    write(prov, record.read(prov).replace(dev, run_cell.DEV_DIR))
+    rec_out = os.path.join(campaign, "app-path-android")
+    os.makedirs(rec_out)
+    session = {"name": "sessions/session-pair", "sessionReport": {"jobReports": [{
+        "id": "job-pair", "displayName": job["displayName"], "executionReports": [{
+            "id": "execution-pair", "displayName": "execution-pair", "result": {"resultType": "PASSED"}}]}]}}
+    with patch.object(run_cell, "load_pins", return_value=pins), patch.object(record, "ROOT", root):
+        written, notes = record.write_session(plan["sessions"][0], session, campaign, rec_out)
+        recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(rec_out, "*.json")))]
+        ok(len(written) == 4 and all(clean for _, clean in written) and len(recs) == 8,
+           f"record.py writes both cells' two runs and both iterations per run ({notes})")
+        for side, c in zip(("a", "b"), job["cells"]):
+            rows = [row for row in recs if row["conditions"]["ddp"].get("pairSide") == side]
+            model = next(f for f in c["push"] if f["kind"] == "model")
+            ok(len(rows) == 4 and all(row["model"]["file"] == os.path.basename(c["modelDevice"])
+               and row["model"]["sha256"] == model["sha256"] and row["model"]["bytes"] == model["bytes"]
+               and row["conditions"]["ddp"]["pair"] == "old-new"
+               and row["conditions"]["ddp"]["jobId"] == "job-pair"
+               and row["conditions"]["ddp"]["serial"] == "HOSTRUN0001"
+               and row["engineVersion"] == tag
+               and c["modelDevice"].split("/")[-1] in record.read(os.path.join(rec_out, row["provenance"]["rawLog"]))
+               for row in rows) and sorted(row["conditions"]["ddp"]["runIndex"] for row in rows) == [1, 1, 2, 2],
+               f"cell {side}: own file, sha, log and run indices; same pair label, job and serial")
+        ok(len({row["id"] for row in recs}) == 8 and len({row["conditions"]["launchID"] for row in recs}) == 4,
+           "pair records and launch UUIDs are distinct across cells and runs")
+        before = snapshot(rec_out)
+        run_ddp.write_json(os.path.join(campaign, "ddp", "plan-1.json"), plan["sessions"][0])
+        run_ddp.write_json(os.path.join(campaign, "ddp", "session-1.json"), session)
+        rc = run_ddp.records_only(campaign)
+        ok(rc == 0 and snapshot(rec_out) == before,
+           "records-only recreates both cells' files and UUIDs byte for byte")
+        os.rename(os.path.join(art, "b", "run2.log"), os.path.join(art, "b", "run2.unpulled"))
+        rc = run_ddp.records_only(campaign)
+        failures = record.read(os.path.join(rec_out, "FAILURES.txt"))
+        after = snapshot(rec_out)
+        a_stem = job["cells"][0]["stem"]
+        ok(rc == 1 and "clean=1/2" in failures and job["cells"][1]["cellId"] in failures
+           and job["cells"][0]["cellId"] not in failures
+           and sum(f.endswith(".json") for f in after) == 6
+           and all(after.get(f) == contents for f, contents in before.items() if f.startswith(a_stem)),
+           "records-only handles a missing B launch, removes its stale records and keeps A intact")
 
 
 def check_wrapper_host_run(tmp):
@@ -2292,9 +2479,12 @@ def check_scrub(tmp):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
+    check_pair(tmp)
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     if not os.path.isdir(os.path.join(bin_dir, TAG)):
+        print(f"Pair checks: {_count[0] - len(_fails)}/{_count[0]} passed")
         print(f"FAIL: {bin_dir}/{TAG} missing — set BENCH_ANDROID_BIN_DIR to the dir that holds the pinned build")
+        print(f"Remaining checks not run; temp dir: {tmp}")
         return 1
     sum_root = os.path.join(tmp, "sumroot")
     raw_root = os.path.join(sum_root, "results", "raw")

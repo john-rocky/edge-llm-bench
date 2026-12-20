@@ -15,8 +15,10 @@ the static wrapper android/ddp/ddp_cell.sh, our own LiteRT-LM build; docs/ddp-in
     not a LiteRT-LM cpu / gpu native-benchmark row, exclude-on= naming the id's schedule key
     (android/ddp/devices.json -> ops/dashboard-v1/schedule.json), any exclude-on= on an id with
     no schedule key.
-(b) one job per row = runs= runs (two launches per llama-bench run) on one
+(b) one job per row, or per two rows sharing pair=<label> = runs= runs per cell
+    (two launches per llama-bench run), alternating paired cells on one
     unit, inside the attached-phone route's sampler shell (run_cell.sampler_shell, built by the wrapper);
+    a pair gets twice the single-cell job timeout, up to the API's three-hour limit;
     one session per <= --jobs-per-session jobs; the CPU-cap wait before each run = the id's
     cpucapWaitSeconds in devices.json (absent: the attached-phone route's run_cell.CPUCAP_WAIT, 300 s).
 (c) pushes: the engine files (each checked against engine-pins.json),
@@ -78,6 +80,7 @@ SAFE_ENV = re.compile(r"^[A-Za-z0-9_./=:,+-]+$")
 ENGINE_BUILD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # per-run timeout cap (D7) and the margin the wrapper keeps for logcat and the pull
 RUN_TIMEOUT_CAP = 1800
+JOB_TIMEOUT_CAP = 10800
 PULL_MARGIN = 120
 # estimate: largest local elapsed x runs x 1.5 + cooldowns + one cache build
 ESTIMATE_FACTOR = 1.5
@@ -128,9 +131,43 @@ def device_entry(device_id):
     return entry
 
 
+def validate_pairs(cells):
+    """Validate the complete file, including rows that may be skipped on this device."""
+    pairs = {}
+    for cell in cells:
+        if "pair" in cell["opts"]:
+            label = cell["opts"]["pair"]
+            if not label:
+                raise SystemExit("pair= requires a nonempty label")
+            pairs.setdefault(label, []).append(cell)
+    for label, rows in pairs.items():
+        if len(rows) != 2:
+            raise SystemExit(f"pair={label}: expected exactly two rows, got {len(rows)}")
+        a, b = rows
+        for field in ("runtime", "model_id", "task"):
+            if a[field] != b[field]:
+                raise SystemExit(f"pair={label}: differing {field}")
+        if a["opts"].get("backend") != b["opts"].get("backend"):
+            raise SystemExit(f"pair={label}: differing backend")
+        for field, default, minimum in (("context-tokens", None, 1), ("runs", 3, 1),
+                                        ("cooldown", run_campaign.COOLDOWN, 0)):
+            raw = [c["opts"].get(field, default) for c in rows]
+            try:
+                values = [int(v) if v is not None else None for v in raw]
+            except ValueError:
+                raise SystemExit(f"pair={label}: {field} must be a whole number")
+            if values[0] != values[1]:
+                raise SystemExit(f"pair={label}: differing {field}")
+            if values[0] is not None and values[0] < minimum:
+                raise SystemExit(f"pair={label}: {field} must be >= {minimum}")
+        if not all(c["opts"].get("file") for c in rows) or a["opts"]["file"] == b["opts"]["file"]:
+            raise SystemExit(f"pair={label}: requires two different file= values")
+
+
 def select_cells(cells_file, device_id, key, all_runtimes=False):
     """-> (kept cells in file order, [(cell, reason, schedule key or None)])."""
     anchors, payload, skipped = run_campaign.parse_cells(cells_file)
+    validate_pairs(anchors + payload + [cell for cell, _ in skipped])
     skips, candidates = [], []
     wired = ("litert-lm", "llama.cpp", "executorch") if all_runtimes else ("litert-lm",)
     for cell, reason in skipped:
@@ -154,6 +191,11 @@ def select_cells(cells_file, device_id, key, all_runtimes=False):
     else:
         kept = [c for c in candidates if not c["opts"].get("exclude-on")]
         skips += [(c, "ddp-device-key-unknown", None) for c in candidates if c["opts"].get("exclude-on")]
+    # Do not silently run just one member when a device or runtime filter removes the other.
+    labels = {c["opts"]["pair"] for c, _, _ in skips if "pair" in c["opts"]}
+    for c in kept:
+        if c["opts"].get("pair") in labels:
+            raise SystemExit(f"pair={c['opts']['pair']}: only one row is eligible on {device_id}")
     return kept, skips
 
 
@@ -446,12 +488,16 @@ def plan(cells_file, device_id, campaign, args):
             model_flag = f"-m {model_dev} " if rt == "llama.cpp" else f"--model_path={model_dev} "
             if model_flag not in c_cmd + " ":
                 raise SystemExit(f"{run_campaign.cell_id(cell)}: the command's model path is not {model_dev}")
-        launches_total = runs * (2 if two_launch else 1)
+        paired_job = bool(opts.get("pair"))
+        launches_total = runs * (2 if two_launch else 1) * (2 if paired_job else 1)
+        job_timeout = min(JOB_TIMEOUT_CAP, 2 * args.job_timeout) if paired_job else args.job_timeout
         cooldowns_total = launches_total - 1
-        per_run = min(RUN_TIMEOUT_CAP, (args.job_timeout - cooldown * cooldowns_total - PULL_MARGIN) // launches_total)
+        # The pair wrapper holds another 60 s within its budget for launch overhead.
+        margin = PULL_MARGIN + (60 if paired_job else 0)
+        per_run = min(RUN_TIMEOUT_CAP, (job_timeout - cooldown * cooldowns_total - margin) // launches_total)
         if per_run < 60:
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
-                             f"in --job-timeout {args.job_timeout}")
+                             f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
         arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
         stem = run_cell.capture_stem(rt, opts.get("backend"), cell["model_id"], cell["task"],
@@ -494,7 +540,7 @@ def plan(cells_file, device_id, campaign, args):
                  + env_args + err_args +
                  [f"--binname={binname}", f"--dir={run_cell.DEV_DIR}", f"--output_dir={OUTPUT_DIR}",
                   f"--timeout={per_run}", f"--thermal_wait={run_campaign.THERMAL_WAIT}",
-                  f"--cpucap_wait={dev['cpucapWait']}", f"--budget={args.job_timeout - PULL_MARGIN}",
+                  f"--cpucap_wait={dev['cpucapWait']}", f"--budget={job_timeout - PULL_MARGIN}",
                   f"--cell={stem}"] + cmd2_args + [f"--command={core}"])
         labels = {"harness": "edge-llm-bench", "campaign": label_value(campaign), "cell": label_value(stem),
                   "runtime": label_value(arm), "model": label_value(cell["model_id"].replace("/", "--")),
@@ -502,7 +548,9 @@ def plan(cells_file, device_id, campaign, args):
                   "devicekey": label_value(key or "none"), "deviceid": label_value(device_id),
                   "engine": label_value(cell_etag)}
         elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), cell_etag)
-        estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * cooldowns_total + CACHE_BUILD_S)
+        # Per-cell estimate; the merged pair accounts for the extra cooldown below.
+        cell_cooldowns = runs * (2 if two_launch else 1) - 1
+        estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * cell_cooldowns + CACHE_BUILD_S)
         warm_sfx = "-warm" if regime == "warm" else ""
         jobs.append({
             "index": n, "displayName": display_name(f"j{n:02d}-{arm}-"
@@ -523,22 +571,85 @@ def plan(cells_file, device_id, campaign, args):
             "binname": binname, "sampler": sampler, "command": core,
             **({"command2": core2} if core2 else {}), "env": env, "mask": mask,
             "runs": runs, "cooldown": cooldown, "perRunTimeout": per_run, "cpucapWait": dev["cpucapWait"],
-            "executionTimeout": args.job_timeout, "deviceId": device_id, "deviceKey": key,
+            "executionTimeout": job_timeout, "deviceId": device_id, "deviceKey": key,
             "engineTag": cell_etag, "args": wargs, "labels": labels, "push": push, "wrapper": wrapper,
             "modelDevice": model_dev, "promptDevice": prompt_dev,
             "estimate": {"elapsedSeconds": elapsed, "basis": basis, "jobSeconds": estimate,
-                         "overTimeout": estimate > args.job_timeout}})
+                         "overTimeout": estimate > job_timeout}})
+    jobs = merge_pairs(jobs)
     sessions = []
     for s, first in enumerate(range(0, len(jobs), args.jobs_per_session), 1):
         chunk = jobs[first:first + args.jobs_per_session]
         name = display_name(f"elb-{campaign}-s{s}")
         for j in chunk:
             j["session"] = s
+            for c in j.get("cells", []):
+                c["session"] = s
         sessions.append({"index": s, "displayName": name, "jobs": chunk,
                          "request": request_body(name, chunk, args.bucket)})
     return {"device": dict(dev, deviceId=device_id), "engineTag": tag, "campaign": campaign,
             "project": getattr(args, "project", None), "bucket": args.bucket,
             "skips": skips, "jobs": jobs, "sessions": sessions, "wrapper": wrapper}
+
+
+def merge_pairs(cell_jobs):
+    """Combine the ordinary cell plans in first-occurrence order before making sessions."""
+    jobs, pairs = [], {}
+    for cell_job in cell_jobs:
+        label = cell_job["cell"]["opts"].get("pair")
+        if not label:
+            jobs.append(cell_job)
+        elif label in pairs:
+            pairs[label]["cells"].append(cell_job)
+        else:
+            job = {**cell_job, "pair": label, "cells": [cell_job]}
+            pairs[label] = job
+            jobs.append(job)
+    for j in pairs.values():
+        a, b = j["cells"]
+        label = j["pair"]
+        if a["modelDevice"] == b["modelDevice"]:
+            raise SystemExit(f"pair={label}: model files have the same device path")
+        # A single destination must have a single source. Shared engines/prompts push once.
+        push = {}
+        for f in a["push"] + b["push"]:
+            old = push.setdefault(f["device"], f)
+            if old["object"] != f["object"]:
+                raise SystemExit(f"pair={label}: conflicting pushes to {f['device']}")
+        if len(push) > 50:
+            raise SystemExit(f"pair={label}: exceeds the 50-file push limit")
+        j["push"] = list(push.values())
+        # Put all command arguments at the end, in the order recognized by the wrapper.
+        args = [arg for arg in a["args"] if not arg.startswith(("--command=", "--command2="))]
+        args.extend(f"--pair_env={tok}" for tok in b["env"].split())
+        args.append(f"--pair_binname={b['binname']}")
+        args.extend(arg.replace("--err_file=", "--pair_err_file=", 1)
+                    for arg in b["args"] if arg.startswith("--err_file="))
+        if b.get("command2"):
+            args.append(f"--pair_command2={b['command2']}")
+        args.append(f"--pair_command={b['command']}")
+        args.extend(arg for arg in a["args"] if arg.startswith(("--command2=", "--command=")))
+        j["args"] = args
+        j["labels"] = {**j["labels"], "pair": label_value(label)}
+        j["totalLaunches"] = sum(c["runs"] * (2 if c["twoLaunch"] else 1) for c in (a, b))
+        estimate = sum(c["estimate"]["jobSeconds"] for c in (a, b)) + j["cooldown"]
+        j["estimate"] = {"elapsedSeconds": sum(c["estimate"]["elapsedSeconds"] for c in (a, b)),
+                         "basis": " + ".join(c["estimate"]["basis"] for c in (a, b)),
+                         "jobSeconds": estimate, "overTimeout": estimate > j["executionTimeout"]}
+        # Legacy stems without explicit context can coincide for different model files.
+        if a["stem"] == b["stem"]:
+            for c in (a, b):
+                c["stem"] = run_cell.capture_stem(c["runtime"], c["backend"], c["modelId"], c["task"],
+                                                  c["file"], c["contextTokens"], round_mode=True,
+                                                  ynnpack=run_campaign.ynnpack_option(c["cell"]["opts"]),
+                                                  regime=c.get("regime", "cold"))
+            j["stem"] = a["stem"]
+    for n, j in enumerate(jobs, 1):
+        j["index"] = n
+        j["displayName"] = display_name(f"j{n:02d}-" + j["displayName"].split("-", 1)[1])
+        for c in j.get("cells", []):
+            c.update(index=n, displayName=j["displayName"])
+    return jobs
 
 
 def request_body(name, jobs, bucket):
@@ -578,6 +689,10 @@ def print_plan(p):
     for j in p["jobs"]:
         print(json.dumps({"job": j["index"], "session": j["session"], "displayName": j["displayName"],
                           "cell": j["cellId"], "stem": j["stem"], "runs": j["runs"], "cooldownSeconds": j["cooldown"],
+                          **({"pair": j["pair"], "totalLaunches": j["totalLaunches"],
+                              "cells": [{"cell": c["cellId"], "stem": c["stem"],
+                                                           "runs": c["runs"], "file": c["file"]}
+                                                          for c in j["cells"]]} if "pair" in j else {}),
                           "executionTimeout": f"{j['executionTimeout']}s", "perRunTimeoutSeconds": j["perRunTimeout"],
                           "args": j["args"], "labels": j["labels"],
                           "push": [{k: f.get(k) for k in ("kind", "device", "bytes", "sha256", "object", "uncached")
@@ -599,7 +714,10 @@ def print_plan(p):
                                   "cpucapWaitSeconds": p["device"]["cpucapWait"]}}))
     print()
     head = ("job", "s", "cell", "runs", "cool", "t/run", "exec", "est s", "push MB")
-    rows = [(str(j["index"]), str(j["session"]), j["cellId"], str(j["runs"]), str(j["cooldown"]),
+    rows = [(str(j["index"]), str(j["session"]),
+             (f"pair={j['pair']} " + " + ".join(c["cellId"] for c in j["cells"])
+              if "pair" in j else j["cellId"]),
+             (f"2x{j['runs']}" if "pair" in j else str(j["runs"])), str(j["cooldown"]),
              str(j["perRunTimeout"]), f"{j['executionTimeout']}s", str(j["estimate"]["jobSeconds"]),
              f"{sum(f['bytes'] or 0 for f in j['push']) / 1e6:.1f}") for j in p["jobs"]]
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(len(head))]
@@ -828,7 +946,7 @@ def records_only(campaign_dir):
           + f" (ddp/scrub.json; originals in {RAW_DIR}/)")
     out_dir = os.path.join(campaign_dir, "app-path-android")
     os.makedirs(out_dir, exist_ok=True)
-    stems = sorted({j["stem"] for _, s, _ in items for j in s["jobs"]})
+    stems = sorted({c["stem"] for _, s, _ in items for j in s["jobs"] for c in j.get("cells", [j])})
 
     def _matches_stem(name, stem):
         if not name.startswith(stem + "_"):
@@ -938,7 +1056,8 @@ def main(argv=None):
     ap.add_argument("--executor", default="rest", choices=sorted(EXECUTORS),
                     help="session executor registered in EXECUTORS (default: rest)")
     ap.add_argument("--jobs-per-session", type=int, default=8)
-    ap.add_argument("--job-timeout", type=int, default=3600, help="executionTimeout per job, s (API: 60-10800)")
+    ap.add_argument("--job-timeout", type=int, default=3600,
+                    help="single-cell executionTimeout, s; pair jobs get twice this (API: 60-10800)")
     ap.add_argument("--resume", help="an operation name to poll instead of POSTing its session")
     ap.add_argument("--records-only", metavar="CAMPAIGN_DIR",
                     help="records again from a campaign dir's pulled output (no network); takes nothing else")
@@ -975,7 +1094,7 @@ def main(argv=None):
             ap.error(f"--bucket {args.bucket!r}: gs://<bucket>[/<prefix>]")
         if not args.project or re.search(r"[/\s]", args.project):
             ap.error(f"--project {args.project!r}: a Cloud project id")
-    if not 60 <= args.job_timeout <= 10800:
+    if not 60 <= args.job_timeout <= JOB_TIMEOUT_CAP:
         ap.error("--job-timeout must be within the API's [1 min, 3 hours]")
     if not 1 <= args.jobs_per_session <= 8:
         ap.error("--jobs-per-session: 1..8 (lane cap, D7)")
@@ -1003,8 +1122,9 @@ def main(argv=None):
         # the plan record.py builds the records from; host paths stay out of the campaign dir
         plan_s = json.loads(json.dumps({k: v for k, v in s.items() if k != "request"}))
         for j in plan_s["jobs"]:
-            for f in j["push"] + [j["wrapper"]]:
-                f.pop("local", None)
+            for c in [j] + j.get("cells", []):
+                for f in c["push"] + [c["wrapper"]]:
+                    f.pop("local", None)
         write_json(os.path.join(campaign_dir, "ddp", f"plan-{s['index']}.json"), plan_s)
         write_json(os.path.join(campaign_dir, "ddp", f"request-{s['index']}.json"), s["request"])
     executor_fn = EXECUTORS[args.executor]

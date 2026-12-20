@@ -69,6 +69,10 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
             # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
             "beside",
+            # DDP only: two rows with one pair=<label> (an old and a new file of one model) run as one lab job on
+            # one unit, launches alternating, so their timing compares (android/ddp/run_ddp.py; other routes
+            # run the rows as usual)
+            "pair",
             # litert-lm on Mac / iPhone: where a task run stops at its output budget — engine (the
             # default: the engine's maxOutputTokens, counters over exactly the budget, as the Android
             # CLI's --max_output_tokens rows) or drain (the legacy path: the app caps and drains)

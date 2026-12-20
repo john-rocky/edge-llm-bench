@@ -5,7 +5,8 @@ by android/ddp/ddp_cell.sh) and the session report, with the keys and rules of
 android/bench/run_cell.py main's extended record (run_cell 1405-1563), plus:
   conditions.ddp  the session / job / execution ids and times, the catalog id and schedule key,
                   the unit's ro.build.fingerprint / ro.serialno / ro.product.device, the job's
-                  executionTimeout, the execution's resultType, the run's index in the job
+                  executionTimeout, the execution's resultType, the run's index in the cell;
+                  paired cells additionally carry pair (label) and pairSide (a or b)
   conditions.engineCache  what the engine's caches did in the run, read from its raw log (D13):
                   xnnpackWeightCache built / loaded / absent, gpuCache loaded / not-loaded / absent
   device.ddp      catalog id, fingerprint, serial (scripts/build_summary.py: the device column)
@@ -20,7 +21,8 @@ android/bench/run_cell.py main's extended record (run_cell 1405-1563), plus:
 A value the unit did not report stays null with its reason in provenance.ddpMissing — never
 estimated. The witness is the shas the wrapper read on the unit (provenance.txt) against
 android/engine-pins.json: the launched tool's field and every so_files entry. The record id and
-conditions.launchID are uuid5s of the session / job / execution / run (/ iteration), so records
+conditions.launchID are uuid5s of the session / job / execution / [pair side /] run (/ iteration),
+so records
 rebuilt from the same pulled output (run_ddp.py --records-only) carry the same ids and file names
 (D13; build_summary drops a repeated id).
 """
@@ -224,9 +226,12 @@ def engine_cache(console, backend, log_name):
 def record_uuid(meta, run, iteration=None):
     """D13: a record's id (with its iteration) or its launch's launchID (without), a uuid5 of
     edge-llm-bench/ddp/<session>/<job>/<execution>/run<i>[/iter<k>]; an execution the report names
-    without a job or execution id is named by its pulled directory instead."""
+    without a job or execution id is named by its pulled directory instead. For pairs, the cell
+    side is inserted before run<i> to keep the two sets of IDs distinct."""
     ids = (meta.get("sessionId"), meta.get("jobId"), meta.get("executionId"))
     where = "/".join(ids) if all(ids) else meta["ddpSessionDir"]
+    if meta.get("pairSide"):
+        where += "/" + meta["pairSide"]
     name = f"edge-llm-bench/ddp/{where}/run{run}" + (f"/iter{iteration}" if iteration else "")
     return str(uuid.uuid5(uuid.NAMESPACE_URL, name))
 
@@ -245,6 +250,13 @@ def _parse_exit(console):
 def records_for_execution(job, exec_dir, out_dir, meta):
     """Write the records of one execution of one job. -> ([(record path or None, clean)], notes)."""
     written, notes = [], []
+    if "pair" in job:
+        for side, cell in zip(("a", "b"), job["cells"]):
+            w, n = records_for_execution(cell, exec_dir, out_dir,
+                                         {**meta, "pairLabel": job["pair"], "pairSide": side})
+            written += w
+            notes += n
+        return written, notes
     where = f"{job['cellId']} ({meta['jobDisplayName']}, execution {meta['executionId']})"
     ddp_out = os.path.join(exec_dir, "artifacts", OUTPUT_DIR.lstrip("/"))
     prov_path = os.path.join(ddp_out, "provenance.txt")
@@ -252,6 +264,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         notes.append(f"{where}: no provenance.txt pulled (result {meta['resultType']}) — no record")
         return [(None, False)] * job["runs"], notes
     prov = parse_provenance(read(prov_path))
+    if meta.get("pairSide"):
+        ddp_out = os.path.join(ddp_out, meta["pairSide"])
     missing = []
     props = {}
     for name in PROPS:
@@ -658,6 +672,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "jobStartTime": meta["jobStartTime"], "jobEndTime": meta["jobEndTime"],
             "executionStartTime": meta["executionStartTime"], "executionEndTime": meta["executionEndTime"],
             "executionTimeout": f"{job['executionTimeout']}s", "resultType": meta["resultType"], "runIndex": i}
+        if meta.get("pairSide"):
+            rec["conditions"]["ddp"].update(pair=meta["pairLabel"], pairSide=meta["pairSide"])
         if run_missing:
             rec["provenance"]["ddpMissing"] = run_missing
         samples = iteration_metrics if paired else [metrics]
@@ -765,14 +781,19 @@ def write_session(s, session, campaign_dir, out_dir):
             w, n = records_for_execution(job, os.path.join(campaign_dir, "ddp", rel), out_dir, meta)
             written += w
             notes += n
-            if not all(clean for _, clean in w):
-                with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
-                    fh.write(f"{job['cellId']} ddp={job['deviceId']} session={session_id} job={jr.get('displayName')} "
-                             f"execution={ex.get('id')} result={meta['resultType']} "
-                             f"clean={sum(1 for _, c in w if c)}/{job['runs']}\n")
+            offset = 0
+            for cell in job.get("cells", [job]):
+                results = w[offset:offset + cell["runs"]]
+                offset += cell["runs"]
+                if not all(clean for _, clean in results):
+                    with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
+                        fh.write(f"{cell['cellId']} ddp={cell['deviceId']} session={session_id} job={jr.get('displayName')} "
+                                 f"execution={ex.get('id')} result={meta['resultType']} "
+                                 f"clean={sum(1 for _, c in results if c)}/{cell['runs']}\n")
     for name in sorted(set(by_name) - seen):
         notes.append(f"session {session_id}: planned job {name} has no job report — no record")
-        with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
-            fh.write(f"{by_name[name]['cellId']} ddp={by_name[name]['deviceId']} session={session_id} "
-                     f"job={name} no-job-report\n")
+        for cell in by_name[name].get("cells", [by_name[name]]):
+            with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
+                fh.write(f"{cell['cellId']} ddp={cell['deviceId']} session={session_id} "
+                         f"job={name} no-job-report\n")
     return written, notes
