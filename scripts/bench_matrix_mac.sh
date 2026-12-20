@@ -189,6 +189,24 @@ PY
   return 0
 }
 
+run_ys_cpu_cell(){
+  # One log per launch (all --runs share the engine log). Keep earlier launches
+  # across rounds, resumes and gate retries, and annotate only the new records.
+  local output="$OUT/${slug}.jsonl" console="$OUT/${slug}.log" launch=1 offset=0
+  while [ -e "$console" ]; do
+    launch=$((launch + 1))
+    console="$OUT/${slug}.${launch}.log"
+  done
+  if [ -f "$output" ]; then
+    offset=$(wc -c < "$output") || return 1
+  fi
+  "$@" 2> "$console"
+  local rc=$?
+  cat "$console"  # Replay stderr through the runner's existing console filter.
+  python3 "$REPO/scripts/litertlm_cpu_mac.py" "$output" "$console" "$offset" || return 1
+  return "$rc"
+}
+
 run_ys_cell(){
   # One capture attempt for the current loop cell (bash dynamic scope: rt/mid/
   # task_arg/runs/extra/slug are run_cell locals). Wrapped in gtimeout when
@@ -197,6 +215,9 @@ run_ys_cell(){
   # the session — the records already appended stand.
   local -a to=()
   command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
+  if [ "$rt" = "litert-lm" ] && [ "$backend" = "cpu" ]; then
+    to=(run_ys_cpu_cell ${to[@]+"${to[@]}"})
+  fi
   ${to[@]+"${to[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
     ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
     | LC_ALL=C awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
