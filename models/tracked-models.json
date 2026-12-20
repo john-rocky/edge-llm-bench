@@ -8794,8 +8794,8 @@
    "licence": {
     "declared": "2026-12-19",
     "file": null,
-    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
-    "read": null,
+    "note": "no licence file; the README at revision a7042144 says \"All Granite models are released under the Apache 2.0 license, enabling unrestricted commercial and academic use.\" and links the Apache 2.0 text (read 2026-12-20)",
+    "read": "2026-12-20",
     "sha256": null,
     "tag": "apache-2.0",
     "texts": {}
