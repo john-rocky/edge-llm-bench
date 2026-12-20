@@ -1,0 +1,194 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T00:29:02+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above a…",
+   "run_rules": {
+    "09310D3C-9D26-4785-B3B8-785F10BF58E4": [],
+    "4ECDC7D9-E70E-4160-B432-735A87CE39B3": [],
+    "504B8C94-CB26-4C8E-A28E-DCF9CEC3F97E": [],
+    "8264E029-F9AA-4B6A-A329-EA63F44CA921": []
+   }
+  },
+  "litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to explain \"on-device AI\" in simple terms. The user wants a straightforward definition. I'll avoid jargon, use analogies, and keep it conversational. O…",
+   "run_rules": {
+    "29C118CC-1B1F-4002-A142-C4E6E894C30A": [],
+    "7B591CFC-7B31-4E7B-9BF4-1F371F5E6524": [],
+    "A977F1E2-FA7A-487A-8592-80BD5FA9858A": [],
+    "F0E5E1AC-930D-40C0-9F11-06A6FDD58E19": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Network Inference**: A cloud model processes data in batches, meaning it cannot instantly calculate the exact probability of a specific o…",
+   "run_rules": {
+    "191685AA-4B69-4385-9F40-509A2BDA875A": [],
+    "8DAD79AF-7D38-4E7D-98CC-4A348F24918A": [],
+    "C99C5A4F-45C0-4440-87FC-7BB4B02FEA62": [],
+    "DC901292-31E1-4A84-B157-3AFDA6079B16": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "In simple terms, **on-device AI** means using your phone, tablet, or computer to run AI models **without sending your data to the internet**. Here is a breakdo…",
+   "run_rules": {
+    "17177183-7A0A-4ED7-B94C-628DE01438F6": [],
+    "2263514F-00C5-4A0A-B3E5-94955E495432": [],
+    "48A83E29-4FCD-4436-9E6D-62A5C23A36A2": [],
+    "5D8BA6C5-57C9-4E25-9E00-41E0C1F79793": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user…",
+   "run_rules": {
+    "1E8B5160-47D5-453C-A950-9BE64372046F": [],
+    "5700CB8C-9FC0-428E-A757-5F95797D601A": [],
+    "81D5074E-ACF0-4D3F-98D8-9C1F0C108CA8": [],
+    "EDF17AD7-743D-4D28-9AA4-F3B0FAF5EA73": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks for a simple explanation of \"on-device AI\". This is a straightforward definition question. I need to give a clear, non-technical explanation. On-…",
+   "run_rules": {
+    "1F077314-D4A6-4985-9CE7-8E22551C3A32": [],
+    "2B2EA437-9B58-4DA3-91A2-C862AB1A5AA0": [],
+    "452C12A8-5F42-41A3-B409-4720F4857571": [],
+    "7EA7083C-EBD3-4C2E-9267-B2D438BC729F": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "2499C6F4-41A7-483F-ADB1-29203F40D163": [],
+    "65483484-ED9A-42F5-9057-9050C2260645": [],
+    "91952E9A-8254-4DF6-8F39-91D7210FE77D": [],
+    "A6E3C150-E188-4E1B-887D-9CCFAB2AEB4C": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** is a technology where artificial intelligence (AI) models run directly on your computer or phone, rather than sending their data to a cloud se…",
+   "run_rules": {
+    "2A8DE085-7E23-4764-9D97-056F0D57F235": [],
+    "41B96425-9D1A-4BE9-BAE6-04945AF62D09": [],
+    "62CF082B-7737-48ED-B47D-C3A977319CD2": [],
+    "97A5C338-EF6A-47BB-BC54-082F8A0BFF34": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 dis…",
+   "run_rules": {
+    "0A93CD72-7D72-44E7-A00B-A4066C55DDB3": [],
+    "2862B1EA-C029-492D-8777-18A325B11059": [],
+    "30B0E450-BA6E-41B9-919A-059F6D420998": [],
+    "F25FEDE7-C8FA-464A-BECA-5E13B1B434AF": []
+   }
+  },
+  "mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to explain \"on-device AI\" in simple terms. The user wants a clear, accessible explanation. I'll define it: running AI models directly on the device (li…",
+   "run_rules": {
+    "48C75FD6-533B-41EA-9C9D-4FC061AA0A1D": [],
+    "B437B808-A071-431F-B703-D3D803409C7A": [],
+    "E25B013E-F5E2-4E94-A7C5-34E57BD13616": [],
+    "E67EBDFF-B428-40A8-8703-90783679422A": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0D2ABE67-34C0-42DE-A010-37CE29706032": [],
+    "46063A53-07B6-4039-81B3-40EDDCF315EF": [],
+    "49A78694-E54D-4CEB-B711-15E1E0967C32": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, wherea…",
+   "run_rules": {
+    "0CA495AB-F108-4EA7-B89F-FF90CE9554EA": [],
+    "0EF4703C-711C-4567-8E62-E38872533B76": [],
+    "15371704-805A-4EC5-928A-38A4B33F14C7": [],
+    "760D0616-2701-42C0-A6D4-AB2B87B381C9": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** is a type of artificial intelligence that runs entirely within your own device (like your phone, smartwatch, or laptop) without needing to sen…",
+   "run_rules": {
+    "377F8083-D77C-42E5-8277-D4AB93463670": [],
+    "71B157B3-A7C1-4AD6-ADDE-A10B1861EC88": [],
+    "86524A2F-B3A5-4DC9-9B17-5538BD638C4B": [],
+    "BD3AB34B-F8E3-45E4-902A-A9902E603C9B": []
+   }
+  }
+ }
+}
