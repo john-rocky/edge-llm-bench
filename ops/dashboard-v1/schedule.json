@@ -141,7 +141,8 @@
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
           "min_free_gb": 6.6,
-          "expected_hours": 1.9
+          "expected_hours": 2.5,
+          "_doc": "1.9 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: 30.6 min (logs/dashboard-job/2026-12-20-s26.log, 12 cycles)"
         },
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
@@ -200,7 +201,8 @@
         }
       ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the llama.cpp side build in /data/local/tmp/llmbench/engines/b11469-snapdragon on the phone",
-      "expected_hours": 13.5,
+      "expected_hours": 16.7,
+      "_beside_doc": "13.5 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 30.6 min (2026-12-20), a 65.9 (2026-12-14), b1 51.9 (2026-12-14), b2 41.7 (2026-12-20) = 3.17 h",
       "timeout_hours": 20,
       "env": {}
     },
@@ -220,7 +222,8 @@
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
           "min_free_gb": 6.6,
-          "expected_hours": 1.9
+          "expected_hours": 2.7,
+          "_doc": "1.9 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: no Pixel 8a log of split t yet, so the S26 t figure 30.6 min times this phone's split a ratio to the S26 (102.6 / 65.9) = 47.6 min"
         },
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
@@ -245,7 +248,8 @@
         }
       ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); storage-limited, so the set runs as four sessions with pushed models rotated out between them",
-      "expected_hours": 14.3,
+      "expected_hours": 16.8,
+      "_beside_doc": "14.3 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 47.6 min (estimate, see its split), a 102.6 (2026-12-15); b1 and b2 twin only 4B-class lines this phone skips (exclude-on) = 2.5 h",
       "timeout_hours": 24,
       "env": {}
     },
@@ -265,7 +269,8 @@
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
           "min_free_gb": 6.6,
-          "expected_hours": 1.9
+          "expected_hours": 2.5,
+          "_doc": "1.9 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: no Pixel 11 Pro log of split t yet, so the S26 t figure 30.6 min times this phone's split a ratio to the S26 (71.7 / 65.9) = 33.3 min"
         },
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
@@ -290,7 +295,8 @@
         }
       ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a, b1, b2 under release_by 08:00 (459.1 GB free on /data at registration as the job reads it, 2026-10-27, 458.3 GB at that day's sitting: far above every half's floor, so no copy is rotated out); every launch under taskset 7c (chosen on llama.cpp's anchor row, devices/pixel-11-pro.md)",
-      "expected_hours": 13.4,
+      "expected_hours": 16.6,
+      "_beside_doc": "13.4 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 33.3 min (estimate, see its split), a 71.7 (2026-12-10), b1 39.4 (2026-11-24), b2 47.8 (2026-11-29) = 3.2 h",
       "timeout_hours": 26.7,
       "env": {}
     },
