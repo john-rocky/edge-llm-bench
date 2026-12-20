@@ -1750,6 +1750,29 @@ def parts_cases(tmp, dj):
        f"rungs: one rung of part b covers nothing; both cover part b at the older rung's time, and no other part "
        f"({one}; {both})")
 
+    # another cells file's session (a model-updates retake, 2026-12-20 05:42) covers no part once the
+    # whole set is named; the whole set's own session and a hand run (no SESSION.json) still cover every part
+    up = row("now-dashboard-v1-m-updates-mac", minutes=45)
+    unames = dict(names, **{up["campaign"]: "/elsewhere/updates-retake.cells"})
+    s_up = [(now - datetime.timedelta(minutes=45), up["campaign"])]
+    s_whole = [(now - datetime.timedelta(minutes=30), whole_now["campaign"])]
+    s_hand = [(now - datetime.timedelta(minutes=30), hand_now["campaign"])]
+    parts0 = dj.device_parts(dev)
+    got = [dj.part_sessions(parts0, s, unames, whole) for s in (s_up, s_whole, s_hand)]
+    ok(got[0] == {"b": [], "a": []} and got[1] == {"b": s_whole, "a": s_whole} and got[2] == {"b": s_hand, "a": s_hand},
+       f"another file's session covers no part; the whole set and a hand run cover every part ({got})")
+    # the whole set recorded as ./<path> or as an absolute path (the user part scrubbed) is still the whole set
+    wrel = "matrices/dashboard-text-v1.cells"
+    forms = [wrel, "./" + wrel, os.path.join(dj.ROOT, wrel), "/Users/USER/code/elsewhere-checkout/" + wrel]
+    got = [dj.part_sessions(parts0, s_whole, dict(unames, **{whole_now["campaign"]: w}), wrel) for w in forms]
+    ok(all(g == {"b": s_whole, "a": s_whole} for g in got),
+       f"the whole set's session in another path form still covers every part ({got})")
+    others = ["/tmp/retake/matrices/dashboard-text-v1.cells",
+              "/Users/USER/code/notes/drafts/updates/lfm3-retake-mac.cells"]
+    got = [dj.part_sessions(parts0, s_whole, dict(unames, **{whole_now["campaign"]: w}), wrel) for w in others]
+    ok(all(g == {"b": [], "a": []} for g in got),
+       f"a file of the same name outside a checkout's matrices/ is not the whole set ({got})")
+
     # a dry-run sitting of part a: its own campaign base, the part's file under the device's timeout
     dj.HOLD_KEEPER = None   # an earlier case's --hold-held-by stays in the module
     real = (dj.load_rows, dj.load_admission, dj.load_session_cells, dj.PREFLIGHT["mac"])

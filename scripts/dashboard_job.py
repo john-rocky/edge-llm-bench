@@ -2977,36 +2977,59 @@ def load_session_gate():
     return out
 
 
-def part_sessions(parts, sessions, session_cells):
+def cells_key(path):
+    """A cells file as part_sessions compares it: repository-relative and normalised (a session may record
+    ./matrices/x.cells or an absolute path, the user part scrubbed); a path outside the repository keeps its
+    form unless it is another checkout's matrices/ file (/Users/USER/code/<checkout>/matrices/...)."""
+    p = os.path.normpath(path)
+    if os.path.isabs(p):
+        r = os.path.relpath(p, ROOT)
+        if not r.startswith(".."):
+            return r
+        # another checkout of this repository, as SESSION.json records it with the user part scrubbed
+        m = re.match(r"^/Users/USER/code/[^/]+/(matrices/.+)$", p)
+        if m:
+            return m.group(1)
+    return p
+
+
+def part_sessions(parts, sessions, session_cells, whole=None):
     """part tag -> [(ended, campaign)], newest first, of a device's admitted weekly sessions
     (device_sessions) that cover the part: a session whose SESSION.json names a part's cells file
-    covers that part; any other (the whole set, a --cells file, a hand run) covers every part, as it
-    covers a device without parts, but a part of another table ("own_set") only by a session of its
-    own cells file: the weekly set's rows are not its rows."""
-    by_file = {p["cells"]: p["tag"] for p in parts}
+    covers that part; the whole set (schedule.json "cells", `whole`) or a hand run (no SESSION.json)
+    covers every part, as it covers a device without parts, but a part of another table ("own_set")
+    only by a session of its own cells file: the weekly set's rows are not its rows. A session of any
+    other cells file (a retake file, a model-updates file, a file outside matrices/) covers no part
+    when `whole` is given: a 6-row model-updates retake on 2026-12-20 05:42 read as every Mac part
+    admitted, and the week's rungs of parts b and a ran nothing."""
+    by_file = {cells_key(p["cells"]): p["tag"] for p in parts}
     # a part's "rungs" (since 2026-12-20): its cells split into short files, one session each (one model and
     # task with every arm and its own anchor, so no comparison crosses sessions). A rung's session covers no
     # part by itself; the part counts covered at the oldest of its rungs' newest sessions, once every rung
     # file has one.
-    rung_of = {f: p["tag"] for p in parts for f in p.get("rungs", [])}
+    rung_of = {cells_key(f): p["tag"] for p in parts for f in p.get("rungs", [])}
+    whole = cells_key(whole) if whole else None
     rung_seen = {p["tag"]: {} for p in parts if p.get("rungs")}
     out = {p["tag"]: [] for p in parts}
     for t, camp in sessions:
         f = session_cells.get(camp)
         if is_rerun_file(f):
             continue   # a rerun run carries deferred rows (week_rerun), no part
+        f = cells_key(f) if f else f
         if f in rung_of:
             seen = rung_seen[rung_of[f]]
             if f not in seen:   # sessions come newest first: keep each rung's newest
                 seen[f] = (t, camp)
             continue
         tag = by_file.get(f)
+        if whole and f and tag is None and f != whole:
+            continue   # another file's session: not the weekly set
         for p in parts:
             if tag == p["tag"] or (tag is None and not p.get("own_set")):
                 out[p["tag"]].append((t, camp))
     for p in parts:
         seen = rung_seen.get(p["tag"])
-        if seen is not None and len(seen) == len(p["rungs"]):
+        if seen is not None and len(seen) == len({cells_key(f) for f in p["rungs"]}):
             out[p["tag"]].append(min(seen.values()))
             out[p["tag"]].sort(reverse=True)
     return out
@@ -3039,7 +3062,7 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     skip = regression_watch.retake_sitting_dirs(ROOT) if skip is None else skip
     session_cells = load_session_cells() if session_cells is None else session_cells
     sessions = device_sessions({"devices": {key: dev}}, rows, admitted, skip)[key]
-    covered = part_sessions(parts, sessions, session_cells)
+    covered = part_sessions(parts, sessions, session_cells, schedule.get("cells"))
     pending = parts_pending(parts, covered, week_start(now))
     if pending:
         done = [f"{p['tag']} admitted {covered[p['tag']][0][0]:%F %H:%M}" for p in parts
@@ -3229,7 +3252,7 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         parts = device_parts(dev)
         if parts:
             # a weekly set in parts is done when every part has an admitted session this week
-            todo = parts_pending(parts, part_sessions(parts, sessions[k], session_cells), monday)
+            todo = parts_pending(parts, part_sessions(parts, sessions[k], session_cells, schedule.get("cells")), monday)
             # and the rows a gate deferred this week keep it open (week_rerun, §11)
             rerun = week_rerun(sessions[k], session_cells, monday, session_gate)
             week_done = not todo and not rerun
