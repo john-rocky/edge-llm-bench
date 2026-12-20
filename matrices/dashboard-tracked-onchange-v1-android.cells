@@ -118,9 +118,7 @@ android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=
 android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=LFM2.5-2.6B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp LiquidAI/LFM2.5-2.6B-GGUF long-context-1024-gen256 cooldown=300 file=LFM2.5-2.6B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- G9v3-3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: llama.cpp, mlx-swift
-
-# --- Granite 4.2 3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- G9v3-3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
 
 # --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -130,6 +128,8 @@ android llama.cpp LiquidAI/LFM2.5-2.6B-GGUF long-context-1024-gen256 cooldown=30
 android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.0-micro_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.0-micro_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 cooldown=300 file=granite-4.0-micro-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+
+# --- Granite 4.2 3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -152,13 +152,13 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- Ling 3.0 Tiny: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Ministral 3 8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
-
 # --- Nemotron 3.5 Bolt E4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Granite 4.2 8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- K2 Horizon 7B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

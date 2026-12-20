@@ -33,6 +33,8 @@ ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 c
 
 # --- LFM3-1.7B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
+# --- Qwen3-1.7B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+
 # --- Qwen3-1.7B w8 ---
 #   litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm revision 3e71fdc616e5 content e40599625f3e
 #   Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0.gguf revision 90862c4b9d27 content 061b54daade0

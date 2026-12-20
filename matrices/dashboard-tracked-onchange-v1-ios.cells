@@ -170,9 +170,7 @@ ios litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 native-benchmark-102
 ios llama.cpp LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- G9v3-3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: llama.cpp, mlx-swift
-
-# --- Granite 4.2 3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- G9v3-3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: mlx-swift
 
 # --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -186,6 +184,8 @@ ios mlx-swift mlx-community/granite-4.0-micro-8bit long-context-1024-gen256 runs
 ios litert-lm litert-community/granite-4.0-micro/granite-4.0-micro_int8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios llama.cpp ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+
+# --- Granite 4.2 3B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -212,13 +212,13 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 
 # --- Ling 3.0 Tiny: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Ministral 3 8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
-
 # --- Nemotron 3.5 Bolt E4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Granite 4.2 8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- K2 Horizon 7B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

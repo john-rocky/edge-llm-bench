@@ -40,6 +40,8 @@ android litert-lm litert-community/Hy-MT3-1.8B long-context-1024-gen256 backend=
 # --- LFM3-VL-2B: followed LiteRT-LM files, GPU, every engine version ---
 android litert-lm litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048
 
+# --- Qwen3-1.7B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+
 # --- Qwen3-1.7B w8 ---
 #   litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm revision 3e71fdc616e5 content e40599625f3e
 #   Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0.gguf revision 90862c4b9d27 content 061b54daade0

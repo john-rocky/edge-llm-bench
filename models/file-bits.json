@@ -2349,6 +2349,38 @@
    }
   }
  },
+ "266a2d72564599aff2684ea04d44e1945584bd4eadf9288f5468a34be6f93317": {
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm",
+  "format": "litertlm",
+  "bpw": 5.058,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569287168,
+    "bpw": 4.532,
+    "width": "4",
+    "widths": {
+     "4": 0.9988,
+     "32": 0.0012
+    },
+    "forms": {
+     "INT4 block 32": 0.9988,
+     "FLOAT32": 0.0012
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "269c957e7fa9059431ef67b6702d3780f470851ef0838c49f2486a34ebc7f7d9": {
   "read_from": "mlx-community/Qwen3-1.7B-4bit",
   "format": "mlx",
@@ -4629,6 +4661,47 @@
    }
   }
  },
+ "434d06958767ea7065d52ba75f30ee1036f0e0d7f835feb213b10bc891cf8bf9": {
+  "read_from": "mlx-community/Ministral-3-8B-Instruct-2512-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7415529472,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 536870912,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "head": {
+    "weights": 536870912,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
  "444406ddd926550c724ec18d5120a9d40ded44908a063b0e66e9a7e5464c652c": {
   "read_from": "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf",
   "format": "gguf",
@@ -5289,6 +5362,36 @@
     },
     "forms": {
      "Q6_K": 1.0
+    }
+   }
+  }
+ },
+ "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 5.105,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569090560,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
     }
    }
   }
@@ -6316,6 +6419,38 @@
     },
     "forms": {
      "6-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "5a3bfad2493c71434d5b30f24dbd12c0646c3f5800bdeca57aa5d5c006e2e9b2": {
+  "read_from": "litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0190.litertlm",
+  "format": "litertlm",
+  "bpw": 8.034,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3569287168,
+    "bpw": 8.038,
+    "width": "8",
+    "widths": {
+     "8": 0.9988,
+     "32": 0.0012
+    },
+    "forms": {
+     "INT8 per channel": 0.9988,
+     "FLOAT32": 0.0012
+    }
+   },
+   "embedding": {
+    "weights": 635699200,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
@@ -11033,6 +11168,47 @@
    }
   }
  },
+ "95c31415693586ad03c18c613864829ff65be277294c1427900349a405268a83": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 5.409,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918504448,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "96a42f913739867535d7d8ee2037ac74f7d2d8d858f08da9afb511af79459af5": {
   "read_from": "ggml-org/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-Q8_0.gguf",
   "format": "gguf",
@@ -12344,6 +12520,47 @@
    }
   }
  },
+ "a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1409286144,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 311164928,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 311164928,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  }
+ },
  "a72e976d3685f005a82b64ef79f1a7739a5a9e87fbf2e1cdf2093d4e96ae635e": {
   "read_from": "mlx-community/LFM2.5-1.2B-Thinking-4bit",
   "format": "mlx",
@@ -12638,6 +12855,90 @@
     },
     "forms": {
      "8-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "ab5742d09e4b76300de05589b1c8ce9ab8b16a0eea142f6e56073ae1b681da90": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 5.216,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 2453667840,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "abcc434c5cb37d38cd1bedf3e8495fe2befa46be4e34fbd3a53ea325c1d7b2ef": {
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm",
+  "format": "litertlm",
+  "bpw": 5.317,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918701056,
+    "bpw": 4.526,
+    "width": "4",
+    "widths": {
+     "4": 0.9991,
+     "32": 0.0009
+    },
+    "forms": {
+     "INT4 block 32": 0.9991,
+     "FLOAT32": 0.0009
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
@@ -16089,6 +16390,47 @@
    }
   }
  },
+ "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 4.781,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3145728000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 256901120,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 256901120,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  }
+ },
  "dfbf080c8ffeb3caf48d7da7e8ceeb4f0fb1caf254975bfcf8e69afddc11d8d2": {
   "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv4096.litertlm",
   "format": "litertlm",
@@ -16115,6 +16457,47 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "dff5f406d86576751f7c5ce195a30011e229bd5e920d1ff3b285f6ca9b67387c": {
+  "read_from": "mlx-community/Ministral-3-8B-Instruct-2512-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7415529472,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 536870912,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "head": {
+    "weights": 536870912,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
     }
    }
   }
@@ -16538,6 +16921,47 @@
     },
     "forms": {
      "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "e72ae52ccdf84408836c36daef68e1b32c6fefa577d30352708bd1354664f7f6": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 4.753,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7415529472,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 536870912,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 536870912,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
     }
    }
   }
@@ -17428,6 +17852,49 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "f2834e91fa1dbf72af07c9431674fab8f038b1892ef944c281a05b3a0c838b4b": {
+  "read_from": "litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0190.litertlm",
+  "format": "litertlm",
+  "bpw": 8.024,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6918701056,
+    "bpw": 8.029,
+    "width": "8",
+    "widths": {
+     "8": 0.9991,
+     "32": 0.0009
+    },
+    "forms": {
+     "INT8 per channel": 0.9991,
+     "FLOAT32": 0.0009
+    }
+   },
+   "embedding": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1017118720,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
