@@ -1,0 +1,9 @@
+# One rung of matrices/dashboard-nk-context-v1-mac-gemmae2b.cells (part g of ops/dashboard-v1/schedule.json): one prompt length (15360 tokens), every task at that length, every arm,
+# with the session anchor first, so every comparison in it stays inside one session. A short daytime sitting runs one rung;
+# the part counts done for the week once every rung of it has an admitted session (scripts/dashboard_job.py part_sessions).
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-15360x256 backend=gpu runs=4 cooldown=300 context-tokens=16384
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-15360x256 backend=cpu runs=4 cooldown=300 context-tokens=16384
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384

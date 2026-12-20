@@ -1,0 +1,11 @@
+# One rung of matrices/dashboard-coreai-v1-mac.cells (part c of ops/dashboard-v1/schedule.json): one model (Gemma 4 E2B), both tasks, every arm,
+# with the session anchor first, so every comparison in it stays inside one session. A short daytime sitting runs one rung;
+# the part counts done for the week once every rung of it has an admitted session (scripts/dashboard_job.py part_sessions).
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
+mac core-ai core-ai/gemma4-e2b-stock-ctx2048 long-context-1024-gen256 backend=ane cooldown=300 context-tokens=2048 runs=4
+mac core-ai core-ai/gemma4-e2b-stock-ctx2048 native-benchmark-1024x256 backend=ane cooldown=300 context-tokens=2048 runs=4
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b cooldown=300 context-tokens=4096 runs=4
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b cooldown=300 context-tokens=4096 runs=4
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4

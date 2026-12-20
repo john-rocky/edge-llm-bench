@@ -91,6 +91,8 @@
           "tag": "c",
           "cells": "matrices/dashboard-coreai-v1-mac.cells",
           "own_set": "matrices/dashboard-coreai-v1-mac.cells",
+          "rungs": ["matrices/rungs/m4max-c-gemma-e2b.cells", "matrices/rungs/m4max-c-gemma-e4b.cells", "matrices/rungs/m4max-c-qwen3-0.6b.cells", "matrices/rungs/m4max-c-qwen3-1.7b.cells", "matrices/rungs/m4max-c-qwen3-4b.cells"],
+          "_rungs_doc": "Since 2026-12-21: as part b, one rung per model.",
           "mem_gb": 16,
           "expected_hours": 2.2,
           "_doc": "Since 2026-12-19: the Core AI table's Mac rows (Core AI on the Neural Engine, LiteRT-LM on the GPU and LiteRT-LM NPU) in the weekly round. 22 rows at about 5 min each with the 300 s cooldowns of its Gemma 4 rows; the LiteRT-LM NPU rows read LITERTLM_NPU_PYTHON (run_cell's default) and their first run builds the compiled cache (firstEver, out of cold)."
@@ -107,6 +109,8 @@
           "tag": "g",
           "cells": "matrices/dashboard-nk-context-v1-mac-gemmae2b.cells",
           "own_set": "matrices/dashboard-nk-context-v1-mac-gemmae2b.cells",
+          "rungs": ["matrices/rungs/m4max-g-ctx1024.cells", "matrices/rungs/m4max-g-ctx3072.cells", "matrices/rungs/m4max-g-ctx7168.cells", "matrices/rungs/m4max-g-ctx15360.cells", "matrices/rungs/m4max-g-ctx31744.cells"],
+          "_rungs_doc": "Since 2026-12-21: as part b, one rung per prompt length.",
           "mem_gb": 16,
           "expected_hours": 2.3,
           "_doc": "Since 2026-12-19: the long-context table of Gemma 4 E2B, the same form as part q. expected_hours from the 2026-12-20 sitting: the file's cells took 133 min (13:32-15:46; its 300 s cooldowns against part q's 100 s), plus the anchor and the post."
