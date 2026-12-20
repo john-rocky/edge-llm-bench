@@ -1,0 +1,64 @@
+run=3
+thermal_gate_waited_s=601
+thermal_gate_timed_out=1
+cpucap_waited_s=0
+cpucap_timed_out=0
+cpucap_caps=
+start_epoch=1797765790
+start_ns=1797765790179342904
+start_thermal=Thermal Status: 1
+start_wakefulness=  mWakefulness=Awake
+start_stay_on=15
+start_battery_begin
+Current Battery Service state:
+  AC powered: true
+  USB powered: false
+  Wireless powered: false
+  Dock powered: false
+  Max charging current: 2200000
+ Time when the latest updated value of the Max charging current was sent via battery changed broadcast: 0
+  Max charging voltage: 9000000
+  Charge counter: 4126000
+  status: 4
+  health: 3
+  present: true
+  level: 79
+  scale: 100
+  voltage: 4349
+ Time when the latest updated value of the voltage was sent via battery changed broadcast: 0
+ The last voltage value sent via the battery changed broadcast: 4349
+  temperature: 393
+  technology: Li-ion
+  Charging state: 4
+  Charging policy: 1
+  Capacity level: 3
+start_battery_end
+end_epoch=1797765883
+end_ns=1797765883738316460
+end_thermal=Thermal Status: 2
+end_wakefulness=  mWakefulness=Awake
+end_stay_on=15
+end_battery_begin
+Current Battery Service state:
+  AC powered: true
+  USB powered: false
+  Wireless powered: false
+  Dock powered: false
+  Max charging current: 2200000
+ Time when the latest updated value of the Max charging current was sent via battery changed broadcast: 0
+  Max charging voltage: 9000000
+  Charge counter: 4126000
+  status: 4
+  health: 3
+  present: true
+  level: 79
+  scale: 100
+  voltage: 4350
+ Time when the latest updated value of the voltage was sent via battery changed broadcast: 0
+ The last voltage value sent via the battery changed broadcast: 4350
+  temperature: 394
+  technology: Li-ion
+  Charging state: 4
+  Charging policy: 1
+  Capacity level: 3
+end_battery_end

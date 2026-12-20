@@ -1,0 +1,68 @@
+date: Sun Dec 20 02:15:09 PST 2026
+epoch: 1797761709
+ro.product.model: Pixel 8a
+ro.product.device: akita
+ro.build.fingerprint: google/akita/akita:15/BP1A.250405.007.B1/13240308:user/release-keys
+ro.serialno: 45231JEKB01350
+ro.build.version.release: 15
+ro.build.version.security_patch: 2025-04-05
+ro.soc.model: Tensor G3
+kernel: Linux localhost 6.1.99-android14-11-gd7dac4b14270-ab12946699 #1 SMP PREEMPT Tue Jan 21 13:39:43 UTC 2025 aarch64 Toybox
+taskset: /system/bin/taskset
+timeout: /system/bin/timeout
+cell: litert-lm-gpu_litert-community_MiniCPM-OCR-1.0_long-context-1024-gen256__ctx2048_file0639117685b407030ac57edd75837d05b13e57e1f4d7edf7f7ce7da8b083ae8d
+argc: 38
+arg: --runs=3
+arg: --cooldown=120
+arg: --mask=f0
+arg: --env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu
+arg: --binname=litert_lm_advanced_main
+arg: --dir=/data/local/tmp/llmbench
+arg: --output_dir=/data/local/tmp/llmbench/ddp-out
+arg: --timeout=1070
+arg: --thermal_wait=600
+arg: --cpucap_wait=300
+arg: --budget=7080
+arg: --cell=litert-lm-gpu_litert-community_MiniCPM-OCR-1.0_long-context-1024-gen256__ctx2048_file0639117685b407030ac57edd75837d05b13e57e1f4d7edf7f7ce7da8b083ae8d
+arg: --pair_env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu
+arg: --pair_binname=litert_lm_advanced_main
+arg: --pair_command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main
+arg: --backend=gpu
+arg: --model_path=/data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm
+arg: --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt
+arg: --max_num_tokens=2048
+arg: --max_output_tokens=256
+arg: --num_iterations=2
+arg: --async=false
+arg: --benchmark
+arg: --benchmark_prefill_tokens=0
+arg: --benchmark_decode_tokens=0
+arg: --use_session=false
+arg: --command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main
+arg: --backend=gpu
+arg: --model_path=/data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8.litertlm
+arg: --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt
+arg: --max_num_tokens=2048
+arg: --max_output_tokens=256
+arg: --num_iterations=2
+arg: --async=false
+arg: --benchmark
+arg: --benchmark_prefill_tokens=0
+arg: --benchmark_decode_tokens=0
+arg: --use_session=false
+sha256:
+sha256sum: /data/local/tmp/llmbench/litert_lm_main: No such file or directory
+sha256sum: /data/local/tmp/llmbench/litert_lm_advanced_main: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama-cli: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama-bench: No such file or directory
+sha256sum: /data/local/tmp/llmbench/*.so: No such file or directory
+sha256sum: /data/local/tmp/llmbench/engines/*/bin/*: No such file or directory
+sha256sum: /data/local/tmp/llmbench/engines/*/lib/*.so: No such file or directory
+sha256sum: /data/local/tmp/llmbench/executorch-*/*: No such file or directory
+2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main
+bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main
+3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so
+6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so
+f4f40598fab918dee266dbc8ba24a8a05e30f48c9e916af29c2c8f3630388111  /data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8.litertlm
+0cf5d2ea35ed20ff9e8f337c47b825ac4d79008eff1c8b80ba16c3c9917fc6e7  /data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm
+740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe  /data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt

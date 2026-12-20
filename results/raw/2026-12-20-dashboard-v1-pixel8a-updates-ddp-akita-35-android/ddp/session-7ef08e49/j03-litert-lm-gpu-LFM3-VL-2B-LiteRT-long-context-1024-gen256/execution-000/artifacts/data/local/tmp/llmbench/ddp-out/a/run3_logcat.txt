@@ -1,0 +1,571 @@
+--------- beginning of main
+12-20 02:28:21.347 11595 11595 I native  : I0000 00:00:1797762501.347074   11595 litert_lm_lib.cc:917] Choose backend: gpu
+12-20 02:28:21.349 11595 11595 I native  : I0000 00:00:1797762501.349398   11595 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+12-20 02:28:21.349 11595 11595 I native  : backend_config:
+12-20 02:28:21.349 11595 11595 I native  : max_top_k: 64
+12-20 02:28:21.349 11595 11595 I native  : 
+12-20 02:28:21.349 11595 11595 I native  : max_tokens: 2048
+12-20 02:28:21.349 11595 11595 I native  : activation_data_type: Not set
+12-20 02:28:21.349 11595 11595 I native  : max_num_images: 4
+12-20 02:28:21.349 11595 11595 I native  : lora_rank: 0
+12-20 02:28:21.349 11595 11595 I native  : pad_token_id: -1
+12-20 02:28:21.349 11595 11595 I native  : cache_dir: 
+12-20 02:28:21.349 11595 11595 I native  : cache_file: Not set
+12-20 02:28:21.349 11595 11595 I native  : litert_dispatch_lib_dir: Not set
+12-20 02:28:21.349 11595 11595 I native  : litert_compiler_lib_dir: Not set
+12-20 02:28:21.349 11595 11595 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_LFM3-VL-2B-LiteRT_LFM3-VL-2B_int4.litertlm
+12-20 02:28:21.349 11595 11595 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-20 02:28:21.349 11595 11595 I native  : 
+12-20 02:28:21.349 11595 11595 I native  : advanced_settings: prefill_batch_sizes: []
+12-20 02:28:21.349 11595 11595 I native  : num_output_candidates: 1
+12-20 02:28:21.349 11595 11595 I native  : configure_magic_numbers: true
+12-20 02:28:21.349 11595 11595 I native  : allow_context_length_expansion: false
+12-20 02:28:21.349 11595 11595 I native  : verify_magic_numbers: false
+12-20 02:28:21.349 11595 11595 I native  : clear_kv_cache_before_prefill: true
+12-20 02:28:21.349 11595 11595 I native  : num_logits_to_print_after_decode: 0
+12-20 02:28:21.349 11595 11595 I native  : gpu_madvise_original_shared_tensors: true
+12-20 02:28:21.349 11595 11595 I native  : gpu_enable_metal_residency_set: false
+12-20 02:28:21.349 11595 11595 I native  : is_benchmark: true
+12-20 02:28:21.349 11595 11595 I native  : enable_profiling: false
+12-20 02:28:21.349 11595 11595 I native  : preferred_device_substr: 
+12-20 02:28:21.349 11595 11595 I native  : num_threads_to_upload: -1
+12-20 02:28:21.349 11595 11595 I native  : num_threads_to_compile: -1
+12-20 02:28:21.349 11595 11595 I native  : num_steps_of_command_buffer_preparations: -1
+12-20 02:28:21.349 11595 11595 I native  : convert_weights_on_gpu: true
+12-20 02:28:21.349 11595 11595 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-20 02:28:21.349 11595 11595 I native  : optimize_shader_compilation: true
+12-20 02:28:21.349 11595 11595 I native  : cache_compiled_shaders_only: false
+12-20 02:28:21.349 11595 11595 I native  : share_constant_tensors: true
+12-20 02:28:21.349 11595 11595 I native  : sampler_handles_input: true
+12-20 02:28:21.349 11595 11595 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-20 02:28:21.349 11595 11595 I native  : hint_waiting_for_completion: Not set
+12-20 02:28:21.349 11595 11595 I native  : gpu_context_low_priority: Not set
+12-20 02:28:21.349 11595 11595 I native  : enable_speculative_decoding: false
+12-20 02:28:21.349 11595 11595 I native  : disable_delegate_clustering: false
+12-20 02:28:21.349 11595 11595 I native  : hint_kernel_batch_size: Not set
+12-20 02:28:21.349 11595 11595 I native  : error_on_invalid_sampled_token_id: false
+12-20 02:28:21.349 11595 11595 I native  : mtp_gating_config: Not set
+12-20 02:28:21.349 11595 11595 I native  : 
+12-20 02:28:21.349 11595 11595 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-20 02:28:21.349 11595 11595 I native  : 
+12-20 02:28:21.349 11595 11595 I native  : I0000 00:00:1797762501.349492   11595 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-20 02:28:21.349 11595 11595 I native  : I0000 00:00:1797762501.349507   11595 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-20 02:28:21.349 11595 11595 I native  : I0000 00:00:1797762501.349522   11595 litert_lm_lib.cc:1281] Creating engine
+12-20 02:28:21.351 11595 11595 W native  : W0000 00:00:1797762501.351730   11595 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-20 02:28:21.351 11595 11595 W native  : W0000 00:00:1797762501.351778   11595 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-20 02:28:21.351 11595 11596 W native  : W0000 00:00:1797762501.351920   11596 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-20 02:28:21.351 11595 11596 W native  : W0000 00:00:1797762501.351992   11596 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-20 02:28:21.352 11595 11596 W native  : W0000 00:00:1797762501.352004   11596 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-20 02:28:21.493 11595 11595 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-20 02:28:21.493 11595 11595 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-20 02:28:21.494 11595 11595 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-20 02:28:21.495 11595 11595 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e4737c30, name=LiteRT GPU
+12-20 02:28:21.495 11595 11595 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-20 02:28:21.495 11595 11595 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e4737ed0, name=YNNPackAccelerator
+12-20 02:28:21.495 11595 11595 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-20 02:28:21.495 11595 11595 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e47374c0, name=CpuAccelerator
+12-20 02:28:21.495 11595 11595 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-20 02:28:21.498 11595 11595 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-20 02:28:21.499 11595 11595 I tflite  : Initialized TensorFlow Lite runtime.
+12-20 02:28:21.514 11595 11595 W libc    : Access denied finding property "ro.mediatek.platform"
+12-20 02:28:21.514 11595 11595 W libc    : Access denied finding property "ro.chipname"
+12-20 02:28:21.514 11595 11595 W libc    : Access denied finding property "ro.hardware.chipname"
+12-20 02:28:21.572 11595 11595 I native  : I0000 00:00:1797762501.572812   11595 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+12-20 02:28:21.572 11595 11595 I native  : I0000 00:00:1797762501.572943   11595 delegate_opencl.cc:718] options->kernel_batch_size: 0
+12-20 02:28:21.614 11595 11595 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-20 02:28:21.616 11595 11595 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-20 02:28:21.616 11595 11595 I litert  : [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+12-20 02:28:21.616 11595 11595 I litert  : [gpu_environment.cc:390] Reusing provided EGL environment.
+12-20 02:28:21.616 11595 11595 I litert  : [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+12-20 02:28:21.616 11595 11595 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-20 02:28:21.619 11595 11595 I tflite  : Replacing 1142 out of 1142 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+12-20 02:28:21.647 11595 11595 W native  : W0000 00:00:1797762501.647596   11595 gpu_model_builder.cc:4652] Weights preparation on Gpu is disabled for PowerVR, Broadcom, Mali GPUs and non-OpenCL/WebGPU/Metal backends.
+12-20 02:28:21.666 11595 11595 W litert_lm_advanced_main: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-20 02:28:21.670 11595 11595 W litert_lm_advanced_main: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-20 02:28:23.734   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:23.796  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-20 02:28:24.123 11595 11595 I native  : I0000 00:00:1797762504.123432   11595 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+12-20 02:28:24.123 11595 11595 I native  : I0000 00:00:1797762504.123568   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:24.229 11595 11595 I native  : I0000 00:00:1797762504.229539   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:24.264 11595 11595 I tflite  : Replacing 1142 out of 1142 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).
+12-20 02:28:24.281 11595 11595 I native  : I0000 00:00:1797762504.281659   11595 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+12-20 02:28:24.281 11595 11595 I native  : I0000 00:00:1797762504.281715   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:24.342 11595 11595 I native  : I0000 00:00:1797762504.342759   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:24.346 11595 11595 I tflite  : Replacing 1142 out of 1142 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).
+12-20 02:28:24.363 11595 11595 I native  : I0000 00:00:1797762504.363416   11595 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+12-20 02:28:24.363 11595 11595 I native  : I0000 00:00:1797762504.363478   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:24.421 11595 11595 I native  : I0000 00:00:1797762504.421435   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:24.425 11595 11595 I tflite  : Replacing 1142 out of 1142 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).
+12-20 02:28:24.442 11595 11595 I native  : I0000 00:00:1797762504.442838   11595 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+12-20 02:28:24.442 11595 11595 I native  : I0000 00:00:1797762504.442903   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:24.502 11595 11595 I native  : I0000 00:00:1797762504.502379   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:24.506 11595 11595 I tflite  : Replacing 1142 out of 1142 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).
+12-20 02:28:24.523 11595 11595 I native  : I0000 00:00:1797762504.523123   11595 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+12-20 02:28:24.523 11595 11595 I native  : I0000 00:00:1797762504.523174   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:24.577 11595 11595 I native  : I0000 00:00:1797762504.577903   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:24.581 11595 11595 I tflite  : Replacing 879 out of 879 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).
+12-20 02:28:24.596 11595 11595 I native  : I0000 00:00:1797762504.596787   11595 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+12-20 02:28:24.596 11595 11595 I native  : I0000 00:00:1797762504.596853   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:24.641 11595 11595 I native  : I0000 00:00:1797762504.641481   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:24.652 11595 11595 I tflite  : Replacing 897 out of 897 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode).
+12-20 02:28:24.773   478   478 I lowmemorykiller: Kill 'com.google.android.uvexposurereporter' (9424), uid 10215, oom_score_adj 975 to free 88508kB rss, 10368kB swap; reason: low watermark is breached
+12-20 02:28:24.775   478   483 E lowmemorykiller: process_mrelease 9424 failed: No such process
+--------- beginning of system
+12-20 02:28:24.794  1343  5865 I ActivityManager: Process com.google.android.uvexposurereporter (pid 9424) has died: cch+75 CEM 
+12-20 02:28:24.794   836   836 I Zygote  : Process 9424 exited due to signal 9 (Killed)
+12-20 02:28:24.795   478   478 I lowmemorykiller: Kill 'com.google.omadm.trigger' (6865), uid 10139, oom_score_adj 975 to free 91088kB rss, 10984kB swap; reason: low watermark is breached
+12-20 02:28:24.795  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10215/pid_9424
+12-20 02:28:24.796  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10215
+12-20 02:28:24.798  5557  7651 D ForegroundUtils: UID: 10215 deleted.
+12-20 02:28:24.815  1343  4690 I ActivityManager: Process com.google.omadm.trigger (pid 6865) has died: cch+75 CEM 
+12-20 02:28:24.815   836   836 I Zygote  : Process 6865 exited due to signal 9 (Killed)
+12-20 02:28:24.816  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10139
+12-20 02:28:24.816   478   478 I lowmemorykiller: Kill 'com.google.android.ondevicepersonalization.services' (9350), uid 10255, oom_score_adj 975 to free 87828kB rss, 10760kB swap; reason: low watermark is breached
+12-20 02:28:24.817  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10139/pid_6865
+12-20 02:28:24.818   478   483 E lowmemorykiller: process_mrelease 9350 failed: No such process
+12-20 02:28:24.818  5557  7651 D ForegroundUtils: UID: 10139 deleted.
+12-20 02:28:24.825  1343  5865 I ActivityManager: Process com.google.android.ondevicepersonalization.services (pid 9350) has died: cch+75 CEM 
+12-20 02:28:24.825   836   836 I Zygote  : Process 9350 exited due to signal 9 (Killed)
+12-20 02:28:24.826  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10255
+12-20 02:28:24.826   478   478 I lowmemorykiller: Kill 'com.google.android.flipendo' (4638), uid 10251, oom_score_adj 975 to free 93756kB rss, 11444kB swap; reason: low watermark is breached
+12-20 02:28:24.827  5557  7651 D ForegroundUtils: UID: 10255 deleted.
+12-20 02:28:24.828  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10255/pid_9350
+12-20 02:28:24.828   478   484 E lowmemorykiller: process_mrelease 4638 failed: No such process
+12-20 02:28:24.864  1343  5865 I ActivityManager: Process com.google.android.flipendo (pid 4638) has died: cch+75 CEM 
+12-20 02:28:24.866   836   836 I Zygote  : Process 4638 exited due to signal 9 (Killed)
+12-20 02:28:24.866  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10251/pid_4638
+12-20 02:28:24.867  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10251
+12-20 02:28:24.867   478   478 I lowmemorykiller: Kill 'com.google.euiccpixel' (5473), uid 10243, oom_score_adj 975 to free 93132kB rss, 11952kB swap; reason: low watermark is breached
+12-20 02:28:24.869  5557  7651 D ForegroundUtils: UID: 10251 deleted.
+12-20 02:28:24.891  1343  4581 I ActivityManager: Process com.google.euiccpixel (pid 5473) has died: cch+75 CEM 
+12-20 02:28:24.892  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10243/pid_5473
+12-20 02:28:24.893   836   836 I Zygote  : Process 5473 exited due to signal 9 (Killed)
+12-20 02:28:24.893   478   478 I lowmemorykiller: Kill 'com.google.android.documentsui' (7891), uid 10078, oom_score_adj 975 to free 94352kB rss, 13168kB swap; reason: low watermark is breached
+12-20 02:28:24.894  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10243
+12-20 02:28:24.896  5557  7651 D ForegroundUtils: UID: 10243 deleted.
+12-20 02:28:24.942   478   478 I lowmemorykiller: Kill 'com.google.android.apps.emojiwallpaper' (6938), uid 10207, oom_score_adj 965 to free 93812kB rss, 13852kB swap; reason: low watermark is breached
+12-20 02:28:24.953   836   836 I Zygote  : Process 7891 exited due to signal 9 (Killed)
+12-20 02:28:24.953  1343  5865 I ActivityManager: Process com.google.android.documentsui (pid 7891) has died: cch+75 CEM 
+12-20 02:28:24.955  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10078
+12-20 02:28:24.956  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10078/pid_7891
+12-20 02:28:24.958  5557  7651 D ForegroundUtils: UID: 10078 deleted.
+12-20 02:28:24.979  1343  5865 I ActivityManager: Process com.google.android.apps.emojiwallpaper (pid 6938) has died: cch+65 CEM 
+12-20 02:28:24.980  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10207
+12-20 02:28:24.981   836   836 I Zygote  : Process 6938 exited due to signal 9 (Killed)
+12-20 02:28:24.982   478   478 I lowmemorykiller: Kill 'com.google.android.healthconnect.controller' (9849), uid 10262, oom_score_adj 965 to free 88848kB rss, 12384kB swap; reason: min watermark is breached even after kill
+12-20 02:28:24.983  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10207/pid_6938
+12-20 02:28:24.992  5557  7651 D ForegroundUtils: UID: 10207 deleted.
+12-20 02:28:25.019  1343  4690 I ActivityManager: Process com.google.android.healthconnect.controller (pid 9849) has died: cch+65 CEM 
+12-20 02:28:25.020  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10262
+12-20 02:28:25.020  5557  7651 D ForegroundUtils: UID: 10262 deleted.
+12-20 02:28:25.021   836   836 I Zygote  : Process 9849 exited due to signal 9 (Killed)
+12-20 02:28:25.021  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10262/pid_9849
+12-20 02:28:25.022   478   478 I lowmemorykiller: Kill 'com.google.android.accessibility.switchaccess' (9775), uid 10197, oom_score_adj 965 to free 91320kB rss, 13828kB swap; reason: low watermark is breached
+12-20 02:28:25.042  1343  5865 I ActivityManager: Process com.google.android.webview:webview_apk (pid 13710) has died: cch+65 CEM 
+12-20 02:28:25.043  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10198/pid_13710
+12-20 02:28:25.043   836   836 I Zygote  : Process 13710 exited due to signal 9 (Killed)
+12-20 02:28:25.052  1343  4581 I ActivityManager: Process com.google.android.accessibility.switchaccess (pid 9775) has died: cch+65 CEM 
+12-20 02:28:25.053  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10197/pid_9775
+12-20 02:28:25.053   836   836 I Zygote  : Process 9775 exited due to signal 9 (Killed)
+12-20 02:28:25.054  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10197
+12-20 02:28:25.054   478   478 I lowmemorykiller: Kill 'com.android.traceur' (7974), uid 10101, oom_score_adj 965 to free 91380kB rss, 12448kB swap; reason: low watermark is breached
+12-20 02:28:25.055   478   484 E lowmemorykiller: process_mrelease 7974 failed: No such process
+12-20 02:28:25.057  5557  7651 D ForegroundUtils: UID: 10197 deleted.
+12-20 02:28:25.070  1343  5865 I ActivityManager: Process com.android.traceur (pid 7974) has died: cch+65 CEM 
+12-20 02:28:25.070   836   836 I Zygote  : Process 7974 exited due to signal 9 (Killed)
+12-20 02:28:25.070  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10101/pid_7974
+12-20 02:28:25.071   478   478 I lowmemorykiller: Kill 'com.android.angle' (8414), uid 10132, oom_score_adj 965 to free 90580kB rss, 12672kB swap; reason: low watermark is breached
+12-20 02:28:25.073  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10101
+12-20 02:28:25.074  5557  7651 D ForegroundUtils: UID: 10101 deleted.
+12-20 02:28:25.091  1343  4690 I ActivityManager: Process com.android.angle (pid 8414) has died: cch+65 CEM 
+12-20 02:28:25.091  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10132/pid_8414
+12-20 02:28:25.091   836   836 I Zygote  : Process 8414 exited due to signal 9 (Killed)
+12-20 02:28:25.092   478   478 I lowmemorykiller: Kill 'com.google.android.apps.pixel.familyspace' (7529), uid 10137, oom_score_adj 965 to free 90024kB rss, 14420kB swap; reason: low watermark is breached
+12-20 02:28:25.093  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10132
+12-20 02:28:25.094  5557  7651 D ForegroundUtils: UID: 10132 deleted.
+12-20 02:28:25.108  1343  4690 I ActivityManager: Process com.google.android.apps.pixel.familyspace (pid 7529) has died: cch+65 CEM 
+12-20 02:28:25.109  1343  1586 I libprocessgroup: Removed cgroup /sys/fs/cgroup/uid_10137/pid_7529
+12-20 02:28:25.109   836   836 I Zygote  : Process 7529 exited due to signal 9 (Killed)
+12-20 02:28:25.110  1343  1558 D DisplayManagerService: Drop pending events for gone uid 10137
+12-20 02:28:25.111  5557  7651 D ForegroundUtils: UID: 10137 deleted.
+12-20 02:28:25.199 11595 11595 I native  : I0000 00:00:1797762505.199758   11595 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+12-20 02:28:25.199 11595 11595 I native  : I0000 00:00:1797762505.199845   11595 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:28:25.254 11595 11595 I native  : I0000 00:00:1797762505.254551   11595 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:28:25.268 11595 11595 I litert  : [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+12-20 02:28:25.268 11595 11595 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-20 02:28:25.271 11595 11595 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-20 02:28:25.271 11595 11595 I tflite  : Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+12-20 02:28:25.327 11595 11595 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-20 02:28:25.327 11595 11595 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-20 02:28:25.327 11595 11595 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-20 02:28:25.327 11595 11595 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-20 02:28:25.327 11595 11595 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e477cdc0, name=LiteRT GPU
+12-20 02:28:25.327 11595 11595 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-20 02:28:25.327 11595 11595 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e477f520, name=YNNPackAccelerator
+12-20 02:28:25.327 11595 11595 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-20 02:28:25.327 11595 11595 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e477cab0, name=CpuAccelerator
+12-20 02:28:25.327 11595 11595 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-20 02:28:25.328 11595 11595 W native  : W0000 00:00:1797762505.328092   11595 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-20 02:28:25.328 11595 11595 W native  : W0000 00:00:1797762505.328116   11595 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-20 02:28:25.333 11595 11595 I native  : I0000 00:00:1797762505.332997   11595 litert_lm_lib.cc:1595] Creating conversation
+12-20 02:28:25.334 11595 11595 I native  : I0000 00:00:1797762505.334101   11595 litert_lm_lib.cc:1612] Running single-turn conversation
+12-20 02:28:26.796   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:26.895  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 12]
+12-20 02:28:28.782  4668  4776 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:28:28.793  4668  6726 D TemperatureStateSource: sequence=9179 actualDelay=10000
+12-20 02:28:28.794  4668  6726 D TemperatureStateSource: Reading temperature: sequence=9180
+12-20 02:28:28.806  1767  1767 I pixel-thermal: VIRTUAL-SKIN:29.6167 raw data: VIRTUAL-SKIN:29616.7 VIRTUAL-SKIN-SUB-1:29616.7 VIRTUAL-SKIN-SUB-2:27632.6 VIRTUAL-SKIN-SUB-3:29180.6 charger_therm:32017 gnss_tcxo_therm:29813 modem_therm:31950 quiet_therm:29657 rffe_therm:29947 soc_therm:29858 usb_conn_therm:29724 
+12-20 02:28:28.807  4668  6726 D TemperatureStateSource: getDeviceTemperatures: sequence=9180 deviceTemperatureType=3 temperatureSource=0 temperatures=[29.616701]
+12-20 02:28:28.808  4668  6726 D BusinessScope: Enqueuing the block
+12-20 02:28:28.808  4668  6726 D TemperatureStateSource: sequence=9180 waitTime=10000
+12-20 02:28:28.808  4668  6746 D BusinessScope: Start running the #18376 block
+12-20 02:28:28.809  4668  6746 D BusinessScope: Enqueuing the block
+12-20 02:28:28.810  4668  6746 D ImpulseStateSource: Notify clients: 9185
+12-20 02:28:28.810  4668  6746 D BusinessScope: Finish running the #18376 block
+12-20 02:28:28.810  4668  6746 D BusinessScope: Start running the #18377 block
+12-20 02:28:28.812  4668  6746 D BusinessScope: Finish running the #18377 block
+12-20 02:28:28.959  1767  1770 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:30.7104 raw data: VIRTUAL-SKIN-SPEAKER:30710.4 VIRTUAL-SKIN-SPEAKER-SUB-1:27256.8 VIRTUAL-SKIN-SPEAKER-SUB-2:30710.4 battery:29200 gnss_tcxo_therm:29813 quiet_therm:29657 soc_therm:29858 usb_conn_therm:29724 
+12-20 02:28:29.048  1767  1770 I pixel-thermal: charger_therm:32.017 raw data: charger_therm:32017 
+12-20 02:28:29.049  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE:30.8294 raw data: VIRTUAL-SKIN-CHARGE:30829.4 VIRTUAL-SKIN-CHARGE-SUB-1:30465.5 VIRTUAL-SKIN-CHARGE-SUB-2:30829.4 charger_therm:32017 modem_therm:31950 quiet_therm:29657 rffe_therm:29947 soc_therm:29858 
+12-20 02:28:29.049  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:30.9543 raw data: VIRTUAL-SKIN-CHARGE-WLC:30954.3 charger_therm:32017 modem_therm:31950 rffe_therm:29947 soc_therm:29858 
+12-20 02:28:29.883   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:29.987  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 18]
+12-20 02:28:30.642   531   651 I hwc-display: Display Temperature : 30°C
+12-20 02:28:32.970   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:33.071  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 8]
+12-20 02:28:33.092 11595 11595 I native  : I0000 00:00:1797762513.091931   11595 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+12-20 02:28:36.062   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:36.156  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 13]
+12-20 02:28:37.211  5533  6018 I bcot    : (REDACTED) getHotwordActive::active query: %s, watch: %s, devices connected: %s
+12-20 02:28:38.142  4491  4590 I QuickAccessWalletTile: QAW service is unavailable, recreating the wallet client.
+12-20 02:28:38.163  4491  4590 D ControlsListingControllerImpl: Subscribing callback, service count: 0
+12-20 02:28:38.254  4491  4590 D ControlsListingControllerImpl: Unsubscribing callback
+12-20 02:28:38.810  4668  6726 D TemperatureStateSource: sequence=9180 actualDelay=10002
+12-20 02:28:38.811  4668  6726 D TemperatureStateSource: Reading temperature: sequence=9181
+12-20 02:28:38.815  1767  1767 I pixel-thermal: VIRTUAL-SKIN:30.8754 raw data: VIRTUAL-SKIN:30875.4 VIRTUAL-SKIN-SUB-1:30875.4 VIRTUAL-SKIN-SUB-2:28559.9 VIRTUAL-SKIN-SUB-3:29661.7 charger_therm:34488 gnss_tcxo_therm:31327 modem_therm:33308 quiet_therm:30125 rffe_therm:30014 soc_therm:31082 usb_conn_therm:29747 
+12-20 02:28:38.815  4668  6726 D TemperatureStateSource: getDeviceTemperatures: sequence=9181 deviceTemperatureType=3 temperatureSource=0 temperatures=[30.875402]
+12-20 02:28:38.816  4668  6726 D BusinessScope: Enqueuing the block
+12-20 02:28:38.816  4668  6726 D TemperatureStateSource: sequence=9181 waitTime=10000
+12-20 02:28:38.816  4668  6726 D BusinessScope: Start running the #18378 block
+12-20 02:28:38.819  1767  1767 I pixel-thermal: VIRTUAL-SKIN:30.8754 raw data: VIRTUAL-SKIN:30875.4 
+12-20 02:28:38.820  4668  6726 I TemperatureStateSource: temperature was set
+12-20 02:28:38.821  4668  6726 D BusinessScope: Enqueuing the block
+12-20 02:28:38.821  4668  6726 D ImpulseStateSource: Notify clients: 9186
+12-20 02:28:38.821  4668  6726 D BusinessScope: Finish running the #18378 block
+12-20 02:28:38.821  4668  6726 D BusinessScope: Start running the #18379 block
+12-20 02:28:38.842  4668  6746 D BusinessScope: Finish running the #18379 block
+12-20 02:28:39.137   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:39.238  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 14]
+12-20 02:28:42.222   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:42.318  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 13]
+12-20 02:28:43.322  1767  1770 I pixel-thermal: soc_therm:31.461 raw data: soc_therm:31461 
+12-20 02:28:43.331  1767  1770 I pixel-thermal: usb_conn_therm:29.769 raw data: usb_conn_therm:29769 
+12-20 02:28:43.332  1767  1770 I pixel-thermal: VIRTUAL-USB-UI:0 raw data: USB-MINUS-CHARGER:-5275 VIRTUAL-USB-UI:0 charger_therm:35044 usb_conn_therm:29769 
+12-20 02:28:43.333  1767  1770 I pixel-thermal: Power rails total power: 2098.33 mW for 60016 ms
+12-20 02:28:43.333  1767  1770 I pixel-thermal: Power rails [VSYS_PWR_MODEM: 376.34 mW] [S8M_LLDO2: 69.53 mW] [S7M_VDD_TPU: 0.00 mW] [S6M_LLDO1: 144.20 mW] [S2M_VDD_CPUCL2: 114.54 mW] [S1M_VDD_MIF: 161.93 mW] 
+12-20 02:28:43.333  1767  1770 I pixel-thermal: Power rails [S5M_VDD_INT: 32.82 mW] [VSYS_PWR_DISPLAY: 126.25 mW] [L22M_DISP: 31.77 mW] [L21S_VDD2L_MEM: 1.92 mW] [S9M_VDD_CPUCL0_M: 13.75 mW] [VSYS_PWR_RFFE: 3.08 mW] 
+12-20 02:28:43.333  1767  1770 I pixel-thermal: Power rails [VSYS_PWR_WLAN_BT: 53.73 mW] [S4M_VDD_CPUCL0: 94.51 mW] [S11S_VDD_INT_M: 25.40 mW] [S3M_VDD_CPUCL1: 50.61 mW] [L2S_PLL_MIPI_UFS: 18.77 mW] [S1S_VDD_CAM: 6.76 mW] 
+12-20 02:28:43.333  1767  1770 I pixel-thermal: Power rails [S2S_VDD_G3D: 496.52 mW] [S12S_VDD_AUR: 4.78 mW] [S8S_VDD_G3D_L2: 44.23 mW] [S5S_VDDQ_MEM: 26.47 mW] [S4S_VDD2H_MEM: 187.56 mW] [S9S_VDD_AOC: 12.84 mW] 
+12-20 02:28:45.301   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:45.401  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 13]
+12-20 02:28:48.386   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:48.487  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 22]
+12-20 02:28:48.806  4668  4776 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:28:48.816  1343  1378 I system_server: Background concurrent mark compact GC freed 94MB AllocSpace bytes, 47(1436KB) LOS objects, 71% free, 37MB/133MB, paused 1.787ms,4.686ms total 345.983ms
+12-20 02:28:48.817  4668  6726 D TemperatureStateSource: sequence=9181 actualDelay=10001
+12-20 02:28:48.817  4668  6726 D TemperatureStateSource: Reading temperature: sequence=9182
+12-20 02:28:48.821  1767  1767 I pixel-thermal: VIRTUAL-SKIN:31.2621 raw data: VIRTUAL-SKIN:31262 VIRTUAL-SKIN-SUB-1:31262 VIRTUAL-SKIN-SUB-2:28770.3 VIRTUAL-SKIN-SUB-3:29782.6 charger_therm:35044 gnss_tcxo_therm:31750 modem_therm:33620 quiet_therm:30437 rffe_therm:29991 soc_therm:31461 usb_conn_therm:29769 
+12-20 02:28:48.821  4668  6726 D TemperatureStateSource: getDeviceTemperatures: sequence=9182 deviceTemperatureType=3 temperatureSource=0 temperatures=[31.26205]
+12-20 02:28:48.821  4668  6726 D BusinessScope: Enqueuing the block
+12-20 02:28:48.821  4668  6726 D TemperatureStateSource: sequence=9182 waitTime=10000
+12-20 02:28:48.821  4668  6746 D BusinessScope: Start running the #18380 block
+12-20 02:28:48.823  1767  1767 I pixel-thermal: VIRTUAL-SKIN:31.2621 raw data: VIRTUAL-SKIN:31262 
+12-20 02:28:48.823  4668  6746 I TemperatureStateSource: temperature was set
+12-20 02:28:48.823  4668  6746 D BusinessScope: Enqueuing the block
+12-20 02:28:48.823  4668  6746 D ImpulseStateSource: Notify clients: 9187
+12-20 02:28:48.823  4668  6746 D BusinessScope: Finish running the #18380 block
+12-20 02:28:48.823  4668  6746 D BusinessScope: Start running the #18381 block
+12-20 02:28:48.835  4668  4776 D BusinessScope: Finish running the #18381 block
+12-20 02:28:50.067  1109  1109 W TracingMuxer: type=1400 audit(0.0:3484): avc:  denied  { write } for  name="traced_producer" dev="tmpfs" ino=1246 scontext=u:r:gxp_logging:s0 tcontext=u:object_r:traced_producer_socket:s0 tclass=sock_file permissive=0
+12-20 02:28:51.464   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:51.592  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 11]
+12-20 02:28:54.579   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:54.669  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 11]
+12-20 02:28:55.434   861   879 D CHRE.HAL: Received a nanoapp message from 0x476f6f676c00100d endpoint 0x11: Type 0x401 size 29 
+12-20 02:28:55.436   861   879 D CHRE    : @ 92119.065: Parsed nanoapp message from host: app ID 0x476f6f676c00100d endpoint 0x11 msgType 1 payload size 8
+12-20 02:28:55.437   861   879 I CHRE    : @ 92119.065: [NanoMinion] received MSG Type 0x1, Version 1, 4 bytes
+12-20 02:28:55.437   861   879 I CHRE    : @ 92119.066: [NanoMinion] sent MSG Type 0x2, Version 0, 21 bytes, MessageId 101
+12-20 02:28:55.437   861   879 I CHRE    : @ 92119.066: [cc] ping enabled=0, since_start_millis=92095822, session_seq=101, session_dur_millis=900893, accel_in_session=0
+12-20 02:28:55.445   861   879 D CHRE    : @ 92119.076: Parsed nanoapp message from host: app ID 0x476f6f676c00100b endpoint 0xd msgType 112 payload size 10
+12-20 02:28:55.445   861   879 I CHRE    : @ 92119.076: [NanoMinion] received MSG Type 0x70, Version 1, 6 bytes
+12-20 02:28:55.445   861   879 I CHRE    : @ 92119.076: [AR] request.flush
+12-20 02:28:55.445   861   879 I CHRE    : @ 92119.076: [AR] send to host, reason=3, sampleSize=0, transitionSize=0, lastAccelTime = 46661, lastAudioTime = 0 
+12-20 02:28:55.446   861   879 I CHRE    : @ 92119.077: [NanoMinion] sent MSG Type 0x72, Version 0, 18 bytes, MessageId 114
+12-20 02:28:55.446   861   879 D CHRE.HAL: Received a nanoapp message from 0x476f6f676c00100b endpoint 0xd: Type 0x401 size 26 
+12-20 02:28:55.468  1343  5865 W AppOps  : Noting op not finished: uid 10118 pkg com.google.android.apps.scone code 79 startTime of in progress event=1797670709313
+12-20 02:28:55.472  1343  4690 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797761703072
+12-20 02:28:55.472 17304 17304 D BoundBrokerSvc: onRebind: Intent { act=com.google.android.gms.common.telemetry.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
+12-20 02:28:55.478  1343  5865 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797761703072
+12-20 02:28:55.481  1343  5865 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797761703072
+12-20 02:28:55.483  1343  5865 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797761703072
+12-20 02:28:55.485  1343  5865 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 79 startTime of in progress event=1797761703072
+12-20 02:28:55.486 17304 17367 I ActivityScheduler: nextTriggerTime: 92167461, in 60000ms, detectorType: 0,  alarmWindowMillis: 7500
+12-20 02:28:55.486 17304 17367 W AlarmManager: alarm window unlikely to be respected [CONTEXT service_id=231 ]
+12-20 02:28:55.486 17304 17367 W AlarmManager: java.lang.IllegalArgumentException: alarm "NetworkLocationActivityDetection" has short window length
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at dqit.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):32)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at dqis.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):18)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hwmm.b(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):118)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hupi.v(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):60)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hura.q(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):135)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hura.H(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hupi.l(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):65)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hwoy.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):753)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at hwlr.handleMessage(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):85)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at android.os.Handler.dispatchMessage(Handler.java:109)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at dsfa.lQ(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at dsfa.dispatchMessage(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):152)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at android.os.Looper.loop(Looper.java:317)
+12-20 02:28:55.486 17304 17367 W AlarmManager: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-20 02:28:55.606 11595 11595 I native  : I0000 00:00:1797762535.606574   11595 litert_lm_lib.cc:261] Captured model output: We need to parse the user request. The user says: "[0] Lorem ipsum ... [1] ... [17] ... The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+12-20 02:28:55.606 11595 11595 I native  : 
+12-20 02:28:55.606 11595 11595 I native  : So we need to produce a list of 25 distinct things that on-device AI (i.e., AI models that run locally on the phone) can do that a cloud model cannot. We need to number each item (1-25) and give each one two full sentences of explanation. So each item must be a distinct thing, and we need to explain it in two sentences. Also we must not stop early; we must list all 25 items.
+12-20 02:28:55.606 11595 11595 I native  : 
+12-20 02:28:55.606 11595 11595 I native  : We need to think about what is the difference between on-device AI and cloud AI. On-device AI includes local inference, privacy, offline capability, low latency, no internet required, etc. Also, some tasks that require massive compute or large models that can't be deployed on-device, like large language models, video generation, etc. But we need
+12-20 02:28:55.606 11595 11595 I native  : 
+12-20 02:28:55.607 11595 11595 I native  : I0000 00:00:1797762535.607071   11595 litert_lm_lib.cc:582] BenchmarkInfo:
+12-20 02:28:55.607 11595 11595 I native  :   Init Phases (7):
+12-20 02:28:55.607 11595 11595 I native  :     - Init Conversation: 0.04 ms
+12-20 02:28:55.607 11595 11595 I native  :     - Init Executor: 3976.27 ms
+12-20 02:28:55.607 11595 11595 I native  :     - Init LLM metadata: 1.84 ms
+12-20 02:28:55.607 11595 11595 I native  :     - Init Model assets: 0.06 ms
+12-20 02:28:55.607 11595 11595 I native  :     - Init Tokenizer: 780.45 ms
+12-20 02:28:55.607 11595 11595 I native  :     - Init Total: 3983.36 ms
+12-20 02:28:55.607 11595 11595 I native  : --------------------------------------------------
+12-20 02:28:55.607 11595 11595 I native  :   Time to first token: 7.30 s
+12-20 02:28:55.607 11595 11595 I native  :   Init to first token: 11.75 s
+12-20 02:28:55.607 11595 11595 I native  : --------------------------------------------------
+12-20 02:28:55.607 11595 11595 I native  :   Prefill Turns (Total 2 turns):
+12-20 02:28:55.607 11595 11595 I native  :     Prefill Turn 1: Processed 1602 tokens in 7.233798262s duration.
+12-20 02:28:55.607 11595 11595 I native  :       Prefill Speed: 221.46 tokens/sec.
+12-20 02:28:55.607 11595 11595 I native  :     Prefill Turn 2: Processed 1605 tokens in 7.131555179s duration.
+12-20 02:28:55.607 11595 11595 I native  :       Prefill Speed: 225.06 tokens/sec.
+12-20 02:28:55.607 11595 11595 I native  : --------------------------------------------------
+12-20 02:28:55.607 11595 11595 I native  :   Decode Turns (Total 1 turns):
+12-20 02:28:55.607 11595 11595 I native  :     Decode Turn 1: Processed 256 tokens in 15.849734586s duration.
+12-20 02:28:55.607 11595 11595 I native  :       Decode Speed: 16.15 tokens/sec.
+12-20 02:28:55.607 11595 11595 I native  : --------------------------------------------------
+12-20 02:28:55.607 11595 11595 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-20 02:28:55.607 11595 11595 I native  :     No text to token ids turns recorded.
+12-20 02:28:55.607 11595 11595 I native  : --------------------------------------------------
+12-20 02:28:55.609 11595 11595 I native  : I0000 00:00:1797762535.609583   11595 litert_lm_lib.cc:1595] Creating conversation
+12-20 02:28:55.613 11595 11595 I native  : I0000 00:00:1797762535.613593   11595 litert_lm_lib.cc:1612] Running single-turn conversation
+12-20 02:28:57.239  4491  4491 D DLObserver: onReceive(); android.intent.action.BATTERY_CHANGED
+12-20 02:28:57.239  4491  4491 D DLObserver: plugged=1
+12-20 02:28:57.241  4491  4491 D SystemEventDataSource: onReceive: intentAction
+12-20 02:28:57.243  4491 10130 D PowerUI : can't show warning due to - plugged: true status unknown: false
+12-20 02:28:57.243  4491  4491 D PowerNotificationWarningsGoogleImpl: onReceive: android.intent.action.BATTERY_CHANGED
+12-20 02:28:57.244  4491  4491 D IncompatibleChargerNotification: dispatchIntent: android.intent.action.BATTERY_CHANGED
+12-20 02:28:57.254  4491  4628 D GoogleBatteryDataSource: fetchDwellDefendStatus: ACTIVE
+12-20 02:28:57.256  4491  4628 D GoogleBatteryDataSource: fetchTempDefendStatus: t_sum=0, time_sum=0 t_avg=0 lst_v=4300859 lst_t=279 lst_u=4, dt=0, t=0 e=0
+12-20 02:28:57.256  4491  4628 D SystemEventDataSource: updatedEventData: SystemEventData(intentAction=android.intent.action.BATTERY_CHANGED, plugged=EventData(value=1), batteryScale=EventData(value=100), batteryLevel=EventData(value=79), chargingStatus=EventData(value=4), maxChargingCurrent=EventData(value=3000000), maxChargingVoltage=EventData(value=5000000), batteryStatus=EventData(value=2), halEventData=HalEventData(dockDefendStatus=EventData(value=-3), tempDefendEventData=EventData(value=false), dwellDefendEventData=EventData(value=true)), settingsEventData=SettingsEventData(dockDefenderBypass=EventData(value=0), chargingLimitSettings=EventData(value=0), dndState=EventData(value=false), airplaneState=EventData(value=false)), frameworkApiEventData=FrameworkApiEventData(batterySaverState=EventData(value=false), extremeBatterySaverState=EventData(value=false)))
+12-20 02:28:57.256  4491  4628 D ChargingLimitEventModule: validate()=false, chargingLimitSettings=0
+12-20 02:28:57.256  4491  4628 D DwellDefendBatteryModule: validate: true -> true
+12-20 02:28:57.257  4491  4628 D TempDefendBatteryModule: validate: false -> false
+12-20 02:28:57.257  4491  4491 D KeyguardIndicationGoogle: isChargeLimitEnabled= false, user= 0
+12-20 02:28:57.658   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:28:57.743 17304 17304 I NearbyPresence: (REDACTED) %s: Charging state changed: %b
+12-20 02:28:57.751 17304  7424 I NearbyPresence: (REDACTED) %s verified [==] new request %s equals to the old request
+12-20 02:28:57.785  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 14]
+12-20 02:28:58.824  4668  6726 D TemperatureStateSource: sequence=9182 actualDelay=10003
+12-20 02:28:58.825  4668  6726 D TemperatureStateSource: Reading temperature: sequence=9183
+12-20 02:28:58.833  1767  1767 I pixel-thermal: VIRTUAL-SKIN:32.0545 raw data: VIRTUAL-SKIN:32054.5 VIRTUAL-SKIN-SUB-1:32054.5 VIRTUAL-SKIN-SUB-2:29157.7 VIRTUAL-SKIN-SUB-3:30113.4 charger_therm:36113 gnss_tcxo_therm:32663 modem_therm:34109 quiet_therm:30815 rffe_therm:30192 soc_therm:32240 usb_conn_therm:29791 
+12-20 02:28:58.835  4668  6726 D TemperatureStateSource: getDeviceTemperatures: sequence=9183 deviceTemperatureType=3 temperatureSource=0 temperatures=[32.0545]
+12-20 02:28:58.835  4668  6726 D BusinessScope: Enqueuing the block
+12-20 02:28:58.836  4668  6746 D BusinessScope: Start running the #18382 block
+12-20 02:28:58.836  4668  6726 D TemperatureStateSource: sequence=9183 waitTime=10000
+12-20 02:28:58.840  1767  1767 I pixel-thermal: VIRTUAL-SKIN:32.0545 raw data: VIRTUAL-SKIN:32054.5 
+12-20 02:28:58.841  4668  6746 I TemperatureStateSource: temperature was set
+12-20 02:28:58.842  4668  6746 D BusinessScope: Enqueuing the block
+12-20 02:28:58.842  4668  6746 D ImpulseStateSource: Notify clients: 9188
+12-20 02:28:58.842  4668  6746 D BusinessScope: Finish running the #18382 block
+12-20 02:28:58.842  4668  6746 D BusinessScope: Start running the #18383 block
+12-20 02:28:58.853  4668  6726 D BusinessScope: Finish running the #18383 block
+12-20 02:28:59.022   877   929 D USF     : AP/AOC clock synced: AOC: 92122657233226 ns (2264006141163 tk), AP: 92110997260551 ns, diff = 11659972675 ns
+12-20 02:29:00.493 17304 17304 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.telemetry.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
+12-20 02:29:00.643   531   651 I hwc-display: Display Temperature : 30°C
+12-20 02:29:00.770   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:00.880  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 12]
+12-20 02:29:02.266  1767  1770 I pixel-thermal: THERMAL_GENL_EVENT_TZ_TRIP_UP tz_id=14 tz_temp=36847.00 trip_id=0
+12-20 02:29:02.267  1767  1770 I pixel-thermal: TZ path: /sys/devices/virtual/thermal/thermal_zone14/type type: charger_therm
+12-20 02:29:02.268  1767  1770 I pixel-thermal: charger_therm:36.847 raw data: charger_therm:36847 
+12-20 02:29:02.277  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE:32.6159 raw data: VIRTUAL-SKIN-CHARGE:32615.9 VIRTUAL-SKIN-CHARGE-SUB-1:32615.9 VIRTUAL-SKIN-CHARGE-SUB-2:31944.5 charger_therm:36847 modem_therm:34688 quiet_therm:31371 rffe_therm:30125 soc_therm:32952 
+12-20 02:29:02.280  1767  1770 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:30.9334 raw data: VIRTUAL-SKIN-SPEAKER:30933.4 VIRTUAL-SKIN-SPEAKER-SUB-1:29839.9 VIRTUAL-SKIN-SPEAKER-SUB-2:30933.4 battery:29200 gnss_tcxo_therm:33419 quiet_therm:31371 soc_therm:32952 usb_conn_therm:29947 
+12-20 02:29:02.281  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:33.159 raw data: VIRTUAL-SKIN-CHARGE-WLC:33159 charger_therm:36847 modem_therm:34688 rffe_therm:30125 soc_therm:32952 
+12-20 02:29:03.868   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:03.946  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 4]
+12-20 02:29:04.472 11777 11777 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: battery
+12-20 02:29:06.943   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:07.031  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 1]
+12-20 02:29:08.830  4668  4890 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:29:08.837  4668  4776 D TemperatureStateSource: sequence=9183 actualDelay=10001
+12-20 02:29:08.837  4668  4776 D TemperatureStateSource: Reading temperature: sequence=9184
+12-20 02:29:08.840  1767  1767 I pixel-thermal: VIRTUAL-SKIN:33.094 raw data: VIRTUAL-SKIN:33094 VIRTUAL-SKIN-SUB-1:33094 VIRTUAL-SKIN-SUB-2:29917.4 VIRTUAL-SKIN-SUB-3:30414.8 charger_therm:37293 gnss_tcxo_therm:33798 modem_therm:35245 quiet_therm:31594 rffe_therm:30169 soc_therm:33264 usb_conn_therm:29925 
+12-20 02:29:08.841  4668  4776 D TemperatureStateSource: getDeviceTemperatures: sequence=9184 deviceTemperatureType=3 temperatureSource=0 temperatures=[33.094]
+12-20 02:29:08.841  4668  4776 D BusinessScope: Enqueuing the block
+12-20 02:29:08.841  4668  4776 D TemperatureStateSource: sequence=9184 waitTime=10000
+12-20 02:29:08.841  4668  4776 D BusinessScope: Start running the #18384 block
+12-20 02:29:08.844  1767  1767 I pixel-thermal: VIRTUAL-SKIN:33.094 raw data: VIRTUAL-SKIN:33094 
+12-20 02:29:08.845  4668  4776 I TemperatureStateSource: temperature was set
+12-20 02:29:08.845  4668  4776 D BusinessScope: Enqueuing the block
+12-20 02:29:08.845  4668  4776 D ImpulseStateSource: Notify clients: 9189
+12-20 02:29:08.845  4668  4776 D BusinessScope: Finish running the #18384 block
+12-20 02:29:08.845  4668  4776 D BusinessScope: Start running the #18385 block
+12-20 02:29:08.850  4668  6726 D BusinessScope: Finish running the #18385 block
+12-20 02:29:09.289  1767  1770 I pixel-thermal: charger_therm:37.293 raw data: charger_therm:37293 
+12-20 02:29:09.298  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE:32.8951 raw data: VIRTUAL-SKIN-CHARGE:32895.1 VIRTUAL-SKIN-CHARGE-SUB-1:32895.1 VIRTUAL-SKIN-CHARGE-SUB-2:32098.5 charger_therm:37293 modem_therm:35245 quiet_therm:31594 rffe_therm:30169 soc_therm:33264 
+12-20 02:29:09.301  1767  1770 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:30.9114 raw data: VIRTUAL-SKIN-SPEAKER:30911.4 VIRTUAL-SKIN-SPEAKER-SUB-1:30120 VIRTUAL-SKIN-SPEAKER-SUB-2:30911.4 battery:29200 gnss_tcxo_therm:33798 quiet_therm:31594 soc_therm:33264 usb_conn_therm:29925 
+12-20 02:29:09.301  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:33.4449 raw data: VIRTUAL-SKIN-CHARGE-WLC:33444.9 charger_therm:37293 modem_therm:35245 rffe_therm:30169 soc_therm:33264 
+12-20 02:29:10.030   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:10.105  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-20 02:29:10.372  1767  1770 I pixel-thermal: VIRTUAL-USB-THROTTLING:0 raw data: USB-MINUS-CHARGER:-7368 VIRTUAL-USB-THROTTLING:0 charger_therm:37293 usb_conn_therm:29925 
+12-20 02:29:13.102   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:13.192  5084  5233 D IwlanDataService: onCapabilitiesChanged: 100 [ Transports: WIFI Capabilities: NOT_METERED&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=12000Kbps LinkDnBandwidth>=60000Kbps TransportInfo: <SSID: "<lab-ssid>", BSSID: <mac>, MAC: <mac>, IP: /<ip>, Security type: 2, Supplicant state: COMPLETED, Wi-Fi standard: 11ax, RSSI: -61, Link speed: 270Mbps, Tx Link speed: 270Mbps, Max Supported Tx Link speed: 286Mbps, Rx Link speed: 206Mbps, Max Supported Rx Link speed: 286Mbps, Frequency: 5805MHz, Net ID: 0, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: 1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none>"<lab-ssid>"wpa2-pskMLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>> SignalStrength: -61 AdminUids: [10284] SSID: "<lab-ssid>" UnderlyingNetworks: Null]
+12-20 02:29:13.192  5084  5233 D IwlanDataService: Network 100 connected using transport WIFI
+12-20 02:29:13.192  5084  5251 D IwlanNetworkService: onCapabilitiesChanged: 100
+12-20 02:29:13.194  5211  5309 D IwlanNetworkStatusTracker: onCapabilitiesChanged: 100
+12-20 02:29:13.194  5211  5309 D IwlanNetworkStatusTracker: OnCapability : Wifi Available already true and validation status unchanged
+12-20 02:29:13.194  5211  5309 E IwlanNetworkStatusTracker: Could not get Wifi SSID
+12-20 02:29:13.197  7131  7207 D DeviceStateHelper: Wifi freq: 5805
+12-20 02:29:13.197  4706  6700 D SHANNON_RCS: 0834 [1][PROX][TELE] onCapabilitiesChanged, Network: 100, NetworkCapabilities: [ Transports: WIFI Capabilities: NOT_METERED&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=12000Kbps LinkDnBandwidth>=60000Kbps TransportInfo: <SSID: <unknown ssid>, BSSID: 02:00:00:00:00:00, MAC: 02:00:00:00:00:00, IP: /<ip>, Security type: 2, Supplicant state: COMPLETED, Wi-Fi standard: 11ax, RSSI: -61, Link speed: 270Mbps, Tx Link speed: 270Mbps, Max Supported Tx Link speed: 286Mbps, Rx Link speed: 206Mbps, Max Supported Rx Link speed: 286Mbps, Frequency: 5805MHz, Net ID: -1, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: -1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none><none>MLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>> SignalStrength: -61 UnderlyingNetworks: Null] (DefaultNetworkCallback%onCapabilitiesChanged:76)
+12-20 02:29:13.198 17304 24267 I NullBinder: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl, calling uid: 1000, calling pid: 0
+12-20 02:29:13.198 17304 24267 W gle.android.gms: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-20 02:29:13.200  4726  8118 W SHANNON_IMS: 1394 [CONN] NetworkSpecifier and TransportInfo are not valid (DefaultNetworkCallback%updateSubscriptionId:121)
+12-20 02:29:13.202  4726  8118 I SHANNON_IMS: 1395 [CONN] network:100 WIFI connected, subId: -1 [SLID:1] (DefaultNetworkCallback%onCapabilitiesChanged:76)
+12-20 02:29:13.205  7131  8572 I WifiSignalInfo: onCapabilitiesChanged: rssi:-61
+12-20 02:29:13.213  1343  1570 D ActivityManager: sync unfroze 8032 com.google.android.apps.privacy.wildlife for 3
+12-20 02:29:13.219  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 3]
+12-20 02:29:13.219 12332 12332 I Tycho.VoiceLibrary: TeleWifiMonitor.updateSignalState, (is connected: true, signal level: 90%, link speed: 286Mbps, sunspot type: 0) -> (is connected: true, signal level: 85%, link speed: 270Mbps, sunspot type: 0)
+12-20 02:29:13.220  7868  8149 I BugleRcsEngine: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference [CONTEXT log_prefix="RcsEngineImpl[DUAL_REG]:[fd664711-8965]>Handler" thread_id=60 ]
+12-20 02:29:13.221 12332 12332 I Tycho.VoiceLibrary: Skip the config reloading on wifi_state_change because it's using local profile and enableConfigReloadForLocalProfile is disabled.
+12-20 02:29:13.222  1343  4458 D BackgroundInstallControlService: Package event received: 0
+12-20 02:29:13.223 12332 12332 I Tycho.VoiceLibrary: ImsRegistrationNetworkSelector.onWifiStateChanged
+12-20 02:29:13.224  7868  8163 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=61 ]
+12-20 02:29:13.224  8032  8032 I Wildlife_WildlifeVpnReceiver: ACTION_WIFI_STATE_CHANGED
+12-20 02:29:13.224  7036  7195 I Tycho.esw: No account configured. [CONTEXT ratelimit_period="30 SECONDS" ]
+12-20 02:29:13.227  1343  4690 D ActivityManager: sync unfroze 7356 com.google.android.apps.messaging for 7
+12-20 02:29:13.232  1343  4458 D BackgroundInstallControlService: Package event received: 0
+12-20 02:29:13.234  7036  7195 I Tycho.esw: The configured SIM has no valid identifiers. [CONTEXT ratelimit_period="30 SECONDS" ]
+12-20 02:29:13.235   861   879 D CHRE    : @ 92136.867: Parsed nanoapp message from host: app ID 0x476f6f676c00100b endpoint 0xd msgType 112 payload size 14
+12-20 02:29:13.236  1343  4412 D ConnectivityService: NetReassign [no changes] [c 0] [a 2] [i 1]
+12-20 02:29:13.238   861   879 I CHRE    : @ 92136.868: [NanoMinion] received MSG Type 0x70, Version 1, 10 bytes
+12-20 02:29:13.238   861   879 I CHRE    : @ 92136.868: [AR] context-signal: has_bt=0, bt=0, has_wifi=1, wifi=1
+12-20 02:29:13.239  7356  7423 D WM-NetworkStateTracker: Network capabilities changed: [ Transports: WIFI Capabilities: NOT_METERED&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=12000Kbps LinkDnBandwidth>=60000Kbps TransportInfo: <SSID: <unknown ssid>, BSSID: 02:00:00:00:00:00, MAC: 02:00:00:00:00:00, IP: /<ip>, Security type: 2, Supplicant state: COMPLETED, Wi-Fi standard: 11ax, RSSI: -61, Link speed: 270Mbps, Tx Link speed: 270Mbps, Max Supported Tx Link speed: 286Mbps, Rx Link speed: 206Mbps, Max Supported Rx Link speed: 286Mbps, Frequency: 5805MHz, Net ID: -1, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: -1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none><none>MLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>> SignalStrength: -61 UnderlyingNetworks: Null]
+12-20 02:29:13.247  8032  8032 I Wildlife_WildlifeVpnManagerImpl: toggleVpnByFeaturePreferences, -1, 1, -1, 1
+12-20 02:29:13.247  8032  8032 I Wildlife_WildlifeVpnManagerImpl: handleFirstTimePromptNotification() Same network. Ignored.
+12-20 02:29:13.248  8032  8032 I Wildlife_WildlifeVpnManagerImpl: restoreSettingsFromBackupIfNecessary() false, false, false
+12-20 02:29:13.252 17304 17304 D BoundBrokerSvc: onRebind: Intent { act=com.google.android.gms.common.telemetry.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
+12-20 02:29:13.256 17304 27302 I NearbyMediums: Wifi changed new SSID: [REDACTED]
+12-20 02:29:13.257 17304 27302 I NearbyMediums: WifiLanConnectivityInfo is not changed, skip notify.
+12-20 02:29:13.276  7868  8149 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:0,last3:] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=60 ]
+12-20 02:29:13.720 17304 27302 I NearbySharing: Network state changed: NetworkState(isRestricted=false, isOnline=true, isCongested=false, isMetered=false, isWifiConnected=true)
+12-20 02:29:16.180   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:16.266  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 5]
+12-20 02:29:16.305  1767  1770 I pixel-thermal: charger_therm:37.315 raw data: charger_therm:37315 
+12-20 02:29:16.313  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE:32.9972 raw data: VIRTUAL-SKIN-CHARGE:32997.2 VIRTUAL-SKIN-CHARGE-SUB-1:32997.2 VIRTUAL-SKIN-CHARGE-SUB-2:32216.2 charger_therm:37315 modem_therm:35623 quiet_therm:31772 rffe_therm:30192 soc_therm:33308 
+12-20 02:29:16.315  1767  1770 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:30.8867 raw data: VIRTUAL-SKIN-SPEAKER:30886.7 VIRTUAL-SKIN-SPEAKER-SUB-1:30186.1 VIRTUAL-SKIN-SPEAKER-SUB-2:30886.7 battery:29100 gnss_tcxo_therm:33798 quiet_therm:31772 soc_therm:33308 usb_conn_therm:29902 
+12-20 02:29:16.315  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:33.5494 raw data: VIRTUAL-SKIN-CHARGE-WLC:33549.4 charger_therm:37315 modem_therm:35623 rffe_therm:30192 soc_therm:33308 
+12-20 02:29:18.262  1343  4412 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-20 02:29:18.265  1343  4412 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-20 02:29:18.265  1343  4412 D InetDiagMessage: Destroyed live tcp sockets for uids={10159} in 5ms
+12-20 02:29:18.266  1343  4412 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-20 02:29:18.269  1343  4412 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-20 02:29:18.269  1343  4412 D InetDiagMessage: Destroyed live tcp sockets for uids={20159} in 4ms
+12-20 02:29:18.279 17304 17304 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.telemetry.service.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.PersistentApiService }
+12-20 02:29:18.825  4668  6746 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:29:18.842  4668  4890 D TemperatureStateSource: sequence=9184 actualDelay=10000
+12-20 02:29:18.843  4668  4890 D TemperatureStateSource: Reading temperature: sequence=9185
+12-20 02:29:18.847  1767  1767 I pixel-thermal: VIRTUAL-SKIN:33.1337 raw data: VIRTUAL-SKIN:33133.7 VIRTUAL-SKIN-SUB-1:33133.7 VIRTUAL-SKIN-SUB-2:30161 VIRTUAL-SKIN-SUB-3:30454 charger_therm:37315 gnss_tcxo_therm:33798 modem_therm:35623 quiet_therm:31772 rffe_therm:30192 soc_therm:33308 usb_conn_therm:29902 
+12-20 02:29:18.847  4668  4890 D TemperatureStateSource: getDeviceTemperatures: sequence=9185 deviceTemperatureType=3 temperatureSource=0 temperatures=[33.1337]
+12-20 02:29:18.847  4668  4890 D BusinessScope: Enqueuing the block
+12-20 02:29:18.848  4668  4890 D TemperatureStateSource: sequence=9185 waitTime=10000
+12-20 02:29:18.849  4668  6726 D BusinessScope: Start running the #18386 block
+12-20 02:29:18.850  4668  6726 D BusinessScope: Enqueuing the block
+12-20 02:29:18.850  4668  6726 D ImpulseStateSource: Notify clients: 9190
+12-20 02:29:18.851  4668  6726 D BusinessScope: Finish running the #18386 block
+12-20 02:29:18.851  4668  6726 D BusinessScope: Start running the #18387 block
+12-20 02:29:18.852  4668  6726 D BusinessScope: Finish running the #18387 block
+12-20 02:29:19.262   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:19.374  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 6]
+12-20 02:29:20.099  1109  1109 W TracingMuxer: type=1400 audit(0.0:3485): avc:  denied  { write } for  name="traced_producer" dev="tmpfs" ino=1246 scontext=u:r:gxp_logging:s0 tcontext=u:object_r:traced_producer_socket:s0 tclass=sock_file permissive=0
+12-20 02:29:22.369   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:22.462  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 11]
+12-20 02:29:23.300  1343  1884 D ActivityManager: freezing 8032 com.google.android.apps.privacy.wildlife
+12-20 02:29:23.307  1343  4412 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-20 02:29:23.310  1343  4412 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-20 02:29:23.310  1343  4412 D InetDiagMessage: Destroyed live tcp sockets for uids={10159} in 6ms
+12-20 02:29:23.322  1767  1770 I pixel-thermal: charger_therm:37.715 raw data: charger_therm:37715 
+12-20 02:29:23.333  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE:33.2106 raw data: VIRTUAL-SKIN-CHARGE:33210.6 VIRTUAL-SKIN-CHARGE-SUB-1:33210.6 VIRTUAL-SKIN-CHARGE-SUB-2:32365.4 charger_therm:37715 modem_therm:35890 quiet_therm:31861 rffe_therm:30414 soc_therm:33375 
+12-20 02:29:23.335  1767  1770 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:30.9537 raw data: VIRTUAL-SKIN-SPEAKER:30953.7 VIRTUAL-SKIN-SPEAKER-SUB-1:30219.1 VIRTUAL-SKIN-SPEAKER-SUB-2:30953.7 battery:29100 gnss_tcxo_therm:33753 quiet_therm:31861 soc_therm:33375 usb_conn_therm:29969 
+12-20 02:29:23.336  1767  1770 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:33.7676 raw data: VIRTUAL-SKIN-CHARGE-WLC:33767.6 charger_therm:37715 modem_therm:35890 rffe_therm:30414 soc_therm:33375 
+12-20 02:29:24.809   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:25.028   858  1662 I bthal.flowcontrol: HciEventPreProcess: HCI Event 0xe Opcode 0xfd59 Length 22 unhandled by ControllerActivityWatcher
+12-20 02:29:25.375 11595 11595 I native  : I0000 00:00:1797762565.375703   11595 litert_lm_lib.cc:261] Captured model output: We need to parse the user request. The user says: "[0] Lorem ipsum ... [1] ... [17] ... The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+12-20 02:29:25.375 11595 11595 I native  : 
+12-20 02:29:25.375 11595 11595 I native  : So we need to produce a list of 25 distinct things that on-device AI (i.e., AI models that run locally on the phone) can do that a cloud model cannot. We need to number each item (1-25) and give each one two full sentences of explanation. So each item must be a distinct thing, and we need to explain it in two sentences. Also we must not stop early; we must list all 25 items.
+12-20 02:29:25.375 11595 11595 I native  : 
+12-20 02:29:25.375 11595 11595 I native  : We need to think about what is the difference between on-device AI and cloud AI. On-device AI includes local inference, privacy, offline capability, low latency, no internet required, etc. Also, some tasks that require massive compute or large models that can't be deployed on-device, like large language models, video generation, etc. But we need
+12-20 02:29:25.375 11595 11595 I native  : 
+12-20 02:29:25.376 11595 11595 I native  : I0000 00:00:1797762565.376215   11595 litert_lm_lib.cc:582] BenchmarkInfo:
+12-20 02:29:25.376 11595 11595 I native  :   Init Phases (7):
+12-20 02:29:25.376 11595 11595 I native  :     - Init Conversation: 0.12 ms
+12-20 02:29:25.376 11595 11595 I native  :     - Init Executor: 3976.27 ms
+12-20 02:29:25.376 11595 11595 I native  :     - Init LLM metadata: 1.84 ms
+12-20 02:29:25.376 11595 11595 I native  :     - Init Model assets: 0.06 ms
+12-20 02:29:25.376 11595 11595 I native  :     - Init Tokenizer: 780.45 ms
+12-20 02:29:25.376 11595 11595 I native  :     - Init Total: 3983.36 ms
+12-20 02:29:25.376 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.376 11595 11595 I native  :   Time to first token: 7.23 s
+12-20 02:29:25.376 11595 11595 I native  :   Init to first token: 41.51 s
+12-20 02:29:25.376 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.376 11595 11595 I native  :   Prefill Turns (Total 2 turns):
+12-20 02:29:25.376 11595 11595 I native  :     Prefill Turn 1: Processed 1602 tokens in 7.168327518s duration.
+12-20 02:29:25.376 11595 11595 I native  :       Prefill Speed: 223.48 tokens/sec.
+12-20 02:29:25.376 11595 11595 I native  :     Prefill Turn 2: Processed 1605 tokens in 7.151321292s duration.
+12-20 02:29:25.376 11595 11595 I native  :       Prefill Speed: 224.43 tokens/sec.
+12-20 02:29:25.376 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.376 11595 11595 I native  :   Decode Turns (Total 1 turns):
+12-20 02:29:25.376 11595 11595 I native  :     Decode Turn 1: Processed 256 tokens in 15.379538419s duration.
+12-20 02:29:25.376 11595 11595 I native  :       Decode Speed: 16.65 tokens/sec.
+12-20 02:29:25.376 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.376 11595 11595 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-20 02:29:25.376 11595 11595 I native  :     No text to token ids turns recorded.
+12-20 02:29:25.376 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.378 11595 11595 I native  : I0000 00:00:1797762565.378800   11595 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+12-20 02:29:25.378 11595 11595 I native  :   Init Phases (7):
+12-20 02:29:25.378 11595 11595 I native  :     - Init Conversation: 0.08 ms
+12-20 02:29:25.378 11595 11595 I native  :     - Init Executor: 3976.27 ms
+12-20 02:29:25.378 11595 11595 I native  :     - Init LLM metadata: 1.84 ms
+12-20 02:29:25.378 11595 11595 I native  :     - Init Model assets: 0.06 ms
+12-20 02:29:25.378 11595 11595 I native  :     - Init Session: 0.04 ms
+12-20 02:29:25.378 11595 11595 I native  :     - Init Tokenizer: 780.45 ms
+12-20 02:29:25.378 11595 11595 I native  :     - Init Total: 3983.36 ms
+12-20 02:29:25.378 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.378 11595 11595 I native  :   Time to first token: 7.26 s
+12-20 02:29:25.379 11595 11595 I native  :   Init to first token: 26.63 s
+12-20 02:29:25.379 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.379 11595 11595 I native  :     Prefill Turn 1:
+12-20 02:29:25.379 11595 11595 I native  :       Prefill Speed: 222.47 tokens/sec.
+12-20 02:29:25.379 11595 11595 I native  :     Prefill Turn 2:
+12-20 02:29:25.379 11595 11595 I native  :       Prefill Speed: 224.75 tokens/sec.
+12-20 02:29:25.379 11595 11595 I native  :     Decode Turn 1:
+12-20 02:29:25.379 11595 11595 I native  :       Decode Speed: 16.40 tokens/sec.
+12-20 02:29:25.379 11595 11595 I native  : --------------------------------------------------
+12-20 02:29:25.450   923   973 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:29:25.531  1343  4412 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 11]
+12-20 02:29:25.702 11595 11595 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e47374c0, name=CpuAccelerator
+12-20 02:29:25.702 11595 11595 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e4737ed0, name=YNNPackAccelerator
+12-20 02:29:25.702 11595 11595 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e4737c30, name=LiteRT GPU
+12-20 02:29:25.786 11595 11595 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e477cab0, name=CpuAccelerator
+12-20 02:29:25.787 11595 11595 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e477f520, name=YNNPackAccelerator
+12-20 02:29:25.787 11595 11595 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e477cdc0, name=LiteRT GPU

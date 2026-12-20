@@ -1,0 +1,25 @@
+1797761720 ddp_cell.sh start cell=litert-lm-gpu_litert-community_LFM3-VL-2B-LiteRT_long-context-1024-gen256__ctx2048_filea494b2908ec84270e557c506723ffeb44455a97f45c4740b383df50b49cebe8b runs=3 cooldown=120 mask=f0 timeout=1070 budget=7080
+1797761725 provenance written
+1797761726 run 1 a start
+1797761805 run 1 a end exit=0
+1797761805 cooldown 120 s
+1797761926 run 1 b start
+1797762006 run 1 b end exit=0
+1797762006 cooldown 120 s
+1797762126 run 2 a start
+1797762192 run 2 a end exit=0
+1797762192 cooldown 120 s
+1797762313 run 2 b start
+1797762380 run 2 b end exit=0
+1797762380 cooldown 120 s
+1797762501 run 3 a start
+1797762566 run 3 a end exit=0
+1797762566 cooldown 120 s
+1797762687 run 3 b start
+1797762752 run 3 b end exit=0
+1797762753 all runs finished
+total 14
+drwxrwxrwx 2 shell shell 3452 2026-12-20 02:29 a
+drwxrwxrwx 2 shell shell 3452 2026-12-20 02:32 b
+-rw-rw-rw- 1 shell shell 3977 2026-12-20 02:15 provenance.txt
+-rw-rw-rw- 1 shell shell  758 2026-12-20 02:32 wrapper.log

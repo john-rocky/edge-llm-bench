@@ -1,0 +1,246 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797762541.126107    1755 litert_lm_lib.cc:917] Choose backend: gpu
+I0000 00:00:1797762541.128031    1755 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+backend_config:
+max_top_k: 64
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797762541.128122    1755 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797762541.128137    1755 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797762541.128150    1755 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797762541.131061    1756 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797762541.131132    1756 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797762541.131149    1756 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750f622080, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750f621980, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750f6219f0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+I0000 00:00:1797762541.655096    1755 delegate_opencl.cc:716] options->hint_waiting_for_completion: true
+I0000 00:00:1797762541.655279    1755 delegate_opencl.cc:718] options->kernel_batch_size: 4
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+INFO: [gpu_environment.cc:390] Reusing provided EGL environment.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+W0000 00:00:1797762541.741090    1755 gpu_model_builder.cc:4652] Weights preparation on Gpu is disabled for PowerVR, Broadcom, Mali GPUs and non-OpenCL/WebGPU/Metal backends.
+I0000 00:00:1797762544.970611    1755 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762544.970924    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762545.154798    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).
+I0000 00:00:1797762545.215767    1755 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762545.215866    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762545.295492    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).
+I0000 00:00:1797762545.317352    1755 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762545.317424    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762545.400688    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).
+I0000 00:00:1797762545.423494    1755 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762545.423572    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762545.510171    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 1177 out of 1177 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).
+I0000 00:00:1797762545.532624    1755 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762545.532709    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762545.614225    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 896 out of 896 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).
+I0000 00:00:1797762545.636855    1755 delegate_kernel.cc:455] Total 70 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762545.636921    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762545.698553    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+VERBOSE: Replacing 897 out of 897 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode).
+I0000 00:00:1797762546.188502    1755 delegate_kernel.cc:455] Total 71 external tensors are used for delegate inputs and outputs
+I0000 00:00:1797762546.188629    1755 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+I0000 00:00:1797762546.264018    1755 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+INFO: [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+INFO: [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750f677200, name=LiteRT GPU
+INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750f676470, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000750f6766a0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1797762546.401797    1755 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797762546.402927    1755 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797762554.841313    1755 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+1. **On-device inference**: A phone can run a trained AI model locally, delivering real-time predictions without sending data to a remote server, which is impossible for cloud models that rely on network latency. This enables immediate responses, such as voice assistants or image recognition, without delay.
+
+2. **Privacy preservation**: Because the AI model operates on the device, user data never leaves the phone, eliminating the risk of data breaches or unauthorized access that cloud models inherently expose to external servers.
+
+3. **Offline functionality**: The phone can process AI tasks entirely without an internet connection, making it suitable for use in areas with poor connectivity or during power outages where cloud services are unavailable.
+
+4. **Low latency**: Local inference reduces the time it takes to generate responses, which is critical for applications like real-time translation, gaming, or autonomous driving where milliseconds matter.
+
+5. **Energy efficiency**: Running AI models on-device consumes significantly less power than cloud-based processing, extending battery life and reducing the device’s carbon footprint.
+
+6. **Data sovereignty**: Users retain full control over their personal data, as it remains stored and processed on the device, rather than being stored in third-party cloud servers.
+
+7. **Offline updates**: The phone can
+I0000 00:00:1797762573.482599    1755 litert_lm_lib.cc:261] Captured model output: 1. **On-device inference**: A phone can run a trained AI model locally, delivering real-time predictions without sending data to a remote server, which is impossible for cloud models that rely on network latency. This enables immediate responses, such as voice assistants or image recognition, without delay.
+
+2. **Privacy preservation**: Because the AI model operates on the device, user data never leaves the phone, eliminating the risk of data breaches or unauthorized access that cloud models inherently expose to external servers.
+
+3. **Offline functionality**: The phone can process AI tasks entirely without an internet connection, making it suitable for use in areas with poor connectivity or during power outages where cloud services are unavailable.
+
+4. **Low latency**: Local inference reduces the time it takes to generate responses, which is critical for applications like real-time translation, gaming, or autonomous driving where milliseconds matter.
+
+5. **Energy efficiency**: Running AI models on-device consumes significantly less power than cloud-based processing, extending battery life and reducing the device’s carbon footprint.
+
+6. **Data sovereignty**: Users retain full control over their personal data, as it remains stored and processed on the device, rather than being stored in third-party cloud servers.
+
+7. **Offline updates**: The phone can
+
+I0000 00:00:1797762573.483297    1755 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.06 ms
+    - Init Executor: 5268.50 ms
+    - Init LLM metadata: 1.87 ms
+    - Init Model assets: 0.25 ms
+    - Init Tokenizer: 769.22 ms
+    - Init Total: 5273.54 ms
+--------------------------------------------------
+  Time to first token: 8.12 s
+  Init to first token: 13.72 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1603 tokens in 8.048532434s duration.
+      Prefill Speed: 199.17 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 19.027341806s duration.
+      Decode Speed: 13.45 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797762573.486917    1755 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797762573.494789    1755 litert_lm_lib.cc:1612] Running single-turn conversation
+1. **On-device inference**: A phone can run a trained AI model locally, delivering real-time predictions without sending data to a remote server, which is impossible for cloud models that rely on network latency. This enables immediate responses, such as voice assistants or image recognition, without delay.
+
+2. **Privacy preservation**: Because the AI model operates on the device, user data never leaves the phone, eliminating the risk of data breaches or unauthorized access that cloud models inherently expose to external servers.
+
+3. **Offline functionality**: The phone can process AI tasks entirely without an internet connection, making it suitable for use in areas with poor connectivity or during power outages where cloud services are unavailable.
+
+4. **Low latency**: Local inference reduces the time it takes to generate responses, which is critical for applications like real-time translation, gaming, or autonomous driving where milliseconds matter.
+
+5. **Energy efficiency**: Running AI models on-device consumes significantly less power than cloud-based processing, extending battery life and reducing the device’s carbon footprint.
+
+6. **Data sovereignty**: Users retain full control over their personal data, as it remains stored and processed on the device, rather than being stored in third-party cloud servers.
+
+7. **Offline updates**: The phone can
+I0000 00:00:1797762599.948425    1755 litert_lm_lib.cc:261] Captured model output: 1. **On-device inference**: A phone can run a trained AI model locally, delivering real-time predictions without sending data to a remote server, which is impossible for cloud models that rely on network latency. This enables immediate responses, such as voice assistants or image recognition, without delay.
+
+2. **Privacy preservation**: Because the AI model operates on the device, user data never leaves the phone, eliminating the risk of data breaches or unauthorized access that cloud models inherently expose to external servers.
+
+3. **Offline functionality**: The phone can process AI tasks entirely without an internet connection, making it suitable for use in areas with poor connectivity or during power outages where cloud services are unavailable.
+
+4. **Low latency**: Local inference reduces the time it takes to generate responses, which is critical for applications like real-time translation, gaming, or autonomous driving where milliseconds matter.
+
+5. **Energy efficiency**: Running AI models on-device consumes significantly less power than cloud-based processing, extending battery life and reducing the device’s carbon footprint.
+
+6. **Data sovereignty**: Users retain full control over their personal data, as it remains stored and processed on the device, rather than being stored in third-party cloud servers.
+
+7. **Offline updates**: The phone can
+
+I0000 00:00:1797762599.948980    1755 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.27 ms
+    - Init Executor: 5268.50 ms
+    - Init LLM metadata: 1.87 ms
+    - Init Model assets: 0.25 ms
+    - Init Tokenizer: 769.22 ms
+    - Init Total: 5273.54 ms
+--------------------------------------------------
+  Time to first token: 8.05 s
+  Init to first token: 40.47 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1603 tokens in 7.981731205s duration.
+      Prefill Speed: 200.83 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 18.446327157s duration.
+      Decode Speed: 13.88 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797762599.951769    1755 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.17 ms
+    - Init Executor: 5268.50 ms
+    - Init LLM metadata: 1.87 ms
+    - Init Model assets: 0.25 ms
+    - Init Session: 0.07 ms
+    - Init Tokenizer: 769.22 ms
+    - Init Total: 5273.54 ms
+--------------------------------------------------
+  Time to first token: 8.09 s
+  Init to first token: 27.09 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 200.00 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 13.67 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750f6219f0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750f621980, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750f622080, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750f6766a0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750f676470, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000750f677200, name=LiteRT GPU

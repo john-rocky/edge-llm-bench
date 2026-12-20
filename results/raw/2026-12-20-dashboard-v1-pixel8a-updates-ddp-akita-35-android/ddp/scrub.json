@@ -1,0 +1,333 @@
+{
+  "_doc": "D12: the lab network's identifiers replaced in the pulled logcats by android/ddp/scrub.py (kinds and their replacement: ssid <lab-ssid>, hash <hash>, ip6 <ip6>, mac <mac>, mac-part <mac-part>, ip <ip>, id <id>); files: path below ddp/ -> replacements per kind, rawSha256 = sha256 of the file's bytes before the scrub, kept in ddp-raw/<the same path> beside ddp/ (gitignored, never committed). No number is read from a logcat.",
+  "kinds": [
+    "ssid",
+    "hash",
+    "ip6",
+    "mac",
+    "mac-part",
+    "ip",
+    "id"
+  ],
+  "files": {
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1_logcat.txt": {
+      "ssid": 6,
+      "hash": 0,
+      "ip6": 20,
+      "mac": 4,
+      "mac-part": 0,
+      "ip": 4,
+      "id": 0,
+      "replaced": 34,
+      "rawSha256": "74467d40412c78028e2c8d901feb7e91558b5ad010a311cd28f6ceb87756b439"
+    },
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 2,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 2,
+      "id": 0,
+      "replaced": 4,
+      "rawSha256": "8564bc156c7b1b27d3b6e4f72d85cf4bf2e1cf4b04775b024b4bf25fa1a7bb22"
+    },
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 2,
+      "mac": 2,
+      "mac-part": 0,
+      "ip": 3,
+      "id": 0,
+      "replaced": 10,
+      "rawSha256": "f2231e2f5c92c2f4a90862189d60dff17d3aabecac371d8ee8f5d97bdffe4fc3"
+    },
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 2,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 2,
+      "rawSha256": "5566feb07e35252de00a3f42ba15d4993aa58dde99025386cfe6a6693b424165"
+    },
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 6,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 6,
+      "rawSha256": "96881adbf49e89bede4c05e604b109a29308854423ec3cf5ccdff1ca97b3c1ea"
+    },
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "7bb055f1581cdad018d8892585d0307bff25047d45b768b200cad6e6d17bfd34"
+    },
+    "session-7ef08e49/j01-litert-lm-gpu-MiniCPM-OCR-1-0-long-context-1024-gen256/execution-000/logcat.txt": {
+      "ssid": 18,
+      "hash": 0,
+      "ip6": 36,
+      "mac": 14,
+      "mac-part": 0,
+      "ip": 12,
+      "id": 0,
+      "replaced": 80,
+      "rawSha256": "d3408926418c95dc56028050c539b1b1ac74dc1a876017dad241096ec8332838"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 6,
+      "mac": 4,
+      "mac-part": 0,
+      "ip": 12,
+      "id": 0,
+      "replaced": 25,
+      "rawSha256": "587bf7bfddb0097a789ec4ba4e730bba17a3ad40190ca0103435d625a9a19e90"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 4,
+      "mac-part": 0,
+      "ip": 12,
+      "id": 0,
+      "replaced": 19,
+      "rawSha256": "db8d77609788c4a4080e37a9929d58ed54ab162153b5e3dfd64bf8bd17356dc2"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 28,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 18,
+      "id": 0,
+      "replaced": 46,
+      "rawSha256": "1036f6d0840e32dc8b06bf15089675cd458852aecc6fbff7219dd4ba88e76afb"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "20d80281a5eab65272a26f0de7b64917e437e283e42ead7fa2ae2a4d7d446127"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "650f4902dfc359e5ce5cde24fff7f9a26f19fe0d921549016afe932eea4349a1"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 4,
+      "id": 0,
+      "replaced": 4,
+      "rawSha256": "8344658465a34ffa6d86eb2bf0cf580eea655954d4dfb1b627468636424345c6"
+    },
+    "session-7ef08e49/j02-litert-lm-gpu-MiniTranslator-2B-long-context-1024-gen256/execution-000/logcat.txt": {
+      "ssid": 114,
+      "hash": 0,
+      "ip6": 125,
+      "mac": 82,
+      "mac-part": 0,
+      "ip": 158,
+      "id": 0,
+      "replaced": 479,
+      "rawSha256": "88a1105af400668bf39336b93a0df1b67b023b1a845e6ba77284e629f72e4477"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 11,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 11,
+      "rawSha256": "9dde9247f6d9d46b496b083865efe6e038860a16e2fa1478baa3349252c8bfa7"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 2,
+      "mac-part": 0,
+      "ip": 3,
+      "id": 0,
+      "replaced": 8,
+      "rawSha256": "489b39f9342f85f141f63f7e6691f7106cb0211e83caec6230a2285e73d3b307"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 2,
+      "mac-part": 0,
+      "ip": 3,
+      "id": 0,
+      "replaced": 8,
+      "rawSha256": "60894d9c4a9bc8df23d5b3be37cb70655b5c5f90e243ec914ec18065b9a79ad8"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 2,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 2,
+      "rawSha256": "405f660b337f4ca2e9580d524bc6ed090454e60f503503ecb84b4f5ce1dc801e"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 4,
+      "mac-part": 0,
+      "ip": 14,
+      "id": 0,
+      "replaced": 21,
+      "rawSha256": "5eec9facb292017cb6978890084099ea0761ebf830018810233401b13d40f87e"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 7,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 7,
+      "rawSha256": "ac2286599d7b9944ad42790590b8ad50300013ba4f2a2b6c3f8e148a016b7778"
+    },
+    "session-7ef08e49/j03-litert-lm-gpu-LFM3-VL-2B-LiteRT-long-context-1024-gen256/execution-000/logcat.txt": {
+      "ssid": 12,
+      "hash": 0,
+      "ip6": 25,
+      "mac": 12,
+      "mac-part": 0,
+      "ip": 23,
+      "id": 0,
+      "replaced": 72,
+      "rawSha256": "d25d8b9e87b70faf783a5af34bece90e01f85c66980bbedad7f6fa1ba641e353"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run1_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "f590fef302d265310ad533c86a20f30732be6aa855187ea670e9baae3001319d"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run2_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "459043856ccfd21a8888e4188016a494eb58bfcdc90797b3a7fe3279cd19b0ff"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/a/run3_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "76ff8ce58e7ff72fd6b07e7558807d9f7ddf9827b5da1352850dc309b2420e60"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run1_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 2,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 2,
+      "rawSha256": "eb23d0e5541d6f46566e6e8ba573419c88ac96cfeea73d09653d783e7700350c"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run2_logcat.txt": {
+      "ssid": 3,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 4,
+      "mac-part": 0,
+      "ip": 14,
+      "id": 0,
+      "replaced": 21,
+      "rawSha256": "f9a5e700b22f7458184a01752dbfc5a223bee4a533748286d13a466fcd4c6d15"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/b/run3_logcat.txt": {
+      "ssid": 0,
+      "hash": 0,
+      "ip6": 0,
+      "mac": 0,
+      "mac-part": 0,
+      "ip": 0,
+      "id": 0,
+      "replaced": 0,
+      "rawSha256": "d3fd935f5c78088f079e45a0159cb1788fb585073f020146b46a90d21b4e707d"
+    },
+    "session-7ef08e49/j04-litert-lm-gpu-LFM3-Omni-2B-LiteRT-long-context-1024-gen256/execution-000/logcat.txt": {
+      "ssid": 9,
+      "hash": 0,
+      "ip6": 22,
+      "mac": 10,
+      "mac-part": 0,
+      "ip": 20,
+      "id": 0,
+      "replaced": 61,
+      "rawSha256": "ec07f3701a25811ecd945ad6d3bf646a57edb0dd3576a7bfd8668173b5f02ae3"
+    }
+  },
+  "total": {
+    "ssid": 180,
+    "hash": 0,
+    "ip6": 290,
+    "mac": 150,
+    "mac-part": 0,
+    "ip": 302,
+    "id": 0,
+    "replaced": 922,
+    "files": 28
+  }
+}

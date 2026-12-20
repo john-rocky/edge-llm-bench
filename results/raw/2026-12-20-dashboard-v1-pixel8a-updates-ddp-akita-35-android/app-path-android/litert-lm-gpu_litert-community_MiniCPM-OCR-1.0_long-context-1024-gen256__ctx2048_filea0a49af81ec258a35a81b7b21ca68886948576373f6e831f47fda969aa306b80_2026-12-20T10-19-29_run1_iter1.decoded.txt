@@ -1,0 +1,10 @@
+1. A phone can access private Wi-Fi networks without a network connection, which a cloud-based service cannot provide.
+2. It can perform real-time machine learning training and inference on edge devices, reducing latency and improving application performance.
+3. A phone can run multiple applications simultaneously without requiring a reboot, unlike cloud services that must shut down and restart each app.
+4. It can securely store and remotely access large datasets for predictive analytics and data mining, which are not feasible on-device.
+5. A phone can integrate with various ecosystems and third-party apps through app stores or direct integration, whereas cloud services typically require a separate app or API.
+6. It can run AI-powered virtual assistants that can understand voice commands and context, which cloud assistants cannot replicate.
+7. A phone can perform complex image and speech recognition tasks with high accuracy, which cloud models struggle with in real-world scenarios.
+8. A phone can run AI-driven security features such as anomaly detection and threat intelligence, which cloud security solutions cannot offer.
+9. It can process audio and video data for facial recognition, voice analysis, and object detection, which cloud models cannot achieve.
+10. A phone can run AI-powered health and wellness applications for disease monitoring and personalized diet

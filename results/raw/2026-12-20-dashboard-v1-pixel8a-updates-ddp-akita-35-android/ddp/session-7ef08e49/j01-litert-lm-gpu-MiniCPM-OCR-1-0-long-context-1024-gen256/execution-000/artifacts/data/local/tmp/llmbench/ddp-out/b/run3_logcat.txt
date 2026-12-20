@@ -1,0 +1,745 @@
+--------- beginning of main
+12-20 02:33:51.821  4695  4931 D BusinessScope: Finish running the #1680 block
+12-20 02:33:51.866   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:33:51.955  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-20 02:33:52.170 23533 23533 I native  : I0000 00:00:1797762832.170255   23533 litert_lm_lib.cc:917] Choose backend: gpu
+12-20 02:33:52.175 23533 23533 I native  : I0000 00:00:1797762832.175151   23533 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+12-20 02:33:52.175 23533 23533 I native  : backend_config:
+12-20 02:33:52.175 23533 23533 I native  : max_top_k: 64
+12-20 02:33:52.175 23533 23533 I native  : 
+12-20 02:33:52.175 23533 23533 I native  : max_tokens: 2048
+12-20 02:33:52.175 23533 23533 I native  : activation_data_type: Not set
+12-20 02:33:52.175 23533 23533 I native  : max_num_images: 4
+12-20 02:33:52.175 23533 23533 I native  : lora_rank: 0
+12-20 02:33:52.175 23533 23533 I native  : pad_token_id: -1
+12-20 02:33:52.175 23533 23533 I native  : cache_dir: 
+12-20 02:33:52.175 23533 23533 I native  : cache_file: Not set
+12-20 02:33:52.175 23533 23533 I native  : litert_dispatch_lib_dir: Not set
+12-20 02:33:52.175 23533 23533 I native  : litert_compiler_lib_dir: Not set
+12-20 02:33:52.175 23533 23533 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm
+12-20 02:33:52.175 23533 23533 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-20 02:33:52.175 23533 23533 I native  : 
+12-20 02:33:52.175 23533 23533 I native  : advanced_settings: prefill_batch_sizes: []
+12-20 02:33:52.175 23533 23533 I native  : num_output_candidates: 1
+12-20 02:33:52.175 23533 23533 I native  : configure_magic_numbers: true
+12-20 02:33:52.175 23533 23533 I native  : allow_context_length_expansion: false
+12-20 02:33:52.175 23533 23533 I native  : verify_magic_numbers: false
+12-20 02:33:52.175 23533 23533 I native  : clear_kv_cache_before_prefill: true
+12-20 02:33:52.175 23533 23533 I native  : num_logits_to_print_after_decode: 0
+12-20 02:33:52.175 23533 23533 I native  : gpu_madvise_original_shared_tensors: true
+12-20 02:33:52.175 23533 23533 I native  : gpu_enable_metal_residency_set: false
+12-20 02:33:52.175 23533 23533 I native  : is_benchmark: true
+12-20 02:33:52.175 23533 23533 I native  : enable_profiling: false
+12-20 02:33:52.175 23533 23533 I native  : preferred_device_substr: 
+12-20 02:33:52.175 23533 23533 I native  : num_threads_to_upload: -1
+12-20 02:33:52.175 23533 23533 I native  : num_threads_to_compile: -1
+12-20 02:33:52.175 23533 23533 I native  : num_steps_of_command_buffer_preparations: -1
+12-20 02:33:52.175 23533 23533 I native  : convert_weights_on_gpu: true
+12-20 02:33:52.175 23533 23533 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-20 02:33:52.175 23533 23533 I native  : optimize_shader_compilation: true
+12-20 02:33:52.175 23533 23533 I native  : cache_compiled_shaders_only: false
+12-20 02:33:52.175 23533 23533 I native  : share_constant_tensors: true
+12-20 02:33:52.175 23533 23533 I native  : sampler_handles_input: true
+12-20 02:33:52.175 23533 23533 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-20 02:33:52.175 23533 23533 I native  : hint_waiting_for_completion: Not set
+12-20 02:33:52.175 23533 23533 I native  : gpu_context_low_priority: Not set
+12-20 02:33:52.175 23533 23533 I native  : enable_speculative_decoding: false
+12-20 02:33:52.175 23533 23533 I native  : disable_delegate_clustering: false
+12-20 02:33:52.175 23533 23533 I native  : hint_kernel_batch_size: Not set
+12-20 02:33:52.175 23533 23533 I native  : error_on_invalid_sampled_token_id: false
+12-20 02:33:52.175 23533 23533 I native  : mtp_gating_config: Not set
+12-20 02:33:52.175 23533 23533 I native  : 
+12-20 02:33:52.175 23533 23533 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-20 02:33:52.175 23533 23533 I native  : 
+12-20 02:33:52.175 23533 23533 I native  : I0000 00:00:1797762832.175308   23533 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-20 02:33:52.175 23533 23533 I native  : I0000 00:00:1797762832.175332   23533 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-20 02:33:52.175 23533 23533 I native  : I0000 00:00:1797762832.175347   23533 litert_lm_lib.cc:1281] Creating engine
+12-20 02:33:52.176 23533 23533 W native  : W0000 00:00:1797762832.176141   23533 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-20 02:33:52.176 23533 23533 W native  : W0000 00:00:1797762832.176181   23533 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-20 02:33:52.178 23533 23534 W native  : W0000 00:00:1797762832.178209   23534 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-20 02:33:52.178 23533 23534 W native  : W0000 00:00:1797762832.178335   23534 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-20 02:33:52.178 23533 23534 W native  : W0000 00:00:1797762832.178378   23534 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-20 02:33:52.551 23533 23533 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-20 02:33:52.551 23533 23533 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-20 02:33:52.552 23533 23533 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-20 02:33:52.557 23533 23533 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000739436c110, name=LiteRT GPU
+12-20 02:33:52.557 23533 23533 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-20 02:33:52.557 23533 23533 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000739436d0d0, name=YNNPackAccelerator
+12-20 02:33:52.557 23533 23533 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-20 02:33:52.557 23533 23533 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000739436d1b0, name=CpuAccelerator
+12-20 02:33:52.557 23533 23533 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-20 02:33:52.564 23533 23533 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-20 02:33:52.566 23533 23533 I tflite  : Initialized TensorFlow Lite runtime.
+12-20 02:33:52.601 23533 23533 W libc    : Access denied finding property "ro.mediatek.platform"
+12-20 02:33:52.601 23533 23533 W libc    : Access denied finding property "ro.chipname"
+12-20 02:33:52.601 23533 23533 W libc    : Access denied finding property "ro.hardware.chipname"
+12-20 02:33:52.766 23533 23533 I native  : I0000 00:00:1797762832.765419   23533 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+12-20 02:33:52.766 23533 23533 I native  : I0000 00:00:1797762832.766120   23533 delegate_opencl.cc:718] options->kernel_batch_size: 0
+12-20 02:33:52.813  1771  1775 I pixel-thermal: VIRTUAL-SKIN:36.6762 raw data: VIRTUAL-SKIN:36676.2 
+12-20 02:33:52.819  1771  1775 I pixel-thermal: charger_therm:38.495 raw data: charger_therm:38495 
+12-20 02:33:52.820  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE:37.2362 raw data: VIRTUAL-SKIN-CHARGE:37236.2 
+12-20 02:33:52.820  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power_budget=3979.68 err=0.763794 s_power=2200 time_elapsed_ms=7023 p=305.518 i=1474.16 d=0 compensation=0 budget transient=0 control target=2
+12-20 02:33:52.820  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power budget=3936.65 after (PARTIAL_SYSTEM_POWER: 860.51 mW, cdev_weight: 0.050000) is excluded
+12-20 02:33:52.820  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE binded power rails: (PARTIAL_SYSTEM_POWER: 860.51 mW, cdev_weight: 0.050000)
+12-20 02:33:52.820  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:36.1528 raw data: VIRTUAL-SKIN-SPEAKER:36152.8 
+12-20 02:33:52.820  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:37.0967 raw data: VIRTUAL-SKIN-CHARGE-WLC:37096.7 
+12-20 02:33:52.821  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power_budget=1746.89 err=0.903309 s_power=1400 time_elapsed_ms=7023 p=180.662 i=166.226 d=0 compensation=0 budget transient=0 control target=2
+12-20 02:33:52.821  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power budget=1703.86 after (PARTIAL_SYSTEM_POWER: 860.51 mW, cdev_weight: 0.050000) is excluded
+12-20 02:33:52.821  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC binded power rails: (PARTIAL_SYSTEM_POWER: 860.51 mW, cdev_weight: 0.050000)
+12-20 02:33:52.821 23533 23533 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-20 02:33:52.824 23533 23533 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-20 02:33:52.824 23533 23533 I litert  : [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+12-20 02:33:52.824 23533 23533 I litert  : [gpu_environment.cc:390] Reusing provided EGL environment.
+12-20 02:33:52.824 23533 23533 I litert  : [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+12-20 02:33:52.824 23533 23533 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-20 02:33:52.828 23533 23533 I tflite  : Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+12-20 02:33:52.855 23533 23533 W native  : W0000 00:00:1797762832.855208   23533 gpu_model_builder.cc:4652] Weights preparation on Gpu is disabled for PowerVR, Broadcom, Mali GPUs and non-OpenCL/WebGPU/Metal backends.
+12-20 02:33:52.868 23533 23533 W litert_lm_advanced_main: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-20 02:33:52.870 23533 23533 W litert_lm_advanced_main: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-20 02:33:54.587 23533 23533 I native  : I0000 00:00:1797762834.587029   23533 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+12-20 02:33:54.587 23533 23533 I native  : I0000 00:00:1797762834.587262   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:54.810 23533 23533 I native  : I0000 00:00:1797762834.810052   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:54.892 23533 23533 I tflite  : Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).
+12-20 02:33:54.905 23533 23533 I native  : I0000 00:00:1797762834.905490   23533 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+12-20 02:33:54.905 23533 23533 I native  : I0000 00:00:1797762834.905555   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:54.955   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:33:55.005 23533 23533 I native  : I0000 00:00:1797762835.004979   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:55.009 23533 23533 I tflite  : Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).
+12-20 02:33:55.021 23533 23533 I native  : I0000 00:00:1797762835.021913   23533 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+12-20 02:33:55.022 23533 23533 I native  : I0000 00:00:1797762835.021999   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:55.059  1370  4419 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 8]
+12-20 02:33:55.128 23533 23533 I native  : I0000 00:00:1797762835.128667   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:55.133 23533 23533 I tflite  : Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).
+12-20 02:33:55.145 23533 23533 I native  : I0000 00:00:1797762835.145567   23533 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+12-20 02:33:55.145 23533 23533 I native  : I0000 00:00:1797762835.145645   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:55.197  1112  1112 W TracingMuxer: type=1400 audit(0.0:486): avc:  denied  { write } for  name="traced_producer" dev="tmpfs" ino=1246 scontext=u:r:gxp_logging:s0 tcontext=u:object_r:traced_producer_socket:s0 tclass=sock_file permissive=0
+12-20 02:33:55.249  1771  1775 I pixel-thermal: soc_therm:36.892 raw data: soc_therm:36892 
+12-20 02:33:55.257 23533 23533 I native  : I0000 00:00:1797762835.257698   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:55.261 23533 23533 I tflite  : Replacing 1056 out of 1056 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).
+12-20 02:33:55.262  1771  1775 I pixel-thermal: VIRTUAL-SKIN-HINT:36.6897 raw data: VIRTUAL-SKIN:36689.6 VIRTUAL-SKIN-HINT:36689.6 VIRTUAL-SKIN-SUB-1:36689.6 VIRTUAL-SKIN-SUB-2:32879 VIRTUAL-SKIN-SUB-3:34842.2 charger_therm:38561 gnss_tcxo_therm:37025 modem_therm:38072 quiet_therm:36580 rffe_therm:35111 soc_therm:36892 usb_conn_therm:35067 
+12-20 02:33:55.262  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-MID:36.6897 raw data: VIRTUAL-SKIN:36689.6 VIRTUAL-SKIN-CPU-MID:36689.6 
+12-20 02:33:55.263  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-HIGH:36.6897 raw data: VIRTUAL-SKIN:36689.6 VIRTUAL-SKIN-CPU-HIGH:36689.6 
+12-20 02:33:55.263  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC:36.6897 raw data: VIRTUAL-SKIN:36689.6 VIRTUAL-SKIN-SOC:36689.6 
+12-20 02:33:55.263  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC power_budget=3537.25 err=8.31035 s_power=800 time_elapsed_ms=7011 p=2493.1 i=244.144 d=-0 compensation=0 budget transient=0 control target=3
+12-20 02:33:55.263  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC binded power rails: (S4M_VDD_CPUCL0: 174.73 mW)(S2M_VDD_CPUCL2: 379.05 mW)(S3M_VDD_CPUCL1: 139.68 mW)(S2S_VDD_G3D: 2.70 mW)(S7M_VDD_TPU: 0.00 mW)
+12-20 02:33:55.263  1771  1775 I pixel-thermal: cellular-emergency:36.6897 raw data: VIRTUAL-SKIN:36689.6 cellular-emergency:36689.6 
+12-20 02:33:55.264  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM:36.6897 raw data: VIRTUAL-SKIN:36689.6 VIRTUAL-SKIN-CPU-LIGHT-ODPM:36689.6 
+12-20 02:33:55.264  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM power_budget=1957.74 err=2.31035 s_power=800 time_elapsed_ms=7011 p=924.139 i=233.601 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:33:55.264  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM binded power rails: (S4M_VDD_CPUCL0: 174.73 mW)(S2M_VDD_CPUCL2: 379.05 mW)(S3M_VDD_CPUCL1: 139.68 mW)
+12-20 02:33:55.264  1771  1775 I pixel-thermal: VIRTUAL-SKIN-GPU:36.6897 raw data: VIRTUAL-SKIN:36689.6 VIRTUAL-SKIN-GPU:36689.6 
+12-20 02:33:55.274 23533 23533 I native  : I0000 00:00:1797762835.274232   23533 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+12-20 02:33:55.274 23533 23533 I native  : I0000 00:00:1797762835.274318   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:55.362 23533 23533 I native  : I0000 00:00:1797762835.362809   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:55.367 23533 23533 I tflite  : Replacing 1021 out of 1021 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).
+12-20 02:33:55.380 23533 23533 I native  : I0000 00:00:1797762835.380359   23533 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+12-20 02:33:55.380 23533 23533 I native  : I0000 00:00:1797762835.380458   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:55.467 23533 23533 I native  : I0000 00:00:1797762835.466959   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:55.480 23533 23533 I tflite  : Replacing 1049 out of 1049 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode).
+12-20 02:33:56.014 23533 23533 I native  : I0000 00:00:1797762836.014043   23533 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+12-20 02:33:56.014 23533 23533 I native  : I0000 00:00:1797762836.014152   23533 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-20 02:33:56.097 23533 23533 I native  : I0000 00:00:1797762836.097047   23533 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-20 02:33:56.119 23558 23558 W dumpsys : Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: battery
+12-20 02:33:56.125 23533 23533 I litert  : [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+12-20 02:33:56.125 23533 23533 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-20 02:33:56.129 23533 23533 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-20 02:33:56.130 23533 23533 I tflite  : Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+12-20 02:33:56.249 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+12-20 02:33:56.250 23533 23533 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-20 02:33:56.250 23533 23533 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-20 02:33:56.250 23533 23533 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-20 02:33:56.250 23533 23533 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-20 02:33:56.251 23533 23533 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000073943b1a80, name=LiteRT GPU
+12-20 02:33:56.251 23533 23533 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-20 02:33:56.251 23533 23533 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000073943b2e30, name=YNNPackAccelerator
+12-20 02:33:56.251 23533 23533 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-20 02:33:56.251 23533 23533 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000073943b3060, name=CpuAccelerator
+12-20 02:33:56.251 23533 23533 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-20 02:33:56.251 23533 23533 W native  : W0000 00:00:1797762836.251234   23533 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-20 02:33:56.251 23533 23533 W native  : W0000 00:00:1797762836.251273   23533 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-20 02:33:56.254 23533 23533 I native  : I0000 00:00:1797762836.254631   23533 litert_lm_lib.cc:1595] Creating conversation
+12-20 02:33:56.257 23533 23533 I native  : I0000 00:00:1797762836.257363   23533 litert_lm_lib.cc:1612] Running single-turn conversation
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-20 02:33:56.306 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-20 02:33:57.494 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-20 02:33:57.495 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-20 02:33:57.833 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-20 02:33:57.834 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-20 02:33:57.973 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-20 02:33:57.974 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-20 02:33:58.042   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-20 02:33:58.073 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-20 02:33:58.074 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-20 02:33:58.075 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-20 02:33:58.075 23533 23533 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-20 02:33:58.116  1370  4419 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 5]
+12-20 02:33:58.391 23533 23533 I native  : I0000 00:00:1797762838.391023   23533 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+12-20 02:33:59.835  1771  1775 I pixel-thermal: VIRTUAL-SKIN:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-SUB-1:37003.4 VIRTUAL-SKIN-SUB-2:33070.2 VIRTUAL-SKIN-SUB-3:35001.4 charger_therm:39474 gnss_tcxo_therm:37226 modem_therm:38339 quiet_therm:36558 rffe_therm:35133 soc_therm:37270 usb_conn_therm:35156 
+12-20 02:33:59.840  1771  1775 I pixel-thermal: charger_therm:39.474 raw data: charger_therm:39474 
+12-20 02:33:59.840  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE:37.2362 raw data: VIRTUAL-SKIN-CHARGE:37236.2 VIRTUAL-SKIN-CHARGE-SUB-1:36732.5 VIRTUAL-SKIN-CHARGE-SUB-2:37236.2 charger_therm:39474 modem_therm:38339 quiet_therm:36558 rffe_therm:35133 soc_therm:37270 
+12-20 02:33:59.840  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power_budget=3995.72 err=0.763794 s_power=2200 time_elapsed_ms=7019 p=305.518 i=1490.2 d=0 compensation=0 budget transient=0 control target=2
+12-20 02:33:59.840  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power budget=3944.32 after (PARTIAL_SYSTEM_POWER: 1027.97 mW, cdev_weight: 0.050000) is excluded
+12-20 02:33:59.840  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE binded power rails: (PARTIAL_SYSTEM_POWER: 1027.97 mW, cdev_weight: 0.050000)
+12-20 02:33:59.841  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:36.2648 raw data: VIRTUAL-SKIN-SPEAKER:36264.8 VIRTUAL-SKIN-SPEAKER-SUB-1:33888.3 VIRTUAL-SKIN-SPEAKER-SUB-2:36264.8 battery:36400 gnss_tcxo_therm:37226 quiet_therm:36558 soc_therm:37270 usb_conn_therm:35156 
+12-20 02:33:59.842  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:37.3535 raw data: VIRTUAL-SKIN-CHARGE-WLC:37353.5 charger_therm:39474 modem_therm:38339 rffe_therm:35133 soc_therm:37270 
+12-20 02:33:59.842  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power_budget=1709.09 err=0.64645 s_power=1400 time_elapsed_ms=7019 p=129.29 i=179.801 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:33:59.842  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power budget=1657.69 after (PARTIAL_SYSTEM_POWER: 1027.97 mW, cdev_weight: 0.050000) is excluded
+12-20 02:33:59.842  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC binded power rails: (PARTIAL_SYSTEM_POWER: 1027.97 mW, cdev_weight: 0.050000)
+12-20 02:33:59.850  1771  1775 I pixel-thermal: Successfully update cdev dc_icl sysfs to 14
+12-20 02:33:59.858  5491  5517 W pixelstats-vendor: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.frameworks.stats.IStats/default
+12-20 02:33:59.884  4503  4503 D DLObserver: onReceive(); android.intent.action.BATTERY_CHANGED
+12-20 02:33:59.884  4503  4503 D DLObserver: plugged=1
+12-20 02:33:59.887  4503  4503 D SystemEventDataSource: onReceive: intentAction
+--------- beginning of system
+12-20 02:33:59.887  4503  9587 D PowerUI : can't show warning due to - plugged: true status unknown: false
+12-20 02:33:59.888  4503  4503 D PowerNotificationWarningsGoogleImpl: onReceive: android.intent.action.BATTERY_CHANGED
+12-20 02:33:59.888  4503  4503 D IncompatibleChargerNotification: dispatchIntent: android.intent.action.BATTERY_CHANGED
+12-20 02:33:59.891  4503  4611 D GoogleBatteryDataSource: fetchDwellDefendStatus: ACTIVE
+12-20 02:33:59.891  4503  4611 D GoogleBatteryDataSource: fetchTempDefendStatus: t_sum=0, time_sum=0 t_avg=0 lst_v=4277500 lst_t=330 lst_u=5, dt=0, t=0 e=0
+12-20 02:33:59.892  4503  4611 D SystemEventDataSource: updatedEventData: SystemEventData(intentAction=android.intent.action.BATTERY_CHANGED, plugged=EventData(value=1), batteryScale=EventData(value=100), batteryLevel=EventData(value=80), chargingStatus=EventData(value=4), maxChargingCurrent=EventData(value=3000000), maxChargingVoltage=EventData(value=5000000), batteryStatus=EventData(value=4), halEventData=HalEventData(dockDefendStatus=EventData(value=-3), tempDefendEventData=EventData(value=false), dwellDefendEventData=EventData(value=true)), settingsEventData=SettingsEventData(dockDefenderBypass=EventData(value=0), chargingLimitSettings=EventData(value=0), dndState=EventData(value=false), airplaneState=EventData(value=false)), frameworkApiEventData=FrameworkApiEventData(batterySaverState=EventData(value=false), extremeBatterySaverState=EventData(value=false)))
+12-20 02:33:59.892  4503  4611 D ChargingLimitEventModule: validate()=false, chargingLimitSettings=0
+12-20 02:33:59.892  4503  4611 D DwellDefendBatteryModule: validate: true -> true
+12-20 02:33:59.892  4503  4611 D TempDefendBatteryModule: validate: false -> false
+12-20 02:33:59.903  4503  4503 D KeyguardIndicationGoogle: isChargeLimitEnabled= false, user= 0
+12-20 02:33:59.906  4503  4503 D DLObserver: onReceive(); android.intent.action.BATTERY_CHANGED
+12-20 02:33:59.906  4503  4503 D DLObserver: plugged=1
+12-20 02:33:59.907  4503  4503 D SystemEventDataSource: onReceive: intentAction
+12-20 02:33:59.907  4503  9805 D PowerUI : can't show warning due to - plugged: true status unknown: false
+12-20 02:33:59.909  4503  4601 D GoogleBatteryDataSource: fetchDwellDefendStatus: ACTIVE
+12-20 02:33:59.909  4503  4601 D GoogleBatteryDataSource: fetchTempDefendStatus: t_sum=0, time_sum=0 t_avg=0 lst_v=4277500 lst_t=330 lst_u=5, dt=0, t=0 e=0
+12-20 02:33:59.909  4503  4601 D SystemEventDataSource: updatedEventData: SystemEventData(intentAction=android.intent.action.BATTERY_CHANGED, plugged=EventData(value=1), batteryScale=EventData(value=100), batteryLevel=EventData(value=80), chargingStatus=EventData(value=4), maxChargingCurrent=EventData(value=3000000), maxChargingVoltage=EventData(value=5000000), batteryStatus=EventData(value=4), halEventData=HalEventData(dockDefendStatus=EventData(value=-3), tempDefendEventData=EventData(value=false), dwellDefendEventData=EventData(value=true)), settingsEventData=SettingsEventData(dockDefenderBypass=EventData(value=0), chargingLimitSettings=EventData(value=0), dndState=EventData(value=false), airplaneState=EventData(value=false)), frameworkApiEventData=FrameworkApiEventData(batterySaverState=EventData(value=false), extremeBatterySaverState=EventData(value=false)))
+12-20 02:33:59.909  4503  4601 D SystemEventDataSource: extra doesn't changed, no need to onEventSourceUpdate
+12-20 02:33:59.920  4503  4503 D PowerNotificationWarningsGoogleImpl: onReceive: android.intent.action.BATTERY_CHANGED
+12-20 02:33:59.920  4503  4503 D IncompatibleChargerNotification: dispatchIntent: android.intent.action.BATTERY_CHANGED
+12-20 02:34:00.406 15449 15449 I NearbyPresence: (REDACTED) %s: Charging state changed: %b
+12-20 02:34:00.407 15449 21504 I NearbyPresence: (REDACTED) %s verified [==] new request %s equals to the old request
+12-20 02:34:01.114   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:01.191  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-20 02:34:01.781  4695  6614 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:34:01.793  4695  6664 D TemperatureStateSource: sequence=827 actualDelay=10001
+12-20 02:34:01.794  4695  6664 D TemperatureStateSource: Reading temperature: sequence=828
+12-20 02:34:01.796  1771  1771 I pixel-thermal: VIRTUAL-SKIN:37.0034 raw data: VIRTUAL-SKIN:37003.4 
+12-20 02:34:01.796  4695  6664 D TemperatureStateSource: getDeviceTemperatures: sequence=828 deviceTemperatureType=3 temperatureSource=0 temperatures=[37.0034]
+12-20 02:34:01.796  4695  6664 D BusinessScope: Enqueuing the block
+12-20 02:34:01.797  4695  6664 D TemperatureStateSource: sequence=828 waitTime=10000
+12-20 02:34:01.797  4695  4858 D BusinessScope: Start running the #1681 block
+12-20 02:34:01.798  1771  1771 I pixel-thermal: VIRTUAL-SKIN:37.0034 raw data: VIRTUAL-SKIN:37003.4 
+12-20 02:34:01.798  4695  4858 I TemperatureStateSource: temperature was set
+12-20 02:34:01.799  4695  4858 D BusinessScope: Enqueuing the block
+12-20 02:34:01.799  4695  4858 D ImpulseStateSource: Notify clients: 838
+12-20 02:34:01.799  4695  4858 D BusinessScope: Finish running the #1681 block
+12-20 02:34:01.800  4695  4858 D BusinessScope: Start running the #1682 block
+12-20 02:34:01.809  4695  6614 D BusinessScope: Finish running the #1682 block
+12-20 02:34:01.810  4695  6614 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:34:02.216  5477  6053 I bcot    : (REDACTED) getHotwordActive::active query: %s, watch: %s, devices connected: %s
+12-20 02:34:02.270  1771  1775 I pixel-thermal: soc_therm:37.27 raw data: soc_therm:37270 
+12-20 02:34:02.276  1771  1775 I pixel-thermal: VIRTUAL-SKIN-HINT:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-HINT:37003.4 VIRTUAL-SKIN-SUB-1:37003.4 VIRTUAL-SKIN-SUB-2:33070.2 VIRTUAL-SKIN-SUB-3:35001.4 charger_therm:39474 gnss_tcxo_therm:37226 modem_therm:38339 quiet_therm:36558 rffe_therm:35133 soc_therm:37270 usb_conn_therm:35156 
+12-20 02:34:02.276  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-MID:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-CPU-MID:37003.4 
+12-20 02:34:02.276  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-HIGH:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-CPU-HIGH:37003.4 
+12-20 02:34:02.276  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-SOC:37003.4 
+12-20 02:34:02.277  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC power_budget=3443.12 err=7.9966 s_power=800 time_elapsed_ms=7021 p=2398.98 i=244.144 d=-0 compensation=0 budget transient=0 control target=3
+12-20 02:34:02.277  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC binded power rails: (S4M_VDD_CPUCL0: 157.16 mW)(S2M_VDD_CPUCL2: 254.22 mW)(S3M_VDD_CPUCL1: 70.93 mW)(S7M_VDD_TPU: 0.00 mW)(S2S_VDD_G3D: 739.48 mW)
+12-20 02:34:02.277  1771  1775 I pixel-thermal: cellular-emergency:37.0034 raw data: VIRTUAL-SKIN:37003.4 cellular-emergency:37003.4 
+12-20 02:34:02.277  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-CPU-LIGHT-ODPM:37003.4 
+12-20 02:34:02.277  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM power_budget=1832.24 err=1.9966 s_power=800 time_elapsed_ms=7021 p=798.64 i=233.601 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:02.277  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM binded power rails: (S4M_VDD_CPUCL0: 157.16 mW)(S2M_VDD_CPUCL2: 254.22 mW)(S3M_VDD_CPUCL1: 70.93 mW)
+12-20 02:34:02.277  1771  1775 I pixel-thermal: VIRTUAL-SKIN-GPU:37.0034 raw data: VIRTUAL-SKIN:37003.4 VIRTUAL-SKIN-GPU:37003.4 
+12-20 02:34:04.189   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:04.271  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 1]
+12-20 02:34:06.847  1771  1775 I pixel-thermal: VIRTUAL-SKIN:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-SUB-1:37327.2 VIRTUAL-SKIN-SUB-2:33334.5 VIRTUAL-SKIN-SUB-3:35138.2 charger_therm:40253 gnss_tcxo_therm:37738 modem_therm:38739 quiet_therm:36736 rffe_therm:35133 soc_therm:37537 usb_conn_therm:35111 
+12-20 02:34:06.856  1771  1775 I pixel-thermal: charger_therm:40.253 raw data: charger_therm:40253 
+12-20 02:34:06.857  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE:37.3441 raw data: VIRTUAL-SKIN-CHARGE:37344.1 VIRTUAL-SKIN-CHARGE-SUB-1:36999.5 VIRTUAL-SKIN-CHARGE-SUB-2:37344.1 charger_therm:40253 modem_therm:38739 quiet_therm:36736 rffe_therm:35133 soc_therm:37537 
+12-20 02:34:06.857  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power_budget=3966.34 err=0.65593 s_power=2200 time_elapsed_ms=7011 p=262.372 i=1503.97 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:06.857  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power budget=3890.96 after (PARTIAL_SYSTEM_POWER: 1507.65 mW, cdev_weight: 0.050000) is excluded
+12-20 02:34:06.857  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE binded power rails: (PARTIAL_SYSTEM_POWER: 1507.65 mW, cdev_weight: 0.050000)
+12-20 02:34:06.858  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:36.2198 raw data: VIRTUAL-SKIN-SPEAKER:36219.8 VIRTUAL-SKIN-SPEAKER-SUB-1:34182.6 VIRTUAL-SKIN-SPEAKER-SUB-2:36219.8 battery:36400 gnss_tcxo_therm:37738 quiet_therm:36736 soc_therm:37537 usb_conn_therm:35111 
+12-20 02:34:06.859  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:37.6278 raw data: VIRTUAL-SKIN-CHARGE-WLC:37627.8 charger_therm:40253 modem_therm:38739 rffe_therm:35133 soc_therm:37537 
+12-20 02:34:06.859  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power_budget=1662.06 err=0.3722 s_power=1400 time_elapsed_ms=7011 p=74.44 i=187.617 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:06.859  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power budget=1586.67 after (PARTIAL_SYSTEM_POWER: 1507.65 mW, cdev_weight: 0.050000) is excluded
+12-20 02:34:06.859  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC binded power rails: (PARTIAL_SYSTEM_POWER: 1507.65 mW, cdev_weight: 0.050000)
+12-20 02:34:07.273   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:07.353  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 1]
+12-20 02:34:09.286  1771  1775 I pixel-thermal: soc_therm:37.537 raw data: soc_therm:37537 
+12-20 02:34:09.294  1771  1775 I pixel-thermal: VIRTUAL-SKIN-HINT:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-HINT:37327.2 VIRTUAL-SKIN-SUB-1:37327.2 VIRTUAL-SKIN-SUB-2:33334.5 VIRTUAL-SKIN-SUB-3:35138.2 charger_therm:40253 gnss_tcxo_therm:37738 modem_therm:38739 quiet_therm:36736 rffe_therm:35133 soc_therm:37537 usb_conn_therm:35111 
+12-20 02:34:09.294  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-MID:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-CPU-MID:37327.2 
+12-20 02:34:09.294  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-HIGH:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-CPU-HIGH:37327.2 
+12-20 02:34:09.294  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-SOC:37327.2 
+12-20 02:34:09.295  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC power_budget=3345.98 err=7.67279 s_power=800 time_elapsed_ms=7015 p=2301.84 i=244.144 d=-0 compensation=0 budget transient=0 control target=3
+12-20 02:34:09.295  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC binded power rails: (S4M_VDD_CPUCL0: 113.63 mW)(S2M_VDD_CPUCL2: 11.09 mW)(S3M_VDD_CPUCL1: 83.01 mW)(S2S_VDD_G3D: 655.06 mW)(S7M_VDD_TPU: 0.00 mW)
+12-20 02:34:09.295  1771  1775 I pixel-thermal: cellular-emergency:37.3272 raw data: VIRTUAL-SKIN:37327.2 cellular-emergency:37327.2 
+12-20 02:34:09.295  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-CPU-LIGHT-ODPM:37327.2 
+12-20 02:34:09.295  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM power_budget=1702.72 err=1.67279 s_power=800 time_elapsed_ms=7015 p=669.118 i=233.601 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:09.296  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM binded power rails: (S4M_VDD_CPUCL0: 113.63 mW)(S2M_VDD_CPUCL2: 11.09 mW)(S3M_VDD_CPUCL1: 83.01 mW)
+12-20 02:34:09.296  1771  1775 I pixel-thermal: VIRTUAL-SKIN-GPU:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-GPU:37327.2 
+12-20 02:34:10.154 15449 23397 I gle.android.gms: Explicit concurrent mark compact GC freed 1457KB AllocSpace bytes, 5(196KB) LOS objects, 75% free, 26MB/105MB, paused 662us,3.360ms total 187.380ms
+12-20 02:34:10.198 23533 23533 I native  : I0000 00:00:1797762850.198917   23533 litert_lm_lib.cc:261] Captured model output: 1. A phone can access private Wi-Fi networks without a network connection, which a cloud-based service cannot provide.
+12-20 02:34:10.198 23533 23533 I native  : 2. It can perform real-time machine learning training and inference on edge devices, reducing latency and improving application performance.
+12-20 02:34:10.198 23533 23533 I native  : 3. A phone can run multiple applications simultaneously without requiring a reboot, unlike cloud services that must shut down and restart each app.
+12-20 02:34:10.198 23533 23533 I native  : 4. It can securely store and remotely access large datasets for predictive analytics and data mining, which are not feasible on-device.
+12-20 02:34:10.198 23533 23533 I native  : 5. A phone can integrate with various ecosystems and third-party apps through app stores or direct integration, whereas cloud services typically require a separate app or API.
+12-20 02:34:10.198 23533 23533 I native  : 6. It can run AI-powered virtual assistants that can understand voice commands and context, which cloud assistants cannot replicate.
+12-20 02:34:10.198 23533 23533 I native  : 7. A phone can perform complex image and speech recognition tasks with high accuracy, which cloud models struggle with in real-world scenarios.
+12-20 02:34:10.198 23533 23533 I native  : 8. A phone can run AI-driven security features such as anomaly detection and threat intelligence, which cloud security solutions cannot offer.
+12-20 02:34:10.198 23533 23533 I native  : 9. It can process audio and video data for facial recognition, voice analysis, and object detection, which cloud models cannot achieve.
+12-20 02:34:10.198 23533 23533 I native  : 10. A phone can run AI-powered health and wellness applications for disease monitoring and personalized diet
+12-20 02:34:10.198 23533 23533 I native  : 
+12-20 02:34:10.199 23533 23533 I native  : I0000 00:00:1797762850.199406   23533 litert_lm_lib.cc:582] BenchmarkInfo:
+12-20 02:34:10.199 23533 23533 I native  :   Init Phases (7):
+12-20 02:34:10.199 23533 23533 I native  :     - Init Conversation: 0.05 ms
+12-20 02:34:10.199 23533 23533 I native  :     - Init Executor: 4075.01 ms
+12-20 02:34:10.199 23533 23533 I native  :     - Init LLM metadata: 0.28 ms
+12-20 02:34:10.199 23533 23533 I native  :     - Init Model assets: 0.09 ms
+12-20 02:34:10.199 23533 23533 I native  :     - Init Tokenizer: 923.67 ms
+12-20 02:34:10.199 23533 23533 I native  :     - Init Total: 4079.08 ms
+12-20 02:34:10.199 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:10.199 23533 23533 I native  :   Time to first token: 1.84 s
+12-20 02:34:10.199 23533 23533 I native  :   Init to first token: 6.23 s
+12-20 02:34:10.199 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:10.199 23533 23533 I native  :   Prefill Turns (Total 1 turns):
+12-20 02:34:10.199 23533 23533 I native  :     Prefill Turn 1: Processed 1359 tokens in 1.797498902s duration.
+12-20 02:34:10.199 23533 23533 I native  :       Prefill Speed: 756.05 tokens/sec.
+12-20 02:34:10.199 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:10.199 23533 23533 I native  :   Decode Turns (Total 1 turns):
+12-20 02:34:10.199 23533 23533 I native  :     Decode Turn 1: Processed 256 tokens in 12.125944342s duration.
+12-20 02:34:10.199 23533 23533 I native  :       Decode Speed: 21.11 tokens/sec.
+12-20 02:34:10.199 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:10.199 23533 23533 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-20 02:34:10.199 23533 23533 I native  :     No text to token ids turns recorded.
+12-20 02:34:10.199 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:10.242 23533 23533 I native  : I0000 00:00:1797762850.242249   23533 litert_lm_lib.cc:1595] Creating conversation
+12-20 02:34:10.244 23533 23533 I native  : I0000 00:00:1797762850.244131   23533 litert_lm_lib.cc:1612] Running single-turn conversation
+12-20 02:34:10.348   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:10.438  1370  4419 D ConnectivityService: NetReassign [no changes] [c 1] [a 1] [i 8]
+12-20 02:34:11.426   872   891 D CHRE    : @ 8589.048: Parsed nanoapp message from host: app ID 0x476f6f676c00100b endpoint 0xc msgType 112 payload size 10
+12-20 02:34:11.431   872   891 I CHRE    : @ 8589.049: [NanoMinion] received MSG Type 0x70, Version 1, 6 bytes
+12-20 02:34:11.431   872   891 D CHRE.HAL: Received a nanoapp message from 0x476f6f676c00100b endpoint 0xc: Type 0x401 size 26 
+12-20 02:34:11.433   872   891 I CHRE    : @ 8589.049: [AR] request.flush
+12-20 02:34:11.433   872   891 I CHRE    : @ 8589.050: [AR] send to host, reason=3, sampleSize=0, transitionSize=0, lastAccelTime = 45029, lastAudioTime = 0 
+12-20 02:34:11.433   872   891 I CHRE    : @ 8589.050: [NanoMinion] sent MSG Type 0x72, Version 0, 18 bytes, MessageId 137
+12-20 02:34:11.445  1370  5565 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 79 startTime of in progress event=1797754685166
+12-20 02:34:11.448  1370  5565 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797754685151
+12-20 02:34:11.456  1370  5565 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797754685151
+12-20 02:34:11.458  1370  5565 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797754685151
+12-20 02:34:11.461  1370  5565 W AppOps  : Noting op not finished: uid 10161 pkg com.google.android.gms code 113 startTime of in progress event=1797754685151
+12-20 02:34:11.462 15449 15515 I ActivityScheduler: nextTriggerTime: 8637445, in 60000ms, detectorType: 0,  alarmWindowMillis: 7500
+12-20 02:34:11.464 15449 15515 W AlarmManager: alarm window unlikely to be respected [CONTEXT service_id=231 ]
+12-20 02:34:11.464 15449 15515 W AlarmManager: java.lang.IllegalArgumentException: alarm "NetworkLocationActivityDetection" has short window length
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at dqit.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):32)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at dqis.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):18)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hwmm.b(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):118)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hupi.v(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):60)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hura.q(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):135)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hura.H(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hupi.l(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):65)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hwoy.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):753)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at hwlr.handleMessage(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):85)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at android.os.Handler.dispatchMessage(Handler.java:109)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at dsfa.lQ(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):1)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at dsfa.dispatchMessage(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):152)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at android.os.Looper.loop(Looper.java:317)
+12-20 02:34:11.464 15449 15515 W AlarmManager: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-20 02:34:11.797  4695  6664 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:34:11.797  4695  4858 D TemperatureStateSource: sequence=828 actualDelay=10001
+12-20 02:34:11.798  4695  4858 D TemperatureStateSource: Reading temperature: sequence=829
+12-20 02:34:11.801  1771  1771 I pixel-thermal: VIRTUAL-SKIN:37.3272 raw data: VIRTUAL-SKIN:37327.2 VIRTUAL-SKIN-SUB-1:37327.2 VIRTUAL-SKIN-SUB-2:33334.5 VIRTUAL-SKIN-SUB-3:35138.2 charger_therm:40253 gnss_tcxo_therm:37738 modem_therm:38739 quiet_therm:36736 rffe_therm:35133 soc_therm:37537 usb_conn_therm:35111 
+12-20 02:34:11.801  4695  4858 D TemperatureStateSource: getDeviceTemperatures: sequence=829 deviceTemperatureType=3 temperatureSource=0 temperatures=[37.327206]
+12-20 02:34:11.801  4695  4858 D BusinessScope: Enqueuing the block
+12-20 02:34:11.802  4695  4858 D TemperatureStateSource: sequence=829 waitTime=10000
+12-20 02:34:11.802  4695  6614 D BusinessScope: Start running the #1683 block
+12-20 02:34:11.803  1771  1771 I pixel-thermal: VIRTUAL-SKIN:37.3272 raw data: VIRTUAL-SKIN:37327.2 
+12-20 02:34:11.804  4695  6614 I TemperatureStateSource: temperature was set
+12-20 02:34:11.806  4695  6614 D BusinessScope: Enqueuing the block
+12-20 02:34:11.806  4695  6614 D ImpulseStateSource: Notify clients: 839
+12-20 02:34:11.806  4695  6614 D BusinessScope: Finish running the #1683 block
+12-20 02:34:11.806  4695  6614 D BusinessScope: Start running the #1684 block
+12-20 02:34:11.822  4695  6664 D BusinessScope: Finish running the #1684 block
+12-20 02:34:13.428   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:13.515  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 7]
+12-20 02:34:13.864  1771  1775 I pixel-thermal: VIRTUAL-SKIN:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-SUB-1:37659.2 VIRTUAL-SKIN-SUB-2:33651.7 VIRTUAL-SKIN-SUB-3:35304.7 charger_therm:40975 gnss_tcxo_therm:38205 modem_therm:39207 quiet_therm:36981 rffe_therm:35178 soc_therm:37827 usb_conn_therm:35089 
+12-20 02:34:13.870  1771  1775 I pixel-thermal: charger_therm:40.975 raw data: charger_therm:40975 
+12-20 02:34:13.870  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE:37.5118 raw data: VIRTUAL-SKIN-CHARGE:37511.8 VIRTUAL-SKIN-CHARGE-SUB-1:37295 VIRTUAL-SKIN-CHARGE-SUB-2:37511.8 charger_therm:40975 modem_therm:39207 quiet_therm:36981 rffe_therm:35178 soc_therm:37827 
+12-20 02:34:13.871  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power_budget=3909.48 err=0.488152 s_power=2200 time_elapsed_ms=7016 p=195.261 i=1514.22 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:13.871  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power budget=3811.83 after (PARTIAL_SYSTEM_POWER: 1953.14 mW, cdev_weight: 0.050000) is excluded
+12-20 02:34:13.871  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE binded power rails: (PARTIAL_SYSTEM_POWER: 1953.14 mW, cdev_weight: 0.050000)
+12-20 02:34:13.872  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:36.1961 raw data: VIRTUAL-SKIN-SPEAKER:36196.1 VIRTUAL-SKIN-SPEAKER-SUB-1:34489.7 VIRTUAL-SKIN-SPEAKER-SUB-2:36196.1 battery:36300 gnss_tcxo_therm:38205 quiet_therm:36981 soc_therm:37827 usb_conn_therm:35089 
+12-20 02:34:13.872  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:37.9309 raw data: VIRTUAL-SKIN-CHARGE-WLC:37930.9 charger_therm:40975 modem_therm:39207 rffe_therm:35178 soc_therm:37827 
+12-20 02:34:13.872  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power_budget=1602.89 err=0.0690994 s_power=1400 time_elapsed_ms=7016 p=13.8199 i=189.068 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:13.872  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power budget=1505.23 after (PARTIAL_SYSTEM_POWER: 1953.14 mW, cdev_weight: 0.050000) is excluded
+12-20 02:34:13.872  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC binded power rails: (PARTIAL_SYSTEM_POWER: 1953.14 mW, cdev_weight: 0.050000)
+12-20 02:34:13.872  1771  1775 I pixel-thermal: Successfully update cdev fcc sysfs to 4
+12-20 02:34:16.152  5491  5517 W pixelstats-vendor: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.frameworks.stats.IStats/default
+12-20 02:34:16.182  4503  4503 D DLObserver: onReceive(); android.intent.action.BATTERY_CHANGED
+12-20 02:34:16.182  4503  4503 D DLObserver: plugged=1
+12-20 02:34:16.185  4503  4503 D SystemEventDataSource: onReceive: intentAction
+12-20 02:34:16.185  4503  4503 D PowerNotificationWarningsGoogleImpl: onReceive: android.intent.action.BATTERY_CHANGED
+12-20 02:34:16.185  4503  9922 D PowerUI : can't show warning due to - plugged: true status unknown: false
+12-20 02:34:16.186  4503  4503 D IncompatibleChargerNotification: dispatchIntent: android.intent.action.BATTERY_CHANGED
+12-20 02:34:16.193  4503  4615 D GoogleBatteryDataSource: fetchDwellDefendStatus: ACTIVE
+12-20 02:34:16.193  4503  4615 D GoogleBatteryDataSource: fetchTempDefendStatus: t_sum=0, time_sum=0 t_avg=0 lst_v=4277500 lst_t=330 lst_u=5, dt=0, t=0 e=0
+12-20 02:34:16.193  4503  4615 D SystemEventDataSource: updatedEventData: SystemEventData(intentAction=android.intent.action.BATTERY_CHANGED, plugged=EventData(value=1), batteryScale=EventData(value=100), batteryLevel=EventData(value=80), chargingStatus=EventData(value=4), maxChargingCurrent=EventData(value=3000000), maxChargingVoltage=EventData(value=5000000), batteryStatus=EventData(value=4), halEventData=HalEventData(dockDefendStatus=EventData(value=-3), tempDefendEventData=EventData(value=false), dwellDefendEventData=EventData(value=true)), settingsEventData=SettingsEventData(dockDefenderBypass=EventData(value=0), chargingLimitSettings=EventData(value=0), dndState=EventData(value=false), airplaneState=EventData(value=false)), frameworkApiEventData=FrameworkApiEventData(batterySaverState=EventData(value=false), extremeBatterySaverState=EventData(value=false)))
+12-20 02:34:16.193  4503  4615 D SystemEventDataSource: extra doesn't changed, no need to onEventSourceUpdate
+12-20 02:34:16.297  1771  1775 I pixel-thermal: soc_therm:37.827 raw data: soc_therm:37827 
+12-20 02:34:16.303  1771  1775 I pixel-thermal: VIRTUAL-SKIN-HINT:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-HINT:37659.2 VIRTUAL-SKIN-SUB-1:37659.2 VIRTUAL-SKIN-SUB-2:33651.7 VIRTUAL-SKIN-SUB-3:35304.7 charger_therm:40975 gnss_tcxo_therm:38205 modem_therm:39207 quiet_therm:36981 rffe_therm:35178 soc_therm:37827 usb_conn_therm:35089 
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-MID:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-CPU-MID:37659.2 
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-HIGH:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-CPU-HIGH:37659.2 
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-SOC:37659.2 
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC power_budget=3246.38 err=7.34079 s_power=800 time_elapsed_ms=7011 p=2202.24 i=244.144 d=-0 compensation=0 budget transient=0 control target=3
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC binded power rails: (S4M_VDD_CPUCL0: 120.90 mW)(S2M_VDD_CPUCL2: 13.04 mW)(S3M_VDD_CPUCL1: 85.98 mW)(S7M_VDD_TPU: 0.00 mW)(S2S_VDD_G3D: 908.24 mW)
+12-20 02:34:16.304  1771  1775 I pixel-thermal: cellular-emergency:37.6592 raw data: VIRTUAL-SKIN:37659.2 cellular-emergency:37659.2 
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-CPU-LIGHT-ODPM:37659.2 
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM power_budget=1569.92 err=1.34079 s_power=800 time_elapsed_ms=7011 p=536.317 i=233.601 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM binded power rails: (S4M_VDD_CPUCL0: 120.90 mW)(S2M_VDD_CPUCL2: 13.04 mW)(S3M_VDD_CPUCL1: 85.98 mW)
+12-20 02:34:16.304  1771  1775 I pixel-thermal: VIRTUAL-SKIN-GPU:37.6592 raw data: VIRTUAL-SKIN:37659.2 VIRTUAL-SKIN-GPU:37659.2 
+12-20 02:34:16.508   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:16.593  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 2]
+12-20 02:34:18.461   544   687 I hwc-display: Display Temperature : 34°C
+12-20 02:34:19.585   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:19.671  1370  4419 D ConnectivityService: NetReassign [no changes] [c 1] [a 0] [i 8]
+12-20 02:34:20.875  1771  1775 I pixel-thermal: VIRTUAL-SKIN:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-SUB-1:38111.8 VIRTUAL-SKIN-SUB-2:33955.7 VIRTUAL-SKIN-SUB-3:35417.3 charger_therm:41548 gnss_tcxo_therm:38606 modem_therm:39652 quiet_therm:37181 rffe_therm:35178 soc_therm:38316 usb_conn_therm:35067 
+12-20 02:34:20.882  1771  1775 I pixel-thermal: charger_therm:41.548 raw data: charger_therm:41548 
+12-20 02:34:20.882  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE:37.633 raw data: VIRTUAL-SKIN-CHARGE:37633 VIRTUAL-SKIN-CHARGE-SUB-1:37599.3 VIRTUAL-SKIN-CHARGE-SUB-2:37633 charger_therm:41548 modem_therm:39652 quiet_therm:37181 rffe_therm:35178 soc_therm:38316 
+12-20 02:34:20.883  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power_budget=3868.71 err=0.366951 s_power=2200 time_elapsed_ms=7011 p=146.78 i=1521.93 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:20.883  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE power budget=3745.93 after (PARTIAL_SYSTEM_POWER: 2455.63 mW, cdev_weight: 0.050000) is excluded
+12-20 02:34:20.883  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE binded power rails: (PARTIAL_SYSTEM_POWER: 2455.63 mW, cdev_weight: 0.050000)
+12-20 02:34:20.884  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SPEAKER:36.1741 raw data: VIRTUAL-SKIN-SPEAKER:36174.1 VIRTUAL-SKIN-SPEAKER-SUB-1:34824.5 VIRTUAL-SKIN-SPEAKER-SUB-2:36174.1 battery:36300 gnss_tcxo_therm:38606 quiet_therm:37181 soc_therm:38316 usb_conn_therm:35067 
+12-20 02:34:20.885  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC:38.2427 raw data: VIRTUAL-SKIN-CHARGE-WLC:38242.7 charger_therm:41548 modem_therm:39652 rffe_therm:35178 soc_therm:38316 
+12-20 02:34:20.885  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power_budget=1438.34 err=-0.242725 s_power=1400 time_elapsed_ms=7011 p=-145.635 i=183.971 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:20.885  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC power budget=1315.55 after (PARTIAL_SYSTEM_POWER: 2455.63 mW, cdev_weight: 0.050000) is excluded
+12-20 02:34:20.885  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CHARGE-WLC binded power rails: (PARTIAL_SYSTEM_POWER: 2455.63 mW, cdev_weight: 0.050000)
+12-20 02:34:20.892  1771  1775 I pixel-thermal: Successfully update cdev dc_icl sysfs to 15
+12-20 02:34:20.896  5491  5517 W pixelstats-vendor: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.frameworks.stats.IStats/default
+12-20 02:34:20.931  4503  4503 D DLObserver: onReceive(); android.intent.action.BATTERY_CHANGED
+12-20 02:34:20.931  4503  4503 D DLObserver: plugged=1
+12-20 02:34:20.934  4503  4503 D SystemEventDataSource: onReceive: intentAction
+12-20 02:34:20.935  4503  4503 D PowerNotificationWarningsGoogleImpl: onReceive: android.intent.action.BATTERY_CHANGED
+12-20 02:34:20.935  4503  4503 D IncompatibleChargerNotification: dispatchIntent: android.intent.action.BATTERY_CHANGED
+12-20 02:34:20.935  4503  5155 D PowerUI : can't show warning due to - plugged: true status unknown: false
+12-20 02:34:20.940  4503  4621 D GoogleBatteryDataSource: fetchDwellDefendStatus: ACTIVE
+12-20 02:34:20.940  4503  4621 D GoogleBatteryDataSource: fetchTempDefendStatus: t_sum=0, time_sum=0 t_avg=0 lst_v=4277500 lst_t=330 lst_u=5, dt=0, t=0 e=0
+12-20 02:34:20.940  4503  4621 D SystemEventDataSource: updatedEventData: SystemEventData(intentAction=android.intent.action.BATTERY_CHANGED, plugged=EventData(value=1), batteryScale=EventData(value=100), batteryLevel=EventData(value=80), chargingStatus=EventData(value=4), maxChargingCurrent=EventData(value=3000000), maxChargingVoltage=EventData(value=5000000), batteryStatus=EventData(value=4), halEventData=HalEventData(dockDefendStatus=EventData(value=-3), tempDefendEventData=EventData(value=false), dwellDefendEventData=EventData(value=true)), settingsEventData=SettingsEventData(dockDefenderBypass=EventData(value=0), chargingLimitSettings=EventData(value=0), dndState=EventData(value=false), airplaneState=EventData(value=false)), frameworkApiEventData=FrameworkApiEventData(batterySaverState=EventData(value=false), extremeBatterySaverState=EventData(value=false)))
+12-20 02:34:20.940  4503  4621 D SystemEventDataSource: extra doesn't changed, no need to onEventSourceUpdate
+12-20 02:34:21.420  4503  4503 D DLObserver: onReceive(); android.intent.action.BATTERY_CHANGED
+12-20 02:34:21.420  4503  4503 D DLObserver: plugged=1
+12-20 02:34:21.423  4503  4503 D SystemEventDataSource: onReceive: intentAction
+12-20 02:34:21.423  4503  4503 D PowerNotificationWarningsGoogleImpl: onReceive: android.intent.action.BATTERY_CHANGED
+12-20 02:34:21.423  4503  4503 D IncompatibleChargerNotification: dispatchIntent: android.intent.action.BATTERY_CHANGED
+12-20 02:34:21.424  4503  6906 D PowerUI : can't show warning due to - plugged: true status unknown: false
+12-20 02:34:21.427  4503  4612 D GoogleBatteryDataSource: fetchDwellDefendStatus: ACTIVE
+12-20 02:34:21.428  4503  4612 D GoogleBatteryDataSource: fetchTempDefendStatus: t_sum=0, time_sum=0 t_avg=0 lst_v=4277500 lst_t=330 lst_u=5, dt=0, t=0 e=0
+12-20 02:34:21.428  4503  4612 D SystemEventDataSource: updatedEventData: SystemEventData(intentAction=android.intent.action.BATTERY_CHANGED, plugged=EventData(value=1), batteryScale=EventData(value=100), batteryLevel=EventData(value=80), chargingStatus=EventData(value=4), maxChargingCurrent=EventData(value=3000000), maxChargingVoltage=EventData(value=5000000), batteryStatus=EventData(value=4), halEventData=HalEventData(dockDefendStatus=EventData(value=-3), tempDefendEventData=EventData(value=false), dwellDefendEventData=EventData(value=true)), settingsEventData=SettingsEventData(dockDefenderBypass=EventData(value=0), chargingLimitSettings=EventData(value=0), dndState=EventData(value=false), airplaneState=EventData(value=false)), frameworkApiEventData=FrameworkApiEventData(batterySaverState=EventData(value=false), extremeBatterySaverState=EventData(value=false)))
+12-20 02:34:21.428  4503  4612 D SystemEventDataSource: extra doesn't changed, no need to onEventSourceUpdate
+12-20 02:34:21.802  4695  4858 D TemperatureStateSource: sequence=829 actualDelay=10000
+12-20 02:34:21.803  4695  4858 D TemperatureStateSource: Reading temperature: sequence=830
+12-20 02:34:21.805  1771  1771 I pixel-thermal: VIRTUAL-SKIN:38.1118 raw data: VIRTUAL-SKIN:38111.8 
+12-20 02:34:21.805  4695  4858 D TemperatureStateSource: getDeviceTemperatures: sequence=830 deviceTemperatureType=3 temperatureSource=0 temperatures=[38.11175]
+12-20 02:34:21.805  4695  4858 D BusinessScope: Enqueuing the block
+12-20 02:34:21.805  4695  4858 D TemperatureStateSource: sequence=830 waitTime=10000
+12-20 02:34:21.805  4695  6614 D BusinessScope: Start running the #1685 block
+12-20 02:34:21.807  1771  1771 I pixel-thermal: VIRTUAL-SKIN:38.1118 raw data: VIRTUAL-SKIN:38111.8 
+12-20 02:34:21.807  4695  6614 I TemperatureStateSource: temperature was set
+12-20 02:34:21.808  4695  6614 D BusinessScope: Enqueuing the block
+12-20 02:34:21.809  4695  6614 D ImpulseStateSource: Notify clients: 840
+12-20 02:34:21.809  4695  6614 D BusinessScope: Finish running the #1685 block
+12-20 02:34:21.809  4695  6614 D BusinessScope: Start running the #1686 block
+12-20 02:34:21.810  4695  4931 D BusinessScope: Finish running the #1686 block
+12-20 02:34:21.819  4695  4858 D ImpulseConnection: timeout didn't happen: com.google.android.apps.turbo
+12-20 02:34:22.660   941  1008 I WifiHAL : Creating message to get link statistics; iface = 47
+12-20 02:34:22.746  1370  4419 D ConnectivityService: NetReassign [no changes] [c 0] [a 1] [i 8]
+12-20 02:34:23.164 23533 23533 I native  : I0000 00:00:1797762863.164181   23533 litert_lm_lib.cc:261] Captured model output: 1. A phone can access private Wi-Fi networks without a network connection, which a cloud-based service cannot provide.
+12-20 02:34:23.164 23533 23533 I native  : 2. It can perform real-time machine learning training and inference on edge devices, reducing latency and improving application performance.
+12-20 02:34:23.164 23533 23533 I native  : 3. A phone can run multiple applications simultaneously without requiring a reboot, unlike cloud services that must shut down and restart each app.
+12-20 02:34:23.164 23533 23533 I native  : 4. It can securely store and remotely access large datasets for predictive analytics and data mining, which are not feasible on-device.
+12-20 02:34:23.164 23533 23533 I native  : 5. A phone can integrate with various ecosystems and third-party apps through app stores or direct integration, whereas cloud services typically require a separate app or API.
+12-20 02:34:23.164 23533 23533 I native  : 6. It can run AI-powered virtual assistants that can understand voice commands and context, which cloud assistants cannot replicate.
+12-20 02:34:23.164 23533 23533 I native  : 7. A phone can perform complex image and speech recognition tasks with high accuracy, which cloud models struggle with in real-world scenarios.
+12-20 02:34:23.164 23533 23533 I native  : 8. A phone can run AI-driven security features such as anomaly detection and threat intelligence, which cloud security solutions cannot offer.
+12-20 02:34:23.164 23533 23533 I native  : 9. It can process audio and video data for facial recognition, voice analysis, and object detection, which cloud models cannot achieve.
+12-20 02:34:23.164 23533 23533 I native  : 10. A phone can run AI-powered health and wellness applications for disease monitoring and personalized diet
+12-20 02:34:23.164 23533 23533 I native  : 
+12-20 02:34:23.164 23533 23533 I native  : I0000 00:00:1797762863.164715   23533 litert_lm_lib.cc:582] BenchmarkInfo:
+12-20 02:34:23.164 23533 23533 I native  :   Init Phases (7):
+12-20 02:34:23.164 23533 23533 I native  :     - Init Conversation: 0.09 ms
+12-20 02:34:23.164 23533 23533 I native  :     - Init Executor: 4075.01 ms
+12-20 02:34:23.164 23533 23533 I native  :     - Init LLM metadata: 0.28 ms
+12-20 02:34:23.164 23533 23533 I native  :     - Init Model assets: 0.09 ms
+12-20 02:34:23.165 23533 23533 I native  :     - Init Tokenizer: 923.67 ms
+12-20 02:34:23.165 23533 23533 I native  :     - Init Total: 4079.08 ms
+12-20 02:34:23.165 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.165 23533 23533 I native  :   Time to first token: 1.71 s
+12-20 02:34:23.165 23533 23533 I native  :   Init to first token: 19.81 s
+12-20 02:34:23.165 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.165 23533 23533 I native  :   Prefill Turns (Total 1 turns):
+12-20 02:34:23.165 23533 23533 I native  :     Prefill Turn 1: Processed 1359 tokens in 1.665770916s duration.
+12-20 02:34:23.165 23533 23533 I native  :       Prefill Speed: 815.84 tokens/sec.
+12-20 02:34:23.165 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.165 23533 23533 I native  :   Decode Turns (Total 1 turns):
+12-20 02:34:23.165 23533 23533 I native  :     Decode Turn 1: Processed 256 tokens in 11.216139532s duration.
+12-20 02:34:23.165 23533 23533 I native  :       Decode Speed: 22.82 tokens/sec.
+12-20 02:34:23.165 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.165 23533 23533 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-20 02:34:23.165 23533 23533 I native  :     No text to token ids turns recorded.
+12-20 02:34:23.165 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.221 23533 23533 I native  : I0000 00:00:1797762863.221563   23533 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+12-20 02:34:23.221 23533 23533 I native  :   Init Phases (7):
+12-20 02:34:23.221 23533 23533 I native  :     - Init Conversation: 0.07 ms
+12-20 02:34:23.221 23533 23533 I native  :     - Init Executor: 4075.01 ms
+12-20 02:34:23.221 23533 23533 I native  :     - Init LLM metadata: 0.28 ms
+12-20 02:34:23.221 23533 23533 I native  :     - Init Model assets: 0.09 ms
+12-20 02:34:23.221 23533 23533 I native  :     - Init Session: 0.05 ms
+12-20 02:34:23.221 23533 23533 I native  :     - Init Tokenizer: 923.67 ms
+12-20 02:34:23.221 23533 23533 I native  :     - Init Total: 4079.08 ms
+12-20 02:34:23.221 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.221 23533 23533 I native  :   Time to first token: 1.78 s
+12-20 02:34:23.221 23533 23533 I native  :   Init to first token: 13.02 s
+12-20 02:34:23.221 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.221 23533 23533 I native  :     Prefill Turn 1:
+12-20 02:34:23.221 23533 23533 I native  :       Prefill Speed: 785.94 tokens/sec.
+12-20 02:34:23.221 23533 23533 I native  :     Decode Turn 1:
+12-20 02:34:23.221 23533 23533 I native  :       Decode Speed: 21.97 tokens/sec.
+12-20 02:34:23.221 23533 23533 I native  : --------------------------------------------------
+12-20 02:34:23.320  1771  1775 I pixel-thermal: soc_therm:38.316 raw data: soc_therm:38316 
+12-20 02:34:23.332  1771  1775 I pixel-thermal: VIRTUAL-SKIN-HINT:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-HINT:38111.8 VIRTUAL-SKIN-SUB-1:38111.8 VIRTUAL-SKIN-SUB-2:33955.7 VIRTUAL-SKIN-SUB-3:35417.3 charger_therm:41548 gnss_tcxo_therm:38606 modem_therm:39652 quiet_therm:37181 rffe_therm:35178 soc_therm:38316 usb_conn_therm:35067 
+12-20 02:34:23.333  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-MID:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-CPU-MID:38111.8 
+12-20 02:34:23.333  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-HIGH:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-CPU-HIGH:38111.8 
+12-20 02:34:23.333  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-SOC:38111.8 
+12-20 02:34:23.334  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC power_budget=3110.62 err=6.88825 s_power=800 time_elapsed_ms=7022 p=2066.47 i=244.144 d=-0 compensation=0 budget transient=0 control target=3
+12-20 02:34:23.334  1771  1775 I pixel-thermal: VIRTUAL-SKIN-SOC binded power rails: (S4M_VDD_CPUCL0: 128.32 mW)(S2M_VDD_CPUCL2: 9.42 mW)(S3M_VDD_CPUCL1: 98.45 mW)(S7M_VDD_TPU: 0.00 mW)(S2S_VDD_G3D: 696.47 mW)
+12-20 02:34:23.334  1771  1775 I pixel-thermal: cellular-emergency:38.1118 raw data: VIRTUAL-SKIN:38111.8 cellular-emergency:38111.8 
+12-20 02:34:23.334  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-CPU-LIGHT-ODPM:38111.8 
+12-20 02:34:23.335  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM power_budget=1388.9 err=0.888248 s_power=800 time_elapsed_ms=7022 p=355.299 i=233.601 d=-0 compensation=0 budget transient=0 control target=2
+12-20 02:34:23.335  1771  1775 I pixel-thermal: VIRTUAL-SKIN-CPU-LIGHT-ODPM binded power rails: (S4M_VDD_CPUCL0: 128.32 mW)(S2M_VDD_CPUCL2: 9.42 mW)(S3M_VDD_CPUCL1: 98.45 mW)
+12-20 02:34:23.335  1771  1775 I pixel-thermal: VIRTUAL-SKIN-GPU:38.1118 raw data: VIRTUAL-SKIN:38111.8 VIRTUAL-SKIN-GPU:38111.8 
+12-20 02:34:23.528 23533 23533 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000739436d1b0, name=CpuAccelerator
+12-20 02:34:23.528 23533 23533 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000739436d0d0, name=YNNPackAccelerator
+12-20 02:34:23.528 23533 23533 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000739436c110, name=LiteRT GPU
+12-20 02:34:23.660 23533 23533 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000073943b3060, name=CpuAccelerator
+12-20 02:34:23.660 23533 23533 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000073943b2e30, name=YNNPackAccelerator
+12-20 02:34:23.660 23533 23533 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000073943b1a80, name=LiteRT GPU
