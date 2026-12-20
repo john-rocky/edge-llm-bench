@@ -97,7 +97,7 @@
           "own_set": "matrices/dashboard-nk-context-v1-mac-qwen06.cells",
           "mem_gb": 16,
           "expected_hours": 1.0,
-          "_doc": "Since 2026-12-19: the long-context table of Qwen 3 0.6B ((N-1)K-token questions, 4K to 32K, 256 tokens out; LiteRT-LM, llama.cpp and MLX) in the weekly round. expected_hours is an estimate (no sitting has run the file yet); correct it from the first weekly run's log."
+          "_doc": "Since 2026-12-19: the long-context table of Qwen 3 0.6B ((N-1)K-token questions, 4K to 32K, 256 tokens out; LiteRT-LM, llama.cpp and MLX) in the weekly round. expected_hours is an estimate (no sitting has run the file yet); correct it from the first sitting's log."
         },
         {
           "tag": "g",
@@ -105,7 +105,7 @@
           "own_set": "matrices/dashboard-nk-context-v1-mac-gemmae2b.cells",
           "mem_gb": 16,
           "expected_hours": 1.0,
-          "_doc": "Since 2026-12-19: the long-context table of Gemma 4 E2B, the same form as part q. expected_hours is an estimate (no sitting has run the file yet); correct it from the first weekly run's log."
+          "_doc": "Since 2026-12-19: the long-context table of Gemma 4 E2B, the same form as part q. expected_hours is an estimate (no sitting has run the file yet); correct it from the first sitting's log."
         },
         {
           "tag": "s",
