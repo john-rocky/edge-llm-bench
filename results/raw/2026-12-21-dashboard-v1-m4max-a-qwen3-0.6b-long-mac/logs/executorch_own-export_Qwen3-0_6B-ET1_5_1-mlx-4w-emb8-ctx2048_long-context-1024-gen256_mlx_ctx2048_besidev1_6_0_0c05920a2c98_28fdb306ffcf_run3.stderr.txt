@@ -1,0 +1,37 @@
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.000887 executorch:cpuinfo_utils.cpp:185] Number of efficient cores 0
+I 00:00:00.000897 executorch:main.cpp:159] Resetting threadpool with num threads = 16
+I 00:00:00.000902 executorch:cpuinfo_utils.cpp:185] Number of efficient cores 0
+I 00:00:00.000989 executorch:threadpool.cpp:66] Resetting threadpool to 16 threads.
+I 00:00:00.000996 executorch:runner.cpp:69] Creating LLaMa runner: model_path=/Users/USER/code/edge-llm-bench-weekly-auto/models/executorch/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, tokenizer_path=/Users/USER/code/edge-llm-bench-weekly-auto/models/executorch/tokenizer.json
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1797791802.282116 1608308556 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.142989 executorch:llm_runner_helper.cpp:55] Loaded json tokenizer
+I 00:00:00.143028 executorch:llm_runner_helper.cpp:258] Reading metadata from model
+I 00:00:00.145335 executorch:llm_runner_helper.cpp:137] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.145343 executorch:llm_runner_helper.cpp:137] Metadata: use_kv_cache = 1
+I 00:00:00.145347 executorch:llm_runner_helper.cpp:137] Metadata: get_max_context_len = 2048
+I 00:00:00.145351 executorch:llm_runner_helper.cpp:137] Metadata: get_max_seq_len = 2048
+I 00:00:00.145355 executorch:llm_runner_helper.cpp:137] Metadata: enable_dynamic_shape = 1
+I 00:00:00.145360 executorch:llm_runner_helper.cpp:179] eos_id = 151645
+I 00:00:00.145366 executorch:llm_runner_helper.cpp:294] Using method: forward
+I 00:00:00.264098 executorch:text_llm_runner.cpp:86] Doing a warmup run...
+I 00:00:00.422482 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:00:00.422674 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 256, given pos_ 1355, num_prompt_tokens 1355, max_context_len 2048
+I 00:00:01.258419 executorch:text_llm_runner.cpp:272] Warmup run finished!
+I 00:00:01.258455 executorch:text_llm_runner.cpp:92] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:01.405825 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:00:01.405986 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 256, given pos_ 1355, num_prompt_tokens 1355, max_context_len 2048
+I 00:00:01.405998 executorch:text_llm_runner.cpp:231] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:02.238638 executorch:text_llm_runner.cpp:261] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:02.238649 executorch:text_llm_runner.cpp:264] Max new tokens 256 reached!
+I 00:00:02.238659 executorch:stats.h:179] 	Prompt Tokens: 1355    Generated Tokens: 255
+I 00:00:02.238663 executorch:stats.h:185] 	Model Load Time:		0.119000 (seconds)
+I 00:00:02.238666 executorch:stats.h:194] 	Total inference time:		0.980000 (seconds)		 Rate: 	260.204082 (tokens/second)
+I 00:00:02.238669 executorch:stats.h:203] 		Prompt evaluation:	0.148000 (seconds)		 Rate: 	9155.405405 (tokens/second)
+I 00:00:02.238672 executorch:stats.h:215] 		Generated 255 tokens:	0.832000 (seconds)		 Rate: 	306.490385 (tokens/second)
+I 00:00:02.238674 executorch:stats.h:223] 	Time to first generated token:	0.148000 (seconds)
+I 00:00:02.238680 executorch:stats.h:230] 	Sampling time over 1610 tokens:	0.043000 (seconds)
