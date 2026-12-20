@@ -1,0 +1,96 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T03:12:32+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat (1.0.0-10-gbd3c539)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big …",
+   "run_rules": {
+    "22F5E449-0E55-4EC5-9607-DBF5F59B089E": [],
+    "613F9B81-D7E8-4321-9937-19125AE24AE7": [],
+    "6EF1F06E-03BA-4B3B-AEFF-9C651576F2DA": [],
+    "71E9737A-DACA-443D-819A-7245F36EF007": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "045E5A90-1183-48BB-AFCC-4D32A5E700C3": [],
+    "0B94AB1B-EA47-4768-9345-E751CD98977D": [],
+    "1DAF9D5B-625C-4673-92A8-11D7A61C9154": [],
+    "9765029D-16EC-40A2-B978-6AAAADBD9275": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remembe…",
+   "run_rules": {
+    "182E39B6-3408-4EB6-B292-6587D3CF93FA": [],
+    "1A6F7C39-7BD0-45FC-AAFF-5866E4EB1BDE": [],
+    "350D9918-852B-4EAB-9BA1-248D33A1014F": [],
+    "D2EB24CD-3942-4C7F-BA05-1994E24E4960": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "97F95995-6998-488F-8B5D-6630E459AAE5": [],
+    "C4835911-E244-4629-97BD-4CF0DFE06A83": [],
+    "E08BEB20-17CF-4CF6-96DC-E9B8FCFEBDAD": []
+   }
+  },
+  "onnxruntime-genai-cpu onnx-community/Qwen3-0.6B-ONNX short-chat (onnxruntime-genai 0.17.1 + onnxruntime 1.30.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for a simple explanation of what on-device AI means. Let me start by breaking down the term. On-device AI refers to AI systems…",
+   "run_rules": {
+    "04d7aed0-aaa3-4ccb-972c-b8ff0e78af6b": [],
+    "5a4123a4-9bdd-4fc1-b73e-83682c871d1e": [],
+    "7b847579-44df-4359-92d9-88ab90947840": [],
+    "d38d3a9a-a715-4748-864b-69b790cd4676": []
+   }
+  },
+  "onnxruntime-genai-webgpu onnx-community/Qwen3-0.6B-ONNX short-chat (onnxruntime-genai 0.17.1 + onnxruntime 1.30.0 + onnxruntime-ep-webgpu 0.4.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what I know about AI and on-device AI. On-device…",
+   "run_rules": {
+    "3fa01956-0312-4fb3-af3e-e0a7bdcd2506": [],
+    "5f44f955-f64f-4235-a53e-2cea8e392b15": [],
+    "78eb92c1-b808-4acf-a3d8-ce9d91c01011": [],
+    "b2e377b7-83cc-465a-a844-84e902697a3e": []
+   }
+  }
+ }
+}
