@@ -1,0 +1,67 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T07:31:33+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "core-ai-ane core-ai/gemma4-e4b-stock-ctx2048 long-context-1024-gen256 (1.0.0-10-gbd3c539)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time Offline Language Translation:** On-device models can transla…",
+   "run_rules": {
+    "361D006A-5726-46AF-AE95-C12038400461": [],
+    "84910094-CFDF-4E3A-9BC9-04922DA7EDA6": [],
+    "AA77F958-91EE-4A28-BD6E-259BC950872D": [],
+    "B814E41C-8761-4A99-AE2F-E8A71F087B08": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "78FC2180-EFDE-461E-9BBB-1BD3505D877F": [],
+    "AAE28109-4DD1-4998-81A4-21EF9732890C": [],
+    "D8E5DD9F-C8AB-450C-90BB-DF9EB5F8AD4A": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time, zero-latency voice commands:** On-device AI can process voi…",
+   "run_rules": {
+    "22101739-03B2-4D5D-9962-4B6E36A6ECAD": [],
+    "64437FC5-5AF7-4560-BA06-848817A0875C": [],
+    "BF1CCB8D-45D9-4246-B80A-040E50003D69": [],
+    "CB66E77A-26B5-4368-9A0A-3B818D6F014A": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "618E72FF-8D81-4F8E-AFCB-538D6CD4D766": [],
+    "8C21197C-6845-4817-A5FE-1E38D6A89B81": [],
+    "9A5AE04E-31AA-4276-A855-DD4606533F70": []
+   }
+  }
+ }
+}
