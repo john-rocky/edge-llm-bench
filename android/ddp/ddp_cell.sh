@@ -266,7 +266,8 @@ state_block() {
   echo "${1}_battery_end"
 }
 
-# the seconds left for gate waits once a run's timeout and the pull margin are kept back
+# the seconds left for gate waits once this launch, all reserved launches/cooldowns
+# and the wrapper's 60 s margin are kept back
 RESERVE=0
 PAIR_REMAINING=0
 spare() {
@@ -311,6 +312,21 @@ run_one_launch() {
   say "$LABEL end exit=$EC"
 }
 
+# Assemble the logical run after both of its phases have finished.
+finish_two_launch_run() {
+  {
+    echo "===LAUNCH 1/2 prefill==="
+    cat "$OUTPUT_DIR/run${I}_p1.log"
+    echo "===LAUNCH 2/2 decode==="
+    cat "$OUTPUT_DIR/run${I}_p2.log"
+  } > "$OUTPUT_DIR/run$I.log"
+  if [ "$1" != "0" ]; then
+    echo "$1" > "$OUTPUT_DIR/run$I.exit"
+  else
+    echo "$2" > "$OUTPUT_DIR/run$I.exit"
+  fi
+}
+
 # One logical run of either cell (a llama-bench run retains its prefill/decode phases).
 run_one_cell() {
   CELL_OUT="$1"
@@ -328,18 +344,40 @@ run_one_cell() {
       sleep "$LAUNCH_COOLDOWN"
     fi
     run_one_launch "run${I}_p2" "$SECOND_SHELL" "$RUN_LABEL p2 (decode)"
-    EC2="$EC"
-    {
-      echo "===LAUNCH 1/2 prefill==="
-      cat "$OUTPUT_DIR/run${I}_p1.log"
-      echo "===LAUNCH 2/2 decode==="
-      cat "$OUTPUT_DIR/run${I}_p2.log"
-    } > "$OUTPUT_DIR/run$I.log"
-    if [ "$EC1" != "0" ]; then
-      echo "$EC1" > "$OUTPUT_DIR/run$I.exit"
-    else
-      echo "$EC2" > "$OUTPUT_DIR/run$I.exit"
-    fi
+    finish_two_launch_run "$EC1" "$EC"
+  fi
+}
+
+pair_cooldown() {
+  if [ "$COOLDOWN" -gt 0 ]; then
+    say "cooldown $COOLDOWN s"
+    sleep "$COOLDOWN"
+  fi
+}
+
+run_pair_round() {
+  if [ -n "$SHELL_STR2" ] && [ -n "$PAIR_SHELL2" ]; then
+    # Both arms prefill before either decodes. Every physical launch has the
+    # same cooldown/gates, and each arm's phases have one other-arm launch between them.
+    OUTPUT_DIR="$ROOT_OUT/a"
+    run_one_launch "run${I}_p1" "$SHELL_STR" "run $I a p1 (prefill)"
+    A_EC1="$EC"
+    pair_cooldown
+    OUTPUT_DIR="$ROOT_OUT/b"
+    run_one_launch "run${I}_p1" "$PAIR_SHELL" "run $I b p1 (prefill)"
+    B_EC1="$EC"
+    pair_cooldown
+    OUTPUT_DIR="$ROOT_OUT/a"
+    run_one_launch "run${I}_p2" "$SHELL_STR2" "run $I a p2 (decode)"
+    finish_two_launch_run "$A_EC1" "$EC"
+    pair_cooldown
+    OUTPUT_DIR="$ROOT_OUT/b"
+    run_one_launch "run${I}_p2" "$PAIR_SHELL2" "run $I b p2 (decode)"
+    finish_two_launch_run "$B_EC1" "$EC"
+  else
+    run_one_cell "$ROOT_OUT/a" "$SHELL_STR" "$SHELL_STR2" "run $I a"
+    pair_cooldown
+    run_one_cell "$ROOT_OUT/b" "$PAIR_SHELL" "$PAIR_SHELL2" "run $I b"
   fi
 }
 
@@ -351,9 +389,17 @@ if [ -n "$PAIR_CMD" ]; then
   LAUNCHES=$((LAUNCHES + 1))
   [ -n "$PAIR_CMD2" ] && LAUNCHES=$((LAUNCHES + 1))
 fi
+# A planner-budgeted pair already has one 60 s wrapper margin, protected by
+# spare(). Prior launches may have spent part of it on wrapper work, so do
+# not require another full margin at every round admission. For a smaller
+# manually supplied budget, retain the per-round guard.
+ROUND_MARGIN=60
+if [ -n "$PAIR_CMD" ] && [ "$BUDGET" -ge "$((RUNS * LAUNCHES * (TIMEOUT + COOLDOWN) - COOLDOWN + 60))" ]; then
+  ROUND_MARGIN=0
+fi
 I=1
 while [ "$I" -le "$RUNS" ]; do
-  NEED=$((TIMEOUT * LAUNCHES + 60))
+  NEED=$((TIMEOUT * LAUNCHES + ROUND_MARGIN))
   if [ -n "$PAIR_CMD" ]; then
     NEED=$((NEED + COOLDOWN * (LAUNCHES - 1)))
   elif [ -n "$CMD2" ]; then
@@ -377,13 +423,8 @@ while [ "$I" -le "$RUNS" ]; do
     sleep "$COOLDOWN"
   fi
   if [ -n "$PAIR_CMD" ]; then
-    PAIR_REMAINING="$LAUNCHES"
-    run_one_cell "$ROOT_OUT/a" "$SHELL_STR" "$SHELL_STR2" "run $I a"
-    if [ "$COOLDOWN" -gt 0 ]; then
-      say "cooldown $COOLDOWN s"
-      sleep "$COOLDOWN"
-    fi
-    run_one_cell "$ROOT_OUT/b" "$PAIR_SHELL" "$PAIR_SHELL2" "run $I b"
+    PAIR_REMAINING=$(((RUNS - I + 1) * LAUNCHES))
+    run_pair_round
   else
     run_one_cell "$ROOT_OUT" "$SHELL_STR" "$SHELL_STR2" "run $I"
   fi

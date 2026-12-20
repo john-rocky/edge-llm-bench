@@ -914,7 +914,23 @@ done
         args.job_timeout = 7200
         capped = make_plan([a, b])["jobs"][0]
         ok(capped["executionTimeout"] == run_ddp.JOB_TIMEOUT_CAP, "pair job timeout is capped at the API limit")
+        budget_job = make_plan([row.replace("runs=2 cooldown=1", "runs=3 cooldown=60")
+                                for row in (a, b)])["jobs"][0]
         args.job_timeout = 3600
+        legacy_rows = [row.replace(" context-tokens=2048", "") for row in (a, b)]
+        legacy_plan = make_plan(legacy_rows)
+        legacy = legacy_plan["jobs"][0]
+        legacy_request = legacy_plan["sessions"][0]["request"]["sessionConfig"]["jobConfigs"][0]
+        legacy_separate = make_plan([row.replace(" pair=old-new", "") for row in legacy_rows])["jobs"]
+        ok(len({c["stem"] for c in legacy["cells"]}) == 2
+           and all("__ctxdefault_file" in c["stem"] and f"--cell={c['stem']}" in c["args"]
+                   and c["labels"]["cell"] == run_ddp.label_value(c["stem"]) for c in legacy["cells"])
+           and legacy["stem"] == legacy["cells"][0]["stem"]
+           and f"--cell={legacy['stem']}" in legacy_request["action"]["androidNativeBinary"]["args"]
+           and legacy_request["labels"]["cell"] == run_ddp.label_value(legacy["stem"])
+           and legacy_separate[0]["stem"] == legacy_separate[1]["stem"]
+           and "__ctxdefault_file" not in legacy_separate[0]["stem"],
+           "colliding legacy pair stems are distinct and consistent in cell plans and cloud request; unpaired stems stay legacy")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             run_ddp.print_plan(plan)
@@ -985,6 +1001,18 @@ done
        and all(os.path.isfile(os.path.join(budget_out, side, "run1.skipped")) for side in ("a", "b")),
        "pair budget refuses to start a round without time for both launches")
 
+    legacy_out = os.path.join(dev, "legacy-out")
+    legacy_args = [arg.replace(run_cell.DEV_DIR, dev) for arg in legacy["args"]]
+    legacy_args = ["--budget=1" if arg.startswith("--budget=") else
+                   f"--output_dir={legacy_out}" if arg.startswith("--output_dir=") else arg for arg in legacy_args]
+    r = subprocess.run(["sh", run_ddp.WRAPPER] + legacy_args, env=env, capture_output=True, text=True, timeout=30)
+    prov_text = record.read(os.path.join(legacy_out, "provenance.txt"))
+    ok(r.returncode == 0 and f"cell: {legacy['stem']}" in prov_text.splitlines()
+       and f"--cell={legacy['stem']}" in record.parse_provenance(prov_text)["args"],
+       "device provenance carries the final legacy pair stem from the saved plan")
+
+    check_pair_budget(root, budget_job)
+
     campaign = os.path.join(root, "campaign")
     rel = f"session-pair/{job['displayName']}/execution-pair"
     art = os.path.join(campaign, "ddp", rel, "artifacts", record.OUTPUT_DIR.lstrip("/"))
@@ -1031,6 +1059,85 @@ done
            and sum(f.endswith(".json") for f in after) == 6
            and all(after.get(f) == contents for f, contents in before.items() if f.startswith(a_stem)),
            "records-only handles a missing B launch, removes its stale records and keeps A intact")
+
+
+def check_pair_budget(tmp, job):
+    """Advance a fake clock by the full planner timeout at every launch, with a hot gate."""
+    tools = os.path.join(tmp, "budget-tools")
+    for name, contents in FAKE_DEVICE_TOOLS.items():
+        write(os.path.join(tools, name), contents, 0o755)
+    clock = os.path.join(tmp, "budget-clock")
+    write(clock, "0\n")
+    write(os.path.join(tools, "date"), '''#!/bin/sh
+read now < "$PAIR_CLOCK"
+case "$1" in
+  +%s%N) echo "${now}000000000" ;;
+  *) echo "$now" ;;
+esac
+''', 0o755)
+    write(os.path.join(tools, "sleep"), '''#!/bin/sh
+read now < "$PAIR_CLOCK"
+echo "$((now + $1))" > "$PAIR_CLOCK"
+''', 0o755)
+    # Stand in for the sampled engine invocation exactly at --timeout plus 5 s of
+    # sampler overhead; the wrapper still runs its actual gates and round admission.
+    write(os.path.join(tools, "sh"), '''#!/bin/sh
+[ "$1" = -c ] || exit 2
+sleep "$PAIR_LAUNCH_TIME"
+sleep 5
+echo EXIT_CODE=0
+''', 0o755)
+    dev = os.path.join(tmp, "budget-dev")
+    out = os.path.join(dev, "ddp-out")
+    env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""),
+               PAIR_CLOCK=clock, PAIR_LAUNCH_TIME=str(job["perRunTimeout"]), FAKE_THERMAL="2")
+    argv = [arg.replace(run_cell.DEV_DIR, dev) for arg in job["args"]]
+    r = subprocess.run([shutil.which("sh"), run_ddp.WRAPPER] + argv,
+                       env=env, capture_output=True, text=True, timeout=60)
+    ok(r.returncode == 0 and all(os.path.isfile(os.path.join(out, side, f"run{i}.exit"))
+                                 for side in ("a", "b") for i in range(1, job["runs"] + 1))
+       and not glob.glob(os.path.join(out, "*", "*.skipped"))
+       and int(record.read(clock)) <= job["executionTimeout"] - run_ddp.PULL_MARGIN,
+       "hot gates preserve the planner's budget for all three A/B rounds at full launch timeout plus sampler overhead")
+
+
+def check_pair_two_launch(tmp):
+    print("--- 1c. paired llama-bench: physical launch order and per-arm phase artifacts")
+    tools = os.path.join(tmp, "pair-2l-tools")
+    for name, contents in FAKE_DEVICE_TOOLS.items():
+        write(os.path.join(tools, name), contents, 0o755)
+    dev = os.path.join(tmp, "pair-2l-dev")
+    engine = os.path.join(dev, "llama-bench")
+    write(engine, '''#!/bin/sh
+echo "$*" >> "$PAIR_TRACE"
+echo "$*"
+case "$*" in
+  "a prefill") exit 7 ;;
+  "b decode") exit 9 ;;
+esac
+''', 0o755)
+    out = os.path.join(dev, "ddp-out")
+    trace = os.path.join(dev, "trace.txt")
+    env = dict(os.environ, PATH=tools + os.pathsep + os.environ.get("PATH", ""), PAIR_TRACE=trace)
+    argv = ["--runs=2", "--cooldown=1", "--launch_cooldown=1", "--binname=llama-bench",
+            f"--dir={dev}", f"--output_dir={out}", "--timeout=20", "--thermal_wait=0", "--cpucap_wait=0",
+            f"--pair_command2={engine} b decode", f"--pair_command={engine} b prefill",
+            f"--command2={engine} a decode", f"--command={engine} a prefill"]
+    # Exercise the actual engine processes, including the platform's split command args.
+    r = subprocess.run(["sh", run_ddp.WRAPPER] + [word for arg in argv for word in arg.split(" ")],
+                       env=env, capture_output=True, text=True, timeout=60)
+    actual = record.read(trace).splitlines() if os.path.isfile(trace) else []
+    ok(r.returncode == 0 and actual == ["a prefill", "b prefill", "a decode", "b decode"] * 2
+       and record.read(os.path.join(out, "wrapper.log")).count("cooldown 1 s") == 7,
+       f"two-launch pairs alternate physical processes by phase, seven cooldowns in two rounds ({actual})")
+    ok(all(os.path.isfile(os.path.join(out, side, f"run{i}_p{p}{suffix}"))
+           for side in ("a", "b") for i in (1, 2) for p in (1, 2)
+           for suffix in (".log", ".state", ".exit", ".err", ".engine.txt", "_logcat.txt"))
+       and all(record.read(os.path.join(out, side, f"run{i}.exit")).strip() == code
+               and f"{side} prefill" in record.read(os.path.join(out, side, f"run{i}.log"))
+               and f"{side} decode" in record.read(os.path.join(out, side, f"run{i}.log"))
+               for side, code in (("a", "7"), ("b", "9")) for i in (1, 2)),
+       "each arm keeps its phase artifacts, combined log, and first nonzero exit code after interleaving")
 
 
 def check_wrapper_host_run(tmp):
@@ -1190,6 +1297,9 @@ esac
     shutil.copytree(eng_root, os.path.join(local_bin, f"llama-{eng_tag}"))
     cells_2l = os.path.join(tmp, "two-launch.cells")
     write(cells_2l, f"android llama.cpp org/m native-benchmark-1024x256 engine-build={eng_tag} file=m2l.gguf runs=1\n")
+    pair_cells = os.path.join(tmp, "two-launch-pair.cells")
+    write(pair_cells, "".join(f"android llama.cpp org/m native-benchmark-1024x256 engine-build={eng_tag} "
+                              f"file={name} runs=1 cooldown=0 pair=2l\n" for name in ("m2l.gguf", "m2l-new.gguf")))
 
     def fake_model(model_id, filename, dry_run):
         return {"local": model_local, "bytes": os.path.getsize(model_local), "sha256": run_cell.sha256_file(model_local)}
@@ -1199,6 +1309,7 @@ esac
     with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)), \
             patch.object(run_ddp, "model_file", fake_model):
         p2 = run_ddp.plan(cells_2l, "m1q-36", "selftest-2l-android", args_2l)
+        pair_job = run_ddp.plan(pair_cells, "m1q-36", "selftest-2l-pair-android", args_2l)["jobs"][0]
     j2 = p2["jobs"][0] if p2["jobs"] else {}
     ok(len(p2["jobs"]) == 1 and not p2["skips"] and j2.get("twoLaunch") is True
        and j2["args"][-1].startswith("--command=") and any(a.startswith("--command2=") for a in j2["args"])
@@ -1254,6 +1365,39 @@ esac
        and len(r0["conditions"].get("launches", [])) == 2
        and r0["conditions"].get("elapsedScope") == "both-launches-and-the-cooldown-between",
        f"record.py two-launch merge: clean record with p1 prefill 612.5, p2 decode 48.2, 2 launches, +llama-bench-d1024 ({r0.get('metrics')})")
+
+    pair_out = os.path.join(dev, "pair-out")
+    for f in pair_job["push"]:
+        if f["kind"] == "model":
+            shutil.copyfile(f["local"], f["device"].replace(run_cell.DEV_DIR, dev))
+    pair_args = [arg.replace(run_cell.DEV_DIR, dev) for arg in pair_job["args"]]
+    pair_args = ["--timeout=20" if arg.startswith("--timeout=") else
+                 "--budget=0" if arg.startswith("--budget=") else
+                 f"--output_dir={pair_out}" if arg.startswith("--output_dir=") else arg for arg in pair_args]
+    r = subprocess.run(["sh", run_ddp.WRAPPER] + pair_args, env=env, capture_output=True, text=True, timeout=120)
+    pair_exec = os.path.join(tmp, "exec-pair-2l")
+    pair_art = os.path.join(pair_exec, "artifacts", record.OUTPUT_DIR.lstrip("/"))
+    shutil.copytree(pair_out, pair_art)
+    prov_path = os.path.join(pair_art, "provenance.txt")
+    write(prov_path, record.read(prov_path).replace(dev, run_cell.DEV_DIR))
+    pair_rec = os.path.join(tmp, "rec-pair-2l")
+    os.makedirs(pair_rec)
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)):
+        written, _ = record.records_for_execution(pair_job, pair_exec, pair_rec,
+                                                  {**meta, "jobDisplayName": pair_job["displayName"],
+                                                   "executionId": "exec-pair-2l"})
+    recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(pair_rec, "*.json")))]
+    ok(r.returncode == 0 and pair_job["pairLaunchOrder"] == "a-prefill,b-prefill,a-decode,b-decode"
+       and len(written) == len(recs) == 2 and all(clean for _, clean in written)
+       and {row["conditions"]["ddp"]["pairSide"] for row in recs} == {"a", "b"}
+       and all(row["metrics"]["promptTokensPerSecond"] == 612.5 and row["metrics"]["decodeTokensPerSecond"] == 48.2
+               and len(row["conditions"]["launches"]) == 2
+               and row["conditions"]["elapsedScope"] == "both-launches-and-intervening-pair-launch-and-cooldowns"
+               and "cooldownBeforeSeconds" not in row["conditions"]["launches"][1]
+               and "gapBeforeSecondsWithOtherArmLaunch" in row["conditions"]["launches"][1]
+               for row in recs),
+       "paired two-launch records preserve per-arm metrics and identify the interleaved elapsed span; the decode "
+       "launch's gap (the other arm's prefill between) is not reported as a cooldown")
 
 
 def check_warm_native(tmp):
@@ -2480,6 +2624,7 @@ def check_scrub(tmp):
 def main():
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
     check_pair(tmp)
+    check_pair_two_launch(tmp)
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     if not os.path.isdir(os.path.join(bin_dir, TAG)):
         print(f"Pair checks: {_count[0] - len(_fails)}/{_count[0]} passed")

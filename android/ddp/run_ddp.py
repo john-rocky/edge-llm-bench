@@ -402,6 +402,33 @@ def elapsed_basis(cell, stem, identifier, tag):
     return DEFAULT_ELAPSED_S, f"no local run at {tag}: default {DEFAULT_ELAPSED_S} s"
 
 
+def capture_names(cells):
+    """Choose each model filename and capture stem before building args and labels."""
+    def stem_for(cell, filename, round_mode=False):
+        opts = cell["opts"]
+        ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
+        return run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"], cell["task"],
+                                     filename, ctx, round_mode=round_mode,
+                                     ynnpack=run_campaign.ynnpack_option(opts), regime=opts.get("regime", "cold"))
+
+    names, pairs = [], {}
+    for i, cell in enumerate(cells):
+        raw_file = cell["opts"]["file"]
+        filename = (os.path.basename(raw_file)
+                    if os.path.isabs(raw_file) or raw_file.startswith(("~", "./", "../")) else raw_file)
+        names.append((filename, stem_for(cell, filename)))
+        if cell["opts"].get("pair"):
+            pairs.setdefault(cell["opts"]["pair"], []).append(i)
+    # Legacy stems can coincide for different files. Use the artifact-keyed
+    # form for both members in that case, leaving other stems unchanged.
+    for a, b in pairs.values():
+        if names[a][1] == names[b][1]:
+            for i in (a, b):
+                filename = names[i][0]
+                names[i] = (filename, stem_for(cells[i], filename, round_mode=True))
+    return names
+
+
 def plan(cells_file, device_id, campaign, args):
     """Everything up to the request bodies, with no subprocess and no network."""
     dev = device_entry(device_id)
@@ -420,7 +447,7 @@ def plan(cells_file, device_id, campaign, args):
     wrapper["object"] = f"{INPUTS}/wrapper/{wrapper['sha256']}/ddp_cell.sh"
     mask = dev["cpuMask"]
     jobs, models, engine_cache = [], {}, {}
-    for n, cell in enumerate(kept, 1):
+    for n, (cell, (filename, stem)) in enumerate(zip(kept, capture_names(kept)), 1):
         opts = cell["opts"]
         rt = cell["runtime"]
         runs = int(opts.get("runs", "3"))
@@ -435,8 +462,6 @@ def plan(cells_file, device_id, campaign, args):
             engine_cache[ekey] = cell_engine_files(args.bin_dir, cell, pins, tag)
         cell_etag, job_engines = engine_cache[ekey]
         raw_file = opts["file"]
-        filename = (os.path.basename(raw_file)
-                    if os.path.isabs(raw_file) or raw_file.startswith(("~", "./", "../")) else raw_file)
         model_dev = f"{run_cell.DEV_DIR}/models/{cell['model_id'].replace('/', '_')}_{filename}"
         prompt_dev = f"{run_cell.DEV_DIR}/prompts/{cell['task']}.txt"
         engine_dir = (f"{run_cell.ENGINES_DIR}/{opts['engine-build']}"
@@ -500,8 +525,6 @@ def plan(cells_file, device_id, campaign, args):
                              f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
         arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
-        stem = run_cell.capture_stem(rt, opts.get("backend"), cell["model_id"], cell["task"],
-                                     filename, ctx, ynnpack=ynnpack, regime=regime)
         if rt == "executorch":
             model_push = {"kind": "model", "name": filename, "local": et["pte"],
                           "bytes": os.path.getsize(et["pte"]), "sha256": et["pteSha256"],
@@ -632,18 +655,12 @@ def merge_pairs(cell_jobs):
         j["args"] = args
         j["labels"] = {**j["labels"], "pair": label_value(label)}
         j["totalLaunches"] = sum(c["runs"] * (2 if c["twoLaunch"] else 1) for c in (a, b))
+        if a["twoLaunch"] and b["twoLaunch"]:
+            j["pairLaunchOrder"] = "a-prefill,b-prefill,a-decode,b-decode"
         estimate = sum(c["estimate"]["jobSeconds"] for c in (a, b)) + j["cooldown"]
         j["estimate"] = {"elapsedSeconds": sum(c["estimate"]["elapsedSeconds"] for c in (a, b)),
                          "basis": " + ".join(c["estimate"]["basis"] for c in (a, b)),
                          "jobSeconds": estimate, "overTimeout": estimate > j["executionTimeout"]}
-        # Legacy stems without explicit context can coincide for different model files.
-        if a["stem"] == b["stem"]:
-            for c in (a, b):
-                c["stem"] = run_cell.capture_stem(c["runtime"], c["backend"], c["modelId"], c["task"],
-                                                  c["file"], c["contextTokens"], round_mode=True,
-                                                  ynnpack=run_campaign.ynnpack_option(c["cell"]["opts"]),
-                                                  regime=c.get("regime", "cold"))
-            j["stem"] = a["stem"]
     for n, j in enumerate(jobs, 1):
         j["index"] = n
         j["displayName"] = display_name(f"j{n:02d}-" + j["displayName"].split("-", 1)[1])
@@ -690,6 +707,7 @@ def print_plan(p):
         print(json.dumps({"job": j["index"], "session": j["session"], "displayName": j["displayName"],
                           "cell": j["cellId"], "stem": j["stem"], "runs": j["runs"], "cooldownSeconds": j["cooldown"],
                           **({"pair": j["pair"], "totalLaunches": j["totalLaunches"],
+                              **({"pairLaunchOrder": j["pairLaunchOrder"]} if "pairLaunchOrder" in j else {}),
                               "cells": [{"cell": c["cellId"], "stem": c["stem"],
                                                            "runs": c["runs"], "file": c["file"]}
                                                           for c in j["cells"]]} if "pair" in j else {}),

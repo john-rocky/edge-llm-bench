@@ -253,7 +253,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     if "pair" in job:
         for side, cell in zip(("a", "b"), job["cells"]):
             w, n = records_for_execution(cell, exec_dir, out_dir,
-                                         {**meta, "pairLabel": job["pair"], "pairSide": side})
+                                         {**meta, "pairLabel": job["pair"], "pairSide": side,
+                                          "pairLaunchOrder": job.get("pairLaunchOrder")})
             written += w
             notes += n
         return written, notes
@@ -309,6 +310,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         runtime == "llama.cpp" and bool(native)
         and os.path.isfile(os.path.join(ddp_out, "run1_p1.log"))
     )
+    elapsed_scope = "whole-launch"
+    if two_launch:
+        elapsed_scope = ("both-launches-and-intervening-pair-launch-and-cooldowns" if meta.get("pairLaunchOrder")
+                         else "both-launches-and-the-cooldown-between")
     phase_cmds = ([("prefill", cmd), ("decode", job.get("command2") or cmd)]
                   if two_launch else [(None, cmd)])
     shown_cmd = " ; ".join(f"{job['env']} {c}" for _, c in phase_cmds)
@@ -455,7 +460,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             bench_cond = {"launches": [{
                 "phase": launch["phase"],
                 "engineCommand": f"{job['env']} {launch['command']}" if engine_dir else launch["command"],
-                **({"cooldownBeforeSeconds": round(launch["pauseBefore"], 1)} if idx else {}),
+                # an interleaved pair runs the other arm's launch between this arm's two: the gap is not a
+                # cooldown, so it is named for what it is
+                **({("gapBeforeSecondsWithOtherArmLaunch" if meta.get("pairLaunchOrder") else "cooldownBeforeSeconds"):
+                    round(launch["pauseBefore"], 1)} if idx else {}),
                 **({"startedAt": datetime.datetime.fromtimestamp(launch["started"], datetime.timezone.utc)
                     .strftime("%Y-%m-%dT%H:%M:%SZ")} if launch["started"] is not None else {}),
                 "elapsedSeconds": launch["elapsed"], "exitCode": launch["exitCode"],
@@ -653,7 +661,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         rec["conditions"].update({
             "roundIndex": None, "launchIndex": None,
             "launchID": launch_id,
-            "elapsedScope": "both-launches-and-the-cooldown-between" if two_launch else "whole-launch",
+            "elapsedScope": elapsed_scope,
             "stateAndMemoryScope": "both-launches" if two_launch else "whole-launch",
             "batteryTemperatureInitialC": batt.get("temperatureC"),
             "batteryTemperatureFinalC": end_batt.get("temperatureC"),
