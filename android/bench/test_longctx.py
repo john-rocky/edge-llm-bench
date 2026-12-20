@@ -515,5 +515,43 @@ class LongContextTests(unittest.TestCase):
             self.assertEqual([r["ctx"] for r in loaded], [4096] * 3)
 
 
+class PushPromptTests(unittest.TestCase):
+    """push_prompt skips the transfer when the phone holds the same bytes."""
+
+    def run_push(self, found, strict=False):
+        calls = []
+
+        def fake_adb(args, serial=None, **kw):
+            calls.append(args)
+            return found if args[0] == "shell" and "sha256sum" in args[1] else ""
+
+        digest = cell.sha256_file(os.path.join(cell.ROOT, "prompts", "text", "short-chat.txt"))
+        with patch.object(cell, "adb", side_effect=fake_adb), \
+             patch.object(cell, "STRICT_SMOKE", strict):
+            out = cell.push_prompt("short-chat", "SERIAL")
+        return digest, calls, out
+
+    def pushes(self, calls):
+        return [c for c in calls if c[0] == "push"]
+
+    def test_same_bytes_on_phone_is_not_pushed(self):
+        digest = cell.sha256_file(os.path.join(cell.ROOT, "prompts", "text", "short-chat.txt"))
+        _, calls, out = self.run_push(f"{digest}  /data/local/tmp/llmbench/prompts/short-chat.txt\n")
+        self.assertEqual(self.pushes(calls), [])
+        self.assertTrue(out[0].endswith("/prompts/short-chat.txt"))
+        self.assertIsNotNone(out[1])
+
+    def test_missing_or_different_is_pushed(self):
+        for found in ("MISSING\n", "0" * 64 + "  /x\n", ""):
+            _, calls, _ = self.run_push(found)
+            self.assertEqual(len(self.pushes(calls)), 1, found)
+
+    def test_strict_smoke_still_refuses_to_overwrite(self):
+        with self.assertRaises(SystemExit):
+            self.run_push("0" * 64 + "  /x\n", strict=True)
+        _, calls, _ = self.run_push("MISSING\n", strict=True)
+        self.assertEqual(len(self.pushes(calls)), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -505,6 +505,16 @@ def shell(cmd):
         if lost("drop_engine"):
             return 1
         return engine(cmd)
+    m = re.match(r"if \\[ -e (\\S+) \\]; then sha256sum (\\S+); else echo MISSING; fi$", cmd)
+    if m and m.group(1) == m.group(2):
+        # run_cell.push_prompt: the prompt's hash, or MISSING (not logged: a test counts
+        # only the model files' hashing in sha256sum_log)
+        p = mp(m.group(1))
+        if not os.path.exists(p):
+            print("MISSING")
+        else:
+            print(hashlib.sha256(open(p, "rb").read()).hexdigest() + "  " + m.group(1))
+        return 0
     if cmd.startswith("sha256sum"):
         # every device path named; a stand-in for a real engine file holds the sha256sum
         # the phone would print for it ("sha256=<hex>": the side build's pinned files)

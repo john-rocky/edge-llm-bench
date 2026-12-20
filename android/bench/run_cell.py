@@ -812,13 +812,17 @@ def push_prompt(task, serial):
         raise SystemExit(f"no canonical prompt for task {task!r} "
                          "(scripts/gen_task_prompts.py; same-budget rule)")
     dev_path = f"{DEV_DIR}/prompts/{task}.txt"
+    # A prompt already on the phone with the same bytes is not pushed again. Where adb
+    # transfers wait while another job on the host is measuring, a 48-byte push waited
+    # past adb()'s timeout and cost a session its anchor rows (2026-12-20, S26).
+    # The hash check is a read-only shell and does not wait.
     present = False
-    if STRICT_SMOKE:
-        found = adb(["shell", f"if [ -e {dev_path} ]; then sha256sum {dev_path}; else echo MISSING; fi"], serial)
-        if found.strip() != "MISSING":
-            if found.split()[0] != sha256_file(local):
-                raise SystemExit(f"strict smoke refuses to overwrite prompt: {dev_path}")
+    found = adb(["shell", f"if [ -e {dev_path} ]; then sha256sum {dev_path}; else echo MISSING; fi"], serial)
+    if found.strip() != "MISSING":
+        if found.split()[:1] == [sha256_file(local)]:
             present = True
+        elif STRICT_SMOKE:
+            raise SystemExit(f"strict smoke refuses to overwrite prompt: {dev_path}")
     if not present:
         adb(["shell", "mkdir", "-p", f"{DEV_DIR}/prompts"], serial)
         with host_stage(f"push {os.path.basename(local)}", os.path.getsize(local)):
