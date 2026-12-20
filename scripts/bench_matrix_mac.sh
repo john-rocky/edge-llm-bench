@@ -363,6 +363,31 @@ run_npu_cell(){
     --output "$OUT/${slug}.jsonl" "$@"
 }
 
+# Capture marks (optional, 2026-12-20): when a host-side lock helper (LEG_MARK) offers cell-open / cell-close, this
+# runner declares that it marks every capture and holds a mark over each one, so the host can let light work through
+# between captures (cooldowns, checks) instead of only after the whole run. Without the helper nothing changes.
+LEG_MARK="${LEG_MARK:-}"   # the helper's path, from the host environment
+LEG_MARK_ON=0
+leg_setup(){ # once, in cmd_run: declare when a window is open and the cell form exists
+  [ "${BENCH_LEG_MARK:-1}" = 1 ] && [ -f "$LEG_MARK" ] || return 0
+  python3 "$LEG_MARK" cell-open --help >/dev/null 2>&1 || return 0
+  if python3 "$LEG_MARK" declare --pid $$ >/dev/null 2>&1; then
+    LEG_MARK_ON=1; echo "leg marks: declared for pid $$"
+    # the declaration outlives the runner otherwise (readers skip a dead pid, but the file stays)
+    trap 'rm -f "${LEG_LOCK:-$HOME/code/coreai/_GPU_LOCK}.legs/sitting-$$.json"' EXIT
+  fi
+}
+leg_open(){ # -> a handle on stdout (empty when off); the mark lives while this runner lives
+  [ "$LEG_MARK_ON" = 1 ] || return 0
+  local h; h=$(python3 "$LEG_MARK" cell-open --label "${CAMPAIGN:-$(basename "$OUT")}" --leg "$slug" --pid $$ 2>/dev/null) || true
+  echo "leg mark open: $slug handle=${h:-none} $(date +%T)" >&2
+  printf '%s' "$h"
+}
+leg_close(){ # <handle>
+  [ -n "${1:-}" ] || return 0
+  python3 "$LEG_MARK" cell-close "$1" >/dev/null 2>&1; echo "leg mark close: $1 rc=$? $(date +%T)"
+}
+
 run_capture(){
   # A Core AI stock native-benchmark cell prints YARDSTICK_NATIVE_OK console lines, not records:
   # each launch that printed one gets its UTC start in app-path-native/<slug>.launch_times, which
@@ -376,11 +401,14 @@ run_capture(){
       mkdir -p "$OUT/app-path-native"; : > "$OUT/app-path-native/${slug}.launch_times"
     fi ;;
   esac
+  local leg=""
+  leg="$(leg_open)"
   case "$rt" in
     onnxruntime-genai) run_ort_cell || rc=$? ;;
     litert-lm-npu) run_npu_cell || rc=$? ;;
     *) run_ys_cell || rc=$? ;;
   esac
+  leg_close "$leg"
   if [ -n "$native_t0" ]; then
     ok1="$(grep -c '^YARDSTICK_NATIVE_OK' "$OUT/${slug}.jsonl" 2>/dev/null)" || true
     if [ "${ok1:-0}" -gt "${ok0:-0}" ]; then
@@ -858,6 +886,7 @@ cmd_run(){
   fi
   guard
   mkdir -p "$OUT"
+  leg_setup
   { sw_vers; date "+session start %F %T"; echo "cells: $cells_file"; } >> "$OUT/session_provenance.txt"
 
   local -a cell_lines=()
