@@ -430,6 +430,39 @@ def main() -> int:
                 {"ref": f"{repo}/x.litertlm", "on": ["windows"]}):
         m["follow"] = [bad]
         eq(any("follow" in e for e in ml.validate(c)), True, f"a bad follow entry is an error: {bad}")
+    # gaps: the GGUF and MLX files to make, for models of interest only
+    c = copy.deepcopy(d)
+    m = next(x for x in c["models"] if not x.get("retired") and x["licence"].get("read") and any(
+        ml.members(x, s, "litert-lm") and not ml.members(x, s, "llama.cpp") for s in mf.SETS))
+    c["models"] = [m]
+    s = next(s for s in mf.SETS if ml.members(m, s, "litert-lm") and not ml.members(m, s, "llama.cpp"))
+    want = {"id": m["id"], "set": s, "runtime": "llama.cpp"}
+    has = lambda: any(all(g[k] == v for k, v in want.items()) for g in ml.gaps(c))  # noqa: E731
+    m["why"] = ["pipeline"]
+    eq(has(), False, "a pipeline-only model gets no made file")
+    m["why"] = ["pipeline", "named"]
+    eq(has(), True, "a named model gets its missing GGUF")
+    c["make_skip"] = {m["base"].upper(): "a person decided"}
+    eq(has(), False, "make_skip, in any case, keeps a model out")
+    c["make_skip"] = {m["base"]: ""}
+    eq(any("make_skip" in e for e in ml.validate(c)), True, "a make_skip entry needs its reason")
+    c["make_skip"] = {}
+    read = m["licence"]["read"]
+    m["licence"]["read"] = None
+    eq(has(), False, "an unread licence makes nothing")
+    m["licence"]["read"] = read
+    tied = copy.deepcopy(m)
+    tied["files"] = [f for f in m["files"] if f["runtime"] == "litert-lm"]
+    other = next(f for x in d["models"] for f in x["files"] if f["runtime"] == "llama.cpp")
+    bits = json.loads(mf.BITS_FILE.read_text())
+    tie = next(h for h, b in bits.items() if b.get("tied_head") and b["format"] == "gguf")
+    tied["files"].append({**other, "sha256": tie, "set": "w8"})
+    lone = [f for f in tied["files"] if f["runtime"] == "litert-lm"]
+    tied["files"] = lone + [{**lone[0], "set": "w4e8"}]
+    c["models"] = [tied]
+    eq(any(g["set"] == "w4e8" for g in ml.gaps(c)), True, "an untied model's w4e8 set is made")
+    tied["files"].append({**other, "sha256": tie, "set": "w8"})
+    eq(any(g["set"] == "w4e8" for g in ml.gaps(c)), False, "a tied model's w4e8 set is not made")
     return 0
 
 

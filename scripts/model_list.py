@@ -3,6 +3,7 @@
 
     python3 scripts/model_list.py check              # the list against itself, the weekly tables and what it generates
     python3 scripts/model_list.py counts             # how many models, how many complete same-bits sets
+    python3 scripts/model_list.py gaps               # the same-bits GGUF and MLX files to make for models of interest
     python3 scripts/model_list.py add ORG/NAME --why pipeline [--name "Display name"]
                                                      # find the files of every runtime, read their bits and the licence
     python3 scripts/model_list.py intake [--dry-run]   # add the text models whose .litertlm is new on the Hub
@@ -48,7 +49,10 @@ CATALOG = ROOT / "models" / "extra-catalog.json"
 SCHEDULE = ROOT / "ops" / "dashboard-v1" / "schedule.json"
 WEEKLY = ROOT / "matrices" / "dashboard-text-v1.cells"
 PLATFORMS = ("mac", "ios", "android")
-WHY = {"weekly-v1", "core", "aa-phone", "aa-desktop", "pipeline"}
+WHY = {"weekly-v1", "core", "aa-phone", "aa-desktop", "named", "pipeline"}
+# the models whose same-bits files the bench makes and hosts (user 2026-12-20: only models of interest): every why but
+# `pipeline`; `named` = a model a team member asked for by name
+INTEREST = WHY - {"pipeline"}
 # the text row first: its answer is read before the rate of the forced-length row is used
 TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
          "ios": ("long-context-1024-gen256", "native-benchmark-1024x256"),
@@ -668,6 +672,8 @@ def validate(d: dict) -> list[str]:
     known = json.loads(model_files.BITS_FILE.read_text())
     errors += [f"{i}: listed twice" for i in twice(m["id"] for m in d["models"])]
     errors += [f"{b}: two models of one base" for b in twice(m["base"].lower() for m in d["models"])]
+    errors += [f"make_skip {k}: needs the reason as text" for k, v in d.get("make_skip", {}).items()
+               if not isinstance(v, str) or not v.strip()]
     errors += [f"{r}: a file listed twice" for r in twice(ref_of(f) for m in d["models"] if not m.get("retired")
                                                           for f in m["files"])]
     keys = set(json.loads(SCHEDULE.read_text())["devices"])
@@ -797,6 +803,34 @@ def counts(d: dict) -> dict:
                                 if not any(m["id"] in full[s] for s in full)}}
 
 
+def gaps(d: dict) -> list[dict]:
+    """The same-bits files this bench would make: a set of a model of interest (`INTEREST`, never `pipeline` alone) whose
+    licence text was read and that `make_skip` does not name, where a LiteRT-LM file is listed and llama.cpp or MLX
+    has no file (a row still needs the answer checks of both sides).
+    A tied head stores the embedding's width, so a w4e8 set of a tied model cannot be made in GGUF or MLX and is left out.
+    A model counts as tied when one of its GGUF or MLX files was read with a tied head: a sign taken from conversions,
+    not from the source's config, so a model with no such file is tried and its made file is read like any other."""
+    known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
+    skip = {k.lower() for k in d.get("make_skip", {})}
+    out = []
+    for m in d["models"]:
+        if (m.get("retired") or not set(m["why"]) & INTEREST or not m["licence"].get("read")
+                or m["base"].lower() in skip):
+            continue
+        # tied when a GGUF or MLX file of the model, of any set, was read with a tied head
+        tied = any(known.get(f["sha256"], {}).get("tied_head") for f in m["files"] if f["runtime"] != "litert-lm")
+        for s in model_files.SETS:
+            lit = members(m, s, "litert-lm")
+            if not lit:
+                continue
+            for r in ("llama.cpp", "mlx-swift"):
+                if members(m, s, r) or (s == "w4e8" and tied):
+                    continue
+                out.append({"id": m["id"], "base": m["base"], "set": s, "runtime": r, "against": ref_of(lit[0]),
+                            "why": m["why"]})
+    return out
+
+
 def say(m: dict) -> None:
     print(f"{m['id']}: " + "; ".join(f"{s} {set_state(m, s)}" for s in model_files.SETS)
           + f"; licence {'ok' if licence_ok(m) else 'NOT READ'}: {m['licence']['note']}")
@@ -805,7 +839,7 @@ def say(m: dict) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("check", "counts", "write"):
+    for c in ("check", "counts", "gaps", "write"):
         sub.add_parser(c)
     p = sub.add_parser("add")
     p.add_argument("base")
@@ -827,6 +861,9 @@ def main() -> int:
         return bool(errors)
     if a.cmd == "counts":
         print(json.dumps(counts(d), indent=1))
+        return 0
+    if a.cmd == "gaps":
+        print(json.dumps(gaps(d), indent=1))
         return 0
     if a.cmd == "add":
         m = add(d, a.base, a.why, a.name, today)
