@@ -223,11 +223,27 @@ run_ys_cell(){
   if [ "$rt" = "litert-lm" ] && [ "$backend" = "cpu" ]; then
     to=(run_ys_cpu_cell ${to[@]+"${to[@]}"})
   fi
+  local output="$OUT/${slug}.jsonl" offset=0 busy=""
+  case "$rt:$task" in
+    core-ai:native-benchmark-*) ;;  # This output contains console lines for the native importer.
+    *)
+      if [ -f "$output" ]; then
+        offset=$(wc -c < "$output") || offset=""
+      fi
+      if [ -n "$offset" ]; then
+        # The runner and its descendants include the launch wrappers and engine tree.
+        busy=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$") || busy=""
+      fi ;;
+  esac
   ${to[@]+"${to[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
     ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
     | LC_ALL=C awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
            END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
   local rc=$?
+  if [ -n "$busy" ] && ! python3 "$REPO/scripts/mac_host_busy.py" merge "$output" "$busy" --offset "$offset"; then
+    echo "error: busyOthers annotation failed for $output (launch rc=$rc)" >&2
+    [ "$rc" = 0 ] && rc=1
+  fi
   drop_big_caches
   return $rc
 }

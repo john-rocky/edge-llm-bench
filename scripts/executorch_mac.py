@@ -34,6 +34,8 @@ import threading
 import time
 import uuid
 
+from mac_host_busy import busy_others
+
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "android" / "bench"))
 import parsers  # noqa: E402
@@ -68,15 +70,10 @@ def host_snapshot():
     therm = sh(["pmset", "-g", "therm"])
     m = re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", therm)
     limit = int(m.group(1)) if m else None
-    others = []
-    for line in sh(["ps", "-Ao", "pcpu,pid,comm", "-r"]).splitlines()[1:12]:
-        parts = line.split(None, 2)
-        try:
-            pc, pid = float(parts[0]), int(parts[1])
-        except (ValueError, IndexError):
-            continue
-        if pc >= 20.0 and pid != os.getpid():
-            others.append(f"{os.path.basename(parts[2])}:{pc:.0f}%")
+    try:
+        others = busy_others()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        others = None
     return {"loadAverage": list(os.getloadavg()), "cpuSpeedLimit": limit, "others": others,
             "thermal": "nominal" if (limit is None or limit >= 100) else f"throttled(cpu_speed_limit={limit})"}
 
@@ -194,10 +191,12 @@ def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_by
     conditions = {**fields["conditions"], "warm": not cold, "regime": "cold" if cold else "warm",
                   "thermalInitial": before["thermal"], "thermalFinal": after["thermal"],
                   "loadAverage": before["loadAverage"][0], "loadAverages": before["loadAverage"],
-                  "busyOthers": before["others"], "cpuSpeedLimit": before["cpuSpeedLimit"],
+                  "cpuSpeedLimit": before["cpuSpeedLimit"],
                   "exitCode": exit_code, "launchWallSeconds": round(wall, 3), "runIndex": index,
                   "textCheck": verdict,
                   "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+    if before["others"] is not None:
+        conditions["busyOthers"] = before["others"]
     version = prompt_version(args.task)
     if version:
         conditions["promptVersion"] = version
