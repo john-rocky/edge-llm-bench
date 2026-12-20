@@ -9218,9 +9218,9 @@
     "tag": "other",
     "file": null,
     "sha256": null,
-    "read": null,
+    "read": "2026-12-20",
     "declared": null,
-    "note": "no licence file in the model's repo: a person reads the terms its card names",
+    "note": "NVIDIA Open Model License Agreement (dated 2025-10-24), named under Governing Terms in the card at 6533e8de and read whole on 2026-12-20: \"You are free to create and distribute Derivative Models.\" A made file goes with the agreement text and a Notice file reading \"Licensed by NVIDIA Corporation under the NVIDIA Open Model License\"; its guardrail clause (section 2.1) also binds a made file.",
     "texts": {}
    },
    "thinking": null,
