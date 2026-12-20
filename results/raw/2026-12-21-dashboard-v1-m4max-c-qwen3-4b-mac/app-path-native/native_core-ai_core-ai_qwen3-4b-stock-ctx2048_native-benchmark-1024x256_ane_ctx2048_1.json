@@ -1,0 +1,69 @@
+{
+  "conditions": {
+    "instrument": "core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via yardstick --coreai-native-benchmark",
+    "launchIndex": 1,
+    "sampler": "greedy",
+    "seed": 0,
+    "trial": 0,
+    "trials": 4,
+    "warmupTrials": 1
+  },
+  "device": {
+    "batteryLevel": -1,
+    "batteryState": "unknown",
+    "buildConfiguration": "Release",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "Mac16,9",
+    "physicalMemoryMB": 131072,
+    "processorCount": 16,
+    "systemName": "macOS",
+    "systemVersion": "Version 27.0 (Build 26A428)"
+  },
+  "engineArtifact": null,
+  "engineVersion": "1.0.0-10-gbd3c539",
+  "id": "3DDF4390-AD90-4FE8-B1B5-4B745597E155",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeSeconds": 10.849756,
+    "decodeTokensPerSecond": 23.503,
+    "engineWarmupSeconds": 7.065,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 795.291,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.176,
+    "memoryMedianMB": 1877.0,
+    "memoryMedianResidentMB": 4130.0,
+    "memoryPeakDuringDecodeMB": 1878.0,
+    "memorySampleCount": 111,
+    "peakThermalState": "nominal",
+    "prepareCacheHit": true,
+    "prepareFootprintPeakMB": 2850.0,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1287.579,
+    "warmupTrialSeconds": 11.706
+  },
+  "model": {
+    "displayName": "Qwen3-4B (Core AI stock export, ctx 2048)",
+    "file": "",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "",
+    "id": "core-ai/qwen3-4b-stock-ctx2048",
+    "onDiskSizeMB": 2377,
+    "parameterCountB": 4,
+    "primaryFile": "",
+    "quantization": "mixed 4-bit/8-bit palettized (qwen3_4b_mixed_4bit_8bit.yaml; embedding int8)"
+  },
+  "provenance": {
+    "harness": "scripts/import_native_benchmark.py",
+    "rawLog": "/Users/USER/code/edge-llm-bench-weekly-auto/results/raw/2026-12-21-dashboard-v1-m4max-c-qwen3-4b-mac/core-ai_core-ai_qwen3-4b-stock-ctx2048_native-benchmark-1024x256_ane_ctx2048.jsonl"
+  },
+  "runtime": "core-ai-ane",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-20T23:22:59Z"
+}

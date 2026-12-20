@@ -1,0 +1,9 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-21 08:10:15
+cells: matrices/rungs/m4max-c-qwen3-4b.cells
+core-ai bundle core-ai/qwen3-4b-stock-ctx2048: /Users/USER/.cache/edge-llm-bench/CoreAIModels/stock_qwen3_4b_ctx2048 main=qwen3_4b_mixed_4bit_8bit_static.aimodel main.hash=72e59b1183218c5174f8aaa89a704a64221ebab7e4490c63a215d69989bc5e7b asset_bytes=2481554079 compiled=2026-10-08T16:50:57.103024+09:00
+core-ai stock bundle core-ai/qwen3-4b-stock-ctx2048: compression=qwen3_4b_mixed_4bit_8bit max_context=2048 bundle_bytes=2492982191 auxiliary=none recipe=not-found (/Users/USER/code/edge-llm-bench-weekly-auto/models/coreai/stock_qwen3_4b_ctx2048.recipe.json)
+core-ai bundle core-ai/qwen3-4b-stock-ctx2048: /Users/USER/.cache/edge-llm-bench/CoreAIModels/stock_qwen3_4b_ctx2048 main=qwen3_4b_mixed_4bit_8bit_static.aimodel main.hash=72e59b1183218c5174f8aaa89a704a64221ebab7e4490c63a215d69989bc5e7b asset_bytes=2481554079 compiled=2026-10-08T16:50:57.103024+09:00
+core-ai stock bundle core-ai/qwen3-4b-stock-ctx2048: compression=qwen3_4b_mixed_4bit_8bit max_context=2048 bundle_bytes=2492982191 auxiliary=none recipe=not-found (/Users/USER/code/edge-llm-bench-weekly-auto/models/coreai/stock_qwen3_4b_ctx2048.recipe.json)
