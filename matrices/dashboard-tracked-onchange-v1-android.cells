@@ -39,7 +39,7 @@ android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=
 android llama.cpp openbmb/MiniCPM5-1B-GGUF long-context-1024-gen256 file=MiniCPM5-1B-Q8_0.gguf context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w8 ---
-#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision 7a6204d4189f content ed8201f88a1a
+#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision c223e2e7893b content ed8201f88a1a
 #   LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf revision 8ed288026e23 content f6b981dcb869
 android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=cpu file=LFM2.5-1.2B-Instruct_int8.litertlm context-tokens=2048
 android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Instruct_int8.litertlm context-tokens=2048

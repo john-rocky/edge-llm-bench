@@ -1977,7 +1977,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-1.2B-Instruct",
      "file": "LFM2.5-1.2B-Instruct_int4.litertlm",
-     "revision": "7a6204d4189f9ee83f20ed380007194866c3b94f",
+     "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
      "sha256": "e904729a8a8a0160658cb7cd22992e270a0547c05cc45b08c47ece5c0e29425b",
      "shards": 1,
      "bytes": 736015744,
@@ -1988,7 +1988,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-1.2B-Instruct",
      "file": "LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
-     "revision": "7a6204d4189f9ee83f20ed380007194866c3b94f",
+     "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
      "sha256": "8d3a4d73e121166ad377e9c51148d38ee383c223661f4219e01f22a0fe1d4a1a",
      "shards": 1,
      "bytes": 736220768,
@@ -1999,7 +1999,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-1.2B-Instruct",
      "file": "LFM2.5-1.2B-Instruct_int4_v0200.litertlm",
-     "revision": "7a6204d4189f9ee83f20ed380007194866c3b94f",
+     "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
      "sha256": "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e",
      "shards": 1,
      "bytes": 737427456,
@@ -2010,7 +2010,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-1.2B-Instruct",
      "file": "LFM2.5-1.2B-Instruct_int8.litertlm",
-     "revision": "7a6204d4189f9ee83f20ed380007194866c3b94f",
+     "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
      "sha256": "ed8201f88a1a116218bf03cf7cc5c33accdc2f6f502aa8d682f616beea1ec870",
      "shards": 1,
      "bytes": 1247091440,
@@ -2028,7 +2028,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-1.2B-Instruct",
      "file": "LFM2.5-1.2B-Instruct_int8_ekv2048.litertlm",
-     "revision": "7a6204d4189f9ee83f20ed380007194866c3b94f",
+     "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
      "sha256": "893769f8e834e60fe4a82b15acc015c07c9cd4b415dc53d0eb9f787f6166be3e",
      "shards": 1,
      "bytes": 1214513152,
@@ -2046,7 +2046,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/LFM2.5-1.2B-Instruct",
      "file": "LFM2.5-1.2B-Instruct_int8_v0200.litertlm",
-     "revision": "7a6204d4189f9ee83f20ed380007194866c3b94f",
+     "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44",
      "sha256": "1daff49ce91983f18e7f55eaa55e61e370ca960435d390dad2d962fb75bc8f30",
      "shards": 1,
      "bytes": 1248985088,
@@ -2143,6 +2143,24 @@
      "bytes": 1246255456,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "sha256": "1c478f7e3a281a3a53d98f35af22a975ad2c326832ffb83a6c7703d7a92ca321",
+     "shards": 1,
+     "bytes": 728261376,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -2253,14 +2271,9 @@
       "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_gpu.litertlm",
       "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q4_0.gguf (body 4, embedding 6)",
-       "unsloth/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q4_0.gguf (body 4, embedding 6)",
-       "bartowski/LiquidAI_LFM2.5-1.2B-Instruct-GGUF/LiquidAI_LFM2.5-1.2B-Instruct-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf"
+     ],
      "mlx-swift": {
       "missing": "no public file at these bits in every group"
      }
@@ -2906,6 +2919,24 @@
      "answers": {}
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "sha256": "7502b6dc906f10a2bc9c359c30bb05eb3aefc44448b660afdb768fe865c3310c",
+     "shards": 1,
+     "bytes": 728261376,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "LiquidAI/LFM2.5-1.2B-Thinking-MLX-4bit",
      "file": "",
@@ -3012,13 +3043,9 @@
       "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_gpu.litertlm",
       "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q4_0.gguf (body 4, embedding 6)",
-       "unsloth/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf"
+     ],
      "mlx-swift": {
       "missing": "no public file at these bits in every group"
      }
@@ -5575,6 +5602,24 @@
      "answers": {}
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "sha256": "64d0e3b6a8744e2a31978a59c082ab19c5c5fd7264fa01a6701f22858ee3c050",
+     "shards": 1,
+     "bytes": 1657383296,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-2.6B_LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "LiquidAI/LFM2.5-2.6B-MLX-8bit",
      "file": "",
@@ -5681,13 +5726,9 @@
       "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4.litertlm",
       "litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q4_0.gguf (body 4, embedding 6)",
-       "bartowski/LiquidAI_LFM2.5-2.6B-GGUF/LiquidAI_LFM2.5-2.6B-Q4_0.gguf (body 4, embedding 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf"
+     ],
      "mlx-swift": {
       "missing": "no public file at these bits in every group",
       "other_files": [
@@ -10431,7 +10472,7 @@
    "name": "Gemma 4 26B A4B",
    "base": "google/gemma-4-26B-A4B-it",
    "released": "2026-03-11",
-   "params_b": 25.2,
+   "params_b": 25.81,
    "why": [
     "aa-desktop",
     "core"
@@ -10452,7 +10493,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/gemma-4-26B-A4B-it-litert-lm",
      "file": "gemma-4-26B-A4B-it.litertlm",
-     "revision": "c2f33ac937f1d263dd8f73b6b55b11fadb85e27b",
+     "revision": "788bd329d7d49457da2750fc83897fb99abce641",
      "sha256": "458a7fef09df6f761e8319d6114db2993f0d858b5adc536b93bf8b51a597bc7e",
      "shards": 1,
      "bytes": 16906960896,
@@ -10526,6 +10567,24 @@
      "answers": {}
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf",
+     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "sha256": "fd92d3dd3b149f816dac246527ef8848cfd4bba286f8625509ea2344e505b137",
+     "shards": 1,
+     "bytes": 14249047136,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_gemma-4-26B-A4B-it_gemma-4-26B-A4B-it-Q4_0-pure.gguf__cpu.json"
+      }
+     }
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "mlx-community/gemma-4-26b-a4b-it-4bit",
      "file": "",
@@ -10553,12 +10612,9 @@
      "litert-lm": [
       "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/google_gemma-4-26B-A4B-it-GGUF/google_gemma-4-26B-A4B-it-Q4_0.gguf (body mixed, embedding 6)"
-      ]
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf"
+     ],
      "mlx-swift": [
       "mlx-community/gemma-4-26b-a4b-it-4bit"
      ]

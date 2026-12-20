@@ -1962,6 +1962,36 @@
    }
   }
  },
+ "1c478f7e3a281a3a53d98f35af22a975ad2c326832ffb83a6c7703d7a92ca321": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 4.959,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1035993088,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 134217728,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "1d218584fce6d80d40d5321d5527603f71204c23fb22d0117d68d5acc4097759": {
   "read_from": "lmstudio-community/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0.gguf",
   "format": "gguf",
@@ -7605,6 +7635,36 @@
    }
   }
  },
+ "64d0e3b6a8744e2a31978a59c082ab19c5c5fd7264fa01a6701f22858ee3c050": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 4.889,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2434793472,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "653a2952162c2739a86dd78d59fd18a754666deb3d314bb106b9d093933240fc": {
   "read_from": "litert-community/Nanbeige4.2-3B/model_fp32act.litertlm",
   "format": "litertlm",
@@ -8532,6 +8592,36 @@
     },
     "forms": {
      "8-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "7502b6dc906f10a2bc9c359c30bb05eb3aefc44448b660afdb768fe865c3310c": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 4.959,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1035993088,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 134217728,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
     }
    }
   }
@@ -18517,6 +18607,38 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "fd92d3dd3b149f816dac246527ef8848cfd4bba286f8625509ea2344e505b137": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf",
+  "format": "gguf",
+  "bpw": 4.512,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 24494243840,
+    "bpw": 4.512,
+    "width": "4",
+    "widths": {
+     "4": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "Q4_0": 0.9996,
+     "F32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 738197504,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
     }
    }
   }
