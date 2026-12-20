@@ -1,0 +1,67 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T08:02:36+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "core-ai-ane core-ai/qwen3-1.7b-stock-ctx2048 long-context-1024-gen256 (1.0.0-10-gbd3c539)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also want each item explained with two full s…",
+   "run_rules": {
+    "2F5D7C5B-BC24-447A-A12C-F4BF68566352": [],
+    "3631C9BF-44C8-4B6B-97E2-0039058D06BB": [],
+    "5702DF99-684C-4D52-B3DF-9EBD3023CA01": [],
+    "D9CC8D31-3A0E-4E5D-95B2-E2303EB354D5": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "786AB85D-8D45-4FB5-907A-4426DAE2FC0D": [],
+    "8EBF3B93-CB9A-42B6-94EA-263C72CA006A": [],
+    "ACA7C4EB-FCA7-4F33-AF02-0C54C105D4A9": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. And I need to number them and give two full sentences eac…",
+   "run_rules": {
+    "68A0ADCC-FB5A-4E95-8F1D-B5EEF5010FCA": [],
+    "6E23CCF8-E5AE-463D-8FE1-473900B22174": [],
+    "8EABCA57-80B2-42FA-8248-6B666811AD8D": [],
+    "E273A8E6-AAB7-4532-8B30-ABB0D2233B34": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "34F767CA-D08D-4B12-A8CB-9C1BD3452F27": [],
+    "C6F49D60-55EC-46AD-8449-2EF2264C5F60": [],
+    "ED4C2FFE-DC09-40BF-AC75-54001A4170FE": []
+   }
+  }
+ }
+}
