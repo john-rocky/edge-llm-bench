@@ -1,0 +1,113 @@
+{
+ "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-mac",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/retake-2026-12-21-m4max.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-21 00:10:56",
+ "ended": "2026-12-21 00:14:38",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.987 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 493.1494996111949,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+     "median": 499.62018360503987,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+     "median": 499.62018360503987,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+     "median": 499.62018360503987,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9870487938514506
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": 425.5591242885974,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+     "median": 431.72230268517865,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+     "median": 431.72230268517865,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+     "median": 431.72230268517865,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.985724206606311
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-21-dashboard-v1-m4max-retake-gemma4e2b-gpu-short-chat-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "retake": {
+  "ids": [
+   "2026-12-20-m4max-gemma4e2b-gpu-short-chat"
+  ],
+  "cells_file": "logs/dashboard-job/retake-2026-12-21-m4max.cells",
+  "rows": [
+   "mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3",
+   "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3",
+   "mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60"
+  ]
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

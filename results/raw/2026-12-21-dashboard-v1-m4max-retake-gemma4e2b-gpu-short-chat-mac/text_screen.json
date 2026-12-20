@@ -1,0 +1,53 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T00:14:40+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "2B5B6EE7-1A3B-4DB1-BBB4-875D6752ED99": [],
+    "577DD844-C09A-4A90-B1D6-BDB646F32C84": [],
+    "CFACE559-4319-407D-A8F9-00AAA327C200": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine a computer or a device (like your phone, a smart watch, or a camera) that has a **small, smart brain** built right inside it. **On-device AI simply mea…",
+   "run_rules": {
+    "362BB95A-364A-43BD-BCD5-31F5F8B872F4": [],
+    "7236E802-EF1B-4935-8FF2-0C578EF4E991": [],
+    "9AE83807-8A2E-4B61-B4CB-9A802D05B7AD": [],
+    "D4B0517E-9D1E-4AF6-B8CA-ECD778CDA4A9": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "0A41F840-7792-4140-A1E7-1EC4C0D92B0E": [],
+    "1469253D-5038-4AC0-93A4-6678B7C53E8E": [],
+    "C321717F-F20B-4EEE-973A-C300753FF164": []
+   }
+  }
+ }
+}
