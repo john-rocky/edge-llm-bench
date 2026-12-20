@@ -1,0 +1,105 @@
+{
+ "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-mac",
+ "phase": "payload",
+ "cells": "matrices/rungs/m4max-a-qwen3-0.6b-chat.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-20 22:25:14",
+ "ended": "2026-12-20 22:49:53",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.986 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 510.31074693790777,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+     "median": 517.7377311922527,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+     "median": 517.7377311922527,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+     "median": 517.7377311922527,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9856549295002279
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": 422.46565690861655,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+     "median": 420.9595687266136,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+     "median": 420.9595687266136,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+     "median": 420.9595687266136,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.003577750201899
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-20-dashboard-v1-m4max-a-qwen3-0.6b-chat-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 10,
+ "cells_with_records": 10,
+ "flagged": [
+  "GATE_FAIL onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat first='SPREAD 8.2' retry='SPREAD 6.3' (retry kept; \u26a0 downstream)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

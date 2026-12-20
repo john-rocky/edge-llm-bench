@@ -1,0 +1,1 @@
+GATE_FAIL onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat first='SPREAD 8.2' retry='SPREAD 6.3' (retry kept; ⚠ downstream)
