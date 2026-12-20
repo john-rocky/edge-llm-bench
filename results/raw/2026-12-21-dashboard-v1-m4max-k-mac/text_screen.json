@@ -1,0 +1,340 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T06:01:11+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time image generation** – A phone can instantly generate and display new, high-quality images—such as a photo of a person or a scene—directly from a …",
+   "run_rules": {
+    "229222B3-0ED0-4E21-9EFF-000A89CAFEF7": [],
+    "9815E4EB-A918-4653-BD0C-CC9049BC56D4": [],
+    "AD15EB72-4F7F-4FE5-8FF2-8E6B0B8E8345": [],
+    "F5689121-3D7E-494B-BD4B-BFBEB5D35D7D": []
+   }
+  },
+  "litert-lm litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **On-device inference**: A phone can run a trained AI model locally, delivering real-time predictions without sending data to a remote server, which is impo…",
+   "run_rules": {
+    "0661CFF7-6B9A-45E5-B38A-36E0C555CBAE": [],
+    "34D41F61-E12E-4D1A-92F0-8139BD273984": [],
+    "41356FCF-F3C4-4E4D-9284-C0EDC4EC3E44": [],
+    "F498A7CB-E384-4A2E-A472-7C3B44BDADBB": []
+   }
+  },
+  "litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user request. The user says: \"[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a…",
+   "run_rules": {
+    "7FE84379-F889-44E9-A347-D3164EE157E8": [],
+    "87C04343-C495-4FF3-B54C-8287718509CB": [],
+    "8CAB85CB-F109-4FAA-A1FC-B0BC25E8EF92": [],
+    "ECF15679-514F-42BC-A172-18DA38D5492F": []
+   }
+  },
+  "litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. A phone can access private Wi-Fi networks without a network connection, which a cloud-based service cannot provide. 2. It can perform real-time machine lear…",
+   "run_rules": {
+    "25C4308B-5988-4B3C-B894-E5518EFC011B": [],
+    "852F139E-B88C-4C57-BEB5-EC7C6379C773": [],
+    "A7C2D400-34A9-4261-A7DA-64304DFAE129": [],
+    "C10065DD-C34C-4847-9E5B-870399CDB8BE": []
+   }
+  },
+  "litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time location tracking without data storage. A phone can detect your current position as you move, enabling navigation and safety features without need…",
+   "run_rules": {
+    "495596EB-892C-4BCC-A60A-E866C98C67C8": [],
+    "61A305D6-F6D7-4C62-A03B-9685FFB7489A": [],
+    "B60F8EE0-DAF8-4A2B-8DCE-3A73A3E4A6F3": [],
+    "BC186A89-CEC3-471E-9029-E2553D4B02DC": []
+   }
+  },
+  "litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Object Recognition**: On-device AI allows a phone to instantly identify objects in real-time without needing to upload them to the cloud. This c…",
+   "run_rules": {
+    "27A1502A-14B6-4937-B9DD-3A030A5B4168": [],
+    "2DB274B9-E6A5-41F7-A49B-10DC3F691F34": [],
+    "2F1D3E48-77C4-4DE0-81DF-B1CBDD0A8D1E": [],
+    "A3880F15-7DD2-4F33-84CE-6F431A49D9C2": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user provided 25 numbered blocks of filler text, each with the same content. They want me to list 25 distinct things that on-device AI allows a phone…",
+   "run_rules": {
+    "4F4F0792-B3AE-4F6C-BB25-66D587572A44": [],
+    "5E972168-8A57-471F-A2E9-1AEBBDAB5EBD": [],
+    "95900959-5E17-447A-BBC0-5A48BB58193D": [],
+    "BAFE3434-4851-46E2-AD86-1B74102A09DE": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full sentence…",
+   "run_rules": {
+    "2201ED36-4196-4D93-A350-E8DD5A5E2696": [],
+    "7CE38FEA-1D28-4B52-BE8E-AF0AF5A2F4FB": [],
+    "85ED4FC0-BC31-4ECE-87C1-DA8490ABEC68": [],
+    "E4959DAD-9665-4F46-B668-71B521532E79": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text, but it requires a human to pause, review the output, and decide whether to trust the tr…",
+   "run_rules": {
+    "612B757D-3619-4467-A007-F172140AD131": [],
+    "616A25F2-AB62-4E52-8170-8C550C858235": [],
+    "6BD369B5-F742-4AF8-8074-D0F66F46C00A": [],
+    "E1A10288-C6F7-4120-9AF6-AD39F733F649": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Local voice recognition** On-device AI can process spoken commands directly within the phone's microphone and neural engine, eliminating the need to trans…",
+   "run_rules": {
+    "157197B6-47A8-42B0-8409-01650B6BB9CF": [],
+    "5CF5D5DF-86F6-4A2B-A110-C076C6AD3DC5": [],
+    "8FC74189-3D71-45A4-9D4A-35A230B5FC73": [],
+    "EEEA2688-FEC2-4CBD-9316-7C1033A685F5": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Local voice recognition** On-device AI can process spoken commands directly within the phone's microphone and neural engine, eliminating the need to trans…",
+   "run_rules": {
+    "12C34CA6-8A1A-412C-9977-FABD65DCBF66": [],
+    "946A1DFE-175B-49DD-82A1-09C350CB9EE5": [],
+    "9910967D-DFFC-4C3A-B6CF-345E8C950D43": [],
+    "DA211E7C-0576-4473-88ED-A106AF040C6C": []
+   }
+  },
+  "litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI enables real-time language translation with zero latency, allowing for seamless, face-to-face conversation without the delay inherent in sendin…",
+   "run_rules": {
+    "22B8D4F5-875C-46A3-917F-E8BDCCFCCA73": [],
+    "5888F9BC-1342-4C7C-A17F-9853696195A2": [],
+    "5B230584-7706-42FD-A975-859FFBF0F3DA": [],
+    "609980FC-2002-4AFB-8A16-1B401D22958B": []
+   }
+  },
+  "litert-lm litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "FAIL",
+   "rules": [
+    "reply-empty",
+    "reply-loop",
+    "reply-off-task"
+   ],
+   "runs": 4,
+   "runs_off": 4,
+   "detail": "4 of 4 replies empty or near-empty; 4 of 4 replies a repetition loop; 4 of 4 replies name none of the prompt's subject terms (sample: '1. 手机可以实时查看视频通话，无需等待。 2. 手机可以实时查看视频通话，无需等待。 3. 手机可以实时查看视频通话…')",
+   "sample": "1. 手机可以实时查看视频通话，无需等待。 2. 手机可以实时查看视频通话，无需等待。 3. 手机可以实时查看视频通话，无需等待。 4. 手机可以实时查看视频通话，无需等待。 5. 手机可以实时查看视频通话，无需等待。 6. 手机可以实时查看视频通话，无需等待。 7. 手机可以实时查看视频通话，无需等待。 8. 手机…",
+   "run_rules": {
+    "07CB92BE-A97A-4D27-9070-743AE936B80F": [
+     "reply-empty",
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "25F13824-0BD4-4285-912E-93C3374ACF78": [
+     "reply-empty",
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "B7667569-BF9F-4A0E-A072-FFB765D071E2": [
+     "reply-empty",
+     "reply-loop",
+     "reply-off-task"
+    ],
+    "FA17F9DD-51AA-48E8-A08E-3B4BE79C6A97": [
+     "reply-empty",
+     "reply-loop",
+     "reply-off-task"
+    ]
+   }
+  },
+  "llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that a phone's on-device AI can do that a cloud model can't. Each item needs two full sentences, and…",
+   "run_rules": {
+    "168FFE6C-EE6C-4F45-8058-A6B4C13D4603": [],
+    "39AC356D-9CC4-4A76-B34E-6E913A393B4F": [],
+    "BA0135BC-F7A5-435F-A29A-B49BEB4B65DE": [],
+    "D87DDEA0-3E13-4B5E-BCED-9839673F4C1C": []
+   }
+  },
+  "llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that cloud models can't. They also want each item numbered and explained wi…",
+   "run_rules": {
+    "30F0EA41-0875-4862-A8C7-E23855574B76": [],
+    "94DD702F-C3CF-40FD-8E8F-480B7E32D1AA": [],
+    "B471DE23-C7BC-4F2F-9DB7-452D3B8B0D92": [],
+    "E6DB8EB8-CE1D-4AF9-882D-37A62C2519E6": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model requires a human to manually select a language pair and wait for the translation to complete, whereas a phone…",
+   "run_rules": {
+    "9905494F-56DA-4145-8BA0-B1CE3EFF61CF": [],
+    "9DCF5F5A-CC13-457C-A9B2-C9A2FB0ED0AA": [],
+    "C6631ABF-EB68-4457-A557-3C154FAE2306": [],
+    "D3055C1E-2937-46BF-8EDE-6190DA5CB703": []
+   }
+  },
+  "llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give e…",
+   "run_rules": {
+    "1B1E4150-AFBD-4EE3-943E-E53D8254D83B": [],
+    "41E7933F-7DAB-4754-ADDC-7B714970197B": [],
+    "495B085F-806B-4B87-AD64-F1D6C5AD63E0": [],
+    "5A83B5A7-A199-4E05-A8D8-3C50FDA9FA40": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-0.6B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user provided 25 numbered blocks of filler text, each with the same content. They want me to list 25 distinct things that on-device AI can do…",
+   "run_rules": {
+    "1252C3E0-94E0-4AC0-B2B7-92E04DF1B4A8": [],
+    "3E1737B6-D3E8-42CC-B166-C877A047AB88": [],
+    "6AF97772-3538-4244-95DF-11D51FF6C5B1": [],
+    "898AB114-C8A8-41B0-B279-93E9DF94CC6C": []
+   }
+  },
+  "mlx-swift Qwen/Qwen3-1.7B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two full …",
+   "run_rules": {
+    "1DE586B5-399A-4054-962B-A9C60E2E84E1": [],
+    "7F8AE4F6-15ED-45E3-BB64-1DB95287DBA8": [],
+    "8601ECF9-4DCC-416C-8A73-530EF0A294FF": [],
+    "FD336975-EC78-47C6-80E3-E9BF1C88DB5E": []
+   }
+  },
+  "mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final answer: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and…",
+   "run_rules": {
+    "0670C97A-BA3B-4CEA-B312-8A604C6C8EAF": [],
+    "22B682F5-1654-4A46-8A99-443A4BFE3EC6": [],
+    "29F6398F-0033-468A-9040-55730D9BA7B6": [],
+    "2CA98AE1-D405-4748-85EC-4C4187881841": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "167C92E9-7E30-4D7C-A376-CB65BDB0A27F": [],
+    "68E9C1EE-869B-4851-B878-F4E9436763EC": [],
+    "CCA5C110-A196-4A66-9A47-0385B941D716": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-0.8B-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Automatic Video Analysis** A cloud model cannot process video streams in real-time without a dedicated server, whereas a phone's built-in camera and AI en…",
+   "run_rules": {
+    "288F7004-D9BA-451C-9C65-F007F4A1C337": [],
+    "AADEDC82-DE59-4CDC-9D23-82A89E295A9E": [],
+    "D1D842BD-93E3-4C9B-BA7D-9B0E225CC97E": [],
+    "DA31170C-B298-4E2B-821D-56CEB2161E64": []
+   }
+  }
+ }
+}
