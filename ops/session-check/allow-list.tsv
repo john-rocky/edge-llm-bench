@@ -114,3 +114,5 @@ flagged	2026-12-19-dashboard-v1-m4max-updates-mac	litert-community/Xiaomi-OCR-0/
 failures	2026-12-19-dashboard-v1-*-updates-android	litert-community/Xiaomi-OCR-0 long-context-1024-gen256 rc=1	1265ebe6ab	Xiaomi-OCR-0, an OCR model, fails the text check of the text task on both files
 text-fail	2026-12-19-dashboard-v1-*-updates-android	litert-community/Xiaomi-OCR-0 long-context-1024-gen256	1265ebe6ab	Xiaomi-OCR-0, an OCR model, fails the text check of the text task on both files
 flagged	*-dashboard-v1-m4max-*	Xiaomi-OCR-0/Xiaomi-OCR-0_int8	1265ebe6ab	Xiaomi-OCR-0, an OCR model, repeats one line on the text task on both files (the Mac weekly parts too)
+failures	2026-12-20-dashboard-v1-m4max-c-mac	core-ai/qwen3-0.6b-stock-ctx2048	3d0bcac8	the Core AI Qwen3 0.6B cells failed at load ([warmup] nilError, a stale specialization cache entry); no records this week
+partial	2026-12-20-dashboard-v1-m4max-c-mac	*	3d0bcac8	SESSION.json counted 18 of 24 before the four native cells were imported by hand; 22 have records, the 2 Qwen3 0.6B cells failed
