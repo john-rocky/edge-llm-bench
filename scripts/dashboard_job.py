@@ -277,8 +277,11 @@ def pgrep(pattern):
             continue
         # an agent tool's wrapper whose prompt argument names the pattern (2026-12-20 19:10: a read-only
         # Codex run's prompt named bench_matrix_mac.sh, and every Mac sitting reported BUSY)
+        # A shell given its program with -c is a wrapper whose text names the pattern, never the capture: the
+        # capture it starts is a process of its own, matched on its own line (2026-12-21 06:53: an agent's
+        # `zsh -c` holding a prompt that named bench_matrix_mac.sh made five Mac sittings report BUSY)
         first = parts[2].split(None, 1)[0] if len(parts) > 2 else ""
-        if os.path.basename(parts[1]) in ("bash", "sh", "zsh") and os.path.basename(first) == "pc_run.sh":
+        if os.path.basename(parts[1]) in ("bash", "sh", "zsh") and (first == "-c" or os.path.basename(first) == "pc_run.sh"):
             continue
         lines.append(ln)
     return lines

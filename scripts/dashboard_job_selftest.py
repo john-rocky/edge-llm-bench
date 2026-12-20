@@ -169,6 +169,21 @@ def main():
         if saved is not None:
             os.environ["BENCH_EXTRA_CATALOG"] = saved
 
+    # the busy check reads a process, not text that names one: a shell given its program with -c, or an agent
+    # wrapper, whose argv names the capture script is not a capture (2026-12-21 06:53: five Mac sittings BUSY)
+    fake_l = ("101 /bin/zsh -c source x; bash pc_run.sh dir -- 'read scripts/bench_matrix_mac.sh'\n"
+              "102 /bin/bash /x/pc_run.sh dir -- prompt naming bench_matrix_mac.sh\n"
+              "103 /bin/bash /x/scripts/bench_matrix_mac.sh run m.cells\n"
+              "104 /usr/local/bin/codex exec prompt naming bench_matrix_mac.sh\n")
+    real_sh = dj.sh
+    dj.sh = lambda cmd, **kw: (0, fake_l if "-fl" in cmd else "101\n102\n103\n104\n")
+    try:
+        seen = [ln.split()[0] for ln in REAL_PGREP("bench_matrix_mac.sh")]
+    finally:
+        dj.sh = real_sh
+    ok(seen == ["103"], f"busy check: only the running capture script counts, not a -c shell, a pc_run wrapper or "
+                        f"an agent whose text names it ({seen})")
+
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
