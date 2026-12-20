@@ -131,8 +131,9 @@ def standard_licence(raw: bytes) -> str | None:
 
 def read_licence(base: str, today: str) -> dict:
     """The licence of the model's own repo. `read` is set only when the repo's licence file is a standard Apache-2.0 or
-    MIT text. A publisher that names one of those two on its own card and ships no file gives `declared`: enough to
-    measure files others published, not to make or host one. Anything else waits for a person."""
+    MIT text. A Hub tag naming one of those two, with no file in the repo, gives `declared`: enough to measure files
+    others published, not to make or host one. A sentence of the card or README naming one of them is read by a person
+    and recorded with `licence --note` (quoted, with the revision). Anything else waits for a person."""
     info = model_bits.hub_json(f"models/{base}")
     names = [s["rfilename"] for s in info["siblings"]]
     tag = next((t.split(":", 1)[1] for t in info.get("tags", []) if t.startswith("license:")), None)
