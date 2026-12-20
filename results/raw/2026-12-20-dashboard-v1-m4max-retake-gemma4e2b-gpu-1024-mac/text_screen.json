@@ -1,0 +1,53 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-20T11:59:29+09:00",
+ "written_by": "scripts/session_check.py 3d0bcac8",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "3D3E9C3E-67F6-4A2F-B7F8-3CE02C52CD05": [],
+    "76A8EE1C-58E1-4F17-93D9-CBCF23C59F8A": [],
+    "DC68BE42-CCF3-4B21-AA15-768BD39029EC": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time, low-latency processing of immediate sensor data:** On-devic…",
+   "run_rules": {
+    "5E3E1F69-ACA9-4E08-9416-A613896523C9": [],
+    "5E46DACC-4EF9-4C38-B27F-D4F8730EB5FF": [],
+    "C304AD27-FC50-47AD-84C1-2AF91BEB1CB9": [],
+    "F797171D-5A43-4DA3-A857-D561B1AE7957": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "66705A35-2434-465D-8AF2-0EA96759C540": [],
+    "876C9C6B-882E-4122-B89D-973A6A7DA381": [],
+    "EFC054DE-D9C1-4A0D-8D73-35EE72D0EAC9": []
+   }
+  }
+ }
+}
