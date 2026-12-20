@@ -164,7 +164,7 @@ class CellsContract(unittest.TestCase):
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
         for part, count in (("android-t", 6), ("ios-t", 6), ("mac-t", 6), ("mac-u", 9)):
             platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
-            added = [r[0] for r in rows(part) if r[1] == platform and r[4] == TASK]
+            added = [r[0] for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
             self.assertEqual(len(added), count)
             defined.update(added)
         self.assertEqual(weekly, defined)
@@ -230,7 +230,9 @@ class AndroidLaunchContract(unittest.TestCase):
 
     def test_llama_rows_allocate_2048_and_write_one_record(self):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
-        self.assertEqual(len(cells), 7)
+        # 7 pinned rows, each with its beside=<tag> twin (the same launch on a newer release)
+        self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 7)
+        self.assertEqual(len([c for c in cells if c["opts"].get("beside")]), 7)
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
@@ -278,8 +280,10 @@ class AndroidLaunchContract(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(campaign.main(), 0)
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
-        long = [p for p in plan if TASK in p.get("cell", "")]
+        long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
+        # each llama.cpp CPU 1024 row but the anchor's also runs beside a newer release (beside=<tag>)
+        self.assertEqual(len([p for p in plan if TASK in p.get("cell", "") and "beside=" in p["cell"]]), 3)
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
             if p["binary"] == "litert_lm_advanced_main":
