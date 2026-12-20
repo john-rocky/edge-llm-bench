@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -839,18 +840,26 @@ def main():
     engines = os.path.join(state, "engines.txt")
     real_pgrep = dj.pgrep
     dj.pgrep = lambda pattern: []   # host drivers of other jobs are not this test's business
-    # the base attempt() picks today: the first -r<n> whose anchor phase is not on disk (a real S26 sitting of
-    # the day has its dirs in results/raw: 2026-11-02 JST made this read -r2)
-    base, n = f"{datetime.date.today().isoformat()}-dashboard-v1-s26", 1
-    while os.path.isdir(os.path.join(dj.ROOT, dj.campaign_rel(base + (f"-r{n}" if n > 1 else "") + "-anchor",
-                                                              "android"))):
-        n += 1
-    base += f"-r{n}" if n > 1 else ""
+    # Recreate a day with an earlier sitting, independently of today's real campaign dirs.
+    # A weekly sitting picks -r2; an explicit --cells run uses the requested attempt (1).
+    class PlanDate(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls(2099, 1, 1)
+
+    cells_base = f"{PlanDate.today().isoformat()}-dashboard-v1-s26"
+    weekly_base = f"{cells_base}-r2"
+    plan_root = os.path.join(tmp, "plan-root")
+    os.makedirs(os.path.join(plan_root, dj.campaign_rel(f"{cells_base}-anchor", "android")))
+    os.makedirs(os.path.join(plan_root, "matrices"))
+    shutil.copyfile(os.path.join(ROOT, sched["anchors"]), os.path.join(plan_root, sched["anchors"]))
 
     def plan(cells=None):
         args = argparse.Namespace(suffix=None, dry_run=True, cells=cells)
         buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
+        with (mock.patch.object(dj, "ROOT", plan_root),
+              mock.patch.object(dj.datetime, "date", PlanDate),
+              contextlib.redirect_stdout(buf)):
             code, reason, _, _ = dj.attempt(sched, "s26", s26, 1, args)
         return code, reason, buf.getvalue()
 
@@ -861,17 +870,17 @@ def main():
     if os.path.exists(engines):
         os.remove(engines)
     code, reason, text = plan()
-    ok(code == dj.EXIT_OK and matrix_line(text, half, f"{base}-h1"),
+    ok(code == dj.EXIT_OK and matrix_line(text, half, f"{weekly_base}-h1"),
        f"build absent: the storage half still runs (exit {code})")
-    ok(not matrix_line(text, side, f"{base}-npu") and f"skipping {side}: side build not on the phone ({tool};" in text,
+    ok(not matrix_line(text, side, f"{weekly_base}-npu") and f"skipping {side}: side build not on the phone ({tool};" in text,
        "build absent: the side-build file has no bench matrix line, the skip names its missing tool")
     ok(reason == "ok; skipped, side build not on the phone: side-android-s26-short.cells",
        f"build absent: the sitting's reason names the skipped file for the ledger: {reason!r}")
     with open(engines, "w") as fh:
         fh.write(tool + "\n")
     code, reason, text = plan()
-    ok(code == dj.EXIT_OK and reason == "ok" and matrix_line(text, half, f"{base}-h1")
-       and matrix_line(text, side, f"{base}-npu") and "side build not on the phone" not in text,
+    ok(code == dj.EXIT_OK and reason == "ok" and matrix_line(text, half, f"{weekly_base}-h1")
+       and matrix_line(text, side, f"{weekly_base}-npu") and "side build not on the phone" not in text,
        f"build present: both run, the extra file as its own session under its tag (-npu): {reason!r}")
     ok(any("gtimeout --kill-after=60 14400 " in ln and f"bench matrix {side} " in ln for ln in text.splitlines()),
        "build present: the extra file's session runs under its own timeout_hours (4 h)")
@@ -893,13 +902,13 @@ def main():
     ok("[dry-run] adb shell rm -rf /data/local/tmp/llmbench/models/fake.gguf " in text,
        "0.5 GB free: the copy no file of this device or anchor uses (fake.gguf) would go")
     ok(f"for {half} — not started (needs a human look at the device storage) [dry-run]" in text
-       and code == dj.EXIT_OK and matrix_line(text, half, base),
+       and code == dj.EXIT_OK and matrix_line(text, half, cells_base),
        "0.5 GB free, under the 1 GB headroom: the --cells file would not start (a dry run says so, its plan "
        "line stays, exit 0)")
     with open(df_kb, "w") as fh:
         fh.write("30000000")   # 30 GB free
     code, reason, text = plan(cells=half)
-    ok("not started" not in text and "adb shell rm -rf" not in text and matrix_line(text, half, base),
+    ok("not started" not in text and "adb shell rm -rf" not in text and matrix_line(text, half, cells_base),
        "30 GB free: nothing dropped, the --cells file runs")
     os.remove(df_kb)
     need, unknown = dj.android_push_need_gb("FAKE-S", half)
@@ -918,13 +927,15 @@ def main():
         saved = sys.argv
         sys.argv = ["dashboard_job.py", *argv, "--schedule", sched_path]
         try:
-            with contextlib.redirect_stdout(buf):
+            with (mock.patch.object(dj, "ROOT", plan_root),
+                  mock.patch.object(dj.datetime, "date", PlanDate),
+                  contextlib.redirect_stdout(buf)):
                 code = dj.main()
         finally:
             sys.argv = saved
         return code, buf.getvalue().splitlines()
 
-    want = [f"results/raw/{base}-anchor-android", f"results/raw/{base}-h1-android"]
+    want = [f"results/raw/{weekly_base}-anchor-android", f"results/raw/{weekly_base}-h1-android"]
     code, lines = job("s26", "--dry-run")
     posts = [i for i, ln in enumerate(lines) if "post: $ " in ln]
     done = [i for i, ln in enumerate(lines) if "=== done: OK" in ln]
