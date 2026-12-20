@@ -72,5 +72,34 @@ class LiteRTLMCPUConditionsTests(unittest.TestCase):
             self.assertEqual(rest, partial)
 
 
+    def test_partial_inside_a_character_kept(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "cell.jsonl"
+            console = output.with_suffix(".log")
+            full = (json.dumps({"conditions": {}}) + "\n").encode()
+            partial = '{"note": "é'.encode("utf-8")[:-1]  # cut inside the two-byte character
+            output.write_bytes(full + partial)
+            console.write_text(XNNPACK, encoding="utf-8")
+
+            annotate_records(output, console, 0)
+
+            first, rest = output.read_bytes().split(b"\n", 1)
+            self.assertEqual(json.loads(first)["conditions"]["cpuKernels"], "xnnpack")
+            self.assertEqual(rest, partial)
+
+    def test_bad_complete_last_line_fails(self):
+        # A newline-terminated last line is a complete write: if it does not parse, that is corruption, not a cut.
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "cell.jsonl"
+            console = output.with_suffix(".log")
+            before = (json.dumps({"conditions": {}}) + "\n").encode() + b"{not json}\n"
+            output.write_bytes(before)
+            console.write_text(XNNPACK, encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                annotate_records(output, console, 0)
+            self.assertEqual(output.read_bytes(), before)
+
+
 if __name__ == "__main__":
     unittest.main()

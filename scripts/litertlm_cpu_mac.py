@@ -31,8 +31,8 @@ def annotate_records(output, console, offset):
     for i, line in enumerate(lines):
         try:
             record = json.loads(line)
-        except json.JSONDecodeError:
-            if i == len(lines) - 1:
+        except ValueError:  # JSONDecodeError, or UnicodeDecodeError when cut inside a character
+            if i == len(lines) - 1 and not line.endswith(b"\n"):
                 # A launch killed mid-write (timeout) leaves a partial last line: keep it
                 # byte for byte, as the rest of the runner sees it, and annotate the records before it.
                 updated.append(line)
