@@ -663,8 +663,10 @@ def side_build_tools(cells_file):
         if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "executorch":
             parsers = executorch_parsers()
             runner = parsers.executorch_runner_for(c["opts"].get("file") or c["model_id"])
-            if runner and c["task"].startswith("native-benchmark-"):
-                runner = parsers.EXECUTORCH_NATIVE_RUNNER   # run_cell: forced counts run et_native_bench
+            if c["task"].startswith("native-benchmark-"):
+                # run_cell: forced counts run et_native_bench over llama_main's parts, Qwen 3 only;
+                # it refuses any other family's native row before a launch, so that row needs no tool
+                runner = parsers.EXECUTORCH_NATIVE_RUNNER if runner == "llama_main" else None
             if runner:
                 backend = c["opts"].get("backend", "xnnpack")
                 label = tag or os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
