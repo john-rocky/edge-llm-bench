@@ -365,7 +365,7 @@ run_capture(){
   return "$rc"
 }
 
-native_like(){ # <model-id> -> this campaign folder.s Core AI task record (not native) of the model, for --like
+native_like(){ # <model-id> -> this campaign folder's Core AI task record (not native) of the model, for --like
   python3 - "$OUT" "$1" <<'PY'
 import glob, json, os, sys
 out, mid = sys.argv[1], sys.argv[2]
