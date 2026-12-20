@@ -983,14 +983,17 @@ def main():
                     "backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
                     "android executorch own-export/Qwen3-1.7B-ET1.5.1-vulkan-8da4w-emb8-ctx2048 short-chat "
                     "backend=vulkan local=1 file=Qwen3-1.7B-ET1.5.1-vulkan-8da4w-emb8-ctx2048.pte",
-                    "android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "
-                    "backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte exclude=gone")
+                    "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 native-benchmark-1024x256 "
+                    "backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte",
+                    "android executorch own-export/Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048 short-chat "
+                    "backend=qnn local=1 file=Qwen3-4B-ET1.5.1-qnn-8da4w-emb8-ctx2048.pte exclude=gone")
     ok(dj.side_build_tools(et) == [
         "/data/local/tmp/llmbench/executorch-v1.5.1-vulkan/llama_main",
+        "/data/local/tmp/llmbench/executorch-v1.5.1/et_native_bench",
         "/data/local/tmp/llmbench/executorch-v1.5.1/gemma4_e2e_runner",
         "/data/local/tmp/llmbench/executorch-v1.5.1/llama_main"],
-       "an ExecuTorch row's runner counts as its file's tool: the family's runner under executorch-<tag>[-<backend>]/; "
-       "none for the anchor row or an excluded row")
+       "an ExecuTorch row's runner counts as its file's tool: the family's runner under executorch-<tag>[-<backend>]/, "
+       "et_native_bench for a native-benchmark row; none for the anchor row or an excluded row (its qnn folder is absent)")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it
     # only in its environment (BENCH_ANDROID_SERIAL, read by driver_serial), and one that names
     # no phone either way counts as busy

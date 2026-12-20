@@ -652,7 +652,8 @@ def side_build_tools(cells_file):
     <dev dir>/engines/<tag>/. Excluded rows launch nothing; a file that is not there is left
     to `bench matrix` to report, as before. An ExecuTorch row's runner, pushed by hand as its
     cells file says, counts the same way (since 2026-12-20, when the S26's weekly round took
-    ExecuTorch): <dev dir>/<run_cell.executorch_binname> of the model family's runner."""
+    ExecuTorch): <dev dir>/<run_cell.executorch_binname> of the model family's runner, or of
+    parsers.EXECUTORCH_NATIVE_RUNNER for a native-benchmark row."""
     path = os.path.join(ROOT, cells_file)
     if not os.path.exists(path):
         return []
@@ -660,7 +661,10 @@ def side_build_tools(cells_file):
     for c in load_cells(path):
         tag = c["opts"].get("engine-build")
         if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "executorch":
-            runner = executorch_parsers().executorch_runner_for(c["opts"].get("file") or c["model_id"])
+            parsers = executorch_parsers()
+            runner = parsers.executorch_runner_for(c["opts"].get("file") or c["model_id"])
+            if runner and c["task"].startswith("native-benchmark-"):
+                runner = parsers.EXECUTORCH_NATIVE_RUNNER   # run_cell: forced counts run et_native_bench
             if runner:
                 backend = c["opts"].get("backend", "xnnpack")
                 label = tag or os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
