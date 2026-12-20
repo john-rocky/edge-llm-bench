@@ -450,8 +450,10 @@ def catalog_id(f: dict, compiled: dict) -> str:
 
 
 def gpu_build() -> str:
-    """The Android GPU build the weekly table names, so both tables move together."""
-    builds = set(re.findall(r"^android .* engine-build=(\S+)", WEEKLY.read_text(), re.M))
+    """The Android GPU build the weekly table names, so both tables move together. A beside=<tag> line names the newer
+    release it runs next to its pinned row (docs/dashboard-cells-v1.md), not the table's build."""
+    builds = {m[1] for line in WEEKLY.read_text().splitlines()
+              if " beside=" not in line and (m := re.match(r"android .* engine-build=(\S+)", line))}
     if len(builds) != 1:
         raise ValueError(f"{WEEKLY.name} names {len(builds)} Android GPU builds: {sorted(builds)}")
     return builds.pop()
