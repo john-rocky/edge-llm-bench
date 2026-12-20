@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T01:26:17+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time, zero-latency voice commands:** On-device AI can process voi…",
+   "run_rules": {
+    "22A24E4E-A8A8-40F4-84CF-9F70C718821B": [],
+    "3439DBE3-8C34-4159-A419-46D77FA8AFEF": [],
+    "34863F79-F03F-4ED5-B3CD-AAE5285CDCC7": [],
+    "EF029B51-241A-43CB-AF74-FC2EEE06345C": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time Voice Transcription without Latency:** On-device models can …",
+   "run_rules": {
+    "2C7D5F99-9B41-4D69-8938-9C52027B5ABD": [],
+    "89EDC44A-F939-46D1-AB11-AA815E030317": [],
+    "8BF18EA4-ABEF-415F-8B97-AED184E6CA5C": [],
+    "B07E85E4-6DE8-4A79-B626-9CD2F414AE3C": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "35F4C16C-1568-41D0-A2A6-B6128F5273F3": [],
+    "6C904758-C618-4E0C-803C-3E02D663D47A": [],
+    "F820F2EA-66DA-45CD-8C61-2139E8C43B88": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time Voice Activity Detection (VAD):** The phone can instantly de…",
+   "run_rules": {
+    "19C9AF40-1ADF-41EE-B63E-88764169047A": [],
+    "1F3CBE38-4262-4EA4-A05A-7C979997D19F": [],
+    "812AE2D3-42C4-4B95-9089-4BC026EB008D": [],
+    "F8D31D1C-52FD-44E7-BF52-D490CF483EDD": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time Voice Transcription Offline:** On-device AI can transcribe s…",
+   "run_rules": {
+    "012695A2-9978-49C2-87CD-DED04ECB5824": [],
+    "2065A318-1B08-4DA3-95EC-044BDEFB029E": [],
+    "22ADF09E-D5D4-4AD3-89DF-3F70076DA3D8": [],
+    "9028C33B-2001-45C9-8A2D-24E753F7417B": []
+   }
+  }
+ }
+}
