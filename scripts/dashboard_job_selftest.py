@@ -1672,6 +1672,19 @@ def parts_cases(tmp, dj):
        f"whose newest session is oldest (b), --part names one, --cells none, an unknown --part refused "
        f"({picks}; {unknown})")
 
+    # rungs (2026-12-20): part b split into two short files; a rung's session covers no part, and part b
+    # counts covered once both rungs have an admitted session this week (at the older of the two)
+    r1, r2 = "matrices/rungs/m-b-1.cells", "matrices/rungs/m-b-2.cells"
+    rparts = [dict(p, rungs=[r1, r2]) if p["tag"] == "b" else p for p in dj.device_parts(dev)]
+    g1, g2 = row("now-dashboard-v1-m-b-k1-mac", minutes=50), row("now-dashboard-v1-m-b-k2-mac", minutes=40)
+    rnames = dict(names, **{g1["campaign"]: r1, g2["campaign"]: r2})
+    sess_one = [(now - datetime.timedelta(minutes=50), g1["campaign"])]
+    sess_both = [(now - datetime.timedelta(minutes=40), g2["campaign"]), (now - datetime.timedelta(minutes=50), g1["campaign"])]
+    one, both = dj.part_sessions(rparts, sess_one, rnames), dj.part_sessions(rparts, sess_both, rnames)
+    ok(one["b"] == [] and one["a"] == [] and both["b"] == [sess_both[1]] and both["a"] == [],
+       f"rungs: one rung of part b covers nothing; both cover part b at the older rung's time, and no other part "
+       f"({one}; {both})")
+
     # a dry-run sitting of part a: its own campaign base, the part's file under the device's timeout
     dj.HOLD_KEEPER = None   # an earlier case's --hold-held-by stays in the module
     real = (dj.load_rows, dj.load_admission, dj.load_session_cells, dj.PREFLIGHT["mac"])

@@ -2922,14 +2922,31 @@ def part_sessions(parts, sessions, session_cells):
     covers a device without parts, but a part of another table ("own_set") only by a session of its
     own cells file: the weekly set's rows are not its rows."""
     by_file = {p["cells"]: p["tag"] for p in parts}
+    # a part's "rungs" (since 2026-12-20): its cells split into short files, one session each (one model and
+    # task with every arm and its own anchor, so no comparison crosses sessions). A rung's session covers no
+    # part by itself; the part counts covered at the oldest of its rungs' newest sessions, once every rung
+    # file has one.
+    rung_of = {f: p["tag"] for p in parts for f in p.get("rungs", [])}
+    rung_seen = {p["tag"]: {} for p in parts if p.get("rungs")}
     out = {p["tag"]: [] for p in parts}
     for t, camp in sessions:
-        if is_rerun_file(session_cells.get(camp)):
+        f = session_cells.get(camp)
+        if is_rerun_file(f):
             continue   # a rerun run carries deferred rows (week_rerun), no part
-        tag = by_file.get(session_cells.get(camp))
+        if f in rung_of:
+            seen = rung_seen[rung_of[f]]
+            if f not in seen:   # sessions come newest first: keep each rung's newest
+                seen[f] = (t, camp)
+            continue
+        tag = by_file.get(f)
         for p in parts:
             if tag == p["tag"] or (tag is None and not p.get("own_set")):
                 out[p["tag"]].append((t, camp))
+    for p in parts:
+        seen = rung_seen.get(p["tag"])
+        if seen is not None and len(seen) == len(p["rungs"]):
+            out[p["tag"]].append(min(seen.values()))
+            out[p["tag"]].sort(reverse=True)
     return out
 
 

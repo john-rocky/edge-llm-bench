@@ -68,13 +68,17 @@
           "tag": "b",
           "cells": "matrices/dashboard-text-v1-mac-b.cells",
           "mem_gb": 16,
-          "expected_hours": 1.9
+          "expected_hours": 1.9,
+          "rungs": ["matrices/rungs/m4max-b-gemma-e4b-chat.cells", "matrices/rungs/m4max-b-gemma-e4b-long.cells", "matrices/rungs/m4max-b-qwen3-4b-chat.cells", "matrices/rungs/m4max-b-qwen3-4b-long.cells"],
+          "_rungs_doc": "Since 2026-12-20: the part split into one file per model and task (every arm, its own anchor), for short daytime sittings; the part counts done for the week once every rung has an admitted session (dashboard_job.part_sessions). A night sitting still runs the part whole."
         },
         {
           "tag": "a",
           "cells": "matrices/dashboard-text-v1-mac-a.cells",
           "mem_gb": 16,
-          "expected_hours": 2.5
+          "expected_hours": 2.5,
+          "rungs": ["matrices/rungs/m4max-a-gemma-e2b-chat.cells", "matrices/rungs/m4max-a-gemma-e2b-long.cells", "matrices/rungs/m4max-a-qwen3-0.6b-chat.cells", "matrices/rungs/m4max-a-qwen3-0.6b-long.cells", "matrices/rungs/m4max-a-qwen3-1.7b-chat.cells", "matrices/rungs/m4max-a-qwen3-1.7b-long.cells"],
+          "_rungs_doc": "Since 2026-12-20: as part b."
         },
         {
           "tag": "k",
