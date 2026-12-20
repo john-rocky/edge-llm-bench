@@ -463,6 +463,8 @@ def main() -> int:
     eq(any(g["set"] == "w4e8" for g in ml.gaps(c)), True, "an untied model's w4e8 set is made")
     tied["files"].append({**other, "sha256": tie, "set": "w8"})
     eq(any(g["set"] == "w4e8" for g in ml.gaps(c)), False, "a tied model's w4e8 set is not made")
+    eq([mb.mlx_group(n) for n in ("backbone.embeddings", "model.vision.position_embeddings", "lm_head")],
+       ["embedding", "body", "head"], "an MLX embedding named backbone.embeddings is the embedding")
     return 0
 
 
