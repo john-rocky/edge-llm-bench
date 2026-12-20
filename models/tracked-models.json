@@ -1792,9 +1792,9 @@
     "tag": "apache-2.0",
     "file": null,
     "sha256": null,
-    "read": null,
+    "read": "2026-12-20",
     "declared": "2026-12-18",
-    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "note": "no licence file; the README at revision ac83f813 says \"This repository and MiniCPM model weights are released under the Apache-2.0 License.\" and links the Apache 2.0 text (read 2026-12-20)",
     "texts": {}
    },
    "thinking": null,
@@ -5129,8 +5129,8 @@
     "tag": "apache-2.0",
     "file": null,
     "sha256": null,
-    "read": null,
-    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "read": "2026-12-20",
+    "note": "no licence file; the README at revision d51d4c66 says \"This repository and MiniCPM model weights are released under the Apache-2.0 License.\" and links the Apache 2.0 text; its disclaimer asks for lawful use and the labelling of generated content where required and bans deliberate jailbreaking, and limits no copy or derivative (read 2026-12-20)",
     "declared": "2026-12-19",
     "texts": {}
    },
