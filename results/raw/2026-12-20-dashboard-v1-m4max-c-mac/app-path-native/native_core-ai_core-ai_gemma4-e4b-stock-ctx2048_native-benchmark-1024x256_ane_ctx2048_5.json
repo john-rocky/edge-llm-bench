@@ -1,0 +1,69 @@
+{
+  "conditions": {
+    "instrument": "core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via yardstick --coreai-native-benchmark",
+    "launchIndex": 1,
+    "sampler": "greedy",
+    "seed": 0,
+    "trial": 4,
+    "trials": 4,
+    "warmupTrials": 1
+  },
+  "device": {
+    "batteryLevel": -1,
+    "batteryState": "unknown",
+    "buildConfiguration": "Release",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "Mac16,9",
+    "physicalMemoryMB": 131072,
+    "processorCount": 16,
+    "systemName": "macOS",
+    "systemVersion": "Version 27.0 (Build 26A428)"
+  },
+  "engineArtifact": null,
+  "engineVersion": "1.0.0-10-gbd3c539",
+  "id": "C24F7F89-52B7-49A9-87A8-443E2FD0E72F",
+  "metrics": {
+    "coldRun": false,
+    "contextTokensConfigured": 2048,
+    "decodeSeconds": 9.301003,
+    "decodeTokensPerSecond": 27.416,
+    "engineWarmupSeconds": 0.336,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 637.684,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.205,
+    "memoryMedianMB": 863.0,
+    "memoryMedianResidentMB": 1668.0,
+    "memoryPeakDuringDecodeMB": 879.0,
+    "memorySampleCount": 94,
+    "peakThermalState": "nominal",
+    "prepareCacheHit": true,
+    "prepareFootprintPeakMB": 3170.0,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1605.811,
+    "warmupTrialSeconds": 19.003
+  },
+  "model": {
+    "displayName": "Gemma 4 E4B (Core AI stock export, ctx 2048)",
+    "file": "",
+    "hfFilePatterns": [
+      "*"
+    ],
+    "hfRepoId": "",
+    "id": "core-ai/gemma4-e4b-stock-ctx2048",
+    "onDiskSizeMB": 5323,
+    "parameterCountB": 4,
+    "primaryFile": "",
+    "quantization": "4bit_palettized (4bit_palettized.yaml: 4-bit k-means g32; PLE gate/proj 8-bit; per-layer model projection uncompressed; embedding + PLE tables int8)"
+  },
+  "provenance": {
+    "harness": "scripts/import_native_benchmark.py",
+    "rawLog": "results/raw/2026-12-20-dashboard-v1-m4max-c-mac/core-ai_core-ai_gemma4-e4b-stock-ctx2048_native-benchmark-1024x256_ane_ctx2048.jsonl"
+  },
+  "runtime": "core-ai-ane",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-20T00:56:35Z"
+}

@@ -1,0 +1,171 @@
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:123: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with lm.Benchmark(str(path), **options, prefill_tokens=1024, decode_tokens=256,
+W0000 00:00:1797724833.369618 1566675481 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9200, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9260, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f92c0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1797724833.372874 1566675229 llm_litert_npu_compiled_model_executor.cc:4069] Detected NPU prefill size: 128 (signature "prefill_128").
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:103] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:138] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:192] Lazy initializing Dispatch API for GetHooks.
+INFO: [dispatch_api.cc:47] Initializing Apple CoreAI Dispatch backend
+INFO: [compiled_model.cc:1583] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize decode
+2026-12-20 09:00:34.141 Python[25388:1566675229] [LiteRT AppleCoreAI] Deleted MPSGraph temporary folder mpsgraph-25388-2026-12-20_09_00_33-3009174367 (962816916 bytes) after loading 'decode'
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: ~/.cache/edge-llm-bench/litert-lm-npu/c6a1202a829ddd234650c1adaebfa7215c935c8b
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1797724834.156221 1566675229 llm_litert_npu_compiled_model_executor.cc:4192] Overriding use_hw_cache_update_for_npu=false to true because models with a ringbuffer require handwritten KV cache updates.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1797724834.309498 1566675229 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9320, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3faca0, name=GPU WebGPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fad60, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fadc0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797724834.477462 1566675528 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1797724839.098425 1566675528 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f92c0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f9260, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f9200, name=NpuAccelerator
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:123: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with lm.Benchmark(str(path), **options, prefill_tokens=1024, decode_tokens=256,
+W0000 00:00:1797724839.250516 1566675934 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fa8e0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9200, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9260, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1797724839.253844 1566675229 llm_litert_npu_compiled_model_executor.cc:4069] Detected NPU prefill size: 128 (signature "prefill_128").
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:103] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:138] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:192] Lazy initializing Dispatch API for GetHooks.
+INFO: [compiled_model.cc:1583] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize decode
+2026-12-20 09:00:39.982 Python[25388:1566675229] [LiteRT AppleCoreAI] Deleted MPSGraph temporary folder mpsgraph-25388-2026-12-20_09_00_39-263133027 (962816915 bytes) after loading 'decode'
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128
+INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: ~/.cache/edge-llm-bench/litert-lm-npu/c6a1202a829ddd234650c1adaebfa7215c935c8b
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1797724839.996732 1566675229 llm_litert_npu_compiled_model_executor.cc:4192] Overriding use_hw_cache_update_for_npu=false to true because models with a ringbuffer require handwritten KV cache updates.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1797724840.129487 1566675229 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+W0000 00:00:1797724840.292514 1566675964 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1797724844.904933 1566675964 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f9260, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f9200, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3fa8e0, name=NpuAccelerator
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:123: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with lm.Benchmark(str(path), **options, prefill_tokens=1024, decode_tokens=256,
+W0000 00:00:1797724845.068783 1566676347 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fa3a0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fa8e0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9200, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1797724845.072249 1566675229 llm_litert_npu_compiled_model_executor.cc:4069] Detected NPU prefill size: 128 (signature "prefill_128").
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:103] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:138] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:192] Lazy initializing Dispatch API for GetHooks.
+INFO: [compiled_model.cc:1583] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize decode
+2026-12-20 09:00:46.243 Python[25388:1566675229] [LiteRT AppleCoreAI] Deleted MPSGraph temporary folder mpsgraph-25388-2026-12-20_09_00_45-1514682583 (962816916 bytes) after loading 'decode'
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128
+INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: ~/.cache/edge-llm-bench/litert-lm-npu/c6a1202a829ddd234650c1adaebfa7215c935c8b
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1797724846.257717 1566675229 llm_litert_npu_compiled_model_executor.cc:4192] Overriding use_hw_cache_update_for_npu=false to true because models with a ringbuffer require handwritten KV cache updates.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1797724846.387717 1566675229 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+W0000 00:00:1797724846.550624 1566676461 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1797724851.144269 1566676461 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f9200, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3fa8e0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3fa3a0, name=NpuAccelerator
+~/code/edge-llm-bench-weekly-auto/scripts/litertlm_npu_mac.py:123: DeprecationWarning: enable_speculative_decoding is deprecated. Use speculative_decoding_config=SpeculativeDecodingConfig(mode=SpeculativeDecodingMode.ON) (or OFF) instead.
+  with lm.Benchmark(str(path), **options, prefill_tokens=1024, decode_tokens=256,
+W0000 00:00:1797724851.295909 1566676828 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3f9f20, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fa3a0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7bdd3fa8e0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1797724851.299305 1566675229 llm_litert_npu_compiled_model_executor.cc:4069] Detected NPU prefill size: 128 (signature "prefill_128").
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:103] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:138] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:192] Lazy initializing Dispatch API for GetHooks.
+INFO: [compiled_model.cc:1583] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize decode
+2026-12-20 09:00:52.040 Python[25388:1566675229] [LiteRT AppleCoreAI] Deleted MPSGraph temporary folder mpsgraph-25388-2026-12-20_09_00_51-909208923 (962816915 bytes) after loading 'decode'
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize verify
+INFO: [dispatch_delegate.cc:133] DispatchDelegate::Initialize prefill_128
+INFO: [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: ~/.cache/edge-llm-bench/litert-lm-npu/c6a1202a829ddd234650c1adaebfa7215c935c8b
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+W0000 00:00:1797724852.055328 1566675229 llm_litert_npu_compiled_model_executor.cc:4192] Overriding use_hw_cache_update_for_npu=false to true because models with a ringbuffer require handwritten KV cache updates.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+I0000 00:00:1797724852.192711 1566675229 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+W0000 00:00:1797724852.354733 1566676856 tasks.cc:767] Failed to get prefill profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+W0000 00:00:1797724856.932817 1566676856 tasks.cc:860] Failed to get decode profile summary: UNIMPLEMENTED: GetProfileSummary not implemented for backend: LiteRT NPU Compiled Model
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_base.h:304
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3fa8e0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3fa3a0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7bdd3f9f20, name=NpuAccelerator
