@@ -1,0 +1,82 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T02:41:26+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine a computer or a device (like your phone, a smart watch, or a camera) that has a **small, smart brain** built right inside it. **On-device AI simply mea…",
+   "run_rules": {
+    "AA8A400A-3BEE-42C5-A5B1-39CDE5F96BA3": [],
+    "CA99C249-2150-4F17-AE64-99AC565409CD": [],
+    "CD5953C4-1800-4FF3-88CC-C0E00CFA6E60": [],
+    "E5E5C49A-1CEF-4130-A297-277E1231E14A": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big ser…",
+   "run_rules": {
+    "445CB681-C208-44A9-9990-4CA12005EF93": [],
+    "93B4E947-BA2C-4C34-BC7C-2FFC131139F5": [],
+    "ABE2602A-A7C6-4B45-B8A3-7D906244DED0": [],
+    "B22D7276-FFDC-4884-9DC0-A6AAB33B337B": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "752B8D8D-3A97-4CB8-9B10-3AD50B550594": [],
+    "98729B89-7B76-4629-859D-EB3CEC3A9750": [],
+    "BD316B8E-F686-4FAE-8699-EBB51E52D8AC": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine a computer program that can \"think\" or learn right there on your device, like your smartphone, a smart speaker, or a camera, instead of needing to send…",
+   "run_rules": {
+    "0F4BF503-73A3-4F2E-9C8B-241F113976C2": [],
+    "5A6E0963-6B59-424A-A29C-7CE821E12750": [],
+    "8B689527-E8D6-4439-A78D-1A3594B2C47B": [],
+    "AE663376-B655-4FF7-81FF-942D31736AAF": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a smart device, like your smartphone, a smart speaker, or even a camera. **On-device AI** simply means that the \"brain\" or the \"intelligence\" …",
+   "run_rules": {
+    "504C60AE-C0AC-4118-8D48-8A3147778BB2": [],
+    "586402AB-B81D-4F65-9441-D7C6A5CDA8D5": [],
+    "A6B5D073-E795-4054-BAA0-A11A588A3A52": [],
+    "E35DEA7A-2FBB-4A4B-AAAB-C06F7DF0E2AB": []
+   }
+  }
+ }
+}
