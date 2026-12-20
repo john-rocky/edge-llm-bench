@@ -11,11 +11,15 @@
 # context-tokens=2048, the short-chat rows record it too. Cold fresh-process runs, the
 # Android regime. Each model: short-chat then the 1K text task; Gemma 4 and 4B cooldown=300;
 # the Qwen3-4B and Gemma 4 E4B rows exclude-on=pixel8a as in dashboard-text-v1.cells (they do
-# not fit the Pixel 8a's 8 GB). No session anchor: run it within a sitting that has one, or
-# beside dashboard-text-v1.cells' anchor row.
+# not fit the Pixel 8a's 8 GB). Since 2026-12-20 the file opens with dashboard-text-v1.cells'
+# session anchor row, so it runs as a session of its own (the weekly job's S26 extra session
+# "executorch", ops/dashboard-v1/schedule.json).
 # The Gemma 4 rows run through gemma4_e2e_runner, built for Android since 2026-10-08 beside
 # llama_main (android/scripts/build_executorch_llama_main.sh) and pinned in engine-pins.json.
 #   ./bench matrix matrices/dashboard-executorch-v1-android.cells --platform android
+
+# ---- session anchor ----
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 # --- Qwen3-0.6B ---
 android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8
