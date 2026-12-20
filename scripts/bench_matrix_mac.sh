@@ -203,7 +203,12 @@ run_ys_cpu_cell(){
   "$@" 2> "$console"
   local rc=$?
   cat "$console"  # Replay stderr through the runner's existing console filter.
-  python3 "$REPO/scripts/litertlm_cpu_mac.py" "$output" "$console" "$offset" || return 1
+  # A failed annotation is reported but never replaces the launch's own status; it fails a
+  # clean launch only, so a record without its CPU-kernel fields is not taken as complete.
+  if ! python3 "$REPO/scripts/litertlm_cpu_mac.py" "$output" "$console" "$offset"; then
+    echo "error: CPU-kernel annotation failed for $output (launch rc=$rc)" >&2
+    [ "$rc" = 0 ] && rc=1
+  fi
   return "$rc"
 }
 

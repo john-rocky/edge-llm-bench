@@ -55,5 +55,22 @@ class LiteRTLMCPUConditionsTests(unittest.TestCase):
             self.assertEqual(records, [expected, expected])
 
 
+    def test_partial_last_line_kept(self):
+        # A launch killed mid-write: the complete record is annotated, the partial line stays as it was.
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "cell.jsonl"
+            console = output.with_suffix(".log")
+            full = {"runtime": "litert-lm-cpu", "conditions": {}}
+            partial = b'{"runtime": "litert-lm-cpu", "cond'
+            output.write_bytes((json.dumps(full) + "\n").encode() + partial)
+            console.write_text(XNNPACK, encoding="utf-8")
+
+            annotate_records(output, console, 0)
+
+            first, rest = output.read_bytes().split(b"\n", 1)
+            self.assertEqual(json.loads(first)["conditions"]["cpuKernels"], "xnnpack")
+            self.assertEqual(rest, partial)
+
+
 if __name__ == "__main__":
     unittest.main()

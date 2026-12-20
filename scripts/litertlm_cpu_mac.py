@@ -27,8 +27,17 @@ def annotate_records(output, console, offset):
         return
     conditions = cpu_conditions(console.read_text(encoding="utf-8", errors="replace"))
     updated = []
-    for line in raw[offset:].splitlines():
-        record = json.loads(line)
+    lines = raw[offset:].splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            if i == len(lines) - 1:
+                # A launch killed mid-write (timeout) leaves a partial last line: keep it
+                # byte for byte, as the rest of the runner sees it, and annotate the records before it.
+                updated.append(line)
+                continue
+            raise
         record["conditions"] = {**(record.get("conditions") or {}), **conditions}
         updated.append(json.dumps(record, ensure_ascii=False).encode("utf-8") + b"\n")
 
