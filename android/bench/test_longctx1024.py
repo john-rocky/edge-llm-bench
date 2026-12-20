@@ -282,7 +282,7 @@ class AndroidLaunchContract(unittest.TestCase):
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
-        # each llama.cpp CPU 1024 row but the anchor's also runs beside a newer release (beside=<tag>)
+        # each llama.cpp CPU 1024 row also runs beside a newer release (beside=<tag>)
         self.assertEqual(len([p for p in plan if TASK in p.get("cell", "") and "beside=" in p["cell"]]), 3)
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
