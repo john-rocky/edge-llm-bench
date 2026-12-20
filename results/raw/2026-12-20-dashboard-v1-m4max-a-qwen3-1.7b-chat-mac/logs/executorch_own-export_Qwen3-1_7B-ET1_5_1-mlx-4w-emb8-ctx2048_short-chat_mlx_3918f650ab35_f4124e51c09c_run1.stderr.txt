@@ -1,0 +1,38 @@
+I tokenizers:regex.cpp:40] Registering override fallback regex
+I 00:00:00.001165 executorch:cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+I 00:00:00.001207 executorch:cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.001213 executorch:cpuinfo_utils.cpp:167] Number of efficient cores 0
+I 00:00:00.001216 executorch:main.cpp:159] Resetting threadpool with num threads = 16
+I 00:00:00.001219 executorch:cpuinfo_utils.cpp:71] Reading file /sys/devices/soc0/image_version
+I 00:00:00.001223 executorch:cpuinfo_utils.cpp:87] Failed to open midr file /sys/devices/soc0/image_version
+I 00:00:00.001226 executorch:cpuinfo_utils.cpp:167] Number of efficient cores 0
+I 00:00:00.001312 executorch:threadpool.cpp:66] Resetting threadpool to 16 threads.
+I 00:00:00.001318 executorch:runner.cpp:69] Creating LLaMa runner: model_path=/Users/USER/code/edge-llm-bench-weekly-auto/models/executorch/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte, tokenizer_path=/Users/USER/code/edge-llm-bench-weekly-auto/models/executorch/tokenizer.json
+I tokenizers:normalizer.cpp:103] Using NFC normalizer. Please notice that our implementation may not handle all edge cases.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+E0000 00:00:1797777003.459539 1601970846 re2.cc:237] Error parsing '((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s...': invalid perl operator: (?!
+I tokenizers:re2_regex.cpp:27] Re2 failed to compile regex: ((?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+), error: invalid perl operator: (?!
+This may be ok if a fallback regex is used.
+I tokenizers:regex_lookahead.cpp:26] Creating PCRE2 regex
+I 00:00:00.137307 executorch:llm_runner_helper.cpp:55] Loaded json tokenizer
+I 00:00:00.137383 executorch:llm_runner_helper.cpp:258] Reading metadata from model
+I 00:00:00.142304 executorch:llm_runner_helper.cpp:137] Metadata: use_sdpa_with_kv_cache = 1
+I 00:00:00.142313 executorch:llm_runner_helper.cpp:137] Metadata: use_kv_cache = 1
+I 00:00:00.142317 executorch:llm_runner_helper.cpp:137] Metadata: get_max_context_len = 2048
+I 00:00:00.142321 executorch:llm_runner_helper.cpp:137] Metadata: get_max_seq_len = 2048
+I 00:00:00.142325 executorch:llm_runner_helper.cpp:137] Metadata: enable_dynamic_shape = 1
+I 00:00:00.142339 executorch:llm_runner_helper.cpp:179] eos_id = 151645
+I 00:00:00.142353 executorch:llm_runner_helper.cpp:294] Using method: forward
+I 00:00:00.425941 executorch:text_llm_runner.cpp:92] RSS after loading model: 0.000000 MiB (0 if unsupported)
+I 00:00:00.845850 executorch:text_prefiller.cpp:122] Prefill token result numel(): 151936
+I 00:00:00.846001 executorch:text_llm_runner.cpp:208] Max new tokens resolved: 128, given pos_ 19, num_prompt_tokens 19, max_context_len 2048
+I 00:00:00.846033 executorch:text_llm_runner.cpp:231] RSS after prompt prefill: 0.000000 MiB (0 if unsupported)
+I 00:00:01.340391 executorch:text_llm_runner.cpp:261] RSS after finishing text generation: 0.000000 MiB (0 if unsupported)
+I 00:00:01.340397 executorch:text_llm_runner.cpp:264] Max new tokens 128 reached!
+I 00:00:01.340406 executorch:stats.h:179] 	Prompt Tokens: 19    Generated Tokens: 127
+I 00:00:01.340413 executorch:stats.h:185] 	Model Load Time:		0.283000 (seconds)
+I 00:00:01.340416 executorch:stats.h:194] 	Total inference time:		0.914000 (seconds)		 Rate: 	138.949672 (tokens/second)
+I 00:00:01.340419 executorch:stats.h:203] 		Prompt evaluation:	0.420000 (seconds)		 Rate: 	45.238095 (tokens/second)
+I 00:00:01.340421 executorch:stats.h:215] 		Generated 127 tokens:	0.494000 (seconds)		 Rate: 	257.085020 (tokens/second)
+I 00:00:01.340424 executorch:stats.h:223] 	Time to first generated token:	0.420000 (seconds)
+I 00:00:01.340427 executorch:stats.h:230] 	Sampling time over 146 tokens:	0.017000 (seconds)

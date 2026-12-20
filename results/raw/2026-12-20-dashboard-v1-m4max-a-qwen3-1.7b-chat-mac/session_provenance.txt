@@ -1,0 +1,6 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-20 23:21:11
+cells: matrices/rungs/m4max-a-qwen3-1.7b-chat.cells
+core-ai bundle core-ai/qwen3-1.7b-gpu: /Users/USER/.cache/edge-llm-bench/CoreAIModels/qwen3_1_7b_gpu main=qwen3_17b_gpu_dyn.h16c.aimodelc main.hash=9b42c21faa1e242e95d2c3ae83b2d3763fb3a497f720e095d6d0f1ff506b3cee asset_bytes=968638079 compiled=2026-08-18T00:16:31.519624+09:00
