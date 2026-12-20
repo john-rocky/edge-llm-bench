@@ -273,11 +273,11 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   during which the ceilings fell (policy0 to 3187 MHz and policy6 to 3130 MHz on
   the NPU arm; both to 2227 MHz on the GPU arm) — the NPU arm's five tg256 repetitions spread
   1.2 % with no trend, the GPU arm's fell 3.4 % from the first to the last (the cap's
-  direction; the cause not established); a diagnosis of the cap on 2026-10-08 (ROUND-r6, five
+  direction; the cause not established); a diagnosis of the cap on 2026-10-08 (five
   llama-bench loads) — it follows the SoC's temperature (the clusters stepped down at AP
   sensor readings of 46-51 °C, two loads read), not the skin sensor (29-38 °C, under its
   first threshold) or charging (capped alike charging and not), so no phone setting removes
-  it; and the S26 sitting of 2026-10-08 (ROUND-r3), where with the line alone the Qwen3 1.7B
+  it; and the S26 sitting of 2026-10-08, where with the line alone the Qwen3 1.7B
   1K cells of both llama.cpp arms (falls of 28-44 %) and every protocol cell (53-63 %) had no
   valid run.
 - Android long-context CPU tasks (2026-12-20). On Android, a capped CPU run whose task
@@ -294,6 +294,12 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   in the same orders had no run past 15 %. Under the former rule, the long-context CPU
   cells on that phone could never show a number. The measured rates now pool and the
   deepest fall is stated next to the number.
+- To revert the accelerator exemption, make `render_leaderboard.CPU_CAP_EXEMPT_ARMS` empty.
+  To revert the Android long-context exemption, make `render_leaderboard.is_android_long_context`
+  always return `False` so that pooling and the dashboard's marks follow the 15 % line for
+  those tasks outside the accelerator exemption. Each change can be made independently.
+  Re-render the surfaces with the default options using the existing summary, which depends
+  on neither exemption.
 - With `--include-cpu-capped`, the dashboard also pools capped runs that would otherwise
   be excluded by the 15 % line and marks them with a warning and the deepest fall.
 - Charging is not stopped to avoid the cap: the weekly job is unattended and a sitting

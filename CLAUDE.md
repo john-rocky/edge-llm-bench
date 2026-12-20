@@ -38,7 +38,9 @@ Full text: `methodology/fairness-rules.md`. The six working rules:
 `stored-report-rule`,
 `cpu-cap-rule` (on Android CPU arms, short-chat and every task outside the
 `long-context-` family pool only runs whose engine CPUs' clock ceiling fell
-at most 15 %, with capped runs counted and marked ◇. On NPU and GPU arms,
+at most 15 %, with capped runs counted and marked ◇. The line is set only in
+`render_leaderboard.CPU_CAP_MAX_DROP_PCT`. On NPU and GPU arms in
+`render_leaderboard.CPU_CAP_EXEMPT_ARMS`,
 and since 2026-12-20 on Android CPU tasks starting with `long-context-`,
 capped runs pool at any fall. The cell carries the ◇ mark, counted runs and
 deepest fall. All 30 long-context runs in the Galaxy S26 experiment on

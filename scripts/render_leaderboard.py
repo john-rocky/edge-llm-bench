@@ -71,7 +71,11 @@ CPU_CAP_MAX_DROP_PCT = 15
 # temperature, not the skin sensor or charging, so no phone setting removes it; with the line
 # alone the Qwen3 1.7B 1K cells of both llama.cpp arms (28-44 %) and every protocol cell
 # (53-63 %) had no valid run. Only the Android runner reads the caps: the same arm names on
-# the Mac and the iPhone carry no flag.
+# the Mac and the iPhone carry no flag. To revert the accelerator exemption, make
+# CPU_CAP_EXEMPT_ARMS empty. To revert the Android long-context exemption, make
+# is_android_long_context always return False (also used for the dashboard's marks).
+# Either change is independent. Re-render the surfaces with the default options
+# using the existing summary, which depends on neither exemption.
 CPU_CAP_EXEMPT_ARMS = frozenset({
     "llama.cpp-npu",      # llama.cpp side build, Hexagon NPU (--device HTP0)
     "llama.cpp-gpu",      # llama.cpp side build, Adreno GPU through OpenCL (--device GPUOpenCL)

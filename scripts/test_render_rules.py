@@ -370,6 +370,9 @@ class Dashboard(unittest.TestCase):
         self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
                           a["cpu_read_n"]), (50.0, 3, 0, 3, 3))
         self.assertEqual(a["cpu_capped_counted_max_drop"], 58.3)
+        # Short-chat has no long-context exemption, so these runs depend on the accelerator exemption.
+        short_chat = [dict(r, task="short-chat") for r in npu]
+        self.assertEqual(arm_row(short_chat), a)
         self.assertTrue(render_leaderboard.shallow_cap(npu[1]))
         self.assertFalse(render_leaderboard.shallow_cap(dict(npu[1], task="short-chat"), arm="llama.cpp"))
         self.assertTrue(render_leaderboard.shallow_cap({k: v for k, v in npu[1].items() if k != "runtime"},
@@ -482,6 +485,18 @@ class Dashboard(unittest.TestCase):
         self.assertEqual({h["model_id"]: h["cpu_capped_counted"] for h in history if h["model_id"] == "org/long"},
                          {"org/long": "2/2"})
 
+    def test_android_long_context_exception_covers_cpu_arms_and_tasks(self):
+        for arm in ("llama.cpp", "litert-lm-cpu", "executorch-xnnpack", "onnxruntime-genai-cpu",
+                    "litert-cpu"):
+            for task in ("long-context-1024-gen256", "long-context-2048-gen256"):
+                with self.subTest(arm=arm, task=task):
+                    r = dict(row(20.0, runtime=arm), task=task, cpu_capped="true", cpu_cap_drop_pct="50.0")
+                    self.assertTrue(render_leaderboard.shallow_cap(r))
+                    a = arm_row([r])
+                    self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"],
+                                      a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"]),
+                                     (20.0, 1, 0, 1, 50.0))
+
     def test_long_context_exception_is_android_only(self):
         capped = dict(row(20.0, runtime="llama.cpp"), cpu_capped="true", cpu_cap_drop_pct="50.0")
         for platform in ("mac", "ios", "windows"):
@@ -492,8 +507,16 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual((a["n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
                                   a["cpu_capped_counted_max_drop"]), (0, 1, 0, None))
                 self.assertTrue(render_leaderboard.shallow_cap(r, include_cpu_capped=True))
-        for task in ("short-chat", "native-benchmark-1024x256", "", None):
-            self.assertFalse(render_leaderboard.shallow_cap(dict(capped, task=task)))
+                shallow = dict(r, cpu_cap_drop_pct="15.0")
+                self.assertTrue(render_leaderboard.shallow_cap(shallow))
+                a = arm_row([shallow])
+                self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"],
+                                  a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"]),
+                                 (20.0, 1, 0, 1, 15.0))
+        for task in ("short-chat", "native-benchmark-1024x256", "long-contextual-1024-gen256",
+                     "not-long-context-1024-gen256", "", None):
+            with self.subTest(task=task):
+                self.assertFalse(render_leaderboard.shallow_cap(dict(capped, task=task)))
 
     def test_csv_carries_the_status_and_the_column(self):
         out, md, _, _ = self.render()
