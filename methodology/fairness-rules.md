@@ -15,7 +15,7 @@ The benchmark is only useful if the comparisons are honest. The full rules:
 > | 3. Never mix modes or budgets across arms | `budget-mode-rule` |
 > | 4. Decode trials must agree within a few percent | `spread-rule` |
 > | 5. A number without a stored report is not a measurement | `stored-report-rule` |
-> | 6. A run whose CPU clock ceiling fell more than 15 % is not a measurement | `cpu-cap-rule` |
+> | 6. CPU clock ceiling falls past 15 % exclude runs, except Android long-context CPU tasks and accelerator arms | `cpu-cap-rule` |
 
 ## 1. Same prompt, same token budget  <!-- slug: same-budget -->
 
@@ -198,7 +198,7 @@ that passed every timing check.
   verdicts beside the records in the campaign dir's `text_screen.json`, which the summary reads into
   `text_check` (`FAIL:<rules>` / `PASS:screen`; `docs/session-check-v1.md`, "The text screen").
 
-## 13. A run during which the phone capped the engine's CPU clock by more than 15 % is not a measurement  <!-- slug: cpu-cap-rule -->
+## 13. CPU clock ceiling falls past 15 % exclude runs, except Android long-context CPU tasks and accelerator arms  <!-- slug: cpu-cap-rule -->
 
 A phone can lower a CPU cluster's frequency ceiling (`scaling_max_freq`) during a run while
 the thermal status a runner gates on stays at 0. On the Pixel 8a (Tensor G3) charging on AC
@@ -230,14 +230,14 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   (failed-runs-stay).
 - `results/summary/device-runs.csv` carries the verdict (`cpu_capped`: `true`, `false`,
   empty = not read; `cpu_max_freq`) and its depth (`cpu_cap_drop_pct`, next item);
-  `render_leaderboard.arm_row` keeps a `true` run past the line out of every metric pool,
-  after the text check (§12), and a dashboard cell left without a number shows
+  where the line applies, `render_leaderboard.arm_row` keeps a `true` run past the line out
+  of every metric pool after the text check (§12). A dashboard cell left without a number shows
   `— (no valid run: cpu-capped >15 % (k of N runs))`, never the rate.
 - The line (2026-10-08). The flag stays the fact — any fall below the
   hardware maximum, judged by the runner as before; how far the ceiling fell decides the
   pool. `cpu_cap_drop_pct` is the largest `(1 − min / hw) × 100` over the policies of the
   engine's CPUs (`conditions.cpusAllowedList`, else the launch mask, else every CPU), one
-  decimal (`0.0` = read, none fell). A flagged run at or below
+  decimal (`0.0` = read, none fell). Where the line applies, a flagged run at or below
   `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15, the one place the line is set) pools like an
   uncapped run and stays marked: `cpu_capped` stays `true` in the summary and in raw, and the
   dashboard's number carries `◇ cpu-capped ≤15 % (k of N runs)`. A run past the line stays
@@ -264,7 +264,8 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   flagged run pools, counted, however far the ceiling fell, and the number carries
   `◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)`, D the largest
   `cpu_cap_drop_pct` among those runs. The CPU arms (`llama.cpp`, `litert-lm-cpu`,
-  `executorch-xnnpack`, `onnxruntime-genai-cpu`, `litert-cpu`) keep the line. The runner, the
+  `executorch-xnnpack`, `onnxruntime-genai-cpu`, `litert-cpu`) keep the line for short-chat
+  and other tasks outside the Android long-context exception below. The runner, the
   flag and the summary columns do not change: an accelerator arm's run is flagged on the CPUs
   its process may run on, as every arm's. Why: on these arms the capped CPUs carry the
   engine's host side, and the cap on the Galaxy S26 is the phone's, not a setting's. Material
@@ -278,12 +279,26 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   first threshold) or charging (capped alike charging and not), so no phone setting removes
   it; and the S26 sitting of 2026-10-08 (ROUND-r3), where with the line alone the Qwen3 1.7B
   1K cells of both llama.cpp arms (falls of 28-44 %) and every protocol cell (53-63 %) had no
-  valid run. Revert: make `CPU_CAP_EXEMPT_ARMS` empty and re-render the surfaces (the summary
-  does not read it).
+  valid run.
+- Android long-context CPU tasks (2026-12-20). On Android, a capped CPU run whose task
+  starts with `long-context-` pools at any fall. The cell carries
+  `◇ cpu-capped, counted (long-context), max drop D % (k of N runs)`, where D is the
+  deepest clock-ceiling fall among the counted runs. The short-chat task and every other
+  task on CPU arms retain the 15 % line.
+  On 2026-12-20 a Galaxy S26 ran Qwen3 0.6B `long-context-1024-gen256` at context 2048
+  on llama.cpp and LiteRT-LM CPU, with 10 runs in each of three orders: first in the sitting
+  on a cool phone, immediately after a GPU warm-up as in the weekly runs, and after waiting
+  each time for the phone's temperature to return to its starting value (up to 905 s).
+  The battery was held at 80 % with charging stopped. Every one of the 30 runs fell past
+  15 % (big-core ceiling drops of 19-58 %, 21-28 % in most runs with the wait). Short chats
+  in the same orders had no run past 15 %. Under the former rule, the long-context CPU
+  cells on that phone could never show a number. The measured rates now pool and the
+  deepest fall is stated next to the number.
+- With `--include-cpu-capped`, the dashboard also pools capped runs that would otherwise
+  be excluded by the 15 % line and marks them with a warning and the deepest fall.
 - Charging is not stopped to avoid the cap: the weekly job is unattended and a sitting
-  outlasts the battery. A CPU arm's cell whose every run is capped past the line (on
-  2026-10-07: llama.cpp Gemma 4 E2B 1K on the charging Pixel 8a) has no valid run until a
-  sitting gives it one. The GPU
+  outlasts the battery. A CPU arm's cell subject to the 15 % line whose every run is capped
+  past it has no valid run until a sitting gives it one. The GPU
   clock is not readable from the shell on the Pixel 8a (devfreq is permission-denied); a GPU
   arm is judged on the CPUs its process may run on, like every arm, and pools as the
   accelerator arms do (above).

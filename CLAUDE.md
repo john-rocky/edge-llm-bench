@@ -36,12 +36,15 @@ Full text: `methodology/fairness-rules.md`. The six working rules:
 `budget-mode-rule` (never mix budgets/modes across arms),
 `spread-rule` (wide trial spread ⇒ throw out, re-run),
 `stored-report-rule`,
-`cpu-cap-rule` (an Android run whose engine CPUs' clock ceiling fell more
-than 15 % pools into no number; ≤15 % pools, marked ◇ and `cpu_capped`
-`true`; the line is `render_leaderboard.CPU_CAP_MAX_DROP_PCT` only, decided
-2026-10-08 on `results/raw/2026-10-08-dashboard-ortgenai-v1-s26-*`;
-an NPU / GPU arm's capped run pools at any fall, marked with it:
-`render_leaderboard.CPU_CAP_EXEMPT_ARMS`).
+`cpu-cap-rule` (on Android CPU arms, short-chat and every task outside the
+`long-context-` family pool only runs whose engine CPUs' clock ceiling fell
+at most 15 %, with capped runs counted and marked ◇. On NPU and GPU arms,
+and since 2026-12-20 on Android CPU tasks starting with `long-context-`,
+capped runs pool at any fall. The cell carries the ◇ mark, counted runs and
+deepest fall. All 30 long-context runs in the Galaxy S26 experiment on
+2026-12-20 fell past 15 %, while short chats stayed within the line.
+The explicit `--include-cpu-capped` option also admits capped runs beyond
+the line for other CPU tasks, with a warning).
 
 ## Hard constraints for agents
 

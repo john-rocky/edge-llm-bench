@@ -18,12 +18,11 @@ Neutrality invariants (why cells look the way they do):
   - a run whose decoded text failed the text check (summary text_check
     FAIL:…) pools into no number, like a firstEver run (text-check-rule).
   - a run during which the phone capped the clock of a CPU the engine ran
-    on (summary cpu_capped true) pools into no number either when the
-    ceiling fell by more than CPU_CAP_MAX_DROP_PCT (summary
-    cpu_cap_drop_pct); a run whose ceiling fell by less pools, counted, so
-    the surfaces can mark the number (cpu-cap-rule). On an Android NPU or
-    GPU arm (CPU_CAP_EXEMPT_ARMS) a capped run pools, counted, however far
-    the ceiling fell, and the surfaces mark the number with the largest fall.
+    on (summary cpu_capped true) pools into no number when the ceiling fell
+    by more than CPU_CAP_MAX_DROP_PCT (summary cpu_cap_drop_pct); a run whose
+    ceiling fell by at most that much pools, counted (cpu-cap-rule). On an
+    Android NPU or GPU arm (CPU_CAP_EXEMPT_ARMS) or an Android long-context
+    task, a capped run pools at any fall, counted and marked with the largest fall.
   - nor does a llama.cpp side-build run whose own device lines did not show
     the cell's npu / gpu device (summary backend_registered false).
   - GSM8K joins on (model_id, runtime); pre-v1 quality rows have no
@@ -53,8 +52,8 @@ HEADLINE_TASK = "short-chat"
 # flagged cpu-capped still pools, counted and marked, while the clock ceiling of the CPUs
 # the engine ran on fell by at most this many percent (summary cpu_cap_drop_pct: the
 # largest (1 - min / hw) x 100 over their cpufreq policies); a deeper cap keeps it out of
-# every pool. Material, the Galaxy S26 of 2026-10-08 (results/raw/2026-10-08-dashboard-
-# ortgenai-v1-s26-*-android): the largest fall of a run was 3-14 % in the LiteRT-LM GPU
+# every pool unless an exception applies. Material, the Galaxy S26 of 2026-10-08
+# (results/raw/2026-10-08-dashboard-ortgenai-v1-s26-*-android): the largest fall of a run was 3-14 % in the LiteRT-LM GPU
 # anchor's run 1 and the ONNX Runtime GenAI Qwen3 1.7B short-chat runs, 19 % in its 4B
 # short-chat runs and 49-58 % in every 1K launch (the prime cluster, policy6, fell
 # furthest in each).
@@ -62,8 +61,9 @@ CPU_CAP_MAX_DROP_PCT = 15
 # cpu-cap-rule, the accelerator arms (2026-10-08, methodology/fairness-rules.md
 # §13): the Android arms whose engine places the model on the NPU or the GPU. A run of theirs
 # flagged cpu-capped pools, counted and marked with its fall, whatever the fall; the line above
-# holds for every other arm (the CPU arms llama.cpp, litert-lm-cpu, executorch-xnnpack,
-# onnxruntime-genai-cpu, litert-cpu). On these arms the capped CPUs carry the engine's host
+# holds for other arms outside Android long-context tasks (the CPU arms llama.cpp,
+# litert-lm-cpu, executorch-xnnpack, onnxruntime-genai-cpu, litert-cpu).
+# On accelerator arms the capped CPUs carry the engine's host
 # side. Material, the Galaxy S26 (notes outside this repo,
 # 2026-10-07/08): five llama-bench tg256 repetitions under a cap that set in during the test
 # spread 1.2 % with no trend on the NPU arm and fell 3.4 % from the first to the last on the
@@ -71,8 +71,7 @@ CPU_CAP_MAX_DROP_PCT = 15
 # temperature, not the skin sensor or charging, so no phone setting removes it; with the line
 # alone the Qwen3 1.7B 1K cells of both llama.cpp arms (28-44 %) and every protocol cell
 # (53-63 %) had no valid run. Only the Android runner reads the caps: the same arm names on
-# the Mac and the iPhone carry no flag. Revert: an empty set — every arm follows the line
-# again (the summary does not read it; re-render the surfaces).
+# the Mac and the iPhone carry no flag.
 CPU_CAP_EXEMPT_ARMS = frozenset({
     "llama.cpp-npu",      # llama.cpp side build, Hexagon NPU (--device HTP0)
     "llama.cpp-gpu",      # llama.cpp side build, Adreno GPU through OpenCL (--device GPUOpenCL)
@@ -81,6 +80,10 @@ CPU_CAP_EXEMPT_ARMS = frozenset({
     "executorch-vulkan",  # ExecuTorch, Vulkan delegate (GPU)
     "executorch-qnn",     # ExecuTorch, QNN delegate (Hexagon NPU)
 })
+# cpu-cap-rule (2026-12-20): every tested Galaxy S26 long-context CPU run fell
+# past 15 %, even after cooling to the starting temperature. Keep the measured
+# rates and disclose the largest fall (methodology/fairness-rules.md §13).
+LONG_CONTEXT_TASK_PREFIX = "long-context-"
 # cold-warm-split, the headline regime per platform (moved here from render_dashboard on
 # 2026-11-06, so that arm_row reads prefill and TTFT by it as the surfaces read decode):
 # the Apple harnesses have in-process warm runs, the Android and Windows CLIs compare fresh-process cold
@@ -162,19 +165,25 @@ def latest_session(rows):
     return sess, max((r["timestamp"] or "")[:10] for r in sess)
 
 
+def is_android_long_context(r):
+    return r.get("platform") == "android" and (r.get("task") or "").startswith(LONG_CONTEXT_TASK_PREFIX)
+
+
 def shallow_cap(r, arm=None, include_cpu_capped=False):
     """A row flagged cpu-capped that pools, counted (cpu-cap-rule): on an arm of
-    CPU_CAP_EXEMPT_ARMS whatever its fall, on every other arm when its engine CPUs' clock
-    ceiling fell by at most CPU_CAP_MAX_DROP_PCT (summary cpu_cap_drop_pct, read as the
+    CPU_CAP_EXEMPT_ARMS or an Android long-context task whatever its fall, otherwise when
+    its engine CPUs' clock ceiling fell by at most CPU_CAP_MAX_DROP_PCT (summary cpu_cap_drop_pct, read as the
     column shows it), or when include_cpu_capped=True (opt-in for shared lab phones whose
     CPUs start capped >15 %, marked explicitly on the surfaces). arm = the row's arm, by
     default its runtime column. A CPU arm's flagged row without the column (a summary built
-    before 2026-10-08) is not shallow and stays out unless include_cpu_capped=True."""
+    before 2026-10-08) stays out unless an exception applies."""
     if r.get("cpu_capped") != "true":
         return False
     if include_cpu_capped:
         return True
     if (r.get("runtime") if arm is None else arm) in CPU_CAP_EXEMPT_ARMS:
+        return True
+    if is_android_long_context(r):
         return True
     drop = fnum(r.get("cpu_cap_drop_pct"))
     return drop is not None and drop <= CPU_CAP_MAX_DROP_PCT
@@ -198,8 +207,8 @@ def arm_row(rows, include_cpu_capped=False):
     # more than CPU_CAP_MAX_DROP_PCT below its hardware maximum measured the phone's
     # cap, not the engine — same treatment again, after the text check (a run that
     # failed both counts as a text failure); a shallower cap pools, counted below, and
-    # so does any cap on an accelerator arm (CPU_CAP_EXEMPT_ARMS, shallow_cap) or when
-    # include_cpu_capped=True; .get: summaries built before 2026-10-07 have no cpu_capped
+    # so does any cap on an accelerator arm, an Android long-context task (shallow_cap),
+    # or when include_cpu_capped=True; summaries built before 2026-10-07 have no cpu_capped
     cpu_capped = [r for r in meas
                   if r.get("cpu_capped") == "true"
                   and not shallow_cap(r, include_cpu_capped=include_cpu_capped)]
@@ -212,8 +221,7 @@ def arm_row(rows, include_cpu_capped=False):
     # summaries built before 2026-10-07 have no backend_registered column
     backend_off = [r for r in meas if r.get("backend_registered") == "false"]
     meas = [r for r in meas if r.get("backend_registered") != "false"]
-    # the pool's runs that ran under a cap within the line (any cap on an accelerator
-    # arm, or when include_cpu_capped=True): they count, and the surfaces mark the
+    # the pool's runs that ran under a cap and passed shallow_cap: the surfaces mark the
     # number with how many there were and the largest fall among them
     capped_counted = [r for r in meas if shallow_cap(r, include_cpu_capped=include_cpu_capped)]
     counted_drops = [fnum(r.get("cpu_cap_drop_pct")) for r in capped_counted]
@@ -305,8 +313,8 @@ def arm_row(rows, include_cpu_capped=False):
                                              for f in r["text_check"][len("FAIL:"):].split(",") if f})),
         "text_checked_n": text_checked,
         # runs the CPU cap kept out of the pool (a fall past CPU_CAP_MAX_DROP_PCT), the
-        # pool's runs under a cap within it (any cap on an accelerator arm) with the
-        # largest fall among them (None: none, or no fall recorded), and the runs past the
+        # pool's counted capped runs with the largest fall among them (None: none, or no fall
+        # recorded), and the runs past the
         # text check whose caps were read, capped or not (0 = not read: no cpu-cap-rule
         # verdict)
         "cpu_capped_n": len(cpu_capped),

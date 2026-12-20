@@ -317,7 +317,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              f"{' at commit ' + esc(head) if head else ''} · {n_meas} measured cells"
              f" · one number per device × model × runtime × task (and KV allocation where the cell pins one), "
              "from the latest admitted capture session of that cell"
-             + (f" · <b>--include-cpu-capped active</b> (CPU-arm runs capped &gt;{CAP_LINE} pooled with ▲ warning)"
+             + (f" · <b>--include-cpu-capped active</b> (additional CPU-arm runs capped &gt;{CAP_LINE} pooled with ▲ warning)"
                 if include_cpu_capped else "")
              + ".</p>")
     L.append("<div class=\"rules\">")
@@ -338,7 +338,9 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              f"{CAP_LINE} below the maximum; they count, and the number says so "
              "· ◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs) = the same on an Android NPU or GPU arm, "
              "whose capped runs count whatever the fall (the CPUs carry the engine's host side there); D = the largest fall "
-             "among them"
+             "among them "
+             "· ◇ cpu-capped, counted (long-context), max drop D % (k of N runs) = Android long-context CPU runs "
+             "count at any fall (since 2026-12-20), with the largest fall shown"
              + (f" · ▲ cpu-capped &gt;{CAP_LINE}, counted (--include-cpu-capped), max drop D % (k of N runs) = on a CPU arm "
                 "when rendered with --include-cpu-capped (e.g. shared DDP lab phones that start capped), CPU-capped runs past "
                 "the line are pooled with this warning instead of leaving the cell empty"

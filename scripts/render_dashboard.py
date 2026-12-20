@@ -42,7 +42,8 @@ What this adds over LEADERBOARD.md:
     says how many of the pool's runs ran under one. On an Android NPU or GPU
     arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS) every capped run pools: the
     number carries "◇ cpu-capped, counted (accelerator arm), max drop D %
-    (k of N runs)", D the largest fall among them.
+    (k of N runs)", D the largest fall among them. On an Android long-context
+    CPU task every capped run also pools, marked with the largest fall.
   - no ranking: one grid per (device, task), rows in cells-file order
     (light -> heavy; a context-tokens= cell gets its own row per allocation),
     arm columns in a fixed alphabetical order. The recipe (artifact, quantization, engine pin)
@@ -71,7 +72,7 @@ from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_ceiling,  # no
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
                                 PROTOCOL_TASK_PREFIX, REGIME, SPREAD_FLAG, arm_row,
-                                headline_regime)
+                                headline_regime, is_android_long_context)
 from validate_cells import parse_exclude_on, parse_line  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -299,7 +300,7 @@ MEM_NOTE = ("mem MB / mem peak MB = the median over the session's runs of each r
 
 def _is_deep_cpu_cap_counted(c):
     """True when a CPU arm pooled runs capped >CPU_CAP_MAX_DROP_PCT via --include-cpu-capped."""
-    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS:
+    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS or is_android_long_context(c):
         return False
     drop = c.get("cpu_capped_counted_max_drop")
     return (drop is not None and drop > CPU_CAP_MAX_DROP_PCT) or (
@@ -310,7 +311,8 @@ def cap_mark(c):
     """The mark a measured cell carries when runs of its pool ran under a CPU frequency cap
     (cpu-cap-rule): "◇ cpu-capped ≤15 % (k of N runs)" for the runs within the line, on an
     accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, whose capped runs all pool)
-    "◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)", and on a CPU arm
+    "◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)", on an Android
+    long-context CPU task "◇ cpu-capped, counted (long-context), max drop D % (k of N runs)", and on a CPU arm
     when --include-cpu-capped pooled runs above the line
     "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop D % (k of N runs)", D = the
     largest fall among them; N = the session's runs that would have pooled; "" when none did."""
@@ -321,6 +323,10 @@ def cap_mark(c):
         drop = c.get("cpu_capped_counted_max_drop")
         drop = "not recorded" if drop is None else f"{drop:.1f} %"
         return f"◇ cpu-capped, counted (accelerator arm), max drop {drop} ({k} of {n} runs)"
+    if is_android_long_context(c):
+        drop = c.get("cpu_capped_counted_max_drop")
+        drop = "not recorded" if drop is None else f"{drop:.1f} %"
+        return f"◇ cpu-capped, counted (long-context), max drop {drop} ({k} of {n} runs)"
     if _is_deep_cpu_cap_counted(c):
         drop = c.get("cpu_capped_counted_max_drop")
         start_drop = c.get("cpu_capped_counted_start_drop")
@@ -340,18 +346,22 @@ def cap_marked_text(cells):
     accelerator arms apart."""
     marked = [c for c in cells if c["status"] == "measured" and cap_mark(c)]
     accel = sum(1 for c in marked if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS)
+    long_context = sum(1 for c in marked if is_android_long_context(c)
+                       and (c.get("arm") or "").split(" ")[0] not in CPU_CAP_EXEMPT_ARMS)
     deep_cpu = sum(1 for c in marked if _is_deep_cpu_cap_counted(c))
-    shallow_cpu = len(marked) - accel - deep_cpu
+    shallow_cpu = len(marked) - accel - long_context - deep_cpu
     parts = []
     if shallow_cpu:
         parts.append(f"{shallow_cpu} with runs cpu-capped ≤{CAP_LINE}")
     if accel:
         parts.append(f"{accel} with runs cpu-capped on an accelerator arm, counted")
+    if long_context:
+        parts.append(f"{long_context} with runs cpu-capped on an Android long-context CPU task, counted")
     if deep_cpu:
         parts.append(f"{deep_cpu} with runs cpu-capped >{CAP_LINE} on a CPU arm, counted (--include-cpu-capped, ⚠)")
     if not parts:
         return ""
-    suffix = "" if (deep_cpu and not shallow_cpu and not accel) else ", ◇"
+    suffix = "" if deep_cpu == len(marked) else ", ◇"
     return f" ({'; '.join(parts)}{suffix})"
 
 
@@ -455,8 +465,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # "k/N": the same for the CPU cap past the line (cpu-cap-rule); "" =
                     # caps not read
                     "cpu_capped": "",
-                    # "k/N": runs of the pool that ran under a cap within the line (any cap on
-                    # an accelerator arm), of the same N; "" = caps not read
+                    # "k/N": counted capped runs of the pool, of the same N; "" = caps not read
                     "cpu_capped_counted": "",
                     # the largest fall (%) among those runs; None = none, or not recorded
                     "cpu_capped_counted_max_drop": None,
@@ -541,7 +550,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "`results/summary/device-runs.csv` (the same `arm_row` aggregation as "
              "LEADERBOARD.md: latest admitted capture session per cell, never pooled "
              "across sessions, cache-build runs excluded"
-             + ("; `--include-cpu-capped` active — CPU runs capped >15 % are pooled and marked ⚠"
+             + ("; `--include-cpu-capped` active — additional CPU runs capped >15 % are pooled and marked ⚠"
                 if include_cpu_capped else "")
              + "). Local file — the repo does "
              "not publish cross-runtime standings.")
@@ -570,6 +579,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "(k of N runs)` = the same on an Android NPU or GPU arm, whose capped runs count "
              "whatever the fall (the CPUs carry the engine's host side there; since "
              "2026-10-08); D = the largest fall among them. "
+             "`◇ cpu-capped, counted (long-context), max drop D % (k of N runs)` = Android "
+             "long-context CPU runs count at any fall (since 2026-12-20), with the largest fall shown. "
              "Protocol cells (`native-benchmark-*`, each engine's own benchmark entry: a "
              "launch's first call cold, the rest warm) read the protocol's regime, the "
              "warm median, wherever the session has warm runs, on every platform, and the cold "
@@ -690,10 +701,10 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                      "every number, text-check-rule) / the runs that would have pooled, cold "
                      "and warm; — = the text was not checked. cpu capped >" + CAP_LINE + " = the "
                      "session's runs during which the clock ceiling of a CPU the engine ran on "
-                     "fell more than " + CAP_LINE + " below its hardware maximum (kept out of every "
-                     "number, cpu-cap-rule) / the same runs that would have pooled; cpu capped, "
-                     "counted = the pool's runs whose ceiling fell less, or fell at all on an "
-                     "Android NPU or GPU arm (counted, the number marked ◇) / the same N; — = the "
+                     "fell more than " + CAP_LINE + " below its hardware maximum and were kept out "
+                     "of every number (cpu-cap-rule) / the same runs that would have pooled; cpu capped, "
+                     "counted = the pool's runs under a cap, including those on Android NPU or GPU arms "
+                     "and long-context CPU tasks at any fall / the same N; — = the "
                      "caps were not read (records before 2026-10-07).")
             L.append("")
             L.append("</details>")

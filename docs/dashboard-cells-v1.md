@@ -774,23 +774,31 @@ the phone's memory state, not one arm, moved. The records stay in raw for
 audit; Qwen3 0.6B / 1.7B and Gemma 4 E2B keep running on the Pixel 8a, and
 every row keeps running on the Galaxy S26. Source: notes outside this repo and that sitting's records.
 
-## CPU frequency cap line (2026-10-08)
+## CPU frequency cap line (2026-10-08, updated 2026-12-20)
 
 A cell's runs on Android carry `cpu-capped` when the clock ceiling of a CPU the engine ran on
 fell below its hardware maximum during the run (since 2026-10-07,
-`methodology/fairness-rules.md` §13 cpu-cap-rule). Since 2026-10-08 the depth
-decides the pool: a run whose ceiling fell at most 15 % (summary `cpu_cap_drop_pct`, the line
+`methodology/fairness-rules.md` §13 cpu-cap-rule). For short-chat and all other tasks
+on CPU arms outside the long-context exception below, the depth decides the pool.
+A run whose ceiling fell at most 15 % (summary `cpu_cap_drop_pct`, the line
 `render_leaderboard.CPU_CAP_MAX_DROP_PCT`) pools, and the cell's number carries
 `◇ cpu-capped ≤15 % (k of N runs)`; a run past it stays out, and a cell left with no other
 run reads `— (no valid run: cpu-capped >15 % (k of N runs))`. The detail table's
 `cpu capped >15 %` and `cpu capped, counted` columns count both kinds (`—` = caps not read,
 records before 2026-10-07). The Android NPU and GPU arms count a capped run at any fall
-(the next section's "CPU cap"). Rendered before and after the line from the same records (every
+(the next section's "CPU cap"). Since 2026-12-20, Android CPU arms also count capped runs
+at any fall for tasks whose names start with `long-context-`. The cell's number carries
+`◇ cpu-capped, counted (long-context), max drop D % (k of N runs)`, where D is the deepest
+fall among the counted runs. On the Galaxy S26 all 30 Qwen3 0.6B long-context runs on
+2026-12-20 exceeded 15 %, even with a wait for the phone to cool to its starting temperature.
+Short chats in the same orders stayed within the line (see the evidence in fairness rule §13).
+
+In the 2026-10-08 comparison before and after the line from the same records (every
 `matrices/dashboard-*.cells` file), four Galaxy S26 cells of the 2026-10-08 sittings moved:
 the ONNX Runtime GenAI Qwen3 1.7B short-chat cell and the ExecuTorch Qwen3 1.7B and Gemma 4
 E2B short-chat cells now have a number (3, 3 and 2 of 3 runs within the line, 4.9-14.2 %),
 and the LiteRT-LM GPU Qwen3 0.6B short-chat anchor pools its run 1 (2.8 %; its three runs
-then spread 5.3 %, ⚠). Every 1K cell of those sittings stays without a valid run, as does the
+then spread 5.3 %, ⚠). At the time every 1K cell of those sittings stayed without a valid run, as did the
 ONNX Runtime GenAI Qwen3 4B short-chat cell (18.6 %). No other cell of any file moved. The
 Pixel 8a's capped launches of 2026-10-07 are quarantined files (`*.json.quarantine-cpu-cap`)
 and move nothing.

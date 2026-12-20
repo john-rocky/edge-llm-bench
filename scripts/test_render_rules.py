@@ -12,8 +12,8 @@ cpu_capped) is kept out the same way when the ceiling fell by more than the line
 cpu_cap_drop_pct above render_leaderboard.CPU_CAP_MAX_DROP_PCT), and a cell left without a
 headline for that reason renders as "cpu-capped": no valid run, with the count; a run whose
 ceiling fell less pools, and the number carries the count. On an Android NPU or GPU arm
-(render_leaderboard.CPU_CAP_EXEMPT_ARMS) a capped run pools whatever the fall, and the number
-carries the count and the largest fall. So is a llama.cpp side build's run whose own
+(render_leaderboard.CPU_CAP_EXEMPT_ARMS) or an Android long-context CPU task a capped run pools
+whatever the fall, and the number carries the count and the largest fall. A llama.cpp side build's run whose own
 device lines did not show the cell's NPU / GPU device (protocolFlags backend-not-registered;
 column backend_registered), and its cell reads only its own arm's rows.
 The executorch arm's rows (docs/executorch-arm-v1.md) carry their delegate in the arm on every
@@ -283,7 +283,8 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(build_summary.cpu_cap_of(record)[0], "false")
         self.assertEqual(build_summary.cpu_cap_of({"conditions": {"exitCode": 0}}), ("", ""))   # not read
         capped = [dict(row(v, True, "", False, "llama.cpp", "org/capped", m), cpu_capped="true",
-                       cpu_max_freq="p0 1704/1704 p4 1418/2367 p8 2914/2914", cpu_cap_drop_pct="40.1")
+                       cpu_max_freq="p0 1704/1704 p4 1418/2367 p8 2914/2914", cpu_cap_drop_pct="40.1",
+                       task="short-chat")
                   for m, v in ((50, 3.3), (51, 3.6), (52, 2.9))]
         a = arm_row(capped)
         self.assertEqual((a["cold_median"], a["n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
@@ -293,13 +294,13 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(arm_row([{k: v for k, v in r.items() if k != "cpu_cap_drop_pct"}
                                   for r in capped]), a)
         out, md, history, page = self.render(
-            "android llama.cpp org/capped long-context-1024-gen256 context-tokens=2048\n", capped)
+            "android llama.cpp org/capped short-chat context-tokens=2048\n", capped)
         c = out[("llama.cpp", "org/capped")]
         self.assertEqual((c["status"], c["reason"], c["decode_tps"], c["n"], c["cpu_capped"],
                           c["cpu_capped_counted"]),
                          ("cpu-capped", "cpu-capped >15 % (3 of 3 runs)", None, 0, "3/3", "0/3"))
         self.assertEqual(c["campaign"], "results/raw/2026-10-06-fixture-android")   # the session stays the evidence
-        grid = [ln for ln in md.split("<details>")[0].splitlines()
+        grid = [ln for ln in md.split("### `short-chat`")[1].split("<details>")[0].splitlines()
                 if ln.startswith("| **") and "no valid run" in ln]
         self.assertEqual(len(grid), 1)
         self.assertIn("— (no valid run: cpu-capped >15 % (3 of 3 runs))", grid[0])
@@ -370,7 +371,7 @@ class Dashboard(unittest.TestCase):
                           a["cpu_read_n"]), (50.0, 3, 0, 3, 3))
         self.assertEqual(a["cpu_capped_counted_max_drop"], 58.3)
         self.assertTrue(render_leaderboard.shallow_cap(npu[1]))
-        self.assertFalse(render_leaderboard.shallow_cap(npu[1], arm="llama.cpp"))   # the CPU arm keeps the line
+        self.assertFalse(render_leaderboard.shallow_cap(dict(npu[1], task="short-chat"), arm="llama.cpp"))
         self.assertTrue(render_leaderboard.shallow_cap({k: v for k, v in npu[1].items() if k != "runtime"},
                                                        arm="llama.cpp-gpu"))
         self.assertFalse(render_leaderboard.shallow_cap(dict(npu[1], cpu_capped="false")))
@@ -434,8 +435,8 @@ class Dashboard(unittest.TestCase):
 
     def test_a_cpu_arm_keeps_the_line(self):
         # the exemption is a list of arm names (render_leaderboard.CPU_CAP_EXEMPT_ARMS): the arms an
-        # Android cells row names for an NPU or GPU backend, and no CPU arm -> a CPU arm's run
-        # capped 50 % stays out of every pool, as before
+        # Android cells row names for an NPU or GPU backend, and no CPU arm -> a CPU arm's
+        # short-chat run capped 50 % stays out of every pool, as before
         exempt = render_leaderboard.CPU_CAP_EXEMPT_ARMS
         accel = {render_dashboard.arm_of("android", rt, {"backend": b})
                  for rt, b in (("llama.cpp", "npu"), ("llama.cpp", "gpu"), ("litert-lm", "npu"),
@@ -450,11 +451,49 @@ class Dashboard(unittest.TestCase):
         self.assertFalse(cpu_arms & exempt)
         for arm in sorted(cpu_arms):
             capped = [dict(row(v, True, "", False, arm, "org/cpu", m), cpu_capped="true",
-                           cpu_max_freq="p0 1814.4/3628.8 p6 2371.2/4742.4", cpu_cap_drop_pct="50.0")
+                           cpu_max_freq="p0 1814.4/3628.8 p6 2371.2/4742.4", cpu_cap_drop_pct="50.0",
+                           task="short-chat")
                       for m, v in ((60, 3.3), (61, 3.6), (62, 2.9))]
             a = arm_row(capped)
             self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
                               a["cpu_capped_counted_max_drop"]), (None, 0, 3, 0, None), arm)
+
+    def test_android_long_context_cpu_counts_a_deep_cap(self):
+        capped = [dict(row(v, runtime="llama.cpp", model_id="org/long", minute=m),
+                       cpu_capped="true", cpu_cap_drop_pct=drop)
+                  for m, v, drop in ((50, 20.5, "50.0"), (51, 21.5, "21.0"))]
+        for r in capped:
+            self.assertTrue(render_leaderboard.shallow_cap(r))
+        a = arm_row(capped)
+        self.assertEqual((a["cold_median"], a["cold_n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
+                          a["cpu_capped_counted_max_drop"]), (21.0, 2, 0, 2, 50.0))
+        self.assertEqual(arm_row(capped, include_cpu_capped=True), a)
+        out, md, history, page = self.render(
+            "android llama.cpp org/long long-context-1024-gen256 context-tokens=2048\n", capped)
+        c = out[("llama.cpp", "org/long")]
+        self.assertEqual((c["status"], c["decode_tps"], c["cpu_capped"], c["cpu_capped_counted"],
+                          c["cpu_capped_counted_max_drop"]), ("measured", 21.0, "0/2", "2/2", 50.0))
+        mark = "◇ cpu-capped, counted (long-context), max drop 50.0 % (2 of 2 runs)"
+        self.assertEqual(render_dashboard.cap_mark(c), mark)
+        self.assertEqual(render_dashboard.cap_mark(dict(c, include_cpu_capped=True)), mark)
+        self.assertIn(f"| 21.0 {mark} |", md)
+        self.assertIn(mark, page)
+        self.assertIn("1 with runs cpu-capped on an Android long-context CPU task, counted, ◇", md)
+        self.assertEqual({h["model_id"]: h["cpu_capped_counted"] for h in history if h["model_id"] == "org/long"},
+                         {"org/long": "2/2"})
+
+    def test_long_context_exception_is_android_only(self):
+        capped = dict(row(20.0, runtime="llama.cpp"), cpu_capped="true", cpu_cap_drop_pct="50.0")
+        for platform in ("mac", "ios", "windows"):
+            with self.subTest(platform=platform):
+                r = dict(capped, platform=platform)
+                self.assertFalse(render_leaderboard.shallow_cap(r))
+                a = arm_row([r])
+                self.assertEqual((a["n"], a["cpu_capped_n"], a["cpu_capped_counted_n"],
+                                  a["cpu_capped_counted_max_drop"]), (0, 1, 0, None))
+                self.assertTrue(render_leaderboard.shallow_cap(r, include_cpu_capped=True))
+        for task in ("short-chat", "native-benchmark-1024x256", "", None):
+            self.assertFalse(render_leaderboard.shallow_cap(dict(capped, task=task)))
 
     def test_csv_carries_the_status_and_the_column(self):
         out, md, _, _ = self.render()
@@ -2042,10 +2081,12 @@ class ReliabilityAdditions(unittest.TestCase):
         }}), "")
 
         static_rows = [dict(row(30.0, True, "PASS", False, "llama.cpp", "org/m", m),
-                            cpu_capped="true", cpu_cap_drop_pct="28.3", cpu_cap_start_drop_pct="28.3")
+                            cpu_capped="true", cpu_cap_drop_pct="28.3", cpu_cap_start_drop_pct="28.3",
+                            task="short-chat")
                        for m in (1, 2, 3)]
         midrun_rows = [dict(row(20.0, True, "PASS", False, "litert-lm-cpu-ynnpack", "org/m", m),
-                            cpu_capped="true", cpu_cap_drop_pct="63.2", cpu_cap_start_drop_pct="28.3")
+                            cpu_capped="true", cpu_cap_drop_pct="63.2", cpu_cap_start_drop_pct="28.3",
+                            task="short-chat")
                        for m in (4, 5, 6)]
         a_static = arm_row(static_rows, include_cpu_capped=True)
         a_midrun = arm_row(midrun_rows, include_cpu_capped=True)
@@ -2076,7 +2117,8 @@ class ReliabilityAdditions(unittest.TestCase):
         ):
             with self.subTest(starts=starts):
                 rows = [dict(row(20.0, True, "PASS", False, "llama.cpp", "org/m", i),
-                             cpu_capped="true", cpu_cap_drop_pct="30.0", cpu_cap_start_drop_pct=start)
+                             cpu_capped="true", cpu_cap_drop_pct="30.0", cpu_cap_start_drop_pct=start,
+                             task="short-chat")
                         for i, start in enumerate(starts, 1)]
                 pooled = arm_row(rows, include_cpu_capped=True)
                 cell = dict(pooled, arm="llama.cpp", cpu_capped_counted="2/2")
