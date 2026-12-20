@@ -1,0 +1,9 @@
+ProductName:		macOS
+ProductVersion:		27.0
+BuildVersion:		26A428
+session start 2026-12-21 06:10:05
+cells: matrices/rungs/m4max-c-gemma-e2b.cells
+core-ai bundle core-ai/gemma4-e2b-stock-ctx2048: /Users/USER/.cache/edge-llm-bench/CoreAIModels/stock_gemma4_e2b_ctx2048 main=gemma_4_e2b_it_4bit_palettized_static.aimodel main.hash=fb5c352a56155c7638f9a6d428eeb3dc12f3740a7487db2b0f20018815908078 asset_bytes=1378565035 compiled=2026-10-08T15:54:51.083496+09:00
+core-ai stock bundle core-ai/gemma4-e2b-stock-ctx2048: compression=4bit_palettized max_context=2048 bundle_bytes=3759568498 auxiliary=per_layer_embeddings:gemma_4_e2b_it_4bit_palettized_static_ple.safetensors:2348810448 recipe=not-found (/Users/USER/code/edge-llm-bench-weekly-auto/models/coreai/stock_gemma4_e2b_ctx2048.recipe.json)
+core-ai bundle core-ai/gemma4-e2b-stock-ctx2048: /Users/USER/.cache/edge-llm-bench/CoreAIModels/stock_gemma4_e2b_ctx2048 main=gemma_4_e2b_it_4bit_palettized_static.aimodel main.hash=fb5c352a56155c7638f9a6d428eeb3dc12f3740a7487db2b0f20018815908078 asset_bytes=1378565035 compiled=2026-10-08T15:54:51.083496+09:00
+core-ai stock bundle core-ai/gemma4-e2b-stock-ctx2048: compression=4bit_palettized max_context=2048 bundle_bytes=3759568498 auxiliary=per_layer_embeddings:gemma_4_e2b_it_4bit_palettized_static_ple.safetensors:2348810448 recipe=not-found (/Users/USER/code/edge-llm-bench-weekly-auto/models/coreai/stock_gemma4_e2b_ctx2048.recipe.json)
