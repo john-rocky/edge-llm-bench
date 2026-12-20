@@ -85,7 +85,7 @@
           "cells": "matrices/dashboard-tracked-v1-mac.cells",
           "own_set": "models/tracked-models.json",
           "mem_gb": 16,
-          "expected_hours": 0.6
+          "expected_hours": 1.0
         },
         {
           "tag": "c",
