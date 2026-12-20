@@ -10,8 +10,11 @@
 #   - the CPU protocol row again on the side build v0.21.0 (the release binary, pushed as a side build) with YNNPACK
 #     forced on (ynnpack=1, --enable_ynnpack=true, arm litert-lm-cpu-ynnpack) and off (ynnpack=0,
 #     --enable_ynnpack=false, arm litert-lm-cpu-xnnpack), since 2026-12-20: LiteRT-LM's CPU default is
-#     --enable_ynnpack=auto (on for non-Gemma models with SDPA ops), so the row above is the default and this pair
-#     shows the default's choice beside the other choice, in the same session;
+#     --enable_ynnpack=auto (the binary's help: on for non-Gemma models that have SDPA ops and no
+#     odml.fused_sdpa_cache_update op, only in builds with YNNPACK; off on iOS), so the row above is the default and
+#     this pair shows both choices in the same session; which one the default took is in each record's YNNPACK lines.
+#     The default row runs the flat pinned build, the pair the side build v0.21.0: the same release only while both
+#     binaries hash to the release's SHA256SUMS;
 #   - three prefill stress counts, chosen around the int8 file's prefill signatures (prefill_1024, ... prefill_1):
 #     17 = 16 + 1, 1023 = 1024 - 1, 1025 = 1024 + 1, LiteRT-LM GPU on the same side build: the rows of
 #     matrices/qwen35-s26-stress-gpu-android.cells with the current GPU build (first run by hand 2026-11-04,
@@ -21,7 +24,7 @@
 # the 0.6B / 1.7B class: docs/dashboard-cells-v1.md).
 # The job skips this session if /data/local/tmp/llmbench/engines/v0.21.0-pregpu or .../v0.21.0 is missing.
 # The previous side build, v0.19.0-pregpu, was staged on 2026-11-03.
-# Estimate: about 1 h = the anchor row 5 min + three rounds of four GPU launches (120 s cooldown + up to 112 s of GPU
+# Estimate: about 1 h 15 min = the anchor row 5 min + three rounds of four GPU launches (120 s cooldown + up to 112 s of GPU
 # engine creation + about 15 s each) and three CPU launches (120 + about 25 s each; the YNNPACK pair adds about
 # 15 min, 2026-12-20), plus any gate re-run (a GPU row's block of
 # three: about 12 min).
