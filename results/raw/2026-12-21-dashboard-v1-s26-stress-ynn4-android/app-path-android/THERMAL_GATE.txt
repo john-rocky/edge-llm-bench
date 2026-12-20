@@ -1,0 +1,8 @@
+cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-28-33.523450_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-30-44.706373_run1: policy6 min 4262.4/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-43-35.393771_run1: policy6 min 4339.2/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-45-46.490940_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-xnnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-47-58.206934_run1: policy6 min 4608/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T16-58-37.815615_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-ynnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T17-00-49.028291_run1: policy6 min 4185.6/4742.4 MHz (cpus 6-7)
+cpu-capped litert-lm-cpu-xnnpack_litert-community_Qwen3.5-0.8B_native-benchmark-1024x256_2026-12-20T17-03-00.476892_run1: policy6 min 4512/4742.4 MHz (cpus 6-7)

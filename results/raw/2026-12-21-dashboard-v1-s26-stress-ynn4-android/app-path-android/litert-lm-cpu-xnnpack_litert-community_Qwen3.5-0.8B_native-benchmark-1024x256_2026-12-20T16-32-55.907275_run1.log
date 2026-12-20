@@ -1,0 +1,343 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1187072 kB
+VmRSS:	 1080588 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402468 kB
+VmRSS:	 1402468 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1402596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1402596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1402596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1402596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1402596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	 1301516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1402596 kB
+VmRSS:	  183188 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797784367.084367   11248 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1797784367.084459   11248 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: 0
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: [1024]
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797784367.084488   11248 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797784367.084490   11248 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797784367.084495   11248 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797784367.085075   11248 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797784367.085098   11248 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797784367.085102   11248 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797784367.085105   11248 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797784367.085204   11251 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797784367.085314   11251 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797784367.085342   11251 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1797784367.096389   11248 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000754d610f70, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000754d6111a0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=981, num_inputs=52, num_outputs=49, num_ops=509
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm_1797621273_486539264.xnnpack_cache'.
+VERBOSE: Replacing 431 out of 503 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 62 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 431 out of 503 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 62 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 442 out of 509 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 62 partitions for subgraph 2 (decode).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 4 (odml.short_conv_step.impl).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 5 (odml.gated_delta_block.impl).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 9 (odml.short_conv_step.impl_0).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 10 (odml.gated_delta_block.impl_0).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 14 (odml.short_conv_step.impl_1).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 15 (odml.gated_delta_block.impl_1).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 19 (odml.qkv_norm_rope.impl).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 20 (odml.cache_update.impl).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 21 (odml.sdpa_transposed.impl).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 25 (odml.short_conv_step.impl_2).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 26 (odml.gated_delta_block.impl_2).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 30 (odml.short_conv_step.impl_3).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 31 (odml.gated_delta_block.impl_3).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 35 (odml.short_conv_step.impl_4).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 36 (odml.gated_delta_block.impl_4).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 40 (odml.qkv_norm_rope.impl_0).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 41 (odml.cache_update.impl_0).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 42 (odml.sdpa_transposed.impl_0).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 46 (odml.short_conv_step.impl_5).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 47 (odml.gated_delta_block.impl_5).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 51 (odml.short_conv_step.impl_6).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 52 (odml.gated_delta_block.impl_6).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 56 (odml.short_conv_step.impl_7).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 57 (odml.gated_delta_block.impl_7).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 61 (odml.qkv_norm_rope.impl_1).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 62 (odml.cache_update.impl_1).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 63 (odml.sdpa_transposed.impl_1).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 67 (odml.short_conv_step.impl_8).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 68 (odml.gated_delta_block.impl_8).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 72 (odml.short_conv_step.impl_9).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 73 (odml.gated_delta_block.impl_9).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 77 (odml.short_conv_step.impl_10).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 78 (odml.gated_delta_block.impl_10).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 82 (odml.qkv_norm_rope.impl_2).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 83 (odml.cache_update.impl_2).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 84 (odml.sdpa_transposed.impl_2).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 88 (odml.short_conv_step.impl_11).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 89 (odml.gated_delta_block.impl_11).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 93 (odml.short_conv_step.impl_12).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 94 (odml.gated_delta_block.impl_12).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 98 (odml.short_conv_step.impl_13).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 99 (odml.gated_delta_block.impl_13).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 103 (odml.qkv_norm_rope.impl_3).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 104 (odml.cache_update.impl_3).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 105 (odml.sdpa_transposed.impl_3).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 109 (odml.short_conv_step.impl_14).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 110 (odml.gated_delta_block.impl_14).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 114 (odml.short_conv_step.impl_15).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 115 (odml.gated_delta_block.impl_15).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 119 (odml.short_conv_step.impl_16).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 120 (odml.gated_delta_block.impl_16).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 124 (odml.qkv_norm_rope.impl_4).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 125 (odml.cache_update.impl_4).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 126 (odml.sdpa_transposed.impl_4).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 131 (odml.short_conv_step.impl_17).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 132 (odml.gated_delta_block.impl_17).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 136 (odml.short_conv_step.impl_18).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 137 (odml.gated_delta_block.impl_18).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 141 (odml.short_conv_step.impl_19).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 142 (odml.gated_delta_block.impl_19).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 146 (odml.qkv_norm_rope.impl_5).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 147 (odml.cache_update.impl_5).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 148 (odml.sdpa_transposed.impl_5).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 152 (odml.short_conv_step.impl_20).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 153 (odml.gated_delta_block.impl_20).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 157 (odml.short_conv_step.impl_21).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 158 (odml.gated_delta_block.impl_21).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 162 (odml.short_conv_step.impl_22).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 163 (odml.gated_delta_block.impl_22).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 167 (odml.qkv_norm_rope.impl_6).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 168 (odml.cache_update.impl_6).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 169 (odml.sdpa_transposed.impl_6).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 173 (odml.short_conv_step.impl_23).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 174 (odml.gated_delta_block.impl_23).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 178 (odml.short_conv_step.impl_24).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 179 (odml.gated_delta_block.impl_24).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 183 (odml.short_conv_step.impl_25).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 184 (odml.gated_delta_block.impl_25).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 188 (odml.qkv_norm_rope.impl_7).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 189 (odml.cache_update.impl_7).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 190 (odml.sdpa_transposed.impl_7).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 194 (odml.short_conv_step.impl_26).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 195 (odml.gated_delta_block.impl_26).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 199 (odml.short_conv_step.impl_27).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 200 (odml.gated_delta_block.impl_27).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 204 (odml.short_conv_step.impl_28).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 205 (odml.gated_delta_block.impl_28).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 209 (odml.qkv_norm_rope.impl_8).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 210 (odml.cache_update.impl_8).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 211 (odml.sdpa_transposed.impl_8).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 215 (odml.short_conv_step.impl_29).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 216 (odml.gated_delta_block.impl_29).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 220 (odml.short_conv_step.impl_30).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 221 (odml.gated_delta_block.impl_30).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 225 (odml.short_conv_step.impl_31).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 226 (odml.gated_delta_block.impl_31).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 230 (odml.qkv_norm_rope.impl_9).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 231 (odml.cache_update.impl_9).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 232 (odml.sdpa_transposed.impl_9).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 236 (odml.short_conv_step.impl_32).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 237 (odml.gated_delta_block.impl_32).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 241 (odml.short_conv_step.impl_33).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 242 (odml.gated_delta_block.impl_33).
+VERBOSE: Replacing 17 out of 19 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 246 (odml.short_conv_step.impl_34).
+VERBOSE: Replacing 61 out of 66 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 247 (odml.gated_delta_block.impl_34).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 251 (odml.qkv_norm_rope.impl_10).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 252 (odml.cache_update.impl_10).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 253 (odml.sdpa_transposed.impl_10).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 258 (odml.short_conv_step.impl_35).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 259 (odml.gated_delta_block.impl_35).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 263 (odml.short_conv_step.impl_36).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 264 (odml.gated_delta_block.impl_36).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 268 (odml.short_conv_step.impl_37).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 269 (odml.gated_delta_block.impl_37).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 273 (odml.qkv_norm_rope.impl_11).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 274 (odml.cache_update.impl_11).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 275 (odml.sdpa_transposed.impl_11).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 279 (odml.short_conv_step.impl_38).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 280 (odml.gated_delta_block.impl_38).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 284 (odml.short_conv_step.impl_39).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 285 (odml.gated_delta_block.impl_39).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 289 (odml.short_conv_step.impl_40).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 290 (odml.gated_delta_block.impl_40).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 294 (odml.qkv_norm_rope.impl_12).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 295 (odml.cache_update.impl_12).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 296 (odml.sdpa_transposed.impl_12).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 300 (odml.short_conv_step.impl_41).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 301 (odml.gated_delta_block.impl_41).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 305 (odml.short_conv_step.impl_42).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 306 (odml.gated_delta_block.impl_42).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 310 (odml.short_conv_step.impl_43).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 311 (odml.gated_delta_block.impl_43).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 315 (odml.qkv_norm_rope.impl_13).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 316 (odml.cache_update.impl_13).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 317 (odml.sdpa_transposed.impl_13).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 321 (odml.short_conv_step.impl_44).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 322 (odml.gated_delta_block.impl_44).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 326 (odml.short_conv_step.impl_45).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 327 (odml.gated_delta_block.impl_45).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 331 (odml.short_conv_step.impl_46).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 332 (odml.gated_delta_block.impl_46).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 336 (odml.qkv_norm_rope.impl_14).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 337 (odml.cache_update.impl_14).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 338 (odml.sdpa_transposed.impl_14).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 342 (odml.short_conv_step.impl_47).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 343 (odml.gated_delta_block.impl_47).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 347 (odml.short_conv_step.impl_48).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 348 (odml.gated_delta_block.impl_48).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 352 (odml.short_conv_step.impl_49).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 353 (odml.gated_delta_block.impl_49).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 357 (odml.qkv_norm_rope.impl_15).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 358 (odml.cache_update.impl_15).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 359 (odml.sdpa_transposed.impl_15).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 363 (odml.short_conv_step.impl_50).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 364 (odml.gated_delta_block.impl_50).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 368 (odml.short_conv_step.impl_51).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 369 (odml.gated_delta_block.impl_51).
+VERBOSE: Replacing 18 out of 18 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 373 (odml.short_conv_step.impl_52).
+VERBOSE: Replacing 58 out of 62 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 374 (odml.gated_delta_block.impl_52).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 378 (odml.qkv_norm_rope.impl_16).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 379 (odml.cache_update.impl_16).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 380 (odml.sdpa_transposed.impl_16).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000754d6a2370, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000754d6a1f80, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000754d6a1c00, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797784368.002782   11248 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797784368.002798   11248 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797784368.002801   11248 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797784368.002805   11248 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797784368.002982   11248 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797784368.003380   11248 litert_lm_lib.cc:1612] Running single-turn conversation
+VERBOSE: Replacing 2177 out of 2369 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 62 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 2134 out of 2267 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 62 partitions for subgraph 2 (decode).
+I0000 00:00:1797784371.596853   11248 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+I0000 00:00:1797784375.165482   11248 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 917.66 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 0.50 ms
+    - Init Tokenizer: 466.10 ms
+    - Init Total: 918.47 ms
+--------------------------------------------------
+  Time to first token: 3.57 s
+  Init to first token: 4.51 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 3.556457238s duration.
+      Prefill Speed: 287.93 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 3.605010624s duration.
+      Decode Speed: 71.01 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+WARNING: Cache file is stale. Setting stale flag.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000754d6111a0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000754d610f70, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000754d6a1c00, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000754d6a1f80, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000754d6a2370, name=LiteRT GPU
+EXIT_CODE=0
