@@ -97,7 +97,7 @@
           "own_set": "matrices/dashboard-nk-context-v1-mac-qwen06.cells",
           "mem_gb": 16,
           "expected_hours": 1.0,
-          "_doc": "Since 2026-12-19: the long-context table of Qwen 3 0.6B ((N-1)K-token questions, 4K to 32K, 256 tokens out; LiteRT-LM, llama.cpp and MLX) in the weekly round. expected_hours is an estimate (no sitting has run the file yet); correct it from the first sitting's log."
+          "_doc": "Since 2026-12-19: the long-context table of Qwen 3 0.6B ((N-1)K-token questions, 4K to 32K, 256 tokens out; LiteRT-LM, llama.cpp and MLX) in the weekly round. expected_hours is an estimate (no sitting has run the file yet); correct it from the first weekly run's log."
         },
         {
           "tag": "g",
@@ -105,7 +105,7 @@
           "own_set": "matrices/dashboard-nk-context-v1-mac-gemmae2b.cells",
           "mem_gb": 16,
           "expected_hours": 1.0,
-          "_doc": "Since 2026-12-19: the long-context table of Gemma 4 E2B, the same form as part q. expected_hours is an estimate (no sitting has run the file yet); correct it from the first sitting's log."
+          "_doc": "Since 2026-12-19: the long-context table of Gemma 4 E2B, the same form as part q. expected_hours is an estimate (no sitting has run the file yet); correct it from the first weekly run's log."
         },
         {
           "tag": "s",
@@ -113,7 +113,7 @@
           "own_set": "matrices/dashboard-samebits-v1-mac.cells",
           "mem_gb": 16,
           "expected_hours": 1.3,
-          "_doc": "Since 2026-12-20: the same-bits table of MiniCPM5-2B (8-bit weights on LiteRT-LM GPU, llama.cpp Q8_0 and MLX 8bit; 4-bit weights on LiteRT-LM GPU and MLX) in the weekly round. 12 rows, 10 of them with a 300 s cooldown and 4 runs; expected_hours is an estimate (no weekly sitting has run the file yet); correct it from the first sitting's log."
+          "_doc": "Since 2026-12-20: the same-bits table of MiniCPM5-2B (8-bit weights on LiteRT-LM GPU, llama.cpp Q8_0 and MLX 8bit; 4-bit weights on LiteRT-LM GPU and MLX) in the weekly round. 12 rows, 10 of them with a 300 s cooldown and 4 runs; expected_hours is an estimate (no weekly run has used the file yet); correct it from the first weekly run's log."
         }
       ],
       "_parts_doc": "From 2026-12-19 the weekly order is t, u, b, a, one part per sitting, and the rest before a heavy cell is 60 s (300 s before), which takes 23 x 240 s from part b and 8 x 240 s from part a (their heavy rows that run): expected_hours below are the 2026-10-28 lengths less those rests, and estimates for parts t and u (their cells files). Part a runs last because it holds the session anchor's model. The whole set (61 cells) outgrew the 5 h timeout: on 2026-10-28 it was cut after 58 cells (24 gate re-runs, 159.5 min of cooldowns), about 5.4 h for all 61. expected_hours per part from the 2026-10-28 m4max log: each cell's span that night (its start to the next cell's cooldown; the last started cell's to the timeout; the three cells the night did not reach from the 2026-10-19 02:00 log), each cell's own cooldown before it in the part's order, and that night's preflight (1.3 min) and anchor phase (7.1 min). The original timeout was 1.6 times the longer of a and b. docs/dashboard-recurring-job-v1.md section 3, 'The Mac set in two parts'",
@@ -185,14 +185,14 @@
           "tag": "samebits",
           "min_free_gb": 14,
           "timeout_hours": 2,
-          "_doc": "the MiniCPM5-2B same-bits table (8-bit weights on LiteRT-LM GPU and CPU and llama.cpp Q8_0; since 2026-12-20), its own tagged session after the tracked one; its LiteRT-LM rows use the side builds v0.21.0-pregpu (GPU) and v0.21.0 (CPU), and the job skips the file while either is not on the phone. min_free_gb is an estimate to correct from the first sitting: the two MiniCPM5-2B files (2.56 and 2.68 GB on the Hub) and the anchor's GGUF, plus the caches the LiteRT-LM rows leave (the stress session's 0.8B file left a 4.41 GB GPU program cache and a 0.75 GB XNNPACK weight cache; the 2B file's caches are not measured yet)"
+          "_doc": "the MiniCPM5-2B same-bits table (8-bit weights on LiteRT-LM GPU and CPU and llama.cpp Q8_0; since 2026-12-20), its own tagged session after the tracked one; its LiteRT-LM rows use the side builds v0.21.0-pregpu (GPU) and v0.21.0 (CPU), and the job skips the file while either is not on the phone. min_free_gb is an estimate to correct from the first weekly run: the two MiniCPM5-2B files (2.56 and 2.68 GB on the Hub) and the anchor's GGUF, plus the caches the LiteRT-LM rows leave (the stress session's 0.8B file left a 4.41 GB GPU program cache and a 0.75 GB XNNPACK weight cache; the 2B file's caches are not measured yet)"
         },
         {
           "cells": "matrices/dashboard-executorch-v1-android.cells",
           "tag": "executorch",
           "min_free_gb": 16,
           "timeout_hours": 5,
-          "_doc": "ExecuTorch v1.5.1 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the same-bits one. The runners are the ones of the public release android-executorch-v1.5.1 (the three binaries hash the same as android/bin/executorch-v1.5.1/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first sitting. Limits, unchanged by this entry: the job's push-size estimate looks in the Hugging Face cache, not ET_MODEL_DIR, so the floor alone guards these files' room, and a sitting of extra files only does not rotate out the halves' models, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
+          "_doc": "ExecuTorch v1.5.1 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the same-bits one. The runners are the ones of the public release android-executorch-v1.5.1 (the three binaries hash the same as android/bin/executorch-v1.5.1/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first weekly run. Limits, unchanged by this entry: the job's push-size estimate looks in the Hugging Face cache, not ET_MODEL_DIR, so the floor alone guards these files' room, and a run of extra files only does not rotate out the halves' models, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
         }
       ],
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the llama.cpp side build in /data/local/tmp/llmbench/engines/b11469-snapdragon on the phone",
