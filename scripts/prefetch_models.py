@@ -4,7 +4,7 @@
 Dry runs are offline: sizes from the checked-in catalogs are estimates when
 there is no per-file manifest. Real runs use current Hub file metadata for
 both completeness and the disk guard. No model bytes are fetched until the
-whole sitting fits with 50 GB to spare.
+whole sitting's downloads and estimated runtime caches fit with 50 GB to spare.
 """
 import argparse
 from dataclasses import dataclass
@@ -43,6 +43,8 @@ class Row:
     estimate: int | None = None
     staged_repo: str = ""
     task: str = ""
+    backend: str = ""
+    local_target: Target | None = None
 
 
 @dataclass
@@ -50,6 +52,20 @@ class Plan:
     revision: str
     files: dict
     missing: dict
+
+
+@dataclass(frozen=True)
+class RuntimeCache:
+    directory: Path
+    model: str | tuple
+    retained: int | None
+    transient: int | None
+
+    @property
+    def bytes(self):
+        if self.retained is None or self.transient is None:
+            return None
+        return self.retained + self.transient
 
 
 def read_json(path):
@@ -113,7 +129,16 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
             filename = opts.get("file")
             if not filename or not re.fullmatch(r"[^/\s]+/[^/\s]+", model):
                 raise ValueError(f"{path}:{lineno}: VL requires a Hub repo and file=")
-            rows.append(Row(line, runtime, model, Target(model, (filename,), filename), task=task))
+            rows.append(Row(line, runtime, model, Target(model, (filename,), filename),
+                            task=task, backend=opts.get("backend", "")))
+            continue
+        if runtime == "litert-lm" and opts.get("backend") == "npu":
+            # The dedicated NPU driver uses the pinned file, not the Swift catalog.
+            filename, revision = opts.get("file"), opts.get("revision")
+            if not filename or not revision:
+                raise ValueError(f"{path}:{lineno}: NPU requires file= and revision=")
+            rows.append(Row(line, runtime, model, Target(model, (filename,), filename, revision),
+                            task=task, backend="npu"))
             continue
         if runtime == "onnxruntime-genai":
             folder, revision = opts.get("file"), opts.get("revision")
@@ -128,9 +153,6 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
         if entry is None:
             raise ValueError(f"{path}:{lineno}: {runtime} model {model!r} absent from catalog")
         repo = entry["hfRepoId"]
-        if repo.startswith(LOCAL_PREFIXES):
-            rows.append(Row(line, runtime, model, None))
-            continue
         if runtime == "mlx-swift":
             # MLXRuntime uses ModelConfiguration(id: model.id), and the bridge
             # uses that id for the Hub request; hfRepoId only locates staged files.
@@ -140,11 +162,14 @@ def resolve_rows(path, platform, catalog, anchors_only=False):
             if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
                 raise ValueError(f"{path}:{lineno}: invalid hfFilePatterns for {model}")
             target = Target(repo, tuple(patterns), entry.get("primaryFile", ""))
-        if not re.fullmatch(r"[^/\s]+/[^/\s]+", target.repo) or not target.patterns:
+        local = repo.startswith(LOCAL_PREFIXES)
+        if not local and (not re.fullmatch(r"[^/\s]+/[^/\s]+", target.repo) or not target.patterns):
             raise ValueError(f"{path}:{lineno}: invalid Hub target for {model}")
         size = entry.get("onDiskSizeMB")
-        rows.append(Row(line, runtime, model, target, round(size * 1e6) if size is not None else None,
-                        staged_repo=repo, task=task))
+        rows.append(Row(line, runtime, model, None if local else target,
+                        round(size * 1e6) if size is not None else None,
+                        staged_repo=repo, task=task, backend=opts.get("backend", ""),
+                        local_target=target if local else None))
     return rows
 
 
@@ -175,9 +200,17 @@ def matches(name, patterns):
     return any(fnmatchcase(name, pattern) for pattern in patterns)
 
 
+def litert_bundle_candidates(paths):
+    # MediaPipeRuntime.locateModelFile prefers standard LiteRT bundles.
+    bundles = [path for path in paths if path.suffix == ".litertlm"]
+    standard = [path for path in bundles if not any(variant in path.name.lower()
+                for variant in ("-web", "intel", "qualcomm"))]
+    return standard or bundles or [path for path in paths if path.suffix == ".task"]
+
+
 def staged_location(row):
     """The local path the runner actually tries before requesting Hub files."""
-    target = row.target
+    target = row.target or row.local_target
     if target is None:
         return None
     if row.task.startswith("vl-"):
@@ -211,10 +244,7 @@ def staged_location(row):
     elif row.runtime == "litert-lm":
         # MediaPipeRuntime.locateModelFile with no primaryFile looks only at
         # the immediate directory, selecting a standard LiteRT bundle first.
-        bundles = [path for path in directory.glob("*.litertlm") if path.is_file()]
-        standard = [path for path in bundles if not any(variant in path.name.lower()
-                    for variant in ("-web", "intel", "qualcomm"))]
-        files = standard or bundles or [path for path in directory.glob("*.task") if path.is_file()]
+        files = litert_bundle_candidates([path for path in directory.glob("*") if path.is_file()])
         if files:
             return files[0]
     return None
@@ -229,6 +259,9 @@ def runner_cache(row, cache):
     """Select the cache of the runner that will actually load this row."""
     if row.task.startswith("vl-"):
         return (Path.home() / ".cache/huggingface/hub").resolve()
+    if row.backend == "npu" and row.runtime == "litert-lm":
+        home = Path(os.environ.get("HF_HOME", "~/.cache/huggingface")).expanduser()
+        return Path(os.environ.get("HF_HUB_CACHE", home / "hub")).expanduser().resolve()
     if not row.staged_repo:
         return cache
     if os.environ.get("HF_HUB_CACHE"):
@@ -326,37 +359,133 @@ def offline_status(cache, target, known, estimate):
     return "missing", amount, None
 
 
+def model_bytes(row, files, snapshot=None):
+    """Size of the input bundle, including when it is already cached."""
+    target = row.target or row.local_target
+    if target.primary:
+        size = files.get(target.primary)
+        if size is None and snapshot is not None:
+            path = snapshot / target.primary
+            if path.is_file():
+                size = path.stat().st_size
+        return size if size is not None else row.estimate
+    # The Swift fallback selects one bundle. Use the largest candidate when
+    # no primary filename is specified, to cover whichever it selects.
+    sizes = [size for name, size in files.items()
+             if name.endswith((".litertlm", ".task")) and size is not None]
+    return max(sizes) if sizes else row.estimate
+
+
+def runtime_cache(row, location=None, files=None, snapshot=None):
+    if row.runtime != "litert-lm" or row.backend == "cpu":
+        return None
+    target = row.target or row.local_target
+    files = files or {}
+    if location is None and snapshot is not None:
+        if target.primary:
+            candidate = snapshot / target.primary
+        else:
+            # With no primary filename, only credit a cache when the Swift
+            # runner's preferred bundle is unambiguous after prefetch.
+            paths = {snapshot / name for name in files if "/" not in name}
+            paths.update(path for path in snapshot.glob("*") if path.is_file())
+            candidates = litert_bundle_candidates(paths)
+            candidate = candidates[0] if len(candidates) == 1 else None
+        if candidate is not None and complete(candidate, files.get(candidate.relative_to(snapshot).as_posix())):
+            location = candidate
+    if location is not None:
+        stat = location.stat()
+        size = stat.st_size
+        model = str(location.resolve())
+    else:
+        size = model_bytes(row, files, snapshot)
+        model = (target.repo, target.revision, target.primary or target.patterns)
+    if row.backend == "npu":
+        directory = os.environ.get("LITERTLM_NPU_CACHE_DIR") or (
+            Path.home() / ".cache/edge-llm-bench/litert-lm-npu" / target.revision)
+        # The compiled CoreAI bundle persists across cells. Use one model's
+        # worth of storage as a proxy. The SDK's hashed cache name is unknown
+        # here, so we cannot identify a matching compiled bundle.
+        return RuntimeCache(Path(directory).expanduser().resolve(), model, size, 0)
+    elif row.task.startswith("vl-"):
+        directory = os.environ.get("VL_CACHE_ROOT") or ROOT / ".build/vl-cache"
+        # The direct VL driver bypasses drop_big_caches and keeps both files
+        # under its own model-specific subdirectory.
+        name = target.repo.split("/")[-1]
+        directory = Path(directory) / re.sub(r"[^A-Za-z0-9_.-]", "_", f"{name}_{target.primary}")
+    else:
+        directory = os.environ.get("BENCH_LITERT_CACHE_DIR") or os.environ.get("TMPDIR") or "/tmp"
+        # bench_matrix_mac.sh drops newly written, unused weight caches after
+        # each launch. The model's program cache remains for later cells.
+    directory = Path(directory).expanduser().resolve()
+    # On 2026-12-21 the 15.38 GB 27B bundle wrote 4.51 GB of GPU programs;
+    # smaller bundles also used less than 30% of their model file size.
+    programs = (3 * size + 9) // 10 if size is not None else None
+    weights = size
+    if location is not None:
+        # Keep the basename passed to the engine (a Hub snapshot may symlink
+        # to a differently named blob) and stat the underlying model file.
+        model = f"{location.name}_{stat.st_mtime_ns // 1_000_000_000}_{size}"
+        if (directory / f"{model}_mldrift_program_cache.bin").is_file():
+            programs = 0
+        if (directory / f"{model}_mldrift_weight_cache.bin").is_file():
+            weights = 0
+    if row.task.startswith("vl-"):
+        # The VL driver retains weights as well as programs across launches.
+        retained = programs + weights if programs is not None and weights is not None else None
+        return RuntimeCache(directory, model, retained, 0)
+    return RuntimeCache(directory, model, programs, weights)
+
+
+TABLE_HEADER = "line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation\truntime cache bytes (est.)\truntime cache location"
+
+
 def dry_report(rows, cache, staged):
     sizes, weights = offline_sizes()
     ort_manifests = {(entry["model_id"], entry["revision"], f'{entry["folder"]}/*'):
                      {f'{entry["folder"]}/{name}': meta["bytes"] for name, meta in entry["files"].items()}
                      for entry in read_json(ROOT / "models/ortgenai-recipes.json")["recipes"]}
     print("Offline resolution; ~bytes = catalog estimate (MLX weights/config sizes may differ).")
-    print("line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation")
+    print(TABLE_HEADER)
+    extras = []
     for row, location in zip(rows, staged):
         target = row.target
         if target is None:
-            print_local(row)
+            extra = runtime_cache(row, location)
+            extras.append(extra)
+            print_local(row, extra)
             continue
         if location is not None:
-            print_row(row, target.patterns, "staged", 0, location)
+            extra = runtime_cache(row, location)
+            extras.append(extra)
+            print_row(row, target.patterns, "staged", 0, location, extra)
             continue
         exact = all(not any(c in name for c in "*?[") for name in target.patterns)
         known = ({name: sizes.get((target.repo, name)) for name in target.patterns} if exact else
                  ort_manifests.get((target.repo, target.revision, target.patterns[0]), {}))
         estimate = weights.get(target.repo, row.estimate)
-        status, amount, location = offline_status(runner_cache(row, cache), target, known, estimate)
-        print_row(row, target.patterns, status, amount, location)
+        base = runner_cache(row, cache)
+        status, amount, location = offline_status(base, target, known, estimate)
+        extra = runtime_cache(row, files=known, snapshot=location)
+        extras.append(extra)
+        print_row(row, target.patterns, status, amount, location, extra)
+    report_volumes({}, extras, dry=True)
 
 
-def print_local(row):
-    print(f"{row.line}\t{row.runtime}\t{row.model}\t-\tlocal\t0\t-")
+def cache_columns(extra):
+    if extra is None:
+        return "0\t-"
+    return f"{extra.bytes if extra.bytes is not None else 'unknown'}\t{extra.directory}"
 
 
-def print_row(row, files, status, amount, location=None):
+def print_local(row, extra=None):
+    print(f"{row.line}\t{row.runtime}\t{row.model}\t-\tlocal\t0\t-\t{cache_columns(extra)}")
+
+
+def print_row(row, files, status, amount, location=None, extra=None):
     target = row.target
     repo = target.repo + (f"@{target.revision}" if target.revision != "main" else "")
-    print(f"{row.line}\t{row.runtime}\t{repo}\t{', '.join(files)}\t{status}\t{amount}\t{location or '-'}")
+    print(f"{row.line}\t{row.runtime}\t{repo}\t{', '.join(files)}\t{status}\t{amount}\t{location or '-'}\t{cache_columns(extra)}")
 
 
 def existing_ancestor(cache):
@@ -371,17 +500,60 @@ def free_space(cache):
     return shutil.disk_usage(existing_ancestor(cache)).free
 
 
+def volume_device(path):
+    return existing_ancestor(path).stat().st_dev
+
+
+def report_volumes(downloads, extras, dry=False):
+    """Combine demands on the same filesystem, even via different paths."""
+    roots = dict.fromkeys([*downloads, *(extra.directory for extra in extras if extra)])
+    volumes = {}
+    for root in roots:
+        volumes.setdefault(volume_device(root), []).append(root)
+    fits = True
+    for paths in volumes.values():
+        needed = sum(downloads.get(path, 0) for path in paths)
+        caches = [extra for extra in extras if extra and extra.directory in paths]
+        if any(extra.bytes is None for extra in caches):
+            if not dry:
+                raise ValueError(f"Runtime cache size unavailable on {', '.join(map(str, paths))}")
+            peak = "unknown"
+        else:
+            persistent = {}
+            for extra in caches:
+                key = extra.directory, extra.model
+                persistent[key] = max(persistent.get(key, 0), extra.retained)
+            peak = sum(persistent.values()) + max((extra.transient for extra in caches), default=0)
+        label = ", ".join(map(str, paths))
+        if dry:
+            print(f"Volume {label}: {peak} estimated peak runtime cache bytes")
+            continue
+        free = free_space(paths[0])
+        print(f"Volume {label}: {needed} unique bytes needed; {peak} estimated peak runtime cache bytes; "
+              f"{free} bytes free; reserve {MIN_FREE} bytes", flush=True)
+        if free < MIN_FREE + needed + peak:
+            fits = False
+    if not fits:
+        print("STOP: sitting's downloads and runtime caches would leave less than 50 GB free", file=sys.stderr)
+    return fits
+
+
 def prefetch(rows, cache, api, download, staged):
     metadata, plans = {}, {}
-    print("line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation")
+    print(TABLE_HEADER)
     unique = {}
+    extras = []
     for row, location in zip(rows, staged):
         target = row.target
         if target is None:
-            print_local(row)
+            extra = runtime_cache(row, location)
+            extras.append(extra)
+            print_local(row, extra)
             continue
         if location is not None:
-            print_row(row, target.patterns, "staged", 0, location)
+            extra = runtime_cache(row, location)
+            extras.append(extra)
+            print_row(row, target.patterns, "staged", 0, location, extra)
             continue
         key = target.repo, target.revision
         if key not in metadata:
@@ -392,22 +564,18 @@ def prefetch(rows, cache, api, download, staged):
         plans[target, base] = plan
         ready = not plan.missing and cached_revision(base, target) == plan.revision
         snapshot = repo_dir(base, target.repo) / "snapshots" / plan.revision
-        print_row(row, plan.files, "cached" if ready else "missing", sum(plan.missing.values()), snapshot)
+        extra = runtime_cache(row, files=plan.files, snapshot=snapshot)
+        extras.append(extra)
+        print_row(row, plan.files, "cached" if ready else "missing", sum(plan.missing.values()), snapshot, extra)
         for name, size in plan.missing.items():
             unique[base, target.repo, plan.revision, name] = size
     # A dedicated CLI may use a different cache. Sum all missing bytes on each
     # volume before downloading anything, including overlapping cache roots.
-    volumes = {}
-    for base in dict.fromkeys(base for _, base in plans):
-        device = existing_ancestor(base).stat().st_dev
-        volume = volumes.setdefault(device, [base, 0])
-        volume[1] += sum(size for key, size in unique.items() if key[0] == base)
-    for base, needed in volumes.values():
-        free = free_space(base)
-        print(f"Cache {base}: {needed} unique bytes needed; {free} bytes free; reserve {MIN_FREE} bytes", flush=True)
-        if needed and free - needed < MIN_FREE:
-            print("STOP: prefetch would leave less than 50 GB free", file=sys.stderr)
-            return 3
+    downloads = {base: 0 for _, base in plans}
+    for (base, _, _, _), size in unique.items():
+        downloads[base] += size
+    if not report_volumes(downloads, extras):
+        return 3
 
     # Group requests by repo/revision, including overlapping rows and patterns.
     pending = {}
@@ -451,21 +619,15 @@ def main(argv=None):
         if args.dry_run:
             dry_report(rows, cache, staged)
             return 0
-        if not any(row.target and location is None for row, location in zip(rows, staged)):
-            print("line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation")
-            for row, location in zip(rows, staged):
-                if location is None:
-                    print_local(row)
-                else:
-                    print_row(row, row.target.patterns, "staged", 0, location)
-            print("All Hub inputs present.")
-            return 0
-        from huggingface_hub import HfApi, snapshot_download
+        needs_hub = any(row.target and location is None for row, location in zip(rows, staged))
+        if needs_hub:
+            from huggingface_hub import HfApi, snapshot_download
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
         print(f"Configuration error: {exc}", file=sys.stderr)
         return 2
     try:
-        return prefetch(rows, cache, HfApi(), snapshot_download, staged)
+        return prefetch(rows, cache, HfApi() if needs_hub else None,
+                        snapshot_download if needs_hub else None, staged)
     except Exception as exc:
         print(f"Prefetch failed: {exc}", file=sys.stderr)
         return 4

@@ -17,8 +17,13 @@ FAKE_JQ = r'''import json, sys
 from pathlib import Path
 args = sys.argv[1:]
 if args[0] == '-rs':
-    query, path = args[1:]
-    assert 'from_entries' in query and 'queued|running' in query, query
+    if args[1:3] == ['--arg', 'd']:
+        day, query, path = args[3:]
+        assert 'from_entries' in query and 'group_by(.)' in query and 'failed' in query, query
+    else:
+        day = None
+        query, path = args[1:]
+        assert 'from_entries' in query and 'queued|running' in query, query
     adds, states = {}, {}
     for line in Path(path).read_text().splitlines():
         rec = json.loads(line)
@@ -26,9 +31,18 @@ if args[0] == '-rs':
             adds[rec['id']] = rec['label']
         elif rec['rec'] == 'state':
             states[rec['id']] = rec['state']
-    for key, label in adds.items():
-        if states.get(key, 'queued') in ('queued', 'running'):
-            print(label)
+    if day is None:
+        for key, label in adds.items():
+            if states.get(key, 'queued') in ('queued', 'running'):
+                print(label)
+    else:
+        failures = {}
+        for key, label in adds.items():
+            if f'-{day}-' in key and states.get(key) == 'failed':
+                failures[label] = failures.get(label, 0) + 1
+        for label, count in sorted(failures.items()):
+            if count >= 2:
+                print(label)
 elif args[:3] == ['-r', '--arg', 't']:
     tag, query, *files = args[3:]
     prefix = '.devices.m4max.parts[] | select(.tag == $t) | '

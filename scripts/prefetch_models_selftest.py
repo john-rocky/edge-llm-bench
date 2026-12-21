@@ -16,6 +16,185 @@ import prefetch_models as p
 REV = "a" * 40
 
 
+def runtime_cache_test(root):
+    root.mkdir()
+    cache, temp = root / "hub", root / "tmp"
+    cache.mkdir()
+    temp.mkdir()
+    cells = root / "gpu.cells"
+    large = "litert-community/Qwen3.8-27B/wi4b32_32k"
+    small = "litert-community/Qwen3-1.7B/int8"
+    line = f"mac litert-lm {large} short-chat"
+    cells.write_text(line + "\n")
+    with patch.dict(os.environ, {"HOME": str(root), "HF_HUB_CACHE": str(cache), "TMPDIR": str(temp)}, clear=True):
+        catalog = p.catalogs()
+        target = p.resolve_rows(cells, "mac", catalog)[0].target
+        size = 15_380_000_000
+        small_entry = catalog["litert-lm", small]
+        files = {target.repo: {target.primary: size},
+                 small_entry["hfRepoId"]: {small_entry["primaryFile"]: 2_000_000_000}}
+
+        def model_info(repo, **kwargs):
+            return SimpleNamespace(sha=REV, siblings=[SimpleNamespace(rfilename=name, size=amount)
+                                                       for name, amount in files[repo].items()])
+
+        def download(**kwargs):
+            base = p.repo_dir(cache, kwargs["repo_id"])
+            ref = base / "refs/main"
+            ref.parent.mkdir(parents=True, exist_ok=True)
+            ref.write_text(REV)
+            for name in kwargs["allow_patterns"]:
+                path = base / "snapshots" / REV / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("wb") as f:
+                    f.truncate(files[kwargs["repo_id"]][name])  # sparse fixture, no actual model bytes
+
+        fetch = Mock(side_effect=download)
+        hub = SimpleNamespace(HfApi=lambda: SimpleNamespace(model_info=model_info), snapshot_download=fetch)
+
+        def run(free, *args):
+            out, err = StringIO(), StringIO()
+            with patch.object(p, "free_space", side_effect=free if callable(free) else None,
+                              return_value=free), redirect_stdout(out), redirect_stderr(err):
+                rc = p.main([str(cells), *args])
+            return rc, out.getvalue(), err.getvalue()
+
+        peak = 19_994_000_000
+        with patch.dict(sys.modules, {"huggingface_hub": hub}):
+            rc, out, err = run(p.MIN_FREE + size + peak - 1)
+            assert rc == 3 and not fetch.called and str(peak) in out and "50 GB" in err
+            assert str(temp) in out and str(cache) in out
+            rc, out, err = run(p.MIN_FREE + size + peak)
+            assert rc == 0 and fetch.call_count == 1, (out, err)
+            fetch.reset_mock()
+            rc, out, err = run(p.MIN_FREE + peak - 1)
+            assert rc == 3 and not fetch.called and "0 unique bytes needed" in out
+            assert run(p.MIN_FREE + peak)[0] == 0
+            print("PASS 27B default GPU, missing and cached input, combined volume and exact boundary")
+
+            # A Hub snapshot symlink uses the snapshot filename but the
+            # target file's mtime and size in the runtime cache key.
+            snapshot = p.repo_dir(cache, target.repo) / "snapshots" / REV
+            bundle = snapshot / target.primary
+            blob = snapshot / "blob"
+            bundle.rename(blob)
+            bundle.symlink_to(blob)
+            os.utime(blob, ns=(1_700_000_000_123_456_789, 1_700_000_000_123_456_789))
+            prefix = f"{bundle.name}_1700000000_{size}"
+            program = temp / f"{prefix}_mldrift_program_cache.bin"
+            weight = temp / f"{prefix}_mldrift_weight_cache.bin"
+            # Stale cache keys and a cache in a different directory do not count.
+            (temp / f"{bundle.name}_1699999999_{size}_mldrift_program_cache.bin").touch()
+            (temp / f"{bundle.name}_1700000000_{size - 1}_mldrift_weight_cache.bin").touch()
+            (cache / program.name).touch()
+            assert run(p.MIN_FREE + peak - 1)[0] == 3
+            program.touch()
+            assert run(p.MIN_FREE + size - 1)[0] == 3
+            rc, out, err = run(p.MIN_FREE + size)
+            assert rc == 0 and f"{size} estimated peak" in out and not fetch.called
+            with patch.object(p, "offline_sizes", return_value=({(target.repo, target.primary): size}, {})):
+                rc, out, err = run(0, "--dry-run")
+            assert rc == 0 and f"{size} estimated peak" in out
+            weight.touch()
+            assert run(p.MIN_FREE)[0] == 0
+            program.unlink()
+            assert run(p.MIN_FREE + 4_614_000_000)[0] == 0
+            assert run(p.MIN_FREE + 4_614_000_000 - 1)[0] == 3
+            print("PASS exact program and weight cache reuse, snapshot symlink and stale keys")
+
+            # The same file in two cells shares its retained programs; the next
+            # model adds programs, but weight caches are transient per launch.
+            cells.write_text(line + " backend=gpu\n" +
+                             f"mac litert-lm {large} native-benchmark-1024x256\n" +
+                             f"mac litert-lm {small} short-chat\n")
+            # The already-cached large weight contributes zero, so the small
+            # model is now the largest missing transient weight cache.
+            total = 4_614_000_000 + 600_000_000 + 2_000_000_000
+            rc, out, err = run(p.MIN_FREE + 2_000_000_000 + total - 1)
+            assert rc == 3 and f"{total} estimated peak" in out and not fetch.called
+            weight.unlink()
+            total = peak + 600_000_000
+            rc, out, err = run(p.MIN_FREE + 2_000_000_000 + total - 1)
+            assert rc == 3 and not fetch.called and f"{total} estimated peak" in out, (out, err)
+            assert run(p.MIN_FREE + 2_000_000_000 + total)[0] == 0
+            fetch.reset_mock()
+            print("PASS repeated model, distinct program caches and maximum transient weight cache")
+
+            cells.write_text(line + " backend=cpu\n")
+            rc, out, err = run(p.MIN_FREE)
+            assert rc == 0 and "0 estimated peak runtime cache bytes" in out and not fetch.called
+            assert run(p.MIN_FREE - 1)[0] == 3
+            print("PASS CPU-only line has no GPU cache allowance")
+
+            cells.write_text(line + "\n")
+            with patch.object(p, "volume_device", side_effect=lambda path: 1 if Path(path).resolve() == Path(cache).resolve() else 2):
+                rc, out, err = run(lambda path: p.MIN_FREE if Path(path).resolve() == Path(cache).resolve() else p.MIN_FREE + peak - 1)
+                assert rc == 3 and not fetch.called and out.count("Volume ") == 2
+                assert run(lambda path: p.MIN_FREE if Path(path).resolve() == Path(cache).resolve() else p.MIN_FREE + peak)[0] == 0
+                assert run(lambda path: p.MIN_FREE - 1 if Path(path).resolve() == Path(cache).resolve() else p.MIN_FREE + peak)[0] == 3
+            print("PASS separate Hub and TMPDIR volumes checked independently")
+
+        # All-staged sitting must still check the runtime volume, without
+        # importing or contacting the Hub. The release override beats TMPDIR.
+        staged = root / "Documents/models/litert-lm" / target.repo.replace("/", "__") / target.primary
+        staged.parent.mkdir(parents=True)
+        staged.write_bytes(b"local bundle")
+        override = root / "external-cache"
+        with patch.dict(os.environ, {"BENCH_LITERT_CACHE_DIR": str(override)}), \
+                patch.dict(sys.modules, {"huggingface_hub": None}):
+            peak = 16  # 12-byte bundle + 4 bytes of programs, rounded up
+            rc, out, err = run(p.MIN_FREE + peak - 1)
+            assert rc == 3 and str(override) in out and str(peak) in out
+            assert run(p.MIN_FREE + peak)[0] == 0
+            rc, out, err = run(0, "--dry-run")
+            assert rc == 0 and str(peak) in out and str(override) in out
+            override.mkdir()
+            os.utime(staged, (1_700_000_000, 1_700_000_000))
+            (override / f"{staged.name}_1700000000_12_mldrift_program_cache.bin").touch()
+            assert run(p.MIN_FREE + 12)[0] == 0
+            assert run(p.MIN_FREE + 11)[0] == 3
+        print("PASS all-staged GPU, cache directory override and offline estimate")
+
+        # Ten distinct small, already-staged models must need only 3.2 GB
+        # beyond the reserve (10 x 240 MB programs + one 800 MB weight).
+        extra = root / "small-catalog.json"
+        entries, lines = [], []
+        for index in range(10):
+            repo = f"test/small-{index}"
+            filename = f"small-{index}.litertlm"
+            entries.append(dict(id=repo, hfRepoId=repo, primaryFile=filename,
+                                hfFilePatterns=[filename]))
+            path = root / "Documents/models/litert-lm" / repo.replace("/", "__") / filename
+            path.parent.mkdir(parents=True)
+            with path.open("wb") as f:
+                f.truncate(800_000_000)
+            lines.append(f"mac litert-lm {repo} short-chat")
+        extra.write_text(json.dumps({"litert-lm": entries}))
+        cells.write_text("\n".join(lines) + "\n")
+        with patch.dict(os.environ, {"BENCH_EXTRA_CATALOG": str(extra)}), \
+                patch.dict(sys.modules, {"huggingface_hub": None}):
+            rc, out, err = run(p.MIN_FREE + 3_200_000_000)
+            assert rc == 0 and "3200000000 estimated peak" in out
+            assert run(p.MIN_FREE + 3_200_000_000 - 1)[0] == 3
+        print("PASS ten distinct small GPU models need only 3.2 GB extra")
+
+        # For a catalog entry without primaryFile, a unique preferred bundle
+        # in the snapshot has a knowable cache key. An incomplete file or an
+        # ambiguous choice must retain the allowance.
+        row = p.Row("1", "litert-lm", "test/fallback", p.Target("test/fallback", ("*.litertlm",)))
+        snapshot = root / "fallback-snapshot"
+        snapshot.mkdir()
+        bundle = snapshot / "fallback.litertlm"
+        bundle.write_bytes(b"1234567890")
+        os.utime(bundle, (1_700_000_000, 1_700_000_000))
+        (temp / "fallback.litertlm_1700000000_10_mldrift_program_cache.bin").touch()
+        assert p.runtime_cache(row, files={bundle.name: 10}, snapshot=snapshot).bytes == 10
+        assert p.runtime_cache(row, files={bundle.name: 20}, snapshot=snapshot).bytes == 26
+        assert p.runtime_cache(row, files={bundle.name: 10, "other.litertlm": 10},
+                               snapshot=snapshot).bytes == 13
+        print("PASS fallback bundle cache reuse only for a complete, unambiguous choice")
+
+
 def main(root):
     cache = root / "hub"
     # Include compiled IDs whose file names cannot be inferred from the suffix,
@@ -30,7 +209,7 @@ def main(root):
     }]}))
     cells = root / "fake.cells"
     cells.write_text("""# header
-mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat
+mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat backend=cpu
 mac llama.cpp org/repo-GGUF/file-Q8_0 short-chat
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1
 mac executorch own/qwen short-chat
@@ -151,7 +330,7 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
 
             # A staged file must take precedence over the Hub even when the
             # runner's repo folder contains several different catalog files.
-            cells.write_text("mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat\n"
+            cells.write_text("mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat backend=cpu\n"
                              "mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat\n")
             staged_root = root / "staged"
             with patch.dict(os.environ, {"BENCH_MODELS_DIR": str(staged_root)}):
@@ -235,7 +414,29 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
         with redirect_stdout(StringIO()) as out:
             assert p.main([str(cells), "--dry-run"]) == 0
         assert "staged\t0" in out.getvalue() and str(vl_path) in out.getvalue()
+        with patch.dict(os.environ, {"VL_CACHE_ROOT": str(root / "vl-cache")}):
+            extra = p.runtime_cache(row, vl_path)
+            assert extra.directory.resolve() == (root / "vl-cache" / f"LFM3-VL-2B-LiteRT_{vl_file}").resolve(), (extra.directory, root)
+            assert extra.retained == 13 and extra.transient == 0
+            os.utime(vl_path, (1_700_000_000, 1_700_000_000))
+            extra.directory.mkdir(parents=True)
+            prefix = f"{vl_file}_1700000000_10"
+            (extra.directory / f"{prefix}_mldrift_weight_cache.bin").touch()
+            assert p.runtime_cache(row, vl_path).retained == 3
+            (extra.directory / f"{prefix}_mldrift_program_cache.bin").touch()
+            assert p.runtime_cache(row, vl_path).retained == 0
     print("PASS VL CLI flat staged file and checksum lookup")
+    npu_repo = "litert-community/gemma-4-E2B-it-litert-lm"
+    npu_file = "gemma-4-E2B-it_coreai_4k.litertlm"
+    npu_rev = "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+    cells.write_text(f"mac litert-lm {npu_repo} long-context-1024-gen256 backend=npu file={npu_file} revision={npu_rev}\n")
+    with patch.dict(os.environ, {"LITERTLM_NPU_CACHE_DIR": str(root / "npu-cache")}, clear=True):
+        row = p.resolve_rows(cells, "mac", p.catalogs())[0]
+        extra = p.runtime_cache(row, files={npu_file: 1234})
+        assert row.target.revision == npu_rev and row.target.primary == npu_file
+        assert extra.directory.resolve() == (root / "npu-cache").resolve() and extra.retained == 1234 and extra.transient == 0
+    print("PASS dedicated NPU pinned file and persistent cache estimate")
+    runtime_cache_test(root / "runtime-caches")
 
 
 if __name__ == "__main__":

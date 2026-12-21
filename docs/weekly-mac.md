@@ -22,9 +22,41 @@ and anchor aside. The script checks pending status again, requires at least
 50 GB free on `/` (macOS `df -g` units), and runs `inputs_check.sh` against the
 selected cells, including ExecuTorch beside builds. Still inside the hold, it
 runs `scripts/prefetch_models.py` for the selected cells and the schedule's
-anchors, logging the file and cache-status table. The prefetch requires enough
-space on the Hub cache volume to leave 50 GB free after the missing downloads.
-It uses `HF_HUB_CACHE` or `HF_HOME/hub` (default `~/.cache/huggingface/hub`).
+anchors, logging the file and cache-status table, including the estimated
+runtime cache bytes and directory for each row. Before downloading, prefetch
+requires at least 50 GB (50,000,000,000 bytes) plus the unique missing download
+bytes and estimated peak runtime cache bytes on each affected volume. It groups
+directories by filesystem, so downloads and temporary caches on the same
+volume share one reserve. It also checks runtime cache space when all model
+files are already cached or staged. The Hub cache uses `HF_HUB_CACHE` or
+`HF_HOME/hub` (default `~/.cache/huggingface/hub`).
+
+For a LiteRT-LM GPU row (including an omitted `backend=`), prefetch budgets one
+model file's size for the GPU weight cache and 30% of the model file's size
+(rounded up to whole bytes) per distinct model file for the program cache.
+On 2026-12-21 the 15.38 GB Qwen3.8-27B bundle used 4.51 GB of program caches;
+smaller bundles used a lower proportion. The matrix runner attempts to delete
+newly written, unused weight caches after every launch, so the estimate combines
+the largest missing weight cache with all distinct models' missing retained
+program caches. This assumes the normal weight-cache cleanup succeeds. Each
+allowance is zero if its matching file already exists in the runner's cache
+directory (`<basename>_<mtime>_<size>_mldrift_program_cache.bin` or
+`<basename>_<mtime>_<size>_mldrift_weight_cache.bin`, with the model mtime in
+seconds and size in bytes). The bytes already occupied are reflected in free
+space. For models still to be downloaded, prefetch budgets both caches until
+the model's actual cache key can be determined. With neither runtime cache
+present, a 15.38 GB model needs 19.994 GB in extra runtime cache space, and ten
+distinct 800 MB models need 3.2 GB. The direct LiteRT-LM VL GPU driver retains
+both caches in its own directory, so both missing allowances are accumulated there.
+The LiteRT-LM NPU driver's compiled Core AI cache is estimated at one model
+file's size per pinned model because its SDK-generated hash is not known to
+prefetch. CPU rows have no GPU cache allowance. MLX, llama.cpp, ExecuTorch and
+ONNX Runtime have no comparable explicit model-sized GPU disk cache in the Mac
+runners. The estimate does not quantify SDK-managed caches, CPU kernel caches,
+logs or other incidental writes. Dry runs use recorded file sizes, catalog
+estimates or staged file sizes and report unknown sizes when offline information
+is insufficient.
+
 After successful prefetch it runs the dashboard job once, reads the last matching row of
 `logs/dashboard-job/autopilot-ledger.tsv` in the job worktree that started at
 or after the measurement start timestamp, and rejects a missing row, any
@@ -68,7 +100,10 @@ globbing.
 | `WEEKLY_MAC_NOTIFY_CMD` | optional, stack and part | Executable accepting a single English message argument. If unset, empty or unsuccessful, append the message to `notify-fallback.txt` beside the log. |
 | `LEG_MARK` | stack, part | Existing host capture-mark Python helper file used by the Mac matrix runner. |
 | `PATH` | all | Include Git, `jq`, Python 3, Bash and required host tools. |
-| `TMPDIR` | optional, stack and part | Temporary directory for script copies (defaults to `/tmp`). Resolved to an absolute path on startup. |
+| `TMPDIR` | optional, stack and part | Temporary directory for script copies and the default LiteRT-LM cache directory (defaults to `/tmp`). Resolved to an absolute path on startup. |
+| `BENCH_LITERT_CACHE_DIR` | optional, part / Mac release runner | Override the LiteRT-LM Swift runner's cache directory. Use an existing writable absolute directory on another volume to place GPU caches there. The matrix runner's weight-cache cleanup and prefetch disk check use the same directory. |
+| `VL_CACHE_ROOT` | optional, part / direct VL runner | Override the direct VL driver's cache root (default `.build/vl-cache` in the checkout). |
+| `LITERTLM_NPU_CACHE_DIR` | optional, part / NPU runner | Override the NPU driver's compiled cache directory (default `~/.cache/edge-llm-bench/litert-lm-npu/<pinned revision>`). |
 | `ET_PYTHON` | optional | ExecuTorch interpreter (default `python3`, as in the matrix runner). |
 | `BENCH_EXTRA_PINS` | optional | Beside pin registry (defaults to the job worktree's `ops/beside-pins.json` for the inputs check). |
 | `WEEKLY_MAC_DRY` | optional | `1` prints the queue/measurement plan without adds, merges, summary restore, moving held results, posting or measuring. It still fetches, checks inputs for a part and appends to the log. It suppresses notifications and runs planning directly without a wait wrapper. Defaults to `0`. |
@@ -84,6 +119,15 @@ benchmark sessions. Keep the checkout containing the wrappers at a stable
 path accessible to both launchd and the queue. The directory may be inside
 the dedicated job worktree. Keep runtime logs and held archives outside the
 worktree.
+
+To place the regular LiteRT-LM caches on an external volume, set `TMPDIR` to
+an existing writable directory on that volume before invoking the stack. It is
+passed to the queued part. Alternatively, set `BENCH_LITERT_CACHE_DIR` in the
+actual queued part's environment when using the Mac release runner (for example
+`BENCH_LITERT_CACHE_DIR=/Volumes/BenchmarkDisk/litert-cache`). The stack does not
+explicitly forward the cache-directory overrides, so ensure they are present in
+the queued runner's environment if using them. The prefetch checks the selected
+cache volume and the Hub volume independently when they differ.
 
 ## Install a daily LaunchAgent
 
