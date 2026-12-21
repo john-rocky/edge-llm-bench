@@ -10751,8 +10751,8 @@
    "licence": {
     "declared": null,
     "file": "IFM/K2-Horizon-7B/LICENSE",
-    "note": "not a standard Apache-2.0 or MIT text: a person reads it first",
-    "read": null,
+    "note": "the standard Apache-2.0 text: it differs from apache.org LICENSE-2.0.txt (sha256 cfc7749b96f6) only in its appendix line 190, the copyright notice filled in as MBZUAI 2026; not gated, no NOTICE file. Apache-2.0 allows conversion and redistribution under its terms, including the conditions of its Section 4",
+    "read": "2026-12-21",
     "sha256": "64523301ac389613265ef4ca46e6754defb05d92a552bfa4a6a7b7b4369c4909",
     "tag": "apache-2.0",
     "texts": {
