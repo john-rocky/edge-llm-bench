@@ -20,8 +20,12 @@ An earlier uncommitted result is posted first. A held result from another
 part stays for review; a queued retake of its own held part moves the result
 and anchor aside. The script checks pending status again, requires at least
 50 GB free on `/` (macOS `df -g` units), and runs `inputs_check.sh` against the
-selected cells, including ExecuTorch beside builds. It then runs the dashboard
-job once, reads the last matching row of
+selected cells, including ExecuTorch beside builds. Still inside the hold, it
+runs `scripts/prefetch_models.py` for the selected cells and the schedule's
+anchors, logging the file and cache-status table. The prefetch requires enough
+space on the Hub cache volume to leave 50 GB free after the missing downloads.
+It uses `HF_HUB_CACHE` or `HF_HOME/hub` (default `~/.cache/huggingface/hub`).
+After successful prefetch it runs the dashboard job once, reads the last matching row of
 `logs/dashboard-job/autopilot-ledger.tsv` in the job worktree that started at
 or after the measurement start timestamp, and rejects a missing row, any
 `HOLD` or `FAIL` verdict, or a refused bench or page push. It fetches from
@@ -56,7 +60,7 @@ globbing.
 | --- | --- | --- |
 | `WEEKLY_MAC_WORKTREE` | stack, part | Dedicated job checkout/worktree with `origin/main`. |
 | `WEEKLY_MAC_LOG` | stack, part | Log file. Its parent directory must exist and be writable; it also holds `notify-fallback.txt` and `held/` retake archives. |
-| `WEEKLY_MAC_PYTHON` | stack, part | Python interpreter for the dashboard job and post. |
+| `WEEKLY_MAC_PYTHON` | stack, part | Python interpreter for the dashboard job, post and model prefetch. Install `huggingface_hub` in this environment. |
 | `WEEKLY_MAC_QUEUE_CMD` | stack | Command accepting `add --lane ... --label ... --hold-max ... -- <command> ...` and the existing queue arguments. |
 | `WEEKLY_MAC_QUEUE_LANE` | stack | Value passed to the queue tool's `--lane` argument. |
 | `WEEKLY_MAC_QUEUE_FILE` | stack | Readable queue JSONL: `add` records with `id` and `label`, `state` records with `id` and `state`. The last state wins, defaulting to `queued`. |
@@ -156,6 +160,7 @@ recording when notification delivery fails.
 
 ```bash
 python3 scripts/weekly_mac/selftest.py
+python3 scripts/prefetch_models_selftest.py
 for script in scripts/weekly_mac/*.sh; do bash -n "$script" || exit; done
 ```
 

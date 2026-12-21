@@ -130,7 +130,11 @@ if [ -z "${WEEKLY_MAC_CELLS:-}" ] && [ "${WEEKLY_MAC_FORCE:-0}" != 1 ] && ! prin
 fi
 
 # 5. The session: the job for exactly this part. Its post commits, pushes and builds the page (ops/autopilot/switch.json).
-unset BENCH_EXTRA_CATALOG
+# Use the same extra catalog for prefetch and dashboard_job.device_env.
+if [ -z "${BENCH_EXTRA_CATALOG:-}" ]; then
+  BENCH_EXTRA_CATALOG=$(jq -r '.devices.m4max.env.BENCH_EXTRA_CATALOG // empty' ops/dashboard-v1/schedule.json) || stop "cannot read extra catalog from schedule"
+fi
+export BENCH_EXTRA_CATALOG
 # The runner declares capture marks only when the host specifies a helper.
 export LEG_MARK
 # Rung mode runs one model and task as a separate session to split long parts into shorter jobs.
@@ -155,6 +159,17 @@ icells=${WEEKLY_MAC_CELLS:-$(jq -r --arg t "$TAG" '.devices.m4max.parts[] | sele
 icheck=$(bash "$D/inputs_check.sh" "$PWD" "$icells" 2>&1); irc=$?
 log "$(printf '%s\n' "$icheck" | tail -1)"
 [ "$irc" = 0 ] || stop "inputs missing, not measured: $(printf '%s\n' "$icheck" | grep '^MISSING' | head -3 | cut -c1-200 | tr '\n' ';')"
+# 5c. Fetch the payload and the dashboard's separate anchors inside the sitting's hold.
+anchors=$(jq -r '.anchors' ops/dashboard-v1/schedule.json) || stop "cannot read anchors from schedule"
+[ -f "$anchors" ] || stop "anchor cells file $anchors missing"
+prefetch_args=("$icells" --platform mac --anchors "$anchors")
+[ "$DRY" = 1 ] && prefetch_args+=(--dry-run)
+"$PY" scripts/prefetch_models.py "${prefetch_args[@]}" </dev/null >> "$L" 2>&1; prc=$?
+if [ "$prc" != 0 ]; then
+  log "STOP: model prefetch exited $prc (see $L)"
+  notify "Stopped before measuring: model prefetch exited $prc (see $L)"
+  exit "$prc"
+fi
 if [ "$DRY" = 1 ]; then log "(dry) would run: dashboard_job.py m4max ${jobargs[*]}"; exit 0; fi
 t0=$(date '+%F %T') || stop "date failed"
 log "job: dashboard_job.py m4max ${jobargs[*]}"

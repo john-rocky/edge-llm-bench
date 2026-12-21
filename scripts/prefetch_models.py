@@ -1,0 +1,475 @@
+#!/usr/bin/env python3
+"""Prefetch the Hub inputs of a Mac cells file before any benchmark timing.
+
+Dry runs are offline: sizes from the checked-in catalogs are estimates when
+there is no per-file manifest. Real runs use current Hub file metadata for
+both completeness and the disk guard. No model bytes are fetched until the
+whole sitting fits with 50 GB to spare.
+"""
+import argparse
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from glob import escape
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+MIN_FREE = 50_000_000_000
+# MLX loads weights, configuration and tokenizer assets via HubDownloaderBridge.
+# The MLX tokenizer uses tokenizer.json; merges.txt is not requested.
+MLX_PATTERNS = ("*.safetensors", "*.json", "*.model", "*.tiktoken", "*.jinja")
+LOCAL_RUNTIMES = {"executorch", "core-ai", "core-ai-ane", "core-ai-gpu", "core-ai-cpu"}
+LOCAL_PREFIXES = ("litert-local/", "own/", "local/")
+
+
+@dataclass(frozen=True)
+class Target:
+    repo: str
+    patterns: tuple
+    primary: str = ""
+    revision: str = "main"
+
+
+@dataclass
+class Row:
+    line: str
+    runtime: str
+    model: str
+    target: Target | None
+    estimate: int | None = None
+    staged_repo: str = ""
+    task: str = ""
+
+
+@dataclass
+class Plan:
+    revision: str
+    files: dict
+    missing: dict
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def cache_dir():
+    home = os.environ.get("HF_HOME") or str(Path(os.environ.get("XDG_CACHE_HOME") or "~/.cache") / "huggingface")
+    return Path(os.environ.get("HF_HUB_CACHE") or os.environ.get("HUGGINGFACE_HUB_CACHE") or
+                Path(home) / "hub").expanduser().resolve()
+
+
+def catalogs():
+    """Read the literal ModelInfo declarations, then the add-only JSON catalog.
+
+    Keep the same compiled-entry precedence as ModelCatalog.withExtra. IDs
+    are opaque: their final components need not resemble the actual files.
+    """
+    swift = (ROOT / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift").read_text()
+    result = {}
+    for runtime, block in re.findall(r'withExtra\("([^"]+)", \[(.*?)\n    \]\)', swift, re.S):
+        for entry in re.findall(r'ModelInfo\(\n(.*?)\n        \)', block, re.S):
+            fields = dict(re.findall(r'^\s*(id|hfRepoId|primaryFile): "([^"]*)"', entry, re.M))
+            if "id" not in fields or "hfRepoId" not in fields:
+                raise ValueError(f"Cannot read compiled {runtime} ModelInfo: {entry}")
+            patterns = re.search(r'^\s*hfFilePatterns: (\[[^\n]*\])', entry, re.M)
+            size = re.search(r'^\s*onDiskSizeMB: ([\d.]+)', entry, re.M)
+            fields["hfFilePatterns"] = json.loads(patterns[1]) if patterns else ["*"]
+            fields["onDiskSizeMB"] = float(size[1]) if size else None
+            result[runtime, fields["id"]] = fields
+    extra = Path(os.environ.get("BENCH_EXTRA_CATALOG") or ROOT / "models/extra-catalog.json").expanduser()
+    for runtime, entries in read_json(extra).items():
+        if runtime.startswith("_"):
+            continue
+        for entry in entries:
+            result.setdefault((runtime, entry["id"]), entry)
+    return result
+
+
+def resolve_rows(path, platform, catalog, anchors_only=False):
+    rows = []
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        cols = raw.split("#", 1)[0].split()
+        if not cols or cols[0] != platform:
+            continue
+        if len(cols) < 4:
+            raise ValueError(f"{path}:{lineno}: expected platform runtime model task")
+        _, runtime, model, task, *options = cols
+        opts = dict(option.split("=", 1) for option in options)
+        if "exclude" in opts or opts.get("manual") == "1" or (anchors_only and opts.get("anchor") != "1"):
+            continue
+        if "beside" in opts and runtime != "executorch":
+            continue  # bench_matrix_mac.sh skips unsupported beside lines
+        line = f"{path.name}:{lineno}" if anchors_only else str(lineno)
+        if runtime in LOCAL_RUNTIMES:
+            rows.append(Row(line, runtime, model, None))
+            continue
+        if runtime == "litert-lm" and task.startswith("vl-"):
+            # bench_matrix_mac.sh dispatches these to vl_response_mac.py,
+            # which takes the repo and filename directly from the cells line.
+            filename = opts.get("file")
+            if not filename or not re.fullmatch(r"[^/\s]+/[^/\s]+", model):
+                raise ValueError(f"{path}:{lineno}: VL requires a Hub repo and file=")
+            rows.append(Row(line, runtime, model, Target(model, (filename,), filename), task=task))
+            continue
+        if runtime == "onnxruntime-genai":
+            folder, revision = opts.get("file"), opts.get("revision")
+            if not folder or not revision:
+                raise ValueError(f"{path}:{lineno}: ONNX requires file= and revision=")
+            target = Target(model, (f"{folder}/*",), f"{folder}/genai_config.json", revision)
+            rows.append(Row(line, runtime, model, target))
+            continue
+        if runtime not in ("mlx-swift", "litert-lm", "llama.cpp"):
+            raise ValueError(f"{path}:{lineno}: unsupported runtime {runtime}")
+        entry = catalog.get((runtime, model))
+        if entry is None:
+            raise ValueError(f"{path}:{lineno}: {runtime} model {model!r} absent from catalog")
+        repo = entry["hfRepoId"]
+        if repo.startswith(LOCAL_PREFIXES):
+            rows.append(Row(line, runtime, model, None))
+            continue
+        if runtime == "mlx-swift":
+            # MLXRuntime uses ModelConfiguration(id: model.id), and the bridge
+            # uses that id for the Hub request; hfRepoId only locates staged files.
+            target = Target(model, MLX_PATTERNS, "config.json")
+        else:
+            patterns = entry["hfFilePatterns"]
+            if not isinstance(patterns, list) or not all(isinstance(p, str) and p for p in patterns):
+                raise ValueError(f"{path}:{lineno}: invalid hfFilePatterns for {model}")
+            target = Target(repo, tuple(patterns), entry.get("primaryFile", ""))
+        if not re.fullmatch(r"[^/\s]+/[^/\s]+", target.repo) or not target.patterns:
+            raise ValueError(f"{path}:{lineno}: invalid Hub target for {model}")
+        size = entry.get("onDiskSizeMB")
+        rows.append(Row(line, runtime, model, target, round(size * 1e6) if size is not None else None,
+                        staged_repo=repo, task=task))
+    return rows
+
+
+def repo_dir(cache, repo):
+    return cache / ("models--" + repo.replace("/", "--"))
+
+
+def cached_revision(cache, target):
+    if re.fullmatch(r"[0-9a-f]{40}", target.revision):
+        return target.revision
+    try:
+        rev = (repo_dir(cache, target.repo) / "refs" / target.revision).read_text().strip()
+        if re.fullmatch(r"[0-9a-f]{40}", rev):
+            return rev
+    except OSError:
+        pass
+    return None
+
+
+def complete(path, size):
+    try:
+        return path.is_file() and (size is None or path.stat().st_size == size)
+    except OSError:
+        return False
+
+
+def matches(name, patterns):
+    return any(fnmatchcase(name, pattern) for pattern in patterns)
+
+
+def staged_location(row):
+    """The local path the runner actually tries before requesting Hub files."""
+    target = row.target
+    if target is None:
+        return None
+    if row.task.startswith("vl-"):
+        from vl_response_mac import sha256
+
+        # The VL CLI takes any snapshot of the requested file, even without refs/main.
+        base = repo_dir(Path.home() / ".cache/huggingface/hub", target.repo)
+        for path in (base / "snapshots").glob(f"*/{target.primary}"):
+            if path.is_file():
+                return path
+        root = Path(os.environ.get("VL_MODEL_DIR", ROOT / ".build/vl-models"))
+        path = root / target.primary
+        sums = root / "HF_SHA256SUMS"
+        if path.is_file() and sums.is_file():
+            for line in sums.read_text().splitlines():
+                parts = line.split()
+                if len(parts) == 3 and parts[1:] == [target.repo, target.primary]:
+                    if sha256(path) == parts[0]:
+                        return path
+                    break
+        return None
+    if not row.staged_repo:
+        return None
+    # HFDownloader.modelDirectory: a release can override Documents/models.
+    root = Path(os.environ.get("BENCH_MODELS_DIR", Path.home() / "Documents/models"))
+    directory = root / row.runtime / row.staged_repo.replace("/", "__")
+    if target.primary:
+        path = directory / target.primary
+        if path.is_file():
+            return path.parent if row.runtime == "mlx-swift" else path
+    elif row.runtime == "litert-lm":
+        # MediaPipeRuntime.locateModelFile with no primaryFile looks only at
+        # the immediate directory, selecting a standard LiteRT bundle first.
+        bundles = [path for path in directory.glob("*.litertlm") if path.is_file()]
+        standard = [path for path in bundles if not any(variant in path.name.lower()
+                    for variant in ("-web", "intel", "qualcomm"))]
+        files = standard or bundles or [path for path in directory.glob("*.task") if path.is_file()]
+        if files:
+            return files[0]
+    return None
+
+
+def matches_any_file(directory, patterns):
+    return any(path.is_file() and matches(path.relative_to(directory).as_posix(), patterns)
+               for path in directory.rglob("*"))
+
+
+def runner_cache(row, cache):
+    """Select the cache of the runner that will actually load this row."""
+    if row.task.startswith("vl-"):
+        return (Path.home() / ".cache/huggingface/hub").resolve()
+    if not row.staged_repo:
+        return cache
+    if os.environ.get("HF_HUB_CACHE"):
+        return Path(os.environ["HF_HUB_CACHE"]).expanduser().resolve()
+    if os.environ.get("HF_HOME"):
+        return (Path(os.environ["HF_HOME"]).expanduser() / "hub").resolve()
+    # HubClient.default uses the Apple caches directory in a sandboxed app,
+    # and ~/.cache on the non-sandboxed Mac CLI. HFDownloader.resolvedRevision
+    # probes other paths for provenance only, not for model loading.
+    if "APP_SANDBOX_CONTAINER_ID" in os.environ:
+        return (Path.home() / "Library/Caches/huggingface/hub").resolve()
+    return (Path.home() / ".cache/huggingface/hub").resolve()
+
+
+def live_plan(cache, target, metadata):
+    revision, available = metadata
+    files = {name: size for name, size in available.items() if matches(name, target.patterns)}
+    required = [target.primary] if target.primary else []
+    if target.patterns == MLX_PATTERNS:
+        # The optional tokenizer formats vary, but MLX must have weights.
+        required.append("*.safetensors")
+    else:
+        required.extend(target.patterns)
+    if target.primary.endswith("/genai_config.json"):
+        required.append(target.primary.replace("genai_config.json", "model.onnx"))
+    absent = [pattern for pattern in required if not any(fnmatchcase(name, pattern) for name in files)]
+    if not files or absent:
+        raise ValueError(f"{target.repo}@{revision}: no matching files or missing {absent}")
+    if any(size is None or size < 0 for size in files.values()):
+        raise ValueError(f"{target.repo}@{revision}: file sizes unavailable")
+    snapshot = repo_dir(cache, target.repo) / "snapshots" / revision
+    missing = {name: size for name, size in files.items() if not complete(snapshot / name, size)}
+    # A complete snapshot without the branch ref still needs the downloader to
+    # establish refs/main, but needs no model bytes.
+    return Plan(revision, files, missing)
+
+
+def offline_sizes():
+    """Recorded file sizes and aggregate weight sizes for offline reporting."""
+    sizes, weights = {}, {}
+    for model in read_json(ROOT / "models/tracked-models.json")["models"]:
+        for file in model["files"]:
+            if file["file"] and file.get("shards", 1) == 1:
+                sizes[file["repo"], file["file"]] = file["bytes"]
+            elif not file["file"]:
+                weights[file["repo"]] = file["bytes"]
+    for entry in read_json(ROOT / "models/artifact-bytes.json")["artifacts"]:
+        source = entry["source"]
+        if not source.startswith("hf:"):
+            continue
+        repo = source[3:]
+        names = entry.get("resolved_files", [])
+        if len(names) == 1:
+            sizes.setdefault((repo, names[0]), entry["bytes"])
+        if entry["arm"] == "mlx-swift":
+            weights.setdefault(repo, entry["bytes"])
+    return sizes, weights
+
+
+def offline_status(cache, target, known, estimate):
+    rev = cached_revision(cache, target)
+    snapshot = repo_dir(cache, target.repo) / "snapshots" / (rev or "unresolved")
+    amount = f"~{estimate}" if estimate is not None else "unknown"
+    if not rev and (repo_dir(cache, target.repo) / "snapshots").is_dir():
+        return "unverified (no cached ref)", amount, None
+    if known:
+        missing = {name: size for name, size in known.items() if not complete(snapshot / name, size)}
+        if not missing and rev:
+            status = "cached (recorded sizes)" if all(size is not None for size in known.values()) else "cached (local files)"
+            return status, "0", snapshot
+        if all(size is not None for size in missing.values()):
+            amount = str(sum(missing.values()))
+        return "missing", amount, None
+    if rev and target.patterns == MLX_PATTERNS:
+        # Without Hub metadata we can inspect the cached config, weights and
+        # shard index, but cannot know every optional tokenizer/config file.
+        if not complete(snapshot / target.primary, None) or not matches_any_file(snapshot, ("*.safetensors",)):
+            return "missing", amount, None
+        index = snapshot / "model.safetensors.index.json"
+        if index.is_file():
+            try:
+                shards = set(read_json(index)["weight_map"].values())
+            except (OSError, KeyError, ValueError, AttributeError, TypeError):
+                return "unverified (shard index)", amount, snapshot
+            if any(not complete(snapshot / name, None) for name in shards):
+                return "missing (weight shard)", amount, snapshot
+        if any(path.is_symlink() and not path.is_file() and matches(path.relative_to(snapshot).as_posix(), target.patterns)
+               for path in snapshot.rglob("*")):
+            return "missing (broken cache link)", amount, snapshot
+        if matches_any_file(snapshot, ("tokenizer.json", "*.model", "*.tiktoken")):
+            return "cached (manifest unverified)", "0", snapshot
+        return "unverified (tokenizer)", amount, snapshot
+    if rev and snapshot.is_dir():
+        return "unverified (local snapshot)", amount, snapshot
+    return "missing", amount, None
+
+
+def dry_report(rows, cache, staged):
+    sizes, weights = offline_sizes()
+    ort_manifests = {(entry["model_id"], entry["revision"], f'{entry["folder"]}/*'):
+                     {f'{entry["folder"]}/{name}': meta["bytes"] for name, meta in entry["files"].items()}
+                     for entry in read_json(ROOT / "models/ortgenai-recipes.json")["recipes"]}
+    print("Offline resolution; ~bytes = catalog estimate (MLX weights/config sizes may differ).")
+    print("line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation")
+    for row, location in zip(rows, staged):
+        target = row.target
+        if target is None:
+            print_local(row)
+            continue
+        if location is not None:
+            print_row(row, target.patterns, "staged", 0, location)
+            continue
+        exact = all(not any(c in name for c in "*?[") for name in target.patterns)
+        known = ({name: sizes.get((target.repo, name)) for name in target.patterns} if exact else
+                 ort_manifests.get((target.repo, target.revision, target.patterns[0]), {}))
+        estimate = weights.get(target.repo, row.estimate)
+        status, amount, location = offline_status(runner_cache(row, cache), target, known, estimate)
+        print_row(row, target.patterns, status, amount, location)
+
+
+def print_local(row):
+    print(f"{row.line}\t{row.runtime}\t{row.model}\t-\tlocal\t0\t-")
+
+
+def print_row(row, files, status, amount, location=None):
+    target = row.target
+    repo = target.repo + (f"@{target.revision}" if target.revision != "main" else "")
+    print(f"{row.line}\t{row.runtime}\t{repo}\t{', '.join(files)}\t{status}\t{amount}\t{location or '-'}")
+
+
+def existing_ancestor(cache):
+    # Resolve a not-yet-created cache to its nearest existing ancestor, on the
+    # same volume; do not create cache directories before the disk check.
+    while not cache.exists():
+        cache = cache.parent
+    return cache
+
+
+def free_space(cache):
+    return shutil.disk_usage(existing_ancestor(cache)).free
+
+
+def prefetch(rows, cache, api, download, staged):
+    metadata, plans = {}, {}
+    print("line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation")
+    unique = {}
+    for row, location in zip(rows, staged):
+        target = row.target
+        if target is None:
+            print_local(row)
+            continue
+        if location is not None:
+            print_row(row, target.patterns, "staged", 0, location)
+            continue
+        key = target.repo, target.revision
+        if key not in metadata:
+            info = api.model_info(target.repo, revision=target.revision, files_metadata=True)
+            metadata[key] = info.sha, {file.rfilename: file.size for file in info.siblings}
+        base = runner_cache(row, cache)
+        plan = plans.get((target, base)) or live_plan(base, target, metadata[key])
+        plans[target, base] = plan
+        ready = not plan.missing and cached_revision(base, target) == plan.revision
+        snapshot = repo_dir(base, target.repo) / "snapshots" / plan.revision
+        print_row(row, plan.files, "cached" if ready else "missing", sum(plan.missing.values()), snapshot)
+        for name, size in plan.missing.items():
+            unique[base, target.repo, plan.revision, name] = size
+    # A dedicated CLI may use a different cache. Sum all missing bytes on each
+    # volume before downloading anything, including overlapping cache roots.
+    volumes = {}
+    for base in dict.fromkeys(base for _, base in plans):
+        device = existing_ancestor(base).stat().st_dev
+        volume = volumes.setdefault(device, [base, 0])
+        volume[1] += sum(size for key, size in unique.items() if key[0] == base)
+    for base, needed in volumes.values():
+        free = free_space(base)
+        print(f"Cache {base}: {needed} unique bytes needed; {free} bytes free; reserve {MIN_FREE} bytes", flush=True)
+        if needed and free - needed < MIN_FREE:
+            print("STOP: prefetch would leave less than 50 GB free", file=sys.stderr)
+            return 3
+
+    # Group requests by repo/revision, including overlapping rows and patterns.
+    pending = {}
+    for (target, base), plan in plans.items():
+        key = base, target.repo, target.revision, plan.revision
+        pending.setdefault(key, {}).update(plan.missing)
+    for (base, repo, requested, revision), missing in pending.items():
+        target = Target(repo, (), revision=requested)
+        if not missing and cached_revision(base, target) == revision:
+            continue
+        # Missing/truncated files only. Force a re-download if an existing
+        # snapshot entry is incomplete (Hub normally trusts an existing path).
+        snapshot = repo_dir(base, repo) / "snapshots" / revision
+        force = any((snapshot / name).is_file() for name in missing)
+        download(repo_id=repo, revision=requested, cache_dir=str(base),
+                 allow_patterns=[escape(name) for name in missing], force_download=force)
+        if cached_revision(base, target) != revision:
+            raise RuntimeError(f"{repo}: revision changed during prefetch; retry the sitting")
+    for (target, base), plan in plans.items():
+        snapshot = repo_dir(base, target.repo) / "snapshots" / plan.revision
+        if any(not complete(snapshot / name, size) for name, size in plan.files.items()):
+            raise RuntimeError(f"{target.repo}: incomplete snapshot after prefetch")
+    print("All Hub inputs present.")
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cells", type=Path)
+    parser.add_argument("--platform", choices=["mac"], default="mac")
+    parser.add_argument("--anchors", type=Path, help="also prefetch the dashboard's separate anchor phase")
+    parser.add_argument("--dry-run", action="store_true", help="offline resolution only")
+    args = parser.parse_args(argv)
+    try:
+        catalog = catalogs()
+        rows = resolve_rows(args.cells, args.platform, catalog)
+        if args.anchors:
+            rows = resolve_rows(args.anchors, args.platform, catalog, anchors_only=True) + rows
+        cache = cache_dir()
+        staged = [staged_location(row) for row in rows]
+        if args.dry_run:
+            dry_report(rows, cache, staged)
+            return 0
+        if not any(row.target and location is None for row, location in zip(rows, staged)):
+            print("line\truntime\trepo\tfiles\tstatus\tbytes needed\tlocation")
+            for row, location in zip(rows, staged):
+                if location is None:
+                    print_local(row)
+                else:
+                    print_row(row, row.target.patterns, "staged", 0, location)
+            print("All Hub inputs present.")
+            return 0
+        from huggingface_hub import HfApi, snapshot_download
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError) as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        return prefetch(rows, cache, HfApi(), snapshot_download, staged)
+    except Exception as exc:
+        print(f"Prefetch failed: {exc}", file=sys.stderr)
+        return 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())

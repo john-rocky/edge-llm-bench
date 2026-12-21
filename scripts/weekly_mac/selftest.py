@@ -53,6 +53,10 @@ else:
         print(data.get('ended') or '')
     elif query == '.admitted':
         print(json.dumps(data.get('admitted')))
+    elif query == '.anchors':
+        print(data['anchors'])
+    elif query == '.devices.m4max.env.BENCH_EXTRA_CATALOG // empty':
+        print(data['devices']['m4max']['env']['BENCH_EXTRA_CATALOG'])
     elif query == r'"\(.cells) \(.admitted)"':
         print(data['cells'], json.dumps(data['admitted']))
     else:
@@ -91,7 +95,8 @@ def main(root):
     worktree = root / "job tree"
     origin.mkdir()
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("WEEKLY_MAC_", "_WEEKLY_MAC_", "GIT_")) and k != "BASH_ENV"}
+           if not k.startswith(("WEEKLY_MAC_", "_WEEKLY_MAC_", "GIT_")) and
+           k not in ("BASH_ENV", "BENCH_EXTRA_CATALOG")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                PATH=f"{tools}{os.pathsep}{env['PATH']}",
                WEEKLY_MAC_WORKTREE=str(worktree), WEEKLY_MAC_LOG=str(root / "weekly.log"),
@@ -158,13 +163,15 @@ esac
     part_a = "matrices/a.cells"
     part_b = "matrices/b.cells"
     part_c = "matrices/c.cells"
-    schedule = {"devices": {"m4max": {"parts": [
+    schedule = {"anchors": "matrices/anchors.cells", "devices": {"m4max": {
+        "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"}, "parts": [
         {"tag": "a", "expected_hours": 2, "cells": part_a, "rungs": [rung1, rung2, rung3]},
         {"tag": "b", "expected_hours": 0.333333, "cells": part_b},
         {"tag": "c", "expected_hours": 1, "cells": part_c},
     ]}}}
     write(origin / "ops/dashboard-v1/schedule.json", json.dumps(schedule))
     cell = "mac executorch model short-chat file=model.pte recipe=int4 backend=cpu\n"
+    write(origin / "matrices/anchors.cells", cell.strip() + " anchor=1\n")
     write(origin / part_a, "# comment\n\n" + cell * 4 + cell.strip() + " anchor=1\n" + cell.strip() + " exclude=fixture\n")
     write(origin / rung1, cell * 2)
     write(origin / rung2, cell)
@@ -225,6 +232,17 @@ if os.environ.get('BENCH_EXECUTORCH_BESIDE'):
     assert os.environ['BENCH_EXECUTORCH_TAG'] == os.environ['BENCH_EXECUTORCH_BESIDE'] == 'v1.2.3'
 print('{"binarySha256": "%s"}' % ('missing' if os.environ.get('TEST_MISSING_INPUT') else 'present'))
 ''')
+    write(origin / "scripts/prefetch_models.py", '''import json, os, sys
+from pathlib import Path
+args = sys.argv[1:]
+assert args[1:5] == ['--platform', 'mac', '--anchors', 'matrices/anchors.cells'], args
+assert Path(args[0]).is_file()
+assert os.environ['BENCH_EXTRA_CATALOG'] == 'models/extra-catalog.json'
+with (Path(os.environ['TEST_ROOT']) / 'prefetch.jsonl').open('a') as f:
+    f.write(json.dumps(args) + '\\n')
+print('fixture prefetch table')
+sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
+''')
     for name in ("stack.sh", "part.sh", "inputs_check.sh"):
         write(origin / "scripts/weekly_mac" / name, (SCRIPTS / name).read_text())
     git(origin, env, "init", "-b", "main")
@@ -275,11 +293,19 @@ print('{"binarySha256": "%s"}' % ('missing' if os.environ.get('TEST_MISSING_INPU
     out = run(env, "part.sh", "a-r1", WEEKLY_MAC_DRY="1", WEEKLY_MAC_CELLS=rung1, WEEKLY_MAC_PART="a")
     assert f"would run: dashboard_job.py m4max --once --cells {rung1} --suffix a-r1 --no-retake" in out, out
     assert not (root / "jobs.jsonl").exists()
+    prefetches = root / "prefetch.jsonl"
+    assert [json.loads(line) for line in prefetches.read_text().splitlines()] == [
+        [part_b, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--dry-run"],
+        [rung1, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--dry-run"],
+    ]
+    assert "fixture prefetch table" in Path(env["WEEKLY_MAC_LOG"]).read_text()
+    prefetch_before = prefetches.read_text()
     print("PASS part dry: whole and rung args, inputs and 50 GB boundary")
 
     out = run(env, "part.sh", "b", expected=3, TEST_FREE_GB="49", WEEKLY_MAC_DRY="0")
     assert "STOP: internal disk 49 GB free, under 50" in out, out
     assert not (root / "jobs.jsonl").exists()
+    assert prefetches.read_text() == prefetch_before
     notifications = root / "notifications.jsonl"
     fallback = root / "notify-fallback.txt"
     part_message = "2026-12-21 09:00:00 Weekly Mac part b: Stopped before measuring: internal disk 49 GB free, under 50: not measured until it is freed"
@@ -293,6 +319,14 @@ print('{"binarySha256": "%s"}' % ('missing' if os.environ.get('TEST_MISSING_INPU
     assert len(notifications.read_text().splitlines()) == 1
     assert not fallback.exists()
     print("PASS part inputs guard: missing runner stops job without sending a dry-run notification")
+
+    for status in (2, 3, 4):
+        out = run(env, "part.sh", "b", expected=status, TEST_PREFETCH_STATUS=str(status))
+        assert f"STOP: model prefetch exited {status}" in out, out
+        assert not (root / "jobs.jsonl").exists()
+    assert json.loads(prefetches.read_text().splitlines()[-1]) == [
+        part_b, "--platform", "mac", "--anchors", "matrices/anchors.cells"]
+    print("PASS part prefetch: table in log, dry flag, disk guard precedes prefetch, errors stop job")
 
     run(env, "part.sh", "b", expected=17, WEEKLY_MAC_DRY="0")
     jobs = [json.loads(line) for line in (root / "jobs.jsonl").read_text().splitlines()]
