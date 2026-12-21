@@ -1,0 +1,42 @@
+{
+ "ref": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_gpu.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "9d4515508027cbf2b3db38e2f14c326676439d00ad2d3096bd51f68de6fced8e",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "203500.182566",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\n\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "\n\n42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "\n\nTuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "\n\nH2O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

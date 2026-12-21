@@ -225,7 +225,14 @@
      "shards": 1,
      "bytes": 176816128,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -236,7 +243,14 @@
      "shards": 1,
      "bytes": 177831936,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -247,7 +261,14 @@
      "shards": 1,
      "bytes": 266108928,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -258,7 +279,14 @@
      "shards": 1,
      "bytes": 251494400,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int8_ekv2048.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -269,7 +297,14 @@
      "shards": 1,
      "bytes": 268369920,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-230M_LFM2.5-230M_int8_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -291,7 +326,14 @@
      "shards": 1,
      "bytes": 246598496,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__LiquidAI_LFM2.5-230M-GGUF_LFM2.5-230M-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -313,7 +355,14 @@
      "shards": 1,
      "bytes": 246598848,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-230M-GGUF_LFM2.5-230M-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -444,7 +493,14 @@
      "shards": 1,
      "bytes": 468209584,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.0-350m-litert-lm_granite-4.0-350m_q8_ekv1280.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -495,7 +551,14 @@
      "shards": 1,
      "bytes": 378138400,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_granite-4.0-350m-GGUF_granite-4.0-350m-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -623,7 +686,14 @@
      "shards": 1,
      "bytes": 248053760,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -634,7 +704,14 @@
      "shards": 1,
      "bytes": 249184256,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -645,7 +722,14 @@
      "shards": 1,
      "bytes": 248922112,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-350M_LFM2.5-350M_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -739,7 +823,14 @@
      "shards": 1,
      "bytes": 379218944,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-350M-GGUF_LFM2.5-350M-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -886,7 +977,14 @@
      "shards": 1,
      "bytes": 481099776,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-700M_LFM2-700M_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -897,7 +995,14 @@
      "shards": 1,
      "bytes": 482230272,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-700M_LFM2-700M_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -908,7 +1013,14 @@
      "shards": 1,
      "bytes": 481968128,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-700M_LFM2-700M_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -995,7 +1107,14 @@
      "shards": 1,
      "bytes": 791565024,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2-700M-GGUF_LFM2-700M-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -1145,7 +1264,14 @@
      "shards": 1,
      "bytes": 343490560,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1192,7 +1318,14 @@
      "shards": 1,
      "bytes": 804753632,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1214,7 +1347,14 @@
      "shards": 1,
      "bytes": 639447744,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1236,7 +1376,14 @@
      "shards": 1,
      "bytes": 804753824,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3-0.6B-GGUF_Qwen_Qwen3-0.6B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1247,7 +1394,14 @@
      "shards": 1,
      "bytes": 804753568,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -1411,7 +1565,14 @@
      "shards": 1,
      "bytes": 1314799616,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -1422,7 +1583,14 @@
      "shards": 1,
      "bytes": 1272053760,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Xiaomi-OCR-0_Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -1586,7 +1754,14 @@
      "shards": 1,
      "bytes": 563036064,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q4_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1626,7 +1801,14 @@
      "shards": 1,
      "bytes": 811843840,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1648,7 +1830,14 @@
      "shards": 1,
      "bytes": 835325024,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-0.8B-GGUF_Qwen_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -1659,7 +1848,14 @@
      "shards": 1,
      "bytes": 811843040,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-0.8B-GGUF_Qwen3.5-0.8B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -1843,7 +2039,14 @@
      "shards": 1,
      "bytes": 792619648,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-1B_minicpm_wi4b32_wi8_afp32.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -1854,7 +2057,14 @@
      "shards": 1,
      "bytes": 793029040,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-1B_minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2036,7 +2246,14 @@
      "shards": 1,
      "bytes": 736015744,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2047,7 +2264,14 @@
      "shards": 1,
      "bytes": 736220768,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int4_gpu.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2058,7 +2282,14 @@
      "shards": 1,
      "bytes": 737427456,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Instruct_LFM2.5-1.2B-Instruct_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2163,7 +2394,14 @@
      "shards": 1,
      "bytes": 1246254304,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-1.2B-Instruct-GGUF_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2185,7 +2423,14 @@
      "shards": 1,
      "bytes": 1246254432,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LiquidAI_LFM2.5-1.2B-Instruct-GGUF_LiquidAI_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2196,7 +2441,14 @@
      "shards": 1,
      "bytes": 1246255456,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-1.2B-Instruct-GGUF_LFM2.5-1.2B-Instruct-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2389,7 +2641,14 @@
      "shards": 1,
      "bytes": 736083968,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2400,7 +2659,14 @@
      "shards": 1,
      "bytes": 736280576,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int4_gpu.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2411,7 +2677,14 @@
      "shards": 1,
      "bytes": 737427456,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-JP_LFM2.5-1.2B-JP_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2835,7 +3108,14 @@
      "shards": 1,
      "bytes": 736083968,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2846,7 +3126,14 @@
      "shards": 1,
      "bytes": 736280576,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_gpu.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2857,7 +3144,14 @@
      "shards": 1,
      "bytes": 737427456,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -2980,7 +3274,14 @@
      "shards": 1,
      "bytes": 1246254304,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -2991,7 +3292,14 @@
      "shards": 1,
      "bytes": 1246253536,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-1.2B-Thinking-GGUF_LFM2.5-1.2B-Thinking-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -3267,7 +3575,14 @@
      "shards": 1,
      "bytes": 1221623648,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM-V-4.7-1B_MiniCPM-V-4.7-1B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -3489,7 +3804,14 @@
      "shards": 1,
      "bytes": 1846238464,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -3511,7 +3833,14 @@
      "shards": 1,
      "bytes": 1846238784,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -3522,7 +3851,14 @@
      "shards": 1,
      "bytes": 1846237696,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM3-1.7B-GGUF_LFM3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -3679,7 +4015,14 @@
      "shards": 1,
      "bytes": 1828622336,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -3923,7 +4266,14 @@
      "shards": 1,
      "bytes": 977184032,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -3970,7 +4320,14 @@
      "shards": 1,
      "bytes": 2165039200,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -3992,7 +4349,14 @@
      "shards": 1,
      "bytes": 1834426944,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4014,7 +4378,14 @@
      "shards": 1,
      "bytes": 2165039520,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3-1.7B-GGUF_Qwen_Qwen3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4025,7 +4396,14 @@
      "shards": 1,
      "bytes": 2165039264,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4203,7 +4581,14 @@
      "shards": 1,
      "bytes": 3226812416,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4214,7 +4599,14 @@
      "shards": 1,
      "bytes": 2733895680,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8_ekv2048.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4225,7 +4617,14 @@
      "shards": 1,
      "bytes": 3239165952,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM3-Omni-2B-LiteRT_LFM3-Omni-2B_int8_gpu.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4247,7 +4646,14 @@
      "shards": 1,
      "bytes": 1846240768,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__LiquidAI_LFM3-Omni-2B-GGUF_LFM3-Omni-2B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4258,7 +4664,14 @@
      "shards": 1,
      "bytes": 1846240736,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_LFM3-Omni-2B-GGUF_LFM3-Omni-2B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -4479,7 +4892,14 @@
      "shards": 1,
      "bytes": 2080140384,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-2B-GGUF_Qwen_Qwen3.5-2B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4490,7 +4910,14 @@
      "shards": 1,
      "bytes": 2012012000,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-2B-GGUF_Qwen3.5-2B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -4672,7 +5099,14 @@
      "shards": 1,
      "bytes": 2559770624,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniTranslator-2B_MiniTranslator-2B_int8_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -4802,7 +5236,14 @@
      "shards": 1,
      "bytes": 1553670064,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4813,7 +5254,14 @@
      "shards": 1,
      "bytes": 1545437184,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_gptq_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4824,7 +5272,14 @@
      "shards": 1,
      "bytes": 1547124736,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4882,7 +5337,14 @@
      "shards": 1,
      "bytes": 2547163264,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_MiniCPM5-2B_minicpm_wi8_afp32.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4893,7 +5355,14 @@
      "shards": 1,
      "bytes": 1553670064,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_MiniCPM5-2B-LiteRT_MiniCPM5-2B_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -4951,7 +5420,14 @@
      "shards": 1,
      "bytes": 2679712992,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_MiniCPM5-2B-GGUF_MiniCPM5-2B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -5149,7 +5625,14 @@
      "shards": 1,
      "bytes": 1530200064,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5160,7 +5643,14 @@
      "shards": 1,
      "bytes": 1532215296,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5171,7 +5661,14 @@
      "shards": 1,
      "bytes": 1531609088,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B_LFM2-2.6B_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5364,7 +5861,14 @@
      "shards": 1,
      "bytes": 1530200064,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5375,7 +5879,14 @@
      "shards": 1,
      "bytes": 1532215296,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5386,7 +5897,14 @@
      "shards": 1,
      "bytes": 1531609088,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "fail",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5473,7 +5991,14 @@
      "shards": 1,
      "bytes": 2733011584,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2-2.6B-Exp-GGUF_LFM2-2.6B-Exp-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -5495,7 +6020,14 @@
      "shards": 1,
      "bytes": 2875617888,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LiquidAI_LFM2-2.6B-Exp-GGUF_LiquidAI_LFM2-2.6B-Exp-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -5630,7 +6162,14 @@
      "shards": 1,
      "bytes": 1668251648,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5641,7 +6180,14 @@
      "shards": 1,
      "bytes": 1670201344,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-2.6B_LFM2.5-2.6B_int4_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5746,7 +6292,14 @@
      "shards": 1,
      "bytes": 2874779936,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_LiquidAI_LFM2.5-2.6B-GGUF_LiquidAI_LFM2.5-2.6B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -5757,7 +6310,14 @@
      "shards": 1,
      "bytes": 2874778976,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_LFM2.5-2.6B-GGUF_LFM2.5-2.6B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -5951,7 +6511,14 @@
      "shards": 1,
      "bytes": 1834565632,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_G9v3-3B_G9v3-3B_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -5962,7 +6529,14 @@
      "shards": 1,
      "bytes": 3103784960,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_G9v3-3B_G9v3-3B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -5984,7 +6558,14 @@
      "shards": 1,
      "bytes": 3181230656,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_ai9stars_G9v3-3B-GGUF_ai9stars_G9v3-3B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6128,7 +6709,14 @@
      "shards": 1,
      "bytes": 2342895616,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ministral-3-3B-Instruct-2512_Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -6139,7 +6727,14 @@
      "shards": 1,
      "bytes": 2340982768,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_Ministral-3-3B-Instruct-2512-LiteRT_model.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6150,7 +6745,14 @@
      "shards": 1,
      "bytes": 3652204704,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__mistralai_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6161,7 +6763,14 @@
      "shards": 1,
      "bytes": 3651679744,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6183,7 +6792,14 @@
      "shards": 1,
      "bytes": 3651679520,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6205,7 +6821,14 @@
      "shards": 1,
      "bytes": 3651680224,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_mistralai_Ministral-3-3B-Instruct-2512-GGUF_mistralai_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6216,7 +6839,14 @@
      "shards": 1,
      "bytes": 3651679936,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Ministral-3-3B-Instruct-2512-GGUF_Ministral-3-3B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -6340,7 +6970,14 @@
      "shards": 1,
      "bytes": 2199732224,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.0-micro_granite-4.0-micro_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -6409,7 +7046,14 @@
      "shards": 1,
      "bytes": 3619692288,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_granite-4.0-micro-GGUF_granite-4.0-micro-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6431,7 +7075,14 @@
      "shards": 1,
      "bytes": 3619691936,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_ibm-granite_granite-4.0-micro-GGUF_ibm-granite_granite-4.0-micro-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6442,7 +7093,14 @@
      "shards": 1,
      "bytes": 3619691552,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_granite-4.0-micro-GGUF_granite-4.0-micro-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -6562,7 +7220,14 @@
      "shards": 1,
      "bytes": 2190819328,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -6573,7 +7238,14 @@
      "shards": 1,
      "bytes": 3761733632,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.2-3b_granite-4.2-3b_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6595,7 +7267,14 @@
      "shards": 1,
      "bytes": 3892651552,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ibm-granite_granite-4.2-3b-GGUF_granite-4.2-3b-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6617,7 +7296,14 @@
      "shards": 1,
      "bytes": 3892652448,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_granite-4.2-3b-GGUF_granite-4.2-3b-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6628,7 +7314,14 @@
      "shards": 1,
      "bytes": 3892651552,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_granite-4.2-3b-GGUF_granite-4.2-3b-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6863,7 +7556,14 @@
      "shards": 1,
      "bytes": 2272935936,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6874,7 +7574,14 @@
      "shards": 1,
      "bytes": 4280404704,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__Qwen_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6885,7 +7592,14 @@
      "shards": 1,
      "bytes": 4280405120,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6907,7 +7621,14 @@
      "shards": 1,
      "bytes": 4280405792,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6929,7 +7650,14 @@
      "shards": 1,
      "bytes": 4280405440,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3-4B-GGUF_Qwen_Qwen3-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -6940,7 +7668,14 @@
      "shards": 1,
      "bytes": 4280405184,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3-4B-GGUF_Qwen3-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7118,7 +7853,14 @@
      "shards": 1,
      "bytes": 2483077120,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Spark-X2.6-4B_Spark-X2.6-4B_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7129,7 +7871,14 @@
      "shards": 1,
      "bytes": 4238163968,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Spark-X2.6-4B_Spark-X2.6-4B_int8-kv2048.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7140,7 +7889,14 @@
      "shards": 1,
      "bytes": 4238163968,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Spark-X2.6-4B_Spark-X2.6-4B_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7151,7 +7907,14 @@
      "shards": 1,
      "bytes": 4375021824,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__XHToken_Spark-X2.6-4B-GGUF_Spark-X2.6-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7173,7 +7936,14 @@
      "shards": 1,
      "bytes": 4375022208,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Spark-X2.6-4B-GGUF_Spark-X2.6-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -7268,7 +8038,14 @@
      "shards": 1,
      "bytes": 2579300352,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Nanbeige4.2-3B_model.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7279,7 +8056,14 @@
      "shards": 1,
      "bytes": 2579300352,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Nanbeige4.2-3B_model_fp32act.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7301,7 +8085,14 @@
      "shards": 1,
      "bytes": 4434787488,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Nanbeige_Nanbeige4.2-3B-GGUF_Nanbeige_Nanbeige4.2-3B-Q8_0.gguf__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -7417,7 +8208,14 @@
      "shards": 1,
      "bytes": 2691792896,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7428,7 +8226,14 @@
      "shards": 1,
      "bytes": 2767618048,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7439,7 +8244,14 @@
      "shards": 1,
      "bytes": 2713190400,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7596,7 +8408,14 @@
      "shards": 1,
      "bytes": 4367499264,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_int8_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7625,7 +8444,14 @@
      "shards": 1,
      "bytes": 2754166784,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7636,7 +8462,14 @@
      "shards": 1,
      "bytes": 2712846336,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -7647,7 +8480,14 @@
      "shards": 1,
      "bytes": 2698231808,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-4B_Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7687,7 +8527,14 @@
      "shards": 1,
      "bytes": 4482403488,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Qwen3.5-4B-GGUF_Qwen3.5-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7709,7 +8556,14 @@
      "shards": 1,
      "bytes": 4622131168,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-4B-GGUF_Qwen_Qwen3.5-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7720,7 +8574,14 @@
      "shards": 1,
      "bytes": 4482402656,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-4B-GGUF_Qwen3.5-4B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7924,7 +8785,14 @@
      "shards": 1,
      "bytes": 4967491520,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7968,7 +8836,14 @@
      "shards": 1,
      "bytes": 4967497184,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_google_gemma-4-E2B-it-GGUF_google_gemma-4-E2B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7979,7 +8854,14 @@
      "shards": 1,
      "bytes": 4967497152,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -8202,7 +9084,14 @@
      "shards": 1,
      "bytes": 7759251456,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_allenai_Olmo-3-7B-Think-GGUF_allenai_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -8213,7 +9102,14 @@
      "shards": 1,
      "bytes": 7759250816,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Olmo-3-7B-Think-GGUF_Olmo-3-7B-Think-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -8403,7 +9299,14 @@
      "shards": 1,
      "bytes": 8069003872,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Falcon-H1R-7B-GGUF_Falcon-H1R-7B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -8617,7 +9520,14 @@
      "shards": 1,
      "bytes": 8031237344,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -8661,7 +9571,14 @@
      "shards": 1,
      "bytes": 8031242720,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_google_gemma-4-E4B-it-GGUF_google_gemma-4-E4B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -8672,7 +9589,14 @@
      "shards": 1,
      "bytes": 8031240000,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_gemma-4-E4B-it-GGUF_gemma-4-E4B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -8916,7 +9840,14 @@
      "shards": 1,
      "bytes": 9010195680,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__LiquidAI_LFM2.5-8B-A1B-GGUF_LFM2.5-8B-A1B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -8927,7 +9858,14 @@
      "shards": 1,
      "bytes": 9010196064,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_LFM2.5-8B-A1B-GGUF_LFM2.5-8B-A1B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -9055,7 +9993,14 @@
      "shards": 1,
      "bytes": 5155864576,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_granite-4.2-8b_granite-4.2-8b_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -9088,7 +10033,14 @@
      "shards": 1,
      "bytes": 9345613952,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ibm-granite_granite-4.2-8b-GGUF_granite-4.2-8b-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9110,7 +10062,14 @@
      "shards": 1,
      "bytes": 9345614240,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_granite-4.2-8b-GGUF_granite-4.2-8b-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9121,7 +10080,14 @@
      "shards": 1,
      "bytes": 9345613344,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_granite-4.2-8b-GGUF_granite-4.2-8b-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9288,7 +10254,14 @@
      "shards": 1,
      "bytes": 9072312320,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_NVIDIA-Nemotron-Nano-9B-v2_NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9310,7 +10283,14 @@
      "shards": 1,
      "bytes": 9458093920,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF_nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -9439,7 +10419,14 @@
      "shards": 1,
      "bytes": 5039210496,
      "set": "w4e8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ministral-3-8B-Instruct-2512_Ministral-3-8B-Instruct-2512_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -9486,7 +10473,14 @@
      "shards": 1,
      "bytes": 9028867840,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9508,7 +10502,14 @@
      "shards": 1,
      "bytes": 9028867616,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9530,7 +10531,14 @@
      "shards": 1,
      "bytes": 9028868352,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_mistralai_Ministral-3-8B-Instruct-2512-GGUF_mistralai_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9541,7 +10549,14 @@
      "shards": 1,
      "bytes": 9028868064,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Ministral-3-8B-Instruct-2512-GGUF_Ministral-3-8B-Instruct-2512-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9663,7 +10678,14 @@
      "shards": 1
     },
     {
-     "answers": {},
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__IFM_K2-Horizon-7B-GGUF_K2-Horizon-7B-Q8_0.gguf__cpu.json"
+      }
+     },
      "bytes": 9573964160,
      "file": "K2-Horizon-7B-Q8_0.gguf",
      "repo": "IFM/K2-Horizon-7B-GGUF",
@@ -9685,7 +10707,14 @@
      "shards": 1
     },
     {
-     "answers": {},
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_K2-Horizon-7B-GGUF_K2-Horizon-7B-Q8_0.gguf__cpu.json"
+      }
+     },
      "bytes": 9573973280,
      "file": "K2-Horizon-7B-Q8_0.gguf",
      "repo": "bartowski/K2-Horizon-7B-GGUF",
@@ -9849,7 +10878,14 @@
      "shards": 1,
      "bytes": 9527498048,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_MiMo-V2.6-Distill-Qwen-9B-GGUF_MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9871,7 +10907,14 @@
      "shards": 1,
      "bytes": 9545979424,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_MiMo-V2.6-Distill-Qwen-9B-GGUF_MiMo-V2.6-Distill-Qwen-9B-Q8_0.gguf__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -10019,7 +11062,14 @@
      "shards": 1,
      "bytes": 6060425216,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -10030,7 +11080,14 @@
      "shards": 1,
      "bytes": 6024806400,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -10041,7 +11098,14 @@
      "shards": 1,
      "bytes": 6025003008,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Ornith-1.5-9B_Ornith-1.5-9B_mixed_int4_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10081,7 +11145,14 @@
      "shards": 1,
      "bytes": 9545982848,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Ornith-1.5-9B-GGUF_Ornith-1.5-9B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -10245,7 +11316,14 @@
      "shards": 1,
      "bytes": 9168551936,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_int8_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -10274,7 +11352,14 @@
      "shards": 1,
      "bytes": 6060425216,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -10285,7 +11370,14 @@
      "shards": 1,
      "bytes": 6024806400,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4_gpu_composite_v0190.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
@@ -10296,7 +11388,14 @@
      "shards": 1,
      "bytes": 6025003008,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.5-9B_Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10347,7 +11446,14 @@
      "shards": 1,
      "bytes": 9804541984,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_Qwen_Qwen3.5-9B-GGUF_Qwen_Qwen3.5-9B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10358,7 +11464,14 @@
      "shards": 1,
      "bytes": 9527501216,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_Qwen3.5-9B-GGUF_Qwen3.5-9B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10556,7 +11669,14 @@
      "shards": 1,
      "bytes": 7219673216,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q4_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10567,7 +11687,14 @@
      "shards": 1,
      "bytes": 12669641920,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10596,7 +11723,14 @@
      "shards": 1,
      "bytes": 12669647680,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__unsloth_gemma-4-12b-it-GGUF_gemma-4-12b-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10618,7 +11752,14 @@
      "shards": 1,
      "bytes": 12669647328,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10629,7 +11770,14 @@
      "shards": 1,
      "bytes": 12669648544,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__lmstudio-community_gemma-4-12B-it-GGUF_gemma-4-12B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -10755,7 +11903,14 @@
      "shards": 1,
      "bytes": 15971711008,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__openbmb_MiniCPM5-15B-A2.5B-GGUF_MiniCPM5-15B-A2.5B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10777,7 +11932,14 @@
      "shards": 1,
      "bytes": 15971710240,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_MiniCPM5-15B-A2.5B-GGUF_MiniCPM5-15B-A2.5B-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -10895,7 +12057,14 @@
      "shards": 1,
      "bytes": 16906960896,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_gemma-4-26B-A4B-it-litert-lm_gemma-4-26B-A4B-it.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10906,7 +12075,14 @@
      "shards": 1,
      "bytes": 14618145824,
      "set": "w4h8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-26B-A4B-it-GGUF_gemma-4-26B-A4B-it-Q4_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -10917,7 +12093,14 @@
      "shards": 1,
      "bytes": 26859860992,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/llama.cpp__ggml-org_gemma-4-26B-A4B-it-GGUF_gemma-4-26B-A4B-it-Q8_0.gguf__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -11317,7 +12500,14 @@
      "shards": 1,
      "bytes": 15169077248,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__litert-community_Qwen3.8-27B_Qwen3.8-27B_wi4b32_32k.litertlm__cpu.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",

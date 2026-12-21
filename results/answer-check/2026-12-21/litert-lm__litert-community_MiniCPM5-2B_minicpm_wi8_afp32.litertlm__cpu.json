@@ -1,0 +1,42 @@
+{
+ "ref": "litert-community/MiniCPM5-2B/minicpm_wi8_afp32.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "121930.884811",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "Hello! I'm a MiniCPM series model, developed by ModelBest and the OpenBMB open-source community. My name is MiniCPM. I'm designed to help users with questions, tasks, and more. I'm also capable of assisting with programming-related tasks. If you have any specific needs or questions, feel free to ask me! I'm here to help. You can also check out https://github.com/OpenBMB/.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "Hello! I'm a MiniCPM series model, developed by ModelBest and the OpenBMB open-source community. My name is MiniCPM. I'm designed to help users with questions, tasks, and more. I'm also capable of assisting with programming-related tasks. If you have any specific needs or questions, feel free to ask me! I'm here to help. You can also check out https://github.com/OpenBMB/.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Hello! I'm a MiniCPM series model, developed by ModelBest and the OpenBMB open-source community. My name is MiniCPM. I'm designed to help users with questions, tasks, and more. I'm also capable of assisting with programming-related tasks. If you have any specific needs or questions, feel free to ask me! I'm here to help. You can also check out https://github.com/OpenBMB/.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "Hello! I'm a MiniCPM series model, developed by ModelBest and the OpenBMB open-source community. My name is MiniCPM. I'm designed to help users with questions, tasks, and more. I'm also capable of assisting with programming-related tasks. If you have any specific needs or questions, feel free to ask me! I'm here to help. You can also check out https://github.com/OpenBMB/.",
+   "hit_the_limit": false,
+   "right": false
+  }
+ ],
+ "result": "fail"
+}

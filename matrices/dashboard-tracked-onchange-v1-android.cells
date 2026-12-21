@@ -38,7 +38,12 @@ android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=
 android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM5-1B_dynamic_wi8_afp32.litertlm context-tokens=2048
 android llama.cpp openbmb/MiniCPM5-1B-GGUF long-context-1024-gen256 file=MiniCPM5-1B-Q8_0.gguf context-tokens=2048
 
-# --- MiniCPM5-1B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- MiniCPM5-1B w4h8 ---
+#   litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32.litertlm revision 4f39a7a6864d content ee1b70697ef5
+#   mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content d7b69642a443
+android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=cpu file=minicpm_wi4b32_wi8_afp32.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=minicpm_wi4b32_wi8_afp32.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w8 ---
 #   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision c223e2e7893b content ed8201f88a1a
@@ -47,7 +52,12 @@ android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256
 android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Instruct_int8.litertlm context-tokens=2048
 android llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF long-context-1024-gen256 file=LFM2.5-1.2B-Instruct-Q8_0.gguf context-tokens=2048
 
-# --- LFM2.5-1.2B-Instruct w4h8: no rows, no file that passed the answer check: litert-lm
+# --- LFM2.5-1.2B-Instruct w4h8 ---
+#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm revision c223e2e7893b content e904729a8a8a
+#   mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 1c478f7e3a28
+android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=cpu file=LFM2.5-1.2B-Instruct_int4.litertlm context-tokens=2048
+android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Instruct_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
 # --- LFM2.5-1.2B-JP w8 ---
 #   litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm revision 3cd6210ed827 content 98b3e9bdb2ea
@@ -70,7 +80,12 @@ android litert-lm litert-community/LFM2.5-1.2B-Thinking long-context-1024-gen256
 android litert-lm litert-community/LFM2.5-1.2B-Thinking long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Thinking_int8.litertlm context-tokens=2048
 android llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF long-context-1024-gen256 file=LFM2.5-1.2B-Thinking-Q8_0.gguf context-tokens=2048
 
-# --- LFM2.5-1.2B-Thinking w4h8: no rows, no file that passed the answer check: litert-lm
+# --- LFM2.5-1.2B-Thinking w4h8 ---
+#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4.litertlm revision c8a3dfd7000d content d5e0491428e2
+#   mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 7502b6dc906f
+android litert-lm litert-community/LFM2.5-1.2B-Thinking long-context-1024-gen256 backend=cpu file=LFM2.5-1.2B-Thinking_int4.litertlm context-tokens=2048
+android litert-lm litert-community/LFM2.5-1.2B-Thinking long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Thinking_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
 # --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -126,11 +141,26 @@ android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=
 android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=LFM2.5-2.6B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp LiquidAI/LFM2.5-2.6B-GGUF long-context-1024-gen256 cooldown=300 file=LFM2.5-2.6B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- LFM2.5-2.6B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- LFM2.5-2.6B w4h8 ---
+#   litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4.litertlm revision afd88a1ddb45 content 9df81c4ebe93
+#   mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 64d0e3b6a874
+android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=cpu file=LFM2.5-2.6B_int4.litertlm context-tokens=2048
+android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-2.6B_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
-# --- G9v3-3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- G9v3-3B w8 ---
+#   litert-community/G9v3-3B/G9v3-3B_int8.litertlm revision 36adfab474d2 content 205d91f525ba
+#   bartowski/ai9stars_G9v3-3B-GGUF/ai9stars_G9v3-3B-Q8_0.gguf revision 11fe5d21c70f content 39a98c602941
+android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=cpu cooldown=300 file=G9v3-3B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=G9v3-3B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp bartowski/ai9stars_G9v3-3B-GGUF long-context-1024-gen256 cooldown=300 file=ai9stars_G9v3-3B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- G9v3-3B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- G9v3-3B w4h8 ---
+#   litert-community/G9v3-3B/G9v3-3B_int4.litertlm revision 36adfab474d2 content 2a34894a7241
+#   mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content ab5742d09e4b
+android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=cpu file=G9v3-3B_int4.litertlm context-tokens=2048
+android litert-lm litert-community/G9v3-3B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=G9v3-3B_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048
 
 # --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -141,9 +171,19 @@ android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 ba
 android litert-lm litert-community/granite-4.0-micro long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.0-micro_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp ibm-granite/granite-4.0-micro-GGUF long-context-1024-gen256 cooldown=300 file=granite-4.0-micro-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- Granite 4.2 3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- Granite 4.2 3B w8 ---
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm revision a5258d144303 content 032169e7ae7a
+#   ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf revision c40945d71cd9 content fbe986738041
+android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.2-3b_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp ibm-granite/granite-4.2-3b-GGUF long-context-1024-gen256 cooldown=300 file=granite-4.2-3b-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- Granite 4.2 3B w4e8: no rows, no file that passed the answer check: litert-lm
+# --- Granite 4.2 3B w4e8 ---
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm revision a5258d144303 content 91fd94b7b837
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision 9eddac9d55e9 content df8f4559d7a5
+android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=cpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048
+android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf context-tokens=2048
 
 # --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -160,7 +200,12 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Qwen3.5 4B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.5 4B w4h8 ---
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision fa0e0f255647 content 878e5d1926ec
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content 4b9aaa7d3179
+android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
@@ -172,9 +217,9 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Granite 4.2 8B w4e8: no rows, no file that passed the answer check: litert-lm
+# --- Granite 4.2 8B w4e8: no rows, s26: the largest file is 5.2 GB, over this device's 4.5 GB; pixel8a: the largest file is 5.2 GB, over this device's 2.2 GB; pixel11pro: the largest file is 5.2 GB, over this device's 4.5 GB
 
-# --- NVIDIA Nemotron Nano 9B V2 w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- NVIDIA Nemotron Nano 9B V2 w8: no rows, s26: the largest file is 9.5 GB, over this device's 4.5 GB; pixel8a: the largest file is 9.5 GB, over this device's 2.2 GB; pixel11pro: the largest file is 9.5 GB, over this device's 4.5 GB
 
 # --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -186,7 +231,7 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Qwen3.5 9B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.5 9B w4h8: no rows, s26: the largest file is 6.2 GB, over this device's 4.5 GB; pixel8a: the largest file is 6.2 GB, over this device's 2.2 GB; pixel11pro: the largest file is 6.2 GB, over this device's 4.5 GB
 
 # --- Gemma 4 12B w4: no rows, s26: the largest file is 6.9 GB, over this device's 4.5 GB; pixel8a: the largest file is 6.9 GB, over this device's 2.2 GB; pixel11pro: the largest file is 6.9 GB, over this device's 4.5 GB
 

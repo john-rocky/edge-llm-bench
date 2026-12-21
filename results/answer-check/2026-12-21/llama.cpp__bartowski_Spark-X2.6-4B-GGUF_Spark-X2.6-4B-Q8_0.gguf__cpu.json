@@ -1,0 +1,42 @@
+{
+ "ref": "bartowski/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "af4779ec3bff8776e191fe82c3ecc338bdadea94c3e236f5948ea355349285ee",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "115634.031254",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.1.1-dev (build 12986, commit 78ab1ed22)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

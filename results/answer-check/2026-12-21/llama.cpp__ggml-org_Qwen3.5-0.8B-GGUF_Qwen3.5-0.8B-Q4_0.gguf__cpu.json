@@ -1,0 +1,42 @@
+{
+ "ref": "ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "112414.129241",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.1.1-dev (build 12986, commit 78ab1ed22)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "Paris is the capital of France.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "50",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "fail"
+}

@@ -51,6 +51,18 @@
    "parameterCountB": 1.08
   },
   {
+   "id": "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32",
+   "displayName": "MiniCPM5-1B (w4h8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/MiniCPM5-1B",
+   "hfFilePatterns": [
+    "minicpm_wi4b32_wi8_afp32.litertlm"
+   ],
+   "primaryFile": "minicpm_wi4b32_wi8_afp32.litertlm",
+   "onDiskSizeMB": 793,
+   "parameterCountB": 1.08
+  },
+  {
    "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8",
    "displayName": "LFM2.5-1.2B-Instruct (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel",
@@ -60,6 +72,18 @@
    ],
    "primaryFile": "LFM2.5-1.2B-Instruct_int8.litertlm",
    "onDiskSizeMB": 1247,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4",
+   "displayName": "LFM2.5-1.2B-Instruct (w4h8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM2.5-1.2B-Instruct",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Instruct_int4.litertlm"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Instruct_int4.litertlm",
+   "onDiskSizeMB": 736,
    "parameterCountB": 1.17
   },
   {
@@ -96,6 +120,18 @@
    ],
    "primaryFile": "LFM2.5-1.2B-Thinking_int8.litertlm",
    "onDiskSizeMB": 1245,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4",
+   "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Thinking_int4.litertlm"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Thinking_int4.litertlm",
+   "onDiskSizeMB": 736,
    "parameterCountB": 1.17
   },
   {
@@ -159,6 +195,18 @@
    "parameterCountB": 2.7
   },
   {
+   "id": "litert-community/G9v3-3B/G9v3-3B_int8",
+   "displayName": "G9v3-3B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/G9v3-3B",
+   "hfFilePatterns": [
+    "G9v3-3B_int8.litertlm"
+   ],
+   "primaryFile": "G9v3-3B_int8.litertlm",
+   "onDiskSizeMB": 3104,
+   "parameterCountB": 2.99
+  },
+  {
    "id": "litert-community/granite-4.0-micro/granite-4.0-micro_int8",
    "displayName": "granite-4.0-micro (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
@@ -169,6 +217,18 @@
    "primaryFile": "granite-4.0-micro_int8.litertlm",
    "onDiskSizeMB": 3769,
    "parameterCountB": 3.4
+  },
+  {
+   "id": "litert-community/granite-4.2-3b/granite-4.2-3b_int8",
+   "displayName": "Granite 4.2 3B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/granite-4.2-3b",
+   "hfFilePatterns": [
+    "granite-4.2-3b_int8.litertlm"
+   ],
+   "primaryFile": "granite-4.2-3b_int8.litertlm",
+   "onDiskSizeMB": 3762,
+   "parameterCountB": 3.66
   },
   {
    "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384",
@@ -183,6 +243,30 @@
    "parameterCountB": 4.54
   },
   {
+   "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4",
+   "displayName": "Granite 4.2 8B (w4e8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+   "hfRepoId": "litert-community/granite-4.2-8b",
+   "hfFilePatterns": [
+    "granite-4.2-8b_int4.litertlm"
+   ],
+   "primaryFile": "granite-4.2-8b_int4.litertlm",
+   "onDiskSizeMB": 5156,
+   "parameterCountB": 8.79
+  },
+  {
+   "id": "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8",
+   "displayName": "NVIDIA Nemotron Nano 9B V2 (w8)",
+   "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
+   "hfFilePatterns": [
+    "NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm"
+   ],
+   "primaryFile": "NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm",
+   "onDiskSizeMB": 9072,
+   "parameterCountB": 8.89
+  },
+  {
    "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel; head INT8 per channel",
@@ -193,6 +277,19 @@
    "primaryFile": "Ornith-1.5-9B_int8.litertlm",
    "onDiskSizeMB": 9201,
    "parameterCountB": 9.65
+  },
+  {
+   "id": "litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4",
+   "displayName": "Qwen3.5 9B (w4h8)",
+   "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/Qwen3.5-9B",
+   "hfFilePatterns": [
+    "Qwen3.5-9B_mixed_int4.litertlm"
+   ],
+   "primaryFile": "Qwen3.5-9B_mixed_int4.litertlm",
+   "onDiskSizeMB": 6060,
+   "parameterCountB": 9.65,
+   "chatTemplateThinking": false
   },
   {
    "id": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4",
@@ -369,6 +466,18 @@
    "parameterCountB": 1.08
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "MiniCPM5-1B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 814,
+   "parameterCountB": 1.08
+  },
+  {
    "id": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0",
    "displayName": "LFM2.5-1.2B-Instruct (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -378,6 +487,18 @@
    ],
    "primaryFile": "LFM2.5-1.2B-Instruct-Q8_0.gguf",
    "onDiskSizeMB": 1246,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "LFM2.5-1.2B-Instruct (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 728,
    "parameterCountB": 1.17
   },
   {
@@ -414,6 +535,18 @@
    ],
    "primaryFile": "LFM2.5-1.2B-Thinking-Q8_0.gguf",
    "onDiskSizeMB": 1246,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 728,
    "parameterCountB": 1.17
   },
   {
@@ -502,6 +635,42 @@
    "parameterCountB": 2.7
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "LFM2.5-2.6B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 1657,
+   "parameterCountB": 2.7
+  },
+  {
+   "id": "bartowski/ai9stars_G9v3-3B-GGUF/ai9stars_G9v3-3B-Q8_0",
+   "displayName": "G9v3-3B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "bartowski/ai9stars_G9v3-3B-GGUF",
+   "hfFilePatterns": [
+    "ai9stars_G9v3-3B-Q8_0.gguf"
+   ],
+   "primaryFile": "ai9stars_G9v3-3B-Q8_0.gguf",
+   "onDiskSizeMB": 3181,
+   "parameterCountB": 2.99
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "G9v3-3B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 1954,
+   "parameterCountB": 2.99
+  },
+  {
    "id": "ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0",
    "displayName": "granite-4.0-micro (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -512,6 +681,30 @@
    "primaryFile": "granite-4.0-micro-Q8_0.gguf",
    "onDiskSizeMB": 3620,
    "parameterCountB": 3.4
+  },
+  {
+   "id": "ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0",
+   "displayName": "Granite 4.2 3B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "ibm-granite/granite-4.2-3b-GGUF",
+   "hfFilePatterns": [
+    "granite-4.2-3b-Q8_0.gguf"
+   ],
+   "primaryFile": "granite-4.2-3b-Q8_0.gguf",
+   "onDiskSizeMB": 3893,
+   "parameterCountB": 3.66
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
+   "displayName": "Granite 4.2 3B (w4e8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf",
+   "onDiskSizeMB": 2191,
+   "parameterCountB": 3.66
   },
   {
    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf",
@@ -526,6 +719,43 @@
    "parameterCountB": 4.54
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "Qwen3.5 4B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 2766,
+   "parameterCountB": 4.66,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
+   "displayName": "Granite 4.2 8B (w4e8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
+   "onDiskSizeMB": 5156,
+   "parameterCountB": 8.79
+  },
+  {
+   "id": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0",
+   "displayName": "NVIDIA Nemotron Nano 9B V2 (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF",
+   "hfFilePatterns": [
+    "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf"
+   ],
+   "primaryFile": "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf",
+   "onDiskSizeMB": 9458,
+   "parameterCountB": 8.89
+  },
+  {
    "id": "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
@@ -536,6 +766,19 @@
    "primaryFile": "Ornith-1.5-9B-Q8_0.gguf",
    "onDiskSizeMB": 9786,
    "parameterCountB": 9.65
+  },
+  {
+   "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf",
+   "displayName": "Qwen3.5 9B (w4h8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf",
+   "onDiskSizeMB": 6205,
+   "parameterCountB": 9.65,
+   "chatTemplateThinking": false
   },
   {
    "id": "unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0",
@@ -625,6 +868,18 @@
    "parameterCountB": 1.08
   },
   {
+   "id": "mlboydaisuke/MiniCPM5-1B-MLX-w4h8",
+   "displayName": "MiniCPM5-1B (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/MiniCPM5-1B-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 876,
+   "parameterCountB": 1.08
+  },
+  {
    "id": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit",
    "displayName": "LFM2.5-1.2B-Instruct (w8)",
    "quantization": "body 8-bit group 64; embedding 8-bit group 64",
@@ -634,6 +889,18 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 1244,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8",
+   "displayName": "LFM2.5-1.2B-Instruct (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 799,
    "parameterCountB": 1.17
   },
   {
@@ -670,6 +937,18 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 1244,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8",
+   "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 799,
    "parameterCountB": 1.17
   },
   {
@@ -757,6 +1036,42 @@
    "parameterCountB": 2.7
   },
   {
+   "id": "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8",
+   "displayName": "LFM2.5-2.6B (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 1817,
+   "parameterCountB": 2.7
+  },
+  {
+   "id": "mlboydaisuke/G9v3-3B-MLX-w8",
+   "displayName": "G9v3-3B (w8)",
+   "quantization": "body 8-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/G9v3-3B-MLX-w8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 3363,
+   "parameterCountB": 2.99
+  },
+  {
+   "id": "mlboydaisuke/G9v3-3B-MLX-w4h8",
+   "displayName": "G9v3-3B (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/G9v3-3B-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2136,
+   "parameterCountB": 2.99
+  },
+  {
    "id": "mlx-community/granite-4.0-micro-8bit",
    "displayName": "granite-4.0-micro (w8)",
    "quantization": "body 8-bit group 64; embedding 8-bit group 64",
@@ -767,6 +1082,30 @@
    "primaryFile": "",
    "onDiskSizeMB": 3616,
    "parameterCountB": 3.4
+  },
+  {
+   "id": "mlboydaisuke/granite-4.2-3b-MLX-w8",
+   "displayName": "Granite 4.2 3B (w8)",
+   "quantization": "body 8-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/granite-4.2-3b-MLX-w8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 4117,
+   "parameterCountB": 3.66
+  },
+  {
+   "id": "mlboydaisuke/granite-4.2-3b-MLX-w4e8",
+   "displayName": "Granite 4.2 3B (w4e8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32",
+   "hfRepoId": "mlboydaisuke/granite-4.2-3b-MLX-w4e8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2416,
+   "parameterCountB": 3.66
   },
   {
    "id": "mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8",
@@ -781,6 +1120,42 @@
    "parameterCountB": 4.54
   },
   {
+   "id": "mlboydaisuke/Qwen3.5-4B-MLX-w4h8",
+   "displayName": "Qwen3.5 4B (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/Qwen3.5-4B-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 2948,
+   "parameterCountB": 4.66
+  },
+  {
+   "id": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
+   "displayName": "Granite 4.2 8B (w4e8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32",
+   "hfRepoId": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 5701,
+   "parameterCountB": 8.79
+  },
+  {
+   "id": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8",
+   "displayName": "NVIDIA Nemotron Nano 9B V2 (w8)",
+   "quantization": "body 8-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 10001,
+   "parameterCountB": 8.89
+  },
+  {
    "id": "ornith-ai/Ornith-1.5-9B-MLX-8bit",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body 8-bit group 64; embedding 8-bit group 64; head 8-bit group 64",
@@ -790,6 +1165,18 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 9515,
+   "parameterCountB": 9.65
+  },
+  {
+   "id": "mlboydaisuke/Qwen3.5-9B-MLX-w4h8",
+   "displayName": "Qwen3.5 9B (w4h8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/Qwen3.5-9B-MLX-w4h8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 6615,
    "parameterCountB": 9.65
   },
   {

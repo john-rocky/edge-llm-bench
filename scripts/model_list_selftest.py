@@ -463,6 +463,19 @@ def main() -> int:
                                                       "12 + 30 = 42  Answer: 42", "12 + 30 = 42\n\n42", "\\boxed{42}")],
        [True, True, False, False, False, False, False, False, False, False, False, False, True, True, True, True],
        "the number is read whole")
+    eq([ac.judge(x, ac.QUESTIONS[3][1]) for x in ("H2O", "H₂O.", "$\\text{H}_2\\text{O}$", "$\\mathrm{H_2O}$",
+                                                      "$\\mathrm{H_{2}O}$", "$H_2O$.", "H2O2", "HO", "CO2", "D2O",
+                                                      "$\\text{H}_2\\text{O}_2$", "$H_2O _2$", "Water is CO2, not $H_2O$.",
+                                                      "$H_{2O}$", "$H_2*O$", "\\(\\mathrm{H_2O}\\)", "$\\boxed{\\mathrm{H_2O}}$",
+                                                      "$$H_2O$$", "\\[\\text{H}_2\\text{O}\\]",
+                                                      "$H__{2}O$", "$H_{_{2}}O$", "$H_{ 2 }O$", "$\\boxed{\\boxed{H_2O}}$",
+                                                      "$\\ boxed{H_2O}$", "$ \\boxed{ H_2O } $")],
+       [True, True, True, True, True, True, False, False, False, False, False, False, False,
+        False, False, True, True, True, True, False, False, True, False, False, True],
+       "a formula written in LaTeX counts only when the whole answer is the formula")
+    eq([ac.judge(x, ac.QUESTIONS[i][1]) for i, x in ((0, "Lyon, not _Paris_."), (2, "Wednesday, not _Tuesday_."),
+                                                      (0, "$\\text{Paris}$"))],
+       [False, False, True], "the other word answers are judged as before")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
     for line in ("Copyright 2026 Acme. Distribution is limited exclusively to universities.",

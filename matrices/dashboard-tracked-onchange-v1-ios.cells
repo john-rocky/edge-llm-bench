@@ -50,7 +50,16 @@ ios litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 native-
 ios llama.cpp openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift mlx-community/MiniCPM5-1B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- MiniCPM5-1B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- MiniCPM5-1B w4h8 ---
+#   litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32.litertlm revision 4f39a7a6864d content ee1b70697ef5
+#   mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content d7b69642a443
+#   mlboydaisuke/MiniCPM5-1B-MLX-w4h8 revision 13d7343006a6 content a3554faa56f6
+ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w8 ---
 #   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision c223e2e7893b content ed8201f88a1a
@@ -63,7 +72,16 @@ ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 na
 ios llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- LFM2.5-1.2B-Instruct w4h8: no rows, no file that passed the answer check: litert-lm
+# --- LFM2.5-1.2B-Instruct w4h8 ---
+#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm revision c223e2e7893b content e904729a8a8a
+#   mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 1c478f7e3a28
+#   mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 revision 7b5b01572838 content 2e1cb38605c7
+ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-JP w8 ---
 #   litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm revision 3cd6210ed827 content 98b3e9bdb2ea
@@ -98,7 +116,16 @@ ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 na
 ios llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- LFM2.5-1.2B-Thinking w4h8: no rows, no file that passed the answer check: litert-lm
+# --- LFM2.5-1.2B-Thinking w4h8 ---
+#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4.litertlm revision c8a3dfd7000d content d5e0491428e2
+#   mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 7502b6dc906f
+#   mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 revision 54bdbf6d383c content 33993a717a54
+ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -178,11 +205,38 @@ ios litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 native-benchmark-102
 ios llama.cpp LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- LFM2.5-2.6B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- LFM2.5-2.6B w4h8 ---
+#   litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4.litertlm revision afd88a1ddb45 content 9df81c4ebe93
+#   mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 64d0e3b6a874
+#   mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 revision 439e7b3bbe1e content c931a4469f94
+ios litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/LFM2.5-2.6B native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- G9v3-3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- G9v3-3B w8 ---
+#   litert-community/G9v3-3B/G9v3-3B_int8.litertlm revision 36adfab474d2 content 205d91f525ba
+#   bartowski/ai9stars_G9v3-3B-GGUF/ai9stars_G9v3-3B-Q8_0.gguf revision 11fe5d21c70f content 39a98c602941
+#   mlboydaisuke/G9v3-3B-MLX-w8 revision 84c7f9ee0c94 content 0e516292eca0
+ios litert-lm litert-community/G9v3-3B/G9v3-3B_int8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp bartowski/ai9stars_G9v3-3B-GGUF/ai9stars_G9v3-3B-Q8_0 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/G9v3-3B/G9v3-3B_int8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp bartowski/ai9stars_G9v3-3B-GGUF/ai9stars_G9v3-3B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- G9v3-3B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- G9v3-3B w4h8 ---
+#   litert-community/G9v3-3B/G9v3-3B_int4.litertlm revision 36adfab474d2 content 2a34894a7241
+#   mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content ab5742d09e4b
+#   mlboydaisuke/G9v3-3B-MLX-w4h8 revision fa041fae57d1 content 3419435aa7dc
+ios litert-lm litert-community/G9v3-3B long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/G9v3-3B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- Ministral 3 3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -197,9 +251,27 @@ ios litert-lm litert-community/granite-4.0-micro/granite-4.0-micro_int8 native-b
 ios llama.cpp ibm-granite/granite-4.0-micro-GGUF/granite-4.0-micro-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/granite-4.0-micro-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- Granite 4.2 3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- Granite 4.2 3B w8 ---
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int8.litertlm revision a5258d144303 content 032169e7ae7a
+#   ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0.gguf revision c40945d71cd9 content fbe986738041
+#   mlboydaisuke/granite-4.2-3b-MLX-w8 revision 4fb002ca3a16 content 7ff149d09db4
+ios litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/granite-4.2-3b/granite-4.2-3b_int8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp ibm-granite/granite-4.2-3b-GGUF/granite-4.2-3b-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- Granite 4.2 3B w4e8: no rows, no file that passed the answer check: litert-lm
+# --- Granite 4.2 3B w4e8 ---
+#   litert-community/granite-4.2-3b/granite-4.2-3b_int4.litertlm revision a5258d144303 content 91fd94b7b837
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf revision 9eddac9d55e9 content df8f4559d7a5
+#   mlboydaisuke/granite-4.2-3b-MLX-w4e8 revision 0205f3aad89a content b804f00e22f1
+ios litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -220,7 +292,16 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 
 # --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Qwen3.5 4B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.5 4B w4h8 ---
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision fa0e0f255647 content 878e5d1926ec
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content 4b9aaa7d3179
+#   mlboydaisuke/Qwen3.5-4B-MLX-w4h8 revision 19dd6ffc65f2 content 5a0e4e044d62
+ios litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3.5-4B native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- Olmo 3 7B Think w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
@@ -232,9 +313,9 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Granite 4.2 8B w4e8: no rows, no file that passed the answer check: litert-lm
+# --- Granite 4.2 8B w4e8: no rows, iphone18pro: the largest file is 5.7 GB, over this device's 5.0 GB
 
-# --- NVIDIA Nemotron Nano 9B V2 w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+# --- NVIDIA Nemotron Nano 9B V2 w8: no rows, iphone18pro: the largest file is 10.0 GB, over this device's 5.0 GB
 
 # --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -246,7 +327,7 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 
 # --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- Qwen3.5 9B w4h8: no rows, no file that passed the answer check: litert-lm
+# --- Qwen3.5 9B w4h8: no rows, iphone18pro: the largest file is 6.6 GB, over this device's 5.0 GB
 
 # --- Gemma 4 12B w4: no rows, iphone18pro: the largest file is 6.9 GB, over this device's 5.0 GB
 

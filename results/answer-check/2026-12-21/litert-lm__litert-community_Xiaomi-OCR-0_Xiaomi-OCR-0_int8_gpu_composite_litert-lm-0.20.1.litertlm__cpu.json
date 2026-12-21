@@ -1,0 +1,42 @@
+{
+ "ref": "litert-community/Xiaomi-OCR-0/Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "5ed8ab74ec36d2c78267c1e676eb32d888d826df469df78955e42cec46fb5b94",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "115203.849761",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "The sum of 12 plus 3 is 30.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "The chemical formula of water is H2O.",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "fail"
+}

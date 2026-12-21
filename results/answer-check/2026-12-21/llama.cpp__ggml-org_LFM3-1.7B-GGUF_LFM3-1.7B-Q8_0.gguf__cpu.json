@@ -1,0 +1,42 @@
+{
+ "ref": "ggml-org/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0.gguf",
+ "runtime": "llama.cpp",
+ "sha256": "da1ee5047947a3986bd7078e3962e4dc80d1c9eeda57cfed11567ddfdc2a4fdd",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "time": "112756.501669",
+ "token_limit": 1024,
+ "engine": "llama.cpp version: 1.1.1-dev (build 12986, commit 78ab1ed22)",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "12 + 30 = 42\n\n42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "<think>We need to answer the question: \"What day comes after Monday?\" The user asks: \"Answer with one word.\" So we just need to output the next day after Monday, which is Tuesday.\n\nThus final answer: \"Tuesday\". Ensure it's exactly one word.</think>Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "Water's chemical formula is H₂O.</think>H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

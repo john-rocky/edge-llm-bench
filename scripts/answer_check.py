@@ -127,11 +127,30 @@ def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
     return "mlx-lm " + importlib.metadata.version("mlx-lm"), out
 
 
+# the LaTeX spellings of the water formula that count as the formula itself (spaces removed; one subscript form each)
+LATEX_WATER = {f"{w}" for h, o in (("H", "O"), ("\\text{H}", "\\text{O}"), ("\\mathrm{H}", "\\mathrm{O}"),
+                                   ("\\rm{H}", "\\rm{O}")) for w in (f"{h}_2{o}", f"{h}_{{2}}{o}")} \
+    | {f"{c}{{{w}}}" for c in ("\\text", "\\mathrm", "\\rm") for w in ("H_2O", "H_{2}O", "H2O")}
+
+
 def judge(text: str, want: str) -> bool:
     """The text after the last thought holds the expected word; a thought that never closed is no answer."""
     answer = text.rsplit("</think>", 1)[-1]
     if "<think>" in answer:
         return False
+    if want == QUESTIONS[3][1] and ("$" in answer or "\\(" in answer or "\\[" in answer):
+        # the formula written in LaTeX ($\text{H}_2\text{O}$): one pair of math delimiters, then one \boxed{} come off,
+        # then spaces are dropped, and what is left must be one of the usual spellings of the formula, exactly
+        s = answer.strip().rstrip(".").strip()
+        for a, b in (("$$", "$$"), ("$", "$"), ("\\(", "\\)"), ("\\[", "\\]")):
+            if len(s) > len(a) + len(b) and s.startswith(a) and s.endswith(b):
+                s = s[len(a):-len(b)]
+                break
+        s = s.strip()
+        if s.startswith("\\boxed{") and s.endswith("}"):
+            s = s[len("\\boxed{"):-1]
+        if s.replace(" ", "") in LATEX_WATER:
+            return True
     if not want.isdigit():
         return bool(re.search(want, answer, re.I))
     # a number: the answer ends with it, names no number but it and those of the question, and puts no sign on it

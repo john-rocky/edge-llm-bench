@@ -33,7 +33,7 @@ ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 c
 
 # --- LFM3-1.7B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
-# --- Qwen3-1.7B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Qwen3-1.7B w4: no rows, no file that passed the answer check: mlx-swift
 
 # --- Qwen3-1.7B w8 ---
 #   litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm revision 3e71fdc616e5 content e40599625f3e
@@ -46,15 +46,15 @@ ios litert-lm litert-community/Qwen3-1.7B/int8 native-benchmark-1024x256 runs=4 
 ios llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift Qwen/Qwen3-1.7B-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- Qwen3-4B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Qwen3-4B w4: no rows, no file that passed the answer check: mlx-swift
 
 # --- Gemma 4 E2B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Gemma 4 E4B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Gemma 4 26B A4B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Gemma 4 26B A4B w4: no rows, no file that passed the answer check: mlx-swift
 
-# --- Qwen3.8 27B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Qwen3.8 27B w4: no rows, no file that passed the answer check: mlx-swift
 
 # --- Qwen3.8 27B w4h8: no rows, iphone18pro: the largest file is 18.1 GB, over this device's 5.0 GB
 
