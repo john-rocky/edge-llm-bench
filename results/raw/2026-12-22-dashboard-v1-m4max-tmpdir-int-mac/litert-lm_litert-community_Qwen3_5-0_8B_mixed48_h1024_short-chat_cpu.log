@@ -1,0 +1,64 @@
+yardstick: run 1/4 task=short-chat runtime=litert-lm model=litert-community/Qwen3.5-0.8B/mixed48_h1024
+W0000 00:00:1797897106.486351 1677360386 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797897106.486420 1677360386 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797897106.486440 1677360386 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1797897106.486340 1677360381 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797897106.486485 1677360381 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797897106.486498 1677360381 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797897106.486507 1677360381 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x762163c960, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x762163ca20, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=981, num_inputs=52, num_outputs=49, num_ops=509
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=672, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x76286dc2a0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x76286dc240, name=GPU WebGPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x76286dc1e0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x76286dc180, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797897106.674416 1677360381 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797897106.674442 1677360381 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797897106.674448 1677360381 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797897106.674456 1677360381 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797897107.231959 1677360399 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+yardstick: appended to /Users/USER/code/edge-llm-bench-weekly-auto/results/raw/2026-12-22-dashboard-v1-m4max-tmpdir-int-mac/litert-lm_litert-community_Qwen3_5-0_8B_mixed48_h1024_short-chat_cpu.jsonl
+yardstick: run=1 cold=1 TTFT=561ms decode=111.77tok/s peakMB=767
+yardstick: run 2/4 task=short-chat runtime=litert-lm model=litert-community/Qwen3.5-0.8B/mixed48_h1024
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+yardstick: appended to /Users/USER/code/edge-llm-bench-weekly-auto/results/raw/2026-12-22-dashboard-v1-m4max-tmpdir-int-mac/litert-lm_litert-community_Qwen3_5-0_8B_mixed48_h1024_short-chat_cpu.jsonl
+yardstick: run=2 cold=0 TTFT=103ms decode=131.49tok/s peakMB=775
+yardstick: run 3/4 task=short-chat runtime=litert-lm model=litert-community/Qwen3.5-0.8B/mixed48_h1024
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+yardstick: appended to /Users/USER/code/edge-llm-bench-weekly-auto/results/raw/2026-12-22-dashboard-v1-m4max-tmpdir-int-mac/litert-lm_litert-community_Qwen3_5-0_8B_mixed48_h1024_short-chat_cpu.jsonl
+yardstick: run=3 cold=0 TTFT=112ms decode=131.11tok/s peakMB=775
+yardstick: run 4/4 task=short-chat runtime=litert-lm model=litert-community/Qwen3.5-0.8B/mixed48_h1024
+YARDSTICK_NOTE litert_turns prefill=[23] decode=[128] prompt_turn=0
+yardstick: appended to /Users/USER/code/edge-llm-bench-weekly-auto/results/raw/2026-12-22-dashboard-v1-m4max-tmpdir-int-mac/litert-lm_litert-community_Qwen3_5-0_8B_mixed48_h1024_short-chat_cpu.jsonl
+yardstick: run=4 cold=0 TTFT=91ms decode=130.89tok/s peakMB=779
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x762163ca20, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x762163c960, name=YNNPackAccelerator
