@@ -1,0 +1,86 @@
+{
+ "campaign": "results/raw/2026-12-21-dashboard-v1-s26-updates-cpu7a-anchor-android",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-21 21:46:53",
+ "ended": "2026-12-21 21:57:22",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, first session with engine version b13368 on this device (newest admitted session ran b12986)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 104.6,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368",
+    "reference": null,
+    "reference_nominal": null,
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-s26-stress-ynn4-android",
+     "median": 103.9,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b12986"
+    },
+    "ratio": null
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 108.55,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-s26-stress-ynn4-anchor-android",
+     "median": 109.56,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-s26-stress-ynn4-anchor-android",
+     "median": 109.56,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-s26-stress-ynn4-anchor-android",
+     "median": 109.56,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.9907813070463672
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "thermal_gate": [
+  "cpu-capped llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-21T12-53-13.059420_run1: policy6 min 4608/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

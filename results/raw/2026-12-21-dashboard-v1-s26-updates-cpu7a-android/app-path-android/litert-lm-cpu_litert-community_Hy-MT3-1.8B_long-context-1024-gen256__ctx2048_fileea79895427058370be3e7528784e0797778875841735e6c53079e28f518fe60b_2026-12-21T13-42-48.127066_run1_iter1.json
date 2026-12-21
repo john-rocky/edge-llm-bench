@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "id": "4af1b8ea-43f1-461e-855b-66c30cc57995",
+  "runtime": "litert-lm-cpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/Hy-MT3-1.8B",
+    "quantization": "unrecorded (artifact name carries no quant label)",
+    "file": "litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm",
+    "sha256": "2ad0c8131cc54f07eb475d77fe28392ce97fb8c7e06388af7faf59e093a35fb4",
+    "bytes": 1828622336
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-21T13:42:48Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1785.6,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1747.2,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 1,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 33.1,
+    "exitCode": 0,
+    "ynnpackMode": "auto",
+    "ynnpackLines": {
+      "ops": 0,
+      "partitions": 3
+    },
+    "cpuKernels": "ynnpack",
+    "ynnpackRequested": "default",
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "8fe0a98d-eae6-4929-845f-efec319a7248",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 35.1,
+    "batteryTemperatureFinalC": 37.8,
+    "batteryLevelFinal": 0.79,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "engineCommand": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+    "allocationWitnessTokens": [
+      2048
+    ],
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "iterationIndex": 1,
+    "regime": "cold",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 1100,
+      "distinctWords": 118,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "8c661173e24dca2d75a7aec5f064da53e3e908e438d5c87f6095cb57f87c1cc3"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "light",
+    "memoryMedianResidentMB": 4023.87109375,
+    "memoryPeakResidentMB": 4146.14453125,
+    "firstEver": false,
+    "firstTokenLatencyMS": 5740.0,
+    "promptTokensPerSecond": 289.16,
+    "decodeTokensPerSecond": 25.94,
+    "promptTokenCount": 1648,
+    "generatedTokenCount": 256,
+    "coldRun": true
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu_litert-community_Hy-MT3-1.8B_long-context-1024-gen256__ctx2048_fileea79895427058370be3e7528784e0797778875841735e6c53079e28f518fe60b_2026-12-21T13-42-48.127066_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "decodedText": "litert-lm-cpu_litert-community_Hy-MT3-1.8B_long-context-1024-gen256__ctx2048_fileea79895427058370be3e7528784e0797778875841735e6c53079e28f518fe60b_2026-12-21T13-42-48.127066_run1_iter1.decoded.txt"
+  }
+}

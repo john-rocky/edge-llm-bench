@@ -1,0 +1,6 @@
+1.  **Real-time image recognition and object detection** – A phone can instantly identify and track moving objects in a photo, such as a person walking through a doorway, while a cloud-based AI model typically requires multiple passes to recognize the same object, slowing down the process.
+2.  **Voice command translation and synthesis** – The phone can convert spoken commands into natural language or generate new audio content in real time, whereas cloud models often struggle with complex voice nuances or rapid speech variations.
+3.  **Context-aware personalization** – The device can adapt its behavior based on the user's current location, mood, or activity level, which a cloud model cannot do without constant updates and data synchronization.
+4.  **On-device privacy-preserving data processing** – The phone can encrypt and process sensitive data locally, preventing it from being exposed to third-party cloud providers, which is not possible with cloud-based AI systems.
+5.  **Offline feature execution** – The device can run AI tasks without constant internet connectivity, such as recognizing a face in a photo even when the internet is down, something a cloud model cannot do without continuous connectivity.
+6.  **Real-time translation of spoken language** – The phone can translate spoken language in real time to

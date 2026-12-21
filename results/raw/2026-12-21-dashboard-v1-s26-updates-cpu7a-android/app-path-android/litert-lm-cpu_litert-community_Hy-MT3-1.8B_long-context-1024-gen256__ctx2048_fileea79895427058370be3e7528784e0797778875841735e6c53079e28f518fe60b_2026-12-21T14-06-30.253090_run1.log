@@ -1,0 +1,418 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 2099560 kB
+VmRSS:	 2099400 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3175608 kB
+VmRSS:	 3175608 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+VmHWM:	 3646580 kB
+VmRSS:	 3643588 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	 4229996 kB
+VmRSS:	 4128564 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 4230240 kB
+VmRSS:	 4171672 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4512000
+VmHWM:	 4231040 kB
+VmRSS:	 4164628 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 4238476 kB
+VmRSS:	 4135844 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+VmHWM:	 4238476 kB
+VmRSS:	 4135304 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4139968 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+VmHWM:	 4238476 kB
+VmRSS:	 4130856 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3763200
+VmHWM:	 4238476 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 4238476 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4238476 kB
+VmRSS:	 4123064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4240476 kB
+VmRSS:	 4155904 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4240560 kB
+VmRSS:	 4153844 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4240560 kB
+VmRSS:	 4134788 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4240560 kB
+VmRSS:	 4189472 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4240560 kB
+VmRSS:	 4186660 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4136180 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4250212 kB
+VmRSS:	 4134088 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4132956 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4129432 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4137168 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4134800 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4129020 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4127672 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	 4122936 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4250212 kB
+VmRSS:	  267836 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797861956.505257    4249 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1797861956.505417    4249 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797861956.505477    4249 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797861956.505493    4249 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797861956.505509    4249 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797861956.526106    4249 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797861956.526178    4249 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797861956.526183    4249 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797861956.526187    4249 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797861956.526461    4254 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797861956.526612    4254 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797861956.526679    4254 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007bc840c570, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007bc840c9d0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+VERBOSE: Replacing 2811 out of 2876 node(s) with delegate (YNNPackDelegate) node, yielding 66 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 2811 out of 2876 node(s) with delegate (YNNPackDelegate) node, yielding 66 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 2546 out of 2611 node(s) with delegate (YNNPackDelegate) node, yielding 67 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm_1797668325_1828622336.xnnpack_cache'.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007bc842f110, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007bc842eee0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007bc842e9a0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797861956.883117    4249 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797861956.883135    4249 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797861956.883139    4249 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797861956.883142    4249 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797861956.884726    4249 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797861956.885060    4249 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797861962.475870    4249 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+1. Run real-time, on-device image recognition: Perform face detection, object identification, or scene analysis directly on the phone’s camera or sensor without sending images to the cloud, preserving privacy and reducing latency.  
+2. Perform voice commands and dictation: Enable hands-free voice control using the microphone, allowing users to interact with AI natively on the device without relying on cloud processing.  
+3. Local memory management: Use on-device RAM and storage to cache and process data locally, improving performance and reducing cloud dependency.  
+4. Real-time translation without cloud: Translate spoken or written text instantly on the device, without uploading the content to the cloud for translation.  
+5. Local model training: Allow fine-tuning or training of AI models on the device, enabling customization tailored to local data and usage patterns.  
+6. Privacy-preserving data processing: Encrypt and anonymize data locally, ensuring that sensitive information remains secure even when the device is compromised.  
+7. Offline functionality: Run AI applications without internet access, enabling use in areas with poor connectivity or censorship.  
+8. Context-aware decision-making: Make locally processed decisions based on real-time user behavior and environment, rather than relying on cloud-based rules.  
+9. Local
+I0000 00:00:1797861971.888346    4249 litert_lm_lib.cc:261] Captured model output: 1. Run real-time, on-device image recognition: Perform face detection, object identification, or scene analysis directly on the phone’s camera or sensor without sending images to the cloud, preserving privacy and reducing latency.  
+2. Perform voice commands and dictation: Enable hands-free voice control using the microphone, allowing users to interact with AI natively on the device without relying on cloud processing.  
+3. Local memory management: Use on-device RAM and storage to cache and process data locally, improving performance and reducing cloud dependency.  
+4. Real-time translation without cloud: Translate spoken or written text instantly on the device, without uploading the content to the cloud for translation.  
+5. Local model training: Allow fine-tuning or training of AI models on the device, enabling customization tailored to local data and usage patterns.  
+6. Privacy-preserving data processing: Encrypt and anonymize data locally, ensuring that sensitive information remains secure even when the device is compromised.  
+7. Offline functionality: Run AI applications without internet access, enabling use in areas with poor connectivity or censorship.  
+8. Context-aware decision-making: Make locally processed decisions based on real-time user behavior and environment, rather than relying on cloud-based rules.  
+9. Local
+
+I0000 00:00:1797861971.888570    4249 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.01 ms
+    - Init Executor: 356.91 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 20.35 ms
+    - Init Tokenizer: 299.45 ms
+    - Init Total: 379.17 ms
+--------------------------------------------------
+  Time to first token: 5.58 s
+  Init to first token: 5.97 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1648 tokens in 5.54195005s duration.
+      Prefill Speed: 297.37 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 9.459783069s duration.
+      Decode Speed: 27.06 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797861971.888995    4249 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797861971.889799    4249 litert_lm_lib.cc:1612] Running single-turn conversation
+1. Run real-time, on-device image recognition: Perform face detection, object identification, or scene analysis directly on the phone’s camera or sensor without sending images to the cloud, preserving privacy and reducing latency.  
+2. Perform voice commands and dictation: Enable hands-free voice control using the microphone, allowing users to interact with AI natively on the device without relying on cloud processing.  
+3. Local memory management: Use on-device RAM and storage to cache and process data locally, improving performance and reducing cloud dependency.  
+4. Real-time translation without cloud: Translate spoken or written text instantly on the device, without uploading the content to the cloud for translation.  
+5. Local model training: Allow fine-tuning or training of AI models on the device, enabling customization tailored to local data and usage patterns.  
+6. Privacy-preserving data processing: Encrypt and anonymize data locally, ensuring that sensitive information remains secure even when the device is compromised.  
+7. Offline functionality: Run AI applications without internet access, enabling use in areas with poor connectivity or censorship.  
+8. Context-aware decision-making: Make locally processed decisions based on real-time user behavior and environment, rather than relying on cloud-based rules.  
+9. Local
+I0000 00:00:1797861989.081168    4249 litert_lm_lib.cc:261] Captured model output: 1. Run real-time, on-device image recognition: Perform face detection, object identification, or scene analysis directly on the phone’s camera or sensor without sending images to the cloud, preserving privacy and reducing latency.  
+2. Perform voice commands and dictation: Enable hands-free voice control using the microphone, allowing users to interact with AI natively on the device without relying on cloud processing.  
+3. Local memory management: Use on-device RAM and storage to cache and process data locally, improving performance and reducing cloud dependency.  
+4. Real-time translation without cloud: Translate spoken or written text instantly on the device, without uploading the content to the cloud for translation.  
+5. Local model training: Allow fine-tuning or training of AI models on the device, enabling customization tailored to local data and usage patterns.  
+6. Privacy-preserving data processing: Encrypt and anonymize data locally, ensuring that sensitive information remains secure even when the device is compromised.  
+7. Offline functionality: Run AI applications without internet access, enabling use in areas with poor connectivity or censorship.  
+8. Context-aware decision-making: Make locally processed decisions based on real-time user behavior and environment, rather than relying on cloud-based rules.  
+9. Local
+
+I0000 00:00:1797861989.081291    4249 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 356.91 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 20.35 ms
+    - Init Tokenizer: 299.45 ms
+    - Init Total: 379.17 ms
+--------------------------------------------------
+  Time to first token: 6.80 s
+  Init to first token: 22.20 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1648 tokens in 6.763689216s duration.
+      Prefill Speed: 243.65 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 10.423204318s duration.
+      Decode Speed: 24.56 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797861989.081535    4249 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 356.91 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 20.35 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 299.45 ms
+    - Init Total: 379.17 ms
+--------------------------------------------------
+  Time to first token: 6.19 s
+  Init to first token: 14.08 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 270.51 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 25.81 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007bc840c9d0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007bc840c570, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007bc842e9a0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007bc842eee0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007bc842f110, name=LiteRT GPU
+EXIT_CODE=0

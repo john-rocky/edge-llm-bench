@@ -1,0 +1,687 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1841768 kB
+VmRSS:	 1841768 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2740792 kB
+VmRSS:	 2740772 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+VmHWM:	 3791284 kB
+VmRSS:	 3791284 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 4844156 kB
+VmRSS:	 4843976 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 4959524 kB
+VmRSS:	 4898912 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 4959696 kB
+VmRSS:	 4909092 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3763200
+VmHWM:	 4959700 kB
+VmRSS:	 4934452 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+VmHWM:	 4959700 kB
+VmRSS:	 4943836 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4902004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4896936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 4959784 kB
+VmRSS:	 4902264 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4903556 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4896724 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4959784 kB
+VmRSS:	 4897228 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4896764 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 4959784 kB
+VmRSS:	 4896956 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4896984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4959784 kB
+VmRSS:	 4897632 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898112 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897448 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4959784 kB
+VmRSS:	 4897332 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898088 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897432 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4959784 kB
+VmRSS:	 4897368 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897552 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898792 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897548 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898196 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898464 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897740 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898596 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898876 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897836 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898656 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898296 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4897984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4959784 kB
+VmRSS:	 4899360 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898356 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898384 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898972 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4959784 kB
+VmRSS:	 4899112 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4959784 kB
+VmRSS:	 4898528 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898844 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899764 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4959784 kB
+VmRSS:	 4898964 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898764 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4959784 kB
+VmRSS:	 4898928 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4898744 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899020 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4900636 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4959784 kB
+VmRSS:	 4899068 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4900000 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899244 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899748 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899488 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899524 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4900544 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4959784 kB
+VmRSS:	 4899540 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4969872 kB
+VmRSS:	 4959004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969912 kB
+VmRSS:	 4908004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969924 kB
+VmRSS:	 4915628 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969924 kB
+VmRSS:	 4910024 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 4969968 kB
+VmRSS:	 4911520 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4906220 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 4969968 kB
+VmRSS:	 4905492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4910544 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4969968 kB
+VmRSS:	 4908080 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4906456 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4969968 kB
+VmRSS:	 4905860 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4902032 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900272 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899468 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899672 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899580 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899516 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4969968 kB
+VmRSS:	 4899524 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899436 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899580 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899608 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4969968 kB
+VmRSS:	 4900220 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899984 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4969968 kB
+VmRSS:	 4899476 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899892 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899720 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899988 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4969968 kB
+VmRSS:	 4900492 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899828 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899348 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900200 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899448 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899600 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4969968 kB
+VmRSS:	 4899552 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900348 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899476 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900064 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4969968 kB
+VmRSS:	 4899592 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900276 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899436 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900248 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900192 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900112 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900360 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899756 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900216 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899968 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900352 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 4969968 kB
+VmRSS:	 4899704 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4900584 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899616 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1785600 1747200
+VmHWM:	 4969968 kB
+VmRSS:	 4899508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899828 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4899576 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4969968 kB
+VmRSS:	 4722956 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797860176.145904   18486 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1797860176.146005   18486 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797860176.146035   18486 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797860176.146038   18486 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797860176.146042   18486 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797860176.168162   18486 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797860176.168175   18486 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797860176.168178   18486 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797860176.168186   18486 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797860176.168182   18488 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797860176.168203   18488 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797860176.168207   18488 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1797860176.310264   18486 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007299a091d0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007299a09f60, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=552, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=2, num_tensors=2191, num_inputs=88, num_outputs=85, num_ops=1659
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=2191, num_inputs=88, num_outputs=85, num_ops=1659
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=1, num_tensors=2184, num_inputs=88, num_outputs=85, num_ops=1655
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 800 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 800 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 720 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+WARNING: Read-only tensor #8 (litert_torch.generative.export_hf.core.exportable_module.LiteRTExportableModuleForDecoderOnlyLMGenerate/transformers.models.llama.modeling_llama.LlamaForCausalLM_model/transformers.models.llama.modeling_llama.LlamaModel_model/transformers.models.llama.modeling_llama.LlamaDecoderLayer_0/transformers.models.llama.modeling_llama.LlamaAttention_self_attn;28) has an unaligned buffer (0x7215d147ec, required alignment 8); copying to an aligned heap buffer. Re-export the model to align buffers in the FlatBuffer and enable zero-copy mmap.
+VERBOSE: Replacing 2168 out of 2253 node(s) with delegate (YNNPackDelegate) node, yielding 87 partitions for subgraph 0 (prefill_128).
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+VERBOSE: Replacing 2118 out of 2290 node(s) with delegate (YNNPackDelegate) node, yielding 171 partitions for subgraph 1 (decode).
+VERBOSE: Replacing 2168 out of 2253 node(s) with delegate (YNNPackDelegate) node, yielding 87 partitions for subgraph 2 (prefill_1024).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm_1797621763_2563817472.xnnpack_cache'.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007299a260b0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007299a2c780, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007299a2c860, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797860176.489884   18486 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797860176.489900   18486 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797860176.489964   18486 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797860176.489968   18486 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797860176.491706   18486 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797860176.492235   18486 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797860183.479089   18486 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+1. Real-time language translation.
+Real-time language translation allows a phone to understand and speak in multiple languages instantly without needing an internet connection. This capability helps travelers communicate effectively while they are still in their own country.
+
+2. On-device facial recognition.
+On-device facial recognition enables a phone to identify a person using only the camera without sending data to the cloud. This feature enhances security by keeping sensitive identity information stored locally on the device.
+
+3. Local voice assistants.
+Local voice assistants allow users to control smart home devices directly from their phone without relying on a central server. This reduces latency and ensures that commands are processed quickly by the phone itself.
+
+4. Real-time photo editing.
+Real-time photo editing lets users apply filters and adjustments directly on their camera sensor. This prevents the need to upload images to the cloud for processing, thereby preserving privacy.
+
+5. Instant text summarization.
+Instant text summarization allows a phone to condense long documents into brief summaries on the spot. This feature is useful for quickly understanding important information during a short commute.
+
+6. Local weather forecasting.
+Local weather forecasting uses on-device sensors to provide accurate weather data without cloud dependency. This ensures that users have reliable information even if they are in an area with poor connectivity.
+
+7
+I0000 00:00:1797860208.026530   18486 litert_lm_lib.cc:261] Captured model output: 1. Real-time language translation.
+Real-time language translation allows a phone to understand and speak in multiple languages instantly without needing an internet connection. This capability helps travelers communicate effectively while they are still in their own country.
+
+2. On-device facial recognition.
+On-device facial recognition enables a phone to identify a person using only the camera without sending data to the cloud. This feature enhances security by keeping sensitive identity information stored locally on the device.
+
+3. Local voice assistants.
+Local voice assistants allow users to control smart home devices directly from their phone without relying on a central server. This reduces latency and ensures that commands are processed quickly by the phone itself.
+
+4. Real-time photo editing.
+Real-time photo editing lets users apply filters and adjustments directly on their camera sensor. This prevents the need to upload images to the cloud for processing, thereby preserving privacy.
+
+5. Instant text summarization.
+Instant text summarization allows a phone to condense long documents into brief summaries on the spot. This feature is useful for quickly understanding important information during a short commute.
+
+6. Local weather forecasting.
+Local weather forecasting uses on-device sensors to provide accurate weather data without cloud dependency. This ensures that users have reliable information even if they are in an area with poor connectivity.
+
+7
+
+I0000 00:00:1797860208.026663   18486 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 321.68 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 21.97 ms
+    - Init Tokenizer: 233.73 ms
+    - Init Total: 345.64 ms
+--------------------------------------------------
+  Time to first token: 7.00 s
+  Init to first token: 7.33 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1623 tokens in 6.905588903s duration.
+      Prefill Speed: 235.03 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 24.627064835s duration.
+      Decode Speed: 10.40 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797860208.026825   18486 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797860208.027329   18486 litert_lm_lib.cc:1612] Running single-turn conversation
+1. Real-time language translation.
+Real-time language translation allows a phone to understand and speak in multiple languages instantly without needing an internet connection. This capability helps travelers communicate effectively while they are still in their own country.
+
+2. On-device facial recognition.
+On-device facial recognition enables a phone to identify a person using only the camera without sending data to the cloud. This feature enhances security by keeping sensitive identity information stored locally on the device.
+
+3. Local voice assistants.
+Local voice assistants allow users to control smart home devices directly from their phone without relying on a central server. This reduces latency and ensures that commands are processed quickly by the phone itself.
+
+4. Real-time photo editing.
+Real-time photo editing lets users apply filters and adjustments directly on their camera sensor. This prevents the need to upload images to the cloud for processing, thereby preserving privacy.
+
+5. Instant text summarization.
+Instant text summarization allows a phone to condense long documents into brief summaries on the spot. This feature is useful for quickly understanding important information during a short commute.
+
+6. Local weather forecasting.
+Local weather forecasting uses on-device sensors to provide accurate weather data without cloud dependency. This ensures that users have reliable information even if they are in an area with poor connectivity.
+
+7
+I0000 00:00:1797860237.951034   18486 litert_lm_lib.cc:261] Captured model output: 1. Real-time language translation.
+Real-time language translation allows a phone to understand and speak in multiple languages instantly without needing an internet connection. This capability helps travelers communicate effectively while they are still in their own country.
+
+2. On-device facial recognition.
+On-device facial recognition enables a phone to identify a person using only the camera without sending data to the cloud. This feature enhances security by keeping sensitive identity information stored locally on the device.
+
+3. Local voice assistants.
+Local voice assistants allow users to control smart home devices directly from their phone without relying on a central server. This reduces latency and ensures that commands are processed quickly by the phone itself.
+
+4. Real-time photo editing.
+Real-time photo editing lets users apply filters and adjustments directly on their camera sensor. This prevents the need to upload images to the cloud for processing, thereby preserving privacy.
+
+5. Instant text summarization.
+Instant text summarization allows a phone to condense long documents into brief summaries on the spot. This feature is useful for quickly understanding important information during a short commute.
+
+6. Local weather forecasting.
+Local weather forecasting uses on-device sensors to provide accurate weather data without cloud dependency. This ensures that users have reliable information even if they are in an area with poor connectivity.
+
+7
+
+I0000 00:00:1797860237.951170   18486 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 321.68 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 21.97 ms
+    - Init Tokenizer: 233.73 ms
+    - Init Total: 345.64 ms
+--------------------------------------------------
+  Time to first token: 6.60 s
+  Init to first token: 38.48 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1623 tokens in 6.512706352s duration.
+      Prefill Speed: 249.21 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 23.408307022s duration.
+      Decode Speed: 10.94 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797860237.951356   18486 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 321.68 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 21.97 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 233.73 ms
+    - Init Total: 345.64 ms
+--------------------------------------------------
+  Time to first token: 6.80 s
+  Init to first token: 22.91 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 242.12 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 10.67 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007299a09f60, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007299a091d0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007299a2c860, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007299a2c780, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007299a260b0, name=LiteRT GPU
+EXIT_CODE=0

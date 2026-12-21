@@ -1,0 +1,626 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	  386700 kB
+VmRSS:	  379952 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  387912 kB
+VmRSS:	  383236 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  389252 kB
+VmRSS:	  382772 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  390776 kB
+VmRSS:	  384408 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  390988 kB
+VmRSS:	  373908 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  390988 kB
+VmRSS:	  379052 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  390988 kB
+VmRSS:	  384212 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  390988 kB
+VmRSS:	  389032 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  393564 kB
+VmRSS:	  393452 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  450332 kB
+VmRSS:	  428744 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1410852 kB
+VmRSS:	 1410852 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1513892 kB
+VmRSS:	 1513892 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1592164 kB
+VmRSS:	 1592164 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1670284 kB
+VmRSS:	 1670284 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1748444 kB
+VmRSS:	 1748444 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+VmHWM:	 1826856 kB
+VmRSS:	 1826856 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 1904936 kB
+VmRSS:	 1904936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 1983212 kB
+VmRSS:	 1983212 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 2060732 kB
+VmRSS:	 2060732 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+VmHWM:	 2135072 kB
+VmRSS:	 2135072 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2207936 kB
+VmRSS:	 2207936 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2282048 kB
+VmRSS:	 2282048 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2355308 kB
+VmRSS:	 2355308 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 2428792 kB
+VmRSS:	 2428792 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 2547532 kB
+VmRSS:	 2547532 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4608000
+VmHWM:	 2549708 kB
+VmRSS:	 2549708 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3763200
+VmHWM:	 2549708 kB
+VmRSS:	 2549708 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4742400
+VmHWM:	 2549708 kB
+VmRSS:	 2549708 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+VmHWM:	 2549708 kB
+VmRSS:	 2549708 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2549708 kB
+VmRSS:	 2549708 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2549708 kB
+VmRSS:	 2549708 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2562916 kB
+VmRSS:	 2562916 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4396800
+VmHWM:	 2572812 kB
+VmRSS:	 2572812 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 2741784 kB
+VmRSS:	 2741784 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2741912 kB
+VmRSS:	 2741912 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3974400
+VmHWM:	 2742196 kB
+VmRSS:	 2742196 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2742344 kB
+VmRSS:	 2742344 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3859200
+VmHWM:	 2742488 kB
+VmRSS:	 2742488 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2742776 kB
+VmRSS:	 2742776 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2742908 kB
+VmRSS:	 2742908 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+VmHWM:	 2743036 kB
+VmRSS:	 2743036 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2743168 kB
+VmRSS:	 2743168 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2743316 kB
+VmRSS:	 2743316 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3859200
+VmHWM:	 2743452 kB
+VmRSS:	 2743452 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3974400
+VmHWM:	 2743580 kB
+VmRSS:	 2743580 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2743580 kB
+VmRSS:	 2743580 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2743720 kB
+VmRSS:	 2743720 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2743860 kB
+VmRSS:	 2743860 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2743860 kB
+VmRSS:	 2743860 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2743860 kB
+VmRSS:	 2743860 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744160 kB
+VmRSS:	 2744160 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3763200
+VmHWM:	 2744160 kB
+VmRSS:	 2744160 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744160 kB
+VmRSS:	 2744160 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3398400 3648000
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2744544 kB
+VmRSS:	 2744376 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 2744544 kB
+VmRSS:	 1849044 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797858215.945197   28458 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1797858215.945394   28458 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797858215.945457   28458 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797858215.945474   28458 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797858215.945491   28458 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797858215.965465   28458 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797858215.965498   28458 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797858215.965502   28458 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797858215.965511   28458 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797858215.965516   28460 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797858215.965537   28460 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797858215.965542   28460 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f2da137f0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f2da14040, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797858216.052353   28458 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache build for '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache' started.
+VERBOSE: Replacing 1782 out of 1873 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 85 partitions for subgraph 0 (prefill_1024).
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: Replacing 1782 out of 1873 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 85 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1782 out of 1873 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 85 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1782 out of 1873 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 85 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1782 out of 1873 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 85 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1574 out of 1664 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 85 partitions for subgraph 5 (prefill_1).
+VERBOSE: Replacing 1602 out of 1692 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 86 partitions for subgraph 6 (decode).
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+VERBOSE: XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_MiniCPM5-2B_MiniCPM5-2B_int4.litertlm_1797666526_1553670064.xnnpack_cache'.
+W0000 00:00:1797858221.717231   28458 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (decode_embedder).
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1 (prefill_embedder_1024).
+W0000 00:00:1797858221.722536   28458 embedding_lookup_text.cc:445] No signature key was provided. The Embedding model is expected to have exactly one signature but got 2. Using the first signature: decode_embedder
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f2db45c60, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f2db44d80, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f2db45aa0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797858221.774196   28458 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797858221.774207   28458 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797858221.774210   28458 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797858221.774213   28458 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797858221.778532   28458 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797858221.780040   28458 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797858233.360069   28458 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+1. On-device AI allows you to process photos directly on your phone without sending them to the cloud. This means your personal data remains private and is not stored by third-party companies. 
+
+2. You can make voice assistants understand your unique accent and local dialect without relying on global models. By keeping the processing local, you ensure that these small, personalized models work better in your specific environment. 
+
+3. On-device AI enables real-time translation of conversations in your native language without needing cloud access. This feature keeps your personal conversations private while still providing accurate translations for local contexts. 
+
+4. You can generate custom responses based on your personal data without it being stored remotely. By keeping the model local, you maintain control over how your personal information is used by the device. 
+
+5. On-device AI allows for instant text editing and correction using local machine learning models. This means you don't need to wait for cloud processing, and the changes are applied immediately on the device. 
+
+6. You can create personalized digital assistants that learn from your local environment without cloud updates. Because the data stays local, these assistants adapt to your specific habits without needing constant remote updates. 
+
+7. On-device AI permits the analysis of local media
+I0000 00:00:1797858243.692442   28458 litert_lm_lib.cc:261] Captured model output: 1. On-device AI allows you to process photos directly on your phone without sending them to the cloud. This means your personal data remains private and is not stored by third-party companies. 
+
+2. You can make voice assistants understand your unique accent and local dialect without relying on global models. By keeping the processing local, you ensure that these small, personalized models work better in your specific environment. 
+
+3. On-device AI enables real-time translation of conversations in your native language without needing cloud access. This feature keeps your personal conversations private while still providing accurate translations for local contexts. 
+
+4. You can generate custom responses based on your personal data without it being stored remotely. By keeping the model local, you maintain control over how your personal information is used by the device. 
+
+5. On-device AI allows for instant text editing and correction using local machine learning models. This means you don't need to wait for cloud processing, and the changes are applied immediately on the device. 
+
+6. You can create personalized digital assistants that learn from your local environment without cloud updates. Because the data stays local, these assistants adapt to your specific habits without needing constant remote updates. 
+
+7. On-device AI permits the analysis of local media
+
+I0000 00:00:1797858243.692530   28458 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 5808.67 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 19.79 ms
+    - Init Tokenizer: 208.55 ms
+    - Init Total: 5832.99 ms
+--------------------------------------------------
+  Time to first token: 11.45 s
+  Init to first token: 17.41 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1623 tokens in 11.410993954s duration.
+      Prefill Speed: 142.23 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 10.497489683s duration.
+      Decode Speed: 24.39 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797858243.692648   28458 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797858243.693004   28458 litert_lm_lib.cc:1612] Running single-turn conversation
+1. On-device AI allows you to process photos directly on your phone without sending them to the cloud. This means your personal data remains private and is not stored by third-party companies. 
+
+2. You can make voice assistants understand your unique accent and local dialect without relying on global models. By keeping the processing local, you ensure that these small, personalized models work better in your specific environment. 
+
+3. On-device AI enables real-time translation of conversations in your native language without needing cloud access. This feature keeps your personal conversations private while still providing accurate translations for local contexts. 
+
+4. You can generate custom responses based on your personal data without it being stored remotely. By keeping the model local, you maintain control over how your personal information is used by the device. 
+
+5. On-device AI allows for instant text editing and correction using local machine learning models. This means you don't need to wait for cloud processing, and the changes are applied immediately on the device. 
+
+6. You can create personalized digital assistants that learn from your local environment without cloud updates. Because the data stays local, these assistants adapt to your specific habits without needing constant remote updates. 
+
+7. On-device AI permits the analysis of local media
+I0000 00:00:1797858269.101510   28458 litert_lm_lib.cc:261] Captured model output: 1. On-device AI allows you to process photos directly on your phone without sending them to the cloud. This means your personal data remains private and is not stored by third-party companies. 
+
+2. You can make voice assistants understand your unique accent and local dialect without relying on global models. By keeping the processing local, you ensure that these small, personalized models work better in your specific environment. 
+
+3. On-device AI enables real-time translation of conversations in your native language without needing cloud access. This feature keeps your personal conversations private while still providing accurate translations for local contexts. 
+
+4. You can generate custom responses based on your personal data without it being stored remotely. By keeping the model local, you maintain control over how your personal information is used by the device. 
+
+5. On-device AI allows for instant text editing and correction using local machine learning models. This means you don't need to wait for cloud processing, and the changes are applied immediately on the device. 
+
+6. You can create personalized digital assistants that learn from your local environment without cloud updates. Because the data stays local, these assistants adapt to your specific habits without needing constant remote updates. 
+
+7. On-device AI permits the analysis of local media
+
+I0000 00:00:1797858269.101631   28458 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.01 ms
+    - Init Executor: 5808.67 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 19.79 ms
+    - Init Tokenizer: 208.55 ms
+    - Init Total: 5832.99 ms
+--------------------------------------------------
+  Time to first token: 13.01 s
+  Init to first token: 40.76 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1623 tokens in 12.959013589s duration.
+      Prefill Speed: 125.24 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 12.447565829s duration.
+      Decode Speed: 20.57 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1797858269.101827   28458 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.01 ms
+    - Init Executor: 5808.67 ms
+    - Init LLM metadata: 0.10 ms
+    - Init Model assets: 19.79 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 208.55 ms
+    - Init Total: 5832.99 ms
+--------------------------------------------------
+  Time to first token: 12.23 s
+  Init to first token: 29.09 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 133.74 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 22.48 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f2da14040, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f2da137f0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f2db45aa0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f2db44d80, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f2db45c60, name=LiteRT GPU
+EXIT_CODE=0
