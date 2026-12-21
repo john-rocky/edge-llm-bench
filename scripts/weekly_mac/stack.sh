@@ -1,0 +1,160 @@
+#!/bin/bash
+# Queue the Mac's weekly parts that are still pending this week, one queue entry each.
+# Meant for launchd once a day; a part with a queued or running entry is not queued twice.
+# Each entry runs part.sh and declares its hold from origin/main's schedule.json.
+# The queue controls the order. Any failure sends a notification and stops adding entries.
+#   bash stack.sh                    queue what is missing
+#   WEEKLY_MAC_DRY=1 bash stack.sh   print what it would queue
+set -u
+config_error(){ printf 'Configuration error: %s\n' "$1" >&2; exit 2; }
+TMPDIR=$(CDPATH= cd -- "${TMPDIR:-/tmp}" && pwd) || config_error "cannot resolve TMPDIR"
+export TMPDIR
+# Run a private copy so fast-forwarding the checkout cannot change Bash's input.
+if [ "${_WEEKLY_MAC_STACK_COPY:-}" != "$0" ] || [[ "$0" != "${TMPDIR%/}"/weekly-mac-stack.????????/stack.sh ]]; then
+  original_dir=$(cd "$(dirname "$0")" && pwd) || exit 1
+  copy_dir=$(mktemp -d "${TMPDIR%/}/weekly-mac-stack.XXXXXXXX") || exit 1
+  copy="$copy_dir/stack.sh"
+  trap 'rm -f "$copy"; rmdir "$copy_dir"' EXIT
+  cp "$0" "$copy" || exit 1
+  export _WEEKLY_MAC_STACK_COPY="$copy" _WEEKLY_MAC_STACK_DIR="$original_dir"
+  exec /bin/bash "$copy" "$@"
+fi
+D=${_WEEKLY_MAC_STACK_DIR:?}
+unset _WEEKLY_MAC_STACK_COPY _WEEKLY_MAC_STACK_DIR
+trap 'rm -f "$0" "$0.argv"; rmdir "$(dirname "$0")"' EXIT
+DRY=${WEEKLY_MAC_DRY:-0}
+for name in WEEKLY_MAC_WORKTREE WEEKLY_MAC_LOG WEEKLY_MAC_PYTHON WEEKLY_MAC_QUEUE_CMD WEEKLY_MAC_QUEUE_FILE WEEKLY_MAC_QUEUE_LANE LEG_MARK; do
+  [ -n "${!name:-}" ] || config_error "set $name"
+done
+[ "$DRY" = 1 ] || [ -n "${WEEKLY_MAC_WAIT_CMD:-}" ] || config_error "set WEEKLY_MAC_WAIT_CMD"
+[ -f "$LEG_MARK" ] || config_error "LEG_MARK file $LEG_MARK missing"
+W=$WEEKLY_MAC_WORKTREE
+L=$WEEKLY_MAC_LOG
+STATE_DIR=$(dirname "$L")
+PY=$WEEKLY_MAC_PYTHON
+BQSTATE=$WEEKLY_MAC_QUEUE_FILE
+QUEUE_LANE=$WEEKLY_MAC_QUEUE_LANE
+NOTIFY=${WEEKLY_MAC_NOTIFY_CMD:-}
+log(){ echo "[$(date '+%F %T')] stack: $*" >> "$L"; }
+fail(){
+  log "FAIL: $1"
+  [ "$DRY" = 1 ] && exit 3
+  local message="$(date '+%F %T') Weekly Mac stack: $1"
+  if [ -z "$NOTIFY" ] || ! "$NOTIFY" "$message" >/dev/null 2>&1; then
+    printf '%s\n' "$message" >> "$STATE_DIR/notify-fallback.txt" || log "cannot write notify-fallback.txt: $message"
+  fi
+  exit 3
+}
+for t in git jq "$PY"; do command -v "$t" >/dev/null 2>&1 || fail "$t is not available"; done
+# Preserve single executable paths (including spaces), or parse a quoted command string
+# into arguments without shell evaluation or pathname expansion.
+split_command(){
+  local arg
+  command_argv=()
+  if command -v "$1" >/dev/null 2>&1; then
+    command_argv=("$1")
+    return
+  fi
+  "$PY" -c 'import os, shlex, sys
+try:
+    args = shlex.split(sys.argv[1])
+except ValueError as exc:
+    sys.exit(str(exc))
+if not args or not args[0]:
+    sys.exit(1)
+sys.stdout.buffer.write(b"".join(os.fsencode(arg) + b"\0" for arg in args))' "$1" > "$0.argv" || return 1
+  while IFS= read -r -d '' arg; do command_argv+=("$arg"); done < "$0.argv"
+}
+split_command "$WEEKLY_MAC_QUEUE_CMD" || config_error "invalid WEEKLY_MAC_QUEUE_CMD"
+BQ=("${command_argv[@]}")
+command -v "${BQ[0]}" >/dev/null 2>&1 || fail "${BQ[0]} is not available"
+if [ "$DRY" != 1 ]; then
+  split_command "$WEEKLY_MAC_WAIT_CMD" || config_error "invalid WEEKLY_MAC_WAIT_CMD"
+  QW=("${command_argv[@]}")
+  command -v "${QW[0]}" >/dev/null 2>&1 || fail "${QW[0]} is not available"
+fi
+cd "$W" || fail "worktree $W missing"
+# python on the Mac waits for an idle period to avoid interfering with benchmark timing
+run(){
+  if [ "$DRY" = 1 ]; then "$@"; else "${QW[@]}" --max-wait 7200 --poll 30 -- "$@"; fi
+}
+
+# A queued process may launch later from a different environment.
+part_env=(env "WEEKLY_MAC_WORKTREE=$W" "WEEKLY_MAC_LOG=$L" "WEEKLY_MAC_PYTHON=$PY"
+          "WEEKLY_MAC_NOTIFY_CMD=$NOTIFY" "LEG_MARK=$LEG_MARK" "PATH=$PATH"
+          "TMPDIR=$TMPDIR" "WEEKLY_MAC_FORCE=${WEEKLY_MAC_FORCE:-0}")
+[ -z "${ET_PYTHON:-}" ] || part_env+=("ET_PYTHON=$ET_PYTHON")
+[ -z "${BENCH_EXTRA_PINS:-}" ] || part_env+=("BENCH_EXTRA_PINS=$BENCH_EXTRA_PINS")
+
+# the job reads its own checkout: bring it to origin/main first (as part.sh does), so the schedule and the
+# rung rules it plans with are the ones the queued jobs will use
+git fetch -q origin || fail "git fetch failed"
+if [ "$DRY" != 1 ]; then git merge -q --ff-only origin/main || fail "cannot fast-forward $W to origin/main"; fi
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || [ "$DRY" = 1 ] || fail "$W is not at origin/main"
+plan=$(run "$PY" scripts/dashboard_job.py m4max --dry-run --no-retake 2>&1); prc=$?
+[ "$prc" = 0 ] || fail "the job's dry run exited $prc: $(printf '%s\n' "$plan" | tail -1 | cut -c1-160)"
+pending=$(printf '%s\n' "$plan" | grep -o 'pending: [a-z0-9, ]*' | head -1 | sed -E 's/pending: //; s/,/ /g; s/ +/ /g; s/(^| )none( |$)/ /g')
+if [ -z "${pending// /}" ]; then log "nothing pending this week"; exit 0; fi
+
+git fetch -q origin || fail "git fetch failed"
+sched=$(git show origin/main:ops/dashboard-v1/schedule.json) || fail "cannot read origin/main's schedule.json"
+# live entries = the queue's add records whose last state is queued or running (none yet = queued), read from its file
+[ -r "$BQSTATE" ] || fail "cannot read $BQSTATE"
+live=$(jq -rs '
+  (map(select(.rec == "add") | {key: .id, value: .label}) | from_entries) as $label
+  | (reduce (.[] | select(.rec == "state")) as $s ({}; .[$s.id] = $s.state)) as $state
+  | $label | to_entries[] | select(($state[.key] // "queued") | test("^(queued|running)$")) | .value' "$BQSTATE") \
+  || fail "cannot read the live entries of $BQSTATE"
+for tag in $pending; do
+  label="weekly-mac-part-$tag"
+  if printf '%s\n' "$live" | grep -qx "$label"; then log "$label already queued or running"; continue; fi
+  eh=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .expected_hours') \
+    || fail "cannot read part $tag in schedule.json"
+  [[ "$eh" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v h="$eh" 'BEGIN { exit !(h >= 0.01 && h <= 12) }' \
+    || fail "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"
+  rungs=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .rungs // [] | .[]') \
+    || fail "cannot read the rungs of part $tag"
+  if [ -n "$rungs" ]; then
+    # a part with rungs goes in short sessions, one per rung file still without an admitted session this week
+    # (the job counts the part done once every rung has one); each rung's hold = its lines at the part's
+    # minutes per line, plus the anchor, x 1.25
+    pcells=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .cells')
+    git cat-file -e "origin/main:$pcells" || fail "$pcells is not on origin/main"
+    plines=$(git show "origin/main:$pcells" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || fail "cannot read $pcells"
+    today=$(date +%F); dow=$(date -j -f %F "$today" +%u); mon=$(date -j -v-$(( dow - 1 ))d -f %F "$today" +%F)
+    for rf in $rungs; do
+      rn=$(basename "$rf" .cells); rn=${rn#m4max-}; rlabel="weekly-mac-rung-$rn"
+      if printf '%s\n' "$live" | grep -qx "$rlabel"; then log "$rlabel already queued or running"; continue; fi
+      done_this_week=0
+      for s in results/raw/*-dashboard-v1-m4max-"$rn"*-mac/SESSION.json; do
+        [ -e "$s" ] || continue; e=$(jq -r '.ended // ""' "$s" 2>/dev/null); e=${e:0:10}; { [[ "$e" < "$mon" ]] || [[ "$e" > "$today" ]]; } && continue
+        [ "$(jq -r '"\(.cells) \(.admitted)"' "$s" 2>/dev/null)" = "$rf true" ] && done_this_week=1
+      done
+      [ "$done_this_week" = 1 ] && { log "$rlabel admitted this week"; continue; }
+      git cat-file -e "origin/main:$rf" || fail "$rf is not on origin/main"
+      rl=$(git show "origin/main:$rf" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || fail "cannot read $rf on origin/main"
+      [ "$rl" -gt 0 ] && [ "$plines" -gt 0 ] || fail "$rlabel: $rl of $plines measured lines"
+      rhold=$(awk -v h="$eh" -v n="$rl" -v p="$plines" 'BEGIN { s = (h * 3600 * n / p + 300) * 1.25; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }') \
+        || fail "hold arithmetic failed for $rlabel"
+      rcmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$rlabel" --hold-max "$rhold" --mem-need 24
+            --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
+            --form "weekly table (bench completion): Mac M4 Max, one rung of part $tag ($rf: one model and task, every arm, its own anchor)"
+            --note "stack.sh: rung of part $tag, $rl of $plines lines of expected_hours $eh, + anchor, x 1.25"
+            -- "${part_env[@]}" WEEKLY_MAC_CELLS="$rf" WEEKLY_MAC_PART="$tag" bash "$D/part.sh" "$rn")
+      if [ "$DRY" = 1 ]; then log "(dry) would queue $rlabel hold_max $rhold"; echo "would queue $rlabel hold_max $rhold"; continue; fi
+      out=$(run "${rcmd[@]}" 2>&1); arc=$?
+      [ "$arc" = 0 ] || fail "queue add $rlabel exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
+      log "queued $rlabel hold_max $rhold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
+    done
+    continue
+  fi
+  hold=$(awk -v h="$eh" 'BEGIN { s = h * 4500; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }') || fail "hold arithmetic failed for part $tag"   # x 3600 x 1.25, up to the second
+  cmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$label" --hold-max "$hold" --mem-need 24
+       --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
+       --form "weekly table (bench completion): Mac M4 Max, part $tag of schedule.json, every arm of its cells file, session anchor first"
+       --note "stack.sh: expected_hours $eh x 1.25" -- "${part_env[@]}" bash "$D/part.sh" "$tag")
+  if [ "$DRY" = 1 ]; then log "(dry) would queue $label hold_max $hold"; echo "would queue $label hold_max $hold"; continue; fi
+  out=$(run "${cmd[@]}" 2>&1); arc=$?
+  [ "$arc" = 0 ] || fail "queue add $label exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
+  log "queued $label hold_max $hold: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
+done
