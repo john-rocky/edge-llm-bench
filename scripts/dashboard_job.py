@@ -100,9 +100,10 @@ ran Device Run sessions and was not admitted, means not due (not the attached de
 a Sunday-night sitting is not repeated at Monday 02:00). --no-ddp skips it; `dashboard_job.py <its
 key>` runs it by hand.
 What the job never does: edit a cells file, delete a raw record.
-The one destructive step is deleting pushed MODEL COPIES on a storage-limited
-phone between halves (the host HF cache is the source), together with their
-engine caches and firstEver markers — the markers must go with the caches, or
+The storage cleanup deletes pushed MODEL COPIES on a storage-limited phone
+between halves and prunes copies outside the weekly plan at the end of a sitting
+(the host HF cache is the source), together with their engine caches and
+firstEver markers — the markers must go with the caches, or
 the next run 1 rebuilds the cache unlabelled and pools as speed.
 """
 import argparse
@@ -152,6 +153,8 @@ ANCHOR_CAMPAIGN_RE = r"-dashboard-v1-.*-anchor-"
 PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android"}
 ANDROID_DEV_DIR = "/data/local/tmp/llmbench"
 ANDROID_LOCK_DIR = "/tmp"
+ANDROID_PRUNE_WAIT_S = 120
+ANDROID_PRUNE_POLL_S = 5
 # the Mac runner's own guard (scripts/bench_matrix_mac.sh heavy_guard), replicated so the
 # job reports BUSY and polls instead of letting `bench matrix` fail once and give up the
 # slot. Every pattern is anchored at the program the process runs: its argv[0] (the coreai
@@ -2013,6 +2016,137 @@ def android_drop_stale(serial, keep_files, dry, dev=None):
     return drop
 
 
+def android_prune_has_hold(hold):
+    if hold is None:
+        log("WARN android prune skipped: this job did not acquire the phone hold")
+        return False
+    _, path = hold
+    owner = read_hold(path)
+    if isinstance(owner, dict) and same_pid(owner.get("pid"), os.getpid()):
+        return True
+    log(f"WARN android prune skipped: this job no longer owns the phone hold at {path}")
+    return False
+
+
+def android_prune(serial, dev, dry, schedule=None, hold=None):
+    """At sitting close, keep the device's weekly models and their caches/markers.
+
+    `schedule` is the invocation's schedule (including --schedule); standalone
+    callers default to the regular weekly plan. Never include the --cells override.
+    Real cleanup requires the hold that this job acquired; a dry run only previews it.
+    """
+    if dev.get("prune", True) is False:
+        return
+    if not dry and not android_prune_has_hold(hold):
+        return
+    if schedule is None:
+        with open(SCHEDULE) as fh:
+            schedule = json.load(fh)
+    files = {schedule["anchors"]}
+    if not device_parts(dev):
+        files.update(phase_b_files(schedule, dev, None))
+    for entry in dashboard_plan.plan_entries(dev):
+        files.add(entry["cells"])
+        files.update(entry.get("rungs") or [])
+    keep = set()
+    for cells_file in sorted(files):
+        keep.update(android_models_of(cells_file, dev))
+
+    if dry:
+        _android_prune_files(serial, keep, dry)
+        return
+    # Retain the phone hold while waiting for an interrupted capture's driver
+    # and on-device engines to finish. Keep the campaign lock through cleanup.
+    lock_path = os.path.join(ANDROID_LOCK_DIR, f"edge-llm-bench-android-{serial}.lock")
+    with open(lock_path, "a") as lock:
+        deadline = time.monotonic() + ANDROID_PRUNE_WAIT_S
+        waiting = None
+        while android_prune_has_hold(hold):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                log(f"WARN android prune skipped after {ANDROID_PRUNE_WAIT_S}s: {waiting}; "
+                    "will retry at the next sitting")
+                return
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                reason = "campaign lock held"
+            else:
+                rc, out = sh(adb_cmd(serial, "shell", "ps -A"), timeout=min(60, left))
+                if rc != 0:
+                    reason = "phone process list unavailable"
+                elif re.search(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_bench|gemma4_e2e_runner", out):
+                    reason = "engine processes running"
+                else:
+                    if android_prune_has_hold(hold):
+                        _android_prune_files(serial, keep, dry, hold=hold)
+                    return
+            if reason != waiting:
+                log(f"android prune waiting up to {ANDROID_PRUNE_WAIT_S}s: {reason}")
+                waiting = reason
+            left = deadline - time.monotonic()
+            if left > 0:
+                time.sleep(min(ANDROID_PRUNE_POLL_S, left))
+
+
+def _android_prune_files(serial, keep, dry, hold=None):
+    # ONNX model paths name variants inside one repository directory. Keep the
+    # top-level directory and all its contents, along with caches and .sha256
+    # side files of kept bases.
+    keep = {base.split("/", 1)[0] for base in keep}
+
+    def kept(name):
+        return any(name == base or name.startswith((base + "_", base + ".", base + "/")) for base in keep)
+
+    prefix = "[dry-run] " if dry else ""
+    log(prefix + f"android prune: free before: {_gb(android_free_gb(serial))} GB")
+    try:
+        # Enumerate files without following symlinks. Only files in the three
+        # model/cache locations are eligible; directories and binaries elsewhere
+        # are never removed. NUL separators preserve spaces in names.
+        root = shlex.quote(ANDROID_DEV_DIR)
+        cmd = (f"for d in {root}/models {root}/markers {root}/engines; do "
+               '[ ! -d "$d" ] || find "$d" -type f -print0 || exit 1; done')
+        rc, out = sh(adb_cmd(serial, "shell", cmd), timeout=120)
+        if rc != 0 or (out and not out.endswith("\0")):
+            log(f"WARN android prune: could not list model files ({rc})")
+            return
+        for path in sorted(out.split("\0")):
+            if not path.startswith(ANDROID_DEV_DIR + "/"):
+                continue
+            parts = path[len(ANDROID_DEV_DIR) + 1:].split("/")
+            if any(p in ("", ".", "..") for p in parts):
+                continue
+            if len(parts) >= 2 and (parts[0] == "models" or (parts[0] == "markers" and path.endswith(".cachebuilt"))):
+                name = "/".join(parts[1:])
+            elif (len(parts) >= 4 and parts[0] == "engines" and parts[2] == "models"
+                  and ("xnnpack_cache" in parts[-1] or "program_cache" in parts[-1]
+                       or parts[-1].endswith(".cache"))):
+                # under an engine, only runtime caches go: an engine's own files stay whatever their names
+                name = "/".join(parts[3:])
+            else:
+                continue
+            if kept(name):
+                continue
+            quoted = shlex.quote(path)
+            rc, size = sh(adb_cmd(serial, "shell", f"stat -c %s {quoted}"))
+            if rc != 0 or not size.strip().isdigit():
+                log(f"WARN android prune: could not stat {path} ({rc})")
+                continue
+            if dry:
+                log(f"{prefix}android prune: delete {path} ({size.strip()} bytes)")
+                continue
+            if not android_prune_has_hold(hold):
+                return
+            rc, out_rm = sh(adb_cmd(serial, "shell", f"rm -f {quoted}"), timeout=120)
+            if rc == 0:
+                log(f"android prune: deleted {path} ({size.strip()} bytes)")
+            else:
+                log(f"WARN android prune: deletion failed for {path} ({rc}): {out_rm.strip()}")
+    finally:
+        log(prefix + f"android prune: free after: {_gb(android_free_gb(serial))} GB")
+
+
 def android_footprint_gb(serial, cells_file, dev=None):
     """On-device size of one half's pushed copies with the caches beside them
     (same globs as android_rotate): the free space that half needs on a phone
@@ -2651,12 +2785,19 @@ def attempt(schedule, key, dev, attempt_no, args):
             reason += f"; {why}"
         return worst, reason, last_rel, sitting_dirs()
     finally:
-        if eta is not None:
-            eta.stop()   # no estimate written after this: the hold goes next
-        quiet_lock_release(qlock)
-        if HOLD_KEEPER is not None:
-            log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)")
-        hold_release(hold)
+        try:
+            if platform == "android":
+                try:
+                    android_prune(dev["serial"], dev, dry, schedule=schedule, hold=hold)
+                except Exception as e:
+                    log(f"WARN android prune failed: {type(e).__name__}: {e}")
+        finally:
+            if eta is not None:
+                eta.stop()   # no estimate written after this: the hold goes next
+            quiet_lock_release(qlock)
+            if HOLD_KEEPER is not None:
+                log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)")
+            hold_release(hold)
 
 
 def retake_sitting(schedule, key, dev, args, weekly_follows=False):

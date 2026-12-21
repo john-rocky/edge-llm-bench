@@ -45,7 +45,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 FAKE_ADB = '''#!/usr/bin/env python3
-import os, sys
+import json, os, shlex, sys
 STATE = __STATE__
 
 
@@ -66,7 +66,27 @@ def main(argv):
         return 0
     if argv[:1] == ["shell"]:
         cmd = " ".join(argv[1:])
-        if "dumpsys thermalservice" in cmd:
+        manifest = os.path.join(STATE, "phone-files.json")
+        files = json.load(open(manifest)) if os.path.exists(manifest) else None
+        if files is not None and cmd.startswith("for d in ") and "-print0" in cmd:
+            # The fake phone inventory includes binaries and records so the
+            # pruning code must restrict its own deletion paths.
+            sys.stdout.write("".join(p + "\\0" for p in files))
+        elif files is not None and cmd.startswith("stat -c %s "):
+            path = shlex.split(cmd)[-1]
+            if path not in files:
+                return 1
+            print(files[path])
+        elif files is not None and cmd.startswith("rm -f "):
+            path = shlex.split(cmd)[-1]
+            files.pop(path, None)
+            with open(manifest, "w") as fh:
+                json.dump(files, fh)
+        elif cmd == "ps -A":
+            ps = os.path.join(STATE, "ps.txt")
+            if os.path.exists(ps):
+                print(open(ps).read())
+        elif "dumpsys thermalservice" in cmd:
             print("Thermal Status: 0")
         elif cmd.startswith("cat /proc/uptime"):
             up = os.path.join(STATE, "uptime_s.txt")
@@ -100,6 +120,8 @@ def main(argv):
             # the free KB from df_kb.txt when a case sets it, else 60 GB
             kb = os.path.join(STATE, "df_kb.txt")
             avail = open(kb).read().strip() if os.path.exists(kb) else "60000000"
+            if files is not None:
+                avail = int(avail) - sum(files.values()) // 1024
             print(f"/dev/block 100000000 40000000 {avail} 40% /data")
         return 0
     return 0
@@ -300,6 +322,196 @@ def entry_catalog_test(dj, tmp):
         ok(rejected, f"entry catalog: schedule lint rejects {invalid!r}")
 
 
+def android_prune_cases(tmp, dj):
+    print("--- Android sitting close: prune outside the device's weekly plan")
+    root = Path(tmp) / "prune"
+    root.mkdir()
+    manifest = Path(tmp) / "state" / "phone-files.json"
+    ps = manifest.with_name("ps.txt")
+    dev_dir = dj.ANDROID_DEV_DIR
+
+    def cells(name):
+        path = root / (name + ".cells")
+        path.write_text(f"android litert-lm org/{name} short-chat backend=cpu file={name}.litertlm\n")
+        return str(path)
+
+    anchor, whole, half, extra, part, rung, hand = map(cells, ("anchor", "whole", "half", "extra", "part", "rung", "hand"))
+    onnx_dir = "onnx-community_Qwen3-0.6B-ONNX_onnxruntime"
+    onnx_variant = "cpu_and_mobile/cpu-int4-kld-block-128"
+    with open(extra, "a") as fh:
+        fh.write("android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat "
+                 f"backend=cpu file=onnxruntime/{onnx_variant}\n")
+    schedule = {"anchors": anchor, "cells": whole}
+    hold_path = root / "phone.hold"
+    hold = ("fake-hold-cli", str(hold_path))
+    dev = {"platform": "android", "serial": "FAKE-PRUNE", "display": "Fake prune", "identifier": "Fake prune",
+           "hold": str(hold_path), "split": [{"cells": half}], "extra_cells": [{"cells": extra, "tag": "extra"}]}
+
+    def copies(name):
+        base = f"org_{name}_{name}.litertlm"
+        return [f"{dev_dir}/models/{base}", f"{dev_dir}/models/{base}.sha256",
+                f"{dev_dir}/models/{base}_1_2.xnnpack_cache",
+                f"{dev_dir}/models/{base}_1_2_mldrift_program_cache.bin",
+                f"{dev_dir}/markers/{base}.gpu.cachebuilt",
+                f"{dev_dir}/engines/v1/models/{base}_1_2_mldrift_program_cache.bin",
+                f"{dev_dir}/engines/v2/models/{base}.cache"]
+
+    protected = [f"{dev_dir}/engines/v1/bin/llama-cli", f"{dev_dir}/records/hand.json",
+                 f"{dev_dir}/engines/v1/models/libsidebuild.so",   # not a cache: an engine's own file stays
+                 f"{dev_dir}/markers/other.txt", "/data/local/tmp/other/models/old.gguf"]
+    plan = {p for name in ("anchor", "whole", "half", "extra") for p in copies(name)}
+    onnx_files = {f"{dev_dir}/models/{onnx_dir}/{onnx_variant}/model.onnx",
+                  f"{dev_dir}/models/{onnx_dir}/config.json",
+                  f"{dev_dir}/models/{onnx_dir}.sha256"}
+    plan.update(onnx_files)
+    stale = set(copies("hand") + copies("old") + [f"{dev_dir}/models/old file's.gguf"])
+    stale.add(f"{dev_dir}/models/{onnx_dir}2/config.json")
+    whole_bundle = f"{dev_dir}/models/org_whole_whole.litertlm_bundle/weights.bin"
+    plan.add(whole_bundle)
+    stale.add(f"{dev_dir}/models/old-bundle/weights.bin")
+    # The stale marker alone must go even if its model was already removed.
+    stale.add(f"{dev_dir}/markers/orphan.gguf.cpu.cachebuilt")
+    expected = plan | set(protected)
+    initial = {p: 32 * 1024 * 1024 for p in expected | stale}
+
+    def read_files():
+        return set(json.loads(manifest.read_text()))
+
+    def prune(device=dev, dry=False, inventory=initial):
+        manifest.write_text(json.dumps(inventory))
+        hold_path.write_text(json.dumps({"pid": os.getpid()}))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            dj.android_prune(dev["serial"], device, dry, schedule=schedule, hold=None if dry else hold)
+        return buf.getvalue()
+
+    try:
+        output = prune()
+        deleted = [line for line in output.splitlines() if "android prune: deleted " in line]
+        ok(read_files() == expected and len(deleted) == len(stale)
+           and all(any(f"deleted {p} (33554432 bytes)" in line for line in deleted) for p in stale),
+           "prune: keeps weekly anchor, whole, half and extra models and caches; deletes stale copies, caches, "
+           "orphan marker and side-build caches, logs each size; keeps binaries and records")
+        ok(f"{onnx_dir}/{onnx_variant}" in dj.android_models_of(extra, dev)
+           and onnx_files <= read_files() and f"{dev_dir}/models/{onnx_dir}2/config.json" not in read_files(),
+           "prune: a planned ONNX variant keeps its entire top-level directory")
+        ok(all(p in read_files() for p in plan if p.endswith(".sha256"))
+           and all(p not in read_files() for p in stale if p.endswith(".sha256")),
+           "prune: kept model bases retain their .sha256 side files and stale bases lose theirs")
+        free = [line.split(": ")[-1] for line in output.splitlines() if "android prune: free " in line]
+        ok(len(free) == 2 and float(free[0].split()[0]) < float(free[1].split()[0]),
+           f"prune: free space logged before and after ({free})")
+        part_dev = dict(dev, parts=[{"tag": "p", "cells": part, "rungs": [rung]}])
+        part_inventory = dict(initial, **{p: 123 for name in ("part", "rung") for p in copies(name)})
+        prune(part_dev, inventory=part_inventory)
+        ok(read_files() == (expected - set(copies("whole") + [whole_bundle])) | set(copies("part") + copies("rung")),
+           "prune: device in parts keeps its parts and rungs, plus split, extras and anchors")
+        output = prune(dict(dev, prune=False))
+        ok(read_files() == set(initial) and not output, "prune: prune=false leaves every file untouched")
+        output = prune(dry=True)
+        ok(read_files() == set(initial) and output.count("[dry-run] android prune: delete ") == len(stale)
+           and "[dry-run] android prune: free before:" in output and "[dry-run] android prune: free after:" in output,
+           "prune: dry run logs the deletions and free space without changing files")
+        lock_path = Path(dj.ANDROID_LOCK_DIR) / f"edge-llm-bench-android-{dev['serial']}.lock"
+
+        # Exercise the actual sitting finalizer with fake adb. The models must
+        # still exist during every launch, and the hold release observes pruning.
+        for case, override, run_rc, admitted, want, linger, after_poll in (
+                ("scheduled", None, 0, True, dj.EXIT_OK, None, None),
+                ("--cells", hand, 0, True, dj.EXIT_OK, None, None),
+                ("anchor rejected", hand, 0, False, dj.EXIT_ABORTED, None, None),
+                ("exception", hand, 0, True, "exception", None, None),
+                ("hold None", hand, 0, True, dj.EXIT_OK, None, None),
+                ("hold replaced", hand, 0, True, dj.EXIT_OK, None, None),
+                ("anchor timeout: lock clears", hand, 124, True, dj.EXIT_TIMEOUT, "lock", "clear"),
+                ("anchor timeout: lock stays", hand, 124, True, dj.EXIT_TIMEOUT, "lock", "stay"),
+                ("payload timeout: engine clears", hand, 124, True, dj.EXIT_TIMEOUT, "engine", "clear"),
+                ("payload timeout: engine stays", hand, 124, True, dj.EXIT_TIMEOUT, "engine", "stay"),
+                ("payload timeout: hold lost while waiting", hand, 124, True, dj.EXIT_TIMEOUT, "engine", "lose hold")):
+            manifest.write_text(json.dumps(initial))
+            hold_path.unlink(missing_ok=True)
+            ps.unlink(missing_ok=True)
+            launches, released = [], []
+            elapsed = 0
+
+            def acquire(*args):
+                if case == "hold None":
+                    return None
+                hold_path.write_text(json.dumps({"pid": os.getpid()}))
+                return hold
+
+            def run(file, *args, **kwargs):
+                launches.append(file)
+                if read_files() != set(initial):
+                    raise AssertionError("model pruned before the last run returned")
+                if case == "exception":
+                    raise RuntimeError("fake capture failed")
+                if case == "hold replaced" and file != anchor:
+                    hold_path.write_text(json.dumps({"pid": os.getpid() + 1}))
+                rc = run_rc if (case.startswith("anchor timeout") or file != anchor) else 0
+                if rc == 124 and linger == "lock":
+                    dj.fcntl.flock(lock, dj.fcntl.LOCK_EX | dj.fcntl.LOCK_NB)
+                elif rc == 124 and linger == "engine":
+                    engine = "et_native_bench" if after_poll == "stay" else "litert_lm"
+                    ps.write_text(f"shell 123 1 0 0 0 0 S {engine}\n")
+                return rc
+
+            def poll(seconds):
+                nonlocal elapsed
+                if read_files() != set(initial) or dj.read_hold(str(hold_path))["pid"] != os.getpid():
+                    raise AssertionError("models or hold lost before the wait finished")
+                elapsed += seconds
+                if after_poll == "clear":
+                    dj.fcntl.flock(lock, dj.fcntl.LOCK_UN)
+                    ps.unlink(missing_ok=True)
+                elif after_poll == "lose hold":
+                    hold_path.unlink()
+
+            def release(hold):
+                released.append((hold, read_files()))
+
+            args = argparse.Namespace(suffix="prune-selftest", cells=override, dry_run=False)
+            with contextlib.ExitStack() as stack:
+                lock = stack.enter_context(lock_path.open("a"))
+                stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"android": lambda *a: {"free_gb": 60}}))
+                for attr, value in {"HOLD_KEEPER": None, "sitting_left": lambda *a: None,
+                                    "hold_acquire": acquire, "hold_release": release,
+                                    "run_matrix": run, "release_estimate": lambda *a: None,
+                                    "admit": lambda *a, **kw: (admitted, "fake admission", {}),
+                                    "cells_with_records": lambda *a: (1, 1), "write_session": lambda *a: None,
+                                    "phone_host_step": lambda step, gate, func, *a, **kw: (
+                                        (0, "") if step == "dashboard render" else func(*a, **kw))}.items():
+                    stack.enter_context(mock.patch.object(dj, attr, value))
+                stack.enter_context(mock.patch.object(dj.time, "monotonic", side_effect=lambda: elapsed))
+                stack.enter_context(mock.patch.object(dj.time, "sleep", side_effect=poll))
+                buf = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                try:
+                    code = dj.attempt(schedule, "prune", dev, 1, args)[0]
+                except RuntimeError as e:
+                    code = "exception" if str(e) == "fake capture failed" else str(e)
+            wanted_launches = ([anchor] if case.startswith("anchor timeout") or case in ("anchor rejected", "exception") else
+                               [anchor, hand] if override else [anchor, whole, extra])
+            skipped = case in ("hold None", "hold replaced") or after_poll in ("stay", "lose hold")
+            wanted_files = set(initial) if skipped else expected
+            wanted_hold = None if case == "hold None" else hold
+            output = buf.getvalue()
+            waited = (dj.ANDROID_PRUNE_WAIT_S if after_poll == "stay" else
+                      dj.ANDROID_PRUNE_POLL_S if after_poll in ("clear", "lose hold") else 0)
+            reason = ("did not acquire the phone hold" if case == "hold None" else
+                      "no longer owns the phone hold" if case == "hold replaced" or after_poll == "lose hold" else
+                      "prune skipped after 120s" if after_poll == "stay" else "android prune: deleted")
+            blocker = "campaign lock held" if linger == "lock" else "engine processes running"
+            ok(code == want and launches == wanted_launches and released == [(wanted_hold, wanted_files)]
+               and elapsed == waited and reason in output and (not linger or blocker in output)
+               and (not skipped or "android prune: deleted" not in output),
+               f"prune: {case} sitting {'skips' if skipped else 'prunes'} before hold release "
+               f"(exit {code}, waited {elapsed}s)")
+    finally:
+        manifest.unlink(missing_ok=True)
+        ps.unlink(missing_ok=True)
+        hold_path.unlink(missing_ok=True)
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="dashboard-job-selftest-")
     state = os.path.join(tmp, "state")
@@ -350,6 +562,7 @@ def main():
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
     dj.ANDROID_LOCK_DIR = tmp
+    android_prune_cases(tmp, dj)
 
     # the Mac guard's heavy-pipeline rule is anchored at the program the process runs
     # (2026-10-08: two agent CLI sessions' prompt text named the coreai venv's python and
