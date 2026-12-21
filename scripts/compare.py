@@ -214,12 +214,17 @@ def locations(campaign, private):
     return root, (ROOT / "results" / "raw").resolve(), (ROOT / "results" / "summary").resolve()
 
 
-def queue_command(label, campaign, plan, raw, summary, hold):
+def queue_command(label, campaign, plan, raw, summary, hold, released=True):
     import dashboard_job  # this machine's queue tool lives outside the repo (BENCH_QUIET_TOOLS / LOCAL_PATHS)
     queue = Path(dashboard_job.quiet_tools_dir() or ".") / "band_queue.py"
     lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
     return [sys.executable, str(queue), "add", "--lane", lane, "--kind", "bench",
             "--label", label, "--hold-max", str(hold), "--mem-need", "24",
+            # The host queue asks every timing which speed work it serves; this one lines up runtimes.
+            "--part", f"lineup:same-bits comparison of one model across runtimes ({label})",
+            # Arms from the model list are released builds and public files; a --file override is not.
+            *(["--released-only", "every arm runs the pinned released engine on a public model-list file"]
+              if released else []),
             "--cwd", str(ROOT), "--form", "Model conversion comparison, Mac GPU, prefill 1024, "
             "decode 256, context 2048, 4 runs per arm and task", "--",
             "env", f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
@@ -361,7 +366,8 @@ def prepare(args):
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}\nSummary: {summary}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
-    command = queue_command(label, campaign, plan, raw, summary, hold)
+    command = queue_command(label, campaign, plan, raw, summary, hold,
+                            released=not any(file.get("local") for file in files))
     print(f"Queue: {shlex.join(command)}")
     if args.dry_run:
         return
