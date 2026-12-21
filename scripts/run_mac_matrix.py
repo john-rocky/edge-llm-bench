@@ -24,7 +24,9 @@ BASE_COOLDOWN, ROUNDS, GATE_RETRY, ET_MODEL_DIR, YS_BIN, ...) are the executor's
   scripts/run_mac_matrix.py <cells> --dry-run
 
 A cells file may live anywhere (another harness's own matrices included): it is read from the
-path given, relative to the current directory.
+path given, relative to the current directory. BENCH_RAW_ROOT can point outside
+the checkout. With --summary-dir the captured records are text-screened and a
+device-runs.csv is built in that directory.
 """
 
 import argparse
@@ -54,13 +56,8 @@ def mac_rows(cells_path: Path) -> list:
 
 
 def run_local(cells: list, campaign: str, campaign_dir: Path, args) -> int:
-    """bench_matrix_mac.sh on this Mac, once per cells file (its `run` takes one), in order, into
-    the one campaign. It writes <repo>/results/raw/<campaign>/ itself."""
-    if campaign_dir != REPO / "results" / "raw" / campaign:
-        print(f"run_mac_matrix: the local runner writes {REPO / 'results' / 'raw' / campaign}, "
-              f"not BENCH_RAW_ROOT ({campaign_dir})", file=sys.stderr)
-        return 2
-    env = dict(os.environ, CAMPAIGN=campaign)
+    """bench_matrix_mac.sh on this Mac, once per cells file into one campaign."""
+    env = dict(os.environ, CAMPAIGN=campaign, BENCH_RAW_ROOT=str(campaign_dir.parent.resolve()))
     for cells_file in cells:
         cmd = ["bash", str(RUNNER), "run", str(cells_file)] + (["--dry-run"] if args.dry_run else [])
         rc = subprocess.run(cmd, env=env, check=False).returncode
@@ -85,6 +82,8 @@ def main(argv=None):
     ap.add_argument("--executor", default="local", choices=sorted(EXECUTORS),
                     help="where the runner runs (default: %(default)s)")
     ap.add_argument("--dry-run", action="store_true", help="the runner's --dry-run: print, write nothing")
+    ap.add_argument("--summary-dir", type=Path,
+                    help="screen the captured text and build device-runs.csv in this directory")
     args = ap.parse_args(argv)
     for c in args.cells:
         if not c.is_file():
@@ -93,7 +92,20 @@ def main(argv=None):
         ap.error("no mac rows in " + ", ".join(map(str, args.cells)))
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-mac-matrix"
     campaign_dir = raw_root() / campaign
-    return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+    rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+    if args.summary_dir is not None and not args.dry_run and campaign_dir.is_dir():
+        # A hand-run campaign gets a HOLD from the session checker by design;
+        # its text screen is still the authoritative per-record verdict.
+        screen = subprocess.run([sys.executable, str(REPO / "scripts" / "session_check.py"),
+                                 str(campaign_dir), "--quiet"])
+        if screen.returncode not in (0, 1):
+            rc = rc or screen.returncode
+        from build_summary import build_device
+        public = REPO / "results" / "raw"
+        roots = None if campaign_dir.parent.resolve() == public.resolve() else [str(campaign_dir)]
+        path, count = build_device(raw_dirs=roots, out_dir=str(args.summary_dir))
+        print(f"Summary: {path} ({count} rows)")
+    return rc
 
 
 if __name__ == "__main__":
