@@ -422,6 +422,35 @@ class CompareTest(unittest.TestCase):
                                 env=dict(env, CAMPAIGN="group/example"), text=True, capture_output=True, check=True)
         self.assertEqual((result.stdout, result.stderr), (direct.stdout, direct.stderr))
 
+    def test_summary_option_only_visible_with_raw_root(self):
+        runner = Path(run_mac_matrix.__file__).resolve()
+        env = dict(os.environ)
+        env.pop("BENCH_RAW_ROOT", None)
+        help_result = subprocess.run([sys.executable, str(runner), "--help"],
+                                     env=env, text=True, capture_output=True, check=True)
+        missing = subprocess.run([sys.executable, str(runner)], env=env, text=True, capture_output=True)
+        self.assertEqual(missing.returncode, 2)
+        self.assertNotIn("--summary-dir", help_result.stdout)
+        self.assertNotIn("--summary-dir", missing.stderr)
+        env["BENCH_RAW_ROOT"] = str(self.private / "one/raw")
+        help_result = subprocess.run([sys.executable, str(runner), "--help"],
+                                     env=env, text=True, capture_output=True, check=True)
+        self.assertIn("--summary-dir", help_result.stdout)
+
+    def test_comparison_cannot_bypass_capture_without_raw_root(self):
+        cells = self.work / "matrix.cells"
+        cells.write_text(model_list.MAC_ANCHOR + "\n")
+        campaign = self.repo / "results/raw/one"
+        campaign.mkdir(parents=True)
+        (campaign / "compare.json").write_text("{}")
+        env = dict(os.environ)
+        env.pop("BENCH_RAW_ROOT", None)
+        with patch.dict(os.environ, env, clear=True), patch.object(run_mac_matrix, "REPO", self.repo), \
+                patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 0}), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main([str(cells), "--campaign", "one", "--executor", "fixture"]), 2)
+        self.assertIn("comparison capture requires BENCH_RAW_ROOT and --summary-dir", error.getvalue())
+
     def test_private_shell_paths(self):
         cells = self.work / "matrix.cells"
         cells.write_text(model_list.MAC_ANCHOR + "\n")
@@ -509,8 +538,7 @@ class CompareTest(unittest.TestCase):
                         # modelRevision. There is no model.sha256 or contentHash.
                         record = {
                             "schemaVersion": 1, "id": f"{runtime}-{task}-{i}",
-                            "runtime": runtime, "engineVersion": "v1.0",
-                            "engineArtifact": "benchmark-release",
+                            "runtime": runtime,
                             "timestamp": f"2026-12-21T00:00:0{i}Z",
                             "model": {**catalog[runtime][0], "quantization":
                                       {"litert-lm": "INT8", "llama.cpp": "Q8_0", "mlx-swift": "8-bit"}[runtime]},
@@ -522,7 +550,7 @@ class CompareTest(unittest.TestCase):
                                        "buildConfiguration": "Release", "initialThermalState": "nominal",
                                        "isLowPowerModeEnabled": False},
                             "parameters": {"maxTokens": 256, "temperature": 0, "topP": 1},
-                            "conditions": {"promptVersion": "noref-2026-10-19"},
+                            "conditions": {"promptVersion": "noref-2026-10-19", "busyOthers": []},
                             "metrics": {"promptTokenCount": 1024, "generatedTokenCount": 256,
                                         "contextTokensConfigured": 2048, "coldRun": i == 0,
                                         "promptTokensPerSecond": index * (100 + i * 20),
@@ -531,6 +559,17 @@ class CompareTest(unittest.TestCase):
                                         "finalThermalState": "nominal"},
                             "outputSample": "The model runs locally on the device."
                         }
+                        if task == compare.TASKS[1]:
+                            del record["parameters"]
+                            del record["outputSample"]
+                            record["conditions"] = {"run": i + 1, "runs": 4, "instrument": runtime,
+                                                    "busyOthers": []}
+                            if runtime == "mlx-swift":
+                                record["conditions"]["mlxPrefillSplit"] = "1023+1"
+                        elif runtime == "llama.cpp":
+                            record["conditions"].update(chatTemplate="jinja", thinking="template-default",
+                                                        flashAttn="auto, set to enabled",
+                                                        contextTokensAllocated=2048)
                         if task == compare.TASKS[0] and i == 3:
                             record["outputSample"] = "loop " * 100
                             failed.add(record["id"])
@@ -560,6 +599,7 @@ class CompareTest(unittest.TestCase):
         compare.shutil.copytree(directory, copied)
         rc, output, error = self.cli("--report", str(copied))
         self.assertEqual(rc, 0, error)
+        self.assertEqual(output.count("LiteRT-LM /"), 4)
         for task_block, task in zip(output.strip().split("\n\n"), sorted(compare.TASKS)):
             self.assertIn(task, task_block)
             for runtime in model_files.RUNTIMES:
@@ -575,15 +615,21 @@ class CompareTest(unittest.TestCase):
         env, args = self.queued_capture()
         directory = self.private_record_dir()
         summary = Path(args[args.index("--summary-dir") + 1])
-        record = {"id": "failed", "runtime": "litert-lm", "task": compare.TASKS[0],
-                  "model": {"id": "test/toy-litert/compiled-int8"}, "metrics": {"decodeTokensPerSecond": 999}}
+        manifest = json.loads((directory / "compare.json").read_text())
+        records = []
+        for file, count in zip(manifest["files"], (4, 2)):
+            for i in range(count):
+                records.append({"id": f"{file['runtime']}-{i}", "runtime": file["runtime"],
+                                "task": compare.TASKS[0], "model": {"id": file["model_id"],
+                                "hfRepoId": file["repo"], "primaryFile": file["file"]},
+                                "metrics": {"decodeTokensPerSecond": 10 * (i + 1), "coldRun": i == 0}})
 
         def executor(*unused):
-            (directory / "failed.jsonl").write_text(json.dumps(record))
+            (directory / "partial.jsonl").write_text("\n".join(map(json.dumps, records)) + "\n")
             return 0
 
         # Even a stale screen cannot turn an exit-1 traceback into a completed check.
-        self.write_screen(directory, [record], set())
+        self.write_screen(directory, records, set())
         with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
                 patch.object(run_mac_matrix.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)), \
                 contextlib.redirect_stderr(io.StringIO()) as error:
@@ -591,6 +637,97 @@ class CompareTest(unittest.TestCase):
         self.assertIn("text checker failed", error.getvalue())
         self.assertFalse((summary / "device-runs.csv").exists())
         self.assertFalse((directory / "artifact_hashes.json").exists())
+
+        # A retry cannot attest the first attempt's records just by hashing the
+        # artifacts now, nor can it summarize a partial set of captures.
+        retry_calls = []
+
+        def resume(*unused):
+            retry_calls.append(True)
+            return 0
+
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": resume}), \
+                patch.object(run_mac_matrix, "screen_campaign") as screen, \
+                patch.object(run_mac_matrix, "build_records_summary", wraps=run_mac_matrix.build_records_summary) as summarize, \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("cannot resume a comparison with existing records", error.getvalue())
+        self.assertEqual(retry_calls, [])
+        screen.assert_not_called()
+        summarize.assert_not_called()
+        self.assertFalse((directory / "artifact_hashes.json").exists())
+
+    def test_capture_requires_matching_catalog_hash(self):
+        env, args = self.queued_capture()
+        # A whitespace-only edit preserves every catalog ID and artifact reference.
+        with Path(env["BENCH_EXTRA_CATALOG"]).open("a") as stream:
+            stream.write("\n")
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 0}), \
+                patch.object(run_mac_matrix, "screen_campaign") as screen, \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("comparison catalog changed", error.getvalue())
+        screen.assert_not_called()
+
+    def test_capture_refuses_invalid_manifest(self):
+        env, args = self.queued_capture()
+        (self.private_record_dir() / "compare.json").write_text("null")
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 0}), \
+                patch.object(run_mac_matrix, "screen_campaign") as screen, \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("invalid comparison manifest", error.getvalue())
+        screen.assert_not_called()
+
+    def test_capture_requires_record_artifact_match(self):
+        for field, value in (("id", "unknown-model"), ("hfRepoId", "wrong/repository"), ("primaryFile", "wrong.gguf"),
+                             ("sha256", "different-artifact")):
+            with self.subTest(field=field):
+                env, args = self.queued_capture()
+                directory = self.private_record_dir()
+                file = json.loads((directory / "compare.json").read_text())["files"][0]
+                record = {"id": "record", "runtime": file["runtime"], "task": compare.TASKS[0],
+                          "model": {"id": file["model_id"], "hfRepoId": file["repo"],
+                                    "primaryFile": file["file"], field: value},
+                          "metrics": {"decodeTokensPerSecond": 20}}
+
+                def executor(*unused):
+                    (directory / "record.jsonl").write_text(json.dumps(record))
+                    return 0
+
+                with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
+                        patch.object(run_mac_matrix, "screen_campaign") as screen, \
+                        contextlib.redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(run_mac_matrix.main(args), 2)
+                self.assertIn("does not match the staged artifact", error.getvalue())
+                screen.assert_not_called()
+                self.assertFalse((directory / "artifact_hashes.json").exists())
+                compare.shutil.rmtree(self.private_campaign())
+
+    def test_capture_requires_screen_for_every_text_record(self):
+        env, args = self.queued_capture()
+        directory = self.private_record_dir()
+        file = json.loads((directory / "compare.json").read_text())["files"][0]
+        records = [{"id": rid, "runtime": file["runtime"], "task": compare.TASKS[0],
+                    "model": {"id": file["model_id"], "hfRepoId": file["repo"], "primaryFile": file["file"]},
+                    "metrics": {"decodeTokensPerSecond": 20}} for rid in ("screened", "omitted")]
+
+        def executor(*unused):
+            (directory / "records.jsonl").write_text("\n".join(map(json.dumps, records)) + "\n")
+            return 0
+
+        def checker(command):
+            self.write_screen(directory, records[:1], set())
+            Path(command[-1]).write_text(json.dumps({"dirs": [{"text_screen": {"state": "written"}}]}))
+            return subprocess.CompletedProcess(command, 0)
+
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
+                patch.object(run_mac_matrix.subprocess, "run", side_effect=checker), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("text checker did not screen record omitted", error.getvalue())
+        self.assertFalse((directory / "artifact_hashes.json").exists())
+        self.assertFalse((Path(args[args.index("--summary-dir") + 1]) / "device-runs.csv").exists())
 
     def test_summary_destination_checked_after_capture(self):
         env, args = self.queued_capture()
@@ -655,10 +792,16 @@ class CompareTest(unittest.TestCase):
                 (200, 40, False, False), (999, 999, False, True)]):
                 records.append({"id": f"{file['runtime']}-{i}", "timestamp": f"2026-12-01T00:00:0{i}Z",
                     "runtime": file["runtime"], "engineVersion": "v1.0",
-                    "model": {"id": file["model_id"], "file": file["file"], "quantization": "8-bit"},
+                    "schemaVersion": 1,
+                    "model": {"id": file["model_id"], "hfRepoId": file["repo"],
+                              "primaryFile": file["file"], "quantization": "8-bit"},
+                    "modelRevision": file["revision"],
                     "task": compare.TASKS[0], "device": {"systemName": "macOS", "modelIdentifier": "MacFixture"},
+                    "parameters": {"maxTokens": 256, "temperature": 0, "topP": 1},
+                    "conditions": {"promptVersion": "noref-2026-10-19", "busyOthers": []},
                     "metrics": {"promptTokensPerSecond": prefill * factor,
-                                "decodeTokensPerSecond": decode * factor, "coldRun": cold}})
+                                "decodeTokensPerSecond": decode * factor, "coldRun": cold,
+                                "contextTokensConfigured": 2048}})
                 hashes[records[-1]["id"]] = file["capture_sha256"]
                 if fail:
                     failures.add(records[-1]["id"])
@@ -670,6 +813,7 @@ class CompareTest(unittest.TestCase):
 
     def test_report_uses_arm_row(self):
         campaign = self.report_fixture()
+        (self.private / "unprepared/raw/unprepared").mkdir(parents=True)
         with patch.object(render_leaderboard, "arm_row", wraps=render_leaderboard.arm_row) as arm:
             rc, output, error = self.cli("--report", "--private")
         self.assertEqual(rc, 0, error)
@@ -707,30 +851,34 @@ class CompareTest(unittest.TestCase):
         self.assertIn("| llama.cpp | 17.00 | 7.00 | 13 | 23.50 | 3 fail / 19 checked (test-flag)", output)
         self.assertIn("prefill 3.00x, decode 3.00x", output)
 
-    def test_report_without_manifest_pairs_only_same_set(self):
+    def test_report_requires_single_campaign_directory(self):
         campaign = self.report_fixture()
-        manifest = json.loads((campaign / "compare.json").read_text())
-        (campaign / "compare.json").unlink()
-        for file in manifest["files"]:
-            path = campaign / f"{file['runtime']}.jsonl"
+        # Explicit group widths formerly made reporting the raw parent succeed,
+        # bypassing both the capture hashes and the failed-reply screen.
+        for path in campaign.glob("*.jsonl"):
             records = [json.loads(line) for line in path.read_text().splitlines()]
             for record in records:
-                if file["runtime"] == "litert-lm":
-                    record["model"]["quantization"] = "w8"
-                else:
-                    record["model"]["bits"] = self.bits
-            if file["runtime"] == "llama.cpp":
-                # The same catalog ID can appear with a different artifact and bit set.
-                records.append({**records[1], "id": "four", "model": {**records[1]["model"],
-                    "file": "four.gguf", "bits": {"body": 4, "head": 4, "embedding": 4}}})
+                record["model"]["quantization"] = compare.bit_label(self.bits)
             path.write_text("\n".join(map(json.dumps, records)) + "\n")
         rc, output, error = self.cli("--report", str(campaign))
         self.assertEqual(rc, 0, error)
-        ratios = [line for line in output.splitlines() if line.startswith("LiteRT-LM /")]
-        self.assertEqual(len(ratios), 1)
-        self.assertIn("toy.gguf", ratios[0])
-        self.assertNotIn("four.gguf", ratios[0])
-        self.assertIn("prefill 2.00x, decode 2.00x", ratios[0])
+        self.assertIn("prefill 2.00x, decode 2.00x", output)
+        for directory in (campaign.parent, self.private_campaign(), campaign / "missing"):
+            with self.subTest(directory=directory):
+                rc, output, error = self.cli("--report", str(directory))
+                self.assertEqual(rc, 2)
+                self.assertIn("campaign directory containing compare.json", error)
+                self.assertEqual(output, "")
+        (campaign / "compare.json").unlink()
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 2)
+        self.assertIn("campaign directory containing compare.json", error)
+        self.assertEqual(output, "")
+        (campaign / "compare.json").write_text("null")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 2)
+        self.assertIn("invalid comparison manifest", error)
+        self.assertEqual(output, "")
 
     def test_report_manifest_excludes_other_set_records(self):
         campaign = self.report_fixture()
@@ -766,23 +914,69 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("no comparison records found", error)
 
+    def test_report_requires_matching_record_artifact(self):
+        campaign = self.report_fixture()
+        path = campaign / "llama.cpp.jsonl"
+        original = [json.loads(line) for line in path.read_text().splitlines()]
+        for field, value in (("hfRepoId", "wrong/repository"), ("primaryFile", "wrong.gguf"),
+                             ("sha256", "different-artifact")):
+            with self.subTest(field=field):
+                records = [{**r, "model": {**r["model"], field: value}} for r in original]
+                path.write_text("\n".join(map(json.dumps, records)) + "\n")
+                rc, output, error = self.cli("--report", str(campaign))
+                self.assertEqual(rc, 0, error)
+                self.assertIn("| litert-lm |", output)
+                self.assertNotIn("| llama.cpp |", output)
+
+    def test_public_summary_excludes_incomplete_comparison_records(self):
+        campaign = self.report_fixture()
+        raw = self.repo / "results/raw"
+        completed = raw / "completed"
+        compare.shutil.copytree(campaign, completed)
+        earlier = raw / "earlier"
+        compare.shutil.copytree(campaign, earlier)
+        # Distinct IDs reproduce separate sittings in the public raw root.
+        records = []
+        for path in earlier.glob("*.jsonl"):
+            samples = [json.loads(line) for line in path.read_text().splitlines()]
+            for record in samples:
+                record["id"] += "-earlier"
+            records.extend(samples)
+            path.write_text("\n".join(map(json.dumps, samples)) + "\n")
+        manifest = json.loads((earlier / "compare.json").read_text())
+        digests = {f["runtime"]: f["sha256"] for f in manifest["files"]}
+        (earlier / "artifact_hashes.json").write_text(json.dumps({
+            r["id"]: digests[r["runtime"]] for r in records if r["runtime"] == "llama.cpp"}))
+        self.write_screen(earlier, [r for r in records if r["runtime"] == "litert-lm"], set())
+        ordinary = raw / "ordinary"
+        ordinary.mkdir()
+        (ordinary / "ordinary.jsonl").write_text(json.dumps({**records[0], "id": "ordinary"}))
+        for roots in (None, [str(raw)]):
+            path, count = run_mac_matrix.build_records_summary(raw, self.repo / "results/summary", None, roots)
+            self.assertEqual(count, 9)
+            with path.open() as stream:
+                self.assertEqual({Path(r["campaign"]).name for r in csv.DictReader(stream)}, {"completed", "ordinary"})
+
     def test_report_pairs_only_matching_task_fields(self):
         campaign = self.report_fixture()
         litert = campaign / "litert-lm.jsonl"
         litert_records = [json.loads(line) for line in litert.read_text().splitlines()]
         for record in litert_records:
             record["conditions"] = {"promptVersion": "v1", "contextTokens": 2048}
+            record["metrics"].pop("contextTokensConfigured")
         litert.write_text("\n".join(map(json.dumps, litert_records)) + "\n")
         path = campaign / "llama.cpp.jsonl"
         original = [json.loads(line) for line in path.read_text().splitlines()]
         for record in original:
             record["conditions"] = {"promptVersion": "v1", "contextTokens": 2048}
+            record["metrics"].pop("contextTokensConfigured")
         path.write_text("\n".join(map(json.dumps, original)) + "\n")
         rc, output, error = self.cli("--report", str(campaign))
         self.assertEqual(rc, 0, error)
         self.assertIn("prefill 2.00x, decode 2.00x", output)
         for change in ({"conditions": {"promptVersion": "v2", "contextTokens": 2048}},
                        {"conditions": {"promptVersion": "v1", "contextTokens": 4096}},
+                       {"metrics": {**original[1]["metrics"], "contextTokensConfigured": 4096}},
                        {"task": compare.TASKS[1]},
                        {"device": {"systemName": "macOS", "modelIdentifier": "DifferentMac"}},
                        {"device": {"systemName": "iOS", "modelIdentifier": "MacFixture"}}):
@@ -795,12 +989,45 @@ class CompareTest(unittest.TestCase):
                 self.assertIn("| llama.cpp |", output)
                 self.assertNotIn("LiteRT-LM /", output)
 
-    def test_report_without_manifest_or_bits_stops(self):
+    def test_report_pairs_only_matching_recipes(self):
+        campaign = self.report_fixture()
+        litert = campaign / "litert-lm.jsonl"
+        litert_records = [json.loads(line) for line in litert.read_text().splitlines()]
+        for record in litert_records:
+            record["conditions"].update(thinking=False, chatTemplate="jinja")
+        litert.write_text("\n".join(map(json.dumps, litert_records)) + "\n")
+        path = campaign / "llama.cpp.jsonl"
+        original = [json.loads(line) for line in path.read_text().splitlines()]
+        for record in original:
+            record["conditions"].update(thinking=False, chatTemplate="jinja")
+        path.write_text("\n".join(map(json.dumps, original)) + "\n")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("prefill 2.00x, decode 2.00x", output)
+        for field, change in (("parameters", {"maxTokens": 128}), ("parameters", {"temperature": 0.5}),
+                              ("parameters", {"topP": 0.5}), ("conditions", {"thinking": True}),
+                              ("conditions", {"chatTemplate": "builtin"}), ("conditions", {"sampler": "other"})):
+            with self.subTest(change=change):
+                records = [{**r, field: {**r[field], **change}} for r in original]
+                path.write_text("\n".join(map(json.dumps, records)) + "\n")
+                rc, output, error = self.cli("--report", str(campaign))
+                self.assertEqual(rc, 0, error)
+                self.assertIn("| litert-lm |", output)
+                self.assertIn("| llama.cpp |", output)
+                self.assertNotIn("LiteRT-LM /", output)
+        records = [{**r, "conditions": {**r["conditions"], "chatTemplate": "bare"}} for r in original]
+        path.write_text("\n".join(map(json.dumps, records)) + "\n")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertNotIn("| llama.cpp |", output)
+        self.assertNotIn("LiteRT-LM /", output)
+
+    def test_report_refuses_manifest_free_catalog_labels(self):
         campaign = self.report_fixture()
         (campaign / "compare.json").unlink()
         rc, output, error = self.cli("--report", str(campaign))
         self.assertEqual(rc, 2)
-        self.assertIn("no comparison manifest or recorded same-bits set", error)
+        self.assertIn("campaign directory containing compare.json", error)
         self.assertNotIn("LiteRT-LM /", output)
 
     def test_linux_cpu(self):

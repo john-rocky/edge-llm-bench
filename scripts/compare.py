@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Compare a model's same-bits files in one Mac matrix sitting."""
+"""Compare a model's same-bits files in one Mac matrix sitting.
+
+Scope: honest operator mistakes and the record shapes written by the Mac runners.
+Out of scope: deliberately setting TMPDIR under results/, redirecting links or
+swapping files during a sitting (review findings 1 and 3).
+"""
 import argparse
 from collections import defaultdict
 import datetime
@@ -22,7 +27,6 @@ import model_files
 import model_list
 import render_leaderboard
 import run_mac_matrix
-from bench_common import logical_model
 
 ROOT = model_list.ROOT
 TASKS = model_list.TASKS["mac"]
@@ -418,54 +422,65 @@ def record_set(record):
     return None
 
 
+def recipe_key(record, manifest):
+    """The prompt and decoding settings that are not in device-runs.csv.
+
+    Mac records omit thinking and chatTemplate on arms using their normal
+    templates. The llama.cpp arm stamps template-default and jinja explicitly
+    (fairness-rules.md, same-budget). Native benchmarks have no parameters.
+    """
+    conditions = record.get("conditions") or {}
+    thinking = conditions.get("thinking")
+    if thinking in (None, "template-default"):
+        thinking = record["model"].get("chatTemplateThinking", manifest.get("thinking"))
+    template = conditions.get("chatTemplate") or "jinja"
+    parameters = tuple(sorted((record.get("parameters") or {}).items()))
+    return parameters, thinking, template, conditions.get("sampler")
+
+
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
-    manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
-    files = {(f["runtime"], f["model_id"]): f for f in manifest.get("files", [])}
+    if not directory.is_dir() or not manifest_path.is_file():
+        raise ValueError(f"{directory}: expected a single campaign directory containing compare.json (raw/<campaign>)")
+    manifest = json.loads(manifest_path.read_text())
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{manifest_path}: invalid comparison manifest")
+    files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     target_set = manifest.get("set")
-    if manifest and target_set not in model_files.SETS:
+    if target_set not in model_files.SETS:
         raise ValueError(f"{directory}: comparison manifest has no valid set")
     groups = defaultdict(lambda: defaultdict(list))
     screens = {}
     raw_dirs = [str(directory.parent)]
-    tracked = model_list.load()["models"] if not manifest and model_list.LIST.exists() else []
-    hashes = run_mac_matrix.captured_hashes(directory) if manifest else {}
+    hashes = run_mac_matrix.captured_hashes(directory)
     for source, record, _ in run_mac_matrix.campaign_records(directory):
+        if (record.get("conditions") or {}).get("chatTemplate") == "bare":
+            continue
         row = build_summary.device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
         identity = (row["runtime"], row["model_id"])
-        if manifest and identity not in files:
+        if identity not in files:
             continue
         observed_set = record_set(record)
-        if manifest:
-            file = files[identity]
-            expected_hash = file.get("capture_sha256")
-            if (not expected_hash or expected_hash != file.get("sha256")
-                    or hashes.get(record.get("id")) != expected_hash):
-                continue
-            if not run_mac_matrix.matches_artifact(record, file):
-                continue
-            if row["task"].startswith("long-context-") and not row["text_check"]:
-                continue
-            if (model_files.set_of(file["bits"]) != target_set
-                    or (observed_set is not None and observed_set != target_set)
-                    or (record.get("model", {}).get("bits") is not None and observed_set is None)):
-                continue
-            set_name = target_set
-        else:
-            if observed_set is None:
-                raise ValueError(f"{directory}: no comparison manifest or recorded same-bits set for {identity}")
-            set_name = observed_set
-        base = manifest.get("base")
-        if not base:
-            candidates = [m["base"] for m in tracked if m["base"] == row["model_id"]
-                          or model_list.covers(m, row["model_id"])]
-            base = candidates[0] if len(candidates) == 1 else logical_model(row["model_id"])
+        file = files[identity]
+        expected_hash = file.get("capture_sha256")
+        if (not expected_hash or expected_hash != file.get("sha256")
+                or hashes.get(record.get("id")) != expected_hash):
+            continue
+        if not run_mac_matrix.matches_artifact(record, file):
+            continue
+        if row["task"].startswith(render_leaderboard.LONG_CONTEXT_TASK_PREFIX) and not row["text_check"]:
+            continue
+        if (model_files.set_of(file["bits"]) != target_set
+                or (observed_set is not None and observed_set != target_set)
+                or (record.get("model", {}).get("bits") is not None and observed_set is None)):
+            continue
         group = (row["campaign"], row["platform"], row["device"], row["task"],
-                 row["context_tokens"], row["prompt_version"], base, set_name)
+                 row["context_tokens"], row["prompt_version"], manifest["base"], target_set,
+                 recipe_key(record, manifest))
         groups[group][(*identity, row["model_file"])].append(build_summary.as_csv_row(row))
-    for (campaign, platform, device, task, context, prompt, base, set_name), arms in sorted(
+    for (campaign, platform, device, task, context, prompt, base, set_name, _), arms in sorted(
             groups.items(), key=lambda x: str(x[0])):
         print(f"\n{base} {set_name} | {platform} {device} | {task} | ctx={context} | "
               f"prompt={prompt or 'default'} | {campaign}")
@@ -476,9 +491,9 @@ def report_campaign(directory):
             # Every aggregate, including the text-check counts, comes from arm_row.
             arm = render_leaderboard.arm_row(rows)
             runtime, mid, recorded_file = identity
-            file = files.get((runtime, mid))
-            bits = bit_label(file["bits"]) if file else set_name
-            ref = file["ref"] if file else arm["model_file"] or mid
+            file = files[runtime, mid]
+            bits = bit_label(file["bits"])
+            ref = file["ref"]
             text = (f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked"
                     if arm["text_checked_n"] else "unchecked")
             if arm["text_fail_flags"]:
@@ -506,14 +521,12 @@ def report(path, private):
         if root.is_dir():
             for campaign in sorted(root.iterdir()):
                 directory = campaign / "raw" / campaign.name
-                if directory.is_dir():
+                if (directory / "compare.json").is_file():
                     paths.append(directory)
     else:
         paths = [path.expanduser().resolve()]
     measured = False
     for directory in paths:
-        if not directory.is_dir():
-            raise ValueError(f"no campaign directory: {directory}")
         measured |= report_campaign(directory)
     if not measured:
         raise ValueError("no comparison records found")
@@ -532,7 +545,7 @@ def main(argv=None):
     try:
         if args.report is not None:
             if args.model or args.file or args.dry_run or bool(args.report) == bool(args.private):
-                parser.error("--report needs either a campaign directory or --private")
+                parser.error("--report needs one campaign directory containing compare.json or --private")
             report(Path(args.report) if args.report else None, args.private)
         else:
             if not args.model:

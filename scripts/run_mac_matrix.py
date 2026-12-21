@@ -89,8 +89,10 @@ def matches_artifact(record, file):
     model = record.get("model", {})
     repo = model.get("hfRepoId")
     name = model.get("file") or model.get("primaryFile")
+    digest = model.get("sha256")
     return ((not repo or repo == file["repo"])
-            and (not name or not file["file"] or Path(name).name == Path(file["file"]).name))
+            and (not name or not file["file"] or Path(name).name == Path(file["file"]).name)
+            and (not digest or digest == file["sha256"]))
 
 
 def campaign_records(directory):
@@ -226,12 +228,33 @@ def register_executor(name, fn):
 
 def build_records_summary(directory, summary_dir, root, raw_dirs):
     """Use the standard summary row and text-screen readers with literal record paths."""
-    from build_summary import DEVICE_FIELDS, atomic_write, device_row
+    from build_summary import DEVICE_FIELDS, atomic_write, campaign_dir_of, device_row
 
     screens, rows = {}, []
+    captures = {}
     for source, record, key in campaign_records(directory):
         row = device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is not None:
+            # A public summary also reads earlier campaigns, including interrupted
+            # comparisons. Admit their measurements only with completed sidecars.
+            campaign = campaign_dir_of(source, raw_dirs=raw_dirs)
+            if campaign and campaign not in captures:
+                path = Path(campaign) / "compare.json"
+                captures[campaign] = None
+                if path.is_file():
+                    manifest = json.loads(path.read_text())
+                    files = {(f["runtime"], f["model_id"]): f for f in capture_files(manifest)}
+                    captures[campaign] = files, captured_hashes(path.parent)
+            capture = captures.get(campaign)
+            if capture is not None:
+                files, hashes = capture
+                file = files.get((row["runtime"], row["model_id"]))
+                if (file is None or not file.get("capture_sha256")
+                        or file["capture_sha256"] != file["sha256"]
+                        or hashes.get(record.get("id")) != file["capture_sha256"]
+                        or not matches_artifact(record, file)
+                        or (row["task"].startswith(("short-chat", "long-context-")) and not row["text_check"])):
+                    continue
             row["source_record"] = key
             rows.append(row)
     rows.sort(key=lambda row: (row["campaign"], row["timestamp"] or ""))
@@ -265,6 +288,9 @@ def main(argv=None):
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-mac-matrix"
     campaign_dir = raw_root() / campaign
     if not os.environ.get("BENCH_RAW_ROOT"):
+        if not args.dry_run and (campaign_dir / "compare.json").is_file():
+            print("run_mac_matrix: comparison capture requires BENCH_RAW_ROOT and --summary-dir", file=sys.stderr)
+            return 2
         return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
     try:
         root = private_root(campaign)
@@ -272,31 +298,39 @@ def main(argv=None):
             return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         campaign_dir = write_target(campaign_dir, root)
         manifest_path = campaign_dir / "compare.json"
-        manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else None
-        hashes = captured_hashes(campaign_dir) if manifest else {}
-        if manifest:
+        manifest = None
+        if manifest_path.is_file():
+            manifest = json.loads(manifest_path.read_text())
+            if not isinstance(manifest, dict):
+                raise ValueError(f"{manifest_path}: invalid comparison manifest")
+        hashes = {}
+        if manifest is not None:
+            if any(campaign_records(campaign_dir)):
+                raise ValueError(f"{campaign_dir}: cannot resume a comparison with existing records; start a new campaign")
+            if args.summary_dir is None:
+                raise ValueError("comparison capture requires a text screen and summary")
             verified = verify_artifacts(manifest)
-            old_ids = {record.get("id") for _, record, _ in campaign_records(campaign_dir)}
         rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         if rc:
             return rc
-        if manifest:
+        if manifest is not None:
             if verify_artifacts(manifest) != verified:
                 raise ValueError("comparison artifacts changed during capture")
-            if args.summary_dir is None:
-                raise ValueError("comparison capture requires a text screen and summary")
             files = {(f["runtime"], f["model_id"]): f for f in capture_files(manifest)}
             for _, record, _ in campaign_records(campaign_dir):
                 rid = record.get("id")
                 identity = record.get("runtime"), record.get("model", {}).get("id")
-                if rid and rid not in old_ids and identity in verified:
-                    if not matches_artifact(record, files[identity]):
-                        raise ValueError(f"record {rid} does not match the staged artifact")
-                    hashes[rid] = verified[identity]
+                if not rid or identity not in verified or not matches_artifact(record, files[identity]):
+                    raise ValueError(f"record {rid} does not match the staged artifact")
+                hashes[rid] = verified[identity]
         if args.summary_dir is not None and campaign_dir.is_dir():
             write_target(campaign_dir / "text_screen.json", root)
             write_target(campaign_dir / "text_screen.json.tmp", root)
             screen_campaign(campaign_dir)
+            if manifest is not None:
+                from bench_common import atomic_write
+                with atomic_write(write_target(campaign_dir / "artifact_hashes.json", root), "w") as stream:
+                    json.dump(hashes, stream, indent=2)
             if root is None:
                 public = REPO / "results" / "raw"
                 roots = None if campaign_dir.parent == public else [str(campaign_dir.parent)]
@@ -306,10 +340,6 @@ def main(argv=None):
                 directory = campaign_dir
             path, count = build_records_summary(directory, args.summary_dir, root, roots)
             print(f"Summary: {path} ({count} rows)")
-        if manifest:
-            from bench_common import atomic_write
-            with atomic_write(write_target(campaign_dir / "artifact_hashes.json", root), "w") as stream:
-                json.dump(hashes, stream, indent=2)
         return 0
     except (OSError, ValueError, KeyError) as exc:
         print(f"run_mac_matrix: {exc}", file=sys.stderr)
