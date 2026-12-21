@@ -1,0 +1,28 @@
+# Mac Studio (M4 Max), the llama.cpp lines of the weekly Mac set on the b13368 pin (2026-12-21: llama.cpp
+# b12986 -> b13368, environment.lock.json arms.llama.cpp since 2026-12-21). The session anchor row, then every
+# llama.cpp line of the sources below, each byte-identical to its source line. This week's b12986 rows stay as
+# the previous version's points.
+# Sources: matrices/dashboard-text-v1-mac-t.cells matrices/dashboard-text-v1-mac-u.cells matrices/dashboard-text-v1-mac-b.cells matrices/dashboard-text-v1-mac-a.cells matrices/dashboard-samebits-v1-mac.cells
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat cooldown=60
+mac llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat cooldown=60
+mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M short-chat cooldown=60
+mac llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=60
+mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
+mac llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
