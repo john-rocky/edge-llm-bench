@@ -1,0 +1,24 @@
+# Model updates on the phone's CPU (2026-12-21): the old and new LiteRT-LM files of
+# matrices/dashboard-updates-v1-android.cells and -android-2.cells side by side on the CPU (engine release v0.21.0),
+# 1,024 tokens in, 256 out, context 2,048: the CPU half of the GPU pairs. The session anchor row first, as every weekly file.
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu file=MiniCPM5-2B_int4.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu file=MiniCPM5-2B_int4_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu file=MiniCPM5-2B_int8.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu file=MiniCPM5-2B_int8_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/Hy-MT3-1.8B long-context-1024-gen256 backend=cpu file=Hy-MT3-1.8B_int8.litertlm context-tokens=2048
+android litert-lm litert-community/Hy-MT3-1.8B long-context-1024-gen256 backend=cpu file=Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256 backend=cpu file=MiniCPM-V-4.7-1B-VL_int8.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256 backend=cpu file=MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/Xiaomi-OCR-0 long-context-1024-gen256 backend=cpu file=Xiaomi-OCR-0_int8.litertlm context-tokens=2048
+android litert-lm litert-community/Xiaomi-OCR-0 long-context-1024-gen256 backend=cpu file=Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256 backend=cpu file=MiniCPM-OCR-1.0-VL_int8.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256 backend=cpu file=MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/MiniTranslator-2B long-context-1024-gen256 backend=cpu file=MiniTranslator-2B_int8.litertlm context-tokens=2048
+android litert-lm litert-community/MiniTranslator-2B long-context-1024-gen256 backend=cpu file=MiniTranslator-2B_int8_v0200.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-VL-2B_int4.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-VL-2B_int4_gpu_composite_v0210.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-Omni-2B_int8.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-Omni-2B_int8_gpu.litertlm context-tokens=2048
