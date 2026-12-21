@@ -2075,11 +2075,11 @@ class ReliabilityAdditions(unittest.TestCase):
                 cells.write_text(f"mac llama.cpp LiquidAI/LFM3-1.7B-GGUF {task} backend=cpu\n")
                 self.assertEqual(validate_cells.validate_file(cells), ([], []))
 
-        # 3) Windows pinned_label defaults to b12986 and supports explicit --llama-tag / BENCH_WIN_LLAMA_TAG
+        # 3) Windows pinned_label defaults to b13368 and supports explicit --llama-tag / BENCH_WIN_LLAMA_TAG
         pins = run_windows_matrix.load_pins()
-        self.assertEqual(run_windows_matrix.pinned_label(pins, ""), "b12986-win-cpu-x64")
-        self.assertEqual(run_windows_matrix.pinned_label(pins, "gpu"), "b12986-win-vulkan-x64")
-        self.assertEqual(run_windows_matrix.pinned_label(pins, "cuda"), "b12986-win-cuda-13.5-x64")
+        self.assertEqual(run_windows_matrix.pinned_label(pins, ""), "b13368-win-cpu-x64")
+        self.assertEqual(run_windows_matrix.pinned_label(pins, "gpu"), "b13368-win-vulkan-x64")
+        self.assertEqual(run_windows_matrix.pinned_label(pins, "cuda"), "b13368-win-cuda-13.5-x64")
         self.assertEqual(run_windows_matrix.pinned_label(pins, "gpu", llama_tag="b11721"), "b11721-win-vulkan-x64")
         with patch.dict(os.environ, {"BENCH_WIN_LLAMA_TAG": "b11721"}):
             self.assertEqual(run_windows_matrix.pinned_label(pins, ""), "b11721-win-cpu-x64")

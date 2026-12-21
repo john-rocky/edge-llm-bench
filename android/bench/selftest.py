@@ -2392,7 +2392,8 @@ def main():
     # share the fake device's llama-cli), so the check reads the clause of the pin under test
     ok(len(w) == 1 and w[0]["engineVersion"].startswith("unknown (")
        and w[0]["engineVersion"].endswith(" unmatched in android/engine-pins.json)")
-       and "on-device b11469-snapdragon llama-cli with lib libggml-hexagon.so;" in w[0]["engineVersion"],
+       and any("on-device b11469-snapdragon llama-cli with lib libggml-hexagon.so" + tail
+               in w[0]["engineVersion"] for tail in ("; ", " unmatched in android/engine-pins.json)")),
        f"a lib off the pin stamps 'unknown' and names the lib (got {[r['engineVersion'] for r in w]})")
     ok(fails_w == ["llama.cpp-npu fake/gguf native-benchmark-1024x256 rc=1"]
        and len(open(cmds).read().splitlines()) == 1,

@@ -20,10 +20,10 @@ else
     cd "$(dirname "$0")/.."
 fi
 
-# = environment.lock.json arms.llama.cpp.mac.tag: the Mac yardstick's pin (b12986; b12359 before,
+# = environment.lock.json arms.llama.cpp.mac.tag: the Mac yardstick's pin (b13368; b12359 before,
 # b11721 before that, b8999 before that). An existing Vendored/llama.xcframework is kept: a bump
 # replaces it and its .tag sidecar by hand (docs/OPERATIONS.md, 'An engine shipped a release').
-LLAMA_TAG="${LLAMA_TAG:-b12986}"
+LLAMA_TAG="${LLAMA_TAG:-b13368}"
 LLAMA_ZIP_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-xcframework.zip"
 VENDORED_DIR="Vendored"
 LLAMA_FRAMEWORK="${VENDORED_DIR}/llama.xcframework"

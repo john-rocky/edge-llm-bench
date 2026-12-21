@@ -1,6 +1,4 @@
 # Android half A (Qwen3 0.6B, Qwen3 1.7B, Gemma 4 E2B) of dashboard-text-v1.cells — the SAME cells, split for phones whose
-# beside twins (2026-12-20): each llama.cpp CPU line but the anchor is followed by its engine-build=b13368 beside=b13368 twin, the b13368 release run
-# from engines/b13368 in the same set of runs (docs/dashboard-cells-v1.md, beside lines); the pinned row stays b12986. The time lines below count the pinned rows only: each twin adds one launch per round.
 # free storage cannot hold the whole set at once: the runner pushes every model in
 # round 1 and LiteRT writes an XNNPACK cache of ~0.6-0.8x the model size beside each
 # CPU-run bundle, so the original set needed ~28 GB on the device (measured on the S26,
@@ -18,22 +16,17 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
 android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
 android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048
-android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 engine-build=b13368 beside=b13368
 android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm
 android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
 android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf
-android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf engine-build=b13368 beside=b13368
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
 android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048
-android llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 engine-build=b13368 beside=b13368
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
-android llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf engine-build=b13368 beside=b13368
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048
-android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 engine-build=b13368 beside=b13368

@@ -6,7 +6,7 @@
 #
 #   xcodegen generate --spec project-ddp-llamacpp.yml   (writes BenchmarkApp-ddp-llamacpp.xcodeproj)
 #
-# The release stages Vendored/llama.xcframework from the b12986 release ZIP via
+# The release stages Vendored/llama.xcframework from the b13368 release ZIP via
 # scripts/release/fetch_ios.sh. Its .tag sidecar identifies the downloaded release.
 name: BenchmarkApp-ddp-llamacpp
 options:

@@ -232,7 +232,7 @@ class AndroidLaunchContract(unittest.TestCase):
         cells = [c for c in self.android_1024() if c["runtime"] == "llama.cpp"]
         # 7 pinned rows, each with its beside=<tag> twin (the same launch on a newer release)
         self.assertEqual(len([c for c in cells if not c["opts"].get("beside")]), 7)
-        self.assertEqual(len([c for c in cells if c["opts"].get("beside")]), 7)
+        self.assertEqual(len([c for c in cells if c["opts"].get("beside")]), 0)
         for c in cells:
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{c['opts']['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
@@ -283,7 +283,7 @@ class AndroidLaunchContract(unittest.TestCase):
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
         # each llama.cpp CPU 1024 row also runs beside a newer release (beside=<tag>)
-        self.assertEqual(len([p for p in plan if TASK in p.get("cell", "") and "beside=" in p["cell"]]), 3)
+        self.assertEqual(len([p for p in plan if TASK in p.get("cell", "") and "beside=" in p["cell"]]), 0)
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
             if p["binary"] == "litert_lm_advanced_main":

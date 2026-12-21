@@ -23,7 +23,7 @@
 # hashes it and (re)writes its pin.
 #
 # Env:
-#   LLAMA_TAG     release tag (default: b12986 — keep in lockstep with the Apple arm)
+#   LLAMA_TAG     release tag (default: b13368 — keep in lockstep with the Apple arm)
 #   LLAMA_FLAVOR  empty (the CPU-only asset) or snapdragon
 #   BENCH_BIN_ROOT   where engine binaries live (default: <repo>/android/bin)
 #   LLAMA_PINS_FILE  the registry the pin is written to (default: <repo>/android/engine-pins.json);
@@ -34,7 +34,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BIN_ROOT="${BENCH_BIN_ROOT:-$REPO_ROOT/android/bin}"
 PINS_FILE="${LLAMA_PINS_FILE:-$REPO_ROOT/android/engine-pins.json}"
-TAG="${LLAMA_TAG:-b12986}"
+TAG="${LLAMA_TAG:-b13368}"
 FLAVOR="${LLAMA_FLAVOR:-}"
 case "$FLAVOR" in
   "")
