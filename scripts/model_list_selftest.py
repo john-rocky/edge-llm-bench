@@ -180,6 +180,58 @@ def intake_cases() -> None:
             ml.read_licence = licence
 
 
+def conversion_cases() -> None:
+    today = "2026-01-01"
+    info = {"id": "x/A", "sha": "a" * 40, "createdAt": today, "siblings": []}
+    hub = {"models/x/A": info}
+    d = {"models": []}
+    with patch.object(mb, "hub_json", side_effect=hub.__getitem__), patch.object(mf, "candidates", return_value={}):
+        m = ml.add(d, "x/A", ["core"], None, today, known={})
+        eq(m["base_revision"], info["sha"], "add takes the revision from the base repo")
+        info["sha"] = "b" * 40
+        ml.add(d, "x/A", [], None, today, known={})
+        eq(m["base_revision"], info["sha"], "add refreshes the base revision")
+        del m["base_revision"]
+        ml.add(d, "x/A", [], None, today, known={})
+        eq(m["base_revision"], info["sha"], "add fills an older entry's base revision")
+
+    def gaps():
+        return ml.gaps(d, runtime="litert-lm")
+
+    m["licence"]["read"] = today
+    good = {"cpu": {"result": "pass"}}
+    bad = {**good, "gpu": {"result": "fail"}}
+    g = {"runtime": "llama.cpp", "repo": "x/G", "file": "a.gguf", "set": "w4", "sha256": "1", "answers": {}}
+    x = {"runtime": "mlx-swift", "repo": "x/M", "file": "", "set": "w4", "sha256": "2", "answers": good}
+    lit = {"runtime": "litert-lm", "repo": "x/L", "file": "a.litertlm", "set": "w4", "sha256": "3", "answers": {}}
+    want = {"id": m["id"], "base": m["base"], "base_revision": info["sha"], "set": "w4", "runtime": "litert-lm",
+            "against": ml.ref_of(g), "against_checked": True, "why": ["core"]}
+    m["files"] = [g]
+    eq(gaps(), [{**want, "against_checked": False}], "an unchecked file gives a LiteRT-LM gap, marked unchecked")
+    g["answers"] = good
+    eq(gaps(), [want], "a passing GGUF gives a LiteRT-LM gap at the same bits")
+    m["files"].append(x)
+    eq(gaps(), [want], "two passing runtimes give one gap, llama.cpp first")
+    m["files"].append({**g, "file": "copy.gguf", "answers": bad})
+    eq(gaps(), [{**want, "against": ml.ref_of(x)}], "a failure under another ref leaves MLX")
+    x["answers"] = bad
+    eq(gaps(), [], "a failure on one backend keeps a file out")
+    m["files"] = [{**g, "file": "first.gguf", "sha256": "4", "answers": {}}, g, {**lit, "set": "w8"}]
+    eq(gaps(), [want], "pick skips an unchecked GGUF and a LiteRT-LM file at other bits does not count")
+    eq([a["base_revision"] for a in ml.gaps(d)], [info["sha"]] * 2, "both default gaps give the base revision")
+    del m["base_revision"]
+    eq(gaps(), [{**want, "base_revision": None}], "an older entry gives a null base revision")
+    eq([a["base_revision"] for a in ml.gaps(d)], [None, None], "default gaps also give null for an older entry")
+    m["files"].append(lit)
+    eq(gaps(), [], "a listed LiteRT-LM file closes the gap even before its answer check")
+    m["files"] = [g]
+    for change in ({"retired": {"date": today}}, {"why": ["pipeline"]}, {"licence": {"declared": today}}):
+        with patch.dict(m, change):
+            eq(gaps(), [], f"no LiteRT-LM gap with {change}")
+    d["make_skip"] = {m["base"].upper(): "a person decided"}
+    eq(gaps(), [], "make_skip also keeps a model out of LiteRT-LM gaps")
+
+
 def real_mit_terms() -> str:
     text = (Path(__file__).resolve().parents[1] / "LICENSE").read_text()
     return text[text.index("Permission is hereby granted"):]
@@ -452,6 +504,7 @@ def main() -> int:
     eq(ml.check(d), [], "the committed list passes its check")
     rung_cases(d)
     intake_cases()
+    conversion_cases()
     failed = {sha for (_, sha, _), got in ml.records().items() if any(a["result"] == "fail" for a in got.values())}
     i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS]
              and not m.get("rows_in") and not any(f["sha256"] in failed for f in m["files"]))
@@ -463,6 +516,10 @@ def main() -> int:
         return bool(ml.validate(c))
 
     eq(broken(lambda m: None), False, "the copy is sound before it is broken")
+    eq(broken(lambda m: m.pop("base_revision", None)), False, "an older entry needs no base revision")
+    eq(broken(lambda m: m.update(base_revision="Ab01" * 10)), False, "a base revision takes 40 hex digits")
+    for revision in (None, 1, "a" * 39, "a" * 41, "z" * 40):
+        eq(broken(lambda m: m.update(base_revision=revision)), True, f"invalid base revision {revision!r} is refused")
     for minutes in (0, -1, True, 1.5, "18"):
         eq(broken(lambda m: m.update(mac_row_minutes=minutes)), True, f"invalid Mac row estimate {minutes!r} is refused")
     eq(broken(lambda m: m["files"][0].update(set="w4" if m["files"][0]["set"] != "w4" else "w8")), True,

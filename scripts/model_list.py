@@ -4,6 +4,7 @@
     python3 scripts/model_list.py check              # the list against itself, the weekly tables and what it generates
     python3 scripts/model_list.py counts             # how many models, how many complete same-bits sets
     python3 scripts/model_list.py gaps               # the same-bits GGUF and MLX files to make for models of interest
+    python3 scripts/model_list.py gaps --runtime litert-lm  # LiteRT-LM files to make against a listed GGUF or MLX file
     python3 scripts/model_list.py add ORG/NAME --why pipeline [--name "Display name"]
                                                      # find the files of every runtime, read their bits and the licence
     python3 scripts/model_list.py intake [--dry-run]   # add the text models whose .litertlm is new on the Hub
@@ -147,12 +148,13 @@ def standard_licence(raw: bytes) -> str | None:
     return None
 
 
-def read_licence(base: str, today: str) -> dict:
+def read_licence(base: str, today: str, info: dict | None = None) -> dict:
     """The licence of the model's own repo. `read` is set only when the repo's licence file is a standard Apache-2.0 or
     MIT text. A Hub tag naming one of those two, with no file in the repo, gives `declared`: enough to measure files
     others published, not to make or host one. A sentence of the card or README naming one of them is read by a person
     and recorded with `licence --note` (quoted, with the revision). Anything else waits for a person."""
-    info = model_bits.hub_json(f"models/{base}")
+    if info is None:
+        info = model_bits.hub_json(f"models/{base}")
     names = [s["rfilename"] for s in info["siblings"]]
     tag = next((t.split(":", 1)[1] for t in info.get("tags", []) if t.startswith("license:")), None)
     texts = sorted((n for n in names if LICENCE_FILE.search(n)), key=lambda n: (n.upper() != "LICENSE", n))
@@ -240,27 +242,26 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
                                 litert, keep, exclude)
     if save_bits:
         write_if_changed(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
+    now = read_licence(base, today, hub_info)
     if entry is None:
-        info = model_bits.hub_json(f"models/{base}")
-        params = (info.get("safetensors") or {}).get("total")
         taken = {m["id"] for m in d["models"]}
         own = base.split("/")[1].lower()
         entry = {"id": own if own not in taken else base.lower().replace("/", "--"), "name": name or base.split("/")[1], "base": base,
-                 "released": info["createdAt"][:10], "params_b": round(params / 1e9, 2) if params else None,
-                 "why": [], "added": today, "licence": {**read_licence(base, today),
-                                                        "history": d.get("licence_readings", {}).get(base.lower(), [])},
+                 "base_revision": hub_info["sha"], "released": hub_info["createdAt"][:10],
+                 "params_b": round(params_now / 1e9, 2) if params_now else None,
+                 "why": [], "added": today, "licence": {**now, "history": d.get("licence_readings", {}).get(base.lower(), [])},
                  "thinking": None, "files": [],
                  "sets": {}, "skip": {}, "weekly_round": False}
         d["models"].append(entry)
-    now = read_licence(base, today)
-    if True:
-        if any(now[k] != entry["licence"].get(k) for k in ("texts", "file", "tag")) or entry["licence"].get("history") \
-                and not (entry["licence"].get("read") or entry["licence"].get("declared")):
-            # another text: what was read before does not cover it; a reading of these very texts does
-            seen = [*entry["licence"].get("history", []), {k: v for k, v in entry["licence"].items() if k != "history"}]
-            again = next((h for h in seen if all(h.get(k) == now[k] for k in ("texts", "file", "tag"))
-                          and (h.get("read") or h.get("declared"))), None)
-            entry["licence"] = {**(again or now), "history": [h for h in seen if h.get("read") or h.get("declared")]}
+    else:
+        entry["base_revision"] = hub_info["sha"]
+    if any(now[k] != entry["licence"].get(k) for k in ("texts", "file", "tag")) or entry["licence"].get("history") \
+            and not (entry["licence"].get("read") or entry["licence"].get("declared")):
+        # another text: what was read before does not cover it; a reading of these very texts does
+        seen = [*entry["licence"].get("history", []), {k: v for k, v in entry["licence"].items() if k != "history"}]
+        again = next((h for h in seen if all(h.get(k) == now[k] for k in ("texts", "file", "tag"))
+                      and (h.get("read") or h.get("declared"))), None)
+        entry["licence"] = {**(again or now), "history": [h for h in seen if h.get("read") or h.get("declared")]}
     entry["why"] = sorted(set(entry["why"]) | set(why))
     entry["files"] = merge_files(entry["files"], found["files"])
     entry["sets"] = found["sets"]
@@ -875,6 +876,9 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
         for k in ("name", "base", "released", "added", "licence"):
             if not m.get(k):
                 errors.append(f"{where}: no {k}")
+        revision = m.get("base_revision")
+        if "base_revision" in m and not (isinstance(revision, str) and re.fullmatch(r"[0-9a-fA-F]{40}", revision)):
+            errors.append(f"{where}: base_revision must be 40 hex digits")
         if not isinstance(m.get("weekly_round"), bool):
             errors.append(f"{where}: weekly_round is true or false")
         minutes = m.get("mac_row_minutes")
@@ -996,19 +1000,39 @@ def counts(d: dict) -> dict:
                                 if not any(m["id"] in full[s] for s in full)}}
 
 
-def gaps(d: dict) -> list[dict]:
+def gaps(d: dict, runtime: str | None = None) -> list[dict]:
     """The same-bits files this bench would make: a set of a model of interest (`INTEREST`, never `pipeline` alone) whose
     licence text was read and that `make_skip` does not name, where a LiteRT-LM file is listed and llama.cpp or MLX
-    has no file (a row still needs the answer checks of both sides).
+    has no file (a row still needs the answer checks of both sides). For `--runtime litert-lm`, the set needs a
+    llama.cpp or MLX file whose verdicts in the list (newest per ref and backend, as in `pick`) hold no fail, and no LiteRT-LM file: one that passed first (`against_checked` true),
+    else one with no pass recorded in the list yet (false).
     A tied head stores the embedding's width, so a w4e8 set of a tied model cannot be made in GGUF or MLX and is left out.
     A model counts as tied when one of its GGUF or MLX files was read with a tied head: a sign taken from conversions,
     not from the source's config, so a model with no such file is tried and its made file is read like any other."""
-    known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
+    known = json.loads(model_files.BITS_FILE.read_text()) if runtime is None and model_files.BITS_FILE.exists() else {}
     skip = {k.lower() for k in d.get("make_skip", {})}
     out = []
     for m in d["models"]:
         if (m.get("retired") or not set(m["why"]) & INTEREST or not m["licence"].get("read")
                 or m["base"].lower() in skip):
+            continue
+        model = {"id": m["id"], "base": m["base"], "base_revision": m.get("base_revision")}
+        if runtime == "litert-lm":
+            for s in model_files.SETS:
+                if members(m, s, runtime):
+                    continue
+                other = pick(m, s, "llama.cpp") or pick(m, s, "mlx-swift")
+                checked = other is not None
+                if other is None:
+                    # a listed competitor file not yet asked: the LiteRT-LM file can be made meanwhile, and the row
+                    # waits for both answer checks. A content whose newest check fails under any ref or backend is left out.
+                    failed = {f["sha256"] for f in m["files"] if any(a["result"] == "fail" for a in f["answers"].values())} \
+                        | {sha for (_, sha, _), got in records().items() if any(a["result"] == "fail" for a in got.values())}
+                    other = next((f for r in ("llama.cpp", "mlx-swift") for f in members(m, s, r)
+                                  if f["sha256"] not in failed), None)
+                if other:
+                    out.append({**model, "set": s, "runtime": runtime, "against": ref_of(other),
+                                "against_checked": checked, "why": m["why"]})
             continue
         # tied when a GGUF or MLX file of the model, of any set, was read with a tied head
         tied = any(known.get(f["sha256"], {}).get("tied_head") for f in m["files"] if f["runtime"] != "litert-lm")
@@ -1019,8 +1043,7 @@ def gaps(d: dict) -> list[dict]:
             for r in ("llama.cpp", "mlx-swift"):
                 if members(m, s, r) or (s == "w4e8" and tied):
                     continue
-                out.append({"id": m["id"], "base": m["base"], "set": s, "runtime": r, "against": ref_of(lit[0]),
-                            "why": m["why"]})
+                out.append({**model, "set": s, "runtime": r, "against": ref_of(lit[0]), "why": m["why"]})
     return out
 
 
@@ -1032,8 +1055,10 @@ def say(m: dict) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for c in ("check", "counts", "gaps", "write"):
+    for c in ("check", "counts", "write"):
         sub.add_parser(c)
+    p = sub.add_parser("gaps")
+    p.add_argument("--runtime", choices=["litert-lm"], help="list missing LiteRT-LM files instead of GGUF and MLX")
     p = sub.add_parser("add")
     p.add_argument("base")
     p.add_argument("--why", action="append", required=True, choices=sorted(WHY))
@@ -1056,7 +1081,7 @@ def main() -> int:
         print(json.dumps(counts(d), indent=1))
         return 0
     if a.cmd == "gaps":
-        print(json.dumps(gaps(d), indent=1))
+        print(json.dumps(gaps(d, a.runtime), indent=1))
         return 0
     known = None
     if a.cmd == "add":

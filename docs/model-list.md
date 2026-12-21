@@ -7,6 +7,8 @@ cannot hold it. Tables that measure these models are generated from it. No speed
 ```bash
 python3 scripts/model_list.py check                                   # also in CI
 python3 scripts/model_list.py counts
+python3 scripts/model_list.py gaps                                    # GGUF and MLX files to make
+python3 scripts/model_list.py gaps --runtime litert-lm                # LiteRT-LM files to make
 python3 scripts/model_list.py add ORG/NAME --why pipeline             # find files, read bits, read the licence
 python3 scripts/model_list.py intake                                  # a proposal from the Hub; writes nothing
 python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"
@@ -51,6 +53,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
+| `base_revision` | the commit SHA (40 hex digits) the Hub reported for `base` when `add` last read it. Older entries may lack it until the next read |
 | `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (initially the 2026-12-21 part k sitting). |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (a team member asked for it by name), `pipeline` (a conversion that passed its checks) |
 | `licence` | the Hub tag, the licence and policy files and their hashes (a changed or added one ends an approval), and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the Hub tag says Apache-2.0 or MIT and the repo ships no file: enough to measure files others published, not to make or host one). When the publisher's card or README says Apache-2.0 or MIT in a sentence of its own, not only in the tag, a person quotes that sentence and the revision with `licence --note`, which sets `read`: a made file may then be made and hosted, its card quoting the same sentence beside the standard text |
@@ -126,4 +129,16 @@ name, each set where a LiteRT-LM file is listed and llama.cpp or MLX has none. `
 as text, why no file of it is made. A w4e8 set of a model whose GGUF or MLX file was read with a tied head is left out:
 the tied table stores the embedding's width, so such a file would be a w4h8 one. That sign comes from files others
 converted, not from the source's config; a model with no such file is tried, and the made file is read like any other.
+
+`gaps --runtime litert-lm` uses the same model and licence rules. It lists a set once when it has no LiteRT-LM file
+and a llama.cpp or MLX file whose content has no failing answer check. As in `pick`, it reads the verdicts the list
+holds and the newest record of each ref, content, runtime and backend: a check run again after a fix replaces the
+earlier verdict once `answer` has taken its record into the list, and a content that fails under any ref or on any
+backend is left out. `against` gives the ref chosen by `pick`, trying
+llama.cpp first, then MLX, with `against_checked` true; when the list records no pass yet, the first llama.cpp file, else the
+first MLX file, with `against_checked` false (a check may have passed on disk and not yet been taken in with `answer`; the LiteRT-LM file can be made meanwhile). A same-bits
+row is written only when a file of every runtime of the set passed. Both commands leave out retired models and give
+`base_revision`, the base repository's commit as the Hub reported it when `add` last read the repository's
+information, or null if the list has no revision yet; it does not establish which snapshot an existing conversion used.
+
 A made file enters the list like any other, through `add` and the answer check.
