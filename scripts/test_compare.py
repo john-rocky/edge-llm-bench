@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import subprocess
 import sys
@@ -40,6 +41,17 @@ class CompareTest(unittest.TestCase):
         self.stand_in = stand_in
         self.home = self.work / "home"
         self.home.mkdir()
+        env_patch = patch.dict(os.environ, {"HF_HOME": str(self.home / ".cache/huggingface"),
+                                           "HF_HUB_CACHE": str(self.home / ".cache/huggingface/hub"),
+                                           "BENCH_MODELS_DIR": str(self.home / "Documents/models"),
+                                           "BASE_COOLDOWN": "30"})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+        # A missing input must never accidentally reach the network in this suite.
+        for name in ("hub_files", "open_hub"):
+            network_patch = patch.object(model_bits, name, side_effect=AssertionError("unexpected Hub access"))
+            network_patch.start()
+            self.addCleanup(network_patch.stop)
         home_patch = patch.object(Path, "home", return_value=self.home)
         home_patch.start()
         self.addCleanup(home_patch.stop)
@@ -71,9 +83,15 @@ class CompareTest(unittest.TestCase):
         self.list_file = self.repo / "list.json"
         self.bits_file = self.repo / "bits.json"
         anchor_repo = model_list.MAC_ANCHOR.split()[2]
-        anchor_dir = self.home / "Documents/models/mlx-swift" / anchor_repo.replace("/", "__")
+        self.anchor_repo_dir = compare.hub_cache() / ("models--" + anchor_repo.replace("/", "--"))
+        anchor_dir = self.anchor_repo_dir / "snapshots" / ("b" * 40)
         anchor_dir.parent.mkdir(parents=True)
         mlx(anchor_dir, 4, 64, {})
+        self.anchor_dir = anchor_dir
+        (anchor_dir / "tokenizer.json").write_text("{}")
+        (anchor_dir / "tokenizer_config.json").write_text("{}")
+        (self.anchor_repo_dir / "refs").mkdir()
+        (self.anchor_repo_dir / "refs/main").write_text("b" * 40)
         anchor = {"id": "qwen3-0.6b", "base": "Qwen/Qwen3-0.6B", "files": [{
             "runtime": "mlx-swift", "repo": anchor_repo, "file": "", "revision": "b" * 40,
             "sha256": compare.answer_check.content_key(anchor_dir)}]}
@@ -173,6 +191,255 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(command[command.index("--summary-dir") + 1], str(summary))
         self.assertEqual(command[command.index("--campaign") + 1], campaign.name)
 
+    def published_mlx(self):
+        repo = "test/toy-mlx"
+        revision = "c" * 40
+        hub = compare.hub_cache() / "models--test--toy-mlx"
+        folder = hub / "snapshots" / revision
+        folder.parent.mkdir(parents=True)
+        mlx(folder, 8, 64, {})
+        (folder / "tokenizer.json").write_text("{}")
+        (folder / "tokenizer_config.json").write_text("{}")
+        (folder / "extra.safetensors").write_bytes(b"second shard")
+        (folder / "model.safetensors.index.json").write_text(json.dumps({
+            "weight_map": {"weight1": "model.safetensors", "weight2": "extra.safetensors"}}))
+        (hub / "refs").mkdir()
+        (hub / "refs/main").write_text(revision)
+        file = {"runtime": "mlx-swift", "repo": repo, "file": "", "revision": revision,
+                "sha256": compare.answer_check.content_key(folder), "bytes": 1000, "shards": 2,
+                "answers": {"cpu": {"result": "pass"}}, "set": "w8"}
+        data = json.loads(self.list_file.read_text())
+        data["models"][0]["files"].append(file)
+        data["models"][0]["sets"]["w8"]["mlx-swift"] = [repo]
+        self.list_file.write_text(json.dumps(data))
+        known = json.loads(self.bits_file.read_text())
+        known[file["sha256"]] = {**self.bits, "format": "mlx"}
+        self.bits_file.write_text(json.dumps(known))
+        return folder, file
+
+    def test_queue_requires_all_published_inputs_and_fetch_repairs_them(self):
+        folder, file = self.published_mlx()
+        # A complete Documents model is insufficient for a repository-ID lookup.
+        local = self.home / "Documents/models/mlx-swift/test__toy-mlx"
+        shutil.copytree(folder, local)
+        # Remove the ordinary files and a shard from the Hub snapshot.
+        files = self.model["files"]
+        downloads = {}
+        for entry in files:
+            path = self.home / "Documents/models" / entry["runtime"] / entry["repo"].replace("/", "__") / entry["file"]
+            downloads[entry["repo"]] = (entry["revision"], {entry["file"]: path.read_bytes()})
+            path.unlink()
+        (folder / "extra.safetensors").unlink()
+        with patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy")
+            self.assertEqual(rc, 2)
+            for entry in [*files, file]:
+                self.assertIn(entry["repo"], error)
+            self.assertIn("--fetch", error)
+            submit.assert_not_called()
+            self.assertFalse(self.private.exists())
+
+        # Fetch uses local bytes for the MLX snapshot and mocked Hub bytes for
+        # the file-based runtimes. It must not submit or require a built runner.
+        self.stand_in.unlink()
+
+        def metadata(repo, revision):
+            expected, blobs = downloads[repo]
+            self.assertEqual(revision, expected)
+            return revision, {name: {"size": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+                              for name, blob in blobs.items()}
+
+        def download(url):
+            repo = next(repo for repo in downloads if f"/{repo}/resolve/" in url)
+            return io.BytesIO(downloads[repo][1][url.rsplit("/", 1)[1]])
+
+        with patch.object(model_bits, "hub_files", side_effect=metadata) as info, \
+                patch.object(model_bits, "open_hub", side_effect=download) as get, \
+                patch.object(compare, "submit_queue") as submit:
+            rc, out, error = self.cli("test/toy", "--fetch")
+            self.assertEqual(rc, 0, error)
+            self.assertEqual(info.call_count, 2)
+            self.assertEqual(get.call_count, 2)
+            self.assertIn("All model inputs are local", out)
+            submit.assert_not_called()
+            self.assertFalse(self.private.exists())
+        self.assertTrue(compare.mlx_complete(folder))
+        self.stand_in.touch()
+        with patch.object(compare, "submit_queue", return_value="queued") as submit:
+            rc, _, error = self.cli("test/toy")
+            self.assertEqual(rc, 0, error)
+            submit.assert_called_once()
+
+    def test_mlx_cache_completeness_and_cache_environment(self):
+        with patch.dict(os.environ, {"HF_HOME": str(self.work / "other-hf"), "HF_HUB_CACHE": ""}):
+            self.assertEqual(compare.hub_cache(), self.work / "other-hf/hub")
+        with patch.dict(os.environ, {"HF_HOME": str(self.work / "other-hf")}):
+            self.assertEqual(compare.hub_cache(), self.home / ".cache/huggingface/hub")
+        folder, _ = self.published_mlx()
+        self.assertTrue(compare.mlx_complete(folder))
+        # A non-numbered shard is discoverable only through the index.
+        extra = folder / "extra.safetensors"
+        data = extra.read_bytes()
+        extra.unlink()
+        self.assertFalse(compare.mlx_complete(folder))
+        extra.write_bytes(data)
+        for name in ("config.json", "tokenizer.json", "tokenizer_config.json", "extra.safetensors"):
+            with self.subTest(name=name):
+                path = folder / name
+                data = path.read_bytes()
+                path.unlink()
+                path.symlink_to(folder / "missing-blob")
+                self.assertFalse(compare.mlx_complete(folder))
+                with patch.object(compare, "submit_queue") as submit:
+                    rc, _, error = self.cli("test/toy")
+                self.assertEqual(rc, 2)
+                self.assertIn("test/toy-mlx", error)
+                self.assertIn("--fetch", error)
+                submit.assert_not_called()
+                path.unlink()
+                path.write_bytes(data)
+
+    def test_fetch_restores_cached_main_reference_without_downloading(self):
+        ref = self.anchor_repo_dir / "refs/main"
+        ref.write_text("a" * 40)
+        with patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy")
+            self.assertEqual(rc, 2)
+            self.assertIn(model_list.MAC_ANCHOR.split()[2], error)
+            rc, _, error = self.cli("test/toy", "--fetch")
+            self.assertEqual(rc, 0, error)
+            rc, _, error = self.cli("test/toy", "--fetch")
+            self.assertEqual(rc, 0, error)
+            submit.assert_not_called()
+        self.assertEqual(ref.read_text(), "b" * 40)
+
+    def test_anchor_alone_prevents_queue_and_fetches_missing_tokenizer(self):
+        path = self.anchor_dir / "tokenizer.json"
+        blob = path.read_bytes()
+        path.unlink()
+        repo = model_list.MAC_ANCHOR.split()[2]
+        with patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy")
+            self.assertEqual(rc, 2)
+            self.assertIn(repo, error)
+            self.assertIn("--fetch", error)
+            submit.assert_not_called()
+            self.assertFalse(self.private.exists())
+        available = {p.name: {"size": p.stat().st_size} for p in self.anchor_dir.iterdir()}
+        available[path.name] = {"size": len(blob)}
+        with patch.object(model_bits, "hub_files", return_value=("b" * 40, available)) as info, \
+                patch.object(model_bits, "open_hub", return_value=io.BytesIO(blob)) as get, \
+                patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy", "--fetch")
+            self.assertEqual(rc, 0, error)
+            info.assert_called_once_with(repo, "b" * 40)
+            get.assert_called_once()
+            self.assertTrue(get.call_args.args[0].endswith("/tokenizer.json"))
+            submit.assert_not_called()
+        self.assertEqual(path.read_bytes(), blob)
+        with patch.object(compare, "submit_queue", return_value="queued") as submit:
+            rc, _, error = self.cli("test/toy")
+            self.assertEqual(rc, 0, error)
+            submit.assert_called_once()
+
+    def test_hold_max_uses_mac_runtime_task_history_runs_anchor_and_cooldowns(self):
+        task, native = compare.TASKS
+        rows = [
+            ("mlx-swift", "short-chat", {"totalGenerationTimeSeconds": 6, "loadTimeSeconds": 4}),
+            ("litert-lm", task, {"totalGenerationTimeSeconds": 75, "loadTimeSeconds": 5}),
+            ("litert-lm", native, {"wallSeconds": 15, "loadTimeSeconds": 5}),
+            ("llama.cpp", task, {"totalGenerationTimeSeconds": 40}),
+        ]
+        raw = self.repo / "results/raw/previous-mac"
+        raw.mkdir(parents=True)
+        records = [{"runtime": runtime, "task": name, "metrics": metrics,
+                    "device": {"systemName": "macOS"}, "id": str(i)}
+                   for i, (runtime, name, metrics) in enumerate(rows)]
+        records.append({"runtime": "llama.cpp", "task": native, "metrics": {"wallSeconds": 5000},
+                        "device": {"systemName": "Android"}, "id": "android"})
+        (raw / "runs.jsonl").write_text("\n".join(map(json.dumps, records)) + "\n")
+        with patch.object(compare, "submit_queue", return_value="queued") as submit:
+            rc, output, error = self.cli("test/toy")
+        self.assertEqual(rc, 0, error)
+        # 3 anchor runs, four runs for each arm/task, 180s total cooldown.
+        # 30 + 320 + 60 + 160 + 120 + 180 = 870s; margin plus 180s.
+        self.assertEqual(submit.call_args.args[0][submit.call_args.args[0].index("--hold-max") + 1], "1458")
+        self.assertIn("3 x (10s + 8s) (history)", output)
+        self.assertIn("4 x (80s + 8s) (history)", output)
+        self.assertIn("4 x (15s + 8s) (history)", output)
+        self.assertIn("4 x (30s + 8s) (default)", output)
+        self.assertIn("Hold-max: 1458s", output)
+
+    def test_hold_estimate_from_real_qwen3_sitting(self):
+        # real-run2/2026-12-22-compare-qwen3-0.6b-w4-8fc20f4c-mac:
+        # first (cold) record of each of the seven cells, with only timing
+        # metrics retained. sitting.log reports 235s including six 30s waits.
+        task, native = compare.TASKS
+        litert = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
+        llama = "ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0"
+        mlx_id = "Qwen/Qwen3-0.6B-MLX-4bit"
+        anchor = model_list.MAC_ANCHOR.split()[2]
+        rows = [
+            ("mlx-swift", anchor, "short-chat", {
+                "loadTimeSeconds": 0.34284496307373047,
+                "totalGenerationTimeSeconds": 0.8954249620437622,
+                "firstTokenLatencyMS": 645, "generatedTokenCount": 128,
+                "decodeTokensPerSecondWallClock": 509.72301600478073,
+            }),
+            ("litert-lm", litert, task, {
+                "loadTimeSeconds": 1.0779929161071777,
+                "totalGenerationTimeSeconds": 0.9935669898986816,
+                "firstTokenLatencyMS": 342, "generatedTokenCount": 256,
+                "decodeTokensPerSecondWallClock": 389.1726851956272,
+            }),
+            ("llama.cpp", llama, task, {
+                "loadTimeSeconds": 0.5280699729919434,
+                "totalGenerationTimeSeconds": 0.854106068611145,
+                "firstTokenLatencyMS": 182, "generatedTokenCount": 256,
+                "decodeTokensPerSecondWallClock": 379.58175817155836,
+            }),
+            ("mlx-swift", mlx_id, task, {
+                "loadTimeSeconds": 0.340035080909729,
+                "totalGenerationTimeSeconds": 1.5462310314178467,
+                "firstTokenLatencyMS": 853, "generatedTokenCount": 256,
+                "decodeTokensPerSecondWallClock": 369.08483967263163,
+            }),
+            ("litert-lm", litert, native, {
+                "loadTimeSeconds": 0.746697416, "wallSeconds": 1.8090519905090332,
+            }),
+            ("llama.cpp", llama, native, {
+                "loadTimeSeconds": 0.48214805126190186, "wallSeconds": 0.7678020000457764,
+            }),
+            ("mlx-swift", mlx_id, native, {
+                "loadTimeSeconds": 0.3224259614944458, "wallSeconds": 1.3919529914855957,
+            }),
+        ]
+        raw = self.repo / "results/raw/qwen3-sitting"
+        raw.mkdir(parents=True)
+        records = [{"runtime": runtime, "task": name, "model": {"id": mid},
+                    "metrics": metrics, "device": {"systemName": "macOS"}, "id": str(i)}
+                   for i, (runtime, mid, name, metrics) in enumerate(rows)]
+        (raw / "runs.jsonl").write_text("\n".join(map(json.dumps, records)) + "\n")
+        cells = "\n".join([model_list.MAC_ANCHOR, *(
+            f"mac {runtime} {mid} {name} runs=4 context-tokens=2048"
+            for runtime, mid, name, _ in rows[1:])]) + "\n"
+        output = io.StringIO()
+        with patch.dict(os.environ, {"BASE_COOLDOWN": "30"}), contextlib.redirect_stdout(output):
+            hold = compare.hold_seconds(cells)
+        # The hold is a limit: the estimate plus 25 % and 180 s of setup. It must cover the real
+        # 235 s and stay within the ratio the 4B sitting (464 s real) needs, not run to hours.
+        self.assertGreaterEqual(hold, 235)
+        self.assertLessEqual(hold, 235 * 3.5)
+        self.assertEqual(output.getvalue().count("(history)"), 7)
+        self.assertIn("3 x (1.238", output.getvalue())
+
+        # Exercise the historical unit mismatch independently of the clean
+        # records: the same phase measurements with generation in milliseconds.
+        for _, _, _, metrics in rows[:4]:
+            expected = metrics["loadTimeSeconds"] + metrics["totalGenerationTimeSeconds"]
+            legacy = {**metrics, "totalGenerationTimeSeconds": metrics["totalGenerationTimeSeconds"] * 1000}
+            self.assertAlmostEqual(compare.run_seconds(legacy), expected, delta=0.01)
+
     def test_matching_local_bits_ignore_name(self):
         rc, output, error = self.cli("test/toy", "--file", f"llama.cpp={self.path}", "--dry-run")
         self.assertEqual(rc, 0, error)
@@ -270,6 +537,8 @@ class CompareTest(unittest.TestCase):
     def test_matching_local_mlx_directory(self):
         folder = self.work / "mlx"
         mlx(folder, 8, 64, {})
+        (folder / "tokenizer.json").write_text("{}")
+        (folder / "tokenizer_config.json").write_text("{}")
         self.assertEqual(model_files.set_of(model_bits.read_model(str(folder))), "w8")
         with patch.object(compare, "submit_queue", return_value="queued"):
             rc, _, error = self.cli("test/toy", "--private", "--file", f"mlx-swift={folder}")
@@ -326,11 +595,12 @@ class CompareTest(unittest.TestCase):
         self.assertIn(str(plan / "compare.cells"), cmd)
         self.assertEqual(cmd[cmd.index("--") + 1:], [
             "env", f"BENCH_RAW_ROOT={campaign.parent}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
-            f"BENCH_MODELS_DIR={plan / 'models'}", "ROUNDS=1", sys.executable,
+            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={compare.hub_cache()}",
+            "HF_HUB_OFFLINE=1", "ROUNDS=1", sys.executable,
             str(self.repo / "scripts/run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign.name, "--summary-dir", str(self.private_campaign() / "summary")])
         self.assertEqual(cmd[cmd.index("--lane") + 1], "fixture-lane")
-        self.assertEqual(cmd[cmd.index("--hold-max") + 1], "1125")
+        self.assertEqual(cmd[cmd.index("--hold-max") + 1], "1608")
 
     def test_private_root(self):
         with patch.object(compare, "submit_queue", return_value="queued"):
@@ -363,7 +633,8 @@ class CompareTest(unittest.TestCase):
                     self.assertEqual(rc, 0, error)
                     self.assertEqual([line for line in output.splitlines() if line.startswith("mac ")], expected)
                     with patch.object(compare, "submit_queue", return_value="queued") as submit, \
-                            patch.object(compare, "write_plan") as write:
+                            patch.object(compare, "write_plan") as write, \
+                            patch.object(compare, "missing_models", return_value=[]):
                         rc, _, error = self.cli(base, "--set", "w8", "--private")
                     self.assertEqual(rc, 0, error)
                     command = submit.call_args.args[0]
@@ -514,7 +785,7 @@ class CompareTest(unittest.TestCase):
         command = submit.call_args.args[0]
         env = dict(part.split("=", 1) for part in command[command.index("env") + 1:]
                    if part.startswith(("BENCH_", "ROUNDS=")))
-        runner = command[command.index("--") + 7]
+        runner = command[command.index(sys.executable, command.index("--")) + 1]
         self.assertEqual(runner, str(self.repo / "scripts/run_mac_matrix.py"))
         args = command[command.index(runner) + 1:] + ["--executor", "fixture"]
         return env, args
@@ -522,6 +793,8 @@ class CompareTest(unittest.TestCase):
     def test_capture_and_report_mac_records(self):
         folder = self.work / "mlx"
         mlx(folder, 8, 64, {})
+        (folder / "tokenizer.json").write_text("{}")
+        (folder / "tokenizer_config.json").write_text("{}")
         env, args = self.queued_capture("--file", f"mlx-swift={folder}")
         directory = self.private_record_dir()
         manifest = json.loads((directory / "compare.json").read_text())

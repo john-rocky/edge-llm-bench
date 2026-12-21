@@ -15,12 +15,14 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import statistics
 import subprocess
 import sys
 import uuid
 from urllib.parse import quote
 
 import answer_check
+from bench_common import atomic_write
 import build_summary
 import model_bits
 import model_files
@@ -30,6 +32,90 @@ import run_mac_matrix
 
 ROOT = model_list.ROOT
 TASKS = model_list.TASKS["mac"]
+DEFAULT_RUN_SECONDS = {
+    "litert-lm": 60,
+    "llama.cpp": 30,
+    "mlx-swift": 30,
+}
+HOLD_MARGIN = 1.25
+HOLD_SETUP_SECONDS = 180
+
+
+def valid_time(value):
+    return isinstance(value, (int, float)) and math.isfinite(value) and value >= 0
+
+
+def run_seconds(metrics):
+    """Estimate elapsed seconds from recorded wall time or the timed run phases."""
+    wall = metrics.get("wallSeconds")
+    if valid_time(wall) and wall > 0:
+        return wall
+
+    load = metrics.get("loadTimeSeconds", 0)
+    if not valid_time(load):
+        return None
+
+    # TTFT includes prefill and is in milliseconds. Prefer the wall-clock
+    # decode rate, whose denominator excludes TTFT, to reconstruct generation
+    # time independently of historical totalGenerationTimeSeconds values.
+    ttft = metrics.get("firstTokenLatencyMS")
+    tokens = metrics.get("generatedTokenCount")
+    rate = metrics.get("decodeTokensPerSecondWallClock")
+    if not valid_time(rate) or rate == 0:
+        rate = metrics.get("decodeTokensPerSecond")
+    if valid_time(ttft) and valid_time(tokens) and valid_time(rate) and rate > 0:
+        generation = ttft / 1000 + tokens / rate
+    else:
+        generation = metrics.get("totalGenerationTimeSeconds")
+    if valid_time(generation) and generation > 0:
+        return load + generation
+    return None
+
+
+# Process start and teardown around each run, which no record times: the real sittings of
+# 2026-12-22 ran 7-8 s a run longer than their records' load + generation times.
+RUN_OVERHEAD_SECONDS = 8
+
+
+def hold_seconds(cells):
+    """Budget each Mac cell from the median recorded run of the same runtime, model and task.
+
+    The longest run of a runtime/task over every model is not a budget: one large model or one stalled
+    run set a 0.6B cell to 49 minutes a run (2026-12-22). Without records of the same model the cell
+    falls back to the median over the runtime's runs of that task, then to the runtime's default."""
+    durations = defaultdict(list)
+    for _, record in build_summary.iter_device_records([str(ROOT / "results/raw")]):
+        if build_summary.platform_of(record) != "mac":
+            continue
+        duration = run_seconds(record.get("metrics") or {})
+        if duration is None:
+            continue
+        durations[record.get("runtime"), (record.get("model") or {}).get("id"), record.get("task")].append(duration)
+    history = {key: statistics.median(values) for key, values in durations.items()}
+    # Without records of the same model, the median over the runtime's runs of that task (never the longest).
+    by_task = defaultdict(list)
+    for (runtime, _, task), values in durations.items():
+        by_task[runtime, task].extend(values)
+    task_history = {key: statistics.median(values) for key, values in by_task.items()}
+
+    total = 0
+    for i, row in enumerate(cells.splitlines()):
+        _, runtime, mid, task, *options = row.split()
+        opts = dict(opt.split("=", 1) for opt in options)
+        runs = int(opts.get("runs", os.environ.get("RUNS", 4)))
+        cooldown = int(opts.get("cooldown", os.environ.get("BASE_COOLDOWN",
+                                                           model_list.MAC_COOLDOWN_SECONDS))) if i else 0
+        # A LiteRT-LM cell names repo/name/file; its records name the repo/name
+        observed = history.get((runtime, mid, task), history.get((runtime, "/".join(mid.split("/")[:2]), task),
+                                                                task_history.get((runtime, task))))
+        seconds = observed if observed is not None else DEFAULT_RUN_SECONDS[runtime]
+        total += runs * (seconds + RUN_OVERHEAD_SECONDS) + cooldown
+        print(f"Hold estimate {runtime} {mid} {task}: {runs} x ({seconds:g}s + {RUN_OVERHEAD_SECONDS}s) "
+              f"({'history' if observed is not None else 'default'}) + {cooldown}s cooldown")
+    hold = math.ceil(total * HOLD_MARGIN + HOLD_SETUP_SECONDS)
+    print(f"Hold-max: {hold}s ({total:g}s cells + {HOLD_MARGIN - 1:.0%} margin "
+          f"+ {HOLD_SETUP_SECONDS}s setup/cleanup)")
+    return hold
 
 
 def resolve_model(base):
@@ -81,6 +167,8 @@ def overrides(values, target_set):
         if bits["format"] != model_files.FORMATS[runtime]:
             raise ValueError(f"{runtime}: expected {model_files.FORMATS[runtime]}, read {bits['format']}")
         if path.is_dir():
+            if not mlx_complete(path):
+                raise ValueError(f"{path}: incomplete local MLX directory (weights, config or tokenizer missing)")
             files = [path / n for n in model_bits.mlx_shards([p.name for p in path.iterdir()])]
             primary = ""
         elif bits["format"] == "gguf":
@@ -202,13 +290,8 @@ def make_cells(model, selected, campaign):
             if "local" in file:
                 options.append("local=1")
             rows.append(" ".join(["mac", file["runtime"], file["model_id"], task, *options]))
-    # Use the model-list row estimate, including cooldown and anchor overhead.
-    estimates = model_list.k_rung_groups(model, rows)
-    seconds = sum(n if n is not None else 60 * max(10, math.ceil(model.get("params_b") or 10))
-                  + model_list.K_RUNG_OVERHEAD_SECONDS + 60 for _, n in estimates)
-    hold = math.ceil(seconds * 1.25)
     cells = "\n".join([model_list.MAC_ANCHOR, *rows]) + "\n"
-    return cells, catalog, hold
+    return cells, catalog
 
 
 def locations(campaign, private):
@@ -245,7 +328,8 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
             "decode 256, context 2048, 4 runs per arm and task", "--",
             "env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
-            f"BENCH_MODELS_DIR={plan / 'models'}", "ROUNDS=1",
+            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={hub_cache()}",
+            "HF_HUB_OFFLINE=1", "ROUNDS=1",
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign, "--summary-dir", str(summary)]
 
@@ -275,49 +359,142 @@ def stage_local(file, root):
         raise ValueError(f"{path}: content changed while staging")
 
 
-def stage_published(file, root):
-    """Use a verified local copy or download the selected immutable Hub revision."""
-    dest = run_mac_matrix.artifact_directory(root, file)
-    folder = dest.relative_to(root)
-    hub = Path(os.environ.get("HF_HUB_CACHE") or
-               Path(os.environ.get("HF_HOME", Path.home() / ".cache/huggingface")) / "hub").expanduser()
-    candidates = [Path(os.environ.get("BENCH_MODELS_DIR", Path.home() / "Documents/models")).expanduser() / folder,
-                  hub / ("models--" + file["repo"].replace("/", "--")) / "snapshots" / file["revision"]]
-    for candidate in candidates:
-        path = candidate / file["file"] if file["file"] else candidate
-        if not path.exists():
-            continue
+def hub_cache():
+    home = Path(os.environ.get("HF_HOME") or Path.home() / ".cache/huggingface").expanduser()
+    return Path(os.environ.get("HF_HUB_CACHE") or home / "hub").expanduser().resolve()
+
+
+def hub_repo(file):
+    # The MLX loader opens the catalog ID, while file-based runtimes use hfRepoId.
+    repo = file["model_id"] if file["runtime"] == "mlx-swift" else file["repo"]
+    return hub_cache() / ("models--" + repo.replace("/", "--"))
+
+
+def snapshot(file):
+    return hub_repo(file) / "snapshots" / file["revision"]
+
+
+def model_directory(file):
+    root = Path(os.environ.get("BENCH_MODELS_DIR") or Path.home() / "Documents/models").expanduser()
+    return run_mac_matrix.artifact_directory(root, file)
+
+
+def present(path):
+    return path.is_file() and path.stat().st_size > 0
+
+
+def mlx_complete(directory):
+    """Check the model and tokenizer, including every indexed weight shard."""
+    try:
+        if not all(present(directory / name) for name in ("config.json", "tokenizer_config.json")):
+            return False
+        if not (present(directory / "tokenizer.json") or present(directory / "tokenizer.model")
+                or all(present(directory / name) for name in ("vocab.json", "merges.txt"))):
+            return False
+        names = [p.name for p in directory.iterdir()]
+        shards = model_bits.mlx_shards(names)
+        if not all(present(directory / name) for name in shards):
+            return False
+        for index in directory.glob("*.safetensors.index.json"):
+            weights = json.loads(index.read_text())["weight_map"]
+            if not isinstance(weights, dict) or not weights:
+                return False
+            if any(not isinstance(name, str) or name not in shards for name in weights.values()):
+                return False
+        return all(present(directory / name) for name in model_bits.MLX_SIDE_FILES if name in names)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def verified_source(file, directory):
+    try:
+        complete = (all(present(directory / name) for name in model_list.shards(file))
+                    if file["file"] else mlx_complete(directory))
+        return complete and answer_check.content_key(directory / file["file"]) == file["sha256"]
+    except (OSError, ValueError):
+        return False
+
+
+def published_source(file):
+    cached = snapshot(file)
+    if file["runtime"] == "mlx-swift":
+        # A detached snapshot alone cannot satisfy a repo-ID lookup of main.
         try:
-            digest = answer_check.content_key(path)
-        except (OSError, ValueError):
-            continue  # An incomplete local cache may still have a complete pinned Hub snapshot.
-        if digest != file["sha256"]:
-            continue
-        if file["file"]:
-            dest.mkdir(parents=True)
-            for name in model_list.shards(file):
-                target = dest / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(candidate / name, target)
+            if (hub_repo(file) / "refs/main").read_text().strip() != file["revision"]:
+                return None
+        except OSError:
+            return None
+        return cached if verified_source(file, cached) else None
+    return next((directory for directory in (model_directory(file), cached)
+                 if verified_source(file, directory)), None)
+
+
+def stage_published(file, root):
+    """Stage verified local inputs only; no Hub requests in the queue path."""
+    source = published_source(file)
+    if source is None:
+        raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
+    dest = run_mac_matrix.artifact_directory(root, file)
+    if file["file"]:
+        dest.mkdir(parents=True)
+        for name in model_list.shards(file):
+            target = dest / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / name, target)
+    else:
+        shutil.copytree(source, dest)
+
+
+def fetch_published(file):
+    """Populate persistent local storage from the selected immutable revision."""
+    dest = snapshot(file) if not file["file"] else model_directory(file)
+    if not verified_source(file, dest):
+        # Reuse a complete ordinary MLX directory if the repo cache was lost.
+        local = model_directory(file)
+        if not file["file"] and verified_source(file, local):
+            dest.mkdir(parents=True, exist_ok=True)
+            names = model_bits.mlx_shards([p.name for p in local.iterdir()])
+            names += [name for name in model_bits.MLX_SIDE_FILES if present(local / name)]
+            for name in names:
+                # Replace a dangling snapshot link without writing through it into blobs/.
+                with (local / name).open("rb") as source, atomic_write(dest / name, "wb") as target:
+                    shutil.copyfileobj(source, target)
         else:
-            shutil.copytree(candidate, dest)
-        return
-    revision, available = model_bits.hub_files(file["repo"], file["revision"])
-    if revision != file["revision"]:
-        raise ValueError(f"{file['ref']}: selected revision changed")
-    names = (model_list.shards(file) if file["file"] else
-             model_bits.mlx_shards(available) + [n for n in model_bits.MLX_SIDE_FILES if n in available])
-    dest.mkdir(parents=True)
-    for name in names:
-        url = f"{model_bits.HUB}/{file['repo']}/resolve/{revision}/{quote(name)}"
-        path = dest / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with model_bits.open_hub(url) as source, path.open("wb") as target:
-            shutil.copyfileobj(source, target)
+            revision, available = model_bits.hub_files(file["repo"], file["revision"])
+            if revision != file["revision"]:
+                raise ValueError(f"{file['ref']}: selected revision changed")
+            names = (model_list.shards(file) if file["file"] else
+                     model_bits.mlx_shards(available) + [n for n in model_bits.MLX_SIDE_FILES if n in available])
+            # Inspect the metadata so partial downloads are replaced, not trusted.
+            missing = []
+            for name in names:
+                path = dest / name
+                size = available[name]["size"]
+                digest = available[name].get("sha256")
+                if (not present(path) or (size is not None and path.stat().st_size != size)
+                        or (digest and answer_check.sha256(path) != digest)):
+                    missing.append(name)
+            # If every size matches but the content key differs, refresh the files.
+            for name in missing or names:
+                path = dest / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                url = f"{model_bits.HUB}/{file['repo']}/resolve/{revision}/{quote(name)}"
+                with model_bits.open_hub(url) as source, atomic_write(path, "wb") as target:
+                    shutil.copyfileobj(source, target)
+                    size = available[name]["size"]
+                    if size is not None and target.tell() != size:
+                        raise ValueError(f"{file['ref']}: incomplete download of {name}")
+    if not verified_source(file, dest):
+        raise ValueError(f"{file['ref']}: fetched model is incomplete or does not match selected content")
+    if not file["file"]:
+        ref = hub_repo(file) / "refs/main"
+        ref.parent.mkdir(parents=True, exist_ok=True)
+        with atomic_write(ref) as stream:
+            stream.write(file["revision"])
 
 
-def stage_anchor(root, selected):
-    """The Mac loader requires the ordinary anchor in the sitting's staged model directory too."""
+def anchor_file(selected):
+    """Resolve the same anchor that make_cells adds to every sitting."""
     _, runtime, repo, *_ = model_list.MAC_ANCHOR.split()
     if any(f["runtime"] == runtime and f["model_id"] == repo for f in selected):
         return None
@@ -325,13 +502,34 @@ def stage_anchor(root, selected):
                    if f["runtime"] == runtime and f["repo"] == repo and not f["file"]), None)
     if anchor is None:
         raise ValueError(f"the model list has no pinned session anchor {repo}")
-    anchor = {**anchor, "model_id": repo, "ref": model_list.ref_of(anchor)}
+    return {**anchor, "model_id": repo, "ref": model_list.ref_of(anchor)}
+
+
+def stage_anchor(root, selected):
+    anchor = anchor_file(selected)
+    if anchor is None:
+        return None
     stage_published(anchor, root)
     digest = answer_check.content_key(run_mac_matrix.artifact_path(root, anchor))
     if digest != anchor["sha256"]:
-        raise ValueError(f"{repo}: staged anchor does not match selected content")
+        raise ValueError(f"{anchor['ref']}: staged anchor does not match selected content")
     anchor["capture_sha256"] = digest
     return anchor
+
+
+def missing_models(files, anchor):
+    required = files + ([anchor] if anchor else [])
+    return [file for file in required if "local" not in file and published_source(file) is None]
+
+
+def fetch_command(args):
+    command = [sys.executable, str(ROOT / "scripts/compare.py"), args.model,
+               "--set", args.set, "--device", args.device, "--fetch"]
+    if args.private:
+        command.append("--private")
+    for override in args.file:
+        command.extend(["--file", override])
+    return shlex.join(command)
 
 
 def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private):
@@ -379,11 +577,25 @@ def prepare(args):
     label = f"compare-{slug}-{args.set}"
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-mac"
     plan, raw, summary = locations(campaign, args.private)
-    cells, catalog, hold = make_cells(model, files, campaign)
+    cells, catalog = make_cells(model, files, campaign)
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}\nSummary: {summary}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
-    command = queue_command(label, campaign, plan, raw, summary, hold,
+    if not args.dry_run:
+        anchor = anchor_file(files)
+        missing = missing_models(files, anchor)
+        if args.fetch:
+            for file in missing:
+                print(f"Fetching {file['ref']}")
+                fetch_published(file)
+            if missing_models(files, anchor):
+                raise ValueError("model inputs remain incomplete after fetching")
+            print("All model inputs are local.")
+            return
+        if missing:
+            names = "\n".join(f"  {file['runtime']} {file['model_id']} ({file['ref']})" for file in missing)
+            raise ValueError(f"missing or incomplete model inputs:\n{names}\nRun {fetch_command(args)} before queueing.")
+    command = queue_command(label, campaign, plan, raw, summary, hold_seconds(cells),
                             released=not any(file.get("local") for file in files))
     print(f"Queue: {shlex.join(command)}")
     if args.dry_run:
@@ -539,12 +751,15 @@ def main(argv=None):
     parser.add_argument("--device", default="m4max")
     parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH")
     parser.add_argument("--private", action="store_true", help="keep the sitting in the private comparison cache")
-    parser.add_argument("--dry-run", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--fetch", action="store_true",
+                      help="download missing model inputs to local storage, without queueing a sitting")
     parser.add_argument("--report", nargs="?", const="", metavar="CAMPAIGN_DIR")
     args = parser.parse_args(argv)
     try:
         if args.report is not None:
-            if args.model or args.file or args.dry_run or bool(args.report) == bool(args.private):
+            if args.model or args.file or args.dry_run or args.fetch or bool(args.report) == bool(args.private):
                 parser.error("--report needs one campaign directory containing compare.json or --private")
             report(Path(args.report) if args.report else None, args.private)
         else:
