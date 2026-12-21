@@ -57,7 +57,11 @@ def mac_rows(cells_path: Path) -> list:
 
 def run_local(cells: list, campaign: str, campaign_dir: Path, args) -> int:
     """bench_matrix_mac.sh on this Mac, once per cells file into one campaign."""
-    env = dict(os.environ, CAMPAIGN=campaign, BENCH_RAW_ROOT=str(campaign_dir.parent.resolve()))
+    if campaign_dir != raw_root() / campaign:
+        print(f"run_mac_matrix: the local runner writes {raw_root() / campaign}, "
+              f"not BENCH_RAW_ROOT ({campaign_dir})", file=sys.stderr)
+        return 2
+    env = dict(os.environ, CAMPAIGN=campaign)
     for cells_file in cells:
         cmd = ["bash", str(RUNNER), "run", str(cells_file)] + (["--dry-run"] if args.dry_run else [])
         rc = subprocess.run(cmd, env=env, check=False).returncode
@@ -102,7 +106,7 @@ def main(argv=None):
             rc = rc or screen.returncode
         from build_summary import build_device
         public = REPO / "results" / "raw"
-        roots = None if campaign_dir.parent.resolve() == public.resolve() else [str(campaign_dir)]
+        roots = None if campaign_dir.parent.resolve() == public.resolve() else [str(campaign_dir.parent)]
         path, count = build_device(raw_dirs=roots, out_dir=str(args.summary_dir))
         print(f"Summary: {path} ({count} rows)")
     return rc

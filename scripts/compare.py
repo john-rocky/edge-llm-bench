@@ -70,7 +70,7 @@ def overrides(values, target_set):
         if bits["format"] != model_files.FORMATS[runtime]:
             raise ValueError(f"{runtime}: expected {model_files.FORMATS[runtime]}, read {bits['format']}")
         if path.is_dir():
-            files = [path / n for n in model_bits.mlx_shards(p.name for p in path.iterdir())]
+            files = [path / n for n in model_bits.mlx_shards([p.name for p in path.iterdir()])]
             primary = ""
         elif bits["format"] == "gguf":
             files = [path.parent / n for n in model_bits.shard_names(path.name, (p.name for p in path.parent.iterdir()))]
@@ -119,20 +119,48 @@ def select_files(model, known, target_set, local):
     return selected
 
 
+def tracked_cells(model, selected):
+    """Read the tracked same-bits blocks, matching their annotated file references."""
+    header = f"# --- {model['name']} {selected[0]['set']} ---"
+    tracked = {}
+    for name in ("dashboard-tracked-v1-mac.cells", "dashboard-tracked-onchange-v1-mac.cells"):
+        path = ROOT / "matrices" / name
+        if not path.is_file():
+            continue
+        refs = set()
+        in_block = False
+        for line in path.read_text().splitlines():
+            if line.startswith("# --- "):
+                in_block = line == header
+                refs = set()
+            elif in_block and line.startswith("#   "):
+                refs.add(line[4:].split(" revision ", 1)[0])
+            elif in_block and line.startswith("mac "):
+                _, runtime, _, task, *_ = line.split()
+                if task in TASKS and any(f["runtime"] == runtime and "local" not in f
+                                         and f["ref"] in refs for f in selected):
+                    tracked[runtime, task] = line
+    return tracked
+
+
 def make_cells(model, selected, campaign):
-    # The full checkout has the compiled catalog. The scripts-only copy can
-    # plan using the same helper with an empty compiled catalog.
-    try:
-        compiled = model_list.compiled_ids()
-    except FileNotFoundError:
-        compiled = {}
+    tracked = tracked_cells(model, selected)
+    compiled = None
     catalog = {}
     for file in selected:
         runtime = file["runtime"]
         if "local" in file:
             file["repo"] = f"local/{campaign}-{runtime}"
             mid = file["repo"]
+        elif all((runtime, task) in tracked for task in TASKS):
+            mid = tracked[runtime, TASKS[0]].split()[2]
         else:
+            if compiled is None:
+                try:
+                    compiled = model_list.compiled_ids()
+                except FileNotFoundError as exc:
+                    raise ValueError("compiled model catalog is missing; cannot resolve "
+                                     f"the model ID for {file['ref']}") from exc
             mid = model_list.catalog_id(file, compiled)
         file["model_id"] = mid
         fields = {"id": mid, "displayName": f"{model['name']} ({file['set']})",
@@ -148,9 +176,13 @@ def make_cells(model, selected, campaign):
     rows = []
     for task in TASKS:
         for file in selected:
-            options = ["runs=4", "context-tokens=2048"]
+            if (file["runtime"], task) in tracked:
+                rows.append(tracked[file["runtime"], task])
+                continue
+            options = ["runs=4"]
             if file["bytes"] > model_list.HEAVY_BYTES:
                 options.append("cooldown=60")
+            options.append("context-tokens=2048")
             if "local" in file:
                 options.append("local=1")
             rows.append(" ".join(["mac", file["runtime"], file["model_id"], task, *options]))
@@ -165,8 +197,19 @@ def make_cells(model, selected, campaign):
 
 def outside_repo(path):
     path = path.expanduser().resolve()
-    if path.is_relative_to(ROOT.resolve()):
+    results = ROOT / "results"
+    result_roots = (results / "raw", results / "summary")
+    public = (ROOT, results, *result_roots)
+    if any(path.is_relative_to(root.resolve()) for root in public):
         raise ValueError("--private must be outside the repository")
+    # A directory within a public results tree can itself point outside the checkout.
+    # Read symlinks without following them recursively through unrelated filesystems.
+    for root in (results, *(p for p in result_roots if p.is_symlink())):
+        for directory, children, files in os.walk(root):
+            for child in (*children, *files):
+                alias = Path(directory) / child
+                if alias.is_symlink() and path.is_relative_to(alias.resolve()):
+                    raise ValueError("--private must be outside the repository's public results")
     return path
 
 
@@ -276,30 +319,71 @@ def number(value):
     return "—" if value is None else f"{value:.2f}"
 
 
+def record_set(record):
+    """Read an explicit set or per-group widths, never infer a set from a file name."""
+    model = record.get("model", {})
+    bits = model.get("bits")
+    if isinstance(bits, dict):
+        groups = bits.get("groups", bits)
+        if not isinstance(groups, dict):
+            return None
+        widths = {g: {"width": str(v.get("width") if isinstance(v, dict) else v)}
+                  for g, v in groups.items()}
+        return model_files.set_of({"groups": widths})
+    label = bits if isinstance(bits, str) else model.get("quantization")
+    # The comparison catalog itself stamps this group-width label on its records.
+    if isinstance(label, str):
+        if label in model_files.SETS:
+            return label
+        widths = re.fullmatch(r"body (\d+), head (\d+), embedding (\d+)(?:, ple (\d+))?; .+ bits/weight", label)
+        if widths:
+            return model_files.set_of({"groups": {g: {"width": w} for g, w in zip(
+                ("body", "head", "embedding", "ple"), widths.groups()) if w is not None}})
+    return None
+
+
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
     files = {(f["runtime"], f["model_id"]): f for f in manifest.get("files", [])}
+    target_set = manifest.get("set")
+    if manifest and target_set not in model_files.SETS:
+        raise ValueError(f"{directory}: comparison manifest has no valid set")
     groups = defaultdict(lambda: defaultdict(list))
     screens = {}
+    raw_dirs = [str(directory.parent)]
     tracked = model_list.load()["models"] if not manifest and model_list.LIST.exists() else []
     for source, record in build_summary.iter_device_records(raw_dirs=[str(directory)]):
-        row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory)])
+        row = build_summary.device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
         identity = (row["runtime"], row["model_id"])
         if manifest and identity not in files:
             continue
+        observed_set = record_set(record)
+        if manifest:
+            file = files[identity]
+            recorded_file = row["model_file"]
+            if recorded_file and file["file"] and recorded_file != Path(file["file"]).name:
+                continue
+            if (model_files.set_of(file["bits"]) != target_set
+                    or (observed_set is not None and observed_set != target_set)
+                    or (record.get("model", {}).get("bits") is not None and observed_set is None)):
+                continue
+            set_name = target_set
+        else:
+            if observed_set is None:
+                raise ValueError(f"{directory}: no comparison manifest or recorded same-bits set for {identity}")
+            set_name = observed_set
         base = manifest.get("base")
         if not base:
             candidates = [m["base"] for m in tracked if m["base"] == row["model_id"]
                           or model_list.covers(m, row["model_id"])]
             base = candidates[0] if len(candidates) == 1 else logical_model(row["model_id"])
-        group = (row["campaign"], row["device"], row["task"], row["context_tokens"], base)
+        group = (row["campaign"], row["device"], row["task"], row["context_tokens"], base, set_name)
         groups[group][(*identity, row["model_file"])].append(build_summary.as_csv_row(row))
-    for (campaign, device, task, context, base), arms in sorted(groups.items(), key=lambda x: str(x[0])):
-        set_name = f" {manifest['set']}" if manifest.get("set") else ""
-        print(f"\n{base}{set_name} | {device} | {task} | ctx={context} | {campaign}")
+    for (campaign, device, task, context, base, set_name), arms in sorted(groups.items(), key=lambda x: str(x[0])):
+        print(f"\n{base} {set_name} | {device} | {task} | ctx={context} | {campaign}")
         print("| Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---|---|---|")
         results = []
@@ -308,11 +392,8 @@ def report_campaign(directory):
             arm = render_leaderboard.arm_row(rows)
             runtime, mid, recorded_file = identity
             file = files.get((runtime, mid))
-            matches = not file or not recorded_file or recorded_file == Path(file["file"]).name or not file["file"]
-            bits = bit_label(file["bits"]) if file and matches else arm["quant"]
-            ref = file["ref"] if file and matches else arm["model_file"] or mid
-            if not matches:
-                bits += " (unexpected file; set unverified)"
+            bits = bit_label(file["bits"]) if file else set_name
+            ref = file["ref"] if file else arm["model_file"] or mid
             text = (f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked"
                     if arm["text_checked_n"] else "unchecked")
             if arm["text_fail_flags"]:
@@ -320,8 +401,7 @@ def report_campaign(directory):
             prefill = arm["prefill"] if arm["prefill_regime"] == "warm" else None
             print(f"| {runtime} | {number(prefill)} | {number(arm['warm'])} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
-            if matches:
-                results.append((runtime, ref, prefill, arm["warm"]))
+            results.append((runtime, ref, prefill, arm["warm"]))
         for runtime, ref, prefill, decode in results:
             if runtime != "litert-lm":
                 continue
