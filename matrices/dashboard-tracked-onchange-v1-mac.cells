@@ -234,11 +234,11 @@ mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 
 # --- Granite 4.2 8B w4e8: no rows, no file that passed the answer check: litert-lm
 
+# --- NVIDIA Nemotron Nano 9B V2 w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
+
 # --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- K2 Horizon 7B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
-
-# --- NVIDIA Nemotron Nano 9B V2: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: llama.cpp, mlx-swift
 
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

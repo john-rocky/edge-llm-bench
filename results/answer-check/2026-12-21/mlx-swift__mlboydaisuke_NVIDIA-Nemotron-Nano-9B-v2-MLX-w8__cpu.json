@@ -1,0 +1,41 @@
+{
+ "ref": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8",
+ "runtime": "mlx-swift",
+ "sha256": "3b1c1fc852b788729406ba27166282883426042e02211437263b8999d66e3e26",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "Okay, the user is asking for the capital of France in one short sentence. Let me make sure I get this right. The capital of France is Paris. I should just state that clearly without any extra information. Let me double-check to avoid any mistakes. Yep, Paris is correct. So the answer should be something like \"The capital of France is Paris.\"\n</think>\n\nThe capital of France is Paris.\n",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "(?<![\\d.,/\\-−])42(?!\\d|[.,/]\\d|e\\d)",
+   "text": "Okay, let's see. The user asked, \"What is 12 plus 30? Answer with the number only.\" So I need to calculate 12 plus 30.\n\nFirst, I'll start by adding the two numbers. 12 plus 30. Let me break it down. 10 plus 30 is 40, and then there's an extra 2, so 40 plus 2 is 42. That seems right. Alternatively, I can just add them directly: 12 + 30. The units place is 2 + 0 = 2, and the tens place is 1 + 3 = 4. So combining them gives 42. Yep, that checks out. I don't think there's any trick here. The question is straightforward. The user wants just the number, so I should make sure not to include any extra text. The answer is 42.\n</think>\n\n42\n",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Okay, the user is asking what day comes after Monday. Let me think. The days of the week in order are Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday. So after Monday is Tuesday. I should just say Tuesday. The user wants the answer in one word, so no need for extra details. Let me double-check to make sure I'm not mixing up the order. Yep, definitely Tuesday comes next.\n</think>\n\nTuesday\n",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "Okay, the user is asking for the chemical formula of water. Let me make sure I remember this correctly. Water is composed of hydrogen and oxygen atoms. The formula should be H2O. Wait, is that right? Yeah, each water molecule has two hydrogen atoms and one oxygen atom. So the formula is H2O. I should just provide that without any extra text. Let me double-check to avoid any mistakes. Yep, definitely H2O.\n</think>\n\nH2O\n",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

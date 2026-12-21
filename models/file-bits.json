@@ -4318,6 +4318,47 @@
    }
   }
  },
+ "3b1c1fc852b788729406ba27166282883426042e02211437263b8999d66e3e26": {
+  "read_from": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8",
+  "format": "mlx",
+  "bpw": 9.0,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7711621120,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 587202560,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 587202560,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "3b40427a970bfebbed6f87e795d60bc717485a53671d6597ee3ea0fc231d15cf": {
   "read_from": "litert-community/LFM2-700M/LFM2-700M_int4_v0200.litertlm",
   "format": "litertlm",
@@ -18679,6 +18720,47 @@
     },
     "forms": {
      "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "f39db13ac90430623483c0ebd46c3e0da687664c82576da80e18de13e2bbc13d": {
+  "read_from": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.529,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7711621120,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 587202560,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 587202560,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
     }
    }
   }

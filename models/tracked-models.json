@@ -9243,6 +9243,168 @@
    "base_revision": "a7042144125ce5ae64f89610e8289647fc000b9a"
   },
   {
+   "id": "nvidia-nemotron-nano-9b-v2",
+   "name": "NVIDIA Nemotron Nano 9B V2",
+   "base": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
+   "released": "2025-08-12",
+   "params_b": 8.89,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-18",
+   "licence": {
+    "tag": "other",
+    "file": null,
+    "sha256": null,
+    "read": "2026-12-20",
+    "declared": null,
+    "note": "NVIDIA Open Model License Agreement (dated 2025-10-24), named under Governing Terms in the card at 6533e8de and read whole on 2026-12-20: \"You are free to create and distribute Derivative Models.\" A made file goes with the agreement text and a Notice file reading \"Licensed by NVIDIA Corporation under the NVIDIA Open Model License\"; its guardrail clause (section 2.1) also binds a made file.",
+    "texts": {}
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
+     "file": "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
+     "revision": "f5fa5b2d1b9c0a3d6cf2abd0c0c7c79b7d13dd6a",
+     "sha256": "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6",
+     "shards": 1,
+     "bytes": 5592629248,
+     "set": "w4h8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
+     "file": "NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm",
+     "revision": "f5fa5b2d1b9c0a3d6cf2abd0c0c7c79b7d13dd6a",
+     "sha256": "865465c513cc1e87ded7bad233bb2846c3392968e8339db0ddaf76a4a5c66f1b",
+     "shards": 1,
+     "bytes": 9072312320,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF",
+     "file": "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf",
+     "revision": "b2daccafb3d123ea94653720a0db1f5db9c698ff",
+     "sha256": "468ea3a6d895ccb5c5b4e4281c7a889e17b3e3ac263339a927e38e8312dc932c",
+     "shards": 1,
+     "bytes": 5339414880,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF",
+     "file": "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf",
+     "revision": "b2daccafb3d123ea94653720a0db1f5db9c698ff",
+     "sha256": "5c43a91e9d200cb2444a8ddc4f1b64c06adca98f86ae390e12c23605dfddef1c",
+     "shards": 1,
+     "bytes": 9458093920,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8",
+     "file": "",
+     "revision": "d7d370f2109aec0e547768267d834188280c5568",
+     "sha256": "f39db13ac90430623483c0ebd46c3e0da687664c82576da80e18de13e2bbc13d",
+     "shards": 1,
+     "bytes": 6145437400,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8",
+     "file": "",
+     "revision": "27db33da2b19a9c92d76e46cfc5a0e9db641a515",
+     "sha256": "3b1c1fc852b788729406ba27166282883426042e02211437263b8999d66e3e26",
+     "shards": 1,
+     "bytes": 10001248040,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_NVIDIA-Nemotron-Nano-9B-v2-MLX-w8__cpu.json"
+      }
+     }
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf (body 4, embedding 4, head 8)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm"
+     ],
+     "llama.cpp": [
+      "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf (body 4, embedding 4, head 8)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": [
+      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm"
+     ],
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf (body 4, embedding 4, head 8)"
+      ]
+     },
+     "mlx-swift": [
+      "mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w4h8"
+     ]
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "weekly_round": false,
+   "base_revision": "6533e8de2c68e4536bf7c411d7a3ce5734111476"
+  },
+  {
    "id": "ministral-3-8b-instruct-2512",
    "name": "Ministral 3 8B",
    "base": "mistralai/Ministral-3-8B-Instruct-2512",
@@ -9651,132 +9813,6 @@
     "aa-phone"
    ],
    "base_revision": "5f69be4e0de6f98024536b997f19ec19b547d852"
-  },
-  {
-   "id": "nvidia-nemotron-nano-9b-v2",
-   "name": "NVIDIA Nemotron Nano 9B V2",
-   "base": "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
-   "released": "2025-08-12",
-   "params_b": 9,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-18",
-   "licence": {
-    "tag": "other",
-    "file": null,
-    "sha256": null,
-    "read": "2026-12-20",
-    "declared": null,
-    "note": "NVIDIA Open Model License Agreement (dated 2025-10-24), named under Governing Terms in the card at 6533e8de and read whole on 2026-12-20: \"You are free to create and distribute Derivative Models.\" A made file goes with the agreement text and a Notice file reading \"Licensed by NVIDIA Corporation under the NVIDIA Open Model License\"; its guardrail clause (section 2.1) also binds a made file.",
-    "texts": {}
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
-     "file": "NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm",
-     "revision": "f5fa5b2d1b9c0a3d6cf2abd0c0c7c79b7d13dd6a",
-     "sha256": "82fb2908775746754020a79f8a2a6cf8f806fbb7757c5e1d2ccdb3cf729d99a6",
-     "shards": 1,
-     "bytes": 5592629248,
-     "set": "w4h8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/NVIDIA-Nemotron-Nano-9B-v2",
-     "file": "NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm",
-     "revision": "f5fa5b2d1b9c0a3d6cf2abd0c0c7c79b7d13dd6a",
-     "sha256": "865465c513cc1e87ded7bad233bb2846c3392968e8339db0ddaf76a4a5c66f1b",
-     "shards": 1,
-     "bytes": 9072312320,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF",
-     "file": "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf",
-     "revision": "b2daccafb3d123ea94653720a0db1f5db9c698ff",
-     "sha256": "468ea3a6d895ccb5c5b4e4281c7a889e17b3e3ac263339a927e38e8312dc932c",
-     "shards": 1,
-     "bytes": 5339414880,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF",
-     "file": "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf",
-     "revision": "b2daccafb3d123ea94653720a0db1f5db9c698ff",
-     "sha256": "5c43a91e9d200cb2444a8ddc4f1b64c06adca98f86ae390e12c23605dfddef1c",
-     "shards": 1,
-     "bytes": 9458093920,
-     "set": "w8",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf (body 4, embedding 4, head 8)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w8": {
-     "litert-lm": [
-      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm"
-     ],
-     "llama.cpp": [
-      "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf"
-     ],
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf (body 4, embedding 4, head 8)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4h8": {
-     "litert-lm": [
-      "litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9B-v2_int4.litertlm"
-     ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_0.gguf (body 4, embedding 4, head 8)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "weekly_round": false,
-   "base_revision": "6533e8de2c68e4536bf7c411d7a3ce5734111476"
   },
   {
    "id": "mimo-v2.6-distill-qwen-9b",
