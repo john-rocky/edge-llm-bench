@@ -5,10 +5,11 @@
     python3 scripts/model_bits.py unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf
     python3 scripts/model_bits.py mlx-community/Qwen3.5-0.8B-MLX-4bit          # a safetensors folder
     python3 scripts/model_bits.py /local/path/model.gguf
+    python3 scripts/model_bits.py /local/path/model.pte
     python3 scripts/model_bits.py --compare A B [C ...]                        # group by group; exit 1 = they differ
 
-Hub files are read by HTTP range requests: headers and metadata only, no weight bytes, no full download.
-Three formats, one output. Each large weight (rank >= 2, at least 65,536 elements) falls in one group:
+Hub files are read by HTTP range requests for headers and metadata, without a full download.
+Four formats, one output. Each large weight (rank >= 2, at least 65,536 elements) falls in one group:
 
     embedding   the token embedding table (a tied table is also the output head)
     head        the output projection, when it is stored on its own
@@ -187,7 +188,7 @@ def hub_files(repo: str, revision: str = "main") -> tuple[str, dict[str, dict]]:
                          for s in info["siblings"]}
 
 
-# ---------------------------------------------------------------- the tally all three formats share
+# ---------------------------------------------------------------- the tally all formats share
 def numel(shape) -> int:
     n = 1
     for d in shape:
@@ -555,6 +556,459 @@ def read_litertlm(src) -> dict:
     return tally.result("litertlm", sections=sections)
 
 
+# ---------------------------------------------------------------- ExecuTorch (.pte), v1.5.1
+# Slot numbers below are zero-based, including both slots of a FlatBuffer union.
+# Storage is always (absolute file offset, byte count), even for inline buffers.
+def _require(ok, reason: str) -> None:
+    if not ok:
+        raise ValueError(reason)
+
+
+def _disjoint(ranges) -> None:
+    end = 0
+    for start, size in sorted(ranges):
+        _require(start >= end and size > 0, f"overlapping or empty PTE storage at {start}")
+        end = start + size
+
+
+class _PteSection:
+    """Bound every FlatBuffer read (including vectors and vtables) to its own payload."""
+    def __init__(self, src, start, size):
+        self.src, self.start, self.end = src, start, start + size
+        _require(0 <= start < self.end <= src.size, f"invalid PTE section at {start}")
+
+    def check(self, pos, size):
+        _require(self.start <= pos and 0 <= size <= self.end - pos, f"outside PTE section at {pos}")
+
+    def read(self, pos, size):
+        self.check(pos, size)
+        _require(size <= 4_000_000, "oversized PTE metadata vector")
+        return self.src.read(pos, size)
+
+    def prefetch(self, positions):
+        for pos in positions:
+            self.check(pos, 4)
+        self.src.prefetch(positions)
+
+
+class _PteFB(FlatBuffer):
+    def __init__(self, src, start, size):
+        super().__init__(_PteSection(src, start, size), start, start + size)
+
+    def table(self, fields, slot):
+        _require(slot in fields, f"missing table in slot {slot} at {self.start}")
+        return self.fields(self.deref(fields[slot]))
+
+    def fields(self, table):
+        vt = table - self.num(table, "i")
+        length, size = self.num(vt, "H"), self.num(vt + 2, "H")
+        _require(4 <= length <= 128 and not length % 2 and size >= 4, "invalid PTE vtable")
+        self.src.check(table, size)
+        fields = super().fields(table)
+        _require(all(table + 4 <= p < table + size for p in fields.values()), "invalid PTE field offset")
+        return fields
+
+    def vector(self, fields, slot, item_size=1):
+        pos = self.deref(fields[slot])
+        size = self.num(pos) * item_size
+        self.src.check(pos + 4, size)
+        return pos + 4, size
+
+    def layout(self, fields, slot, rank):
+        _require(rank <= 8 and self.count(fields, slot) == rank and
+                 (not rank or self.src.read(*self.vector(fields, slot)) == bytes(range(rank))),
+                 "unsupported PTE tensor dimension order")
+
+
+class _Pte:
+    """Resolve Program storage before interpreting any weights. See schema/program.fbs."""
+    def __init__(self, src):
+        self.src = src
+        root, magic = struct.unpack("<I4s", src.read(0, 8))
+        _require(magic == b"ET12", "unsupported PTE identifier (expected ET12)")
+        length, base = src.size, 0
+        extended = src.read(8, 4)
+        _require(not extended.startswith(b"eh") or extended == b"eh00", "unsupported PTE extended header")
+        if extended == b"eh00":
+            header, length, base, span = struct.unpack("<IQQQ", src.read(12, 28))
+            _require(header == 32 and 40 <= root < length <= base and base + span == src.size,
+                     "invalid PTE extended header or truncated segment data")
+        f = self.fb = _PteFB(src, 0, length)
+        p = self.program = f.root()
+        _require(f.scalar(p, 0) == 0 and not f.count(p, 6), "unsupported PTE version or mutable storage")
+        segments = [(base + f.scalar(t, 0, "Q"), f.scalar(t, 1, "Q")) for t in f.tables(p, 4)]
+        _require(not segments or base and all(a + n <= src.size for a, n in segments),
+                 "PTE segment outside file or missing extended header")
+        self.segments = segments
+        self.constant_segment = set()
+        self.inline = [f.vector(t, 0) for t in f.tables(p, 3)]
+        self.constants = [f.vector(t, 0) for t in f.tables(p, 2)]
+        _disjoint(segments + self.inline + self.constants[1:])
+        cs = f.table(p, 5) if 5 in p else {}
+        if f.count(cs, 1):
+            _require(not self.constants, "ambiguous inline and segmented PTE constants")
+            start, size = segments[f.scalar(cs, 0)]
+            self.constant_segment.add((start, size))
+            pos, n = f.vector(cs, 1, 8)
+            offsets = [v for v, in struct.iter_unpack("<Q", f.src.read(pos, n))] + [size]
+            _require(offsets[:2] == [0, 0], "invalid PTE constant segment offsets")
+            self.constants = [(start + a, b - a) for a, b in zip(offsets, offsets[1:])]
+            _disjoint(self.constants[1:])
+        _require(self.constants and self.constants[0][1] == 0, "missing PTE constant buffer sentinel")
+        self.named = {}
+        for t in f.tables(p, 7):
+            key = f.string(t, 0)
+            _require(key and key not in self.named and "\ufffd" not in key, "invalid or duplicate PTE named key")
+            self.named[key] = segments[f.scalar(t, 1)]
+        _require(not self.constant_segment.intersection(self.named.values()), "aliased PTE constant segment")
+        self.used = set()
+        self.audit = []
+
+    def named_range(self, key):
+        _require(key in self.named, f"pte-external-data-unresolved: {key}")
+        self.used.add(key)
+        return self.named[key]
+
+    def add(self, role, shape, width, form, codes, metadata, consumer, evidence):
+        _require(len(shape) == 2 and min(shape) > 0 and numel(shape) >= MIN_WEIGHTS
+                 and codes[1] * 8 == numel(shape) * width, f"{consumer}: inconsistent shape or packed size")
+        self.audit.append(dict(role=role, shape=shape, width=width, form=form, storage=codes,
+                               code_bits=codes[1] * 8, metadata=metadata, metadata_bits=sum(n * 8 for _, n in metadata),
+                               consumer=consumer, evidence=evidence))
+
+    def result(self, backend, layers, vocab):
+        _require(self.used == self.named.keys(), "unresolved or unused PTE named constants")
+        _disjoint([r for row in self.audit for r in [row["storage"], *row["metadata"]]])
+        # Qwen3 dense decoder in execution order: Q, K, V, O, gate, up, down.
+        # Check the checkpoint inventory independently of all encoded types and byte lengths.
+        _require((layers, vocab) == (28, 151936), "no verified PTE checkpoint inventory for these dimensions")
+        hidden, query, kv, ff = 1024, 16 * 128, 8 * 128, 3072
+        layer = [[query, hidden], [kv, hidden], [kv, hidden], [hidden, query],
+                 [ff, hidden], [ff, hidden], [hidden, ff]]
+        table = [vocab, hidden]
+        expected = [("embedding", table)] + [("body", shape) for shape in layer] * layers + [("head", table)]
+        _require([(r["role"], r["shape"]) for r in self.audit] == expected,
+                 "incomplete or ambiguous PTE decoder inventory, including embedding and separate logits head")
+        tally = Tally()
+        for r in self.audit:
+            tally.add(r["role"], numel(r["shape"]), r["width"], r["code_bits"] + r["metadata_bits"], r["form"])
+        return tally.result("pte", backend=backend, audit=self.audit)
+
+
+def _pte_xnn(pte, payload, args, shapes, logits):
+    """XH00 wrapper and XN01 graph, backends/xnnpack/serialization/schema.fbs."""
+    start, size = payload
+    _require(size >= 30, "short XNNPACK header")
+    magic, header, off, length, data, span = struct.unpack("<4x4sHIIIQ", pte.src.read(start, 30))
+    _require(magic == b"XH00" and header == 30 and off >= header and off + length <= data
+             and data + span == size, "invalid XNNPACK wrapper offsets")
+    f = _PteFB(pte.src, start + off, length)
+    _require(f.src.read(f.start + 4, 4) == b"XN01", "unknown XNNPACK graph identifier")
+    g = f.root()
+    _require(f.string(g, 0) == "0" and not (g.keys() & {6, 7}), "unsupported XNNPACK graph version or buffers")
+    buffers = []
+    for t in f.tables(g, 8):
+        offset, n, name = f.scalar(t, 0, "Q"), f.scalar(t, 1, "Q"), f.string(t, 2)
+        if name:
+            loc = pte.named_range(name)
+            _require(offset == 2**64 - 1 and n == loc[1], "XNNPACK named buffer offset or size mismatch")
+        else:
+            _require(offset + n <= span, "XNNPACK constant outside data region")
+            loc = start + data + offset, n
+        buffers.append(loc)
+    _require(buffers and buffers[0][1] == 0, "invalid XNNPACK constant sentinel")
+    used = set()
+
+    def buffer(idx, size):
+        _require(0 < idx < len(buffers) and buffers[idx][1] == size, "XNNPACK constant buffer size or index")
+        used.add(idx)
+        return buffers[idx]
+
+    inputs, outputs = f.ints(g, 4), f.ints(g, 5)
+    external = inputs + outputs
+    _require(len(set(external)) == len(external) == f.scalar(g, 3) == len(args) and min(external) >= 0,
+             "ambiguous XNNPACK external IDs")
+    values, constants = [], set()
+    for i, value in enumerate(f.tables(g, 2)):
+        kind, union = f.scalar(value, 0, "B"), f.table(value, 1)
+        _require(kind in (1, 2), "unknown XNNPACK value union")
+        tensor = f.table(union, 0) if kind == 2 else union
+        quant = f.scalar(union, 1, "B") if kind == 2 else 0
+        dtype, dims, idx = f.scalar(tensor, 0, "h"), f.ints(tensor, 2), f.scalar(tensor, 3)
+        _require(f.scalar(tensor, 6) == i and len(dims) == f.scalar(tensor, 1) and dims and min(dims) > 0,
+                 "invalid XNNPACK tensor ID or dimensions")
+        if i in external:
+            pos = external.index(i)
+            _require(not idx and f.scalar(tensor, 4) == pos and f.scalar(tensor, 5) == (1 if i in inputs else 2)
+                     and dims == (shapes[args[pos]] or [1]), "XNNPACK delegate argument mismatch")
+        else:
+            _require(not f.scalar(tensor, 5), "unmapped XNNPACK external tensor")
+        if idx:
+            constants.add(i)
+        else:
+            _require((kind, dtype, quant) in ((1, 1, 0), (1, 2, 0), (2, 9, 3)),
+                     "unsupported XNNPACK activation or missing constant")
+        values.append((dims, idx, dtype, quant, union, kind))
+    _require(max(external) < len(values), "missing XNNPACK external value")
+    # Tensor ID slots for nodes other than FullyConnected, including Concatenate2 (32).
+    operands = {1: (0, 1, 2), 4: (0, 1), 15: (0, 1, 2), 18: (0, 1),
+                27: (0, 1), 32: (1, 2, 5), 40: (0, 1)}
+    projected = set()
+    for node in f.tables(g, 1):
+        op = f.scalar(node, 0, "B")
+        params = f.table(node, 1)
+        if op != 2:  # elementwise, concatenate and dynamic activation conversion
+            _require(op in operands, f"unknown XNNPACK node {op}")
+            _require(all(not values[f.scalar(params, k)][1] for k in operands[op]),
+                     "XNNPACK filter used outside fully connected")
+            continue
+        x, weight, bias, out, flags = (f.scalar(params, k) for k in range(5))
+        _require(weight in constants and not values[x][1] and out in outputs and out not in projected
+                 and bias == 0xffffffff and not flags,
+                 "ambiguous XNNPACK fully connected operands")
+        projected.add(out)
+        constants.remove(weight)
+        shape, idx, dtype, quant, union, kind = values[weight]
+        _require(len(shape) == 2 and values[x][0][-1] == shape[1]
+                 and values[out][0] == values[x][0][:-1] + shape[:1], "XNNPACK linear shape mismatch")
+        rows, cols = shape
+        meta = []
+        if (dtype, quant) in ((10, 4), (8, 1), (6, 1)):
+            q = f.table(union, 2)
+            width = 8 if dtype == 6 else 4
+            grouped = quant == 4
+            group = f.scalar(q, 2, "i") if grouped else cols
+            _require(not f.scalar(q, 1) and group > 0 and cols % group == 0 and cols * width % 8 == 0
+                     and not (grouped and 3 in q), "invalid XNNPACK group size, packing or axis")
+            count = rows * (cols // group)
+            scale_idx = f.scalar(q, 4 if grouped else 2)
+            declared = f.scalar(q, 5 if grouped else 3)
+            if scale_idx:
+                _require(declared == count and not f.count(q, 0), "XNNPACK scale count mismatch")
+                meta.append(buffer(scale_idx, count * (2 if grouped else 4)))
+            else:
+                _require(f.count(q, 0) == count and declared in (0, count), "XNNPACK inline scale count mismatch")
+                meta.append(f.vector(q, 0, 4))
+            form = f"qbint4 group {group}" if grouped else f"qcint{width} per channel"
+        elif dtype in (1, 2) and kind == 1:
+            width, form = (32, "FP32") if dtype == 1 else (16, "FP16")
+        else:
+            raise ValueError(f"xnnpack-unknown-packing: datatype {dtype}, quantization {quant}")
+        role = "head" if args[external.index(out)] == logits else "body"
+        pte.add(role, shape, width, form, buffer(idx, rows * cols * width // 8), meta,
+                "XNNFullyConnected", node[1])
+    _require(not constants and used == set(range(1, len(buffers))), "unconsumed XNNPACK constants")
+
+
+def _pte_mlx(pte, payload, args, shapes, logits):
+    """MLXGraph v1. Tid is an inline uint32 struct, not a table offset."""
+    start, size = payload
+    _require(size >= 24, "short MLX header")
+    magic, data, span = struct.unpack("<4x4sQQ", pte.src.read(start, 24))
+    _require(magic == b"MLX0" and data == size and not span, "mlx-delegate-format-unverified: header")
+    f = _PteFB(pte.src, start + 24, data - 24)
+    g = f.root()
+    nc, ni, no, nm, nt = (f.scalar(g, i) for i in range(1, 6))
+    meta = f.tables(g, 14)
+    _require(f.string(g, 0) == "1" and len(meta) == nc + ni + no + nm and no == 1
+             and ni + no == len(args) and args[-1] == logits, "unsupported MLX graph version or I/O")
+
+    def slot(t):
+        _require(not f.scalar(t, 1, "B"), "MLX non-tensor slot")
+        return f.scalar(t, 0)
+
+    names = {}
+    for t in f.tables(g, 13):
+        i = slot(f.table(t, 1))
+        name = f.string(t, 0)
+        _require(i < len(meta) and i not in names and name, "invalid MLX named slot")
+        names[i] = name
+    _require(len(set(names.values())) == len(meta), "ambiguous or missing MLX slot name")
+    io = [slot(t) for k in (10, 11, 12) for t in f.tables(g, k)]
+    _require(io == list(range(nc, len(meta))) and [f.count(g, k) for k in (10, 11, 12)] == [ni, no, nm],
+             "ambiguous MLX slot map")
+    constants = {}
+    for i, t in enumerate(meta):
+        shape = [f.scalar(d, 0, "i", -1) for d in f.tables(t, 0)]
+        dtype = f.scalar(t, 1, "b")
+        f.layout(t, 2, len(shape))
+        if i < nc:
+            loc = pte.named_range(names[i])
+            _require(dtype in (6, 28) and all(d > 0 for d in shape) and loc[1] == numel(shape) * 4,
+                     f"MLX tensor {i}: inconsistent dtype, shape or segment size")
+            constants[i] = dtype, shape, loc
+        elif i < nc + ni + no:
+            outer = shapes[args[i - nc]]
+            _require(len(shape) == len(outer) and all(a in (-1, b) for a, b in zip(shape, outer)),
+                     "MLX argument shape mismatch")
+    chains = f.tables(g, 7)
+    main, init = f.scalar(g, 8), f.scalar(g, 9, "i", -1)
+    _require(len(chains) == 2 and {main, init} == {0, 1}, "unverified MLX instruction chains")
+
+    def operations(index):
+        for ins in f.tables(chains[index], 0):
+            yield f.scalar(ins, 0, "B"), f.table(ins, 1), ins[1]
+
+    # emit_quantized_biases writes a scalar placeholder, then an init-chain
+    # Multiply(scales, -offset) builds the real biases in memory.
+    biases = {}
+    for op, t, _ in operations(init):
+        _require(op == 19 and {0, 1, 2} <= t.keys(), "unknown MLX bias initialization")
+        scales, factor, dest = (f.num(t[k]) for k in range(3))
+        _require(dest not in biases and constants[dest][:2] == constants[factor][:2] == (6, []),
+                 "ambiguous MLX bias slots")
+        biases[dest] = scales, constants[factor][2]
+    # Tensor slots on the other supported ops. A packed matrix or scales
+    # used by a second kind of consumer would make its role ambiguous.
+    tensors = {2: (0, 1), 4: (0,), 8: (0, 1), 9: (0, 1, 2), 11: (0, 1, 4), 12: (0, 1, 2, 3, 5),
+               13: (0, 1, 2), 14: (), 18: (0,), 19: (0, 1, 2), 27: (0, 1), 40: (0, 1),
+               41: (0, 1), 45: (0, 1), 51: (0, 1, 2)}
+    matrices = {i for i, (_, shape, _) in constants.items() if len(shape) >= 2}
+    factors, consumed = {}, set()
+    for op, t, evidence in operations(main):
+        if op != 121:  # QuantizedMatmulNode
+            _require(op in tensors, f"mlx-delegate-format-unverified: op {op}")
+            _require(not matrices.intersection(f.num(t[k]) for k in tensors[op] if k in t),
+                     "MLX matrix has another consumer")
+            continue
+        x, w, scales, out, bias = (f.num(t[k]) for k in range(5))
+        group, bits = f.scalar(t, 5, "i"), f.scalar(t, 6, "i")
+        _require(f.string(t, 7) == "affine" and f.scalar(t, 8, "B", 1) == 1
+                 and group in (32, 64, 128) and bits in (2, 3, 4, 5, 6, 8), "unsupported MLX quantized matmul")
+        _require((x in io[:ni] or len(meta) <= x < len(meta) + nt)
+                 and (out == io[ni] or len(meta) <= out < len(meta) + nt),
+                 "invalid MLX matmul input or output slot")
+        wt, packed, codes = constants[w]
+        st, scale_shape, scale_loc = constants[scales]
+        _require(wt == 28 and st == 6 and len(packed) == len(scale_shape) == 2
+                 and packed[0] == scale_shape[0] and packed[1] * 32 == scale_shape[1] * group * bits,
+                 "MLX packed shape, bits and scale groups disagree")
+        shape = [packed[0], scale_shape[1] * group]
+        if x in io[:ni]:
+            _require(shapes[args[io.index(x)]][-1] == shape[1], "MLX input feature dimension mismatch")
+        _require(out != io[ni] or shapes[logits][-1] == shape[0], "MLX logits dimension mismatch")
+        _require(bias in biases and biases[bias][0] == scales, "MLX bias does not match scales")
+        _, factor = biases.pop(bias)
+        metadata = [scale_loc]
+        if factor not in factors:  # charge the shared scalar only on its first use
+            metadata.append(factor)
+            factors[factor] = struct.unpack("<f", pte.src.read(*factor))[0]
+        _require(factors[factor] == -(1 << (bits - 1)), "MLX bias offset mismatch")
+        consumed.update((w, scales))
+        pte.add("head" if out == io[ni] else "body", shape, bits, f"affine uint32 {bits}-bit group {group}",
+                codes, metadata, "QuantizedMatmulNode", evidence)
+    _require(not biases and consumed == matrices, "unconsumed MLX matrix or bias initialization")
+
+
+def _pte_forward(pte, plan):
+    f = pte.fb
+    inputs, outputs = f.ints(plan, 3), f.ints(plan, 4)
+    _require(len(outputs) == 1 and inputs and min(inputs + outputs) >= 0, "unsupported PTE decoder I/O")
+    logits = outputs[0]
+    values = f.tables(plan, 2)
+    tags = [f.scalar(v, 0, "B") for v in values]
+    vals = [f.table(v, 1) for v in values]
+    shapes, types, stored = {}, {}, {}
+    for i, (tag, t) in enumerate(zip(tags, vals)):
+        if tag != 5:  # KernelTypes.Tensor
+            continue
+        shape, dtype, idx = f.ints(t, 2), f.scalar(t, 0, "b"), f.scalar(t, 5)
+        shapes[i], types[i] = shape, dtype
+        if 9 in t:
+            extra = f.table(t, 9)
+            _require(not f.scalar(extra, 2, "B"), f"pte-external-data-unresolved: {f.string(extra, 1)}")
+        if not idx:
+            continue
+        _require(6 not in t and not any(f.scalar(t, k, "b") for k in (7, 8)) and not f.scalar(t, 1)
+                 and all(d > 0 for d in shape) and dtype in (1, 6), "unsupported PTE constant or allocation")
+        f.layout(t, 3, len(shape))
+        loc = pte.constants[idx]
+        _require(loc[1] == numel(shape) * (1 if dtype == 1 else 4), f"PTE constant {idx} size mismatch")
+        stored[i] = loc
+    _require(set(stored.values()) == set(pte.constants[1:]), "unreferenced PTE constant buffers")
+    _require(not stored.keys() & set(inputs + outputs), "PTE constant aliases decoder I/O")
+    ops = [(f.string(t, 0), f.string(t, 1)) for t in f.tables(plan, 6)]
+    delegates = f.tables(plan, 7)
+    backends = {f.string(d, 0) for d in delegates}
+    _require(len(backends) == 1, "missing or mixed PTE delegates")
+    backend = backends.pop()
+    reader = {"XnnpackBackend": _pte_xnn, "MLXBackend": _pte_mlx}.get(backend)
+    _require(reader, f"unsupported PTE delegate {backend}")
+    called, payloads, lookups, rotary = set(), set(), set(), set()
+    lookup_output, delegated = None, set()
+    chains = f.tables(plan, 5)
+    _require(len(chains) == 1, "unsupported PTE decoder control flow")
+    for ins in f.tables(chains[0], 2):
+        kind, call = f.scalar(ins, 0, "B"), f.table(ins, 1)
+        idx, args = f.scalar(call, 0, "i"), f.ints(call, 1)
+        _require(idx >= 0 and args and min(args) >= 0 and max(args) < len(vals), "invalid PTE call indices")
+        matrices = {i for i in args if i in stored and len(shapes[i]) >= 2}
+        if kind == 2:  # DelegateCall
+            _require(not matrices and idx not in called, "ambiguous PTE delegate constant or repeated call")
+            ref = f.table(delegates[idx], 1)
+            location, index = f.scalar(ref, 0, "B"), f.scalar(ref, 1)
+            _require(location in (0, 1), "pte-external-data-unresolved: delegate")
+            payload = (pte.inline if not location else pte.segments)[index]
+            called.add(idx)
+            payloads.add(payload)
+            delegated.update(args)
+            reader(pte, payload, args, shapes, logits)
+            continue
+        _require(kind == 1, f"unsupported PTE instruction {kind}")
+        op, overload = ops[idx]
+        if (op, overload) == ("quantized_decomposed::embedding_byte", "dtype_out"):
+            _require(len(args) == 9 and not lookups, "ambiguous PTE embedding")
+            w, s, z, lo, hi, tokens, dtype, out, result = args
+            shape = shapes[w]
+            _require(matrices == {w} and len(shape) == 2 and types[w] == 1 and types[s] == 6
+                     and shapes[s] == shape[:1] and tags[z] == 1 and tokens in inputs and types[tokens] == 4
+                     and out == result and types[out] == 6 and shapes[out] == shapes[tokens] + shape[1:]
+                     and shapes[logits][-1] == shape[0] and s in stored
+                     and all(tags[i] == 2 and f.scalar(vals[i], 0, "q") == n
+                             for i, n in ((lo, -128), (hi, 127), (dtype, 6))), "invalid PTE embedding_byte operands")
+            pte.add("embedding", shape, 8, "INT8 per row", stored[w], [stored[s]], op, ins[1])
+            lookups.add(w)
+            lookup_output = out
+        elif matrices:
+            _require(op == "aten::slice_copy" and matrices == {args[0]} and types[args[0]] == 6
+                     and shapes[args[0]] == [4096, 128], "unclassified PTE constant matrix")
+            rotary.add(args[0])
+    _require(lookup_output in delegated and lookups | rotary == {i for i in stored if len(shapes[i]) >= 2}
+             and len(rotary) == (2 if backend == "XnnpackBackend" else 0), "unresolved PTE lookup or rotary constants")
+    _require(len(called) == len(delegates) and len(payloads) == len(called) and set(pte.inline) <= payloads,
+             "unused or aliased PTE delegate")
+    data = pte.constant_segment | set(pte.named.values())
+    _require(not (data & payloads) and data | payloads == set(pte.segments + pte.inline),
+             "unresolved or aliased PTE segments")
+    return backend
+
+
+def read_pte(src) -> dict:
+    """Read verified ET12 decoder layouts. Raise ValueError for the bench's whole-file unread path."""
+    try:
+        pte = _Pte(src)
+        f = pte.fb
+        decoder, metadata = None, {}
+        for plan in f.tables(pte.program, 1):
+            name = f.string(plan, 0)
+            if name in ("forward", "text_decoder"):
+                _require(decoder is None, "multiple PTE decoder methods")
+                decoder = plan
+                continue
+            values = f.tables(plan, 2)
+            _require(not f.count(plan, 3) and not f.count(plan, 7) and len(values) == 1
+                     and f.ints(plan, 4) == [0] and f.scalar(values[0], 0, "B") in (2, 3)
+                     and not any(f.count(c, 2) for c in f.tables(plan, 5)) and name not in metadata,
+                     f"unverified PTE method {name}")
+            if f.scalar(values[0], 0, "B") == 2:
+                metadata[name] = f.scalar(f.table(values[0], 1), 0, "q")
+        _require(decoder is not None, "missing PTE decoder method")
+        backend = _pte_forward(pte, decoder)
+        return pte.result(backend, metadata.get("get_n_layers"), metadata.get("get_vocab_size"))
+    except (IndexError, KeyError, struct.error) as e:
+        raise ValueError(f"PTE: missing or invalid field or index ({e})") from e
+
+
 # ---------------------------------------------------------------- one entry for every format
 def shard_names(name: str, names) -> list[str]:
     """Every shard of a split GGUF (x-00001-of-00003.gguf), or the file alone."""
@@ -603,6 +1057,10 @@ def read_model(ref: str, revision: str = "main") -> dict:
             shards, index = [LocalFile(path / n) for n in mlx_shards([p.name for p in path.iterdir()])], path / MLX_INDEX
             return {"ref": ref, **read_mlx(json.loads((path / "config.json").read_text()), shards,
                                            json.loads(index.read_text()) if index.exists() else None)}
+        if path.suffix == ".pte":
+            src = LocalFile(path)
+            with src.fh:
+                return {"ref": ref, **read_pte(src)}
         if path.suffix == ".gguf":
             names = shard_names(path.name, [p.name for p in path.parent.iterdir()])
             return {"ref": ref, **read_gguf([LocalFile(path.parent / n) for n in names])}
@@ -624,8 +1082,11 @@ def read_model(ref: str, revision: str = "main") -> dict:
     else:
         if name not in files:
             raise ValueError(f"{repo} has no file {name}")
-        weights = shard_names(name, files)
-        out = read_gguf([opened(n) for n in weights]) if name.endswith(".gguf") else read_litertlm(opened(name))
+        if name.endswith(".pte"):
+            weights, out = [name], read_pte(opened(name))
+        else:
+            weights = shard_names(name, files)
+            out = read_gguf([opened(n) for n in weights]) if name.endswith(".gguf") else read_litertlm(opened(name))
     return {"ref": ref, "repo": repo, "revision": commit,
             "files": {n: files[n] for n in sorted(weights)}, **out}
 
