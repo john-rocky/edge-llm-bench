@@ -1,0 +1,83 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T11:41:40+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "2DBB80B1-CDBE-42A0-8A9E-2EC9FDC19C7A": [],
+    "33F63076-2F26-409D-AD67-B3F8FA212951": [],
+    "7B728364-B820-4717-AE39-17D7AF05C91C": []
+   }
+  },
+  "litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-31744-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 1,
+   "runs_off": 0,
+   "detail": "1 of 1 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI on a phone can do that a cloud model cannot: 1. **Real-time, low-latency processing:** On-device AI can perform com…",
+   "run_rules": {
+    "DFB43A41-17AC-4567-9BF4-BB170414AD46": []
+   }
+  },
+  "litert-lm-cpu litert-community/gemma-4-E2B-it-litert-lm long-context-31744-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 1,
+   "runs_off": 0,
+   "detail": "1 of 1 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI on a phone can do that a cloud model cannot: 1. **Real-time, low-latency processing of local sensor data:** On-devi…",
+   "run_rules": {
+    "0DA83381-CA6D-41B5-8A44-823D67AEF3F0": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-31744-gen256 (b12986)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 1,
+   "runs_off": 0,
+   "detail": "1 of 1 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do that a cloud model generally cannot: 1. **Real-time, ultra-low-latency sensor fusion:** On-device AI can pro…",
+   "run_rules": {
+    "498DACCD-61F6-446F-A5FA-C743997880D4": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "148734C4-48F0-4A7A-9D0F-8546F85DC8B4": [],
+    "6A4E6B6E-9588-4E55-87C9-4694B649F27B": [],
+    "962679A9-1A45-4EDE-9594-3D4AA9D562AA": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-31744-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 1,
+   "runs_off": 0,
+   "detail": "1 of 1 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do that a cloud model might not, with two full sentences of explanation for each: 1. **Real-time, offline proce…",
+   "run_rules": {
+    "41112474-99BC-4BA4-8736-949C0AF635FC": []
+   }
+  }
+ }
+}
