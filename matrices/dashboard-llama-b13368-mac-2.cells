@@ -2,7 +2,7 @@
 # b12986 -> b13368, environment.lock.json arms.llama.cpp since 2026-12-21). The session anchor row, then every
 # llama.cpp line of the sources below, each byte-identical to its source line. This week's b12986 rows stay as
 # the previous version's points.
-# Sources: matrices/dashboard-tracked-v1-mac.cells matrices/dashboard-nk-context-v1-mac-qwen06.cells matrices/dashboard-nk-context-v1-mac-gemmae2b.cells
+# Sources: matrices/dashboard-tracked-v1-mac.cells
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
@@ -12,17 +12,3 @@ mac llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 long-context-1024-gen256 runs
 mac llama.cpp Qwen/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-3072-gen256 runs=1 context-tokens=4096
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-31744-gen256 runs=1 context-tokens=32768
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=100 context-tokens=2048
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 cooldown=100 context-tokens=4096
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-7168x256 runs=4 cooldown=100 context-tokens=8192
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=100 context-tokens=16384
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 cooldown=100 context-tokens=32768
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-3072-gen256 runs=1 context-tokens=4096
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-31744-gen256 runs=1 context-tokens=32768
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-3072x256 runs=4 cooldown=300 context-tokens=4096
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-7168x256 runs=4 cooldown=300 context-tokens=8192
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-15360x256 runs=4 cooldown=300 context-tokens=16384
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-31744x256 runs=4 cooldown=300 context-tokens=32768
