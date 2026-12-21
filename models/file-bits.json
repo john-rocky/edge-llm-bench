@@ -1187,6 +1187,47 @@
    }
   }
  },
+ "0e27564db8608fd13fdf51e23d63746c1cef2cc47db5360664cab93c123b501d": {
+  "read_from": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
+  "format": "mlx",
+  "bpw": 5.187,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7969177600,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "0e516292eca02eec2755f286d1a1e93e5756209a6b31d90a7557e6880a5b0b03": {
   "read_from": "mlboydaisuke/G9v3-3B-MLX-w8",
   "format": "mlx",
@@ -3091,6 +3132,36 @@
    }
   }
  },
+ "2e1cb38605c7077b68a0f8026b71cc083c21d29b366b27ec0af4fe1988449447": {
+  "read_from": "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.459,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1035993088,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 134217728,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "2ea801949d760cdf1a2cc04a54262c22c3c0c54f0769d57760c9adeb0e59233f": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q4_0.gguf",
   "format": "gguf",
@@ -3472,6 +3543,36 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "33993a717a5445a8cf4a449344e72338ac920820e5ed6376ca88d87aec5d28ff": {
+  "read_from": "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.459,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1035993088,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 134217728,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
     }
    }
   }
@@ -9344,6 +9445,47 @@
    }
   }
  },
+ "7c88379a6c5414229beca45fc8612147f90decf47bbda5dcb2db25b107b314d9": {
+  "read_from": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+  "format": "mlx",
+  "bpw": 5.425,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1981808640,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 267386880,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 267386880,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "7cef807d864aed1cbb9b93623df3724bb5d19a943fca01c56146dda78004233a": {
   "read_from": "unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0.gguf",
   "format": "gguf",
@@ -12495,6 +12637,47 @@
    }
   }
  },
+ "a3554faa56f61daa2f22163b78d680600d444a826ebc26857c6c609743eb29ef": {
+  "read_from": "mlboydaisuke/MiniCPM5-1B-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 6.485,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 679477248,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 200540160,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 200540160,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "a3b9a31463b50cac337d034726deb40c90a4da8c0173ce0eba4adfaac70229fe": {
   "read_from": "mlx-community/Qwen3.5-4B-MLX-4bit",
   "format": "mlx",
@@ -15502,6 +15685,36 @@
     },
     "forms": {
      "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
+ "c931a4469f94c73b567011b3caf9fae3b741d1e84c5504bc05cc640f78062ec2": {
+  "read_from": "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8",
+  "format": "mlx",
+  "bpw": 5.389,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 2434793472,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
     }
    }
   }

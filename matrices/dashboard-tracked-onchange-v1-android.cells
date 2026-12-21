@@ -38,12 +38,16 @@ android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=
 android litert-lm litert-community/MiniCPM5-1B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM5-1B_dynamic_wi8_afp32.litertlm context-tokens=2048
 android llama.cpp openbmb/MiniCPM5-1B-GGUF long-context-1024-gen256 file=MiniCPM5-1B-Q8_0.gguf context-tokens=2048
 
+# --- MiniCPM5-1B w4h8: no rows, no file that passed the answer check: litert-lm
+
 # --- LFM2.5-1.2B-Instruct w8 ---
 #   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision c223e2e7893b content ed8201f88a1a
 #   LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf revision 8ed288026e23 content f6b981dcb869
 android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=cpu file=LFM2.5-1.2B-Instruct_int8.litertlm context-tokens=2048
 android litert-lm litert-community/LFM2.5-1.2B-Instruct long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Instruct_int8.litertlm context-tokens=2048
 android llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF long-context-1024-gen256 file=LFM2.5-1.2B-Instruct-Q8_0.gguf context-tokens=2048
+
+# --- LFM2.5-1.2B-Instruct w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- LFM2.5-1.2B-JP w8 ---
 #   litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm revision 3cd6210ed827 content 98b3e9bdb2ea
@@ -65,6 +69,8 @@ android llama.cpp LiquidAI/LFM2.5-1.2B-JP-202606-GGUF long-context-1024-gen256 f
 android litert-lm litert-community/LFM2.5-1.2B-Thinking long-context-1024-gen256 backend=cpu file=LFM2.5-1.2B-Thinking_int8.litertlm context-tokens=2048
 android litert-lm litert-community/LFM2.5-1.2B-Thinking long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM2.5-1.2B-Thinking_int8.litertlm context-tokens=2048
 android llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF long-context-1024-gen256 file=LFM2.5-1.2B-Thinking-Q8_0.gguf context-tokens=2048
+
+# --- LFM2.5-1.2B-Thinking w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -97,6 +103,8 @@ android llama.cpp Caldalis/MiniTranslator-2B-GGUF long-context-1024-gen256 coold
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
+# --- MiniCPM5-2B w4e8: its rows are in matrices/dashboard-samebits-v1-*.cells
+
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
 #   LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0.gguf revision a759abdc5955 content 36bddde1745f
@@ -117,6 +125,8 @@ android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF long-context-1024-gen256 cooldown=
 android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=cpu cooldown=300 file=LFM2.5-2.6B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=LFM2.5-2.6B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp LiquidAI/LFM2.5-2.6B-GGUF long-context-1024-gen256 cooldown=300 file=LFM2.5-2.6B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+
+# --- LFM2.5-2.6B w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- G9v3-3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
@@ -162,7 +172,7 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Granite 4.2 8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Granite 4.2 8B w4e8: no rows, no file that passed the answer check: litert-lm
 
 # --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 

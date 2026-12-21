@@ -1,0 +1,41 @@
+{
+ "ref": "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8",
+ "runtime": "mlx-swift",
+ "sha256": "c931a4469f94c73b567011b3caf9fae3b741d1e84c5504bc05cc640f78062ec2",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-21",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "\nThe user asks: \"What is the capital of France? Answer in one short sentence.\" This is a straightforward factual question. The capital of France is Paris. I need to answer in one short sentence. So something like \"The capital of France is Paris.\" That's one sentence, short. No extra formatting. Should be fine.\n</think>\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "(?<![\\d.,/\\-−])42(?!\\d|[.,/]\\d|e\\d)",
+   "text": "The user is asking a simple arithmetic question: \"What is 12 plus 30?\"\nThe constraint is \"Answer with the number only.\"\n\nCalculation: 12 + 30 = 42.\nThe result is 42.\nThe output must be just \"42\".</think>42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "The user is asking for the day that comes after Monday.\nThe constraint is to answer with one word.\nThe day after Monday is Tuesday.\n\"Tuesday\" is one word.</think>Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "The user is asking for the chemical formula of water.\nThe constraint is \"Answer with the formula only.\"\n\n1.  **Identify the subject:** Water.\n2.  **Determine the chemical formula:** The chemical formula for water is H₂O.\n3.  **Check constraints:** The response must be *only* the formula. No extra words, no punctuation other than what's part of the formula (though usually, a period at the end might be considered \"not the formula only\", so I should avoid it).\n4.  **Draft the response:** H₂O\n\nLet's double-check.\nIs \"H₂O\" the standard representation? Yes.\nDoes it contain any other characters? No.\nIs it the chemical formula? Yes.\n\nFinal Output: H₂O</think>H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

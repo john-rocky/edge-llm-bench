@@ -50,6 +50,8 @@ ios litert-lm litert-community/MiniCPM5-1B/MiniCPM5-1B_dynamic_wi8_afp32 native-
 ios llama.cpp openbmb/MiniCPM5-1B-GGUF/MiniCPM5-1B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift mlx-community/MiniCPM5-1B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
+# --- MiniCPM5-1B w4h8: no rows, no file that passed the answer check: litert-lm
+
 # --- LFM2.5-1.2B-Instruct w8 ---
 #   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision c223e2e7893b content ed8201f88a1a
 #   LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf revision 8ed288026e23 content f6b981dcb869
@@ -60,6 +62,8 @@ ios mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit long-context-1024-gen256 ru
 ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+
+# --- LFM2.5-1.2B-Instruct w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- LFM2.5-1.2B-JP w8 ---
 #   litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm revision 3cd6210ed827 content 98b3e9bdb2ea
@@ -93,6 +97,8 @@ ios mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit long-context-1024-gen256 ru
 ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
+
+# --- LFM2.5-1.2B-Thinking w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -137,6 +143,8 @@ ios mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 ru
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
+# --- MiniCPM5-2B w4e8: its rows are in matrices/dashboard-samebits-v1-*.cells
+
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
 #   LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0.gguf revision a759abdc5955 content 36bddde1745f
@@ -169,6 +177,8 @@ ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit long-context-1024-gen256 runs=4 cool
 ios litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios llama.cpp LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
+
+# --- LFM2.5-2.6B w4h8: no rows, no file that passed the answer check: litert-lm
 
 # --- G9v3-3B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp
 
@@ -222,7 +232,7 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x25
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Granite 4.2 8B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Granite 4.2 8B w4e8: no rows, no file that passed the answer check: litert-lm
 
 # --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 

@@ -1926,6 +1926,24 @@
        "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-1B-8bit__cpu.json"
       }
      }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/MiniCPM5-1B-MLX-w4h8",
+     "file": "",
+     "revision": "13d7343006a62651eac24cbc65fa2cc26fae9ff4",
+     "sha256": "a3554faa56f61daa2f22163b78d680600d444a826ebc26857c6c609743eb29ef",
+     "shards": 1,
+     "bytes": 876101704,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_MiniCPM5-1B-MLX-w4h8__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -1971,9 +1989,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/MiniCPM5-1B-MLX-w4h8"
+     ]
     }
    },
    "skip": {},
@@ -2179,7 +2197,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf",
-     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
      "sha256": "1c478f7e3a281a3a53d98f35af22a975ad2c326832ffb83a6c7703d7a92ca321",
      "shards": 1,
      "bytes": 728261376,
@@ -2243,6 +2261,24 @@
      "bytes": 1243645809,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8",
+     "file": "",
+     "revision": "7b5b01572838e5bd037043a5fa9d432d0fad3f5b",
+     "sha256": "2e1cb38605c7077b68a0f8026b71cc083c21d29b366b27ec0af4fe1988449447",
+     "shards": 1,
+     "bytes": 798787424,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Instruct-MLX-w4h8__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -2305,9 +2341,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8"
+     ]
     }
    },
    "skip": {},
@@ -2956,7 +2992,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf",
-     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
      "sha256": "7502b6dc906f10a2bc9c359c30bb05eb3aefc44448b660afdb768fe865c3310c",
      "shards": 1,
      "bytes": 728261376,
@@ -3020,6 +3056,24 @@
      "bytes": 1243645809,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8",
+     "file": "",
+     "revision": "54bdbf6d383cf462a7a91ffa89291309bad986f3",
+     "sha256": "33993a717a5445a8cf4a449344e72338ac920820e5ed6376ca88d87aec5d28ff",
+     "shards": 1,
+     "bytes": 798787424,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-1.2B-Thinking-MLX-w4h8__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -3080,9 +3134,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8"
+     ]
     }
    },
    "skip": {},
@@ -4951,6 +5005,24 @@
      "bytes": 1416035480,
      "set": "w4",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+     "file": "",
+     "revision": "5631f9bcee58a9716fd6cf05b8ff6060eeff944b",
+     "sha256": "7c88379a6c5414229beca45fc8612147f90decf47bbda5dcb2db25b107b314d9",
+     "shards": 1,
+     "bytes": 1707016272,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_MiniCPM5-2B-MLX-w4e8__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -4997,9 +5069,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/MiniCPM5-2B-MLX-w4e8"
+     ]
     },
     "w4h8": {
      "litert-lm": {
@@ -5686,7 +5758,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf",
-     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
      "sha256": "64d0e3b6a8744e2a31978a59c082ab19c5c5fd7264fa01a6701f22858ee3c050",
      "shards": 1,
      "bytes": 1657383296,
@@ -5699,6 +5771,17 @@
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_LFM2.5-2.6B_LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
       }
      }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "LiquidAI/LFM2.5-2.6B-MLX-4bit",
+     "file": "",
+     "revision": "04efa23776ce61ec34ec95ec34c859854c89542b",
+     "sha256": "75d4effc50f04b6684ebdb42b98d227dac2677503414aba8acffafafc0cfa69d",
+     "shards": 1,
+     "bytes": 1583152892,
+     "set": null,
+     "answers": {}
     },
     {
      "runtime": "mlx-swift",
@@ -5717,17 +5800,6 @@
        "record": "results/answer-check/2026-12-19/mlx-swift__LiquidAI_LFM2.5-2.6B-MLX-8bit__cpu.json"
       }
      }
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "LiquidAI/LFM2.5-2.6B-MLX-4bit",
-     "file": "",
-     "revision": "04efa23776ce61ec34ec95ec34c859854c89542b",
-     "sha256": "75d4effc50f04b6684ebdb42b98d227dac2677503414aba8acffafafc0cfa69d",
-     "shards": 1,
-     "bytes": 1583152892,
-     "set": null,
-     "answers": {}
     },
     {
      "runtime": "mlx-swift",
@@ -5750,6 +5822,24 @@
      "bytes": 2866094994,
      "set": "w8",
      "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8",
+     "file": "",
+     "revision": "439e7b3bbe1e745b01dca83cca4316aef2bf81ec",
+     "sha256": "c931a4469f94c73b567011b3caf9fae3b741d1e84c5504bc05cc640f78062ec2",
+     "shards": 1,
+     "bytes": 1817248232,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_LFM2.5-2.6B-MLX-w4h8__cpu.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -5810,12 +5900,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "LiquidAI/LFM2.5-2.6B-MLX-4bit (body 4, embedding 6)"
-      ]
-     }
+     "mlx-swift": [
+      "mlboydaisuke/LFM2.5-2.6B-MLX-w4h8"
+     ]
     }
    },
    "skip": {},
@@ -9048,6 +9135,24 @@
        "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-8b_granite-4.2-8b-Q4_0-emb-Q8_0.gguf__cpu.json"
       }
      }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",
+     "file": "",
+     "revision": "4c86e66786f6b37a4aa566fd6d74b11b3e422bb6",
+     "sha256": "0e27564db8608fd13fdf51e23d63746c1cef2cc47db5360664cab93c123b501d",
+     "shards": 1,
+     "bytes": 5700829384,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w4e8__cpu.json"
+      }
+     }
     }
    ],
    "id": "granite-4.2-8b",
@@ -9079,7 +9184,7 @@
       ]
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w8": {
@@ -9095,7 +9200,7 @@
       "lmstudio-community/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf"
      ],
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4e8": {
@@ -9105,9 +9210,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/granite-4.2-8b-MLX-w4e8"
+     ]
     },
     "w4h8": {
      "litert-lm": {
@@ -9124,7 +9229,7 @@
       ]
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     }
    },
