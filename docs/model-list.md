@@ -51,6 +51,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
+| `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (initially the 2026-12-21 part k sitting). |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (a team member asked for it by name), `pipeline` (a conversion that passed its checks) |
 | `licence` | the Hub tag, the licence and policy files and their hashes (a changed or added one ends an approval), and either `read` (the date its text was read; a standard Apache-2.0 or MIT text is recognized, any other text waits for a person) or `declared` (the Hub tag says Apache-2.0 or MIT and the repo ships no file: enough to measure files others published, not to make or host one). When the publisher's card or README says Apache-2.0 or MIT in a sentence of its own, not only in the tag, a person quotes that sentence and the revision with `licence --note`, which sets `read`: a made file may then be made and hosted, its card quoting the same sentence beside the standard text |
 | `files` | per file: runtime, repo, file, revision, content hash (for an MLX folder it covers the config, the tokenizer and the template too), size, the set it belongs to, and `answers` |
@@ -83,6 +84,14 @@ the revision and of the content hash of its files. The runners fetch by repo and
 each table is a drift reference with no claim about bits, and needs none of the four. The Mac yardstick and the iPhone app take the new ids
 from `models/extra-catalog.json` (`BENCH_EXTRA_CATALOG`), so a new model needs no new app build unless its
 architecture does.
+
+The Mac part k rungs are generated from the weekly Mac rows in their existing order, one model at a time. Each
+sitting budgets 30 minutes, allowing four minutes for its anchors and other sitting overhead and charging each row
+its estimated time (scaled by its `runs`) plus its cooldown (30 seconds by default). A model without a measured
+estimate uses one minute per billion parameters rounded up for a four-run row below 10B. At 10B or above, or with
+unknown parameter count, it gets one payload row per rung until measured. A row that alone exceeds the budget also
+gets its own rung. These are planning estimates that can change with runtime builds, model files and retries.
+When a model needs multiple rungs, their names gain `-1`, `-2`, etc. in table order. Each starts with the matrix anchor.
 
 ## Adding a model
 `intake` proposes and writes nothing: it reads the Hub as below on a copy of the list and prints (or writes with

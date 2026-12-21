@@ -1089,6 +1089,7 @@
    "base": "Qwen/Qwen3-0.6B",
    "released": "2025-04-27",
    "params_b": 0.75,
+   "mac_row_minutes": 1,
    "why": [
     "weekly-v1"
    ],
@@ -1372,6 +1373,7 @@
    "base": "xiaomi-research/Xiaomi-OCR-0",
    "released": "2026-09-29",
    "params_b": 0.87,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -1477,6 +1479,7 @@
    "base": "Qwen/Qwen3.5-0.8B",
    "released": "2026-02-28",
    "params_b": 0.873,
+   "mac_row_minutes": 1,
    "why": [
     "aa-phone",
     "core",
@@ -3061,6 +3064,7 @@
    "base": "openbmb/MiniCPM-OCR-1.0",
    "released": "2026-10-21",
    "params_b": 1.3,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -3145,6 +3149,7 @@
    "base": "openbmb/MiniCPM-V-4.7-1B",
    "released": "2026-10-06",
    "params_b": 1.55,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -3534,6 +3539,7 @@
    "base": "tencent/Hy-MT3-1.8B",
    "released": "2026-11-17",
    "params_b": 1.79,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -3684,6 +3690,7 @@
    "base": "LiquidAI/LFM3-VL-2B",
    "released": "2026-10-19",
    "params_b": 1.92,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -3793,6 +3800,7 @@
    "base": "Qwen/Qwen3-1.7B",
    "released": "2025-04-27",
    "params_b": 2.03,
+   "mac_row_minutes": 1,
    "why": [
     "weekly-v1"
    ],
@@ -4070,6 +4078,7 @@
    "not_made": "mlx-lm 0.32.2 does not know the model type lfm3_omni, so no MLX folder",
    "released": "2026-10-21",
    "params_b": 2.17,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -4517,6 +4526,7 @@
    "base": "Caldalis/MiniTranslator-2B",
    "released": "2026-11-20",
    "params_b": 2.52,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -7189,6 +7199,7 @@
    "base": "ccore/Qwen3.5-4B-3D-Coder",
    "released": "2026-10-25",
    "params_b": 4.54,
+   "mac_row_minutes": 1,
    "why": [
     "pipeline"
    ],
@@ -10969,6 +10980,7 @@
    "base": "Qwen/Qwen3.8-27B",
    "released": "2026-08-05",
    "params_b": 27.78,
+   "mac_row_minutes": 18,
    "why": [
     "aa-desktop",
     "core"

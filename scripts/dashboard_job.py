@@ -129,6 +129,7 @@ import hold_eta  # noqa: E402
 import regression_watch  # noqa: E402
 import device_ids  # noqa: E402
 from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
+from validate_cells import canonical_cell_line, measured_mac_rows  # noqa: E402
 
 PY = sys.executable
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -1989,6 +1990,33 @@ def campaign_notes(rel_path):
     return notes
 
 
+def mac_capture_name(c):
+    """The capture name assigned by bench_matrix_mac.sh's mac_cells and run_cell."""
+    rt, opts = c["runtime"], c["opts"]
+    if rt == "litert-lm" and opts.get("backend") == "npu":
+        rt = "litert-lm-npu"
+    stem = f"{rt}_{c['model_id']}_{c['task']}".replace("/", "_").replace(".", "_")
+    if opts.get("backend"):
+        stem += "_" + opts["backend"]
+    if opts.get("ynnpack") == "1":
+        stem += "_ynnpack"
+    if opts.get("context-tokens"):
+        stem += "_ctx" + opts["context-tokens"]
+    if opts.get("beside"):
+        stem += "_beside" + opts["beside"].replace(".", "_")
+    if rt == "executorch":
+        artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
+    elif rt == "uzu":
+        artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}|{opts.get('thinking', 'model-default')}"
+    elif rt in ("litert-lm-npu", "onnxruntime-genai"):
+        artifact = f"{opts.get('file', '')}|{opts.get('revision', '')}"
+    else:
+        artifact = None
+    if artifact is not None:
+        stem += "_" + hashlib.sha256(artifact.encode()).hexdigest()[:12]
+    return stem + ".jsonl"
+
+
 def beside_cell_of(cells, platform, arm, model, task, source):
     """The declared beside row owning a record's capture, independently of its engine stamp."""
     name = os.path.basename(source or "")
@@ -1999,17 +2027,7 @@ def beside_cell_of(cells, platform, arm, model, task, source):
         opts = c["opts"]
         tag = opts["beside"]
         if platform == "mac" and c["runtime"] == "executorch":
-            # bench_matrix_mac.sh run_cell: beside precedes the file/recipe hash.
-            stem = f"{c['runtime']}_{model}_{task}".replace("/", "_").replace(".", "_")
-            if opts.get("backend"):
-                stem += "_" + opts["backend"]
-            if opts.get("ynnpack") == "1":
-                stem += "_ynnpack"
-            if opts.get("context-tokens"):
-                stem += "_ctx" + opts["context-tokens"]
-            artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
-            stem += f"_beside{tag.replace('.', '_')}_{hashlib.sha256(artifact.encode()).hexdigest()[:12]}"
-            if name == stem + ".jsonl":
+            if name == mac_capture_name(c):
                 return c
         elif platform == "android":
             # run_cell.capture_stem: allocation/file hash in round mode or with an explicit context.
@@ -2041,15 +2059,15 @@ def is_beside_capture(platform, arm, model, task, source):
 
 def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     """(cells the device was to run, cells with a record): the file's rows of the platform minus its
-    exclude= rows and, given the device key, the rows exclude-on= names for that device (the runner
-    skips those with a CELL_SKIP line and no record; counting them read every Pixel 8a sitting of a
-    file with 4B-class rows as partial, 2026-10-19). Each beside row needs records in its own capture
+    excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac
+    skips unsupported beside rows. Each supported beside row needs records in its own capture
     file, as named in the summary's source column."""
     plat = PLATFORM_TOKEN[platform]
     cells = load_cells(os.path.join(ROOT, cells_file))
     want = {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None)
             for c in cells if c["platform"] == plat and not c["exclude"]
-            and not (key and key in c["exclude_on"])}
+            and not (plat == "android" and key and key in c["exclude_on"])
+            and not (plat == "mac" and c.get("base_arm") and c["runtime"] != "executorch")}
     have = set()
     for r in load_rows():
         if r["campaign"] == rel_path and r["device"] == ident:
@@ -2058,6 +2076,39 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
                 continue
             have.add((c["arm"] if c else r["runtime"], r["model_id"], r["task"], c["line"] if c else None))
     return len(want), len(want & have)
+
+
+def mac_rung_cells(cells_file):
+    """Runnable Mac cells by canonical line, including the session anchor."""
+    return {canonical_cell_line(c["platform"], c["runtime"], c["model_id"], c["task"], c["opts"]): c
+            for c in load_cells(os.path.join(ROOT, cells_file))
+            if c["platform"] == "mac" and not c["exclude"]
+            and not (c.get("base_arm") and c["runtime"] != "executorch")}
+
+
+def mac_rung_records(rel_path, cells, ident):
+    """Canonical planned rows with a record in their own capture file."""
+    captures = collections.defaultdict(set)
+    for line, c in cells.items():
+        arm, model, task = c.get("base_arm", c["arm"]), c["model_id"], c["task"]
+        captures[(arm, model, task, mac_capture_name(c))].add(line)
+        if arm == "core-ai" and task.startswith("native-benchmark-"):
+            # The external llm-benchmark importer writes individual trial JSONs.
+            captures[(arm, model, task, f"core-ai_{model.replace('/', '_')}_{task}_trial.json")].add(line)
+    have = set()
+    for r in load_rows():
+        if r["campaign"] != rel_path or r["device"] != ident:
+            continue
+        name = os.path.basename(r.get("source") or "")
+        # The stock Core AI native importer writes native_<capture stem>_<run>.json.
+        name = re.sub(r"^native_(.+)_\d+\.json$", r"\1.jsonl", name)
+        name = re.sub(r"_trial\d+\.json$", "_trial.json", name)
+        matches = captures.get((r["runtime"], r["model_id"], r["task"], name), ())
+        # Options such as runs= are part of the row, but not the capture name.
+        # A shared capture cannot establish which of two distinct rows ran.
+        if len(matches) == 1:
+            have.update(matches)
+    return have
 
 
 def read_session_json(rel_path):
@@ -2399,6 +2450,15 @@ def attempt(schedule, key, dev, attempt_no, args):
             rel_path = campaign_rel(camp, platform)
             session_timeout = (float(extras[cells_file].get("timeout_hours", 1)) * 3600
                                if cells_file in extras else timeout_s)
+            # Capture the runnable payload before launch, independently of later regeneration.
+            rung = not dry and platform == "mac" and is_rung_file(
+                cells_key(cells_file), {cells_key(f) for p in device_parts(dev) for f in p.get("rungs", [])})
+            rung_cells = {}
+            if rung:
+                try:
+                    rung_cells = mac_rung_cells(cells_file)
+                except (OSError, ValueError) as e:
+                    log(f"rung {cells_file}: cannot read before launch ({e}); no rung_rows will be recorded")
             rc = run_matrix(cells_file, platform, camp, env, session_timeout, dry, watch=eta)
             prof_rc = None
             if getattr(args, "profile", False) and platform == "android" and rc != 124:
@@ -2422,7 +2482,20 @@ def attempt(schedule, key, dev, attempt_no, args):
                 log(f"{tag} used {used} this sitting; on-device footprint of {tag}: {foot:.1f} GB "
                     "(models + caches — the measured floor for min_free_gb)")
             created.append(rel_path)
-            expected, have = cells_with_records(rel_path, cells_file, platform, dev["identifier"], key)
+            rung_rows = None
+            if rung:
+                measured = mac_rung_records(rel_path, rung_cells, dev["identifier"])
+                expected, have = len(rung_cells), len(measured)
+                payload = {line for line, c in rung_cells.items() if not c["anchor"]}
+                current = read_rung_rows(cells_key(cells_file))
+                if current is None or payload != current:
+                    # An explicit empty snapshot also prevents legacy filename coverage.
+                    log(f"rung {cells_file}: missing, unreadable or changed during the run; no rung_rows recorded")
+                    rung_rows = set()
+                else:
+                    rung_rows = measured & payload
+            else:
+                expected, have = cells_with_records(rel_path, cells_file, platform, dev["identifier"], key)
             deferred = gate_deferred(rel_path) if platform in GATE_DEADLINE_PLATFORMS else []
             if deferred:
                 log(f"gate: {len(deferred)} re-run{'s' if len(deferred) > 1 else ''} deferred at release_by "
@@ -2451,6 +2524,7 @@ def attempt(schedule, key, dev, attempt_no, args):
                                      "reason": own_reason, "anchor": own_details,
                                      "anchor_phase": anchor_rel, "runner_exit": rc,
                                      "cells_expected": expected, "cells_with_records": have,
+                                     **({"rung_rows": sorted(rung_rows)} if rung_rows is not None else {}),
                                      **({"device_lost": lost} if lost else {}),
                                      **({"gate_deferred": deferred} if deferred else {}),
                                      **({"carries": rerun_rows} if cells_file == rerun_file else {}),
@@ -2996,33 +3070,63 @@ def cells_key(path):
     return p
 
 
+def is_rung_file(path, current):
+    # The directory also identifies historical rung names removed from the schedule.
+    return path in current or bool(path and path.startswith("matrices/rungs/"))
+
+
+def read_rung_rows(path):
+    """Canonical runnable Mac payload rows, or None when the file cannot be read."""
+    try:
+        return set(measured_mac_rows(os.path.join(ROOT, path)))
+    except (OSError, ValueError):
+        return None
+
+
+def rung_session_rows(session):
+    """The saved rows of an admitted, complete rung session."""
+    if session.get("verdict") in ("TIMEOUT", "DEVICE") or session.get("runner_exit") not in (None, 0):
+        return set()
+    expected, have = session.get("cells_expected"), session.get("cells_with_records")
+    if isinstance(expected, int) and isinstance(have, int) and have < expected:
+        return set()
+    rows = session.get("rung_rows")
+    return set(rows) if isinstance(rows, list) and all(isinstance(r, str) for r in rows) else set()
+
+
 def part_sessions(parts, sessions, session_cells, whole=None):
     """part tag -> [(ended, campaign)], newest first, of a device's admitted weekly sessions
     (device_sessions) that cover the part: a session whose SESSION.json names a part's cells file
     covers that part; the whole set (schedule.json "cells", `whole`) or a hand run (no SESSION.json)
     covers every part, as it covers a device without parts, but a part of another table ("own_set")
-    only by a session of its own cells file: the weekly set's rows are not its rows. A session of any
-    other cells file (a retake file, a model-updates file, a file outside matrices/) covers no part
-    when `whole` is given: a 6-row model-updates retake on 2026-12-20 05:42 read as every Mac part
-    admitted, and the week's rungs of parts b and a ran nothing."""
+    only by a session of its own cells file: the weekly set's rows are not its rows. A rung session
+    covers a current rung if it measured all its payload rows, even under a different name.
+    Every rung must have coverage, at the oldest of their newest covering sessions.
+    Other explicit cells files cover no part when `whole` is given.
+    """
     by_file = {cells_key(p["cells"]): p["tag"] for p in parts}
-    # a part's "rungs" (since 2026-12-20): its cells split into short files, one session each (one model and
-    # task with every arm and its own anchor, so no comparison crosses sessions). A rung's session covers no
-    # part by itself; the part counts covered at the oldest of its rungs' newest sessions, once every rung
-    # file has one.
-    rung_of = {cells_key(f): p["tag"] for p in parts for f in p.get("rungs", [])}
+    rung_files = {cells_key(f) for p in parts for f in p.get("rungs", [])}
+    rung_rows = {f: read_rung_rows(f) for f in rung_files}
+    rung_seen = {}
     whole = cells_key(whole) if whole else None
-    rung_seen = {p["tag"]: {} for p in parts if p.get("rungs")}
     out = {p["tag"]: [] for p in parts}
     for t, camp in sessions:
         f = session_cells.get(camp)
         if is_rerun_file(f):
             continue   # a rerun run carries deferred rows (week_rerun), no part
         f = cells_key(f) if f else f
-        if f in rung_of:
-            seen = rung_seen[rung_of[f]]
-            if f not in seen:   # sessions come newest first: keep each rung's newest
-                seen[f] = (t, camp)
+        session = read_session_json(camp) if f and rung_files else {}
+        if is_rung_file(f, rung_files) or "rung_rows" in session:
+            if "rung_rows" not in session:
+                # Filename coverage is only for sessions written before this change.
+                # Part k's rung files are new, so no old session can match them by name.
+                if f in rung_files:
+                    rung_seen.setdefault(f, (t, camp))
+            elif rung_files - rung_seen.keys():
+                measured = rung_session_rows(session)
+                for rung, rows in rung_rows.items():
+                    if rung not in rung_seen and rows and rows <= measured:
+                        rung_seen[rung] = (t, camp)
             continue
         tag = by_file.get(f)
         if whole and f and tag is None and f != whole:
@@ -3031,9 +3135,9 @@ def part_sessions(parts, sessions, session_cells, whole=None):
             if tag == p["tag"] or (tag is None and not p.get("own_set")):
                 out[p["tag"]].append((t, camp))
     for p in parts:
-        seen = rung_seen.get(p["tag"])
-        if seen is not None and len(seen) == len({cells_key(f) for f in p["rungs"]}):
-            out[p["tag"]].append(min(seen.values()))
+        rungs = {cells_key(f) for f in p.get("rungs", [])}
+        if rungs and rungs <= rung_seen.keys():
+            out[p["tag"]].append(min(rung_seen[f] for f in rungs))
             out[p["tag"]].sort(reverse=True)
     return out
 

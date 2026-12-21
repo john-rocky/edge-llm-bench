@@ -4,6 +4,7 @@
   python3 scripts/validate_cells.py matrices/*.cells
   python3 scripts/validate_cells.py --require-anchor matrices/release-regression-litert.cells
   python3 scripts/validate_cells.py --catalog catalog.json matrices/apple-warm-matrix.cells
+  python3 scripts/validate_cells.py --check-rungs b a c g k
 
 --catalog: output of `yardstick list --json`; model ids are checked against it (and against
 BENCH_EXTRA_CATALOG's ids, when that env names an extra catalog file)
@@ -18,6 +19,8 @@ import json
 import os
 import re
 import sys
+from collections import Counter
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -612,14 +615,92 @@ def load_catalog(path):
     return cat
 
 
+def canonical_cell_line(plat, rt, mid, task, opts):
+    return " ".join((plat, rt, mid, task, *(f"{k}={v}" for k, v in sorted(opts.items()))))
+
+
+def measured_mac_rows_from_lines(lines, source):
+    """The Mac payload rows, including the release option of supported beside rows."""
+    rows = Counter()
+    for lineno, raw in enumerate(lines, 1):
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        try:
+            plat, rt, mid, task, opts = parse_line(line)
+        except ValueError as e:
+            raise ValueError(f"{source}:{lineno}: {e}") from e
+        if plat != "mac" or opts.get("anchor") == "1" or opts.get("exclude") or opts.get("manual") == "1":
+            continue
+        # exclude-on= is Android-only. The Mac runs those rows on every device.
+        # bench_matrix_mac.sh's mac_cells runs beside releases only for ExecuTorch.
+        if "beside" in opts and rt != "executorch":
+            continue
+        rows[canonical_cell_line(plat, rt, mid, task, opts)] += 1
+    return rows
+
+
+def measured_mac_rows(path):
+    with open(path) as fh:
+        return measured_mac_rows_from_lines(fh, path)
+
+
+def check_rungs(tags, schedule_path=DEFAULT_SCHEDULE, root=ROOT):
+    """Check that each selected Mac part's rungs partition its measured payload rows."""
+    errors = []
+    found = set()
+    for key, dev in load_schedule_devices(schedule_path).items():
+        if dev.get("platform") != "mac":
+            continue
+        for part in dev.get("parts", []):
+            tag = part["tag"]
+            if (tags and tag not in tags) or (not tags and "rungs" not in part):
+                continue
+            found.add(tag)
+            where = f"{key} part {tag}"
+            if "rungs" not in part:
+                errors.append(f"{where}: no rungs list")
+                continue
+            paths = part["rungs"]
+            if len(paths) != len(set(paths)):
+                errors.append(f"{where}: rung file listed more than once")
+            try:
+                expected = measured_mac_rows(Path(root) / part["cells"])
+                actual = Counter()
+                for path in paths:
+                    actual.update(measured_mac_rows(Path(root) / path))
+            except (OSError, ValueError) as e:
+                errors.append(f"{where}: {e}")
+                continue
+            for row, count in (expected - actual).items():
+                errors.append(f"{where}: missing {count} x {row}")
+            for row, count in (actual - expected).items():
+                errors.append(f"{where}: extra {count} x {row}")
+    errors.extend(f"no Mac part {tag!r} in {schedule_path}" for tag in sorted(set(tags) - found))
+    if not found and not tags:
+        errors.append(f"no Mac parts with rungs in {schedule_path}")
+    return errors
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("files", nargs="+")
+    ap.add_argument("files", nargs="*")
+    ap.add_argument("--check-rungs", action="store_true",
+                    help="check the measured partition of the given Mac schedule part tags (default: all with rungs)")
     ap.add_argument("--catalog", help="yardstick list --json output")
     ap.add_argument("--require-anchor", action="store_true")
     ap.add_argument("--schedule", default=DEFAULT_SCHEDULE,
                     help="device registry for exclude-on= keys (default: %(default)s)")
     args = ap.parse_args()
+    if args.check_rungs:
+        errors = check_rungs(args.files, args.schedule)
+        for e in errors:
+            print(f"ERROR {e}")
+        if not errors:
+            print(f"OK Mac rungs: {', '.join(args.files) or 'all scheduled parts with rungs'}")
+        return bool(errors)
+    if not args.files:
+        ap.error("provide cells files or --check-rungs")
     catalog = load_catalog(args.catalog) if args.catalog else None
     failed = False
     for path in args.files:

@@ -12,12 +12,14 @@ import struct
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check as ac  # noqa: E402
 import model_bits as mb  # noqa: E402
 import model_files as mf  # noqa: E402
 import model_list as ml  # noqa: E402
+import validate_cells as vc  # noqa: E402
 
 
 def eq(got, want, what: str) -> None:
@@ -183,6 +185,157 @@ def real_mit_terms() -> str:
     return text[text.index("Permission is hereby granted"):]
 
 
+def rung_cases(d: dict) -> None:
+    rows = [f"mac litert-lm model-{i} long-context-1024-gen256 runs=4 cooldown=60" for i in range(3)]
+    eq(ml.k_rung_groups({"params_b": 12, "mac_row_minutes": 12}, rows),
+       [(rows[:2], 1800), (rows[2:], 1020)], "two rows fit exactly at the budget, the next starts a rung")
+    varied = ["mac litert-lm model long-context-1024-gen256 runs=2",
+              "mac litert-lm model native-benchmark-1024x256 runs=4 cooldown=300"]
+    eq(ml.k_rung_groups({"params_b": 2, "mac_row_minutes": 2}, varied),
+       [(varied, 750)], "row estimates scale with runs and include default and explicit cooldowns")
+    eq(ml.k_rung_groups({"params_b": 9}, rows), [(rows[:2], 1440), (rows[2:], 840)],
+       "unmeasured small models still obey the budget")
+    for params in (10, 27, None):
+        eq(ml.k_rung_groups({"params_b": params}, rows), [([row], None) for row in rows],
+           f"unmeasured model of {params}B gets one row per rung")
+    eq(ml.k_rung_groups({"params_b": 27, "mac_row_minutes": 30}, rows),
+       [([row], 2100) for row in rows], "an indivisible over-budget row gets a rung of its own")
+
+    with tempfile.TemporaryDirectory() as t:
+        root = Path(t)
+        rung_dir = root / "matrices" / "rungs"
+        rung_dir.mkdir(parents=True)
+        schedule = root / "schedule.json"
+        tracked = root / "tracked-models.json"
+        catalog = root / "extra-catalog.json"
+        bits = root / "file-bits.json"
+        known = json.loads(mf.BITS_FILE.read_text())
+        bits.write_text("original bits\n")
+        tracked.write_text("original list\n")
+        catalog.write_text("original catalog\n")
+        old_list = '[ "matrices/rungs/m4max-k-old.cells" ]'
+        source = ('{\r\n  "devices" : {"m4max" : {"parts": [\r\n'
+                  '    {"tag":"b", "rungs": [ "other.cells" ]},\r\n'
+                  '    {"rungs" : ' + old_list + ', "tag" : "k", "hours": 1.00}]},\r\n'
+                  '  "iphone18pro": {"parts": [{"tag":"k", "rungs": ' + old_list + '}]}}}\r\n')
+        schedule.write_bytes(source.encode())
+        stale = rung_dir / "m4max-k-old.cells"
+        stale.write_text(ml.RUNG_MARK + "\nold\n")
+        old_large = rung_dir / "m4max-k-qwen3.8-27b.cells"
+        old_large.write_text(ml.RUNG_MARK + "\nold unsplit rung\n")
+        manual = rung_dir / "m4max-k-manual.cells"
+        manual.write_text("# manual rung\n")
+
+        def snapshot():
+            return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+        # Keep the split fixture independent of subsequent updates to the measured estimate.
+        d = copy.deepcopy(d)
+        next(m for m in d["models"] if m["id"] == "qwen3.8-27b")["mac_row_minutes"] = 18
+        with patch.multiple(ml, ROOT=root, LIST=tracked, CATALOG=catalog, SCHEDULE=schedule), \
+                patch.object(mf, "BITS_FILE", bits):
+            outputs = ml.k_rungs(d)
+            paths = list(outputs)
+            by_model = {}
+            ml.platform_rows(d, "mac", True, by_model)
+            expected_rows = [row for lines in by_model.values() for row in lines if row.startswith("mac ")]
+            eq([row for content in outputs.values() for row in content.splitlines()
+                if row.startswith("mac ") and row != ml.MAC_ANCHOR], expected_rows,
+               "rungs cover all generated Mac payload rows in table order")
+            eq(all(next(row for row in content.splitlines() if row.startswith("mac ")) == ml.MAC_ANCHOR
+                   for content in outputs.values()), True, "every rung starts with the session anchor")
+            large_paths = [p for p in paths if p.name.startswith("m4max-k-qwen3.8-27b-")]
+            large_rows = [row for row in by_model["qwen3.8-27b"] if row.startswith("mac ")]
+            eq([p.name for p in large_paths],
+               [f"m4max-k-qwen3.8-27b-{i}.cells" for i in range(1, len(large_rows) + 1)],
+               "the measured large model splits into stably numbered rungs")
+            eq(all("expected sitting 23 min" in outputs[p] for p in large_paths), True,
+               "each large-model rung includes its cooldown and sitting allowance")
+            eq(all(len(group) == 1 or (seconds is not None and seconds <= ml.K_RUNG_BUDGET_SECONDS)
+                   for m in d["models"] for group, seconds in ml.k_rung_groups(
+                       m, [row for row in by_model.get(m["id"], []) if row.startswith("mac ")])), True,
+               "every multi-row rung has an estimate within the budget")
+            collision = large_paths[0]
+            collision.write_text("# hand-written collision\n")
+            before = snapshot()
+            raises("an unmarked filename collision stops the write", lambda: ml.write(copy.deepcopy(d), known),
+                   "not marked as generated")
+            eq(snapshot(), before, "the unmarked collision leaves all files byte-identical")
+            collision.unlink()
+
+            bad = copy.deepcopy(d)
+            runnable = [m for m in bad["models"] if ml.k_rungs({**bad, "models": [m]})]
+            runnable[0]["id"], runnable[1]["id"] = "slug_clash", "slug-clash"
+            before = snapshot()
+            raises("a slug collision stops the write", lambda: ml.write(bad, known), "slug collision")
+            eq(snapshot(), before, "slug collisions are detected before saving the list, bits, or outputs")
+
+            bad = copy.deepcopy(d)
+            large = next(m for m in bad["models"] if m["id"] == "qwen3.8-27b")
+            small = next(m for m in bad["models"] if m["id"] == "qwen3-0.6b")
+            large["id"], small["id"] = "split", "split-1"
+            before = snapshot()
+            raises("a numbered rung colliding with another model's slug stops the write",
+                   lambda: ml.write(bad, known), "filename collision")
+            eq(snapshot(), before, "numbered filename collisions leave all files byte-identical")
+
+            ml.write(copy.deepcopy(d), known)
+            eq(stale.exists(), False, "a stale marked rung is removed")
+            eq(old_large.exists(), False, "the marked unsplit rung is removed after splitting")
+            eq(manual.read_bytes(), b"# manual rung\n", "a stale unmarked rung survives")
+            eq(all(p.read_text() == outputs[p] and ml.marked_rung(p) for p in paths), True,
+               "each generated rung contains its ownership marker")
+            new_list = json.dumps([p.relative_to(root).as_posix() for p in paths])
+            eq(schedule.read_bytes(), source.replace(old_list, new_list, 1).encode(),
+               "only Mac part k's list bytes change, including with CRLF and another part k")
+            before = snapshot()
+            with patch.object(mf, "write_text", wraps=mf.write_text) as writer:
+                ml.write(copy.deepcopy(d), known)
+                eq(writer.call_count, 0, "a repeated write replaces no unchanged files")
+            eq(snapshot(), before, "a repeated write is byte-identical")
+
+            # The original repository may have no rungs member yet.
+            no_rungs = source.replace('"rungs" : ' + old_list + ', ', '', 1)
+            schedule.write_bytes(no_rungs.encode())
+            changed = ml.schedule_with_rungs(paths)
+            expected = json.loads(no_rungs)
+            expected["devices"]["m4max"]["parts"][1]["rungs"] = json.loads(new_list)
+            eq(json.loads(changed), expected, "a missing rungs list is inserted only in Mac part k")
+            eq(changed.replace(', "rungs": ' + new_list, '', 1), no_rungs,
+               "inserting a rungs member preserves every previous byte")
+
+    with tempfile.TemporaryDirectory() as t:
+        root = Path(t)
+        schedule = root / "schedule.json"
+        part = root / "part.cells"
+        rung = root / "rung.cells"
+        schedule.write_text(json.dumps({"devices": {"m4max": {"platform": "mac", "parts": [
+            {"tag": "k", "cells": part.name, "rungs": [rung.name]}]}}}))
+        running = ["mac llama.cpp model short-chat",
+                   "mac mlx-swift model short-chat exclude-on=another-mac:reason",
+                   "mac mlx-swift model2 short-chat exclude-on=other,m4max:reason",
+                   "mac executorch model short-chat backend=mlx",
+                   "mac executorch model short-chat backend=mlx beside=v1.6.0",
+                   "mac executorch model short-chat backend=mlx beside=v1.7.0"]
+        skipped = ["mac llama.cpp excluded short-chat exclude=reason",
+                   "mac llama.cpp manual short-chat manual=1",
+                   "mac llama.cpp model short-chat beside=b13368",
+                   "mac litert-lm model short-chat beside=v0.21.0"]
+        part.write_text("\n".join([ml.MAC_ANCHOR, *running, *skipped]) + "\n")
+        for row in skipped:
+            rung.write_text("\n".join([*running, row, ml.MAC_ANCHOR]) + "\n")
+            eq(vc.check_rungs(["k"], schedule, root), [], f"skipped row may be in a rung: {row}")
+        rung.write_text("\n".join(running) + "\n")
+        eq(vc.check_rungs(["k"], schedule, root), [], "all skipped rows and anchors may be omitted")
+        for row in running:
+            rung.write_text("\n".join(r for r in running if r != row) + "\n")
+            errors = vc.check_rungs(["k"], schedule, root)
+            eq(len(errors) == 1 and "missing" in errors[0], True, f"missing runnable row fails: {row}")
+        rung.write_text("\n".join([*running, running[-1]]) + "\n")
+        eq(any("extra" in e for e in vc.check_rungs(["k"], schedule, root)), True,
+           "a runnable beside row counted twice fails")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
@@ -297,6 +450,7 @@ def main() -> int:
 
     d = ml.load()
     eq(ml.check(d), [], "the committed list passes its check")
+    rung_cases(d)
     intake_cases()
     failed = {sha for (_, sha, _), got in ml.records().items() if any(a["result"] == "fail" for a in got.values())}
     i = next(i for i, m in enumerate(d["models"]) if "complete" in [ml.set_state(m, s) for s in mf.SETS]
@@ -309,6 +463,8 @@ def main() -> int:
         return bool(ml.validate(c))
 
     eq(broken(lambda m: None), False, "the copy is sound before it is broken")
+    for minutes in (0, -1, True, 1.5, "18"):
+        eq(broken(lambda m: m.update(mac_row_minutes=minutes)), True, f"invalid Mac row estimate {minutes!r} is refused")
     eq(broken(lambda m: m["files"][0].update(set="w4" if m["files"][0]["set"] != "w4" else "w8")), True,
        "a set the bits do not support is an error")
     eq(broken(lambda m: m["files"][0].update(sha256="0" * 64)), True, "a file whose bits were never read is an error")

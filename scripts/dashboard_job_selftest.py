@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1387,6 +1388,13 @@ def main():
     ok(counts == [(1, 1), (2, 1), (2, 1)],
        f"cells_with_records: the exclude-on=pixel8a row is not expected on pixel8a, expected elsewhere: {counts}")
 
+    with open(xcells, "w") as fh:
+        fh.write("mac llama.cpp m/A short-chat exclude-on=m4max:reason\n"
+                 "mac llama.cpp m/B short-chat beside=b13368\n")
+    with mock.patch.object(dj, "load_rows", return_value=[]):
+        counts = dj.cells_with_records("results/raw/x-mac", xcells, "mac", "Mac16,9", "m4max")
+    ok(counts == (1, 0), f"cells_with_records: Mac expects exclude-on, skips unsupported beside ({counts})")
+
     beside_count_cases(tmp, dj)
 
     parts_cases(tmp, dj)
@@ -1638,6 +1646,174 @@ def hold_estimate_cases(tmp, dj):
        f"a dry-run sitting logs what its hold would read, every run counted: {line.strip()[:160]}")
 
 
+def rung_coverage_cases(tmp, dj, now):
+    """Content-based rung coverage, including sessions from before the snapshot field."""
+    root = Path(tmp) / "rung-coverage"
+    root.mkdir()
+    r1, r2 = "matrices/rungs/m-b-1.cells", "matrices/rungs/m-b-2.cells"
+    renamed = "matrices/rungs/m-b-renamed.cells"
+    x = "mac llama.cpp m/A short-chat cooldown=30 runs=4"
+    y = "mac llama.cpp m/B short-chat"
+    anchor = "mac mlx-swift m/anchor short-chat anchor=1"
+    skipped = ["mac llama.cpp m/skip short-chat exclude=why",
+               "mac llama.cpp m/manual short-chat manual=1",
+               "mac llama.cpp m/side short-chat beside=b13368"]
+    parts = [{"tag": "b", "cells": "matrices/b.cells", "rungs": [r1, r2]},
+             {"tag": "a", "cells": "matrices/a.cells"}]
+    whole = "matrices/whole.cells"
+    c1, c2 = "results/raw/old-dashboard-v1-m-b-1-mac", "results/raw/old-dashboard-v1-m-b-2-mac"
+    sessions = [(now - datetime.timedelta(minutes=40), c2), (now - datetime.timedelta(minutes=50), c1)]
+
+    def matrix(path, *rows):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("\n".join(rows) + "\n")
+
+    with mock.patch.object(dj, "ROOT", str(root)):
+        matrix(r1, anchor, x, *skipped)
+        matrix(r2, anchor, y)
+        for camp, path in ((c1, r1), (c2, r2)):
+            (root / camp).mkdir(parents=True)
+            dj.write_session(camp, {"cells": path, "admitted": True, "runner_exit": 0,
+                                    "cells_expected": 2, "cells_with_records": 2})
+        names = dj.load_session_cells()
+        one = dj.part_sessions(parts, sessions[1:], names, whole)
+        both = dj.part_sessions(parts, sessions, names, whole)
+        ok(one == {"b": [], "a": []} and both == {"b": [sessions[1]], "a": []},
+           "rungs: legacy sessions cover by filename without Git history, at the oldest covering session's time")
+        matrix(r1, anchor, x, y)
+        ok(dj.part_sessions(parts, sessions, names, whole) == both,
+           "rungs: legacy filename coverage is independent of the current payload")
+
+        # The row set is unchanged under a rename, option reordering, and skipped-row edits.
+        matrix(renamed, "# moved", anchor, "mac llama.cpp m/A short-chat runs=4 cooldown=30")
+        (root / r1).unlink()
+        parts[0]["rungs"] = [renamed, r2]
+        ok(dj.part_sessions(parts, sessions, names, whole) == {"b": [], "a": []},
+           "rungs: legacy sessions do not cover a new filename, even if the rows match")
+
+        # New sessions record their rows even when they are not yet committed.
+        c3 = "results/raw/new-dashboard-v1-m-b-mac"
+        (root / c3).mkdir()
+        dj.write_session(c3, {"cells": renamed, "admitted": True, "runner_exit": 0,
+                                "cells_expected": 2, "cells_with_records": 2,
+                                "rung_rows": sorted(dj.read_rung_rows(renamed))})
+        newest = [(now - datetime.timedelta(minutes=20), c3), sessions[0]]
+        names = dj.load_session_cells()
+        matrix(renamed, anchor, x, y)
+        ok(dj.part_sessions(parts, newest, names, whole) == {"b": [], "a": []},
+           "rungs: a new snapshot also rejects a regroup with additional rows")
+        matrix(renamed, anchor, x)
+        ok(dj.part_sessions(parts, newest, names, whole) == {"b": [sessions[0]], "a": []},
+           "rungs: a new uncommitted snapshot supplies coverage with the legacy second rung")
+        final_name = "matrices/rungs/m-b-final.cells"
+        (root / renamed).rename(root / final_name)
+        parts[0]["rungs"] = [final_name, r2]
+        ok(dj.part_sessions(parts, newest, names, whole) == {"b": [sessions[0]], "a": []},
+           "rungs: a new snapshot follows a rename")
+        matrix(final_name, anchor, x.replace("cooldown=30", "cooldown=60"))
+        ok(dj.part_sessions(parts, newest, names, whole) == {"b": [], "a": []},
+           "rungs: a changed row option requires a new measurement")
+
+        # A single earlier session can cover a smaller regrouped rung, but
+        # a partial session cannot certify coverage just by listing its planned rows.
+        matrix(final_name, anchor, x)
+        snapshot = dj.read_session_json(c3)
+        snapshot["rung_rows"].append(y)
+        snapshot["cells_expected"] = snapshot["cells_with_records"] = 3
+        dj.write_session(c3, snapshot)
+        ok(dj.part_sessions(parts, newest, names, whole) == {"b": [newest[0]], "a": []},
+           "rungs: one earlier session can cover both smaller rungs")
+        snapshot["cells_with_records"] = 2
+        dj.write_session(c3, snapshot)
+        ok(dj.part_sessions(parts, newest, names, whole) == {"b": [], "a": []},
+           "rungs: a partial session does not certify the planned rows")
+
+
+def rung_sitting_cases(tmp, dj, now):
+    """The actual sitting writes measured canonical rows, even if the rung is incomplete or removed."""
+    root = Path(tmp) / "rung-sitting"
+    rung = "matrices/rungs/m-k-1.cells"
+    path = root / rung
+    path.parent.mkdir(parents=True)
+    anchor = "mac mlx-swift m/anchor short-chat anchor=1"
+    x = "mac llama.cpp m/A long-context-1024-gen256 context-tokens=2048 runs=4"
+    y = x.replace("2048", "4096")
+    # In the same arm/model/task, only the context allocation differs.
+    parts = [{"tag": "k", "cells": "matrices/k.cells", "rungs": [rung]}]
+    schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/whole.cells"}
+    dev = {"platform": "mac", "display": "Fake Mac", "identifier": "FakeM", "parts": parts}
+    records = []
+
+    def sit(suffix, full=False, remove=False):
+        # Reorder options in the input to verify the saved identity is canonical.
+        path.write_text("\n".join((anchor, x.replace("context-tokens=2048 runs=4", "runs=4 context-tokens=2048"), y)) + "\n")
+        records.clear()
+
+        def run_matrix(cells, platform, camp, *args, **kwargs):
+            rel = dj.campaign_rel(camp, platform)
+            (root / rel).mkdir(parents=True)
+            if cells == rung:
+                records.extend([
+                    dict(campaign=rel, device="FakeM", runtime="mlx-swift", model_id="m/anchor",
+                         task="short-chat", source="mlx-swift_m_anchor_short-chat.jsonl"),
+                    dict(campaign=rel, device="FakeM", runtime="llama.cpp", model_id="m/A",
+                         task="long-context-1024-gen256", source="llama_cpp_m_A_long-context-1024-gen256_ctx2048.jsonl"),
+                ])
+                if full:
+                    records.append(dict(records[-1], source=records[-1]["source"].replace("2048", "4096")))
+                if remove:
+                    path.unlink()
+            return 0
+
+        args = argparse.Namespace(suffix=suffix, dry_run=False, cells=rung)
+        buf = io.StringIO()
+        with mock.patch.object(dj, "run_matrix", side_effect=run_matrix), contextlib.redirect_stdout(buf):
+            code, _, last, dirs = dj.attempt(schedule, "m", dev, 1, args)
+        doc = dj.read_session_json(last)
+        covered = dj.part_sessions(parts, [(now, last)], dj.load_session_cells(), schedule["cells"])
+        return code, last in dirs, doc, covered, buf.getvalue()
+
+    with mock.patch.object(dj, "ROOT", str(root)), mock.patch.object(dj, "HOLD_KEEPER", None), \
+            mock.patch.dict(dj.PREFLIGHT, {"mac": lambda *a: {}}), \
+            mock.patch.object(dj, "hold_acquire", return_value=None), \
+            mock.patch.object(dj, "hold_release"), mock.patch.object(dj, "quiet_lock_take", return_value=None), \
+            mock.patch.object(dj, "quiet_lock_release"), mock.patch.object(dj, "release_estimate", return_value=None), \
+            mock.patch.object(dj, "admit", return_value=(True, "ok", {})), \
+            mock.patch.object(dj, "sh", return_value=(0, "")), \
+            mock.patch.object(dj, "load_rows", side_effect=lambda: records):
+        code, written, doc, covered, _ = sit("partial")
+        ok(code == dj.EXIT_OK and written and doc.get("cells_expected") == 3
+           and doc.get("cells_with_records") == 2 and doc.get("rung_rows") == [x] and covered == {"k": []},
+           "rungs: one of two context allocations measured, only that payload row saved, rung stays pending")
+        code, written, doc, covered, _ = sit("full", full=True)
+        ok(code == dj.EXIT_OK and written and doc.get("cells_expected") == 3
+           and doc.get("cells_with_records") == 3 and doc.get("rung_rows") == [x, y] and covered["k"],
+           "rungs: both context allocations measured, both canonical rows saved, rung covered")
+        code, written, doc, covered, log = sit("removed", full=True, remove=True)
+        ok(code == dj.EXIT_OK and written and doc.get("rung_rows") == [] and covered == {"k": []}
+           and "no rung_rows recorded" in log and rung in log,
+           "rungs: removed during measurement, SESSION.json still written with empty snapshot and log")
+
+        stock = "mac core-ai core-ai/qwen3-0.6b-stock-ctx2048 native-benchmark-1024x256 backend=ane context-tokens=2048"
+        own = "mac core-ai core-ai/qwen3-0.6b-gpu native-benchmark-1024x256"
+        path.write_text("\n".join((stock, own)) + "\n")
+        cells = dj.mac_rung_cells(rung)
+        records[:] = [dict(campaign="native", device="FakeM", task="native-benchmark-1024x256",
+                           runtime="core-ai-ane", model_id="core-ai/qwen3-0.6b-stock-ctx2048",
+                           source="app-path-native/native_core-ai_core-ai_qwen3-0_6b-stock-ctx2048_native-benchmark-1024x256_ane_ctx2048_1.json"),
+                      dict(campaign="native", device="FakeM", task="native-benchmark-1024x256",
+                           runtime="core-ai", model_id="core-ai/qwen3-0.6b-gpu",
+                           source="app-path-import/core-ai_core-ai_qwen3-0.6b-gpu_native-benchmark-1024x256_trial1.json")]
+        ok(dj.mac_rung_records("native", cells, "FakeM") == {stock, own},
+           "rungs: stock and external Core AI native imports match their canonical capture rows")
+
+        path.write_text("\n".join((x, x.replace("runs=4", "runs=3"))) + "\n")
+        records[:] = [dict(campaign="ambiguous", device="FakeM", runtime="llama.cpp", model_id="m/A",
+                           task="long-context-1024-gen256", source="llama_cpp_m_A_long-context-1024-gen256_ctx2048.jsonl")]
+        ok(not dj.mac_rung_records("ambiguous", dj.mac_rung_cells(rung), "FakeM"),
+           "rungs: a shared capture cannot certify distinct runs= options")
+
+
 def parts_cases(tmp, dj):
     """A device whose weekly set is in parts (schedule.json "parts": the Mac since 2026-10-28, design §3
     "The Mac set in two parts"): the week is done when every part has an admitted session this week, and
@@ -1763,18 +1939,8 @@ def parts_cases(tmp, dj):
        f"whose newest session is oldest (b), --part names one, --cells none, an unknown --part refused "
        f"({picks}; {unknown})")
 
-    # rungs (2026-12-20): part b split into two short files; a rung's session covers no part, and part b
-    # counts covered once both rungs have an admitted session this week (at the older of the two)
-    r1, r2 = "matrices/rungs/m-b-1.cells", "matrices/rungs/m-b-2.cells"
-    rparts = [dict(p, rungs=[r1, r2]) if p["tag"] == "b" else p for p in dj.device_parts(dev)]
-    g1, g2 = row("now-dashboard-v1-m-b-k1-mac", minutes=50), row("now-dashboard-v1-m-b-k2-mac", minutes=40)
-    rnames = dict(names, **{g1["campaign"]: r1, g2["campaign"]: r2})
-    sess_one = [(now - datetime.timedelta(minutes=50), g1["campaign"])]
-    sess_both = [(now - datetime.timedelta(minutes=40), g2["campaign"]), (now - datetime.timedelta(minutes=50), g1["campaign"])]
-    one, both = dj.part_sessions(rparts, sess_one, rnames), dj.part_sessions(rparts, sess_both, rnames)
-    ok(one["b"] == [] and one["a"] == [] and both["b"] == [sess_both[1]] and both["a"] == [],
-       f"rungs: one rung of part b covers nothing; both cover part b at the older rung's time, and no other part "
-       f"({one}; {both})")
+    rung_coverage_cases(tmp, dj, now)
+    rung_sitting_cases(tmp, dj, now)
 
     # another cells file's session (a model-updates retake, 2026-12-20 05:42) covers no part once the
     # whole set is named; the whole set's own session and a hand run (no SESSION.json) still cover every part

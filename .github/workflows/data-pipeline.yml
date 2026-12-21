@@ -19,6 +19,8 @@ jobs:
         run: python scripts/validate_cells.py --require-anchor matrices/release-regression-*.cells matrices/anchors.cells
       - name: the model list, the tables and the catalog made from it (no network)
         run: python scripts/model_list.py check
+      - name: Mac rungs partition their measured part rows
+        run: python scripts/validate_cells.py --check-rungs b a c g k
       - name: model list selftest (no network, no model)
         run: python scripts/model_list_selftest.py
 
