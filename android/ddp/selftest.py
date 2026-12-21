@@ -182,8 +182,12 @@ def check_plan(tmp, bin_dir, models):
     # all-runtimes switch (a by-hand `bench matrix --ddp`) a row's side build is not wired on DDP
     # (side-build-not-wired-on-ddp, ahead of exclude-on), so the CPU rows are the jobs here; the weekly slot sets the
     # switch and runs them (check_weekly_slot)
-    # llama.cpp rows: 14 pinned and 13 beside=<tag> twins (a pinned row run on a newer release), all unwired on DDP
-    want = {"akita-35": (10, 2, 27, 4, "pixel8a"), "m1q-36": (14, 2, 27, 0, None), "caiman-35": (10, 2, 27, 0, None)}
+    # every android llama.cpp row (pinned rows and any beside=<tag> twins, which go when their release becomes
+    # the pin) is unwired on DDP: count them from the matrix so a pin move does not stale this check
+    with open(DASHBOARD) as f:
+        llama_rows = sum(1 for line in f if line.startswith("android llama.cpp "))
+    want = {"akita-35": (10, 2, llama_rows, 4, "pixel8a"), "m1q-36": (14, 2, llama_rows, 0, None),
+            "caiman-35": (10, 2, llama_rows, 0, None)}
     for dev, (jobs, sessions, rt, on, key) in want.items():
         p = plans[dev]
         reasons = [r for _, r, _ in p["skips"]]
