@@ -111,7 +111,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "a6032a5089ac27e96be3a80c7b42d1ad0bd89887"
   },
   {
    "id": "ternary-bonsai-2-9b-gguf",
@@ -184,7 +185,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "82265ccc78ddaac4700286a35e9badcc32376dd9"
   },
   {
    "id": "lfm2.5-230m",
@@ -404,7 +406,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "40cb2ad3b3044d5a41eee083a6103c8b523afa45"
   },
   {
    "id": "granite-4.0-350m",
@@ -580,7 +583,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "bd8a1497065c0d6ba1ef19af6b0d2b14bacf71c2"
   },
   {
    "id": "lfm2.5-350m",
@@ -841,7 +845,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "9921cd4d82c0e3986887aa4b376f9446729ef8a3"
   },
   {
    "id": "lfm2-700m",
@@ -1081,7 +1086,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "86f49fc9a3800c3a325b7320bde179c318062583"
   },
   {
    "id": "qwen3-0.6b",
@@ -1365,7 +1371,8 @@
     "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
    "unread": [],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "c1899de289a04d12100db370d81485cdf75e47ca"
   },
   {
    "id": "xiaomi-ocr-0",
@@ -1471,7 +1478,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "3ab3084483fcfa81f31d0ec033432e805b1286ac"
   },
   {
    "id": "qwen3.5-0.8b",
@@ -1779,7 +1787,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "2fc06364715b967f1860aea9cf38778875588b17"
   },
   {
    "id": "minicpm5-1b",
@@ -1969,7 +1978,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "ac83f813ba7da263c51a9f3ec37c2072597e54af"
   },
   {
    "id": "lfm2.5-1.2b-instruct",
@@ -2302,7 +2312,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "b9d816ab510f9a28dca37cb182e9da8b0226e13c"
   },
   {
    "id": "lfm2.5-1.2b-jp",
@@ -2578,7 +2589,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "58ef35ca21bb2d3ef6e320a938765a9727aefc5d"
   },
   {
    "id": "lfm2.5-1.2b-jp-202606",
@@ -2747,7 +2759,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "52b8b4475311a63bf839c6494f78f8ad59d13515"
   },
   {
    "id": "lfm2.5-1.2b-thinking",
@@ -3074,7 +3087,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "fa4681e33c27d2861d1eacc9d29ccb68840344a0"
   },
   {
    "id": "minicpm-ocr-1.0",
@@ -3159,7 +3173,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "883ca368d17335b9ce5aa6fef4d000ef0684fcaa"
   },
   {
    "id": "minicpm-v-4.7-1b",
@@ -3291,7 +3306,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "ad9bf379feb71204c888b22923d63322452407f9"
   },
   {
    "id": "lfm3-1.7b",
@@ -3549,7 +3565,8 @@
    "skip": {},
    "unread": [],
    "rows_in": "matrices/dashboard-samebits-v1-*.cells",
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "f72dfe953f534820b0cbbbff63b003fd2d43ced5"
   },
   {
    "id": "hy-mt3-1.8b",
@@ -3700,7 +3717,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "3e6f986e50bc409f31168973183bf653b236174d"
   },
   {
    "id": "lfm3-vl-2b",
@@ -3810,7 +3828,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e"
   },
   {
    "id": "qwen3-1.7b",
@@ -4087,7 +4106,8 @@
     "own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
    "unread": [],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
   },
   {
    "id": "lfm3-omni-2b",
@@ -4289,7 +4309,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "481be81f08f3a8f6bec402b3f413a8f07fa9f660"
   },
   {
    "id": "qwen3.5-2b",
@@ -4536,7 +4557,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "15852e8c16360a2fea060d615a32b45270f8a8fc"
   },
   {
    "id": "minitranslator-2b",
@@ -4688,7 +4710,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "727585bf1101c1dceebaa837f141b1130c5ac387"
   },
   {
    "id": "minicpm5-2b",
@@ -5013,7 +5036,8 @@
       "android"
      ]
     }
-   ]
+   ],
+   "base_revision": "d51d4c66ed6602a87bb6db31e61f0517e04cac22"
   },
   {
    "id": "lfm2-2.6b",
@@ -5227,7 +5251,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "36ed799f7024ef169ba92ffe184821835e15cc66"
   },
   {
    "id": "lfm2-2.6b-exp",
@@ -5493,7 +5518,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "2251c865342649ffb4a9f57d07ab2428bb552cf5"
   },
   {
    "id": "lfm2.5-2.6b",
@@ -5800,7 +5826,8 @@
      "error": "ValueError: no safetensors file or no config.json in the folder"
     }
    ],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "3048f2902ed66200b45e63a9610e026785fc3607"
   },
   {
    "id": "g9v3-3b",
@@ -5976,7 +6003,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "d9553445ff92dbce667381954c9699fbcbc924f9"
   },
   {
    "id": "ministral-3-3b-instruct-2512",
@@ -6186,7 +6214,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4"
   },
   {
    "id": "granite-4.0-micro",
@@ -6408,7 +6437,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "56111ae135df9c53a78c99028e7bc24035a9e979"
   },
   {
    "id": "granite-4.2-3b",
@@ -6621,7 +6651,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "4e9c275e232f10211ec88644d106a1f6a1b60e06"
   },
   {
    "id": "nvidia-nemotron-3-nano-4b-bf16",
@@ -6694,7 +6725,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f"
   },
   {
    "id": "qwen3-4b",
@@ -6958,7 +6990,8 @@
     "own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
    "unread": [],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "1cfa9a7208912126459214e8b04321603b3df60c"
   },
   {
    "id": "spark-x2.6-4b",
@@ -7110,7 +7143,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "12ccdad6047e5a42fc84915b73ec854b50b6cba5"
   },
   {
    "id": "nanbeige4.2-3b",
@@ -7236,7 +7270,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "b82e54bd609793562a75cbf9337970a93369eab5"
   },
   {
    "id": "qwen3.5-4b-3d-coder",
@@ -7416,7 +7451,8 @@
       "mac"
      ]
     }
-   ]
+   ],
+   "base_revision": "4b9f05f3a0382725b679c5e32a338b88acaf0064"
   },
   {
    "id": "qwen3.5-4b",
@@ -7740,7 +7776,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
   },
   {
    "id": "gemma-4-e2b-it",
@@ -7967,7 +8004,8 @@
      "error": "ValueError: ...ext_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_audio_adapter', 'tf_lite_end_of_audio']: this form is not read"
     }
    ],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37"
   },
   {
    "id": "olmo-3-7b-think",
@@ -8171,7 +8209,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "d97e442d7cc678210054dbcc9b440894d62c89a4"
   },
   {
    "id": "falcon-h1r-7b",
@@ -8358,7 +8397,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "a6f74bf181389908efd6970878d7ee2b42f5d417"
   },
   {
    "id": "ling-3.0-tiny-int4",
@@ -8429,7 +8469,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "65a6d1d71e01f73ba01e572992bbd69ea92c865f"
   },
   {
    "id": "gemma-4-e4b-it",
@@ -8665,7 +8706,8 @@
      "error": "ValueError: ...ext_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_audio_adapter', 'tf_lite_end_of_audio']: this form is not read"
     }
    ],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
   },
   {
    "id": "nvidia-nemotron-3.5-bolt-e4b-4gb",
@@ -8736,7 +8778,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "f42033d1f1cbbb6c01610ee05d33644e7a611f49"
   },
   {
    "id": "lfm2.5-8b-a1b",
@@ -8904,7 +8947,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "dd83f5cb02aa2938b66bba9a9998d38d0517c1f3"
   },
   {
    "added": "2026-12-19",
@@ -9090,7 +9134,8 @@
    "weekly_round": false,
    "why": [
     "aa-phone"
-   ]
+   ],
+   "base_revision": "a7042144125ce5ae64f89610e8289647fc000b9a"
   },
   {
    "id": "ministral-3-8b-instruct-2512",
@@ -9327,7 +9372,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320"
   },
   {
    "added": "2026-12-18",
@@ -9498,7 +9544,8 @@
    "weekly_round": false,
    "why": [
     "aa-phone"
-   ]
+   ],
+   "base_revision": "5f69be4e0de6f98024536b997f19ec19b547d852"
   },
   {
    "id": "nvidia-nemotron-nano-9b-v2",
@@ -9623,7 +9670,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "6533e8de2c68e4536bf7c411d7a3ce5734111476"
   },
   {
    "id": "mimo-v2.6-distill-qwen-9b",
@@ -9738,7 +9786,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "4ebd5043501b335f24e4968767f3995ab43e60a4"
   },
   {
    "id": "ornith-1.5-9b",
@@ -9997,7 +10046,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "489cb97981b8654bcfcf30ce1f94ed1b62e07b53"
   },
   {
    "id": "qwen3.5-9b",
@@ -10309,7 +10359,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a"
   },
   {
    "id": "gemma-4-12b-it",
@@ -10524,7 +10575,8 @@
      "error": "ValueError: ...tions ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_end_of_audio']: this form is not read"
     }
    ],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "43c9d014b231474fa7212dbb48a762566c2b255d"
   },
   {
    "id": "minicpm5-15b-a2.5b",
@@ -10663,7 +10715,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "060a32668a2363f99451509bac436c103e7c5268"
   },
   {
    "id": "gemma-4-26b-a4b-it",
@@ -10865,7 +10918,8 @@
      "error": "ValueError: no decoder weight with a reader in sections ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision']: this form is not read"
     }
    ],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
   },
   {
    "id": "inkling-2-mini",
@@ -11051,7 +11105,8 @@
      "error": "ValueError: model.language_model.layers.0.mlp.experts.down_proj: 1.0 bits stored, the config says 4"
     }
    ],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "5703cc202c340ac1bfcaa761345d5fd4cfc1d21c"
   },
   {
    "id": "qwen3.8-27b",
@@ -11322,7 +11377,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0"
   },
   {
    "id": "qwen3.6-27b",
@@ -11499,7 +11555,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "1cda14dd71a3f47115850eb790f416f165da1cb5"
   },
   {
    "id": "muse-glimmer-1.5-30b",
@@ -11686,7 +11743,8 @@
    },
    "skip": {},
    "weekly_round": false,
-   "unread": []
+   "unread": [],
+   "base_revision": "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
   },
   {
    "id": "gemma-4-31b-it",
@@ -11870,7 +11928,8 @@
      "error": "ValueError: no decoder weight with a reader in sections ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision']: this form is not read"
     }
    ],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "842da3794eaa0b77d5f08bae87a17459d91ff475"
   },
   {
    "id": "glm-4.7-flash",
@@ -12045,7 +12104,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
   },
   {
    "id": "qwen4-35b-a3b",
@@ -12273,7 +12333,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": true
+   "weekly_round": true,
+   "base_revision": "c93e56b88723044caa5fb44d752795e41f7a0cc8"
   },
   {
    "id": "qwen3.6-35b-a3b",
@@ -12504,7 +12565,8 @@
    },
    "skip": {},
    "unread": [],
-   "weekly_round": false
+   "weekly_round": false,
+   "base_revision": "345d467b117d1fd5eda9b879a5988de9ae5f47a7"
   }
  ]
 }
