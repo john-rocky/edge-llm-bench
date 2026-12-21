@@ -470,4 +470,12 @@ if __name__ == "__main__":
     with TemporaryDirectory(prefix="prefetch-selftest-") as temp:
         entry_catalog_test(Path(temp) / "entry-catalog")
         main(Path(temp))
+    import subprocess
+    probe = [sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'scripts'); import prefetch_models as p; print(p.MIN_FREE)"]
+    root = Path(__file__).resolve().parents[1]
+    for value, want in (("71940702208", "71940702208"), ("", "50000000000")):
+        got = subprocess.run(probe, cwd=root, capture_output=True, text=True,
+                             env={**os.environ, "BENCH_PREFETCH_MIN_FREE": value}).stdout.strip()
+        assert got == want, (value, got)
+    print("PASS host reserve: BENCH_PREFETCH_MIN_FREE sets the reserve, empty keeps 50 GB")
     print("prefetch models selftest passed")

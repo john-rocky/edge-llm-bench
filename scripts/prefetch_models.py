@@ -4,7 +4,8 @@
 Dry runs are offline: sizes from the checked-in catalogs are estimates when
 there is no per-file manifest. Real runs use current Hub file metadata for
 both completeness and the disk guard. No model bytes are fetched until the
-whole sitting's downloads and estimated runtime caches fit with 50 GB to spare.
+whole sitting's downloads and estimated runtime caches fit with 50 GB to spare
+(BENCH_PREFETCH_MIN_FREE, in bytes, sets another reserve for a host).
 """
 import argparse
 from dataclasses import dataclass
@@ -18,7 +19,9 @@ import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-MIN_FREE = 50_000_000_000
+# The reserve every volume keeps after the sitting's downloads and runtime caches; a host with a higher floor
+# for its own disk names it in BENCH_PREFETCH_MIN_FREE (bytes).
+MIN_FREE = int(os.environ.get("BENCH_PREFETCH_MIN_FREE") or 50_000_000_000)
 # MLX loads weights, configuration and tokenizer assets via HubDownloaderBridge.
 # The MLX tokenizer uses tokenizer.json; merges.txt is not requested.
 MLX_PATTERNS = ("*.safetensors", "*.json", "*.model", "*.tiktoken", "*.jinja")
@@ -534,7 +537,8 @@ def report_volumes(downloads, extras, dry=False):
         if free < MIN_FREE + needed + peak:
             fits = False
     if not fits:
-        print("STOP: sitting's downloads and runtime caches would leave less than 50 GB free", file=sys.stderr)
+        print(f"STOP: sitting's downloads and runtime caches would leave less than {MIN_FREE / 1e9:g} GB free",
+              file=sys.stderr)
     return fits
 
 
