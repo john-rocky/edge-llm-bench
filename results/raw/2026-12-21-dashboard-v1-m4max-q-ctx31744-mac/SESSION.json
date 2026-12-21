@@ -1,0 +1,112 @@
+{
+ "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-mac",
+ "phase": "payload",
+ "cells": "matrices/rungs/m4max-q-ctx31744.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-21 14:41:18",
+ "ended": "2026-12-21 15:18:59",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 0.981 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 512.0861944546498,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+     "median": 521.8613535957413,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+     "median": 521.8613535957413,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+     "median": 521.8613535957413,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.9812686663349595
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": 429.22561011887643,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+     "median": 430.1375943022968,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+     "median": 430.1375943022968,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+     "median": 430.1375943022968,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.9978797849908942
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-21-dashboard-v1-m4max-q-ctx31744-anchor-mac",
+ "runner_exit": 0,
+ "cells_expected": 10,
+ "cells_with_records": 10,
+ "rung_rows": [
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-31744-gen256 backend=cpu context-tokens=32768 runs=1",
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-31744-gen256 backend=gpu context-tokens=32768 runs=1",
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=cpu context-tokens=32768 cooldown=100 runs=4",
+  "mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-31744x256 backend=gpu context-tokens=32768 cooldown=100 runs=4",
+  "mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-31744-gen256 context-tokens=32768 runs=1",
+  "mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-31744x256 context-tokens=32768 cooldown=100 runs=4",
+  "mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-31744-gen256 context-tokens=32768 runs=1",
+  "mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-31744x256 context-tokens=32768 cooldown=100 runs=4"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
