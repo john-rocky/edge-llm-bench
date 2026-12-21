@@ -1,0 +1,99 @@
+{
+ "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-llama-b13368-1-anchor-mac",
+ "phase": "anchor",
+ "cells": "matrices/anchors.cells",
+ "device_key": "m4max",
+ "device_display": "Mac Studio (M4 Max)",
+ "device_identifier": "Mac16,9",
+ "platform": "mac",
+ "attempt": 1,
+ "started": "2026-12-21 18:24:50",
+ "ended": "2026-12-21 18:26:02",
+ "admitted": true,
+ "verdict": "ADMITTED",
+ "reason": "anchor nominal, ratio 0.991 vs reference (ca661dc6885f8603e911746838b60d312439a368)",
+ "anchor": {
+  "regime": "warm",
+  "anchors": [
+   {
+    "cell": "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat",
+    "primary": true,
+    "median": 506.27478960394274,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "ca661dc6885f8603e911746838b60d312439a368",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-s-w4-mac",
+     "median": 510.8742039110189,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-s-w4-mac",
+     "median": 510.8742039110189,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-s-w4-mac",
+     "median": 510.8742039110189,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "ca661dc6885f8603e911746838b60d312439a368"
+    },
+    "ratio": 0.990996972891046
+   },
+   {
+    "cell": "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat",
+    "primary": false,
+    "median": 439.3480239415122,
+    "n": 2,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-s-w4-mac",
+     "median": 427.5396826993845,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-s-w4-mac",
+     "median": 427.5396826993845,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-21-dashboard-v1-m4max-s-w4-mac",
+     "median": 427.5396826993845,
+     "n": 2,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 1.0276192870976857
+   }
+  ]
+ },
+ "runner_exit": 0,
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

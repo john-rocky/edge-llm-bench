@@ -1,0 +1,320 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T19:03:00+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user…",
+   "run_rules": {
+    "290B5E0F-7DD9-436A-AF90-9F8CD7FBD972": [],
+    "2CE8819B-7C9B-4F95-9D9C-EEAF24D7C69A": [],
+    "F0701AF9-B1BA-4812-81B4-5839EACA9FC5": [],
+    "FF2D1FB9-BB9D-4499-BB0F-0E0B26819134": []
+   }
+  },
+  "llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user asks for a simple explanation of \"on-device AI\". This is a straightforward definition question. I need to give a clear, non-technical explanation. On-…",
+   "run_rules": {
+    "5FEBB191-E631-47C4-9C36-67A28A980A18": [],
+    "B96A9923-9681-443F-A5C1-43E8B9363FB5": [],
+    "BA3E9EFB-4692-447D-9FFF-4F0F9183D318": [],
+    "FCA4C6E0-DCDF-4506-94F3-F20FDD282FA5": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Translation** A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native …",
+   "run_rules": {
+    "07A8CBCB-D8A3-425D-818E-92C61AC73510": [],
+    "1D044034-4D39-4941-A1E5-DFDCE093534C": [],
+    "4240C8C0-6AF1-442F-BAE6-9ECCDD552104": [],
+    "720AC4F0-08CB-47D6-994C-D93BE5C1ECBD": []
+   }
+  },
+  "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "**On-device AI** is a technology where artificial intelligence (AI) models run directly on your computer or phone, rather than sending their data to a cloud se…",
+   "run_rules": {
+    "0972D4B1-9607-4E38-AB9A-C3300AE579DA": [],
+    "A03BFFF1-85D3-47A1-B180-1F04B0DC19B7": [],
+    "E793E2E1-B7B9-4A4B-AC7F-AC7E644F47B6": [],
+    "EBBC2AC4-ED15-40BD-9911-66A24FBBEBE1": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user wants 25 distinct things on-device AI lets a phone do that a cloud model cannot. Each numbered, each with two full sentences of explanation. The fille…",
+   "run_rules": {
+    "38126280-A95C-48CA-BBED-7CB0D877258A": [],
+    "49D8396F-F766-44F2-9FA7-04EFDC7CEA8C": [],
+    "926284EF-7706-48C6-A7B2-8EB232747F72": [],
+    "E223B53E-632F-4A12-AFC8-657610F595EA": []
+   }
+  },
+  "llama.cpp ggml-org/Qwen4-35B-A3B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "The user is asking for a simple explanation of on-device AI. This is a straightforward informational request. I should explain it clearly, contrast it with clo…",
+   "run_rules": {
+    "BB6A19FF-F5B9-4564-9310-32D5CD9565EE": [],
+    "C426BAE6-ACE1-4C98-A04B-E291D802C3E9": [],
+    "F94B9F7F-8AED-4E04-89A1-2F1A06642DCB": [],
+    "FC076CE8-29E8-4FA6-9D33-69D4F8FFACF7": []
+   }
+  },
+  "llama.cpp openbmb/MiniCPM5-2B-GGUF/Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> We need to respond with 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number them 1-25. For each, give two full sentences …",
+   "run_rules": {
+    "0EE4EF14-4D59-4E44-85B5-BD58716298B5": [],
+    "5D7FD14F-46DD-4A82-97E9-E63C417F35FC": [],
+    "C305A59A-2372-4BC9-A151-08213D45E9FA": [],
+    "FBD9EE7A-30B0-4C42-A468-F4801DE041E9": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, I need to list 25 distinct things that a phone can do that a cloud model can't. Each item should have two full sentences of explanation. Let me s…",
+   "run_rules": {
+    "0601BC35-6D91-45D9-821D-4B08938A6FDB": [],
+    "59D9CBFA-B35A-4887-8DA0-9A9487BF27E0": [],
+    "8B437756-FE5A-4744-B703-9FCA93925252": [],
+    "C69AF426-B848-4710-B821-DAC670E9F0B8": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking for an explanation of on-device AI in simple terms. Let me start by recalling what on-device AI refers to. From what I remembe…",
+   "run_rules": {
+    "218500F0-ACFD-4E7B-A52A-FF698F125ADF": [],
+    "5E4B2816-B3D1-4C8A-8B27-9253474B5808": [],
+    "D63848AD-61A5-497C-BC02-3C619ED401DA": [],
+    "FB0126E3-4D6F-4478-A624-459B45BBA6E6": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item numbered and explained w…",
+   "run_rules": {
+    "17C2F53E-9870-4BBE-B17E-5A08298CDA72": [],
+    "53B550CA-8B8B-4DCA-9B9E-830960C42FFA": [],
+    "AE3E3215-470E-4D35-99B1-CF27D44606CB": [],
+    "E0FEC2A5-B90A-4D9D-AD72-D7322EE9FAF9": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants to know what on-device AI means in simple terms. Let me start by breaking down the key components. On-device AI refers to AI model…",
+   "run_rules": {
+    "9A6EE518-3D45-4E95-A049-630EE87418A6": [],
+    "B2321222-A561-40D8-B37E-210D155C5FF5": [],
+    "BBD5DAFC-62BC-4EAA-BD76-E603442713FF": [],
+    "CE9CD4DC-AD7A-475B-A97E-2DC5F8F5A4F7": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. Let me start by recalling what on-device AI means…",
+   "run_rules": {
+    "57EC1A6C-69B3-4262-B35F-E1B7F62F6E0D": [],
+    "9F6C2695-29EE-4601-8734-6334922F894A": [],
+    "AC1505BE-C56C-4C5A-AD50-905E173B0CBC": [],
+    "F0C3FB5D-874D-4D3B-A06A-EA1BD0E32FF6": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I r…",
+   "run_rules": {
+    "52DFDF77-A072-487F-BD40-373FDB412545": [],
+    "99969C9F-A35A-4DE7-AFC7-E9006D4AC616": [],
+    "B4A3A0EA-D028-41ED-903B-3D92CB99D634": [],
+    "CFEDBEA3-76CD-40FB-95CD-B06B3F2544A3": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need answer user's request. Need produce final: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give e…",
+   "run_rules": {
+    "11BBE892-A4E6-4AED-917F-49C6A6C156ED": [],
+    "139BAF44-F6B4-492D-A828-A2D8A251B6B3": [],
+    "BAF7E75B-0A78-41C0-ADD8-DE4835B6D396": [],
+    "E05CE9B3-29B1-407E-8FAB-FA3592DB4DAC": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.8-27B-GGUF/UD-Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "We need to answer user: \"Explain what on-device AI means in simple terms.\" Need produce final simple explanation. Keep concise but helpful. </think> On-device …",
+   "run_rules": {
+    "02DB343E-5DE0-48FB-AF17-7D7DDCD385EA": [],
+    "1DE73B3B-4C8D-4145-AA60-4818430182B7": [],
+    "3C061C74-356F-4092-ADAB-2487D265085C": [],
+    "9C05989B-6C30-40F6-9865-D6F6669CF276": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. Real-time transcription of live conversations can occur without an internet connection. This ensures that sensitive meetings or private discussions are proc…",
+   "run_rules": {
+    "1FD0EE55-6198-4F69-856B-5A7B19D316C6": [],
+    "36926299-1A12-47C2-A366-9C3E421E26A3": [],
+    "D67303DA-0211-40F0-89B1-A31E440DFDCB": [],
+    "F60E071A-0D1C-45F8-B267-642BC85D7E53": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "To understand **on-device AI**, it helps to first understand how most AI (like ChatGPT) currently works. ### The Old Way: \"The Cloud\" Imagine you ask a smart a…",
+   "run_rules": {
+    "12EFCC75-503B-447B-BC1F-2F2644201A3E": [],
+    "68A32998-7DC0-41A8-920F-A527377A6002": [],
+    "6CA94DBA-5022-4C47-83E5-61D7F64E83CA": [],
+    "E178617E-33A2-4745-966B-E6E8547F6C75": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things an on-device AI can do that a cloud model generally cannot: 1. **Real-time, ultra-low-latency sensor processing:** On-device AI can…",
+   "run_rules": {
+    "0C5FA625-FC3E-45EA-A55D-A56B3ABE715C": [],
+    "9684EA26-C2F4-48D0-B25C-C0819A8545B0": [],
+    "FB4B6758-854F-4FC9-987D-76B7537A9251": [],
+    "FE774A87-70FB-47F0-821C-B8B93866E3AB": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big ser…",
+   "run_rules": {
+    "35372451-3EA8-4D76-B85D-8E5051CEAC5C": [],
+    "401C978D-92A4-4C62-884C-0B4F6836AB17": [],
+    "EFFF8FA3-3811-42B6-BC03-4FB4E69DF8F0": [],
+    "FEFEEC28-8FCA-4474-A265-239514506812": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Here are 25 distinct things on-device AI lets a phone do that a cloud model cannot: 1. **Real-time Voice Transcription without Latency:** On-device models can …",
+   "run_rules": {
+    "ACB9DBD4-75D5-4C24-932D-508678B3C766": [],
+    "CD068992-16A6-4174-8B85-9057477577E1": [],
+    "D3526F69-51A7-4C13-A9FB-B8FAB95E9F0E": [],
+    "DC8B25D0-5E7F-4185-9BCE-CA0CDEBA001B": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Imagine you have a smart assistant on your phone, like Siri or Google Assistant. **In the old way (Cloud AI):** When you ask a question, your phone has to send…",
+   "run_rules": {
+    "5DC6EE08-2023-4FC0-AB9A-8BB55A195483": [],
+    "C1C37D4D-0C62-4BF5-A499-B3E71B3319DB": [],
+    "E047066E-1F6A-41A6-A1B5-FE7E64FCD449": [],
+    "F468A7C1-BC5E-439C-AC49-AD9417EC5F9E": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "251E6A79-6CC5-485A-A874-985C94808381": [],
+    "796550B5-DD12-46B2-A999-C1ED60A222B6": [],
+    "DF39BAB0-578B-4113-9F7B-4353C6FA4B8F": []
+   }
+  }
+ }
+}
