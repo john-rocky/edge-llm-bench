@@ -515,6 +515,17 @@ def main() -> int:
 
     d = ml.load()
     eq(ml.check(d), [], "the committed list passes its check")
+    rows = ml.export(d)
+    by_id = {m["id"]: m for m in d["models"]}
+    want = sorted((i, s) for s, ids in ml.counts(d)["complete_and_answers_passed"].items() for i in ids
+                  if not by_id[i].get("retired"))
+    eq(sorted((r["id"], r["set"]) for r in rows), want,
+       "export gives exactly the complete sets whose files all passed, one row each")
+    keys = ("repo", "file", "revision", "sha256", "bytes", "set")
+    eq(all(set(r["files"]) == set(mf.RUNTIMES) and all(
+        r["files"][rt] == {k: ml.pick(by_id[r["id"]], r["set"], rt).get(k) for k in keys} and r["files"][rt]["set"] == r["set"]
+        for rt in mf.RUNTIMES) for r in rows), True, "each exported file is, field for field, the file a row of that set runs")
+    eq(json.loads(json.dumps(rows)) == rows, True, "the export is plain JSON")
     rung_cases(d)
     intake_cases()
     conversion_cases()

@@ -1000,6 +1000,23 @@ def counts(d: dict) -> dict:
                                 if not any(m["id"] in full[s] for s in full)}}
 
 
+def export(d: dict) -> list[dict]:
+    """The rows another tool reads from this list: one per model and set whose files of every runtime passed the
+    answer check, each file the one a row runs (`pick`), with the base model's Hub commit as the list read it."""
+    rows = []
+    for m in d["models"]:
+        if m.get("retired"):
+            continue
+        for s in model_files.SETS:
+            files = {r: pick(m, s, r) for r in model_files.RUNTIMES}
+            if all(files.values()):
+                # no display name: some carry a quantization of their own ("(Q4_K_M)") that a row of another set would contradict
+                rows.append({"id": m["id"], "base": m["base"], "base_revision": m.get("base_revision"),
+                             "set": s, "files": {r: {k: f.get(k) for k in ("repo", "file", "revision", "sha256", "bytes", "set")}
+                                                 for r, f in files.items()}})
+    return rows
+
+
 def gaps(d: dict, runtime: str | None = None) -> list[dict]:
     """The same-bits files this bench would make: a set of a model of interest (`INTEREST`, never `pipeline` alone) whose
     licence text was read and that `make_skip` does not name (a key "BASE" leaves out the model, a key "BASE SET RUNTIME"
@@ -1058,6 +1075,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("check", "counts", "write"):
         sub.add_parser(c)
+    sub.add_parser("export", help="the rows another tool reads: each model and set whose files all passed, as JSON")
     p = sub.add_parser("gaps")
     p.add_argument("--runtime", choices=["litert-lm"], help="list missing LiteRT-LM files instead of GGUF and MLX")
     p = sub.add_parser("add")
@@ -1080,6 +1098,9 @@ def main() -> int:
         return bool(errors)
     if a.cmd == "counts":
         print(json.dumps(counts(d), indent=1))
+        return 0
+    if a.cmd == "export":
+        print(json.dumps(export(d), indent=1))
         return 0
     if a.cmd == "gaps":
         print(json.dumps(gaps(d, a.runtime), indent=1))
