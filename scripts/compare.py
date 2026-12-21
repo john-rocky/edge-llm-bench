@@ -14,6 +14,7 @@ import subprocess
 import sys
 import uuid
 
+import answer_check
 import build_summary
 import model_bits
 import model_files
@@ -53,13 +54,17 @@ def overrides(values, target_set):
             raise ValueError("--file expects RUNTIME=PATH")
         if runtime in found:
             raise ValueError(f"duplicate --file for {runtime}")
-        path = Path(name).expanduser().resolve()
+        path = Path(name).expanduser().absolute()
         if not path.exists():
             raise ValueError(f"local file not found: {path}")
         if runtime not in model_files.RUNTIMES:
             raise ValueError(f"{runtime}: model_bits has no same-bits reader for this runtime "
                              "(ExecuTorch .pte is currently unsupported)")
         try:
+            if path.suffix == ".gguf" and not path.is_dir():
+                names = model_bits.shard_names(path.name, (p.name for p in path.parent.iterdir()))
+                if path.name not in names:
+                    raise ValueError("requested file is not a member of its named GGUF split")
             bits = model_bits.read_model(str(path))
         except model_files.UNREADABLE as exc:
             raise ValueError(f"{path}: cannot read bits: {exc}") from exc
@@ -79,7 +84,9 @@ def overrides(values, target_set):
             files, primary = [path], path.name
         found[runtime] = {"runtime": runtime, "local": str(path), "file": primary,
                           "bytes": sum(p.stat().st_size for p in files), "shards": len(files),
-                          "set": actual, "bits": bits, "ref": str(path)}
+                          "set": actual, "bits": bits, "ref": str(path),
+                          "parts": [p.name for p in files],
+                          "sha256": answer_check.content_key(path)}
     return found
 
 
@@ -163,9 +170,12 @@ def make_cells(model, selected, campaign):
                                      f"the model ID for {file['ref']}") from exc
             mid = model_list.catalog_id(file, compiled)
         file["model_id"] = mid
+        patterns = ["*"]
+        if file["file"]:
+            patterns = file["parts"] if "local" in file else model_list.shards(file)
         fields = {"id": mid, "displayName": f"{model['name']} ({file['set']})",
                   "hfRepoId": file["repo"], "primaryFile": file["file"],
-                  "hfFilePatterns": model_list.shards(file) if file["file"] else ["*"],
+                  "hfFilePatterns": patterns,
                   "quantization": bit_label(file["bits"]),
                   "onDiskSizeMB": round(file["bytes"] / 1e6)}
         if model.get("params_b"):
@@ -197,19 +207,26 @@ def make_cells(model, selected, campaign):
 
 def outside_repo(path):
     path = path.expanduser().resolve()
-    results = ROOT / "results"
-    result_roots = (results / "raw", results / "summary")
-    public = (ROOT, results, *result_roots)
-    if any(path.is_relative_to(root.resolve()) for root in public):
+
+    def overlaps(other):
+        return path.is_relative_to(other) or other.is_relative_to(path)
+
+    if overlaps(ROOT.resolve()):
         raise ValueError("--private must be outside the repository")
-    # A directory within a public results tree can itself point outside the checkout.
-    # Read symlinks without following them recursively through unrelated filesystems.
-    for root in (results, *(p for p in result_roots if p.is_symlink())):
-        for directory, children, files in os.walk(root):
-            for child in (*children, *files):
-                alias = Path(directory) / child
-                if alias.is_symlink() and path.is_relative_to(alias.resolve()):
-                    raise ValueError("--private must be outside the repository's public results")
+    # Follow directory aliases transitively, visiting each resolved directory once.
+    pending = [ROOT / "results"]
+    seen = set()
+    while pending:
+        entry = pending.pop()
+        try:
+            resolved = entry.resolve()
+        except RuntimeError as exc:
+            raise ValueError(f"cannot resolve public results path {entry}") from exc
+        if overlaps(resolved):
+            raise ValueError("--private must be outside the repository's public results")
+        if resolved not in seen and resolved.is_dir():
+            seen.add(resolved)
+            pending.extend(resolved.iterdir())
     return path
 
 
@@ -256,14 +273,15 @@ def stage_local(file, root):
         shutil.copytree(path, dest)
     else:
         dest.mkdir(parents=True)
-        names = model_list.shards(file)
-        for name in names:
+        for name in file["parts"]:
             shutil.copy2(path.parent / name, dest / name)
     # Verify the staged artifact, since the caller may still be converting it.
     staged = dest / file["file"] if file["file"] else dest
     bits = model_bits.read_model(str(staged))
     if any(bits[k] != file["bits"][k] for k in ("format", "groups", "bpw", "tied_head")):
         raise ValueError(f"{path}: bits changed while staging")
+    if answer_check.content_key(staged) != file["sha256"]:
+        raise ValueError(f"{path}: content changed while staging")
 
 
 def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private):
@@ -342,6 +360,13 @@ def record_set(record):
     return None
 
 
+def content_hash(model):
+    hashes = [model[key] for key in ("sha256", "contentHash", "content_hash") if model.get(key)]
+    if hashes and isinstance(hashes[0], str) and all(value == hashes[0] for value in hashes):
+        return hashes[0]
+    return None
+
+
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
@@ -363,6 +388,9 @@ def report_campaign(directory):
         observed_set = record_set(record)
         if manifest:
             file = files[identity]
+            expected_hash = content_hash(file)
+            if not expected_hash or content_hash(record.get("model", {})) != expected_hash:
+                continue
             recorded_file = row["model_file"]
             if recorded_file and file["file"] and recorded_file != Path(file["file"]).name:
                 continue
@@ -380,10 +408,13 @@ def report_campaign(directory):
             candidates = [m["base"] for m in tracked if m["base"] == row["model_id"]
                           or model_list.covers(m, row["model_id"])]
             base = candidates[0] if len(candidates) == 1 else logical_model(row["model_id"])
-        group = (row["campaign"], row["device"], row["task"], row["context_tokens"], base, set_name)
+        group = (row["campaign"], row["platform"], row["device"], row["task"],
+                 row["context_tokens"], row["prompt_version"], base, set_name)
         groups[group][(*identity, row["model_file"])].append(build_summary.as_csv_row(row))
-    for (campaign, device, task, context, base, set_name), arms in sorted(groups.items(), key=lambda x: str(x[0])):
-        print(f"\n{base} {set_name} | {device} | {task} | ctx={context} | {campaign}")
+    for (campaign, platform, device, task, context, prompt, base, set_name), arms in sorted(
+            groups.items(), key=lambda x: str(x[0])):
+        print(f"\n{base} {set_name} | {platform} {device} | {task} | ctx={context} | "
+              f"prompt={prompt or 'default'} | {campaign}")
         print("| Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |")
         print("|---|---:|---:|---:|---:|---|---|---|")
         results = []

@@ -1,6 +1,7 @@
 """Offline comparison CLI tests, using real model-bit and leaderboard readers."""
 import contextlib
 import csv
+import hashlib
 import io
 import json
 import os
@@ -41,7 +42,7 @@ class CompareTest(unittest.TestCase):
             ("litert-lm", "test/toy-litert", "toy.litertlm"),
             ("llama.cpp", "test/toy-gguf", "toy.gguf"),
         ):
-            key = runtime
+            key = hashlib.sha256(runtime.encode()).hexdigest()
             known[key] = {**self.bits, "format": model_files.FORMATS[runtime]}
             files.append({"runtime": runtime, "repo": repo, "file": filename, "sha256": key,
                           "revision": "a" * 40, "bytes": 2_100_000_000 if runtime == "litert-lm" else 1000, "shards": 1,
@@ -105,11 +106,42 @@ class CompareTest(unittest.TestCase):
         self.assertFalse((self.repo / "results").exists())
 
     def test_discovery_is_read_only(self):
-        with patch.object(model_list, "add", return_value=self.model) as add:
+        before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in (self.list_file, self.bits_file)}
+        found = {"files": self.model["files"], "sets": self.model["sets"], "unread": []}
+        hub = {"id": "test/discovered", "sha": "a" * 40, "createdAt": "2026-12-01",
+               "safetensors": {"total": 1_000_000_000}}
+        licence = {"texts": {}, "file": None, "tag": None}
+        with patch.object(model_bits, "hub_json", return_value=hub), \
+                patch.object(model_files, "line_up", return_value=found) as discover, \
+                patch.object(model_list, "read_licence", return_value=licence), \
+                patch.object(model_list, "add", wraps=model_list.add) as add, \
+                patch.object(model_list, "write_if_changed", wraps=model_list.write_if_changed) as write:
             rc, _, error = self.cli("test/discovered", "--dry-run")
         self.assertEqual(rc, 0, error)
         self.assertIn("known", add.call_args.kwargs)
         self.assertEqual(add.call_args.args[1], "test/discovered")
+        discover.assert_called_once()
+        write.assert_not_called()
+        self.assertEqual({p: (p.read_bytes(), p.stat().st_mtime_ns) for p in before}, before)
+
+    def test_default_public_submission(self):
+        home = self.work / "home"
+        with patch.object(Path, "home", return_value=home), \
+                patch.object(compare, "submit_queue", return_value="queued") as submit:
+            rc, _, error = self.cli("test/toy")
+        self.assertEqual(rc, 0, error)
+        submit.assert_called_once()
+        raw = self.repo / "results/raw"
+        summary = self.repo / "results/summary"
+        self.assertTrue(raw.is_dir())
+        campaign, = raw.iterdir()
+        plan = home / ".cache/edge-llm-bench/compare" / campaign.name
+        self.assertTrue((campaign / "compare.json").is_file())
+        self.assertTrue((plan / "compare.cells").is_file())
+        command = submit.call_args.args[0]
+        self.assertIn(f"BENCH_RAW_ROOT={raw}", command)
+        self.assertEqual(command[command.index("--summary-dir") + 1], str(summary))
+        self.assertEqual(command[command.index("--campaign") + 1], campaign.name)
 
     def test_matching_local_bits_ignore_name(self):
         rc, output, error = self.cli("test/toy", "--file", f"llama.cpp={self.path}", "--dry-run")
@@ -117,6 +149,92 @@ class CompareTest(unittest.TestCase):
         self.assertIn(f"{self.path} (w8; body 8, head 8, embedding 8", output)
         self.assertIn("local=1", output)
         self.assertNotIn("llama.cpp: test/toy-gguf", output)
+
+    def test_local_symlink_keeps_given_filename(self):
+        blob = self.work / "cache-blob"
+        self.path.rename(blob)
+        self.path.symlink_to(blob)
+        with patch.object(compare, "submit_queue", return_value="queued"):
+            rc, _, error = self.cli("test/toy", "--private", str(self.private),
+                                    "--file", f"llama.cpp={self.path}")
+        self.assertEqual(rc, 0, error)
+        plan, = (self.private / "plans").iterdir()
+        staged, = (plan / "models/llama.cpp").glob(f"*/{self.path.name}")
+        self.assertEqual(staged.read_bytes(), blob.read_bytes())
+        self.assertFalse(staged.is_symlink())
+
+    def test_invalid_split_name_cannot_substitute_sibling(self):
+        requested = self.work / "net-00002-of-00001.gguf"
+        sibling = self.work / "net-00001-of-00001.gguf"
+        gguf(requested, [(name, dims, 2) for name, dims, _ in self.tensors])
+        gguf(sibling, self.tensors)
+        with patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy", "--private", str(self.private),
+                                    "--file", f"llama.cpp={requested}")
+        self.assertEqual(rc, 2)
+        self.assertIn("requested file is not a member", error)
+        submit.assert_not_called()
+
+    def split_gguf(self, stem="net"):
+        paths = [self.work / f"{stem}-{i:05d}-of-00002.gguf" for i in (1, 2)]
+        for path, tensor in zip(paths, self.tensors):
+            gguf(path, [tensor], {"split.count": 2, "split.tensors.count": 2})
+        return paths
+
+    def test_split_local_stages_all_named_parts(self):
+        paths = self.split_gguf("net-00001-of-experiment")
+        with patch.object(compare, "submit_queue", return_value="queued"):
+            rc, _, error = self.cli("test/toy", "--private", str(self.private),
+                                    "--file", f"llama.cpp={paths[1]}")
+        self.assertEqual(rc, 0, error)
+        plan, = (self.private / "plans").iterdir()
+        campaign, = (self.private / "raw").iterdir()
+        manifest = json.loads((campaign / "compare.json").read_text())
+        file = next(f for f in manifest["files"] if f["runtime"] == "llama.cpp")
+        self.assertEqual((file["file"], file["shards"]), (paths[0].name, 2))
+        catalog = json.loads((plan / "catalog.json").read_text())
+        self.assertEqual(catalog["llama.cpp"][0]["hfFilePatterns"], [p.name for p in paths])
+        staged = plan / "models/llama.cpp" / file["repo"].replace("/", "__")
+        self.assertEqual(sorted(p.name for p in staged.iterdir()), [p.name for p in paths])
+        for path in paths:
+            self.assertEqual((staged / path.name).read_bytes(), path.read_bytes())
+        hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+        self.assertEqual(file["sha256"], model_bits.content_key(hashes))
+
+    def test_staged_bits_are_verified(self):
+        actual_copy = compare.shutil.copy2
+
+        def changed_copy(src, dst):
+            result = actual_copy(src, dst)
+            gguf(Path(dst), [(name, dims, 2) for name, dims, _ in self.tensors])
+            return result
+
+        with patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
+                patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy", "--private", str(self.private),
+                                    "--file", f"llama.cpp={self.path}")
+        self.assertEqual(rc, 2)
+        self.assertIn("bits changed while staging", error)
+        submit.assert_not_called()
+
+    def test_staged_second_part_content_is_verified(self):
+        paths = self.split_gguf()
+        actual_copy = compare.shutil.copy2
+
+        def changed_copy(src, dst):
+            result = actual_copy(src, dst)
+            if Path(src) == paths[1]:
+                with Path(dst).open("ab") as stream:
+                    stream.write(b"changed tensor data")
+            return result
+
+        with patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
+                patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy", "--private", str(self.private),
+                                    "--file", f"llama.cpp={paths[0]}")
+        self.assertEqual(rc, 2)
+        self.assertIn("content changed while staging", error)
+        submit.assert_not_called()
 
     def test_matching_local_mlx_directory(self):
         folder = self.work / "mlx"
@@ -151,6 +269,7 @@ class CompareTest(unittest.TestCase):
             rc, output, error = self.cli("test/toy", "--private", str(self.private),
                                         "--file", f"llama.cpp={self.path}")
         self.assertEqual(rc, 0, error)
+        submit.assert_called_once()
         self.assertIn("Queue ID: queue-123", output)
         cmd = submit.call_args.args[0]
         self.assertEqual(cmd[cmd.index("--cwd") + 1], str(self.repo))
@@ -167,6 +286,7 @@ class CompareTest(unittest.TestCase):
         local = next(f for f in manifest["files"] if f["runtime"] == "llama.cpp")
         staged = plan / "models" / "llama.cpp" / local["repo"].replace("/", "__") / self.path.name
         self.assertEqual(staged.read_bytes(), self.path.read_bytes())
+        self.assertEqual(local["sha256"], hashlib.sha256(staged.read_bytes()).hexdigest())
         self.assertEqual(validate_cells.validate_file(plan / "compare.cells", require_anchor=True)[0], [])
         self.assertIn(str(plan / "compare.cells"), cmd)
 
@@ -208,6 +328,43 @@ class CompareTest(unittest.TestCase):
         self.assertIn("outside the repository", error)
         submit.assert_not_called()
         self.assertFalse(self.private.exists())
+
+    def test_private_rejects_transitive_public_result_alias(self):
+        raw = self.repo / "results/raw"
+        raw.mkdir(parents=True)
+        archive = self.work / "archive"
+        archive.mkdir()
+        (raw / "archive").symlink_to(archive, target_is_directory=True)
+        (archive / "cycle").symlink_to(raw, target_is_directory=True)
+        (archive / "jobs").symlink_to(self.private, target_is_directory=True)
+        with patch.object(compare, "submit_queue") as submit:
+            rc, _, error = self.cli("test/toy", "--private", str(self.private))
+        self.assertEqual(rc, 2)
+        self.assertIn("outside the repository", error)
+        submit.assert_not_called()
+        self.assertFalse(self.private.exists())
+
+    def test_private_allows_unrelated_directory_cycle(self):
+        raw = self.repo / "results/raw"
+        raw.mkdir(parents=True)
+        (raw / "cycle").symlink_to(raw, target_is_directory=True)
+        visited = set()
+        iterdir = Path.iterdir
+
+        def visit_once(path):
+            self.assertNotIn(path, visited)
+            visited.add(path)
+            return iterdir(path)
+
+        with patch.object(Path, "iterdir", visit_once):
+            self.assertEqual(compare.outside_repo(self.private), self.private)
+
+    def test_private_rejects_checkout_ancestor(self):
+        with tempfile.TemporaryDirectory() as external:
+            (self.repo / "results").symlink_to(external, target_is_directory=True)
+            rc, _, error = self.cli("test/toy", "--private", str(self.work), "--dry-run")
+        self.assertEqual(rc, 2)
+        self.assertIn("outside the repository", error)
 
     def test_tracked_matrix_rows(self):
         root = Path(compare.__file__).resolve().parents[1]
@@ -260,6 +417,17 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(run.call_args.kwargs["env"]["BENCH_RAW_ROOT"], str(raw.resolve()))
         self.assertEqual(run.call_args.kwargs["env"]["CAMPAIGN"], campaign)
+        runner = Path(run_mac_matrix.__file__).resolve().with_name("bench_matrix_mac.sh")
+        self.assertTrue(runner.is_file())
+        self.assertEqual(run.call_args.args[0], ["bash", str(runner), "run", str(cells)])
+
+    def test_missing_runner_executable_fails(self):
+        cells = self.work / "matrix.cells"
+        cells.write_text(model_list.MAC_ANCHOR + "\n")
+        with patch.dict(os.environ, {"BENCH_RAW_ROOT": str(self.private / "raw")}), \
+                patch.object(run_mac_matrix, "RUNNER", self.work / "missing-runner.sh"):
+            rc = run_mac_matrix.main([str(cells), "--campaign", "one", "--dry-run"])
+        self.assertNotEqual(rc, 0)
 
     def test_default_runner_nested_campaign(self):
         cells = self.work / "matrix.cells"
@@ -293,6 +461,11 @@ class CompareTest(unittest.TestCase):
         cells = self.work / "matrix.cells"
         cells.write_text(model_list.MAC_ANCHOR + "\n")
         raw, summary = self.private / "raw", self.private / "summary"
+        earlier = raw / "earlier"
+        earlier.mkdir(parents=True)
+        (earlier / "earlier.jsonl").write_text(json.dumps({
+            "id": "earlier", "runtime": "litert-lm", "task": compare.TASKS[0],
+            "model": {"id": "test/toy-litert"}, "metrics": {"decodeTokensPerSecond": 999}}))
 
         def executor(cells, campaign, directory, args):
             directory.mkdir(parents=True)
@@ -320,6 +493,8 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         with (summary / "device-runs.csv").open() as stream:
             rows = list(csv.DictReader(stream))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({r["campaign"] for r in rows}, {"one"})
         self.assertEqual({r["text_check"] for r in rows}, {"PASS:screen", "FAIL:reply-loop"})
         arm = render_leaderboard.arm_row(rows)
         self.assertEqual((arm["warm"], arm["warm_n"], arm["text_fail_n"]), (20, 1, 1))
@@ -355,7 +530,8 @@ class CompareTest(unittest.TestCase):
                 (200, 40, False, False), (999, 999, False, True)]):
                 records.append({"id": f"{file['runtime']}-{i}", "timestamp": f"2026-12-01T00:00:0{i}Z",
                     "runtime": file["runtime"], "engineVersion": "v1.0",
-                    "model": {"id": file["model_id"], "file": file["file"], "quantization": "8-bit"},
+                    "model": {"id": file["model_id"], "file": file["file"], "quantization": "8-bit",
+                              "sha256": file["sha256"]},
                     "task": compare.TASKS[0], "device": {"systemName": "macOS", "modelIdentifier": "MacFixture"},
                     "metrics": {"promptTokensPerSecond": prefill * factor,
                                 "decodeTokensPerSecond": decode * factor, "coldRun": cold}})
@@ -435,6 +611,75 @@ class CompareTest(unittest.TestCase):
         self.assertIn("| litert-lm |", output)
         self.assertNotIn("| llama.cpp |", output)
         self.assertNotIn("LiteRT-LM /", output)
+
+    def test_report_requires_manifest_content_hash(self):
+        campaign = self.report_fixture()
+        path = campaign / "llama.cpp.jsonl"
+        original = [json.loads(line) for line in path.read_text().splitlines()]
+        for digest in ("different-artifact", None):
+            with self.subTest(digest=digest):
+                records = [{**record, "model": {**record["model"], "sha256": digest}}
+                           for record in original]
+                path.write_text("\n".join(map(json.dumps, records)) + "\n")
+                rc, output, error = self.cli("--report", str(campaign))
+                self.assertEqual(rc, 0, error)
+                self.assertIn("| litert-lm |", output)
+                self.assertNotIn("| llama.cpp |", output)
+                self.assertNotIn("LiteRT-LM /", output)
+        for record in original:
+            record["model"]["contentHash"] = record["model"].pop("sha256")
+        path.write_text("\n".join(map(json.dumps, original)) + "\n")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("prefill 2.00x, decode 2.00x", output)
+        for record in original:
+            record["model"]["sha256"] = "different-artifact"
+        path.write_text("\n".join(map(json.dumps, original)) + "\n")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertNotIn("| llama.cpp |", output)
+        manifest_path = campaign / "compare.json"
+        manifest = json.loads(manifest_path.read_text())
+        for file in manifest["files"]:
+            if file["runtime"] == "llama.cpp":
+                del file["sha256"]
+        manifest_path.write_text(json.dumps(manifest))
+        for record in original:
+            del record["model"]["sha256"]
+            del record["model"]["contentHash"]
+        path.write_text("\n".join(map(json.dumps, original)) + "\n")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertNotIn("| llama.cpp |", output)
+
+    def test_report_pairs_only_matching_task_fields(self):
+        campaign = self.report_fixture()
+        litert = campaign / "litert-lm.jsonl"
+        litert_records = [json.loads(line) for line in litert.read_text().splitlines()]
+        for record in litert_records:
+            record["conditions"] = {"promptVersion": "v1", "contextTokens": 2048}
+        litert.write_text("\n".join(map(json.dumps, litert_records)) + "\n")
+        path = campaign / "llama.cpp.jsonl"
+        original = [json.loads(line) for line in path.read_text().splitlines()]
+        for record in original:
+            record["conditions"] = {"promptVersion": "v1", "contextTokens": 2048}
+        path.write_text("\n".join(map(json.dumps, original)) + "\n")
+        rc, output, error = self.cli("--report", str(campaign))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("prefill 2.00x, decode 2.00x", output)
+        for change in ({"conditions": {"promptVersion": "v2", "contextTokens": 2048}},
+                       {"conditions": {"promptVersion": "v1", "contextTokens": 4096}},
+                       {"task": compare.TASKS[1]},
+                       {"device": {"systemName": "macOS", "modelIdentifier": "DifferentMac"}},
+                       {"device": {"systemName": "iOS", "modelIdentifier": "MacFixture"}}):
+            with self.subTest(change=change):
+                records = [{**record, **change} for record in original]
+                path.write_text("\n".join(map(json.dumps, records)) + "\n")
+                rc, output, error = self.cli("--report", str(campaign))
+                self.assertEqual(rc, 0, error)
+                self.assertIn("| litert-lm |", output)
+                self.assertIn("| llama.cpp |", output)
+                self.assertNotIn("LiteRT-LM /", output)
 
     def test_report_without_manifest_or_bits_stops(self):
         campaign = self.report_fixture()

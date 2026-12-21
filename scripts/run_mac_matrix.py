@@ -30,6 +30,7 @@ device-runs.csv is built in that directory.
 """
 
 import argparse
+import csv
 import datetime
 import os
 import subprocess
@@ -78,6 +79,27 @@ def register_executor(name, fn):
     EXECUTORS[name] = fn
 
 
+def build_campaign_summary(campaign_dir, summary_dir):
+    """Use the summary's row and text-screen readers for this campaign alone."""
+    from build_summary import DEVICE_FIELDS, atomic_write, device_row, iter_device_records
+
+    screens, rows = {}, []
+    roots = [str(campaign_dir.parent)]
+    for source, record, key in iter_device_records(raw_dirs=[str(campaign_dir)], with_source_key=True):
+        row = device_row(source, record, screens, raw_dirs=roots)
+        if row is not None:
+            row["source_record"] = key
+            rows.append(row)
+    rows.sort(key=lambda row: (row["campaign"], row["timestamp"] or ""))
+    summary_dir.mkdir(parents=True, exist_ok=True)
+    path = summary_dir / "device-runs.csv"
+    with atomic_write(path, "w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=DEVICE_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    return path, len(rows)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -106,8 +128,11 @@ def main(argv=None):
             rc = rc or screen.returncode
         from build_summary import build_device
         public = REPO / "results" / "raw"
-        roots = None if campaign_dir.parent.resolve() == public.resolve() else [str(campaign_dir.parent)]
-        path, count = build_device(raw_dirs=roots, out_dir=str(args.summary_dir))
+        if raw_root().resolve() == public.resolve():
+            roots = None if campaign_dir.parent.resolve() == public.resolve() else [str(campaign_dir.parent)]
+            path, count = build_device(raw_dirs=roots, out_dir=str(args.summary_dir))
+        else:
+            path, count = build_campaign_summary(campaign_dir, args.summary_dir)
         print(f"Summary: {path} ({count} rows)")
     return rc
 
