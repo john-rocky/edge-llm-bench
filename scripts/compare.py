@@ -214,6 +214,15 @@ def locations(campaign, private):
     return root, (ROOT / "results" / "raw").resolve(), (ROOT / "results" / "summary").resolve()
 
 
+def yardstick():
+    """The Mac yardstick the sitting runs: $YS_BIN, else this checkout's own build."""
+    default = ROOT / ".build" / "dd-mac" / "Build" / "Products" / "Release" / "yardstick"
+    path = Path(os.environ.get("YS_BIN") or default)
+    if not path.is_file():
+        raise ValueError(f"no yardstick at {path}: build it with scripts/build_yardstick_mac.sh or set YS_BIN")
+    return path.resolve()
+
+
 def queue_command(label, campaign, plan, raw, summary, hold, released=True):
     import dashboard_job  # this machine's queue tool lives outside the repo (BENCH_QUIET_TOOLS / LOCAL_PATHS)
     queue = Path(dashboard_job.quiet_tools_dir() or ".") / "band_queue.py"
@@ -227,7 +236,8 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
               if released else []),
             "--cwd", str(ROOT), "--form", "Model conversion comparison, Mac GPU, prefill 1024, "
             "decode 256, context 2048, 4 runs per arm and task", "--",
-            "env", f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
+            "env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
+            f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", "ROUNDS=1",
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign, "--summary-dir", str(summary)]
@@ -373,6 +383,7 @@ def prepare(args):
         return
     if args.device in model.get("skip", {}) or any(f["bytes"] > device["max_file_bytes"] for f in files):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
+    yardstick()  # refuse before queueing, not seconds into the sitting
     write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private)
     print(f"Queue ID: {submit_queue(command)}")
 
