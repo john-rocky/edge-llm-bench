@@ -1786,7 +1786,7 @@
    "name": "MiniCPM5-1B",
    "base": "openbmb/MiniCPM5-1B",
    "released": "2026-05-21",
-   "params_b": 1,
+   "params_b": 1.08,
    "why": [
     "aa-phone"
    ],
@@ -1857,6 +1857,24 @@
        "on": "Linux x86_64 (WSL)",
        "date": "2026-12-19",
        "record": "results/answer-check/2026-12-19/llama.cpp__openbmb_MiniCPM5-1B-GGUF_MiniCPM5-1B-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+     "sha256": "d7b69642a443c602393ff1b62d7b9df453d5e3a211df0d7364685acee5a1539b",
+     "shards": 1,
+     "bytes": 813791872,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-1B_MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf__cpu.json"
       }
      }
     },
@@ -1941,9 +1959,9 @@
       "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32.litertlm",
       "litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm"
      ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group"
-     },
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf"
+     ],
      "mlx-swift": {
       "missing": "no public file at these bits in every group"
      }
@@ -4673,6 +4691,331 @@
    ]
   },
   {
+   "id": "minicpm5-2b",
+   "name": "MiniCPM5-2B",
+   "base": "openbmb/MiniCPM5-2B",
+   "released": "2026-09-06",
+   "params_b": 2.52,
+   "why": [
+    "aa-phone"
+   ],
+   "added": "2026-12-19",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": "2026-12-20",
+    "note": "no licence file; the README at revision d51d4c66 says \"This repository and MiniCPM model weights are released under the Apache-2.0 License.\" and links the Apache 2.0 text; its disclaimer asks for lawful use and the labelling of generated content where required and bans deliberate jailbreaking, and limits no copy or derivative (read 2026-12-20)",
+    "declared": "2026-12-19",
+    "texts": {}
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int4.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45",
+     "shards": 1,
+     "bytes": 1553670064,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int4_gptq_v0200.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "11252e0fae6ac0bdad7ad66417bd46fc361ffc9c8134dd66d5558c7e220cd063",
+     "shards": 1,
+     "bytes": 1545437184,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int4_v0200.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
+     "shards": 1,
+     "bytes": 1547124736,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int8.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e",
+     "shards": 1,
+     "bytes": 2546937984,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int8.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "MiniCPM5-2B_int8_v0200.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb",
+     "shards": 1,
+     "bytes": 2563817472,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "minicpm_wi4c_wi8_afp32.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "c092abe5062ea7fe148d144dea52eb966b3b5652bd886d8e89aada244d9fb32c",
+     "shards": 1,
+     "bytes": 1755390080,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM5-2B",
+     "file": "minicpm_wi8_afp32.litertlm",
+     "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0",
+     "sha256": "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870",
+     "shards": 1,
+     "bytes": 2547163264,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/MiniCPM5-2B-LiteRT",
+     "file": "MiniCPM5-2B_int4.litertlm",
+     "revision": "3a698cbe845b3cce16cb5e68cefc27795c401b2b",
+     "sha256": "7234c22920b42798d27a6d10521b150c6bbfd2a2ec727df65d69bdba0f9d9fcb",
+     "shards": 1,
+     "bytes": 1553670064,
+     "set": "w4e8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/MiniCPM5-2B-LiteRT",
+     "file": "MiniCPM5-2B_int8.litertlm",
+     "revision": "3a698cbe845b3cce16cb5e68cefc27795c401b2b",
+     "sha256": "702b28cf111bedd26c328bc8ec60f1ccd2dfdac6300b416bffc49617c70be709",
+     "shards": 1,
+     "bytes": 2603278256,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/litert-lm__mlboydaisuke_MiniCPM5-2B-LiteRT_MiniCPM5-2B_int8.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "openbmb/MiniCPM5-2B-GGUF",
+     "file": "MiniCPM5-2B-Q8_0.gguf",
+     "revision": "8ad02b786ab81e33d465e1c80562640c55ab2877",
+     "sha256": "c5415f8989bf88a8288f1b55a3cc371af53c07b0faa220a63bd7a990cfaba078",
+     "shards": 1,
+     "bytes": 2679710688,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/llama.cpp__openbmb_MiniCPM5-2B-GGUF_MiniCPM5-2B-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/MiniCPM5-2B-GGUF",
+     "file": "MiniCPM5-2B-Q4_0.gguf",
+     "revision": "31fee0334c4ed9f1e079afe586ba30cb83e0f883",
+     "sha256": "5f6870f31c6d8bb814865cceb5ed01c4945006e1477622c6426b10c31d477d10",
+     "shards": 1,
+     "bytes": 1516997856,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/MiniCPM5-2B-GGUF",
+     "file": "MiniCPM5-2B-Q8_0.gguf",
+     "revision": "31fee0334c4ed9f1e079afe586ba30cb83e0f883",
+     "sha256": "a62c4b475bb5998391d520d29f2617dbdc197a46b9dcca9ca693a96bfdde5b51",
+     "shards": 1,
+     "bytes": 2679712992,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+     "sha256": "c8b738f8fd857fbf0051abdcbd877de4f7eeba2ed0f0dd9b6e47212d28ad5f0d",
+     "shards": 1,
+     "bytes": 1555111360,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_MiniCPM5-2B_MiniCPM5-2B-Q4_0-emb-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "openbmb/MiniCPM5-2B-MLX",
+     "file": "",
+     "revision": "c8c072dbfbc5ce9c8faf3fbff9665b86fdc29c62",
+     "sha256": "91d0f30598e610bce3bf1ddce4558365c7000aef4a1dfe75dabf26dab2373e80",
+     "shards": 1,
+     "bytes": 1416035216,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/MiniCPM5-2B-8bit",
+     "file": "",
+     "revision": "2d20e8e672ce892d50f7265bfd3fc9b59b718f2a",
+     "sha256": "368848420aa54cd01d3f1e46518c547336debaacec8ac44bb578cbbe775972e2",
+     "shards": 1,
+     "bytes": 2674327290,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64 (WSL)",
+       "date": "2026-12-19",
+       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-2B-8bit__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/MiniCPM5-2B-mlx-4Bit",
+     "file": "",
+     "revision": "86ad5182c5a8532a4681ab972011d34c3b89477a",
+     "sha256": "1fa976d0c39c6dc7a8561d9532e038f0a2fff3959b62296de22e4f2c6d0b5382",
+     "shards": 1,
+     "bytes": 1416035480,
+     "set": "w4",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/MiniCPM5-2B/minicpm_wi4c_wi8_afp32.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": [
+      "openbmb/MiniCPM5-2B-MLX",
+      "mlx-community/MiniCPM5-2B-mlx-4Bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": [
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm",
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
+      "litert-community/MiniCPM5-2B/minicpm_wi8_afp32.litertlm",
+      "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int8.litertlm"
+     ],
+     "llama.cpp": [
+      "openbmb/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf",
+      "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/MiniCPM5-2B-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm",
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm",
+      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
+      "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm"
+     ],
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/MiniCPM5-2B/minicpm_wi4c_wi8_afp32.litertlm (body mixed, embedding 8, head 8)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "rows_in": "matrices/dashboard-samebits-v1-*.cells",
+   "weekly_round": false,
+   "follow": [
+    {
+     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
+     "on": [
+      "android"
+     ]
+    },
+    {
+     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
+     "on": [
+      "android"
+     ]
+    }
+   ]
+  },
+  {
    "id": "lfm2-2.6b",
    "name": "LFM2-2.6B",
    "base": "LiquidAI/LFM2-2.6B",
@@ -5151,304 +5494,6 @@
    "skip": {},
    "weekly_round": false,
    "unread": []
-  },
-  {
-   "id": "minicpm5-2b",
-   "name": "MiniCPM5-2B",
-   "base": "openbmb/MiniCPM5-2B",
-   "released": "2026-09-06",
-   "params_b": 2.6,
-   "why": [
-    "aa-phone"
-   ],
-   "added": "2026-12-19",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": null,
-    "sha256": null,
-    "read": "2026-12-20",
-    "note": "no licence file; the README at revision d51d4c66 says \"This repository and MiniCPM model weights are released under the Apache-2.0 License.\" and links the Apache 2.0 text; its disclaimer asks for lawful use and the labelling of generated content where required and bans deliberate jailbreaking, and limits no copy or derivative (read 2026-12-20)",
-    "declared": "2026-12-19",
-    "texts": {}
-   },
-   "thinking": null,
-   "files": [
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/MiniCPM5-2B",
-     "file": "MiniCPM5-2B_int4.litertlm",
-     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
-     "sha256": "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45",
-     "shards": 1,
-     "bytes": 1553670064,
-     "set": "w4e8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/MiniCPM5-2B",
-     "file": "MiniCPM5-2B_int4_v0200.litertlm",
-     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
-     "sha256": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
-     "shards": 1,
-     "bytes": 1547124736,
-     "set": "w4e8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/MiniCPM5-2B",
-     "file": "MiniCPM5-2B_int8.litertlm",
-     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
-     "sha256": "61dafe884025d29019302ef27ffb8c677c13eab5c2eb5efd34873ff7cb35c36e",
-     "shards": 1,
-     "bytes": 2546937984,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int8.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/MiniCPM5-2B",
-     "file": "MiniCPM5-2B_int8_v0200.litertlm",
-     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
-     "sha256": "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb",
-     "shards": 1,
-     "bytes": 2563817472,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/litert-lm__litert-community_MiniCPM5-2B_MiniCPM5-2B_int8_v0200.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/MiniCPM5-2B",
-     "file": "minicpm_wi4c_wi8_afp32.litertlm",
-     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
-     "sha256": "c092abe5062ea7fe148d144dea52eb966b3b5652bd886d8e89aada244d9fb32c",
-     "shards": 1,
-     "bytes": 1755390080,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "litert-community/MiniCPM5-2B",
-     "file": "minicpm_wi8_afp32.litertlm",
-     "revision": "f0351cbde1b49d61360744157d1390146b52aacb",
-     "sha256": "8a15054fbb1c45f918decd587d30b7b8c91f2467df856bb9538a73ff7a4c8870",
-     "shards": 1,
-     "bytes": 2547163264,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/MiniCPM5-2B-LiteRT",
-     "file": "MiniCPM5-2B_int4.litertlm",
-     "revision": "3a698cbe845b3cce16cb5e68cefc27795c401b2b",
-     "sha256": "7234c22920b42798d27a6d10521b150c6bbfd2a2ec727df65d69bdba0f9d9fcb",
-     "shards": 1,
-     "bytes": 1553670064,
-     "set": "w4e8",
-     "answers": {}
-    },
-    {
-     "runtime": "litert-lm",
-     "repo": "mlboydaisuke/MiniCPM5-2B-LiteRT",
-     "file": "MiniCPM5-2B_int8.litertlm",
-     "revision": "3a698cbe845b3cce16cb5e68cefc27795c401b2b",
-     "sha256": "702b28cf111bedd26c328bc8ec60f1ccd2dfdac6300b416bffc49617c70be709",
-     "shards": 1,
-     "bytes": 2603278256,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/litert-lm__mlboydaisuke_MiniCPM5-2B-LiteRT_MiniCPM5-2B_int8.litertlm__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "openbmb/MiniCPM5-2B-GGUF",
-     "file": "MiniCPM5-2B-Q8_0.gguf",
-     "revision": "8ad02b786ab81e33d465e1c80562640c55ab2877",
-     "sha256": "c5415f8989bf88a8288f1b55a3cc371af53c07b0faa220a63bd7a990cfaba078",
-     "shards": 1,
-     "bytes": 2679710688,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/llama.cpp__openbmb_MiniCPM5-2B-GGUF_MiniCPM5-2B-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/MiniCPM5-2B-GGUF",
-     "file": "MiniCPM5-2B-Q4_0.gguf",
-     "revision": "31fee0334c4ed9f1e079afe586ba30cb83e0f883",
-     "sha256": "5f6870f31c6d8bb814865cceb5ed01c4945006e1477622c6426b10c31d477d10",
-     "shards": 1,
-     "bytes": 1516997856,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/MiniCPM5-2B-GGUF",
-     "file": "MiniCPM5-2B-Q8_0.gguf",
-     "revision": "31fee0334c4ed9f1e079afe586ba30cb83e0f883",
-     "sha256": "a62c4b475bb5998391d520d29f2617dbdc197a46b9dcca9ca693a96bfdde5b51",
-     "shards": 1,
-     "bytes": 2679712992,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "openbmb/MiniCPM5-2B-MLX",
-     "file": "",
-     "revision": "c8c072dbfbc5ce9c8faf3fbff9665b86fdc29c62",
-     "sha256": "91d0f30598e610bce3bf1ddce4558365c7000aef4a1dfe75dabf26dab2373e80",
-     "shards": 1,
-     "bytes": 1416035216,
-     "set": "w4",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/MiniCPM5-2B-8bit",
-     "file": "",
-     "revision": "2d20e8e672ce892d50f7265bfd3fc9b59b718f2a",
-     "sha256": "368848420aa54cd01d3f1e46518c547336debaacec8ac44bb578cbbe775972e2",
-     "shards": 1,
-     "bytes": 2674327290,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64 (WSL)",
-       "date": "2026-12-19",
-       "record": "results/answer-check/2026-12-19/mlx-swift__mlx-community_MiniCPM5-2B-8bit__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/MiniCPM5-2B-mlx-4Bit",
-     "file": "",
-     "revision": "86ad5182c5a8532a4681ab972011d34c3b89477a",
-     "sha256": "1fa976d0c39c6dc7a8561d9532e038f0a2fff3959b62296de22e4f2c6d0b5382",
-     "shards": 1,
-     "bytes": 1416035480,
-     "set": "w4",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/MiniCPM5-2B/minicpm_wi4c_wi8_afp32.litertlm (body mixed, embedding 8, head 8)"
-      ]
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": [
-      "openbmb/MiniCPM5-2B-MLX",
-      "mlx-community/MiniCPM5-2B-mlx-4Bit"
-     ]
-    },
-    "w8": {
-     "litert-lm": [
-      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8.litertlm",
-      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
-      "litert-community/MiniCPM5-2B/minicpm_wi8_afp32.litertlm",
-      "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int8.litertlm"
-     ],
-     "llama.cpp": [
-      "openbmb/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf",
-      "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/MiniCPM5-2B-8bit"
-     ]
-    },
-    "w4e8": {
-     "litert-lm": [
-      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm",
-      "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
-      "mlboydaisuke/MiniCPM5-2B-LiteRT/MiniCPM5-2B_int4.litertlm"
-     ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/MiniCPM5-2B/minicpm_wi4c_wi8_afp32.litertlm (body mixed, embedding 8, head 8)"
-      ]
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    }
-   },
-   "skip": {},
-   "unread": [],
-   "rows_in": "matrices/dashboard-samebits-v1-*.cells",
-   "weekly_round": false,
-   "follow": [
-    {
-     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
-     "on": [
-      "android"
-     ]
-    },
-    {
-     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
-     "on": [
-      "android"
-     ]
-    }
-   ]
   },
   {
    "id": "lfm2.5-2.6b",
@@ -8866,70 +8911,99 @@
    "base": "ibm-granite/granite-4.2-8b",
    "files": [
     {
-     "answers": {},
-     "bytes": 5155864576,
-     "file": "granite-4.2-8b_int4.litertlm",
-     "repo": "litert-community/granite-4.2-8b",
-     "revision": "0d3ec7236a89afce268aec69d960866dcd8c4ddb",
      "runtime": "litert-lm",
-     "set": "w4e8",
+     "repo": "litert-community/granite-4.2-8b",
+     "file": "granite-4.2-8b_int4.litertlm",
+     "revision": "dffb2187db0e8d0fb94de1084770ff3030257195",
      "sha256": "5c2802cf05ff84576aa9c1ac17ce7bcb6df2a10b1f7a36023b46123c25e44f27",
-     "shards": 1
+     "shards": 1,
+     "bytes": 5155864576,
+     "set": "w4e8",
+     "answers": {}
     },
     {
-     "answers": {},
-     "bytes": 5055955072,
-     "file": "granite-4.2-8b-Q4_0.gguf",
-     "repo": "ibm-granite/granite-4.2-8b-GGUF",
-     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
-     "runtime": "llama.cpp",
+     "runtime": "litert-lm",
+     "repo": "litert-community/granite-4.2-8b",
+     "file": "granite-4.2-8b_int4_decode-lookup.litertlm",
+     "revision": "dffb2187db0e8d0fb94de1084770ff3030257195",
+     "sha256": "48088627bda42d447c67d0df05cc31b3befddf17f64d33ebc315911de00a87b7",
+     "shards": 1,
+     "bytes": 5156896768,
      "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ibm-granite/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q4_0.gguf",
+     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
      "sha256": "82af51c80f8c2913430aa020f97bd3d4708c5fc49c5bfbff09ac012f3c2132d2",
-     "shards": 1
-    },
-    {
-     "answers": {},
-     "bytes": 9345613952,
-     "file": "granite-4.2-8b-Q8_0.gguf",
-     "repo": "ibm-granite/granite-4.2-8b-GGUF",
-     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
-     "runtime": "llama.cpp",
-     "set": "w8",
-     "sha256": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
-     "shards": 1
-    },
-    {
-     "answers": {},
-     "bytes": 5158846880,
-     "file": "granite-4.2-8b-Q4_0.gguf",
-     "repo": "bartowski/granite-4.2-8b-GGUF",
-     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
-     "runtime": "llama.cpp",
+     "shards": 1,
+     "bytes": 5055955072,
      "set": null,
-     "sha256": "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5",
-     "shards": 1
+     "answers": {}
     },
     {
-     "answers": {},
-     "bytes": 9345614240,
+     "runtime": "llama.cpp",
+     "repo": "ibm-granite/granite-4.2-8b-GGUF",
      "file": "granite-4.2-8b-Q8_0.gguf",
+     "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+     "sha256": "fb66ad5750680c77c76b9dc095961375f14fc88ba15fd5fc084ef6e6701bad77",
+     "shards": 1,
+     "bytes": 9345613952,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
      "repo": "bartowski/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q4_0.gguf",
      "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
-     "runtime": "llama.cpp",
-     "set": "w8",
-     "sha256": "b06eac4b12ee3b65a8bf9c6fd122fe46203291fd9c09cba7765d4d6400419aa9",
-     "shards": 1
+     "sha256": "6d0bacd5913e925d5b91fcee9addfeb993b7b214f5224d73ed343ecc465e08a5",
+     "shards": 1,
+     "bytes": 5158846880,
+     "set": null,
+     "answers": {}
     },
     {
-     "answers": {},
-     "bytes": 9345613344,
-     "file": "granite-4.2-8b-Q8_0.gguf",
-     "repo": "lmstudio-community/granite-4.2-8b-GGUF",
-     "revision": "edfcfe19f018f8810eda22609d6a58ebc91341b3",
      "runtime": "llama.cpp",
+     "repo": "bartowski/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "revision": "a592100df8fe4931c7cffbac7b28e8176a1d52da",
+     "sha256": "b06eac4b12ee3b65a8bf9c6fd122fe46203291fd9c09cba7765d4d6400419aa9",
+     "shards": 1,
+     "bytes": 9345614240,
      "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/granite-4.2-8b-GGUF",
+     "file": "granite-4.2-8b-Q8_0.gguf",
+     "revision": "edfcfe19f018f8810eda22609d6a58ebc91341b3",
      "sha256": "61eebd6f1178ba0c8808588479a0acf1b82abae7e969be113c38278b889b136d",
-     "shards": 1
+     "shards": 1,
+     "bytes": 9345613344,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+     "sha256": "0e274ae407899818bdf08f0d62bd8408a41088e7cf8aaa2f89ffffe656de370b",
+     "shards": 1,
+     "bytes": 5155504320,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-20",
+       "record": "results/answer-check/2026-12-20/llama.cpp__mlboydaisuke_edge-llm-bench-files_granite-4.2-8b_granite-4.2-8b-Q4_0-emb-Q8_0.gguf__cpu.json"
+      }
+     }
     }
    ],
    "id": "granite-4.2-8b",
@@ -8948,37 +9022,10 @@
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no public file at these bits in every group"
-     },
-     "llama.cpp": {
       "missing": "no public file at these bits in every group",
       "other_files": [
-       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
+       "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm (body 4, embedding 8, head 4)"
       ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4e8": {
-     "litert-lm": [
-      "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm"
-     ],
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
-       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
       "missing": "no public file at these bits in every group",
@@ -8993,13 +9040,45 @@
     },
     "w8": {
      "litert-lm": {
-      "missing": "no public file at these bits in every group"
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm (body 4, embedding 8, head 4)"
+      ]
      },
      "llama.cpp": [
       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
       "lmstudio-community/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf"
      ],
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w4e8": {
+     "litert-lm": [
+      "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm"
+     ],
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no public file"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm (body 4, embedding 8, head 4)"
+      ]
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body 4, embedding 4, head 6)",
+       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q4_0.gguf (body mixed, embedding 4, head 6)"
+      ]
+     },
      "mlx-swift": {
       "missing": "no public file"
      }

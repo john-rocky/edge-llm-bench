@@ -48,7 +48,7 @@
    ],
    "primaryFile": "MiniCPM5-1B_dynamic_wi8_afp32.litertlm",
    "onDiskSizeMB": 1105,
-   "parameterCountB": 1
+   "parameterCountB": 1.08
   },
   {
    "id": "litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8",
@@ -366,7 +366,7 @@
    ],
    "primaryFile": "MiniCPM5-1B-Q8_0.gguf",
    "onDiskSizeMB": 1154,
-   "parameterCountB": 1
+   "parameterCountB": 1.08
   },
   {
    "id": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0",
@@ -622,7 +622,7 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 1148,
-   "parameterCountB": 1
+   "parameterCountB": 1.08
   },
   {
    "id": "LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit",
