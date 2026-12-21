@@ -212,6 +212,24 @@ run_ys_cpu_cell(){
   return "$rc"
 }
 
+comparison_write_target(){
+  # The comparison runner supplies an absolute raw root. Recheck destinations
+  # at the shell's write boundary, including on a gate retry.
+  [ -z "${BENCH_RAW_ROOT:-}" ] && return 0
+  python3 - "$REPO/scripts" "$CAMPAIGN" "$@" <<'PYTHON'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from run_mac_matrix import private_root, write_target
+try:
+    root = private_root(sys.argv[2])
+    for path in sys.argv[3:]:
+        write_target(Path(path), root)
+except (ValueError, OSError) as exc:
+    sys.exit(str(exc))
+PYTHON
+}
+
 run_ys_cell(){
   # One capture attempt for the current loop cell (bash dynamic scope: rt/mid/
   # task_arg/runs/extra/slug are run_cell locals). Wrapped in gtimeout when
@@ -224,6 +242,7 @@ run_ys_cell(){
     to=(run_ys_cpu_cell ${to[@]+"${to[@]}"})
   fi
   local output="$OUT/${slug}.jsonl" offset=0 busy=""
+  comparison_write_target "$output" || exit 2
   case "$rt:$task" in
     core-ai:native-benchmark-*) ;;  # This output contains console lines for the native importer.
     *)
@@ -905,6 +924,8 @@ cmd_run(){
     echo "yardstick: not needed (every mac cell uses a Python driver)"
   fi
   guard
+  comparison_write_target "$OUT" "$OUT/session_provenance.txt" "$OUT/SKIPPED.txt" \
+    "$OUT/FAILURES.txt" "$OUT/FLAGGED.txt" "$OUT/host_load.log" || return 2
   mkdir -p "$OUT"
   leg_setup
   { sw_vers; date "+session start %F %T"; echo "cells: $cells_file"; } >> "$OUT/session_provenance.txt"

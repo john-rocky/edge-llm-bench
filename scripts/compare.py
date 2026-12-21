@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+from urllib.parse import quote
 
 import answer_check
 import build_summary
@@ -20,6 +21,7 @@ import model_bits
 import model_files
 import model_list
 import render_leaderboard
+import run_mac_matrix
 from bench_common import logical_model
 
 ROOT = model_list.ROOT
@@ -205,44 +207,11 @@ def make_cells(model, selected, campaign):
     return cells, catalog, hold
 
 
-def outside_repo(path):
-    path = path.expanduser().resolve()
-
-    def overlaps(other):
-        return path.is_relative_to(other) or other.is_relative_to(path)
-
-    if overlaps(ROOT.resolve()):
-        raise ValueError("--private must be outside the repository")
-    # Follow directory aliases transitively, visiting each resolved directory once.
-    pending = [ROOT / "results"]
-    seen = set()
-    while pending:
-        entry = pending.pop()
-        try:
-            resolved = entry.resolve()
-        except RuntimeError as exc:
-            raise ValueError(f"cannot resolve public results path {entry}") from exc
-        if overlaps(resolved):
-            raise ValueError("--private must be outside the repository's public results")
-        if resolved not in seen and resolved.is_dir():
-            seen.add(resolved)
-            pending.extend(resolved.iterdir())
-    return path
-
-
 def locations(campaign, private):
-    if private is not None:
-        private = outside_repo(private)
-        raw = outside_repo(private / "raw")
-        summary = outside_repo(private / "summary" / campaign)
-        plan = outside_repo(private / "plans" / campaign)
-        if not all(path.is_relative_to(private) for path in (raw, summary, plan)):
-            raise ValueError("private paths must stay inside the requested directory")
-    else:
-        raw = ROOT / "results" / "raw"
-        summary = ROOT / "results" / "summary"
-        plan = Path.home() / ".cache" / "edge-llm-bench" / "compare" / campaign
-    return plan, raw, summary
+    root = run_mac_matrix.comparison_root(campaign)
+    if private:
+        return root / "plans", root / "raw", root / "summary"
+    return root, (ROOT / "results" / "raw").resolve(), (ROOT / "results" / "summary").resolve()
 
 
 def queue_command(label, campaign, plan, raw, summary, hold):
@@ -284,28 +253,97 @@ def stage_local(file, root):
         raise ValueError(f"{path}: content changed while staging")
 
 
+def stage_published(file, root):
+    """Use a verified local copy or download the selected immutable Hub revision."""
+    dest = run_mac_matrix.artifact_directory(root, file)
+    folder = dest.relative_to(root)
+    hub = Path(os.environ.get("HF_HUB_CACHE") or
+               Path(os.environ.get("HF_HOME", Path.home() / ".cache/huggingface")) / "hub").expanduser()
+    candidates = [Path(os.environ.get("BENCH_MODELS_DIR", Path.home() / "Documents/models")).expanduser() / folder,
+                  hub / ("models--" + file["repo"].replace("/", "--")) / "snapshots" / file["revision"]]
+    for candidate in candidates:
+        path = candidate / file["file"] if file["file"] else candidate
+        if not path.exists():
+            continue
+        try:
+            digest = answer_check.content_key(path)
+        except (OSError, ValueError):
+            continue  # An incomplete local cache may still have a complete pinned Hub snapshot.
+        if digest != file["sha256"]:
+            continue
+        if file["file"]:
+            dest.mkdir(parents=True)
+            for name in model_list.shards(file):
+                target = dest / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(candidate / name, target)
+        else:
+            shutil.copytree(candidate, dest)
+        return
+    revision, available = model_bits.hub_files(file["repo"], file["revision"])
+    if revision != file["revision"]:
+        raise ValueError(f"{file['ref']}: selected revision changed")
+    names = (model_list.shards(file) if file["file"] else
+             model_bits.mlx_shards(available) + [n for n in model_bits.MLX_SIDE_FILES if n in available])
+    dest.mkdir(parents=True)
+    for name in names:
+        url = f"{model_bits.HUB}/{file['repo']}/resolve/{revision}/{quote(name)}"
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with model_bits.open_hub(url) as source, path.open("wb") as target:
+            shutil.copyfileobj(source, target)
+
+
+def stage_anchor(root, selected):
+    """The Mac loader requires the ordinary anchor in the sitting's staged model directory too."""
+    _, runtime, repo, *_ = model_list.MAC_ANCHOR.split()
+    if any(f["runtime"] == runtime and f["model_id"] == repo for f in selected):
+        return None
+    anchor = next((f for model in model_list.load()["models"] for f in model["files"]
+                   if f["runtime"] == runtime and f["repo"] == repo and not f["file"]), None)
+    if anchor is None:
+        raise ValueError(f"the model list has no pinned session anchor {repo}")
+    anchor = {**anchor, "model_id": repo, "ref": model_list.ref_of(anchor)}
+    stage_published(anchor, root)
+    digest = answer_check.content_key(run_mac_matrix.artifact_path(root, anchor))
+    if digest != anchor["sha256"]:
+        raise ValueError(f"{repo}: staged anchor does not match selected content")
+    anchor["capture_sha256"] = digest
+    return anchor
+
+
 def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private):
-    plan.mkdir(parents=True, exist_ok=False)
+    root = run_mac_matrix.comparison_root(campaign)
+    root.mkdir(mode=0o700, parents=True, exist_ok=False)
+    if private:
+        plan.mkdir(mode=0o700)
+        raw.mkdir(mode=0o700)
+        (root / "summary").mkdir(mode=0o700)
     (plan / "compare.cells").write_text(cells)
     (plan / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
     (plan / "models").mkdir()
     for file in selected:
         if "local" in file:
             stage_local(file, plan / "models")
+        else:
+            stage_published(file, plan / "models")
+        staged = run_mac_matrix.artifact_path(plan / "models", file)
+        digest = answer_check.content_key(staged)
+        if digest != file["sha256"]:
+            raise ValueError(f"{file['ref']}: staged artifact does not match selected content")
+        file["capture_sha256"] = digest
+    anchor = stage_anchor(plan / "models", selected)
     campaign_dir = raw / campaign
-    if private is not None:
-        outside_repo(campaign_dir)
-    campaign_dir.mkdir(parents=True, exist_ok=False)
+    campaign_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
     (campaign_dir / "compare.json").write_text(json.dumps(
-        {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected},
+        {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
+         "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor},
         indent=2) + "\n")
 
 
 def prepare(args):
     if args.device == "linux-cpu":
         raise ValueError("linux-cpu is not supported by the bench's runners today")
-    if args.private is not None:
-        outside_repo(args.private)
     data, model, known = resolve_model(args.model)
     device = data["devices"].get(args.device)
     if not device or device["platform"] != "mac":
@@ -360,13 +398,6 @@ def record_set(record):
     return None
 
 
-def content_hash(model):
-    hashes = [model[key] for key in ("sha256", "contentHash", "content_hash") if model.get(key)]
-    if hashes and isinstance(hashes[0], str) and all(value == hashes[0] for value in hashes):
-        return hashes[0]
-    return None
-
-
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
@@ -378,7 +409,8 @@ def report_campaign(directory):
     screens = {}
     raw_dirs = [str(directory.parent)]
     tracked = model_list.load()["models"] if not manifest and model_list.LIST.exists() else []
-    for source, record in build_summary.iter_device_records(raw_dirs=[str(directory)]):
+    hashes = run_mac_matrix.captured_hashes(directory) if manifest else {}
+    for source, record, _ in run_mac_matrix.campaign_records(directory):
         row = build_summary.device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
             continue
@@ -388,11 +420,13 @@ def report_campaign(directory):
         observed_set = record_set(record)
         if manifest:
             file = files[identity]
-            expected_hash = content_hash(file)
-            if not expected_hash or content_hash(record.get("model", {})) != expected_hash:
+            expected_hash = file.get("capture_sha256")
+            if (not expected_hash or expected_hash != file.get("sha256")
+                    or hashes.get(record.get("id")) != expected_hash):
                 continue
-            recorded_file = row["model_file"]
-            if recorded_file and file["file"] and recorded_file != Path(file["file"]).name:
+            if not run_mac_matrix.matches_artifact(record, file):
+                continue
+            if row["task"].startswith("long-context-") and not row["text_check"]:
                 continue
             if (model_files.set_of(file["bits"]) != target_set
                     or (observed_set is not None and observed_set != target_set)
@@ -447,11 +481,13 @@ def report_campaign(directory):
 
 def report(path, private):
     if private:
-        root = outside_repo(private)
-        # Private comparison root can hold several independent sittings.
-        raw = root / "raw"
-        paths = sorted(p for p in raw.iterdir() if p.is_dir()) if raw.is_dir() else []
-        paths = paths or [root]
+        root = Path.home().resolve() / ".cache/edge-llm-bench/compare"
+        paths = []
+        if root.is_dir():
+            for campaign in sorted(root.iterdir()):
+                directory = campaign / "raw" / campaign.name
+                if directory.is_dir():
+                    paths.append(directory)
     else:
         paths = [path.expanduser().resolve()]
     measured = False
@@ -469,14 +505,14 @@ def main(argv=None):
     parser.add_argument("--set", choices=list(model_files.SETS), default="w8")
     parser.add_argument("--device", default="m4max")
     parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH")
-    parser.add_argument("--private", type=Path, metavar="DIR")
+    parser.add_argument("--private", action="store_true", help="keep the sitting in the private comparison cache")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--report", nargs="?", const="", metavar="CAMPAIGN_DIR")
     args = parser.parse_args(argv)
     try:
         if args.report is not None:
             if args.model or args.file or args.dry_run or bool(args.report) == bool(args.private):
-                parser.error("--report needs either a campaign directory or --private DIR")
+                parser.error("--report needs either a campaign directory or --private")
             report(Path(args.report) if args.report else None, args.private)
         else:
             if not args.model:

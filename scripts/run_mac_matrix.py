@@ -24,17 +24,17 @@ BASE_COOLDOWN, ROUNDS, GATE_RETRY, ET_MODEL_DIR, YS_BIN, ...) are the executor's
   scripts/run_mac_matrix.py <cells> --dry-run
 
 A cells file may live anywhere (another harness's own matrices included): it is read from the
-path given, relative to the current directory. BENCH_RAW_ROOT can point outside
-the checkout. With --summary-dir the captured records are text-screened and a
-device-runs.csv is built in that directory.
+path given, relative to the current directory.
 """
 
 import argparse
 import csv
 import datetime
+import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -44,6 +44,149 @@ RUNNER = REPO / "scripts" / "bench_matrix_mac.sh"
 def raw_root() -> Path:
     """Where campaigns live: BENCH_RAW_ROOT (as android/ddp/run_ddp.py reads it), else results/raw."""
     return Path(os.environ.get("BENCH_RAW_ROOT") or REPO / "results" / "raw")
+
+
+def comparison_root(campaign):
+    """The dedicated cache location, independent of the checkout."""
+    if not campaign or Path(campaign).name != campaign or campaign in (".", ".."):
+        raise ValueError("private campaign must be a single directory name")
+    root = Path.home().resolve() / ".cache/edge-llm-bench/compare" / campaign
+    if (root.resolve() != root or root.is_relative_to(REPO.resolve())
+            or any((p / ".git").is_file() or (p / ".git/HEAD").is_file()
+                   for p in (root, *root.parents))):
+        raise ValueError("comparison cache must be outside Git checkouts")
+    return root
+
+
+def private_root(campaign):
+    if not os.environ.get("BENCH_RAW_ROOT") or raw_root() == (REPO / "results/raw").resolve():
+        return None
+    root = comparison_root(campaign)
+    if raw_root() != root / "raw":
+        raise ValueError("BENCH_RAW_ROOT must be the campaign's fixed private raw directory")
+    return root
+
+
+def write_target(path, root):
+    """Check the resolved destination immediately before handing it to a writer."""
+    target = path.resolve()
+    if root is not None and not target.is_relative_to(root):
+        raise ValueError(f"private write outside comparison cache: {path}")
+    return target
+
+
+def artifact_directory(models, file):
+    # MLX's downloader uses the catalog ID. The other two use hfRepoId.
+    repo = file["model_id"] if file["runtime"] == "mlx-swift" else file["repo"]
+    return models / file["runtime"] / repo.replace("/", "__")
+
+
+def artifact_path(models, file):
+    return artifact_directory(models, file) / file["file"]
+
+
+def matches_artifact(record, file):
+    model = record.get("model", {})
+    repo = model.get("hfRepoId")
+    name = model.get("file") or model.get("primaryFile")
+    return ((not repo or repo == file["repo"])
+            and (not name or not file["file"] or Path(name).name == Path(file["file"]).name))
+
+
+def campaign_records(directory):
+    """Read the existing device record shapes using literal directory traversal."""
+    from build_summary import keyed_jsonl
+
+    seen = set()
+    json_files = []
+    jsonl_files = []
+    for parent, _, names in os.walk(directory):
+        folder = Path(parent)
+        for name in sorted(names):
+            path = folder / name
+            if name.endswith(".json") and (folder.name.startswith("app-path") or folder.name == "device-jsonl"):
+                json_files.append(path)
+            elif name.endswith(".jsonl") and (folder == directory or folder.parent == directory):
+                jsonl_files.append(path)
+    for path in sorted(json_files) + sorted(jsonl_files):
+        try:
+            records = {"": json.loads(path.read_text())} if path.suffix == ".json" else keyed_jsonl(path)
+        except (OSError, ValueError):
+            continue
+        for key, record in records.items():
+            if not isinstance(record, dict):
+                continue
+            rid = record.get("id")
+            if rid and rid in seen:
+                continue
+            if rid:
+                seen.add(rid)
+            if isinstance(record.get("device"), str):
+                record["device"] = {"modelIdentifier": record["device"]}
+            device = record.setdefault("device", {})
+            if (path.suffix == ".jsonl" and path.parent.name == "raw"
+                    and device.get("modelIdentifier") in ("arm64", "", None)):
+                device["modelIdentifier"] = path.name.split("-", 1)[0]
+            yield str(path), record, key
+
+
+def captured_hashes(directory):
+    path = directory / "artifact_hashes.json"
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def capture_files(manifest):
+    files = manifest["files"]
+    anchor = manifest.get("anchor")
+    return files + [anchor] if anchor else files
+
+
+def verify_artifacts(manifest):
+    """Hash the exact staged files in the model directory used by the Mac runner."""
+    from answer_check import content_key, sha256
+
+    models = Path(os.environ["BENCH_MODELS_DIR"])
+    catalog_path = Path(os.environ["BENCH_EXTRA_CATALOG"])
+    if sha256(catalog_path) != manifest["catalog_sha256"]:
+        raise ValueError("comparison catalog changed")
+    catalog = json.loads(catalog_path.read_text())
+    verified = {}
+    for file in manifest["files"]:
+        entries = [entry for entry in catalog[file["runtime"]] if entry["id"] == file["model_id"]]
+        if len(entries) != 1 or (entries[0]["hfRepoId"], entries[0]["primaryFile"]) != (file["repo"], file["file"]):
+            raise ValueError(f"comparison catalog changed: {file['model_id']}")
+    for file in capture_files(manifest):
+        path = artifact_path(models, file)
+        digest = content_key(path)
+        if digest != file["capture_sha256"] or digest != file["sha256"]:
+            raise ValueError(f"comparison artifact changed: {path}")
+        verified[file["runtime"], file["model_id"]] = digest
+    return verified
+
+
+def screen_campaign(directory):
+    """A completed checker writes its verdict JSON even when the verdict is HOLD."""
+    with tempfile.TemporaryDirectory() as temp:
+        verdict = Path(temp) / "verdict.json"
+        result = subprocess.run([sys.executable, str(REPO / "scripts" / "session_check.py"),
+                                 str(directory), "--quiet", "--json", str(verdict)])
+        if result.returncode not in (0, 1) or not verdict.is_file():
+            raise ValueError(f"text checker failed (exit {result.returncode})")
+        result_doc = json.loads(verdict.read_text())
+        checked, = result_doc["dirs"]
+        screen = checked.get("text_screen")
+        if screen and screen["state"] not in ("written", "rewritten", "unchanged", "removed"):
+            raise ValueError(f"text checker could not save its screen: {screen['state']}")
+        from build_summary import TEXT_SCREEN_SCHEMA, text_check_of
+        path = directory / "text_screen.json"
+        sidecar = json.loads(path.read_text()) if path.is_file() else None
+        if sidecar is not None and sidecar.get("schema") != TEXT_SCREEN_SCHEMA:
+            raise ValueError("text checker wrote an invalid screen")
+        for _, record, _ in campaign_records(directory):
+            task = record.get("task", "")
+            if (record.get("metrics") and task.startswith(("short-chat", "long-context-"))
+                    and not text_check_of(record, sidecar)):
+                raise ValueError(f"text checker did not screen record {record.get('id')}")
 
 
 def mac_rows(cells_path: Path) -> list:
@@ -63,6 +206,8 @@ def run_local(cells: list, campaign: str, campaign_dir: Path, args) -> int:
               f"not BENCH_RAW_ROOT ({campaign_dir})", file=sys.stderr)
         return 2
     env = dict(os.environ, CAMPAIGN=campaign)
+    if os.environ.get("BENCH_RAW_ROOT"):
+        env["BENCH_RAW_ROOT"] = str(raw_root().resolve())
     for cells_file in cells:
         cmd = ["bash", str(RUNNER), "run", str(cells_file)] + (["--dry-run"] if args.dry_run else [])
         rc = subprocess.run(cmd, env=env, check=False).returncode
@@ -79,20 +224,19 @@ def register_executor(name, fn):
     EXECUTORS[name] = fn
 
 
-def build_campaign_summary(campaign_dir, summary_dir):
-    """Use the summary's row and text-screen readers for this campaign alone."""
-    from build_summary import DEVICE_FIELDS, atomic_write, device_row, iter_device_records
+def build_records_summary(directory, summary_dir, root, raw_dirs):
+    """Use the standard summary row and text-screen readers with literal record paths."""
+    from build_summary import DEVICE_FIELDS, atomic_write, device_row
 
     screens, rows = {}, []
-    roots = [str(campaign_dir.parent)]
-    for source, record, key in iter_device_records(raw_dirs=[str(campaign_dir)], with_source_key=True):
-        row = device_row(source, record, screens, raw_dirs=roots)
+    for source, record, key in campaign_records(directory):
+        row = device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is not None:
             row["source_record"] = key
             rows.append(row)
     rows.sort(key=lambda row: (row["campaign"], row["timestamp"] or ""))
-    summary_dir.mkdir(parents=True, exist_ok=True)
-    path = summary_dir / "device-runs.csv"
+    path = write_target(summary_dir / "device-runs.csv", root)
+    path.parent.mkdir(parents=True, exist_ok=True)
     with atomic_write(path, "w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=DEVICE_FIELDS)
         writer.writeheader()
@@ -108,8 +252,10 @@ def main(argv=None):
     ap.add_argument("--executor", default="local", choices=sorted(EXECUTORS),
                     help="where the runner runs (default: %(default)s)")
     ap.add_argument("--dry-run", action="store_true", help="the runner's --dry-run: print, write nothing")
-    ap.add_argument("--summary-dir", type=Path,
-                    help="screen the captured text and build device-runs.csv in this directory")
+    if os.environ.get("BENCH_RAW_ROOT"):
+        ap.add_argument("--summary-dir", type=Path,
+                        help="screen the captured text and build device-runs.csv in this directory")
+    ap.set_defaults(summary_dir=None)
     args = ap.parse_args(argv)
     for c in args.cells:
         if not c.is_file():
@@ -118,23 +264,56 @@ def main(argv=None):
         ap.error("no mac rows in " + ", ".join(map(str, args.cells)))
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-mac-matrix"
     campaign_dir = raw_root() / campaign
-    rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
-    if args.summary_dir is not None and not args.dry_run and campaign_dir.is_dir():
-        # A hand-run campaign gets a HOLD from the session checker by design;
-        # its text screen is still the authoritative per-record verdict.
-        screen = subprocess.run([sys.executable, str(REPO / "scripts" / "session_check.py"),
-                                 str(campaign_dir), "--quiet"])
-        if screen.returncode not in (0, 1):
-            rc = rc or screen.returncode
-        from build_summary import build_device
-        public = REPO / "results" / "raw"
-        if raw_root().resolve() == public.resolve():
-            roots = None if campaign_dir.parent.resolve() == public.resolve() else [str(campaign_dir.parent)]
-            path, count = build_device(raw_dirs=roots, out_dir=str(args.summary_dir))
-        else:
-            path, count = build_campaign_summary(campaign_dir, args.summary_dir)
-        print(f"Summary: {path} ({count} rows)")
-    return rc
+    if not os.environ.get("BENCH_RAW_ROOT"):
+        return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+    try:
+        root = private_root(campaign)
+        if args.dry_run:
+            return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+        campaign_dir = write_target(campaign_dir, root)
+        manifest_path = campaign_dir / "compare.json"
+        manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else None
+        hashes = captured_hashes(campaign_dir) if manifest else {}
+        if manifest:
+            verified = verify_artifacts(manifest)
+            old_ids = {record.get("id") for _, record, _ in campaign_records(campaign_dir)}
+        rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+        if rc:
+            return rc
+        if manifest:
+            if verify_artifacts(manifest) != verified:
+                raise ValueError("comparison artifacts changed during capture")
+            if args.summary_dir is None:
+                raise ValueError("comparison capture requires a text screen and summary")
+            files = {(f["runtime"], f["model_id"]): f for f in capture_files(manifest)}
+            for _, record, _ in campaign_records(campaign_dir):
+                rid = record.get("id")
+                identity = record.get("runtime"), record.get("model", {}).get("id")
+                if rid and rid not in old_ids and identity in verified:
+                    if not matches_artifact(record, files[identity]):
+                        raise ValueError(f"record {rid} does not match the staged artifact")
+                    hashes[rid] = verified[identity]
+        if args.summary_dir is not None and campaign_dir.is_dir():
+            write_target(campaign_dir / "text_screen.json", root)
+            write_target(campaign_dir / "text_screen.json.tmp", root)
+            screen_campaign(campaign_dir)
+            if root is None:
+                public = REPO / "results" / "raw"
+                roots = None if campaign_dir.parent == public else [str(campaign_dir.parent)]
+                directory = campaign_dir.parent
+            else:
+                roots = [str(campaign_dir.parent)]
+                directory = campaign_dir
+            path, count = build_records_summary(directory, args.summary_dir, root, roots)
+            print(f"Summary: {path} ({count} rows)")
+        if manifest:
+            from bench_common import atomic_write
+            with atomic_write(write_target(campaign_dir / "artifact_hashes.json", root), "w") as stream:
+                json.dump(hashes, stream, indent=2)
+        return 0
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"run_mac_matrix: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
