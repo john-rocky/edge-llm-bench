@@ -130,8 +130,9 @@ if [ -z "${WEEKLY_MAC_CELLS:-}" ] && [ "${WEEKLY_MAC_FORCE:-0}" != 1 ] && ! prin
 fi
 
 # 5. The session: the job for exactly this part. Its post commits, pushes and builds the page (ops/autopilot/switch.json).
-# Use the same extra catalog for prefetch and dashboard_job.device_env.
-if [ -z "${BENCH_EXTRA_CATALOG:-}" ]; then
+# Keep the device default for the input checks and the separate anchor prefetch.
+caller_catalog=${BENCH_EXTRA_CATALOG:-}
+if [ -z "$caller_catalog" ]; then
   BENCH_EXTRA_CATALOG=$(jq -r '.devices.m4max.env.BENCH_EXTRA_CATALOG // empty' ops/dashboard-v1/schedule.json) || stop "cannot read extra catalog from schedule"
 fi
 export BENCH_EXTRA_CATALOG
@@ -163,6 +164,22 @@ log "$(printf '%s\n' "$icheck" | tail -1)"
 anchors=$(jq -r '.anchors' ops/dashboard-v1/schedule.json) || stop "cannot read anchors from schedule"
 [ -f "$anchors" ] || stop "anchor cells file $anchors missing"
 prefetch_args=("$icells" --platform mac --anchors "$anchors")
+has_entry_catalogs=no
+if [ -z "$caller_catalog" ]; then
+  catalog_config=$("$PY" -B -c '
+import json, os, sys
+sys.path.insert(0, "scripts")
+from dashboard_plan import plan_entries, scheduled_entry
+with open("ops/dashboard-v1/schedule.json") as f:
+    dev = json.load(f)["devices"]["m4max"]
+print("yes" if any(e.get("extra_catalog") for e in plan_entries(dev)) else "no")
+print((scheduled_entry(dev, sys.argv[1], os.getcwd()) or {}).get("extra_catalog", ""))
+' "$icells") || stop "cannot read part catalog from schedule"
+  has_entry_catalogs=${catalog_config%%$'\n'*}
+  entry_catalog=${catalog_config#*$'\n'}
+  [ "$catalog_config" != "$has_entry_catalogs" ] || entry_catalog=
+  [ -z "$entry_catalog" ] || prefetch_args+=(--extra-catalog "$entry_catalog")
+fi
 [ "$DRY" = 1 ] && prefetch_args+=(--dry-run)
 "$PY" scripts/prefetch_models.py "${prefetch_args[@]}" </dev/null >> "$L" 2>&1; prc=$?
 if [ "$prc" != 0 ]; then
@@ -173,6 +190,12 @@ fi
 if [ "$DRY" = 1 ]; then log "(dry) would run: dashboard_job.py m4max ${jobargs[*]}"; exit 0; fi
 t0=$(date '+%F %T') || stop "date failed"
 log "job: dashboard_job.py m4max ${jobargs[*]}"
+# The exported device default is only a prefetch/input-check default on a
+# schedule with entry catalogs. Let dashboard_job select the payload catalog,
+# including retakes of other entries before this part.
+if [ "$has_entry_catalogs" = yes ]; then
+  BENCH_EXTRA_CATALOG=
+fi
 "$PY" scripts/dashboard_job.py m4max "${jobargs[@]}" </dev/null >> "$L" 2>&1; rc=$?
 log "job rc=$rc"
 

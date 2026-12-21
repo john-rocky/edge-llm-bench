@@ -450,6 +450,14 @@ the other halves' pushed copies are rotated out first, as between halves). An ex
 retake never fans out into them. First use: the ONNX Runtime GenAI short-chat cells on the
 Galaxy S26 (`docs/dashboard-cells-v1.md`, "ONNX Runtime GenAI arm in the weekly set").
 
+An entry in `extra_cells`, `split` or `parts` may set `extra_catalog` to a single catalog JSON path
+(for example `models/updates-pairs-catalog.json`, relative to the repo or absolute). Its payload
+and any rungs use that catalog in place of the device's `env.BENCH_EXTRA_CATALOG`, including
+storage checks and prefetch. If any storage half sets this field, the job runs the halves even
+when the whole set fits. Generated rerun and retake files keep their source entry's catalog and
+group rows by catalog. The separate anchor phase uses the device default, and a nonempty
+`BENCH_EXTRA_CATALOG` from the caller overrides both defaults.
+
 Second use (2026-10-09): `matrices/dashboard-npu-v1-android-s26-short.cells`, the session
 anchor and the short-chat rows of the S26's NPU / GPU plan file (llama.cpp's Snapdragon side
 build), as the session `-npu` after the ONNX Runtime one: about 2.1 h, `timeout_hours` 4

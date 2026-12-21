@@ -126,6 +126,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from render_dashboard import CSV_PLATFORM, REGIME, load_admission, load_cells  # noqa: E402
 import hold_eta  # noqa: E402
+import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
 import device_ids  # noqa: E402
 from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
@@ -845,10 +846,11 @@ HDD_STREAMS_BUSY = 3
 HUB_CACHE = os.path.expanduser("~/.cache/huggingface/hub")
 
 
-def cells_repos(cells_files):
+def cells_repos(cells_files, dev=None):
     """The Hub repos (org/name) the model column of the cells files names."""
     repos = set()
     for f in cells_files:
+        catalog = storage_catalog(dev, f)
         try:
             with open(f if os.path.isabs(f) else os.path.join(ROOT, f), encoding="utf-8") as fh:
                 lines = fh.read().splitlines()
@@ -856,8 +858,12 @@ def cells_repos(cells_files):
             continue
         for line in lines:
             cols = line.split("#", 1)[0].split()
-            if len(cols) >= 3 and "/" in cols[2]:
-                repos.add("/".join(cols[2].split("/")[:2]))
+            if len(cols) >= 3:
+                runtime, model = cols[1:3]
+                if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
+                    model = catalog.get((runtime, model), {}).get("hfRepoId", model)
+                if "/" in model:
+                    repos.add("/".join(model.split("/")[:2]))
     return repos
 
 
@@ -894,10 +900,10 @@ def hub_files_on(repos, mount=None, hub=None):
     return on, gone
 
 
-def hdd_gate(cells_files):
+def hdd_gate(cells_files, dev=None):
     """Busy while the HDD that holds the sitting's model files carries HDD_STREAMS_BUSY or more
     data streams; NotReady when they resolve to it and it is gone; a sitting with none there passes."""
-    on, gone = hub_files_on(cells_repos(cells_files))
+    on, gone = hub_files_on(cells_repos(cells_files, dev))
     if gone:
         raise NotReady(f"{len(gone)} model file(s) of this sitting resolve to {HDD_MOUNT}, which is not "
                        f"mounted (first: {gone[0]})")
@@ -926,7 +932,7 @@ def preflight_mac(dev, dry, cells_files=()):
     if not dry:
         mac_guard()   # a dry run measures nothing: the timing queue checks its entry with one, before the window
                       # that pauses the other jobs is open
-    hdd_gate(cells_files)
+    hdd_gate(cells_files, dev)
     rc, out = sh([os.path.join(ROOT, "bench"), "doctor", "--platform", "mac"], timeout=120)
     if rc != 0:
         raise NotReady("bench doctor --platform mac FAILED:\n" + out)
@@ -948,6 +954,47 @@ def device_parts(dev):
     """The device's weekly set in parts, one part per sitting, in the week's order (schedule.json
     "parts": [{"tag", "cells", "expected_hours"}]), or [] for the whole set in one sitting."""
     return list(dev.get("parts") or [])
+
+
+def plan_entry(dev, cells_file):
+    """The scheduled entry owning this file, including a part's individual rungs."""
+    entry = dashboard_plan.scheduled_entry(dev, cells_file, ROOT)
+    if entry is not None:
+        return entry
+    key = cells_key(cells_file)
+    # Generated files record the override so a later rerun or retake of them
+    # can resolve its rows even though they are not listed in the schedule.
+    if os.path.basename(key).startswith(("rerun-", "retake-")):
+        try:
+            with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith(EXTRA_CATALOG_HEADER):
+                        return {"extra_catalog": json.loads(line[len(EXTRA_CATALOG_HEADER):])}
+        except OSError:
+            pass
+    return None
+
+
+EXTRA_CATALOG_HEADER = "# extra_catalog: "
+
+
+def entry_catalog(dev, cells_file):
+    return (plan_entry(dev, cells_file) or {}).get("extra_catalog")
+
+
+def catalog_suffix(catalog):
+    """A stable file/campaign suffix for a group of rows sharing one entry catalog."""
+    return "-catalog-" + hashlib.sha256(catalog.encode()).hexdigest()[:12] if catalog else ""
+
+
+def check_extra_catalogs(schedule):
+    for key, dev in (schedule.get("devices") or {}).items():
+        for field in ("parts", "split", "extra_cells"):
+            for entry in dev.get(field) or []:
+                if "extra_catalog" in entry:
+                    value = entry["extra_catalog"]
+                    if not isinstance(value, str) or not value.strip():
+                        raise ValueError(f"devices.{key}.{field}: extra_catalog must be a nonempty file path")
 
 
 def check_parts(schedule):
@@ -1036,13 +1083,15 @@ def rerun_rows_text(schedule, dev, rows):
     return "\n".join(head + [anchor] + body) + "\n"
 
 
-def write_rerun_cells(schedule, key, dev, rows, date):
+def write_rerun_cells(schedule, key, dev, rows, date, catalog=None):
     """rerun-<date>-<key>.cells under the job's log dir -> its path as `bench matrix` takes it (relative to
     ROOT when inside it)."""
     os.makedirs(LOG_DIR, exist_ok=True)
-    path = os.path.join(LOG_DIR, f"rerun-{date}-{key}.cells")
+    path = os.path.join(LOG_DIR, f"rerun-{date}-{key}{catalog_suffix(catalog)}.cells")
     with open(path, "w") as fh:
         fh.write(rerun_rows_text(schedule, dev, rows))
+        if catalog:
+            fh.write(EXTRA_CATALOG_HEADER + json.dumps(catalog) + "\n")
     rel = os.path.relpath(path, ROOT)
     return path if rel.startswith("..") else rel
 
@@ -1115,23 +1164,28 @@ def parts_problem(schedule, dev):
 
 def phase_b_files(schedule, dev, cells_override, left=None):
     """The cells files phase B may run: an explicit --cells file alone (a targeted retake), or
-    the whole set and the device's storage halves (the free space decides which) followed by
+    the whole set and the device's storage halves (only the halves when they have entry catalogs) followed by
     its extra files; with `left` (sitting_left: earlier sittings this week ran the rest), only the
     runs it names."""
     if cells_override:
         return [cells_override]
+    split = dev.get("split", [])
+    whole = [schedule["cells"]]
+    if dev.get("platform") == "android" and any(h.get("extra_catalog") for h in split):
+        whole = []
     if left is None:
-        return ([schedule["cells"]] + [h["cells"] for h in dev.get("split", [])]
+        return (whole + [h["cells"] for h in split]
                 + [e["cells"] for e in (dev.get("extra_cells") or [])])
     rest = ([] if left["set"] is None else list(left["set"]) if isinstance(left["set"], list)
-            else [schedule["cells"]] + [h["cells"] for h in dev.get("split", [])])
+            else whole + [h["cells"] for h in split])
     return rest + [e["cells"] for e in dev.get("extra_cells", []) if e["cells"] in left["extras"]]
 
 
 def phase_b_halves(dev, args, info):
     """The storage halves phase B runs (schedule.json "split"), or None for the whole set: halves when
     the phone's free space (preflight's free_gb) is under storage_gb_full, or when the whole set would end
-    past the device's release_by and the halves fit (info window_halves: window_plan); the halves still to
+    past the device's release_by and the halves fit (info window_halves: window_plan), or when a half
+    names its own catalog; the halves still to
     run this week when earlier sittings ran the others (args.week_left, sitting_left), and none when they
     ran the set; never for an explicit --cells file (single-file mode, a targeted retake: design §5)."""
     if dev["platform"] == "android" and dev.get("split") and not args.cells:
@@ -1139,7 +1193,9 @@ def phase_b_halves(dev, args, info):
         if left is not None and left["set"] != "whole":
             return [h for h in dev["split"] if h["cells"] in (left["set"] or [])] or None
         free = info.get("free_gb")
-        if (free is not None and free < float(dev.get("storage_gb_full", 0))) or info.get("window_halves"):
+        if (any(h.get("extra_catalog") for h in dev["split"])
+                or (free is not None and free < float(dev.get("storage_gb_full", 0)))
+                or info.get("window_halves")):
             return dev["split"]
     return None
 
@@ -1174,13 +1230,16 @@ def run_tag(cells_file, extras):
 def sitting_runs(schedule, dev, args, info):
     """The runs a sitting makes once it holds the device, in order, for the hold's release estimate
     (scripts/hold_eta.py) -> [(kind, cells file, tag)]: the anchor phase, the rerun run (the cells whose
-    gate re-run release_by deferred earlier this week, args.rerun_file), then phase B's files as
+    gate re-run release_by deferred earlier this week, args.rerun_files, grouped by catalog), then phase B's files as
     phase B picks them (the storage halves when the phone is short of space, then the extra files),
     less a file whose side build preflight found missing, a retake file followed by its profile pair."""
     runs = [("matrix", schedule["anchors"], "anchor")]
-    rerun = getattr(args, "rerun_file", None)
-    if rerun and not args.cells and rerun not in info.get("side_build_missing", {}):
-        runs.append(("matrix", rerun, RERUN_TAG))
+    reruns = getattr(args, "rerun_files", None)
+    if reruns is None:
+        reruns = [args.rerun_file] if getattr(args, "rerun_file", None) else []
+    for rerun in reruns:
+        if not args.cells and rerun not in info.get("side_build_missing", {}):
+            runs.append(("matrix", rerun, RERUN_TAG))
     halves = phase_b_halves(dev, args, info)
     plan, extras = phase_b_plan(schedule, dev, args, halves)
     for cells_file in [f for f, _ in plan] + list(extras):
@@ -1679,12 +1738,12 @@ def run_profile(cells, campaign, env, timeout_s, dry, watch=None):
     return rc
 
 
-def device_env(dev):
+def device_env(dev, entry=None):
     env = dict(dev.get("env", {}))
-    # The schedule's BENCH_EXTRA_CATALOG is the default: a caller that names its own (a --cells sitting
-    # whose ids are another catalog's, such as the model-updates pairs' models/updates-pairs-catalog.json)
-    # keeps it (the ddp path builds its own env: Android only, no catalog). 2026-12-20: the Mac entry's env (since 12-19 17:50) replaced the caller's catalog, and a
-    # pair cell stopped with modelNotInCatalog on an id only the pairs' catalog holds.
+    # Each consumer accepts one extra catalog file. The entry can replace the device's
+    # default for its own payload, and a caller's explicit catalog still takes precedence.
+    if entry and entry.get("extra_catalog"):
+        env["BENCH_EXTRA_CATALOG"] = entry["extra_catalog"]
     if os.environ.get("BENCH_EXTRA_CATALOG"):
         env["BENCH_EXTRA_CATALOG"] = os.environ["BENCH_EXTRA_CATALOG"]   # named, so the run's log shows it
     if dev["platform"] == "android":
@@ -1694,6 +1753,26 @@ def device_env(dev):
         env["BENCH_UDID"] = dev["udid"]
         env["APP"] = dev["app"]
     return env
+
+
+def extra_catalog_models(env):
+    """The effective extra catalog's model metadata, keyed by runtime and id."""
+    catalog = env.get("BENCH_EXTRA_CATALOG")
+    if not catalog:
+        return {}
+    try:
+        with open(os.path.join(ROOT, os.path.expanduser(catalog)), encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as e:
+        raise ConfigError(f"extra catalog {catalog}: {e}") from e
+    return {(runtime, model["id"]): model for runtime, models in data.items()
+            if not runtime.startswith("_") for model in models}
+
+
+def storage_catalog(dev, cells_file):
+    """Legacy files keep their literal model IDs for storage checks."""
+    entry = plan_entry(dev, cells_file) if dev else None
+    return extra_catalog_models(device_env(dev, entry)) if entry and entry.get("extra_catalog") else {}
 
 
 def campaign_rel(campaign, platform):
@@ -1872,27 +1951,34 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
 
 # ---------------------------------------------------------------- storage rotation
 
-def android_models_of(cells_file):
-    """On-device basenames the driver pushes for a cells file."""
-    out = set()
+def android_model_inputs(cells_file, dev=None):
+    """Pushed model basenames and their Hub inputs (Android rows name file= explicitly)."""
+    catalog = storage_catalog(dev, cells_file)
     for c in load_cells(os.path.join(ROOT, cells_file)):
         if c["platform"] != "android" or c["exclude"]:
             continue
+        model = c["model_id"]
+        entry = catalog.get((c["runtime"], model), {})
         f = c["opts"].get("file")
         if f and not os.path.exists(os.path.expanduser(f)):
-            out.add(f"{c['model_id'].replace('/', '_')}_{f}")
-    return out
+            yield (f"{model.replace('/', '_')}_{f}", entry.get("hfRepoId", model), f,
+                   c["opts"].get("revision"))
 
 
-def android_rotate(serial, previous_files, next_file, dry):
+def android_models_of(cells_file, dev=None):
+    """On-device basenames the driver pushes for a cells file."""
+    return {base for base, _, _, _ in android_model_inputs(cells_file, dev)}
+
+
+def android_rotate(serial, previous_files, next_file, dry, dev=None):
     """Delete pushed model copies of earlier halves that the next half does
     not use — with their engine caches (same prefix, same dir) AND their
     firstEver markers. Raw records are never touched; the host HF cache
     re-pushes the file next time."""
-    keep = android_models_of(next_file)
+    keep = android_models_of(next_file, dev)
     drop = set()
     for f in previous_files:
-        drop |= android_models_of(f)
+        drop |= android_models_of(f, dev)
     drop -= keep
     for base in sorted(drop):
         cmd = (f"rm -f {ANDROID_DEV_DIR}/models/{base} {ANDROID_DEV_DIR}/models/{base}_* "
@@ -1903,7 +1989,7 @@ def android_rotate(serial, previous_files, next_file, dry):
     return sorted(drop)
 
 
-def android_drop_stale(serial, keep_files, dry):
+def android_drop_stale(serial, keep_files, dry, dev=None):
     """Delete pushed model copies that no file in `keep_files` uses (the device's halves and the
     anchors): copies left by other matrices or older weeks, with their engine caches and
     firstEver markers. android_rotate never drops these, so they piled up (2026-12-09, Pixel 8a:
@@ -1911,7 +1997,7 @@ def android_drop_stale(serial, keep_files, dry):
     needs it again."""
     keep = set()
     for f in keep_files:
-        keep |= android_models_of(f)
+        keep |= android_models_of(f, dev)
     rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/models"), timeout=60)
     if rc != 0:
         return []
@@ -1927,12 +2013,12 @@ def android_drop_stale(serial, keep_files, dry):
     return drop
 
 
-def android_footprint_gb(serial, cells_file):
+def android_footprint_gb(serial, cells_file, dev=None):
     """On-device size of one half's pushed copies with the caches beside them
     (same globs as android_rotate): the free space that half needs on a phone
     holding none of it — the measured value for schedule.json min_free_gb."""
     total_kb = 0
-    for base in sorted(android_models_of(cells_file)):
+    for base in sorted(android_models_of(cells_file, dev)):
         rc, out = sh(adb_cmd(serial, "shell",
                              f"du -k {ANDROID_DEV_DIR}/models/{base} {ANDROID_DEV_DIR}/models/{base}_* "
                              f"{ANDROID_DEV_DIR}/models/{base}.* 2>/dev/null | cut -f1"), timeout=120)
@@ -1951,7 +2037,7 @@ def android_footprint_gb(serial, cells_file):
 PUSH_HEADROOM_GB = 1.0
 
 
-def android_push_need_gb(serial, cells_file):
+def android_push_need_gb(serial, cells_file, dev=None):
     """(GB, unknown names): the host size of the model copies `cells_file` pushes that are not on the
     phone yet (android_models_of's names, the files in the local HF cache only), and the names whose
     host file was not found locally (the run downloads them; their size is not counted). (None, [])
@@ -1961,17 +2047,13 @@ def android_push_need_gb(serial, cells_file):
         return None, []
     present = {ln.strip() for ln in out.splitlines()}
     total, unknown, seen = 0, [], set()
-    for c in load_cells(os.path.join(ROOT, cells_file)):
-        f = c["opts"].get("file")
-        if c["platform"] != "android" or c["exclude"] or not f or os.path.exists(os.path.expanduser(f)):
-            continue
-        base = f"{c['model_id'].replace('/', '_')}_{f}"
+    for base, repo, f, revision in android_model_inputs(cells_file, dev):
         if base in present or base in seen:
             continue
         seen.add(base)
         try:
             from huggingface_hub import hf_hub_download
-            path = hf_hub_download(c["model_id"], f, revision=c["opts"].get("revision"), local_files_only=True)
+            path = hf_hub_download(repo, f, revision=revision, local_files_only=True)
             total += os.path.getsize(path)
         except Exception:  # not in the local cache (or no huggingface_hub): the run downloads it
             unknown.append(base)
@@ -2204,10 +2286,12 @@ def attempt(schedule, key, dev, attempt_no, args):
     part, part_why = sitting_part(schedule, key, dev, args)
     # the weekly plan's runs that earlier sittings this week left (a sitting stopped at release_by, §11)
     left = sitting_left(schedule, key, dev, args)
-    # the cells whose gate re-run release_by deferred earlier this week: one run of them after the anchor phase
+    # the cells whose gate re-run release_by deferred earlier this week, grouped by catalog after the anchor phase
     rerun_rows = [] if args.cells else list((left or {}).get("rerun") or [])
-    rerun_file = write_rerun_cells(schedule, key, dev, rerun_rows, date) if rerun_rows else None
-    args = argparse.Namespace(**dict(vars(args), part_entry=part, week_left=left, rerun_file=rerun_file))
+    rerun_groups = (left or {}).get("rerun_catalogs") or {None: rerun_rows}
+    rerun_files = {write_rerun_cells(schedule, key, dev, rows, date, catalog): rows
+                   for catalog, rows in rerun_groups.items() if rows and not args.cells}
+    args = argparse.Namespace(**dict(vars(args), part_entry=part, week_left=left, rerun_files=rerun_files))
     stem = f"{date}-dashboard-v1-{key}" + (f"-{part['tag']}" if part else "") + suffix
     n = attempt_no
     # a weekly sitting never runs in a campaign an earlier sitting of the day ran in (its anchor phase's
@@ -2247,8 +2331,8 @@ def attempt(schedule, key, dev, attempt_no, args):
         # after it, §11)
         env["BENCH_GATE_DEADLINE"] = str(int((deadline - datetime.timedelta(
             seconds=hold_eta.GATE_RESERVE_S)).timestamp()))
-    if rerun_file:
-        log(f"the week's plan: {len(rerun_rows)} cell{'s' if len(rerun_rows) > 1 else ''} whose gate re-run "
+    for rerun_file, rows in rerun_files.items():
+        log(f"the week's plan: {len(rows)} cell{'s' if len(rows) > 1 else ''} whose gate re-run "
             f"release_by deferred earlier this week — the rerun run over {rerun_file} after the anchor phase")
 
     if HOLD_KEEPER is not None:
@@ -2258,7 +2342,7 @@ def attempt(schedule, key, dev, attempt_no, args):
         if problem:
             raise ConfigError(f"--hold-held-by {HOLD_KEEPER}: {problem}")
         log(f"--hold-held-by {HOLD_KEEPER}: the keeper holds {expand(dev.get('hold'))}")
-    files = (([rerun_file] if rerun_file else [])
+    files = (list(rerun_files)
              + phase_b_files(schedule, dev, args.cells or (part["cells"] if part else None), left))
     info = PREFLIGHT[platform](dev, dry, files)  # raises Busy / NotReady
     log("preflight ok")
@@ -2340,6 +2424,8 @@ def attempt(schedule, key, dev, attempt_no, args):
             elif free is not None and free < float(dev.get("storage_gb_full", 0)):
                 log(f"free {free:.1f} GB < {dev['storage_gb_full']} GB for the whole set — "
                     f"running {len(halves)} halves with model rotation")
+            elif any(h.get("extra_catalog") for h in halves):
+                log(f"running {len(halves)} halves with model rotation: their entries name extra catalogs")
             else:
                 log(f"running {len(halves)} halves with model rotation: the whole set would end past release_by")
         # per-device extra files (schedule.json "extra_cells": an arm measured on
@@ -2350,8 +2436,7 @@ def attempt(schedule, key, dev, attempt_no, args):
         plan, extras = phase_b_plan(schedule, dev, args, halves)
         timeout_s = float(dev.get("timeout_hours", 6)) * 3600 / max(len(plan), 1)
         plan += [(f, float(e.get("min_free_gb", 0))) for f, e in extras.items()]
-        if rerun_file:
-            plan.insert(0, (rerun_file, rerun_floor(dev, rerun_rows)))
+        plan = [(f, rerun_floor(dev, rows)) for f, rows in rerun_files.items()] + plan
         worst = EXIT_OK
         previous = []
         last_rel = None
@@ -2359,16 +2444,20 @@ def attempt(schedule, key, dev, attempt_no, args):
         cut = []        # the runs release_by left for a later firing (§11)
 
         def tag_of(cells_file):
-            if cells_file == rerun_file:
-                return RERUN_TAG
+            if cells_file in rerun_files:
+                return RERUN_TAG + catalog_suffix(entry_catalog(dev, cells_file))
             if halves or cells_file in extras:
                 return run_tag(cells_file, extras)
             return part["tag"] if part else ("set" if cells_file == schedule["cells"]
                                              else os.path.basename(cells_file).replace(".cells", ""))
         for i, (cells_file, floor) in enumerate(plan):
+            run_env = dict(env)
+            catalog = entry_catalog(dev, cells_file)
+            if catalog:
+                run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
             camp = base
-            if halves or cells_file in extras or cells_file == rerun_file:
-                tag = RERUN_TAG if cells_file == rerun_file else run_tag(cells_file, extras)
+            if halves or cells_file in extras or cells_file in rerun_files:
+                tag = tag_of(cells_file)
                 camp = f"{base}-{tag}"
             if cells_file in info.get("side_build_missing", {}):
                 # preflight found its side build missing: no session, no rotation for it; the
@@ -2399,7 +2488,7 @@ def attempt(schedule, key, dev, attempt_no, args):
                     break
                 elif dry:
                     clock = end
-            if halves or (cells_file == rerun_file and dev.get("split")):
+            if halves or (cells_file in rerun_files and dev.get("split")):
                 free = android_free_gb(dev["serial"]) if not dry else info.get("free_gb")
                 log(f"free before {tag}: {free:.1f} GB (floor {floor:g} GB)" if free is not None
                     else f"free before {tag}: unknown (floor {floor:g} GB)")
@@ -2408,14 +2497,14 @@ def attempt(schedule, key, dev, attempt_no, args):
                     # half included), never this half's own: every half of the device, also
                     # those an earlier sitting this week ran (args.week_left)
                     others = [h["cells"] for h in dev["split"] if h["cells"] != cells_file]
-                    dropped = android_rotate(dev["serial"], others, cells_file, dry)
+                    dropped = android_rotate(dev["serial"], others, cells_file, dry, dev)
                     free = android_free_gb(dev["serial"]) if not dry else free
                     log(f"rotated out {len(dropped)} pushed copies; free now "
                         f"{free:.1f} GB" if free is not None else "rotated; free unknown")
                 if free is not None and free < floor:
                     # then the copies no half of this device and no anchor uses
                     keep_files = [h["cells"] for h in dev["split"]] + [cells_file, schedule["anchors"]]
-                    stale = android_drop_stale(dev["serial"], keep_files, dry)
+                    stale = android_drop_stale(dev["serial"], keep_files, dry, dev)
                     free = android_free_gb(dev["serial"]) if not dry else free
                     log(f"dropped {len(stale)} copies no half or anchor uses; free now "
                         f"{free:.1f} GB" if free is not None else "dropped; free unknown")
@@ -2429,7 +2518,7 @@ def attempt(schedule, key, dev, attempt_no, args):
                 # PUSH_HEADROOM_GB; short of that, the copies no file of this device and no anchor uses
                 # go (as for a half), and a file still short does not start (a dry run reads the
                 # preflight's free value and only says so)
-                need, unknown = android_push_need_gb(dev["serial"], cells_file)
+                need, unknown = android_push_need_gb(dev["serial"], cells_file, dev)
                 # the phone's model list unreadable: the need is unknown, the headroom alone stands
                 want = max(floor, (need or 0.0) + PUSH_HEADROOM_GB)
                 free = android_free_gb(dev["serial"]) if not dry else info.get("free_gb")
@@ -2441,7 +2530,7 @@ def attempt(schedule, key, dev, attempt_no, args):
                     keep_files = ([h["cells"] for h in (dev.get("split") or [])] + [schedule["cells"], cells_file,
                                   schedule["anchors"]] + [e["cells"] for e in (dev.get("extra_cells") or [])]
                                   + [p["cells"] for p in device_parts(dev)])
-                    stale = android_drop_stale(dev["serial"], keep_files, dry)
+                    stale = android_drop_stale(dev["serial"], keep_files, dry, dev)
                     free = android_free_gb(dev["serial"]) if not dry else free
                     log(f"dropped {len(stale)} copies no file of this device or anchor uses; free now "
                         + (f"{free:.1f} GB" if free is not None else "unknown"))
@@ -2463,22 +2552,22 @@ def attempt(schedule, key, dev, attempt_no, args):
                     rung_cells = mac_rung_cells(cells_file)
                 except (OSError, ValueError) as e:
                     log(f"rung {cells_file}: cannot read before launch ({e}); no rung_rows will be recorded")
-            rc = run_matrix(cells_file, platform, camp, env, session_timeout, dry, watch=eta)
+            rc = run_matrix(cells_file, platform, camp, run_env, session_timeout, dry, watch=eta)
             prof_rc = None
             if getattr(args, "profile", False) and platform == "android" and rc != 124:
                 # a retake's native-benchmark row: the per-op pair in the same campaign, under the hold
-                prof_rc = run_profile(cells_file, camp, env, PROFILE_TIMEOUT_S, dry, watch=eta)
+                prof_rc = run_profile(cells_file, camp, run_env, PROFILE_TIMEOUT_S, dry, watch=eta)
             previous.append(cells_file)
             last_rel = rel_path
             if dry:
                 planned.append(rel_path)
                 continue
-            if halves or (cells_file == rerun_file and dev.get("split")):
+            if halves or (cells_file in rerun_files and dev.get("split")):
                 # the measured storage floors (design §3, §7): what this half
                 # consumed this sitting, and what its copies occupy on the phone
                 # with their caches — the latter is what min_free_gb should carry
                 after = android_free_gb(dev["serial"])
-                foot = android_footprint_gb(dev["serial"], cells_file)
+                foot = android_footprint_gb(dev["serial"], cells_file, dev)
                 used = (f"{free - after:.1f} GB" if free is not None and after is not None
                         else "unknown")
                 log(f"free after {tag}: {after:.1f} GB" if after is not None
@@ -2531,7 +2620,8 @@ def attempt(schedule, key, dev, attempt_no, args):
                                      **({"rung_rows": sorted(rung_rows)} if rung_rows is not None else {}),
                                      **({"device_lost": lost} if lost else {}),
                                      **({"gate_deferred": deferred} if deferred else {}),
-                                     **({"carries": rerun_rows} if cells_file == rerun_file else {}),
+                                     **({"carries": rerun_files[cells_file]} if cells_file in rerun_files else {}),
+                                     **({"extra_catalog": catalog} if catalog else {}),
                                      **({"part": part["tag"]} if part else {}),
                                      **({"release_by": deadline.strftime("%Y-%m-%d %H:%M")}
                                         if deadline is not None else {}),
@@ -2570,8 +2660,8 @@ def attempt(schedule, key, dev, attempt_no, args):
 
 
 def retake_sitting(schedule, key, dev, args, weekly_follows=False):
-    """The device's pending retakes as one sitting before its weekly set (docs/dashboard-autopilot-v1.md
-    §8) -> its exit code, or None when it has none. The cells file is generated per sitting
+    """The device's pending retakes grouped by entry catalog into sittings before its weekly set
+    (docs/dashboard-autopilot-v1.md §8) -> its exit code, or None when it has none. The cells file is generated per sitting
     (regression_watch.retake_cells_text: the platform's anchor rows, then each retake's row byte for
     byte), the sitting is attempt() with that file and the suffix retake-<slug> (its own campaign, a
     single-file sitting), and it closes as a sitting does: its ledger line, then the post step, which
@@ -2579,16 +2669,41 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
     exit counts an attempt (abandoned after regression_watch.RETAKE_MAX_ATTEMPTS). A dry run writes
     the generated cells file its plan names and changes no retake state. weekly_follows: the weekly
     set runs after it (its hold's release estimate says so: that set takes a new hold)."""
-    date = datetime.date.today().isoformat()
     try:
         gone = []
         entries = regression_watch.pending_retakes(LOG_DIR, key, write=not args.dry_run, root=ROOT, gone=gone)
         for rid, why in gone:
             log(f"retake {rid} superseded: {why} (the cell's row changed after it was queued; not run)")
-        if not entries:
-            return None
+        groups = {}
+        for entry in entries:
+            session = read_session_json(entry["red_campaign"]) if entry.get("red_campaign") else {}
+            source = entry.get("cells_file")
+            catalog = session.get("extra_catalog") or (entry_catalog(dev, source) if source else None)
+            groups.setdefault(catalog, []).append(entry)
+    except (regression_watch.Config, OSError, ValueError, KeyError) as e:
+        log(f"WARN retake state unusable, no retake this sitting: {e}")
+        return None
+    codes = []
+    for i, (catalog, group) in enumerate(groups.items()):
+        code = retake_group(schedule, key, dev, args, group, catalog,
+                            weekly_follows=weekly_follows and i == len(groups) - 1)
+        if code is not None:
+            codes.append(code)
+        if code in (EXIT_BUSY, EXIT_DEVICE):
+            return code
+    return max(codes) if codes else None
+
+
+def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=False):
+    """One retake sitting for rows that share the same entry catalog."""
+    date = datetime.date.today().isoformat()
+    suffix = catalog_suffix(catalog)
+    try:
         path, slug, rows = regression_watch.write_retake_cells(ROOT, LOG_DIR, schedule["anchors"],
-                                                               PLATFORM_TOKEN[dev["platform"]], key, entries, date)
+                                                               PLATFORM_TOKEN[dev["platform"]], key + suffix, entries, date)
+        if catalog:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(EXTRA_CATALOG_HEADER + json.dumps(catalog) + "\n")
     except (regression_watch.Config, OSError, ValueError, KeyError) as e:
         # the retake state is the autopilot's, never a reason to skip the weekly set
         log(f"WARN retake state unusable, no retake this sitting: {e}")
@@ -2596,7 +2711,7 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
     rel = os.path.relpath(path, ROOT)
     ids = [e["id"] for e in entries]
     profile, why = regression_watch.profile_plan(dev["platform"], entries)
-    rargs = argparse.Namespace(**dict(vars(args), cells=rel, suffix=f"retake-{slug}", profile=profile,
+    rargs = argparse.Namespace(**dict(vars(args), cells=rel, suffix=f"retake-{slug}{suffix}", profile=profile,
                                       retake={"ids": ids, "cells_file": rel, "rows": rows},
                                       weekly_follows=weekly_follows))
     log(f"=== retake: {len(ids)} pending for {key} ({', '.join(ids)}): one sitting over {rel} before the "
@@ -3054,25 +3169,13 @@ def load_session_gate():
             continue
         out[os.path.relpath(os.path.dirname(f), ROOT)] = {
             "deferred": [x.get("row") for x in d.get("gate_deferred") or [] if isinstance(x, dict) and x.get("row")],
-            "carries": [r for r in d.get("carries") or [] if isinstance(r, str)]}
+            "carries": [r for r in d.get("carries") or [] if isinstance(r, str)],
+            **({"extra_catalog": d["extra_catalog"]} if d.get("extra_catalog") else {})}
     return out
 
 
 def cells_key(path):
-    """A cells file as part_sessions compares it: repository-relative and normalised (a session may record
-    ./matrices/x.cells or an absolute path, the user part scrubbed); a path outside the repository keeps its
-    form unless it is another checkout's matrices/ file (/Users/USER/code/<checkout>/matrices/...)."""
-    p = os.path.normpath(path)
-    if os.path.isabs(p):
-        r = os.path.relpath(p, ROOT)
-        if not r.startswith(".."):
-            return r
-        # another checkout of this repository, as SESSION.json records it with the user part scrubbed
-        m = re.match(r"^/Users/USER/code/[^/]+/(matrices/.+)$", p)
-        if m:
-            return m.group(1)
-    return p
-
+    return dashboard_plan.cells_key(path, ROOT)
 
 def is_rung_file(path, current):
     # The directory also identifies historical rung names removed from the schedule.
@@ -3182,7 +3285,7 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                 f"the first part pending this week (pending: {', '.join(pending)}"
                 + (f"; {', '.join(done)}" if done else "") + ")")
     rerun = week_rerun(sessions, session_cells, week_start(now),
-                       load_session_gate() if session_gate is None else session_gate)
+                       load_session_gate() if session_gate is None else session_gate, dev=dev)
     if rerun:
         return None, (f"every part admitted this week; the rerun run alone ({len(rerun)} "
                       f"row{'s' if len(rerun) > 1 else ''} whose gate re-run release_by deferred)")
@@ -3221,13 +3324,16 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
         rest = "whole"
     extras = [] if hand else [e["cells"] for e in dev.get("extra_cells", []) if e["cells"] not in files]
     out = {"set": rest, "extras": extras}
-    rerun = week_rerun(sessions, session_cells, monday, session_gate)
+    catalogs = {}
+    rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs)
     if rerun:
         out["rerun"] = rerun
+        if any(catalogs):
+            out["rerun_catalogs"] = catalogs
     return out
 
 
-def week_rerun(sessions, session_cells, monday, session_gate=None):
+def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, catalogs=None):
     """The rows an admitted session of the device since `monday` deferred (`session_gate`: load_session_gate) and
     no later admitted session took (its "carries") without deferring them again, in order (plan_left "rerun"; a
     device in parts: parts_rerun); none when a hand run (no SESSION.json) is among them: it covers the plan."""
@@ -3237,10 +3343,20 @@ def week_rerun(sessions, session_cells, monday, session_gate=None):
             continue
         hand = hand or session_cells.get(camp) is None
         g = (session_gate or {}).get(camp) or {}
-        again = g.get("deferred") or []
-        rerun = [r for r in rerun if r not in (g.get("carries") or []) or r in again]
+        if not (g.get("deferred") or g.get("carries")):
+            continue
+        source = session_cells.get(camp)
+        catalog = g.get("extra_catalog") or (entry_catalog(dev, source) if dev and source else None)
+        again = [(catalog, row) for row in g.get("deferred") or []]
+        carries = [(catalog, row) for row in g.get("carries") or []]
+        rerun = [r for r in rerun if r not in carries or r in again]
         rerun += [r for r in again if r not in rerun]
-    return [] if hand else rerun
+    if hand:
+        return []
+    if catalogs is not None:
+        for catalog, row in rerun:
+            catalogs.setdefault(catalog, []).append(row)
+    return [row for _, row in rerun]
 
 
 def left_tags(dev, left):
@@ -3267,8 +3383,10 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     session_gate = load_session_gate() if session_gate is None else session_gate
     sessions = device_sessions({"devices": {key: dev}}, rows, admitted, skip)[key]
     if device_parts(dev):
-        rerun = week_rerun(sessions, session_cells, week_start(now), session_gate)
-        return {"set": None, "extras": [], "rerun": rerun} if rerun else None
+        catalogs = {}
+        rerun = week_rerun(sessions, session_cells, week_start(now), session_gate, dev=dev, catalogs=catalogs)
+        return ({"set": None, "extras": [], "rerun": rerun,
+                 **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
     left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate)
     if not left.get("rerun") and ((left["set"] is None and not left["extras"]) or (
             left["set"] == "whole" and len(left["extras"]) == len(dev.get("extra_cells", [])))):
@@ -3365,7 +3483,7 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
             # a weekly set in parts is done when every part has an admitted session this week
             todo = parts_pending(parts, part_sessions(parts, sessions[k], session_cells, schedule.get("cells")), monday)
             # and the rows a gate deferred this week keep it open (week_rerun, §11)
-            rerun = week_rerun(sessions[k], session_cells, monday, session_gate)
+            rerun = week_rerun(sessions[k], session_cells, monday, session_gate, dev=dev)
             week_done = not todo and not rerun
             if not week_done:
                 said = ([RERUN_TAG] if rerun else []) + (
@@ -3640,6 +3758,7 @@ def main():
         device_ids.merge(schedule.get("devices", {}))  # the ids live on this host (scripts/device_ids.py)
         register_devices(schedule)
         check_parts(schedule)
+        check_extra_catalogs(schedule)
         check_release_by(schedule)
     except (OSError, ValueError) as e:
         print(f"schedule unreadable: {e}", file=sys.stderr)

@@ -179,7 +179,8 @@ esac
     part_c = "matrices/c.cells"
     schedule = {"anchors": "matrices/anchors.cells", "devices": {"m4max": {
         "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"}, "parts": [
-        {"tag": "a", "expected_hours": 2, "cells": part_a, "rungs": [rung1, rung2, rung3]},
+        {"tag": "a", "expected_hours": 2, "cells": part_a, "rungs": [rung1, rung2, rung3],
+         "extra_catalog": "models/updates-pairs-catalog.json"},
         {"tag": "b", "expected_hours": 0.333333, "cells": part_b},
         {"tag": "c", "expected_hours": 1, "cells": part_c},
     ]}}}
@@ -251,12 +252,13 @@ from pathlib import Path
 args = sys.argv[1:]
 assert args[1:5] == ['--platform', 'mac', '--anchors', 'matrices/anchors.cells'], args
 assert Path(args[0]).is_file()
-assert os.environ['BENCH_EXTRA_CATALOG'] == 'models/extra-catalog.json'
+assert os.environ['BENCH_EXTRA_CATALOG'] == os.environ.get('TEST_CALLER_CATALOG', 'models/extra-catalog.json')
 with (Path(os.environ['TEST_ROOT']) / 'prefetch.jsonl').open('a') as f:
     f.write(json.dumps(args) + '\\n')
 print('fixture prefetch table')
 sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
 ''')
+    write(origin / "scripts/dashboard_plan.py", (SCRIPTS.parent / "dashboard_plan.py").read_text())
     for name in ("stack.sh", "part.sh", "inputs_check.sh"):
         write(origin / "scripts/weekly_mac" / name, (SCRIPTS / name).read_text())
     git(origin, env, "init", "-b", "main")
@@ -339,10 +341,19 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     out = run(env, "part.sh", "a-r1", WEEKLY_MAC_DRY="1", WEEKLY_MAC_CELLS=rung1, WEEKLY_MAC_PART="a")
     assert f"would run: dashboard_job.py m4max --once --cells {rung1} --suffix a-r1 --no-retake" in out, out
     assert not (root / "jobs.jsonl").exists()
+    out = run(env, "part.sh", "a-r1", WEEKLY_MAC_DRY="1", WEEKLY_MAC_CELLS=rung1, WEEKLY_MAC_PART="a",
+              BENCH_EXTRA_CATALOG="models/caller.json", TEST_CALLER_CATALOG="models/caller.json")
+    normalized_rung = str(worktree / "matrices/../matrices") + "/" + Path(rung1).name
+    out = run(env, "part.sh", "a-r1", WEEKLY_MAC_DRY="1", WEEKLY_MAC_CELLS=normalized_rung, WEEKLY_MAC_PART="a")
+    assert f"--cells {normalized_rung}" in out, out
     prefetches = root / "prefetch.jsonl"
     assert [json.loads(line) for line in prefetches.read_text().splitlines()] == [
         [part_b, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--dry-run"],
+        [rung1, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--extra-catalog",
+         "models/updates-pairs-catalog.json", "--dry-run"],
         [rung1, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--dry-run"],
+        [normalized_rung, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--extra-catalog",
+         "models/updates-pairs-catalog.json", "--dry-run"],
     ]
     assert "fixture prefetch table" in Path(env["WEEKLY_MAC_LOG"]).read_text()
     prefetch_before = prefetches.read_text()

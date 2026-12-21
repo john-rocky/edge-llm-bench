@@ -78,7 +78,7 @@ def cache_dir():
                 Path(home) / "hub").expanduser().resolve()
 
 
-def catalogs():
+def catalogs(extra_catalog=None):
     """Read the literal ModelInfo declarations, then the add-only JSON catalog.
 
     Keep the same compiled-entry precedence as ModelCatalog.withExtra. IDs
@@ -96,7 +96,7 @@ def catalogs():
             fields["hfFilePatterns"] = json.loads(patterns[1]) if patterns else ["*"]
             fields["onDiskSizeMB"] = float(size[1]) if size else None
             result[runtime, fields["id"]] = fields
-    extra = Path(os.environ.get("BENCH_EXTRA_CATALOG") or ROOT / "models/extra-catalog.json").expanduser()
+    extra = Path(extra_catalog or os.environ.get("BENCH_EXTRA_CATALOG") or ROOT / "models/extra-catalog.json").expanduser()
     for runtime, entries in read_json(extra).items():
         if runtime.startswith("_"):
             continue
@@ -607,13 +607,15 @@ def main(argv=None):
     parser.add_argument("cells", type=Path)
     parser.add_argument("--platform", choices=["mac"], default="mac")
     parser.add_argument("--anchors", type=Path, help="also prefetch the dashboard's separate anchor phase")
+    parser.add_argument("--extra-catalog", help="extra catalog for the payload, with anchors using the environment's catalog")
     parser.add_argument("--dry-run", action="store_true", help="offline resolution only")
     args = parser.parse_args(argv)
     try:
-        catalog = catalogs()
+        catalog = catalogs(args.extra_catalog)
         rows = resolve_rows(args.cells, args.platform, catalog)
         if args.anchors:
-            rows = resolve_rows(args.anchors, args.platform, catalog, anchors_only=True) + rows
+            anchor_catalog = catalogs() if args.extra_catalog else catalog
+            rows = resolve_rows(args.anchors, args.platform, anchor_catalog, anchors_only=True) + rows
         cache = cache_dir()
         staged = [staged_location(row) for row in rows]
         if args.dry_run:

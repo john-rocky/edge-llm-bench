@@ -16,6 +16,33 @@ import prefetch_models as p
 REV = "a" * 40
 
 
+def entry_catalog_test(root):
+    """Payload and separate anchor phase resolve through their own catalog in one dry run."""
+    swift = root / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift"
+    swift.parent.mkdir(parents=True)
+    swift.write_text("")
+    models = root / "models"
+    models.mkdir()
+    catalogs = {}
+    for name in ("anchor", "payload"):
+        filename = name + ".litertlm"
+        path = models / (name + ".json")
+        path.write_text(json.dumps({"litert-lm": [dict(id=name, hfRepoId=f"org/{name}", primaryFile=filename,
+                                                       hfFilePatterns=[filename])]}))
+        catalogs[name] = str(path)
+        (root / (name + ".cells")).write_text(f"mac litert-lm {name} short-chat backend=cpu anchor=1\n")
+    for name, field in (("tracked-models", "models"), ("artifact-bytes", "artifacts"), ("ortgenai-recipes", "recipes")):
+        (models / (name + ".json")).write_text(json.dumps({field: []}))
+    out, err = StringIO(), StringIO()
+    with patch.object(p, "ROOT", root), patch.dict(os.environ, {"HOME": str(root),
+                      "BENCH_EXTRA_CATALOG": catalogs["anchor"], "HF_HUB_CACHE": str(root / "hub")}, clear=True), \
+            redirect_stdout(out), redirect_stderr(err):
+        rc = p.main([str(root / "payload.cells"), "--anchors", str(root / "anchor.cells"),
+                     "--extra-catalog", catalogs["payload"], "--dry-run"])
+    assert rc == 0 and "org/anchor" in out.getvalue() and "org/payload" in out.getvalue(), (out.getvalue(), err.getvalue())
+    print("PASS dry-run prefetch resolves payload and anchor using their own catalogs")
+
+
 def runtime_cache_test(root):
     root.mkdir()
     cache, temp = root / "hub", root / "tmp"
@@ -441,5 +468,6 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
 
 if __name__ == "__main__":
     with TemporaryDirectory(prefix="prefetch-selftest-") as temp:
+        entry_catalog_test(Path(temp) / "entry-catalog")
         main(Path(temp))
     print("prefetch models selftest passed")

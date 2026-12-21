@@ -141,6 +141,165 @@ def ok(cond, msg):
         _fails.append(msg)
 
 
+def entry_catalog_test(dj, tmp):
+    """Exercise the per-file environment, including the actual dry-run launch and storage plan."""
+    root = Path(tmp) / "entry-catalog"
+    root.mkdir()
+    base_catalog = root / "base.json"
+    base_catalog.write_text(json.dumps({"litert-lm": [{"id": "base-id", "hfRepoId": "org/base",
+                                                        "primaryFile": "base.litertlm",
+                                                        "hfFilePatterns": ["base.litertlm"]}]}))
+    extra_catalog = "models/updates-pairs-catalog.json"
+    pair = json.loads((Path(ROOT) / extra_catalog).read_text())["litert-lm"][0]
+    caller_catalog = root / "caller.json"
+    caller_catalog.write_text(json.dumps({"litert-lm": [dict(pair, hfRepoId="org/caller"),
+                                                        {"id": "base-id", "hfRepoId": "org/caller-base"}]}))
+    anchor, ordinary, extra, following = (root / name for name in ("anchor.cells", "set.cells", "extra.cells", "following.cells"))
+    base_row = "android litert-lm base-id short-chat backend=cpu file=base.litertlm\n"
+    anchor_row = base_row.strip() + " anchor=1\n"
+    anchor.write_text(anchor_row)
+    ordinary.write_text(anchor_row)
+    extra_row = f"android litert-lm {pair['id']} short-chat backend=cpu file={pair['primaryFile']}"
+    extra.write_text(extra_row + "\n" + extra_row.replace("short-chat", "native-benchmark-1024x256") + " runs=2\n")
+    following.write_text(base_row)
+    entry = {"cells": str(extra), "tag": "pairs", "extra_catalog": extra_catalog}
+    dev = {"platform": "android", "display": "Catalog test", "identifier": "TEST", "serial": "TEST",
+           "env": {"BENCH_EXTRA_CATALOG": str(base_catalog), "OTHER": "keep"},
+           "extra_cells": [entry, {"cells": str(following), "tag": "following"}], "expected_hours": 2}
+    schedule = {"cells": str(ordinary), "anchors": str(anchor), "devices": {"test": dev}}
+    args = argparse.Namespace(suffix=None, dry_run=True, cells=None, part=None)
+    before = dict(dev["env"])
+    blob = root / "cached-file"
+    blob.write_bytes(b"model")
+    fetch = mock.Mock(return_value=str(blob))
+    counted = []
+    plan_stages = dj.hold_eta.plan_stages
+
+    def capture_plan(*args, **kwargs):
+        stages = plan_stages(*args, **kwargs)
+        counted.extend(stages)
+        return stages
+
+    def dry_run():
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code, _, _, dirs = dj.attempt(schedule, "test", dev, 1, args)
+        return code, dirs, buf.getvalue()
+
+    with mock.patch.dict(os.environ), mock.patch.dict(sys.modules, {"huggingface_hub": mock.Mock(hf_hub_download=fetch)}), \
+            mock.patch.dict(dj.PREFLIGHT, {"android": lambda d, dry, files: {"free_gb": 100}}), \
+            mock.patch.object(dj, "sitting_left", return_value=None), \
+            mock.patch.object(dj, "sh", return_value=(0, "")), \
+            mock.patch.object(dj, "LOG_DIR", str(root)), \
+            mock.patch.object(dj.hold_eta, "plan_stages", side_effect=capture_plan), \
+            mock.patch.object(dj.hold_eta, "history", return_value={"stages": {}, "launches": {}, "rounds": {}, "leads": {}}):
+        os.environ.pop("BENCH_EXTRA_CATALOG", None)
+        expected = dj.device_env(dev)
+        ok(dj.device_env(dev, entry) == dict(expected, BENCH_EXTRA_CATALOG=extra_catalog)
+           and dj.device_env(dev, dev["extra_cells"][1]) == expected and dev["env"] == before,
+           "entry catalog: overrides its own environment only")
+        without_default = dict(dev, env={})
+        ok(dj.device_env(without_default, entry).get("BENCH_EXTRA_CATALOG") == extra_catalog
+           and "BENCH_EXTRA_CATALOG" not in dj.device_env(without_default, dev["extra_cells"][1]),
+           "entry catalog: a device with no default gets a catalog only for the named entry")
+        code, dirs, output = dry_run()
+        matrix = [line for line in output.splitlines() if "bench matrix " in line]
+        ok(code == dj.EXIT_OK and len(dirs) == 4 and len(matrix) == 4
+           and all(f"BENCH_EXTRA_CATALOG={str(base_catalog)!r}" in matrix[i] for i in (0, 1, 3))
+           and f"BENCH_EXTRA_CATALOG={extra_catalog!r}" in matrix[2],
+           "entry catalog: dry-run anchor, set, extra and following entry have their respective environments")
+        ok(mock.call(pair["hfRepoId"], pair["primaryFile"], revision=None, local_files_only=True) in fetch.call_args_list
+           and mock.call("base-id", "base.litertlm", revision=None, local_files_only=True) in fetch.call_args_list
+           and not any(call.args[0] == "org/base" for call in fetch.call_args_list),
+           "entry catalog: dry-run storage resolves only the catalog entry; ordinary IDs remain literal")
+        extra_stages = [stage for stage in counted if stage.cells == str(extra)]
+        expected_rows = [(dj.hold_eta.launch_label("litert-lm", "cpu", pair["id"], task), runs, False)
+                         for task, runs in (("short-chat", 3), ("native-benchmark-1024x256", 2))]
+        ok(len(extra_stages) == 1 and extra_stages[0].rows == expected_rows
+           and "the hold would read expected_release" in output and "WARN hold release estimate" not in output,
+           "entry catalog: hold estimate counts both extra rows and their five launches")
+        ok(dj.cells_repos([str(extra), str(ordinary)], dev) == {pair["hfRepoId"]},
+           "entry catalog: storage repo lookup remaps only explicitly annotated files")
+        with mock.patch.dict(os.environ, {"BENCH_EXTRA_CATALOG": str(root / "missing.json")}):
+            ok(dj.cells_repos([str(ordinary)], dev) == set()
+               and dj.android_push_need_gb("TEST", str(ordinary), dev)[1] == [],
+               "entry catalog: ordinary storage lookup does not open even a missing caller catalog")
+        # A part (and its rungs) or a storage half uses the same lookup.
+        for field in ("parts", "split"):
+            other = dict(dev, extra_cells=[], **{field: [dict(entry, rungs=[str(following)])]})
+            ok(dj.plan_entry(other, str(extra))["extra_catalog"] == extra_catalog
+               and dj.plan_entry(other, str(following))["extra_catalog"] == extra_catalog,
+               f"entry catalog: {field} lookup includes its payload files")
+        os.environ["BENCH_EXTRA_CATALOG"] = str(caller_catalog)
+        fetch.reset_mock()
+        code, _, output = dry_run()
+        matrix = [line for line in output.splitlines() if "bench matrix " in line]
+        ok(code == dj.EXIT_OK and len(matrix) == 4
+           and all(f"BENCH_EXTRA_CATALOG={str(caller_catalog)!r}" in line for line in matrix)
+           and mock.call("org/caller", pair["primaryFile"], revision=None, local_files_only=True) in fetch.call_args_list
+           and mock.call("base-id", "base.litertlm", revision=None, local_files_only=True) in fetch.call_args_list
+           and not any(call.args[0] == "org/caller-base" for call in fetch.call_args_list),
+           "entry catalog: caller wins for execution and annotated storage; ordinary storage stays literal")
+        os.environ.pop("BENCH_EXTRA_CATALOG")
+
+        # Sufficient storage used to select the full set, discarding the half override.
+        split_dev = dict(dev, extra_cells=[], split=[{"cells": str(ordinary)}, entry], storage_gb_full=10)
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            code, _, _, dirs = dj.attempt(schedule, "test", split_dev, 1, args)
+        matrix = [line for line in buf.getvalue().splitlines() if "bench matrix " in line]
+        ok(code == dj.EXIT_OK and len(dirs) == 3 and len(matrix) == 3
+           and f"BENCH_EXTRA_CATALOG={str(base_catalog)!r}" in matrix[1]
+           and f"BENCH_EXTRA_CATALOG={extra_catalog!r}" in matrix[2],
+           "entry catalog: high free space still selects the split files with their own environments")
+
+        # Deferred rows carry their source catalog even when the same sitting has ordinary rows.
+        now = datetime.datetime.now()
+        sessions = [(now, "ordinary"), (now, "extra")]
+        sources = {"ordinary": str(ordinary), "extra": str(extra)}
+        gates = {"ordinary": {"deferred": [base_row.strip()]}, "extra": {"deferred": [extra_row]}}
+        left = dj.plan_left(schedule, dev, sessions, sources, now - datetime.timedelta(days=1), gates)
+        ok(left.get("rerun_catalogs") == {None: [base_row.strip()], extra_catalog: [extra_row]},
+           "entry catalog: week planning retains the originating catalog for each deferred row")
+        with mock.patch.object(dj, "sitting_left", return_value=left):
+            code, _, output = dry_run()
+        matrix = [line for line in output.splitlines() if "bench matrix " in line and "/rerun-" in line]
+        generated = list(root.glob("rerun-*.cells"))
+        legacy = next((f for f in generated if dj.entry_catalog(dev, str(f)) is None), None)
+        special = next((f for f in generated if dj.entry_catalog(dev, str(f)) == extra_catalog), None)
+        ok(code == dj.EXIT_OK and len(matrix) == 2 and len(generated) == 2
+           and legacy is not None and legacy.read_text() == dj.rerun_rows_text(schedule, dev, [base_row.strip()])
+           and special is not None and extra_row in special.read_text()
+           and any(f"BENCH_EXTRA_CATALOG={str(base_catalog)!r}" in line for line in matrix)
+           and any(f"BENCH_EXTRA_CATALOG={extra_catalog!r}" in line for line in matrix),
+           "entry catalog: rerun files are grouped by catalog with the ordinary file byte-for-byte unchanged")
+
+        # Retakes likewise use their source file's override, with ordinary retakes kept separate.
+        retakes = [dict(id=name, slug=name, cells_file=str(source), row=row, model=name, backend="cpu",
+                        task="short-chat", identifier="TEST", red_campaign="missing", line=1, metrics=[])
+                   for name, source, row in (("ordinary", ordinary, base_row.strip()), ("extra", extra, extra_row))]
+        with mock.patch.object(dj.regression_watch, "pending_retakes", return_value=retakes), \
+                mock.patch.object(dj, "post_sitting"), contextlib.redirect_stdout(io.StringIO()) as buf:
+            code = dj.retake_sitting(schedule, "test", dev, args)
+        generated = list(root.glob("retake-*.cells"))
+        legacy = next((f for f in generated if dj.entry_catalog(dev, str(f)) is None), None)
+        special = next((f for f in generated if dj.entry_catalog(dev, str(f)) == extra_catalog), None)
+        legacy_text, _ = dj.regression_watch.retake_cells_text(dj.ROOT, str(anchor), "android", retakes[:1])
+        ok(code == dj.EXIT_OK and len(generated) == 2 and legacy is not None and legacy.read_text() == legacy_text
+           and special is not None and extra_row in special.read_text()
+           and any("bench matrix " in line and str(special.name) in line and f"BENCH_EXTRA_CATALOG={extra_catalog!r}" in line
+                   for line in buf.getvalue().splitlines()),
+           "entry catalog: retake files retain the source catalog and ordinary retake bytes")
+        ok(dev["env"] == before, "entry catalog: device defaults remain untouched")
+    dj.check_extra_catalogs(schedule)
+    for invalid in ([], "", None):
+        try:
+            dj.check_extra_catalogs({"devices": {"test": dict(dev, extra_cells=[dict(entry, extra_catalog=invalid)])}})
+            rejected = False
+        except ValueError:
+            rejected = True
+        ok(rejected, f"entry catalog: schedule lint rejects {invalid!r}")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="dashboard-job-selftest-")
     state = os.path.join(tmp, "state")
@@ -169,6 +328,8 @@ def main():
         os.environ.pop("BENCH_EXTRA_CATALOG", None)
         if saved is not None:
             os.environ["BENCH_EXTRA_CATALOG"] = saved
+
+    entry_catalog_test(dj, tmp)
 
     # the busy check reads a process, not text that names one: a shell given its program with -c, or an agent
     # wrapper, whose argv names the capture script is not a capture (2026-12-21 06:53: five Mac sittings BUSY)
