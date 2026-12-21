@@ -638,7 +638,8 @@ def mac_guard():
             return
         left = end - time.monotonic()
         if left <= 0:
-            raise Busy(f"heavy pipeline running (unified-memory contention): {heavy[0][:120]}")
+            # the whole command line (up to 600 chars): a cut name ("…/MacOS/Py") did not say which process held it
+            raise Busy(f"heavy pipeline running (unified-memory contention): {heavy[0][:600]}")
         time.sleep(min(10, left))
 
 

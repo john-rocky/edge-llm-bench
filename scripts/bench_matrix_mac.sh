@@ -528,7 +528,7 @@ guard(){
   pat="$pat|$py"'(-m executorch\.extension\.llm\.export|[^ ]*export_gemma4\.py|[^ ]*scripts/executorch/(export_|run_gemma4_export))'
   while found="$(running "$pat")"; [ -n "$found" ]; do
     if [ "$t" -ge "${GUARD_WAIT:-180}" ]; then
-      echo "refusing to start: heavy pipeline running (unified-memory contention): ${found:0:160}" >&2; exit 1
+      echo "refusing to start: heavy pipeline running (unified-memory contention): ${found:0:600}" >&2; exit 1
     fi
     local nap=$(( ${GUARD_WAIT:-180} - t )); [ "$nap" -le 10 ] || nap=10
     sleep "$nap"; t=$((t + nap))
