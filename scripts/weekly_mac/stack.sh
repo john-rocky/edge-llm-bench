@@ -36,6 +36,12 @@ BQSTATE=$WEEKLY_MAC_QUEUE_FILE
 QUEUE_LANE=$WEEKLY_MAC_QUEUE_LANE
 NOTIFY=${WEEKLY_MAC_NOTIFY_CMD:-}
 log(){ echo "[$(date '+%F %T')] stack: $*" >> "$L"; }
+notify(){ # one English message to the notify command, else to notify-fallback.txt; none in a dry run
+  [ "$DRY" = 1 ] && return 0
+  local message="$(date '+%F %T') Weekly Mac stack: $1"
+  if [ -z "$NOTIFY" ] || ! "$NOTIFY" "$message" >/dev/null 2>&1; then
+    printf '%s\n' "$message" >> "$STATE_DIR/notify-fallback.txt" || log "cannot write notify-fallback.txt: $message"
+  fi; }
 fail(){
   log "FAIL: $1"
   [ "$DRY" = 1 ] && exit 3
@@ -105,9 +111,22 @@ live=$(jq -rs '
   | (reduce (.[] | select(.rec == "state")) as $s ({}; .[$s.id] = $s.state)) as $state
   | $label | to_entries[] | select(($state[.key] // "queued") | test("^(queued|running)$")) | .value' "$BQSTATE") \
   || fail "cannot read the live entries of $BQSTATE"
+# the stacker runs several times a day so a sitting that failed is queued again the same day; a label whose
+# entries failed twice today is not: the same cause would fail it again, and a person reads it first
+today_q=$(date +%F | tr -d -)   # the queue ids carry YYYYMMDD
+twice=$(jq -rs --arg d "$today_q" '
+  (map(select(.rec == "add") | {key: .id, value: .label}) | from_entries) as $label
+  | (reduce (.[] | select(.rec == "state")) as $s ({}; .[$s.id] = $s.state)) as $state
+  | [$label | to_entries[] | select((.key | contains("-" + $d + "-")) and ($state[.key] // "") == "failed") | .value]
+  | group_by(.) | map(select(length >= 2) | .[0]) | .[]' "$BQSTATE") \
+  || fail "cannot read the failed entries of $BQSTATE"
+stopped(){ # label: true (and one notice) when it failed twice today
+  printf '%s\n' "$twice" | grep -qx "$1" || return 1
+  log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
 for tag in $pending; do
   label="weekly-mac-part-$tag"
   if printf '%s\n' "$live" | grep -qx "$label"; then log "$label already queued or running"; continue; fi
+  stopped "$label" && continue
   eh=$(printf '%s' "$sched" | jq -r --arg t "$tag" '.devices.m4max.parts[] | select(.tag == $t) | .expected_hours') \
     || fail "cannot read part $tag in schedule.json"
   [[ "$eh" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v h="$eh" 'BEGIN { exit !(h >= 0.01 && h <= 12) }' \
@@ -125,6 +144,7 @@ for tag in $pending; do
     for rf in $rungs; do
       rn=$(basename "$rf" .cells); rn=${rn#m4max-}; rlabel="weekly-mac-rung-$rn"
       if printf '%s\n' "$live" | grep -qx "$rlabel"; then log "$rlabel already queued or running"; continue; fi
+      stopped "$rlabel" && continue
       done_this_week=0
       for s in results/raw/*-dashboard-v1-m4max-"$rn"*-mac/SESSION.json; do
         [ -e "$s" ] || continue; e=$(jq -r '.ended // ""' "$s" 2>/dev/null); e=${e:0:10}; { [[ "$e" < "$mon" ]] || [[ "$e" > "$today" ]]; } && continue

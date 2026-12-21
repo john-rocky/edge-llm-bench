@@ -250,24 +250,35 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     git(origin, env, "-c", "user.name=Weekly Mac Selftest", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture")
     git(root, env, "clone", str(origin), str(worktree))
     git(worktree, env, "checkout", "-b", "weekly-test")
+    day = "20261221"   # the fake date's day (tools/date above)
     records = [{"rec": "add", "id": "1", "label": "weekly-mac-part-c"},
                {"rec": "add", "id": "2", "label": "weekly-mac-rung-a-r2"},
-               {"rec": "state", "id": "2", "state": "running"}]
+               {"rec": "state", "id": "2", "state": "running"},
+               # weekly-mac-part-b failed twice today: the stacker does not queue it again
+               {"rec": "add", "id": f"lane-{day}-090000-1", "label": "weekly-mac-part-b"},
+               {"rec": "state", "id": f"lane-{day}-090000-1", "state": "failed"},
+               {"rec": "add", "id": f"lane-{day}-120000-1", "label": "weekly-mac-part-b"},
+               {"rec": "state", "id": f"lane-{day}-120000-1", "state": "failed"},
+               # rung a-r1 failed once today: it is queued again
+               {"rec": "add", "id": f"lane-{day}-090000-2", "label": "weekly-mac-rung-a-r1"},
+               {"rec": "state", "id": f"lane-{day}-090000-2", "state": "failed"}]
     write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "".join(json.dumps(r) + "\n" for r in records))
 
     dry_env = env.copy()
     del dry_env["WEEKLY_MAC_WAIT_CMD"]
     out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1")
-    assert out.splitlines() == ["would queue weekly-mac-rung-a-r1 hold_max 4875",
-                                "would queue weekly-mac-part-b hold_max 1500"], out
+    assert out.splitlines() == ["would queue weekly-mac-rung-a-r1 hold_max 4875"], out
     log = Path(env["WEEKLY_MAC_LOG"]).read_text()
+    assert "weekly-mac-part-b failed twice today: not queued again" in log, log
     assert "weekly-mac-part-c already queued or running" in log, log
     assert "weekly-mac-rung-a-r2 already queued or running" in log, log
     assert "weekly-mac-rung-a-r3 admitted this week" in log, log
     assert not (root / "adds.jsonl").exists()
     print("PASS stack dry: rung/whole-part holds, queued/running and admitted skips, no wait tool or adds")
 
-    # Also inspect real add argv using the fake queue, including the delayed job environment.
+    # Also inspect real add argv using the fake queue, including the delayed job environment
+    # (the queue without today's failures, so part b is queued again).
+    write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "".join(json.dumps(r) + "\n" for r in records[:3]))
     run(env, "stack.sh", WEEKLY_MAC_DRY="0", WEEKLY_MAC_FORCE="1", TMPDIR="tmp")
     adds = [json.loads(line) for line in (root / "adds.jsonl").read_text().splitlines()]
     assert len(adds) == 2, adds

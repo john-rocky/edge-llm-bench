@@ -106,10 +106,13 @@ example fires daily at 09:00 local time; set `Hour` and `Minute` to your preferr
     <string>REPLACE_WITH_ABSOLUTE_CHECKOUT/scripts/weekly_mac/stack.sh</string>
   </array>
   <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key><integer>9</integer>
-    <key>Minute</key><integer>0</integer>
-  </dict>
+  <!-- several firings a day: a sitting that failed is queued again the same day (twice failed today: not) -->
+  <array>
+    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>13</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>22</integer><key>Minute</key><integer>30</integer></dict>
+  </array>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>REPLACE_WITH_HOST_PATH</string>
