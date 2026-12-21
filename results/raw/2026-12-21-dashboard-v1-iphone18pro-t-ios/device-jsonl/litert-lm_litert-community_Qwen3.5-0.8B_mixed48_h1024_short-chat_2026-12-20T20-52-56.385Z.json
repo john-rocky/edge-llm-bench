@@ -1,0 +1,78 @@
+{
+  "conditions" : {
+    "thinking" : false
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "07228F1D-6C44-4676-BFD0-8BA100D26C4A",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : true,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 167.6491221751164,
+    "decodeTokensPerSecondWallClock" : 170.94454071038325,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 274,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.866050720214844,
+    "interTokenLatencyP95MS" : 6.152987480163574,
+    "interTokenLatencyP99MS" : 6.299018859863281,
+    "loadTimeSeconds" : 0.5649600028991699,
+    "memoryAfterGenerationMB" : 359.92417907714844,
+    "memoryAfterLoadMB" : 321.62730407714844,
+    "memoryBaselineMB" : 63.36119842529297,
+    "memoryFinalResidentMB" : 573.75,
+    "memoryMedianMB" : 359.87730407714844,
+    "memoryMedianResidentMB" : 573.71875,
+    "memoryPeakDuringDecodeMB" : 359.90855407714844,
+    "memoryPeakResidentMB" : 573.75,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 23,
+    "promptTokensPerSecond" : 93.40947120378507,
+    "promptTokensPerSecondWallClock" : 84.05938853061399,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 1.0171480178833008
+  },
+  "model" : {
+    "chatTemplateThinking" : false,
+    "displayName" : "Qwen3.5 0.8B (.litertlm, mixed int4 \/ int8, Hadamard 1024; asks for LiteRT-LM 0.20)",
+    "hfFilePatterns" : [
+      "Qwen3.5-0.8B_mixed48_h1024.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/Qwen3.5-0.8B",
+    "id" : "litert-community\/Qwen3.5-0.8B\/mixed48_h1024",
+    "onDiskSizeMB" : 487,
+    "parameterCountB" : 0.8,
+    "primaryFile" : "Qwen3.5-0.8B_mixed48_h1024.litertlm",
+    "quantization" : "mixed int4 \/ int8, Hadamard 1024 (qwen3_5_mixed48_h1024 + dynamic_wi8_afp32): int4 channelwise on the embedding \/ lm_head, in_proj, gate_up and qkv weights; int8 channelwise on down_proj, out_proj, o_proj and the 1024 x 1024 Hadamard matrices"
+  },
+  "modelRevision" : "3c9bcc8abb15bb26e89ed2b046b9cc800a606760",
+  "outputSample" : "In simple terms, **on-device AI** means using a computer's own hardware (like your phone, tablet, or laptop) to run AI models without sending your data to the internet.\n\nHere is a breakdown of what that means:\n\n*   **No Cloud Connection:** The AI model runs entirely on your local device. It does not need to download data from the internet to learn or process it.\n*   **Privacy:** Your personal data stays on your device. It never leaves your home, so you are less likely to share sensitive information with third parties.\n*   **Faster & Smoother:** Because there",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-20T20:52:56Z"
+}

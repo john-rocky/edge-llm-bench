@@ -1,0 +1,72 @@
+{
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "3C12961F-7850-4DE4-BFFB-FEA631580A60",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 672,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 197.07040096584043,
+    "decodeTokensPerSecondWallClock" : 195.5654614099211,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 47,
+    "generatedTokenCount" : 128,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.095005035400391,
+    "interTokenLatencyP95MS" : 5.179047584533691,
+    "interTokenLatencyP99MS" : 5.77998161315918,
+    "memoryAfterGenerationMB" : 602.1742477416992,
+    "memoryAfterLoadMB" : 601.6742477416992,
+    "memoryBaselineMB" : 601.6742477416992,
+    "memoryFinalResidentMB" : 662.140625,
+    "memoryMedianMB" : 605.2992477416992,
+    "memoryMedianResidentMB" : 662.1875,
+    "memoryPeakDuringDecodeMB" : 605.3773727416992,
+    "memoryPeakResidentMB" : 662.265625,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 23,
+    "promptTokensPerSecond" : 497.61938708662393,
+    "promptTokensPerSecondWallClock" : 486.5450602324567,
+    "stopReason" : "length",
+    "streamedChunkCount" : 128,
+    "totalGenerationTimeSeconds" : 0.6990820169448853
+  },
+  "model" : {
+    "displayName" : "Qwen 3.5 0.8B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3.5-0.8B-MLX-4bit",
+    "id" : "mlx-community\/Qwen3.5-0.8B-MLX-4bit",
+    "onDiskSizeMB" : 500,
+    "parameterCountB" : 0.8,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "5d894f8cc4ef3e6c88537bf3746ed262f549da6a",
+  "outputSample" : "**On-device AI** is a type of artificial intelligence that runs entirely within your own device (like your phone, smartwatch, or laptop) without needing to send your data to a cloud server.\n\nHere is a simple breakdown of what that means:\n\n### 1. The Core Difference\n*   **Cloud AI:** Your data is sent to a server in the cloud, where experts analyze it, and then you get a result back.\n*   **On-device AI:** Your data stays on your phone, so the AI works directly on your device to help you.\n\n### 2. Key Benefits\n*   **",
+  "parameters" : {
+    "maxTokens" : 128,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "short-chat",
+  "timestamp" : "2026-12-20T20:50:15Z"
+}

@@ -1,0 +1,75 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "54164940-564D-4930-ACE7-3E7875883EB6",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2554,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 185.82503291226516,
+    "decodeTokensPerSecondWallClock" : 185.10708258844528,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 290,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 5.398035049438477,
+    "interTokenLatencyP95MS" : 5.471944808959961,
+    "interTokenLatencyP99MS" : 5.668044090270996,
+    "memoryAfterGenerationMB" : 655.1274185180664,
+    "memoryAfterLoadMB" : 672.7367935180664,
+    "memoryBaselineMB" : 672.7367935180664,
+    "memoryFinalResidentMB" : 661.125,
+    "memoryMedianMB" : 659.2524185180664,
+    "memoryMedianResidentMB" : 666.984375,
+    "memoryPeakDuringDecodeMB" : 1074.5024185180664,
+    "memoryPeakResidentMB" : 667.203125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1359,
+    "promptTokensPerSecond" : 4780.988250214199,
+    "promptTokensPerSecondWallClock" : 4688.389148712516,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 1.6699529886245728
+  },
+  "model" : {
+    "displayName" : "Qwen 3.5 0.8B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/Qwen3.5-0.8B-MLX-4bit",
+    "id" : "mlx-community\/Qwen3.5-0.8B-MLX-4bit",
+    "onDiskSizeMB" : 500,
+    "parameterCountB" : 0.8,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "5d894f8cc4ef3e6c88537bf3746ed262f549da6a",
+  "outputSample" : "1. **Automatic Data Compression:** Cloud storage models often struggle to compress files efficiently due to the need for a server to process every file, whereas on-device AI can utilize hardware acceleration to compress images, text, and audio files significantly faster and with much smaller file sizes.\n2. **Real-time Data Encryption:** Cloud models rely on encryption keys that are stored on the cloud server, making them vulnerable to data theft if the server is compromised or if the key is stolen, whereas on-device AI can encrypt data locally before it leaves the device, ensuring it remains secure even if the device is lost or lost.\n3. **Instant Cloud Sync:** Cloud services require a human to manually upload files to the cloud, which can be slow, expensive, and prone to data loss if the user forgets to upload or if the internet connection is interrupted, while on-device AI can sync files instantly without any human intervention or manual upload steps.\n4. **Automatic Cloud Backup:** Cloud models often need to be manually configured to set up backups, which can be time-consuming, and if the cloud provider goes down, the data is lost, whereas on-device AI can automatically create backups of files, images, and documents without any human intervention or manual setup required.\n5. **Automatic",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-20T20:58:25Z"
+}

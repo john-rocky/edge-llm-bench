@@ -1,0 +1,76 @@
+{
+  "conditions" : {
+    "promptVersion" : "noref-2026-10-19"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion" : "v0.21.0",
+  "id" : "05C8D3CD-77DF-43EA-A1B2-F2B7FDA3F1FD",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 65.18842504689204,
+    "decodeTokensPerSecondWallClock" : 65.44623399357664,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 773,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+litert-cap-engine-kvfilter-off",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 15.365958213806152,
+    "interTokenLatencyP95MS" : 15.53499698638916,
+    "interTokenLatencyP99MS" : 15.79296588897705,
+    "memoryAfterGenerationMB" : 453.09635162353516,
+    "memoryAfterLoadMB" : 452.89322662353516,
+    "memoryBaselineMB" : 452.89322662353516,
+    "memoryFinalResidentMB" : 679.96875,
+    "memoryMedianMB" : 453.06510162353516,
+    "memoryMedianResidentMB" : 679.921875,
+    "memoryPeakDuringDecodeMB" : 453.14322662353516,
+    "memoryPeakResidentMB" : 679.96875,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1602,
+    "promptTokensPerSecond" : 2191.6921122303306,
+    "promptTokensPerSecondWallClock" : 2073.448420491337,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 4.669593930244446
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B (.litertlm, mixed INT4 GPU, EKV 2048)",
+    "hfFilePatterns" : [
+      "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+    ],
+    "hfRepoId" : "litert-community\/LFM3-1.7B-LiteRT",
+    "id" : "litert-community\/LFM3-1.7B-LiteRT\/mixed_int4_gpu_ekv2048",
+    "onDiskSizeMB" : 1444,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+    "quantization" : "mixed: MLP gate\/up INT4 block-32, other fully connected and embedding weights INT8 per channel"
+  },
+  "modelRevision" : "b14a9e8a2b47554364a7b510fb7783590c83805e",
+  "outputSample" : "We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nSo we need to produce 25 distinct things (features\/capabilities) that on-device AI (i.e., running on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each item must have exactly two sentences? It says \"two full sentences of explanation.\" So we need to write two sentences per item. So total 25 items * 2 sentences = 50 sentences. That's a lot but doable.\n\nWe need to ensure they are distinct and plausible. Also we need to avoid referencing the filler text. Just answer with the list.\n\nWe need to think about on-device AI capabilities: privacy, low",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "litert-lm",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-20T21:18:12Z"
+}

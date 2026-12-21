@@ -1,0 +1,80 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 2048,
+    "flashAttn" : "auto, set to enabled",
+    "promptVersion" : "noref-2026-10-19",
+    "thinking" : "template-default"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12986-xcframework.zip",
+  "engineVersion" : "b12986",
+  "id" : "F8C63644-89C0-4182-83C8-FA7265175F07",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 86.58292853070131,
+    "decodeTokensPerSecondWallClock" : 86.24663692371794,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 800,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 11.536002159118652,
+    "interTokenLatencyP95MS" : 11.796951293945312,
+    "interTokenLatencyP99MS" : 12.907028198242188,
+    "memoryAfterGenerationMB" : 200.5809783935547,
+    "memoryAfterLoadMB" : 200.5809783935547,
+    "memoryBaselineMB" : 200.5809783935547,
+    "memoryFinalResidentMB" : 1317.578125,
+    "memoryMedianMB" : 200.6122283935547,
+    "memoryMedianResidentMB" : 1317.578125,
+    "memoryPeakDuringDecodeMB" : 202.6434783935547,
+    "memoryPeakResidentMB" : 1317.578125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1602,
+    "promptTokensPerSecond" : 2014.0277806960685,
+    "promptTokensPerSecondWallClock" : 2002.0794696777377,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 3.7568089962005615
+  },
+  "model" : {
+    "displayName" : "LFM3-1.7B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "LFM3-1.7B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "LiquidAI\/LFM3-1.7B-GGUF",
+    "id" : "LiquidAI\/LFM3-1.7B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 1100,
+    "parameterCountB" : 1.7,
+    "primaryFile" : "LFM3-1.7B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+  "outputSample" : "We need to parse the user's request. The user gave a block of text: \"[0] Lorem ipsum ...\", then repeated blocks [1] to [17] all identical filler text. The user says: \"The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.\"\n\nThus we need to produce a list of 25 distinct things (features or capabilities) that on-device AI (i.e., AI models running locally on a phone) can do that a cloud model cannot. For each item, we need to number them (1., 2., ... 25.) and give each one two full sentences of explanation. So each bullet point must have exactly two sentences? Or at least two full sentences. We'll aim for exactly two sentences per item.\n\nWe need to ensure we have 25 distinct items. We need to think about on-device AI capabilities that are limited by cloud: e.g., privacy, latency, offline operation, no data transmission, real-time inference, low latency, on",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-20T21:21:13Z"
+}

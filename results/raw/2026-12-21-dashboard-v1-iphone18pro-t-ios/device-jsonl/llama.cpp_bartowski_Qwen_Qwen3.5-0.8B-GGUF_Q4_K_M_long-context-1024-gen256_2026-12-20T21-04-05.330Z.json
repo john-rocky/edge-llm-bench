@@ -1,0 +1,80 @@
+{
+  "conditions" : {
+    "chatTemplate" : "jinja",
+    "contextTokensAllocated" : 2048,
+    "flashAttn" : "auto, set to enabled",
+    "promptVersion" : "noref-2026-10-19",
+    "thinking" : "template-default"
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineArtifact" : "llama-b12986-xcframework.zip",
+  "engineVersion" : "b12986",
+  "id" : "84716474-3779-4A1C-A632-8BA00EB72462",
+  "metrics" : {
+    "batteryDeltaPercent" : 0,
+    "coldRun" : false,
+    "contextTokensConfigured" : 2048,
+    "decodeRateRollingWindow" : [
+
+    ],
+    "decodeTokensPerSecond" : 137.59120639735104,
+    "decodeTokensPerSecondWallClock" : 137.06146860060628,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 376,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4",
+    "initialThermalState" : "nominal",
+    "interTokenLatencyP50MS" : 7.230997085571289,
+    "interTokenLatencyP95MS" : 7.670998573303223,
+    "interTokenLatencyP99MS" : 9.189963340759277,
+    "memoryAfterGenerationMB" : 209.53378295898438,
+    "memoryAfterLoadMB" : 209.53378295898438,
+    "memoryBaselineMB" : 209.53378295898438,
+    "memoryFinalResidentMB" : 833.734375,
+    "memoryMedianMB" : 210.87753295898438,
+    "memoryMedianResidentMB" : 833.78125,
+    "memoryPeakDuringDecodeMB" : 210.95565795898438,
+    "memoryPeakResidentMB" : 833.78125,
+    "peakThermalState" : "nominal",
+    "promptTokenCount" : 1359,
+    "promptTokensPerSecond" : 3657.3057524010446,
+    "promptTokensPerSecondWallClock" : 3612.344416355765,
+    "stopReason" : "length",
+    "streamedChunkCount" : 256,
+    "totalGenerationTimeSeconds" : 2.236693024635315
+  },
+  "model" : {
+    "displayName" : "Qwen 3.5 0.8B Q4_K_M (GGUF)",
+    "hfFilePatterns" : [
+      "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf"
+    ],
+    "hfRepoId" : "bartowski\/Qwen_Qwen3.5-0.8B-GGUF",
+    "id" : "bartowski\/Qwen_Qwen3.5-0.8B-GGUF\/Q4_K_M",
+    "onDiskSizeMB" : 560,
+    "parameterCountB" : 0.8,
+    "primaryFile" : "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "quantization" : "Q4_K_M"
+  },
+  "modelRevision" : "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48",
+  "outputSample" : "1. **Real-time Neural Translation**\n   A cloud model might translate text into a different language, but a phone's AI can instantly translate it into your native language within milliseconds, ensuring you never miss a crucial moment.\n\n2. **Automatic Video Editing**\n   Cloud services often require manual editing of video clips, whereas a phone's AI can automatically stitch, trim, and color-correct footage without any human intervention.\n\n3. **Voice-to-Text Conversion**\n   While cloud models can transcribe audio, a phone's built-in AI can convert spoken words into text instantly, allowing you to listen to conversations without needing a separate device.\n\n4. **Image Recognition**\n   Cloud platforms typically require users to upload photos manually, but a phone's AI can instantly recognize objects, people, and even facial expressions from a single image.\n\n5. **Smart Home Control**\n   Cloud systems often need a physical remote or a dedicated app to control appliances, while a phone's AI can control lights, locks, and thermostats directly from your home screen.\n\n6. **Weather Forecasting**\n   Cloud-based weather apps often require you to manually input coordinates or wait for a server to process the data, whereas a phone's AI can provide",
+  "parameters" : {
+    "maxTokens" : 256,
+    "temperature" : 0,
+    "topP" : 1
+  },
+  "runtime" : "llama.cpp",
+  "schemaVersion" : 1,
+  "task" : "long-context-1024-gen256",
+  "timestamp" : "2026-12-20T21:04:05Z"
+}
