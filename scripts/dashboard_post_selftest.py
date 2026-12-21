@@ -391,7 +391,9 @@ def ff_cases(tmp):
             ("claude --dangerously-skip-permissions --model x python3 scripts/dashboard_job.py auto", None),
             ("/bin/zsh -lc export PATH=x; cd /x && ./bench dashboard-job auto", None),
             ("gtimeout --kill-after=60 3600 /x/bench matrix m.cells", None),
-            ("python3 /x/scripts/dashboard_post_selftest.py", None)):
+            ("python3 /x/scripts/dashboard_post_selftest.py", None),
+            ("/x/Python.app/Contents/MacOS/Python scripts/dashboard_job.py m4max --dry-run --no-retake", None),
+            ("python3 ./bench matrix m.cells --platform mac --dry-run", None)):
         got = dp.driver_script(args)
         ok(got == want, f"driver_script({args[:70]}…) = {got}")
 

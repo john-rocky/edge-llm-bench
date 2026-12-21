@@ -1128,6 +1128,10 @@ def driver_script(args):
     if i >= len(toks):
         return None
     base = os.path.basename(toks[i])
+    # a dry run measures nothing and writes no campaign: it is no sitting to keep main still for (2026-12-21 09:42:
+    # a stacker's `dashboard_job.py m4max --dry-run` held the fast-forward, and the post's push was refused)
+    if "--dry-run" in toks[i + 1:]:
+        return None
     if base in DRIVER_SCRIPTS or (base == "bench" and i + 1 < len(toks) and toks[i + 1] in DRIVER_BENCH):
         return toks[i]
     return None
