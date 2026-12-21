@@ -31,6 +31,14 @@ tools/publish_gcs.sh writing a marker; a local bare remote). Pins:
          commit: no fast-forward, refused as before; (d) a sitting runs from the checkout: no
          fast-forward; (e) fast-forwarded and then held: the disk summary put back byte for
          byte; (f) push_bench off: not tried; and which processes count as drivers
+  (x)    a remote advance during a bench push: replay and rebuild from the index, or hold on
+         a non-summary overlap; repeated advances stop after three push attempts
+  (xi)   unrecognized or divergent page history: back up build-only commits and rebuild/push/publish;
+         hold the chain if any commit touched a source file, even if it was later reverted
+  (xii)  lock the shared page checkout across bench checkouts through publication; timeout holds
+         only the page step; verify the named bench SHA before page push and publication
+  (xiii) roll back a partial checkout update and a failed recovery rebuild; retry exhausted
+         bench pushes with either the same sitting or a new sitting, replaying the local chain
   and: a page check FAIL (the bench commit stands, the page repo untouched), --allow-subset,
   --dry-run (nothing written), the lock, a post over dirs already committed; the red segment (a
   stub scripts/regression_watch.py in the commit's tree: run over the sitting's dirs and the page
@@ -50,6 +58,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from unittest.mock import patch
 import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -575,6 +585,336 @@ def ff_cases(tmp):
                f"g: not named: not tried, the push refused as before ({row['push_bench'][:70]})")
 
 
+    def page_fixture(name, publish=True):
+        root = os.path.join(tmp, name)
+        page, remote = os.path.join(root, "page"), os.path.join(root, "page.git")
+        new_repo(page, remote)
+        write(os.path.join(page, "build.py"), STUB_PAGE_BUILD)
+        for c in dp.PAGE_CHECKS:
+            write(os.path.join(page, c), STUB_CHECK)
+        write(os.path.join(page, "tools", "publish_gcs.sh"), STUB_PUBLISH)
+        for n in dp.PAGE_DATA:
+            write(os.path.join(page, "dist", n), "old\n")
+        commit_paths(page, "initial page", "build.py", "tools", "dist")
+        switch = os.path.join(root, "switch.json")
+        write(switch, json.dumps({"push_bench": True, "push_page": True,
+                                  "publish": publish, "page_repo": page}))
+        return page, remote, switch, os.path.join(root, "published.txt")
+
+    print("--- bench push recovery: origin advances during the commit or push")
+    for case in ("disjoint", "overlap", "repeated"):
+        overlap = case == "overlap"
+        b, r, w, raw = repo(f"bench-recovery-{case}")
+        s = sitting(raw, 20)
+        write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+        commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+        sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+        base = at(b)
+        write(os.path.join(w, windows_dir, "rec.jsonl"), "{}\n")
+        if overlap:
+            write(os.path.join(w, s[0], "SESSION.json"), '{"remote": true}\n')
+        sh(w, sys.executable, "scripts/build_summary.py")
+        sh(w, "git", "add", "results")
+        sh(w, "git", "commit", "-qm", "Windows results during the bench commit")
+        target = at(w)
+        # The overlap case advances during the commit; the others advance after push's fetch.
+        # For repeated advances make a fresh remote-only change on every push attempt.
+        hook = os.path.join(b, ".git", "hooks", "pre-commit" if overlap else "pre-push")
+        script = ("#!/usr/bin/env python3\nimport os, subprocess\n"
+                  f"repo = {w!r}\n"
+                  "env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}\n"
+                  "def git(*args):\n    subprocess.check_call(['git', '-C', repo, *args], env=env)\n")
+        if case == "repeated":
+            script += ("with open(os.path.join(repo, 'remote-advance.txt'), 'a') as f:\n"
+                       "    f.write('advance\\n')\n"
+                       "git('add', 'remote-advance.txt')\ngit('commit', '-qm', 'another remote advance')\n")
+        write(hook, script + "git('push', '-q', 'origin', 'main')\n")
+        os.chmod(hook, 0o755)
+        write(os.path.join(raw, "other-lane-staged", "rec.jsonl"), "{}\n")
+        sh(b, "git", "add", "results/raw/other-lane-staged")
+        write(os.path.join(raw, "other-lane-untracked", "rec.jsonl"), "{}\n")
+        write(os.path.join(b, "README.md"), "another lane's edit\n")
+        page, pr, sw, marker = page_fixture(f"bench-recovery-page-{case}")
+        page_base = at(page)
+        rc, out = post_in(b, s, sw)
+        row = last_row(b)
+        summary = sh(b, "git", "show", "HEAD:" + summary_rel)
+        lane = {" M README.md", "A  results/raw/other-lane-staged/rec.jsonl",
+                "?? results/raw/other-lane-untracked/rec.jsonl"}
+        ok(lane <= porcelain(b), f"{case}: the unrelated local files and staging are preserved")
+        if overlap:
+            ok(rc == 1 and at(b, "HEAD^") == base and remote_main(r) == target
+               and "bench recovery refused:" in row["note"] and s[0] + "/SESSION.json" in row["note"]
+               and row["push_bench"].startswith("push refused:") and windows_dir not in summary
+               and remote_main(pr) == page_base and not os.path.exists(marker),
+               f"overlap: the initial commit stands, no rebase, page push or publish ({row['note'][:200]})")
+        elif case == "repeated":
+            ok(rc == 1 and row["note"].count("bench recovery: rebased") == 2
+               and "stopped after three push attempts" in row["note"] and row["push_bench"].startswith("push failed")
+               and len(sh(w, "git", "show", "HEAD:remote-advance.txt").splitlines()) == 3
+               and row["bench_commit"] == at(b) != remote_main(r)
+               and remote_main(pr) == page_base and not os.path.exists(marker),
+               "repeated: three attempts, two rebases, then the final local commit stands with page push and publish held")
+            old_bench = at(b)
+            os.remove(hook)
+            next_dirs = sitting(raw, 21)
+            rc, out = post_in(b, next_dirs, sw)
+            row = last_row(b)
+            summary = sh(b, "git", "show", "HEAD:" + summary_rel)
+            ok(rc == 0 and remote_main(r) == at(b) and at(b) != old_bench
+               and "bench recovery: rebased" in row["note"] and all(d in summary for d in s + next_dirs)
+               and "page recovery:" in row["note"] and remote_main(pr) == at(page)
+               and os.path.exists(marker) and lane <= porcelain(b),
+               f"next sitting after exhausted retries replays both commits and replaces stale held page history (exit {rc})")
+        else:
+            ok(rc == 0 and at(b, "HEAD^") == target and remote_main(r) == row["bench_commit"] == at(b)
+               and "bench recovery: rebased" in row["note"] and "rebuilt results/summary from the git index" in row["note"],
+               f"disjoint: the post rebased and pushed the replacement commit (exit {rc}, {row['push_bench']})")
+            ok(all(d in summary for d in s) and windows_dir in summary and "other-lane" not in summary
+               and open(os.path.join(b, summary_rel)).read().strip() == summary
+               and row["summary_lines"] == "2 -> 5" and "2 -> 5 lines" in sh(b, "git", "log", "-1", "--format=%s"),
+               "disjoint: the rebuilt index summary includes both sittings, excludes unrelated files and updates the message")
+            ok(remote_main(pr) == row["page_commit"] == at(page)
+               and at(b)[:8] in sh(page, "git", "log", "-1", "--format=%s")
+               and sh(page, "git", "show", "HEAD:dist/cells.csv") == summary and os.path.exists(marker)
+               and row["publish"].startswith("published"),
+               "disjoint: the checked, pushed and published page is from the replacement bench commit")
+
+    print("--- page push recovery: discard build-only history, hold history with any source change")
+    for source in (False, True):
+        b, r, _, raw = repo(f"page-recovery-bench-{source}")
+        write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+        commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+        page, pr, sw, marker = page_fixture(f"page-recovery-{source}", publish=not source)
+        base = at(page)
+        write(os.path.join(page, "dist", "index.html"), "stale build one\n")
+        if source:
+            write(os.path.join(page, "build.py"), STUB_PAGE_BUILD + "\n# local source change\n")
+        sh(page, "git", "add", "dist", "build.py")
+        sh(page, "git", "commit", "-qm", f"dist: the page from the bench at {at(b)[:8]} — stale one")
+        oldest = at(page)
+        write(os.path.join(page, "dist", "index.html"), "stale build two\n")
+        if source:
+            write(os.path.join(page, "build.py"), STUB_PAGE_BUILD)
+        sh(page, "git", "add", "dist", "build.py")
+        sh(page, "git", "commit", "-qm", f"dist: the page from the bench at {at(b)[:8]} — stale two")
+        stale = at(page)
+        write(os.path.join(page, "dist", "local-note.txt"), "untracked\n")
+        s = sitting(raw, 20)
+        rc, out = post_in(b, s, sw)
+        row = last_row(b)
+        backup = f"refs/heads/backup/page-{oldest}"
+        ok(remote_main(r) == row["bench_commit"] == at(b)
+           and open(os.path.join(page, "dist", "local-note.txt")).read() == "untracked\n"
+           and "?? dist/local-note.txt" in porcelain(page),
+           f"source={source}: the bench is pushed, unrelated untracked page file preserved")
+        if source:
+            ok(rc == 1 and remote_main(pr) == base and at(page, "HEAD^") == stale
+               and not sh(page, "git", "rev-parse", "-q", "--verify", backup, check=False)
+               and "page recovery refused: page commit " + oldest[:8] in row["note"]
+               and "outside dist/" in row["note"] and row["push_page"].startswith("push refused"),
+               f"source: even a reverted source change holds the entire chain ({row['push_page']})")
+        else:
+            ok(rc == 0 and at(page, "HEAD^") == base and remote_main(pr) == row["page_commit"] == at(page)
+               and at(page, backup + "^") == stale and backup.removeprefix("refs/heads/") in row["note"]
+               and "reset main to origin/main" in row["note"] and out.count("page build exit 0") == 2,
+               f"build-only: stale history backed up and the page rebuilt and pushed (exit {rc})")
+            ok(sh(page, "git", "show", "HEAD:dist/cells.csv") == sh(b, "git", "show", "HEAD:" + summary_rel)
+               and at(b)[:8] in sh(page, "git", "log", "-1", "--format=%s")
+               and row["publish"].startswith("published") and len(open(marker).read().splitlines()) == 1,
+               "build-only: the new checked page names the current bench commit and is published once")
+
+
+    print("--- recovery of several previous results commits and a retry of an unchanged sitting")
+    for same in (False, True):
+        b, r, w, raw = repo(f"multi-replay-{same}")
+        first = sitting(raw, 20)
+        rc, _ = post_in(b, first, sw_off)
+        first_sha = at(b)
+        ok(rc == 0 and first_sha != remote_main(r), "first results commit is local")
+        if not same:
+            second = sitting(raw, 21)
+            rc, _ = post_in(b, second, sw_off)
+            ok(rc == 0 and at(b, "HEAD^") == first_sha, "second results commit is local")
+        target = windows_results(w)
+        retry = first if same else second
+        rc, out = post_in(b, retry, sw_on)
+        row = last_row(b)
+        commits = sh(b, "git", "rev-list", "--reverse", f"{target}..HEAD").splitlines()
+        summary = sh(b, "git", "show", "HEAD:" + summary_rel)
+        ok(rc == 0 and remote_main(r) == at(b) and len(commits) == (1 if same else 2)
+           and "bench recovery: rebased" in row["note"] and "nothing to commit" in row["note"]
+           and all(d in summary for d in first) and windows_dir in summary,
+           f"same={same}: retry replays the local results chain onto the remote and pushes it (exit {rc})")
+        if not same and len(commits) == 2:
+            ok(all(d in summary for d in second)
+               and all(any(p.startswith(d + "/") for p in dp.commit_paths_changed(b, commits[0])) for d in first)
+               and all(any(p.startswith(d + "/") for p in dp.commit_paths_changed(b, commits[1])) for d in second)
+               and sh(b, "git", "show", commits[0] + ":" + summary_rel) == sh(b, "git", "show", target + ":" + summary_rel),
+               "both results commits replayed in order, summary rebuilt only in the final commit")
+
+    print("--- partial checkout failure restores the original HEAD, index and files")
+    b, r, w, raw = repo("rollback")
+    old = at(b)
+    target = win_commit(w, "remote change", {"README.md": "remote version\n"})
+    sh(b, "git", "fetch", "-q", "origin")
+    original_index = sh(b, "git", "write-tree")
+    original_git = dp.git
+
+    def partial_update(repo, *args, **kwargs):
+        rc, out = original_git(repo, *args, **kwargs)
+        if args[:3] == ("read-tree", "-m", "-u") and rc == 0:
+            return 1, "forced failure after updating the checkout"
+        return rc, out
+
+    with patch.object(dp, "git", side_effect=partial_update):
+        why = dp.replace_checkout(b, "main", old, target)
+    ok(why and "restored HEAD and index" in why and at(b) == old
+       and sh(b, "git", "write-tree") == original_index and not porcelain(b)
+       and open(os.path.join(b, "README.md")).read() == "bench\n",
+       f"forced read-tree failure: {why}")
+
+    print("--- divergent page recovery, including rollback when the rebuild fails")
+    for fail in (False, True):
+        b, r, _, raw = repo(f"divergent-bench-{fail}")
+        write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+        commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+        page, pr, sw, marker = page_fixture(f"divergent-page-{fail}")
+        other = os.path.join(tmp, f"other-page-{fail}")
+        sh(tmp, "git", "clone", "-q", "-b", "main", pr, other)
+        for k, v in (("user.email", "other@example.com"), ("user.name", "other"), ("commit.gpgsign", "false")):
+            sh(other, "git", "config", k, v)
+        write(os.path.join(page, "dist", "index.html"), "local build\n")
+        sh(page, "git", "add", "dist")
+        sh(page, "git", "commit", "-qm", f"dist: the page from the bench at {at(b)[:8]} — local")
+        stale = at(page)
+        backup = f"backup/page-{stale}"
+        sh(page, "git", "branch", backup, stale)
+        write(os.path.join(other, "build.py"), STUB_PAGE_BUILD + ("\nraise RuntimeError('forced build failure')\n" if fail else "\n# remote edit\n"))
+        commit_paths(other, "page source advance", "build.py")
+        target = at(other)
+        rc, out = post_in(b, sitting(raw, 20), sw)
+        row = last_row(b)
+        backups = sh(page, "git", "branch", "--list", backup + "*").splitlines()
+        ok(len(backups) == 2 and "page recovery:" in row["note"],
+           f"fail={fail}: divergent build-only commits saved under a new time-suffixed backup")
+        if fail:
+            ok(rc == 1 and remote_main(pr) == target and at(page, "HEAD^") == stale
+               and at(page) == row["page_commit"] and not porcelain(page)
+               and sh(page, "git", "write-tree") == at(page, "HEAD^{tree}")
+               and "restored HEAD and index" in row["note"] and not os.path.exists(marker),
+               "failed recovery rebuild restores the original page checkout and suppresses publication")
+        else:
+            ok(rc == 0 and remote_main(pr) == at(page) and at(page, "HEAD^") == target
+               and os.path.exists(marker), "divergent page rebuilt on the remote source and published")
+
+    print("--- page remote advances during the push from a separate checkout")
+    b, r, _, raw = repo("page-push-race-bench")
+    write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+    commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+    page, pr, sw, marker = page_fixture("page-push-race")
+    other = os.path.join(tmp, "page-push-race-other")
+    sh(tmp, "git", "clone", "-q", "-b", "main", pr, other)
+    for k, v in (("user.email", "other@example.com"), ("user.name", "other"), ("commit.gpgsign", "false")):
+        sh(other, "git", "config", k, v)
+    write(os.path.join(other, "build.py"), STUB_PAGE_BUILD + "\n# another checkout's source\n")
+    sh(other, "git", "add", "build.py")
+    sh(other, "git", "commit", "-qm", "page source advance during push")
+    target = at(other)
+    hook = os.path.join(page, ".git", "hooks", "pre-push")
+    write(hook, "#!/usr/bin/env python3\nimport os, subprocess\n"
+                f"repo = {other!r}\n"
+                "env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}\n"
+                "subprocess.check_call(['git', '-C', repo, 'push', '-q', 'origin', 'main'], env=env)\n")
+    # The competing checkout pushes exactly once; subsequent pushes must not try to
+    # move the remote back to its earlier source commit.
+    with open(hook, "a") as fh:
+        fh.write("os.remove(__file__)\n")
+    os.chmod(hook, 0o755)
+    rc, out = post_in(b, sitting(raw, 20), sw)
+    row = last_row(b)
+    ok(rc == 0 and remote_main(pr) == at(page) and at(page, "HEAD^") == target
+       and "page recovery:" in row["note"] and out.count("page build exit 0") == 2
+       and os.path.exists(marker), f"non-fast-forward during page push is recovered (exit {rc})")
+
+    print("--- shared page checkout lock across two bench checkouts")
+    b, r, w, raw = repo("shared-page-bench")
+    write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+    commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+    sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+    page, pr, sw, marker = page_fixture("shared-page")
+    entered, release = marker + ".entered", marker + ".release"
+    script = os.path.join(page, "tools", "publish_gcs.sh")
+    write(script, f'#!/bin/bash\nif [ ! -e "{marker}" ]; then\n  touch "{entered}"\n'
+                  f'  while [ ! -e "{release}" ]; do sleep 0.1; done\nfi\n' + STUB_PUBLISH)
+    commit_paths(page, "publish gate fixture", "tools/publish_gcs.sh")
+
+    def start_post(checkout, dirs):
+        return subprocess.Popen([sys.executable, POST, *[os.path.join(checkout, d) for d in dirs],
+                                 "--switch", sw, "--page-lock-timeout", "15"],
+                                cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    def wait_for(condition):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if condition():
+                return True
+            time.sleep(0.1)
+        return False
+
+    first = start_post(b, sitting(raw, 20))
+    second = None
+    try:
+        ready = wait_for(lambda: os.path.exists(entered))
+        ok(ready, "first post reached publication while holding the page lock")
+        page_first = at(page)
+        bench_first = remote_main(r)
+        second = start_post(w, sitting(os.path.join(w, "results", "raw"), 21))
+        pushed = wait_for(lambda: remote_main(r) != bench_first)
+        ok(pushed and second.poll() is None and at(page) == page_first and not os.path.exists(marker),
+           "second post pushed its bench commit but waits for the first post to publish")
+    finally:
+        write(release, "go")
+        first_out = first.communicate(timeout=30)[0]
+        if second:
+            second_out = second.communicate(timeout=30)[0]
+    ok(first.returncode == 0 and second and second.returncode == 0 and at(page) != page_first
+       and os.path.exists(marker) and len(open(marker).read().splitlines()) == 2,
+       f"both posts publish in lock order (exit {first.returncode}, {second.returncode if second else '?'})")
+    page_before = at(page)
+    before_publish = open(marker).read()
+    lock, _ = dp.take_page_lock(page, 0)
+    try:
+        rc, out = post_in(w, sitting(os.path.join(w, "results", "raw"), 22), sw, "--page-lock-timeout", "0.2")
+        row = last_row(w)
+        ok(rc == 1 and remote_main(r) == at(w) and at(page) == remote_main(pr) == page_before
+           and open(marker).read() == before_publish and "timed out waiting for the page checkout lock" in row["note"],
+           "page lock timeout holds only the page step, with the bench commit already pushed")
+    finally:
+        lock.close()
+
+    print("--- held page SHA is checked even after a different bench commit is pushed")
+    b, r, w, raw = repo("held-page-ancestry")
+    write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+    commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+    sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+    page, pr, sw, marker = page_fixture("held-page-ancestry-page")
+    switch_off = os.path.join(tmp, "held-page-off.json")
+    write(switch_off, json.dumps({"page_repo": page}))
+    fixed = "same build"
+    with patch.dict(os.environ, {"FAKE_PAGE_SUMMARY": fixed}):
+        rc, _ = post_in(b, sitting(raw, 20), switch_off)
+        held_bench, held_page = at(b), at(page)
+        target = windows_results(w)
+        rc, out = post_in(b, sitting(raw, 21), sw)
+    row = last_row(b)
+    ok(rc == 1 and remote_main(r) == at(b) and at(b) != held_bench
+       and dp.git(b, "merge-base", "--is-ancestor", held_bench, at(b))[0] == 1
+       and at(page) == held_page and remote_main(pr) != held_page and not os.path.exists(marker)
+       and held_bench[:8] in row["push_page"] and held_bench[:8] in row["publish"],
+       "a successful replayed bench push cannot release an unchanged held page naming the discarded SHA")
+
+
 # ---------------------------------------------------------------- main
 
 # Independent copy of the public wording check. Literal names in backticks are code.
@@ -915,15 +1255,23 @@ def main():
     pushed = remote_main(bench_remote)
     s4 = sitting(raw, 4)
     rc, out = post(s4, "page")
-    ok(rc == 0 and remote_main(page_remote) == sh(page, "git", "rev-parse", "HEAD") and remote_main(bench_remote) == pushed
-       and not os.path.exists(marker), f"push_page on: the page remote is at the page HEAD, the bench remote unchanged (exit {rc})")
+    row = ledger()[-1]
+    ok(rc == 1 and remote_main(page_remote) != sh(page, "git", "rev-parse", "HEAD")
+       and remote_main(bench_remote) == pushed and "not on origin/main" in row["push_page"]
+       and not os.path.exists(marker), "push_page on, push_bench off: an unpushed bench SHA holds the page push")
     s5 = sitting(raw, 5)
     page_remote_now = remote_main(page_remote)
     rc, out = post(s5, "publish")
-    idx = hashlib.sha256(open(os.path.join(page, "dist", "index.html"), "rb").read()).hexdigest()
-    ok(rc == 0 and os.path.exists(marker) and open(marker).read().split() == [idx]
+    row = ledger()[-1]
+    ok(rc == 1 and not os.path.exists(marker) and "not on origin/main" in row["publish"]
        and remote_main(page_remote) == page_remote_now and remote_main(bench_remote) == pushed,
-       f"publish on: the publish script ran once on the committed dist/index.html, no push (exit {rc})")
+       "publish on, push_bench off: an unpushed bench SHA holds publication")
+    # Push these bench commits by hand, then publish a checked page with a reachable SHA.
+    sh(bench, "git", "push", "-q", "origin", "main")
+    rc, out = post(sitting(raw, 44), "all")
+    idx = hashlib.sha256(open(os.path.join(page, "dist", "index.html"), "rb").read()).hexdigest()
+    ok(rc == 0 and os.path.exists(marker) and open(marker).read().split() == [idx],
+       "a page naming a reachable bench commit is published once")
 
     print("--- (vi) a HOLD sitting: nothing committed")
     h = head()

@@ -41,7 +41,14 @@ repo it commits to. In this order:
            rebase, cherry-pick or revert is in progress; a generated message with a percentage or
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
            held, one ledger line, exit 1, no REVIEW.md (the generator is at fault, not the dirs)
-  page     the private page (switch page_repo) built from the commit's own tree into --page-out,
+  push     push the bench when the switch is on. When origin/main advances, replay a linear chain
+           of local results-only post commits in order if the histories have no overlapping changes
+           outside results/summary/. Rebuild the summary once from the final replay index, at most
+           three push attempts total. An unchanged sitting with unpushed results can retry the push.
+           The fast-forward's branch, driver and checkout safety rules apply.
+  page     wait up to 20 minutes for the shared page checkout's Git-directory lock, held from the
+           build through publish. On timeout the page is held, with the bench push already attempted.
+           The private page (switch page_repo) is built from the final bench commit's tree into --page-out,
            its four checks; the cells that had a number before and have none now (and the reverse)
            go into the page message and the ledger note
   red      the commit's own scripts/regression_watch.py over its summary, the page's rule
@@ -49,9 +56,13 @@ repo it commits to. In this order:
            sitting's verdict a bisect request (logs/dashboard-job/retakes.json,
            bisect-requests.json); compare the page's regression rule and red points. The page commit,
            push and publication require an equal comparison, and the ledger records the result
-  switch   push the bench, push the page, publish — each only when ops/autopilot/switch.json says
-           true, and a push only of commits this step made; while false, the ledger line says
-           what it would have pushed or published
+  switch   push the page, publish — each only when ops/autopilot/switch.json says true and the page's
+           named bench commit is an ancestor of freshly fetched bench origin/main, even with
+           push_bench off. On stale or divergent page history, back up the linear chain and reset
+           to origin/main if every local-only commit matches the page-build subject and touches only
+           dist/. Such commits (including manual builds) are disposable. Rebuild and recheck before
+           pushing again. Failed recovery restores the original checkout if it was clean, otherwise
+           holds with a note. While a switch is false, the ledger says what it would have done.
 
 Exit codes: 0 committed (or nothing new to commit) and every later step as the switch and the
 flags allow; 1 held (nothing committed) or a step after the commit failed (the ledger names it);
@@ -68,6 +79,7 @@ import getpass
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -89,6 +101,8 @@ SWITCH_REL = "ops/autopilot/switch.json"
 LOG_REL = "logs/dashboard-job"
 LEDGER_NAME = "autopilot-ledger.tsv"
 LOCK_NAME = ".post.lock"
+PAGE_LOCK_NAME = "dashboard-post-page.lock"
+PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
 SUMMARY_REL = "results/summary"
 SUMMARY_CSV = "results/summary/device-runs.csv"
@@ -233,11 +247,8 @@ def run_hooks(top, index, msg_file):
     return None
 
 
-def commit_index(top, index, head, branch, msg_file, reset_paths):
-    """Commit the tree of `index` on top of `head` and move `branch` there only if it is still at
-    `head` (update-ref compare-and-swap) -> (new sha, None) or (None, why). The checkout's own
-    index then takes the new HEAD's entries for `reset_paths` (git reset -- <paths>): every
-    other staged entry, every untracked file and the working tree are left as they are."""
+def make_index_commit(top, index, head, msg_file):
+    """Create a commit of a checked temporary index, without changing any ref."""
     rc, tree = git(top, "write-tree", index=index)
     if rc != 0:
         return None, f"write-tree failed: {short(tree, 200)}"
@@ -247,7 +258,17 @@ def commit_index(top, index, head, branch, msg_file, reset_paths):
     rc, new = git(top, "commit-tree", tree.strip(), "-p", head, "-F", msg_file)
     if rc != 0:
         return None, f"commit-tree failed: {short(new, 200)}"
-    new = new.strip()
+    return new.strip(), None
+
+
+def commit_index(top, index, head, branch, msg_file, reset_paths):
+    """Commit the tree of `index` on top of `head` and move `branch` there only if it is still at
+    `head` (update-ref compare-and-swap) -> (new sha, None) or (None, why). The checkout's own
+    index then takes the new HEAD's entries for `reset_paths` (git reset -- <paths>): every
+    other staged entry, every untracked file and the working tree are left as they are."""
+    new, why = make_index_commit(top, index, head, msg_file)
+    if not new:
+        return None, why
     subject = open(msg_file).read().split("\n", 1)[0]
     rc, out = git(top, "update-ref", "-m", "commit: " + subject[:200], f"refs/heads/{branch}", new, head)
     if rc != 0:
@@ -526,11 +547,19 @@ def build_tree(top, head, dirs, tmp):
     only as rebuilt from the git index; this index holds nothing of another lane's) ->
     (index, tree dir, lines before, lines after)."""
     index, tree = os.path.join(tmp, "index"), os.path.join(tmp, "tree")
-    for args in (["read-tree", head], ["add", "--"] + list(dirs),
-                 ["checkout-index", "-a", f"--prefix={tree}/"]):
+    for args in (["read-tree", head], ["add", "--"] + list(dirs)):
         rc, out = git(top, *args, index=index)
         if rc != 0:
             raise RuntimeError(f"git {args[0]} failed: {short(out, 300)}")
+    lines_a, lines_b = rebuild_summary(top, index, tree, head)
+    return index, tree, lines_a, lines_b
+
+
+def rebuild_summary(top, index, tree, head):
+    """Export exactly the supplied index, run its own summary builder, and stage the rebuild."""
+    rc, out = git(top, "checkout-index", "-a", f"--prefix={tree}/", index=index)
+    if rc != 0:
+        raise RuntimeError(f"git checkout-index failed: {short(out, 300)}")
     builder = os.path.join(tree, "scripts", "build_summary.py")
     p = subprocess.run([sys.executable, builder], cwd=tree, capture_output=True, text=True, timeout=900,
                        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
@@ -544,7 +573,7 @@ def build_tree(top, head, dirs, tmp):
     after = os.path.join(tree, SUMMARY_CSV)
     with open(after, "rb") as fh:
         lines_b = fh.read().count(b"\n")
-    return index, tree, lines_a, lines_b
+    return lines_a, lines_b
 
 
 def copy_summary(tree, top):
@@ -912,11 +941,13 @@ def page_commit(repo, page_out, msg_for, tmp):
         return None, ("the page repo has uncommitted changes to tracked files (the page was built "
                       f"by its working tree, not its HEAD): {short(dirty, 160)}")
     rc, tracked = git(repo, "ls-files", "-z", "--", "dist")
-    tracked = {os.path.basename(p) for p in tracked.split("\0") if p}
+    if rc != 0:
+        return None, f"cannot read the page index ({short(tracked, 160)})"
+    tracked = {p.split("/", 1)[1] for p in tracked.split("\0") if p.startswith("dist/") and p.count("/") == 1}
     rc_old, old_cells = git(repo, "show", f"{head}:dist/cells.csv")
     dist = os.path.join(repo, "dist")
     os.makedirs(dist, exist_ok=True)
-    # an untracked file of someone else's in dist/ stays as it is, but `git add dist` below would
+    # an untracked file of someone else's in dist/ stays as it is, but staging a built path would
     # commit it in place of the build: a page file that differs from the build (above all
     # regression.json, the one the red step compared) holds the page, before anything is written
     for n in PAGE_DATA:
@@ -935,10 +966,11 @@ def page_commit(repo, page_out, msg_for, tmp):
         if not same:
             return None, (f"dist/{n} in the page repo is an untracked file that differs from "
                           "this build: the page would carry it, not the build")
-    written = []
+    written, build_files = [], []
     for n in sorted(tracked | set(PAGE_DATA)):
         src = os.path.join(page_out, n)
         if os.path.isfile(src):
+            build_files.append(f"dist/{n}")
             if n not in tracked and os.path.exists(os.path.join(dist, n)):
                 continue    # an untracked file of someone else's in dist/ stays as it is
             shutil.copyfile(src, os.path.join(dist, n))
@@ -954,7 +986,7 @@ def page_commit(repo, page_out, msg_for, tmp):
         return None, why
 
     index = os.path.join(tmp, "page-index")
-    for args in (["read-tree", head], ["add", "--", "dist"]):
+    for args in (["read-tree", head], ["add", "--", *build_files]):
         rc, out = git(repo, *args, index=index)
         if rc != 0:
             return undo(f"git {args[0]} failed in the page repo: {short(out, 200)}")
@@ -1073,7 +1105,7 @@ def ledger_commits(top, col):
         return {r.get(col) for r in csv.DictReader(fh, delimiter="\t") if r.get(col)}
 
 
-def push(repo, sha, mine, on, what):
+def push(repo, sha, mine, on, what, before_push=None):
     """Push sha to origin main when the switch is on and every commit it adds to origin/main is
     one this step made (`mine`); off: what it would push. -> the ledger text."""
     if not sha:
@@ -1086,7 +1118,9 @@ def push(repo, sha, mine, on, what):
     if not old:
         return f"{'push refused' if on else 'would push'}: no origin/{PUSH_BRANCH} to push onto"
     rc, out = git(repo, "rev-list", f"{old}..{sha}")
-    adds = out.split() if rc == 0 else []
+    if rc != 0:
+        return f"push refused: rev-list failed ({short(out, 120)})"
+    adds = out.split()
     others = [c for c in adds if c not in mine]
     rc_ff, _ = git(repo, "merge-base", "--is-ancestor", old, sha)
     span = (f"{old[:8]}..{sha[:8]} ({len(adds)} commit{'' if len(adds) == 1 else 's'}"
@@ -1097,8 +1131,277 @@ def push(repo, sha, mine, on, what):
         return f"push refused: origin/{PUSH_BRANCH} {old[:8]} is not an ancestor of {sha[:8]} (rebase first — a person)"
     if others:
         return f"push refused: {span} — a push would publish commits this step did not make (first {others[-1][:8]})"
+    if before_push:
+        why = before_push(adds)
+        if why:
+            return f"page history push held: {why}"
     rc, out = git(repo, "push", "-q", "origin", f"{sha}:refs/heads/{PUSH_BRANCH}", timeout=600)
     return f"pushed {what} {span}" if rc == 0 else f"push failed: {short(out, 160)}"
+
+
+# ---------------------------------------------------------------- push recovery
+
+def commit_paths_changed(repo, sha):
+    """All paths touched by a commit (both sides of renames, and every merge parent)."""
+    rc, out = git(repo, "diff-tree", "--root", "-m", "-r", "--no-commit-id",
+                  "--no-renames", "--name-only", "-z", sha)
+    if rc != 0:
+        raise RuntimeError(f"cannot read paths of {sha[:8]}: {short(out, 160)}")
+    return {p for p in out.split("\0") if p}
+
+
+def checkout_clean(repo):
+    rc, out = git(repo, "status", "--porcelain", "--untracked-files=all")
+    return rc == 0 and not out
+
+
+def restore_checkout(repo, branch, old, expected, clean):
+    """Restore a failed recovery only when doing so cannot discard pre-existing changes."""
+    if not clean:
+        return "rollback held: checkout had other changes before recovery; inspect HEAD and index"
+    head = rev(repo, "HEAD")
+    if branch_of(repo) != branch or not head or head not in expected or git_busy(repo):
+        return "rollback held: the checkout moved or has a Git operation in progress"
+    rc, out = git(repo, "reset", "--hard", old)
+    if rc != 0:
+        return f"rollback failed ({short(out, 160)})"
+    return f"restored HEAD and index to {old[:8]}"
+
+
+def replace_checkout(repo, branch, old, new):
+    """Move a checkout with Git's two-tree safety checks and a locked branch ref."""
+    if git_busy(repo) or branch_of(repo) != branch or rev(repo, "HEAD") != old:
+        return "the checkout moved or has a Git operation in progress"
+    clean = checkout_clean(repo)
+    updating = False
+    committed = False
+    why = None
+    try:
+        with subprocess.Popen(["git", "-C", repo, "update-ref", "-m", "dashboard post recovery", "--stdin"],
+                              env=git_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True) as proc:
+            try:
+                proc.stdin.write(f"start\nupdate refs/heads/{branch} {new} {old}\nprepare\n")
+                proc.stdin.flush()
+                if proc.stdout.readline().strip() != "start: ok" or proc.stdout.readline().strip() != "prepare: ok":
+                    return "could not lock the branch at the expected commit"
+                if branch_of(repo) != branch or git_busy(repo):
+                    return "the checkout changed during recovery"
+                updating = True
+                rc, out = git(repo, "read-tree", "-m", "-u", old, new)
+                if rc != 0:
+                    why = f"git refused the checkout update ({short(out, 200)})"
+                else:
+                    proc.stdin.write("commit\n")
+                    proc.stdin.flush()
+                    committed = proc.stdout.readline().strip() == "commit: ok"
+                    if not committed:
+                        why = "the locked branch update failed"
+            finally:
+                # Release the ref lock before attempting a rollback.
+                proc.stdin.close()
+    except Exception as e:
+        why = f"checkout recovery failed ({e})"
+    if committed:
+        return None
+    if updating:
+        why = f"{why}; {restore_checkout(repo, branch, old, {old, new}, clean)}"
+    return why or "the locked branch update failed"
+
+
+BENCH_SUMMARY_SUFFIX = re.compile(
+    r"; results/summary (?:rebuilt from the git index \(\d+ -> \d+ lines\)|rebuild deferred to the final replay commit)$")
+
+
+def results_commit(repo, sha):
+    """Recognize a post's results-only commit by its generated subject and paths."""
+    rc, subject = git(repo, "show", "-s", "--format=%s", sha)
+    subject = subject.strip()
+    if (rc != 0 or not subject.startswith("results ") or "; text check " not in subject
+            or "; cpu-capped counted " not in subject or "; FAILURES: " not in subject
+            or not BENCH_SUMMARY_SUFFIX.search(subject)):
+        return None
+    paths = commit_paths_changed(repo, sha)
+    if not paths and not subject.endswith("rebuild deferred to the final replay commit"):
+        return None
+    if any(not (p.startswith(SUMMARY_REL + "/") or re.match(r"^results/raw/[^/]+/.+", p)) for p in paths):
+        return None
+    return subject, paths
+
+
+def local_results(repo, target, sha):
+    """Return a linear, oldest-first chain of local post commits and their common base."""
+    rc, base = git(repo, "merge-base", target, sha)
+    if rc != 0:
+        return None, None, "cannot find a common base with origin/main"
+    base = base.strip()
+    rc, out = git(repo, "rev-list", "--reverse", f"{target}..{sha}")
+    if rc != 0:
+        return None, None, "cannot enumerate the local commits"
+    commits = []
+    parent = base
+    for commit in out.split():
+        rc, parents = git(repo, "show", "-s", "--format=%P", commit)
+        result = results_commit(repo, commit)
+        if rc != 0 or parents.split() != [parent] or not result:
+            return None, None, f"the branch holds a commit outside the linear results history ({commit[:8]})"
+        commits.append((commit, *result))
+        parent = commit
+    return base, commits, None
+
+
+def bench_rebase(top, branch, sha, target, work):
+    """Replay the local results commits in order, rebuilding only the final index's summary."""
+    if branch not in ff_branches() or branch_of(top) != branch or rev(top, "HEAD") != sha:
+        return None, "the checkout is not on this post's allowed branch and commit"
+    if git_busy(top):
+        return None, "a Git operation is in progress"
+    if running_drivers(top) != []:
+        return None, "a sitting or campaign driver may be running from this checkout"
+    base, commits, why = local_results(top, target, sha)
+    if why:
+        return None, why
+    if not commits or target == base:
+        return None, "origin/main is not an advance of the old base"
+    own = set().union(*(paths for _, _, paths in commits))
+    rc, remote = git(top, "rev-list", f"{base}..{target}")
+    if rc != 0:
+        return None, "cannot enumerate origin/main's new commits"
+    for commit in remote.split():
+        for p in commit_paths_changed(top, commit):
+            for q in own:
+                if p.startswith(SUMMARY_REL + "/") and q.startswith(SUMMARY_REL + "/"):
+                    continue
+                if p == q or p.startswith(q + "/") or q.startswith(p + "/"):
+                    return None, f"origin/main commit {commit[:8]} touched {p}, overlapping this post's {q}"
+
+    os.makedirs(work)
+    index, tree = os.path.join(work, "index"), os.path.join(work, "tree")
+    parent, original_parent = target, base
+    replayed = set()
+    for commit, subject, _ in commits:
+        for args in (["read-tree", "-m", "-i", "--aggressive", original_parent, parent, commit],
+                     ["reset", "-q", parent, "--", SUMMARY_REL]):
+            rc, out = git(top, *args, index=index)
+            if rc != 0:
+                return None, f"git {args[0]} failed in the recovery index ({short(out, 160)})"
+        rc, out = git(top, "ls-files", "-u", index=index)
+        if rc != 0 or out:
+            return None, "the recovery index has unresolved paths"
+        if commit == sha:
+            lines_a, lines_b = rebuild_summary(top, index, tree, target)
+            suffix = f"; results/summary rebuilt from the git index ({lines_a} -> {lines_b} lines)"
+        else:
+            suffix = "; results/summary rebuild deferred to the final replay commit"
+        msg = BENCH_SUMMARY_SUFFIX.sub(suffix, subject) + "\n"
+        if REFUSED_WORDS.search(msg) or STANDING_WORDS.search(msg):
+            return None, "the rebuilt commit message failed its guard"
+        msg_file = os.path.join(work, "message.txt")
+        with open(msg_file, "w") as fh:
+            fh.write(msg)
+        new, why = make_index_commit(top, index, parent, msg_file)
+        if not new:
+            return None, why
+        replayed.add(new)
+        original_parent, parent = commit, new
+    if running_drivers(top) != []:
+        return None, "a sitting or campaign driver may be running from this checkout"
+    why = replace_checkout(top, branch, sha, new)
+    if why:
+        return None, why
+    return (new, tree, lines_a, lines_b, replayed), None
+
+
+def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
+    """At most three push attempts, replaying the local results chain after an origin advance."""
+    mine = ledger_commits(top, "bench_commit")
+    # Earlier recovery attempts may have rewritten several commits, of which the ledger
+    # records only the final SHA. Recognize the complete generated results chain.
+    if sw["push_bench"]:
+        target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+        if target:
+            _, commits, why = local_results(top, target, sha)
+            if not why:
+                mine.update(commit for commit, _, _ in commits)
+    for attempt in range(1, 4):
+        status = push(top, sha, mine | {sha}, sw["push_bench"], "bench")
+        row["push_bench"] = status
+        recoverable = status.startswith(("push refused: origin/", "push failed:", "page history push held:"))
+        if attempt == 3 and recoverable:
+            notes.append("bench recovery stopped after three push attempts")
+        if attempt == 3 or not recoverable:
+            break
+        # A push may race with a remote update after its fetch. Fetch again to establish
+        # the new tip; an arbitrary transport/hook failure alone does not justify rewriting.
+        rc, _ = git(top, "fetch", "-q", "origin", PUSH_BRANCH)
+        target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") if rc == 0 else None
+        if not target or git(top, "merge-base", "--is-ancestor", target, sha)[0] != 1:
+            break
+        recovered, why = bench_rebase(top, branch, sha, target,
+                                      os.path.join(tmp, f"bench-recovery-{attempt}"))
+        if not recovered:
+            notes.append(f"bench recovery refused: {why}")
+            row["note"] = "; ".join(notes)
+            break
+        old = sha
+        sha, tree, lines_a, lines_b, replayed = recovered
+        mine.update(replayed)
+        row.update(bench_commit=sha, summary_lines=f"{lines_a} -> {lines_b}")
+        notes.append(f"bench recovery: rebased {old[:8]} onto origin/main {target[:8]} as {sha[:8]}; "
+                     "rebuilt results/summary from the git index")
+        row["note"] = "; ".join(notes)
+        log(notes[-1])
+    return sha, tree
+
+
+def recover_page(repo, sha, require_divergent=False):
+    """Back up a linear chain of unpushed build-only page commits, then reset to origin/main.
+    Every commit is inspected individually, including ones the ledger already knows."""
+    branch = branch_of(repo)
+    if not branch or rev(repo, "HEAD") != sha or git_busy(repo):
+        return None, "the page checkout moved, is detached, or has a Git operation in progress"
+    rc, dirty = git(repo, "status", "--porcelain", "--untracked-files=no")
+    if rc != 0 or dirty:
+        return None, "the page checkout has uncommitted tracked changes"
+    rc, out = git(repo, "fetch", "-q", "origin", PUSH_BRANCH)
+    target = rev(repo, f"refs/remotes/origin/{PUSH_BRANCH}") if rc == 0 else None
+    if not target:
+        return None, "cannot fetch origin/main for page recovery"
+    rc, base = git(repo, "merge-base", target, sha)
+    if rc != 0 or (require_divergent and base.strip() == target):
+        return None, "origin/main has not advanced away from the page commits"
+    rc, out = git(repo, "rev-list", "--reverse", f"{target}..{sha}")
+    commits = out.split()
+    if rc != 0 or not commits:
+        return None, "cannot identify the unpushed page commits"
+    parent = base.strip()
+    for commit in commits:
+        rc, parents = git(repo, "show", "-s", "--format=%P", commit)
+        if rc != 0 or parents.split() != [parent]:
+            return None, f"page commit {commit[:8]} is outside the linear build history"
+        # All matching dist-only build commits are disposable, including manual builds:
+        # the archived branch preserves them, and the active page is rebuilt from the bench.
+        rc, subject = git(repo, "show", "-s", "--format=%s", commit)
+        if rc != 0 or not re.match(r"^dist: the page from the bench at [0-9a-f]{7,64}(?:\s|$)", subject):
+            return None, f"page commit {commit[:8]} does not name a bench commit in a build message"
+        paths = commit_paths_changed(repo, commit)
+        outside = sorted(p for p in paths if not p.startswith("dist/"))
+        if outside:
+            return None, f"page commit {commit[:8]} touches paths outside dist/ (first {outside[0]})"
+        if not paths:
+            return None, f"page commit {commit[:8]} has no build changes"
+        parent = commit
+    backup = f"backup/page-{commits[0]}"
+    if rev(repo, f"refs/heads/{backup}"):
+        backup += f"-{time.time_ns()}"
+    rc, out = git(repo, "branch", backup, sha)
+    if rc != 0:
+        return None, f"cannot create backup branch {backup} ({short(out, 160)})"
+    why = replace_checkout(repo, branch, sha, target)
+    if why:
+        return None, f"{why}; saved {sha[:8]} on {backup}"
+    return (f"page recovery: backed up {len(commits)} stale dist commits on {backup}; "
+            f"reset {branch} to origin/main {target[:8]}"), None
 
 
 # ---------------------------------------------------------------- the fast-forward
@@ -1210,6 +1513,10 @@ def put_back(top, saved):
         os.replace(tmp, path)
 
 
+def ff_branches():
+    return {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
+
+
 def fast_forward(top, branch, on, dry):
     """Before the commit: main up to origin/main (the module docstring's ff step) -> (the ledger
     note's phrase or None, the results/summary files set aside {path: (bytes, mode), or None for a
@@ -1221,8 +1528,7 @@ def fast_forward(top, branch, on, dry):
     # a job worktree on its own branch (it cannot check out main beside the main checkout) is moved the
     # same way when the job names that branch: without it, any push to main during a sitting left the
     # post's commit off origin/main and its push refused (2026-12-20, twice)
-    allowed = {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
-    if branch not in allowed:
+    if branch not in ff_branches():
         log(f"fast-forward: not tried (the checkout is on {branch}, not {PUSH_BRANCH})")
         return None, None
     if not dry:
@@ -1339,24 +1645,25 @@ def write_ledger(top, row):
         fh.write("\t".join(re.sub(r"[\t\r\n]+", " ", str(row.get(k) or "")) for k in LEDGER_COLS) + "\n")
 
 
-def take_lock(top, timeout):
-    """-> (open lock file, None) once this process holds logs/dashboard-job/.post.lock, or
-    (None, the holder's pid) after `timeout` seconds."""
-    d = os.path.join(top, LOG_REL)
-    os.makedirs(d, exist_ok=True)
-    fh = open(os.path.join(d, LOCK_NAME), "a+")
-    t0 = time.time()
+def take_file_lock(path, timeout):
+    """Wait at most timeout seconds for an exclusive lock on this persistent lock file."""
+    fh = open(path, "a+")
+    deadline = time.monotonic() + timeout
     while True:
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
-        except OSError:
-            if time.time() - t0 >= timeout:
+        except BlockingIOError:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 fh.seek(0)
                 holder = fh.read().strip() or "?"
                 fh.close()
                 return None, holder
-            time.sleep(2)
+            time.sleep(min(0.2, remaining))
+        except OSError:
+            fh.close()
+            raise
     fh.seek(0)
     fh.truncate()
     fh.write(str(os.getpid()))
@@ -1364,7 +1671,170 @@ def take_lock(top, timeout):
     return fh, None
 
 
+def take_lock(top, timeout):
+    d = os.path.join(top, LOG_REL)
+    os.makedirs(d, exist_ok=True)
+    return take_file_lock(os.path.join(d, LOCK_NAME), timeout)
+
+
+def take_page_lock(repo, timeout):
+    rc, git_dir = git(repo, "rev-parse", "--absolute-git-dir")
+    if rc != 0:
+        raise RuntimeError(f"cannot locate the page checkout's Git directory: {short(git_dir, 160)}")
+    return take_file_lock(os.path.join(git_dir.strip(), PAGE_LOCK_NAME), timeout)
+
+
+def page_bench_ancestry(top, repo, commits):
+    """Fetch the bench and verify the named commit of each page build being sent."""
+    rc, out = git(top, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+    if rc != 0:
+        return f"cannot fetch bench origin/main ({short(out, 120)})"
+    target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+    for commit in commits:
+        rc, subject = git(repo, "show", "-s", "--format=%s", commit)
+        match = re.match(r"^dist: the page from the bench at ([0-9a-f]{7,64})(?:\s|$)", subject)
+        if rc != 0 or not match:
+            return f"page commit {commit[:8]} does not name a bench commit"
+        named = rev(top, f"{match[1]}^{{commit}}")
+        if (not target or not named or not named.startswith(match[1])
+                or git(top, "merge-base", "--is-ancestor", named, target)[0] != 0):
+            return f"the bench commit {match[1]} the page names is not on origin/main"
+    return None
+
+
 # ---------------------------------------------------------------- one post
+
+def build_page_commit(top, dirs, sw, args, row, tmp, sha, tree, facts, page_out, notes, compare_only=False):
+    """Build, check, compare and commit the page from the final bench tree."""
+    code = 0
+    passed, checks, repo = page_step(sw, tree, page_out, row, False)
+    page_sha = None
+    numbers = None
+    if repo and os.path.isfile(os.path.join(page_out, "cells.csv")):
+        rc_old, old_cells = git(repo, "show", "HEAD:dist/cells.csv")
+        with open(os.path.join(page_out, "cells.csv")) as fh:
+            numbers = number_changes(old_cells, fh.read()) if rc_old == 0 else None
+        if numbers:
+            notes.append(f"page cells: {numbers}")
+            log(notes[-1])
+    red_note, page_equal = red_step(top, tree, page_out if repo else None, dirs, compare_only, tmp)
+    notes.append(red_note)
+    log(red_note)
+    page_hold = "not published (regression comparison did not establish a match)" if passed and not page_equal else ""
+    if repo and not passed:
+        code = 1
+        notes.append("page: not committed (a check failed; the bench commit stands)")
+    elif page_hold:
+        notes.append(f"page: {page_hold}")
+    elif passed and args.no_page_commit:
+        row["page_commit"] = ""
+        notes.append(f"page: built and checked in {page_out}, not committed (--no-page-commit)")
+    elif passed:
+        page_sha, why = page_commit(repo, page_out,
+                                    lambda old, new: page_message(sha, facts, old, new, checks[1:], numbers), tmp)
+        row["page_commit"] = page_sha or ""
+        if page_sha:
+            log(f"page committed {page_sha[:8]} in {repo}")
+        else:
+            notes.append(f"page: not committed ({why})")
+            log(f"page not committed: {why}")
+            if not why.startswith("unchanged"):
+                code = 1
+            else:
+                # the build is the page repo's HEAD already: when that HEAD is a page commit of an
+                # earlier post whose push was held (its bench commit was not pushed then), it is
+                # pushed now with this post's bench push
+                held = rev(repo, "HEAD") if sw["push_page"] else None
+                if held not in ledger_commits(top, "page_commit"):
+                    held = None    # a HEAD this step did not make is never pushed by it
+                if held:
+                    git(repo, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+                    rc_in, _ = git(repo, "merge-base", "--is-ancestor", held, f"refs/remotes/origin/{PUSH_BRANCH}")
+                    held = None if rc_in == 0 else held    # already out: nothing held
+                if held:
+                    page_sha = held
+                    notes.append(f"page: retrying the held page commit {held[:8]}")
+    return page_sha, repo, page_hold, code
+
+
+def finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes):
+    """Build through publication while the shared page checkout lock is held."""
+    page_out = args.page_out or os.path.join(top, PAGE_OUT_DEFAULT)
+    if args.page_out and os.path.exists(page_out) and (not os.path.isdir(page_out) or os.listdir(page_out)):
+        raise Usage(f"--page-out must be an empty or new directory: {page_out}")
+    if not args.page_out and os.path.isdir(page_out):
+        shutil.rmtree(page_out)
+    os.makedirs(page_out, exist_ok=True)
+    page_sha, repo, page_hold, code = build_page_commit(
+        top, dirs, sw, args, row, tmp, sha, tree, facts, page_out, notes)
+
+    def push_page(candidate, mine):
+        if not candidate:
+            return "no page commit to push"
+        if sw["push_page"]:
+            why = page_bench_ancestry(top, repo, [candidate])
+            if why:
+                return f"page push held: {why}"
+        return push(repo, candidate, mine, sw["push_page"], "page",
+                    before_push=lambda adds: page_bench_ancestry(top, repo, [candidate, *adds]))
+
+    row["push_page"] = push_page(page_sha, ledger_commits(top, "page_commit") | {page_sha})
+    status = row["push_page"]
+    if page_sha and sw["push_page"] and (
+            status.startswith(("push refused: origin/", "push failed:", "page history push held:"))
+            or (status.startswith("push refused:") and "not made by this step" in status)):
+        if status.startswith("page history push held:"):
+            notes.append(status)
+        old = page_sha
+        branch, clean = branch_of(repo), checkout_clean(repo)
+        note, why = recover_page(repo, old, require_divergent=status.startswith("push failed:"))
+        if not note:
+            notes.append(f"page recovery refused: {why}")
+            page_hold = "not published: page recovery refused"
+            code = 1
+        else:
+            notes.append(note)
+            log(note)
+            recovery_repo = repo
+            reset_head = rev(repo, "HEAD")
+            page_sha = None
+            succeeded = False
+            try:
+                # Rebuild with the page remote's sources and compare again. The sitting's
+                # regression response was already written, so this pass only compares.
+                shutil.rmtree(page_out)
+                os.makedirs(page_out)
+                work = os.path.join(tmp, "page-recovery")
+                os.makedirs(work)
+                row["page_commit"] = ""
+                page_sha, repo, page_hold, code = build_page_commit(
+                    top, dirs, sw, args, row, work, sha, tree, facts, page_out, notes, compare_only=True)
+                row["push_page"] = push_page(page_sha, {page_sha})
+                succeeded = (repo == recovery_repo and not code and not page_hold and
+                             (not page_sha or row["push_page"].startswith("pushed")))
+            finally:
+                if not succeeded:
+                    notes.append("page recovery failed: " + restore_checkout(
+                        recovery_repo, branch, old, {reset_head, page_sha}, clean))
+                    row["page_commit"] = old if rev(recovery_repo, "HEAD") == old else page_sha or ""
+                    if not page_sha:
+                        row["push_page"] = "page push held: page recovery failed"
+                    row["note"] = "; ".join(notes)
+                    page_sha = None
+                    code = 1
+                    page_hold = "not published: page recovery failed"
+    if page_sha and sw["publish"]:
+        why = page_bench_ancestry(top, repo, [page_sha])
+        if why:
+            page_hold = f"not published: {why}"
+    row["publish"] = page_hold or publish(repo, bool(page_sha), sw["publish"])
+    for key in ("push_page", "publish"):
+        if row[key].startswith(("page push held:", "page history push held:", "not published: the bench commit",
+                                "not published: cannot fetch", "not published: page commit")):
+            notes.append(row[key])
+            code = 1
+    return code
+
 
 def post(top, dirs, sw, args, row, tmp):
     names = [os.path.basename(d) for d in dirs]
@@ -1431,6 +1901,7 @@ def post(top, dirs, sw, args, row, tmp):
     if ff_note:
         notes.append(ff_note)
 
+    retrying = False
     try:
         for attempt in (1, 2, 3):
             head = rev(top, "HEAD")
@@ -1440,8 +1911,16 @@ def post(top, dirs, sw, args, row, tmp):
             rc, _ = git(top, "diff", "--cached", "--quiet", head, index=index)
             if rc == 0:
                 notes.append("nothing to commit: the dirs and the summary are in HEAD already")
-                row["note"] = "; ".join(notes)
                 log(notes[-1])
+                target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+                if (not args.dry_run and sw["push_bench"] and target
+                        and git(top, "merge-base", "--is-ancestor", head, target)[0] == 1
+                        and results_commit(top, head)):
+                    sha = head
+                    retrying = True
+                    facts = sitting_facts(top, dirs, results)
+                    break
+                row["note"] = "; ".join(notes)
                 return 0
             facts = sitting_facts(top, dirs, results)
             msg = commit_message(facts, lines_a, lines_b, waived)
@@ -1482,73 +1961,30 @@ def post(top, dirs, sw, args, row, tmp):
             log(f"put back the {len(set_aside)} {SUMMARY_REL} file(s) set aside for the fast-forward: nothing committed")
     row["bench_commit"] = sha
     row["summary_lines"] = f"{lines_a} -> {lines_b}"
-    copy_summary(tree, top)
-    log(f"committed {sha[:8]} on {branch}: {len(dirs)} dirs + {SUMMARY_REL} ({lines_a} -> {lines_b} lines)")
-    code = 0
-
-    page_out = args.page_out or os.path.join(top, PAGE_OUT_DEFAULT)
-    if not args.page_out and os.path.isdir(page_out):
-        shutil.rmtree(page_out)
-    os.makedirs(page_out, exist_ok=True)
-    passed, checks, repo = page_step(sw, tree, page_out, row, False)
-    page_sha = None
-    numbers = None
-    if repo and os.path.isfile(os.path.join(page_out, "cells.csv")):
-        rc_old, old_cells = git(repo, "show", "HEAD:dist/cells.csv")
-        with open(os.path.join(page_out, "cells.csv")) as fh:
-            numbers = number_changes(old_cells, fh.read()) if rc_old == 0 else None
-        if numbers:
-            notes.append(f"page cells: {numbers}")
-            log(notes[-1])
-    red_note, page_equal = red_step(top, tree, page_out if repo else None, dirs, False, tmp)
-    notes.append(red_note)
-    log(red_note)
-    page_hold = "not published (regression comparison did not establish a match)" if passed and not page_equal else ""
-    if repo and not passed:
-        code = 1
-        notes.append("page: not committed (a check failed; the bench commit stands)")
-    elif page_hold:
-        notes.append(f"page: {page_hold}")
-    elif passed and args.no_page_commit:
-        row["page_commit"] = ""
-        notes.append(f"page: built and checked in {page_out}, not committed (--no-page-commit)")
-    elif passed:
-        page_sha, why = page_commit(repo, page_out,
-                                    lambda old, new: page_message(sha, facts, old, new, checks[1:], numbers), tmp)
-        row["page_commit"] = page_sha or ""
-        if page_sha:
-            log(f"page committed {page_sha[:8]} in {repo}")
-        else:
-            notes.append(f"page: not committed ({why})")
-            log(f"page not committed: {why}")
-            if not why.startswith("unchanged"):
-                code = 1
-            else:
-                # the build is the page repo's HEAD already: when that HEAD is a page commit of an
-                # earlier post whose push was held (its bench commit was not pushed then), it is
-                # pushed now with this post's bench push
-                held = rev(repo, "HEAD") if sw["push_page"] else None
-                if held not in ledger_commits(top, "page_commit"):
-                    held = None    # a HEAD this step did not make is never pushed by it
-                if held:
-                    git(repo, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
-                    rc_in, _ = git(repo, "merge-base", "--is-ancestor", held, f"refs/remotes/origin/{PUSH_BRANCH}")
-                    held = None if rc_in == 0 else held    # already out: nothing held
-                if held:
-                    page_sha = held
-                    notes.append(f"page: the held page commit {held[:8]} goes out with this post")
-    row["push_bench"] = push(top, sha, ledger_commits(top, "bench_commit") | {sha}, sw["push_bench"], "bench")
-    # the page names the bench commit it was built from: with the bench push on and not done, the
-    # page stays local (committed) and is pushed by the next post whose bench push goes through
-    bench_unpushed = sw["push_bench"] and sha and not row["push_bench"].startswith("pushed")
-    if not page_sha:
-        row["push_page"] = "no page commit to push"
-    elif bench_unpushed:
-        row["push_page"] = "page push held: the bench commit it names was not pushed"
+    if retrying:
+        log(f"retrying the push of existing bench commit {sha[:8]}")
     else:
-        row["push_page"] = push(repo, page_sha, ledger_commits(top, "page_commit") | {page_sha}, sw["push_page"], "page")
-    row["publish"] = (page_hold or ("not published: the bench commit the page names was not pushed" if page_sha and bench_unpushed else "")
-                      or publish(repo, bool(page_sha), sw["publish"]))
+        copy_summary(tree, top)
+        log(f"committed {sha[:8]} on {branch}: {len(dirs)} dirs + {SUMMARY_REL} ({lines_a} -> {lines_b} lines)")
+    sha, tree = push_bench(top, branch, sha, tree, sw, row, notes, tmp)
+
+    code = 0
+    page_lock = None
+    repo = sw["page_repo"]
+    if repo and (os.path.isfile(os.path.join(repo, "build.py"))
+                 or os.path.lexists(os.path.join(repo, ".git"))):
+        page_lock, holder = take_page_lock(repo, args.page_lock_timeout)
+        if page_lock is None:
+            note = f"page held: timed out waiting for the page checkout lock (pid {holder})"
+            row.update(page=note, push_page=note, publish=note, note="; ".join(notes + [note]))
+            log(note)
+            return 1
+        log("page checkout lock acquired")
+    try:
+        code = finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes)
+    finally:
+        if page_lock:
+            page_lock.close()
     for key in SWITCH_KEYS:
         log(f"{key}: {row[key]}")
         if sw[key] and re.match(r"(push refused|push failed|publish failed)", row[key]):
@@ -1571,9 +2007,13 @@ def main(argv=None):
                          "the message names them")
     ap.add_argument("--user", default=getpass.getuser(),
                     help="the account name the scrub replaces and the checker looks for (default: this account)")
+    ap.add_argument("--page-lock-timeout", type=float, default=PAGE_LOCK_TIMEOUT,
+                    help="seconds to wait for the shared page checkout (default 1200)")
     ap.add_argument("--lock-timeout", type=float, default=1800,
                     help="seconds to wait for another post to finish (default 1800)")
     args = ap.parse_args(argv)
+    if any(not math.isfinite(t) or t < 0 for t in (args.lock_timeout, args.page_lock_timeout)):
+        ap.error("lock timeouts must be finite nonnegative seconds")
     started = now_text()
     try:
         top, dirs = resolve(args.dirs)

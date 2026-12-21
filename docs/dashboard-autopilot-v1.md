@@ -51,6 +51,10 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   commit_index()    pre-commit + commit-msg hooks, commit-tree, update-ref compare-and-swap
                     (HEAD moved meanwhile -> build again on the new HEAD, three tries);
                     the checkout's index takes the new HEAD's entries for those paths only
+  push_bench()      push the bench; on divergence replay the local results commits onto origin/main
+                    with one final summary rebuild (at most three push attempts)
+  page lock         exclusive lock in the page checkout's Git directory (20-minute wait)
+                    held through build, checks, page commit, page push and publication
   page_step()       <page repo>/build.py with EDGE_LLM_BENCH = the exported tree, into
                     --page-out; then its four checks with --dist  -- a check FAIL -->
                     the bench commit stands, no page commit, exit 1
@@ -60,7 +64,10 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     sitting's eligible drops -> retakes, a retake sitting's verdict -> a bisect request;
                     --compare the build's regression.json and record the result in the ledger
   page_commit()     dist/ := the checked build, committed in the page repo if the comparison is equal
-  push() publish()  each only when its switch is true; off: "would …" in the ledger
+  push() publish()  each only when its switch is true and the page's named bench commit is on
+                    freshly fetched bench origin/main; recover stale build-only page history when
+                    needed; off: "would …" in the ledger
+  release page lock
   write_ledger()    one line per post
 ```
 
@@ -84,7 +91,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   lane's staged files). It equals what CI's `summary-fresh` job computes on the commit. The
   rebuilt files are then copied into the checkout (the CLAUDE.md recipe's `cp`), until the next
   `bench matrix` rebuilds them from the disk. A `results/summary` another lane had staged is
-  replaced by the committed one.
+  replaced by the committed one. During a multi-commit recovery, the intermediate replay commits
+  defer the summary rebuild to the final commit.
 - **The commit is the tree that was checked.** It is written from the temp index
   (`git commit-tree`), and the branch moves only if it is still at the HEAD the summary was built
   on (`git update-ref <branch> <new> <old>`): another lane's commit in between makes it build
@@ -129,9 +137,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   or no `build.py` there, and the page step is skipped (the bench commit is unchanged).
 - **A push carries only this step's commits.** With a push switch on, `origin/main` is fetched
   and the commit is pushed as `<sha>:main` only when `origin/main` is its ancestor and every
-  commit between is one the ledger records as this step's (a shared checkout's `main` can hold
-  another lane's unpushed commit, and pushing `main` would publish it). Anything else is refused
-  and named in the ledger.
+  commit between is one this step made, one the ledger records, or a member of a recognized linear
+  chain of results-only post commits (a shared checkout's `main` can hold another lane's unpushed
+  commit). Other commits hold the push and are named in the ledger.
 - **`main` is fast-forwarded to `origin/main` before the commit** (since 2026-11-07). Another
   checkout's push moves `origin/main` while a sitting runs (the Windows lane's two commits at
   05:40 on 2026-11-07), and a commit on the checkout's older `main` is then no fast-forward of
@@ -141,7 +149,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   on that tip (ledger note `fast-forwarded main <old>..<new> (<n> commits) before the commit`), and
   the push goes through under the rule above. It moves nothing, and says why in the note (`no
   fast-forward of main <old>..<new> (<n> commits): <why>`), when `main` holds a commit `origin/main`
-  lacks (a lane's local commit, or an earlier post's whose push was refused: a person merges),
+  lacks (a lane's local commit, or an earlier post's whose push was refused),
   when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
   and its runners, by the process table; this post's own sitting aside — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
@@ -155,6 +163,38 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   before). With `push_bench` off, on a branch other than `main`, or when the fetch fails, nothing
   is tried and the commit goes on HEAD as before.
 
+- **Bench push recovery.** If origin/main advanced and the push is refused, the post may replay
+  a linear chain of local results commits with the generated post subject and changes confined to
+  campaign files under `results/raw/<campaign>/` and `results/summary/`. Every path changed by
+  the remote commits is checked for overlap with the local changes. Overlap in the generated
+  summary is allowed. The campaign changes are replayed in order in a temporary index, with the
+  prior summaries discarded and the summary rebuilt once from the final index. Intermediate
+  replay commits retain their sitting details and say that the summary rebuild is deferred to the
+  final replay commit. There are at most three push attempts. The branch, running-driver and
+  checkout safety checks apply as for fast-forward. Posting the same already committed sitting
+  with an unpushed results commit can retry the push.
+- **Shared page checkout.** Posts from different bench checkouts take an exclusive
+  `dashboard-post-page.lock` in the page checkout's Git directory before building. The lock
+  covers the checks, regression comparison, page commit, push, any rebuild and publication.
+  The wait is bounded at 20 minutes (`--page-lock-timeout` in seconds); timeout holds the page
+  step with a ledger note after the bench push attempt. A later post builds the page again.
+- **Page ancestry and recovery.** Before a page push and again before publication, fetch the
+  bench's origin/main and verify that the bench SHA named in the actual page commit is its
+  ancestor (also when `push_bench` is off or a page commit was held by an earlier post).
+  Every outgoing page build's named SHA must be reachable for the push. When a page push is
+  refused because of stale or divergent local page history, the post can back up the entire
+  local-only linear chain on `backup/page-<first-local-sha>` (with a time suffix if that name
+  exists), reset the page checkout to the fetched page origin/main, and rebuild and check the
+  page from the committed bench tree. Commits exclusively changing `dist/` and matching
+  the `dist: the page from the bench at <sha>` build subject are disposable, including manual
+  dist-only build commits. The backup preserves their original history. A source change in any
+  local commit holds recovery, even if a later commit reverted the change.
+- **Recovery rollback.** If a checkout update or the page recovery rebuild/push fails, recovery
+  restores the recorded HEAD and index with a hard reset only when the checkout was clean before
+  recovery and its branch is still at an expected commit. With pre-existing changes, recovery
+  stops with a ledger note for inspection. Successful two-tree checkout updates preserve
+  unrelated staged, unstaged and untracked files.
+
 ## 3. The switch
 
 `ops/autopilot/switch.json` (as committed since 2026-11-06):
@@ -167,8 +207,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 | key | on (`true`) | off (anything else, or no file) |
 |---|---|---|
 | `push_bench` | `main` fast-forwarded to `origin/main` before the commit when it is only behind (§2), then `git push origin <bench commit>:main` under the rule above | ledger: `would push bench <origin/main>..<commit> (<n> commits[, <k> not made by this step])`; no fast-forward |
-| `push_page` | `git -C <page repo> push origin <page commit>:main`, same rule | ledger: `would push page <origin/main>..<commit> (…)` |
-| `publish` | `<page repo>/tools/publish_gcs.sh` after a page commit of this post | ledger: `would publish dist/index.html sha256 <…>` |
+| `push_page` | `git -C <page repo> push origin <page commit>:main`, subject to bench ancestry and page history checks (§2) | ledger: `would push page <origin/main>..<commit> (…)` |
+| `publish` | `<page repo>/tools/publish_gcs.sh` after a checked page commit whose named bench SHA is on origin/main | ledger: `would publish dist/index.html sha256 <…>` |
 | `page_repo` | the page repo to build and commit | none: the page step is skipped |
 | `ddp_weekly` | the job's weekly Developer Device Platform sitting runs (§9) | no lab-unit sitting, by `auto` or by hand |
 | `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start (its plan's count, before any is billed) | absent or not a whole number: 0, no sitting |
