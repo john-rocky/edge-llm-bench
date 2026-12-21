@@ -798,6 +798,7 @@ def _pte_xnn(pte, payload, args, shapes, logits):
         pte.add(role, shape, width, form, buffer(idx, rows * cols * width // 8), meta,
                 "XNNFullyConnected", node[1])
     _require(not constants and used == set(range(1, len(buffers))), "unconsumed XNNPACK constants")
+    return args[len(inputs):]
 
 
 def _pte_mlx(pte, payload, args, shapes, logits):
@@ -851,13 +852,15 @@ def _pte_mlx(pte, payload, args, shapes, logits):
 
     # emit_quantized_biases writes a scalar placeholder, then an init-chain
     # Multiply(scales, -offset) builds the real biases in memory.
-    biases = {}
+    biases, factor_slots = {}, set()
     for op, t, _ in operations(init):
         _require(op == 19 and {0, 1, 2} <= t.keys(), "unknown MLX bias initialization")
         scales, factor, dest = (f.num(t[k]) for k in range(3))
         _require(dest not in biases and constants[dest][:2] == constants[factor][:2] == (6, []),
                  "ambiguous MLX bias slots")
         biases[dest] = scales, constants[factor][2]
+        factor_slots.add(factor)
+    _require(not factor_slots.intersection(biases), "MLX bias destination overlaps offset factor")
     # Tensor slots on the other supported ops. A packed matrix or scales
     # used by a second kind of consumer would make its role ambiguous.
     tensors = {2: (0, 1), 4: (0,), 8: (0, 1), 9: (0, 1, 2), 11: (0, 1, 4), 12: (0, 1, 2, 3, 5),
@@ -865,11 +868,16 @@ def _pte_mlx(pte, payload, args, shapes, logits):
                41: (0, 1), 45: (0, 1), 51: (0, 1, 2)}
     matrices = {i for i, (_, shape, _) in constants.items() if len(shape) >= 2}
     factors, consumed = {}, set()
+    temporary_features = {}
     for op, t, evidence in operations(main):
         if op != 121:  # QuantizedMatmulNode
             _require(op in tensors, f"mlx-delegate-format-unverified: op {op}")
-            _require(not matrices.intersection(f.num(t[k]) for k in tensors[op] if k in t),
-                     "MLX matrix has another consumer")
+            slots = {f.num(t[k]) for k in tensors[op] if k in t}
+            _require(not matrices.intersection(slots), "MLX matrix has another consumer")
+            # Temporary slots are reused. Without shape inference for these ops,
+            # discard dimensions that they may have changed.
+            for i in slots:
+                temporary_features.pop(i, None)
             continue
         x, w, scales, out, bias = (f.num(t[k]) for k in range(5))
         group, bits = f.scalar(t, 5, "i"), f.scalar(t, 6, "i")
@@ -886,7 +894,11 @@ def _pte_mlx(pte, payload, args, shapes, logits):
         shape = [packed[0], scale_shape[1] * group]
         if x in io[:ni]:
             _require(shapes[args[io.index(x)]][-1] == shape[1], "MLX input feature dimension mismatch")
+        _require(x not in temporary_features or temporary_features[x] == shape[1],
+                 "MLX temporary input feature dimension mismatch")
         _require(out != io[ni] or shapes[logits][-1] == shape[0], "MLX logits dimension mismatch")
+        if out != io[ni]:
+            temporary_features[out] = shape[0]
         _require(bias in biases and biases[bias][0] == scales, "MLX bias does not match scales")
         _, factor = biases.pop(bias)
         metadata = [scale_loc]
@@ -898,6 +910,7 @@ def _pte_mlx(pte, payload, args, shapes, logits):
         pte.add("head" if out == io[ni] else "body", shape, bits, f"affine uint32 {bits}-bit group {group}",
                 codes, metadata, "QuantizedMatmulNode", evidence)
     _require(not biases and consumed == matrices, "unconsumed MLX matrix or bias initialization")
+    return args[-1:]
 
 
 def _pte_forward(pte, plan):
@@ -935,7 +948,7 @@ def _pte_forward(pte, plan):
     reader = {"XnnpackBackend": _pte_xnn, "MLXBackend": _pte_mlx}.get(backend)
     _require(reader, f"unsupported PTE delegate {backend}")
     called, payloads, lookups, rotary = set(), set(), set(), set()
-    lookup_output, delegated = None, set()
+    lookup_output, delegated, delegate_outputs = None, set(), set()
     chains = f.tables(plan, 5)
     _require(len(chains) == 1, "unsupported PTE decoder control flow")
     for ins in f.tables(chains[0], 2):
@@ -943,6 +956,14 @@ def _pte_forward(pte, plan):
         idx, args = f.scalar(call, 0, "i"), f.ints(call, 1)
         _require(idx >= 0 and args and min(args) >= 0 and max(args) < len(vals), "invalid PTE call indices")
         matrices = {i for i in args if i in stored and len(shapes[i]) >= 2}
+        for i in args:
+            if tags[i] in (10, 11):  # TensorList, OptionalTensorList
+                members = f.ints(vals[i], 0)
+                _require(all((tags[i] == 11 and j == -1) or
+                             (0 <= j < len(vals) and (tags[j] == 5 or tags[i] == 11 and tags[j] == 1))
+                             for j in members), "invalid PTE tensor list member")
+                _require(not any(j in stored and len(shapes[j]) >= 2 for j in members),
+                         "unclassified PTE constant matrix in tensor list")
         if kind == 2:  # DelegateCall
             _require(not matrices and idx not in called, "ambiguous PTE delegate constant or repeated call")
             ref = f.table(delegates[idx], 1)
@@ -952,7 +973,10 @@ def _pte_forward(pte, plan):
             called.add(idx)
             payloads.add(payload)
             delegated.update(args)
-            reader(pte, payload, args, shapes, logits)
+            bindings = reader(pte, payload, args, shapes, logits)
+            _require(len(set(bindings)) == len(bindings) and not delegate_outputs.intersection(bindings),
+                     "aliased PTE delegate output bindings")
+            delegate_outputs.update(bindings)
             continue
         _require(kind == 1, f"unsupported PTE instruction {kind}")
         op, overload = ops[idx]

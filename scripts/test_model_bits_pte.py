@@ -11,9 +11,9 @@ import model_bits as mb
 import model_files as mf
 
 
-# The two real exports are large and not in the repo: point PTE_FIXTURES at a folder holding them,
-# otherwise their tests are skipped.
-FIXTURES = Path(os.environ.get("PTE_FIXTURES", "/nonexistent"))
+# The two real exports are large. PTE_FIXTURES can override the local fixture folder;
+# tests are skipped when their export is absent.
+FIXTURES = Path(os.environ.get("PTE_FIXTURES", Path(__file__).resolve().parents[2] / "fixtures"))
 TESTDATA = Path(__file__).resolve().parent / "testdata"
 XNN = FIXTURES / "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte"
 MLX = FIXTURES / "Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte"
@@ -160,22 +160,27 @@ class RealExports(unittest.TestCase):
         self.assertTrue(mf.same_shape(a, b))
         self.assertEqual(mb.differences(a, b), [])
 
-    def check_edits(self, path, edits):
-        # Overlay a few bytes at known schema offsets. All other reads use the original file.
+    def check_edit(self, path, changes, reason):
+        # Apply all changes together, overlaying bytes on reads from the original file.
         src = mb.LocalFile(self.fixture(path))
         read = src.read
-        with src.fh:
-            for offset, replacement, reason in edits:
-                def edited(pos, size):
-                    data = read(pos, size)
-                    left, right = max(pos, offset), min(pos + size, offset + len(replacement))
-                    if left >= right:
-                        return data
-                    return data[:left-pos] + replacement[left-offset:right-offset] + data[right-pos:]
 
-                with self.subTest(offset=offset), patch.object(src, "read", edited), \
-                        self.assertRaisesRegex(ValueError, reason):
-                    mb.read_pte(src)
+        def edited(pos, size):
+            data = read(pos, size)
+            for offset, replacement in changes:
+                left, right = max(pos, offset), min(pos + size, offset + len(replacement))
+                if left < right:
+                    data = data[:left-pos] + replacement[left-offset:right-offset] + data[right-pos:]
+            return data
+
+        with src.fh, patch.object(src, "read", edited), self.assertRaisesRegex(ValueError, reason):
+            mb.read_pte(src)
+
+    def check_edits(self, path, edits):
+        self.fixture(path)
+        for offset, replacement, reason in edits:
+            with self.subTest(offset=offset):
+                self.check_edit(path, [(offset, replacement)], reason)
 
     def test_xnnpack_unread(self):
         self.check_edits(XNN, [
@@ -196,8 +201,48 @@ class RealExports(unittest.TestCase):
             (156291395, b"\x06", "packed shape"),               # packed dtype is no longer UINT32
             (156442056, b"\x08", "packed shape"),               # inconsistent bits
             (156442060, b"\x20", "packed shape"),               # inconsistent group size
-            (156442064, struct.pack("<I", 314), "bias does not match"),
             (156390716, struct.pack("<I", 765), "separate logits head"),
+        ])
+
+    def test_mlx_bias_overwrites_offset(self):
+        self.check_edit(MLX, [(156385028, struct.pack("<I", 311)),
+                              (156442064, struct.pack("<I", 311))],
+                        "bias destination overlaps offset factor")
+
+    def test_mlx_incompatible_temporary_input(self):
+        self.check_edit(MLX, [(156442012, struct.pack("<I", 766))],
+                        "temporary input feature dimension mismatch")
+
+    def test_xnnpack_aliased_outputs(self):
+        self.check_edit(XNN, [(125148, struct.pack("<i", 650))], "aliased PTE delegate output bindings")
+
+    def test_xnnpack_repeated_output_binding(self):
+        # This tensor is already the output of a different delegate call.
+        self.check_edit(XNN, [(125148, struct.pack("<i", 466))], "aliased PTE delegate output bindings")
+
+    def test_xnnpack_indirect_constant_consumer(self):
+        self.check_edit(XNN, [(266208, struct.pack("<i", 169))],
+                        "unclassified PTE constant matrix in tensor list")
+
+    def test_xnnpack_invalid_tensor_list_member(self):
+        self.check_edit(XNN, [(266208, struct.pack("<i", -2))], "invalid PTE tensor list member")
+
+    def test_mlx_bias_offset(self):
+        self.check_edit(MLX, [(176377472, struct.pack("<f", -7))], "MLX bias offset mismatch")
+
+    def test_mlx_bias_pairing(self):
+        # Swap two biases, so both are still consumed once and only their pairing is wrong.
+        self.check_edit(MLX, [(156442064, struct.pack("<I", 314)),
+                              (156441996, struct.pack("<I", 312))], "MLX bias does not match scales")
+
+    def test_xnnpack_named_buffer_size(self):
+        self.check_edit(XNN, [(160944920, struct.pack("<Q", 1048577))],
+                        "XNNPACK named buffer offset or size mismatch")
+
+    def test_embedding_quantization_bounds(self):
+        self.check_edits(XNN, [
+            (280648, struct.pack("<q", -127), "invalid PTE embedding_byte operands"),
+            (280616, struct.pack("<q", 126), "invalid PTE embedding_byte operands"),
         ])
 
 
