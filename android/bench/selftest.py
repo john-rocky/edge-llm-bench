@@ -2993,8 +2993,10 @@ def main():
        f"executorch engine-build=: the label's runner dir (got {binary!r}, {cmd!r})")
     _, binary, _ = plan_of(["executorch", "own-export/q", "backend=xnnpack", "local=1",
                             "file=Qwen3-0.6B-x.pte", "recipe=r"])
-    import run_cell as rc_tag
-    ok(binary == f"executorch-{rc_tag.EXECUTORCH_TAG}/llama_main",
+    et_pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    et_tag = et_pins["android_pins"]["executorch"]
+    et_runner_dir = f"executorch-{et_tag}"
+    ok(binary == f"{et_runner_dir}/llama_main",
        f"executorch without engine-build=: the pinned tag's runner (got {binary!r})")
 
     # BENCH_EXTRA_PINS: another harness's registry adds build labels (a LiteRT-LM source build
@@ -3154,10 +3156,10 @@ def main():
                             "sha256": sha(os.path.join(et_models, "tokenizer.json"))}}
     json.dump(recipe, open(os.path.join(et_models, stem + ".recipe.json"), "w"))
     # the runner is on the phone by hand, as the other engines are; this one reads as the pinned
-    # XNNPACK build of v1.5.1 (the fake sha256sum prints the stand-in's sha)
-    pinned = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["executorch"]["v1.5.1"]
-    os.makedirs(os.path.join(dev, "executorch-v1.5.1"))
-    with open(os.path.join(dev, "executorch-v1.5.1", "llama_main"), "w") as fh:
+    # XNNPACK build of the current Android pin (the fake sha256sum prints the stand-in's sha)
+    pinned = et_pins["executorch"][et_tag]
+    os.makedirs(os.path.join(dev, et_runner_dir))
+    with open(os.path.join(dev, et_runner_dir, "llama_main"), "w") as fh:
         fh.write("sha256=" + pinned["llama_main_sha256"])
     json.dump([{"stdout": os.path.join(fx, f"s26-{t}.stdout.txt"), "stderr": os.path.join(fx, f"s26-{t}.stderr.txt")}
                for t in ("short-chat", "long-context-1024-gen256")], open(os.path.join(state, "et_launches.json"), "w"))
@@ -3181,10 +3183,10 @@ def main():
     if len(by_task) == 2:
         rs, rl = by_task["short-chat"], by_task["long-context-1024-gen256"]
         label = parsers.EXECUTORCH_RECIPES[alias]["label"]
-        ok(all(r["runtime"] == "executorch-xnnpack" and r["engineVersion"] == "v1.5.1"
+        ok(all(r["runtime"] == "executorch-xnnpack" and r["engineVersion"] == et_tag
                and r["engineArtifact"] == pinned["llama_main_sha256"] and r["model"]["quantization"] == label
                and r["model"]["hfRevision"] == rev for r in (rs, rl)),
-           "record: arm executorch-xnnpack, the observed runner stamped v1.5.1 by its pinned sha, "
+           f"record: arm executorch-xnnpack, the observed runner stamped {et_tag} by its pinned sha, "
            "model.quantization = the recipe alias's label, hfRevision from the recipe.json")
         ok(round(rs["metrics"]["decodeTokensPerSecond"], 2) == 124.51 and rs["metrics"]["promptTokenCount"] == 19
            and rs["metrics"]["firstTokenLatencyMS"] == 57 and round(rl["metrics"]["decodeTokensPerSecond"], 2) == 31.17
@@ -3214,7 +3216,7 @@ def main():
         ok("===ENGINE_STDERR===" in log and "RSS after finishing text generation" in log.split("===ENGINE_STDERR===")[1]
            and "RSS after" not in log.split("===ENGINE_STDERR===")[0],
            "the stored log keeps the runner's stderr after ===ENGINE_STDERR===, apart from its stdout")
-        ok(rl["conditions"]["engineCommand"].startswith("sh -c 'exec ./executorch-v1.5.1/llama_main --model_path=")
+        ok(rl["conditions"]["engineCommand"].startswith(f"sh -c 'exec ./{et_runner_dir}/llama_main --model_path=")
            and "--temperature=0 --max_new_tokens=256 2>/data/local/tmp/llmbench/run_err.txt'" in rl["conditions"]["engineCommand"],
            f"the 1K launch's command: the runner through sh -c, its stderr to its own file "
            f"(got {rl['conditions']['engineCommand'][:120]!r})")
@@ -3227,7 +3229,7 @@ def main():
         fh.write(f"android executorch own-export/{stem} short-chat backend=xnnpack local=1 file={stem}.pte "
                  f"recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 runs=1\n")
     rc_recipe = run_campaign(dict(env_et, CAMPAIGN="selftest-et-recipe"), cells_et)
-    os.remove(os.path.join(dev, "executorch-v1.5.1", "llama_main"))
+    os.remove(os.path.join(dev, et_runner_dir, "llama_main"))
     with open(cells_et, "w") as fh:
         fh.write(f"android executorch own-export/{stem} short-chat backend=xnnpack local=1 file={stem}.pte "
                  f"recipe={alias} runs=1\n")
@@ -3239,7 +3241,7 @@ def main():
     ok(rc_recipe == 0 and n_after - n_before == 2
        and "FAILURES.txt" in os.listdir(os.path.join(raw_root, "selftest-et-recipe", "app-path-android"))
        and p.returncode != 0 and "is not on the device" in p.stderr
-       and "etbin/executorch-v1.5.1 /data/local/tmp/llmbench/" in p.stderr,
+       and f"etbin/{et_runner_dir} /data/local/tmp/llmbench/" in p.stderr,
        f"a recipe= the recipe.json contradicts and a runner missing on the phone stop before any launch "
        f"(engine shells {n_after - n_before}, {p.stderr.strip()[-120:]!r})")
     p = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "executorch",
@@ -3248,13 +3250,13 @@ def main():
                         "--dry-run"], env=dict(env_et, BENCH_CPU_MASK=""), capture_output=True, text=True)
     plan = json.loads(p.stdout) if p.returncode == 0 else {}
     ok(plan.get("command", "").startswith("cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. sh -c 'exec "
-                                          "./executorch-v1.5.1/llama_main --model_path=/data/local/tmp/llmbench/models/")
+                                          f"./{et_runner_dir}/llama_main --model_path=/data/local/tmp/llmbench/models/")
        and plan.get("contextTokens") == 2048 and len(plan.get("pushes", [])) == 3
        and not os.path.exists(os.path.join(tmp, "unused")),
        f"run_cell --dry-run prints the on-device command and the inputs it would push, with no device call "
        f"(got {p.returncode} {p.stdout[:100]!r} {p.stderr[-200:]!r})")
     # BENCH_SITTING=1 (run_cell's pin check before the first launch): the runner on the phone must
-    # be the tag's pinned build of that runner — <runner>_sha256 of v1.5.1 for the XNNPACK build,
+    # be the tag's pinned build of that runner — <runner>_sha256 of the Android pin for XNNPACK,
     # llama_main for Qwen 3 and gemma4_e2e_runner for Gemma 4 — else rc 5 with no launch
     g4stem = "gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
     g4alias = "et1.5.1-gemma4-xnnpack-8da4w-g128-emb8"
@@ -3272,7 +3274,7 @@ def main():
                              "sha256": sha(os.path.join(et_models, g4stem + ".tokenizer.json"))}},
               open(os.path.join(et_models, g4stem + ".recipe.json"), "w"))
     for runner in ("llama_main", "gemma4_e2e_runner"):
-        with open(os.path.join(dev, "executorch-v1.5.1", runner), "w") as fh:
+        with open(os.path.join(dev, et_runner_dir, runner), "w") as fh:
             fh.write("sha256=" + pinned[f"{runner}_sha256"])
     json.dump([{"stdout": os.path.join(fx, "s26-short-chat.stdout.txt"), "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")},
                {"stdout": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stdout.txt"),
@@ -3291,17 +3293,17 @@ def main():
     got = sorted((r["conditions"]["executorchRunner"], r["engineVersion"], r["engineArtifact"])
                  for _, r in records(sit_out, "executorch-xnnpack_"))
     ok(p_q.returncode == 0 and p_g.returncode == 0 and "PIN MISMATCH" not in p_q.stdout + p_g.stdout
-       and got == sorted([("llama_main", "v1.5.1", pinned["llama_main_sha256"]),
-                          ("gemma4_e2e_runner", "v1.5.1", pinned["gemma4_e2e_runner_sha256"])]),
-       f"sitting: the pinned v1.5.1 llama_main (Qwen 3) and gemma4_e2e_runner (Gemma 4) pass the pin check, "
+       and got == sorted([("llama_main", et_tag, pinned["llama_main_sha256"]),
+                          ("gemma4_e2e_runner", et_tag, pinned["gemma4_e2e_runner_sha256"])]),
+       f"sitting: the pinned {et_tag} llama_main (Qwen 3) and gemma4_e2e_runner (Gemma 4) pass the pin check, "
        f"each against its own sha256, and record (rc {p_q.returncode} / {p_g.returncode}, got {got}, "
        f"{(p_q.stdout + p_g.stdout).strip()[-160:]!r})")
-    with open(os.path.join(dev, "executorch-v1.5.1", "llama_main"), "w") as fh:
+    with open(os.path.join(dev, et_runner_dir, "llama_main"), "w") as fh:
         fh.write("a llama_main build the registry does not pin")
     n_sit = len(open(calls).read().splitlines()) if os.path.exists(calls) else 0
     p = sitting_cell(stem, alias, os.path.join(tmp, "et-sitting-unpinned"))
     n_sit_after = len(open(calls).read().splitlines()) if os.path.exists(calls) else 0
-    ok(p.returncode == 5 and "PIN MISMATCH before launch: executorch-v1.5.1/llama_main unknown" in p.stdout
+    ok(p.returncode == 5 and f"PIN MISMATCH before launch: {et_runner_dir}/llama_main unknown" in p.stdout
        and n_sit_after == n_sit and not records(os.path.join(tmp, "et-sitting-unpinned"), "executorch-xnnpack_"),
        f"sitting: a llama_main the registry does not pin stops with rc 5 before any launch, no record "
        f"(rc {p.returncode}, engine shells {n_sit_after - n_sit}, {p.stdout.strip()[-140:]!r})")
@@ -3334,8 +3336,8 @@ def main():
                  "I 00:00:03.000000 executorch:et_native_bench.cpp:171] RSS after prompt prefill: 700.000000 MiB (0 if unsupported)\n"
                  "I 00:00:08.000000 executorch:et_native_bench.cpp:186] RSS after finishing text generation: 720.000000 MiB (0 if unsupported)\n")
     nb_sha = pinned.get("et_native_bench_sha256")
-    ok(bool(nb_sha), "android/engine-pins.json executorch v1.5.1 pins et_native_bench_sha256")
-    with open(os.path.join(dev, "executorch-v1.5.1", "et_native_bench"), "w") as fh:
+    ok(bool(nb_sha), f"android/engine-pins.json executorch {et_tag} pins et_native_bench_sha256")
+    with open(os.path.join(dev, et_runner_dir, "et_native_bench"), "w") as fh:
         fh.write("sha256=" + str(nb_sha))
     json.dump([{"stdout": os.path.join(nb_dir, "ok.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")},
                {"stdout": os.path.join(nb_dir, "short.stdout.txt"), "stderr": os.path.join(nb_dir, "stderr.txt")}],
@@ -3355,7 +3357,7 @@ def main():
     c, m = r.get("conditions", {}), r.get("metrics", {})
     nb = c.get("nativeBenchmark", {})
     ok(p_ok.returncode == 0 and len(got) == 1 and r.get("engineArtifact") == nb_sha
-       and r.get("engineVersion") == "v1.5.1" and c.get("executorchRunner") == "et_native_bench"
+       and r.get("engineVersion") == et_tag and c.get("executorchRunner") == "et_native_bench"
        and (nb.get("loggedPromptTokens"), nb.get("prefillCalls"), nb.get("prefillForwards"),
             nb.get("sampledFromPrefill"), nb.get("decodeForwardSteps"), nb.get("generatedTokens"),
             nb.get("countsMatch")) == (1024, 1, 1, 1, 255, 256, True)
@@ -3410,19 +3412,22 @@ def main():
     from types import SimpleNamespace
     inputs = parsers.executorch_inputs(et_models, f"{stem}.pte", "short-chat", alias, ROOT)
     host = {"loadAverage": [2.0, 2.0, 2.0], "cpuSpeedLimit": None, "others": [], "thermal": "nominal"}
+    mac_pin = json.load(open(os.path.join(ROOT, "environment.lock.json")))["arms"]["executorch"]
+    mac_tag = mac_pin["tag"]
+    mac_sha = mac_pin["mac"]["binaries"]["llama_main"]["sha256"]
     mac = executorch_mac.build_record(
         SimpleNamespace(model_id=f"own-export/{stem}", backend="xnnpack", task="short-chat", context_tokens=None,
                         campaign_dir=os.path.join(tmp, "mac")),
         inputs, 1, True, rd("mac-short-chat-cold-1.stdout.txt"), "", 0, 1256194048, 1.619, host, host,
-        {"systemName": "macOS", "modelIdentifier": "Mac16,9"}, ["llama_main"], "9dcd02e2c51e9c6a3366e68080b4d15995648e15bce93aa58325b5367f887290",
+        {"systemName": "macOS", "modelIdentifier": "Mac16,9"}, ["llama_main"], mac_sha,
         {k: os.path.join(tmp, "mac", f"x.{k}") for k in ("stdout", "stderr", "log")})
     unchecked = executorch_mac.validate(mac)
-    ok(mac["runtime"] == "executorch-xnnpack" and mac["status"] == "ok" and mac["engineVersion"] == "v1.5.1"
+    ok(mac["runtime"] == "executorch-xnnpack" and mac["status"] == "ok" and mac["engineVersion"] == mac_tag
        and round(mac["metrics"]["decodeTokensPerSecond"], 2) == 110.63 and mac["metrics"]["memoryPeakResidentMB"] == 1198.0
        and mac["metrics"]["coldRun"] is True and mac["conditions"]["warm"] is False
        and mac["conditions"]["contextTokens"] == 2048 and mac["conditions"]["textCheck"]["status"] == "PASS"
        and mac["provenance"]["definitions"] == parsers.EXECUTORCH_DEFINITIONS["llama_main"],
-       f"Mac writer: the r1 cold launch's record (decode 110.63, ru_maxrss 1198.0 MiB, v1.5.1 by the "
+       f"Mac writer: the r1 cold launch's record (decode 110.63, ru_maxrss 1198.0 MiB, {mac_tag} by the "
        f"lock's sha; schema {'validated' if not unchecked else 'not checked here: ' + unchecked})")
 
     # the Mac witness reads BENCH_EXTRA_PINS too (add-only, as load_pins): another harness's mac build
@@ -3439,7 +3444,7 @@ def main():
         got_m = executorch_mac.witness("llama_main", "b" * 64, backend="mlx")
         got_u = executorch_mac.witness("llama_main", "c" * 64)
         with open(extra_mac, "w") as fh:
-            json.dump({"executorch": {"v1.5.1": {"mac_llama_main_sha256": "a" * 64}}}, fh)
+            json.dump({"executorch": {mac_tag: {"mac_llama_main_sha256": "a" * 64}}}, fh)
         try:
             executorch_mac.witness("llama_main", "a" * 64)
             refused_pin = False
