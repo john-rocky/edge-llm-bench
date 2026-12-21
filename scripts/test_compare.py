@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import tempfile
 import subprocess
@@ -21,7 +22,13 @@ import model_list
 import render_leaderboard
 import run_mac_matrix
 import validate_cells
-from model_list_selftest import gguf, mlx
+from model_list_selftest import gguf, mlx as fixture_mlx
+
+
+def mlx(folder, bits, group, overrides, model_type="qwen3"):
+    fixture_mlx(folder, bits, group, overrides)
+    config = folder / "config.json"
+    config.write_text(json.dumps({**json.loads(config.read_text()), "model_type": model_type}))
 
 
 class CompareTest(unittest.TestCase):
@@ -191,13 +198,13 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(command[command.index("--summary-dir") + 1], str(summary))
         self.assertEqual(command[command.index("--campaign") + 1], campaign.name)
 
-    def published_mlx(self):
+    def published_mlx(self, model_type="qwen3"):
         repo = "test/toy-mlx"
         revision = "c" * 40
         hub = compare.hub_cache() / "models--test--toy-mlx"
         folder = hub / "snapshots" / revision
         folder.parent.mkdir(parents=True)
-        mlx(folder, 8, 64, {})
+        mlx(folder, 8, 64, {}, model_type)
         (folder / "tokenizer.json").write_text("{}")
         (folder / "tokenizer_config.json").write_text("{}")
         (folder / "extra.safetensors").write_bytes(b"second shard")
@@ -507,7 +514,8 @@ class CompareTest(unittest.TestCase):
                 gguf(Path(dst), [(name, dims, 2) for name, dims, _ in self.tensors])
             return result
 
-        with patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
+        with patch.object(compare.os, "link", side_effect=OSError("cross-volume")), \
+                patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
                 patch.object(compare, "submit_queue") as submit:
             rc, _, error = self.cli("test/toy", "--private",
                                     "--file", f"llama.cpp={self.path}")
@@ -526,7 +534,8 @@ class CompareTest(unittest.TestCase):
                     stream.write(b"changed tensor data")
             return result
 
-        with patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
+        with patch.object(compare.os, "link", side_effect=OSError("cross-volume")), \
+                patch.object(compare.shutil, "copy2", side_effect=changed_copy), \
                 patch.object(compare, "submit_queue") as submit:
             rc, _, error = self.cli("test/toy", "--private",
                                     "--file", f"llama.cpp={paths[0]}")
@@ -596,11 +605,106 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--") + 1:], [
             "env", f"BENCH_RAW_ROOT={campaign.parent}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={compare.hub_cache()}",
+            f"HF_HOME={compare.hub_cache().parent}", f"BENCH_MODEL_HOME={plan / 'models/.home'}",
             "HF_HUB_OFFLINE=1", "ROUNDS=1", sys.executable,
             str(self.repo / "scripts/run_mac_matrix.py"), str(plan / "compare.cells"),
-            "--campaign", campaign.name, "--summary-dir", str(self.private_campaign() / "summary")])
+            "--campaign", campaign.name, "--summary-dir", str(self.private_campaign() / "summary"), "--cleanup-staged"])
         self.assertEqual(cmd[cmd.index("--lane") + 1], "fixture-lane")
         self.assertEqual(cmd[cmd.index("--hold-max") + 1], "1608")
+
+    def test_file_and_mlx_cache_reach_mac_launch(self):
+        folder, _ = self.published_mlx()
+        local = self.work / "local-int8.litertlm"
+        local.write_bytes(b"fixture model")
+        real_read = model_bits.read_model
+
+        def read(path):
+            if Path(path).suffix == ".litertlm":
+                return {**self.bits, "format": "litertlm"}
+            return real_read(path)
+
+        with patch.object(model_bits, "read_model", side_effect=read):
+            env, args = self.queued_capture("--file", f"litert-lm={local}")
+        manifest = json.loads((self.private_record_dir() / "compare.json").read_text())
+        models = Path(env["BENCH_MODELS_DIR"])
+        files = {f["model_id"]: f for f in run_mac_matrix.capture_files(manifest)}
+        result = subprocess.run(["bash", str(run_mac_matrix.RUNNER), "run", args[0], "--dry-run"],
+                                env={**os.environ, **env, "YS_BIN": str(self.stand_in)},
+                                capture_output=True, text=True, check=True)
+        launches = [shlex.split(line)[1:] for line in result.stdout.splitlines()
+                    if line.startswith("DRY-RUN env ")]
+        self.assertEqual(len(launches), 7)
+        for launch in launches:
+            child_env = dict(item.split("=", 1) for item in launch[1:launch.index(str(self.stand_in))])
+            file = files[launch[launch.index("--model-id") + 1]]
+            home = Path(child_env["CFFIXED_USER_HOME"])
+            if file["runtime"] == "mlx-swift":
+                cache = Path(child_env["HF_HUB_CACHE"])
+                self.assertEqual(cache, compare.hub_cache())
+                for path in (home / ".cache/huggingface/hub", home / "Library/Caches/huggingface/hub",
+                             Path(child_env["HF_HOME"]) / "hub"):
+                    self.assertEqual(path.resolve(), cache)
+                repo = cache / ("models--" + file["model_id"].replace("/", "--"))
+                snapshot = repo / "snapshots" / (repo / "refs/main").read_text().strip()
+                self.assertIn(snapshot, (folder, self.anchor_dir))
+                self.assertEqual(snapshot.resolve(), Path(file["source_directory"]))
+            else:
+                self.assertEqual(run_mac_matrix.artifact_path(home / "Documents/models", file).resolve(),
+                                 run_mac_matrix.artifact_path(models, file))
+                if file["runtime"] == "litert-lm":
+                    self.assertEqual(run_mac_matrix.artifact_path(models, file).read_bytes(), local.read_bytes())
+
+    def test_unsupported_mlx_is_dropped_before_queue(self):
+        self.published_mlx("k2_horizon")
+        with patch.object(compare, "submit_queue", return_value="queued"):
+            rc, output, error = self.cli("test/toy", "--private")
+        self.assertEqual(rc, 0, error)
+        self.assertIn("Dropped mlx-swift", output)
+        self.assertIn("k2_horizon", output)
+        plan = self.private_campaign() / "plans"
+        self.assertEqual(sum("mlx-swift" in row for row in (plan / "compare.cells").read_text().splitlines()), 1)
+        self.assertNotIn("mlx-swift", json.loads((plan / "catalog.json").read_text()))
+        self.assertEqual(json.loads((self.private_record_dir() / "compare.json").read_text())["dropped"][0]["runtime"], "mlx-swift")
+
+    def test_vendored_mlx_registry_takes_precedence(self):
+        checkout = self.repo / "ios/BenchmarkApp/Vendored/mlx-swift-lm"
+        for library, factory, model_type in (("MLXLLM", "LLMModelFactory", "fixture_llm"),
+                                             ("MLXVLM", "VLMModelFactory", "fixture_vlm")):
+            path = checkout / "Libraries" / library / (factory + ".swift")
+            path.parent.mkdir(parents=True)
+            path.write_text(f'let registry = ["{model_type}": create(Fixture.self)]')
+        self.assertEqual(compare.mlx_types(), {"fixture_llm", "fixture_vlm"})
+
+    def test_hardlink_and_copy_fallback(self):
+        linked, copied = self.work / "linked", self.work / "copied"
+        compare.link_or_copy(self.path, linked)
+        self.assertTrue(linked.samefile(self.path))
+        with patch.object(compare.os, "link", side_effect=OSError("cross-volume")):
+            compare.link_or_copy(self.path, copied)
+        self.assertFalse(copied.samefile(self.path))
+        self.assertEqual(copied.read_bytes(), self.path.read_bytes())
+
+    def test_cleanup_failed_sitting_and_retry(self):
+        env, args = self.queued_capture("--file", f"llama.cpp={self.path}")
+        models = Path(env["BENCH_MODELS_DIR"])
+        directory = self.private_record_dir()
+        manifest = json.loads((directory / "compare.json").read_text())
+        staged = next(run_mac_matrix.artifact_path(models, f) for f in manifest["files"] if "local" in f)
+        self.assertTrue(staged.samefile(self.path))
+
+        def execute(*unused):
+            self.assertTrue(staged.samefile(self.path))
+            return 7
+
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}):
+            self.assertEqual(run_mac_matrix.main(args), 7)
+            self.assertFalse(models.exists())
+            self.assertEqual(run_mac_matrix.main(args), 7)
+            self.assertFalse(models.exists())
+        self.assertTrue(self.path.is_file())
+        self.assertTrue(self.anchor_dir.is_dir())
+        self.assertTrue((directory / "compare.json").is_file())
+        self.assertTrue(Path(args[args.index("--summary-dir") + 1]).is_dir())
 
     def test_private_root(self):
         with patch.object(compare, "submit_queue", return_value="queued"):
@@ -784,7 +888,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 0, error)
         command = submit.call_args.args[0]
         env = dict(part.split("=", 1) for part in command[command.index("env") + 1:]
-                   if part.startswith(("BENCH_", "ROUNDS=")))
+                   if part.startswith(("BENCH_", "HF_", "ROUNDS=")))
         runner = command[command.index(sys.executable, command.index("--")) + 1]
         self.assertEqual(runner, str(self.repo / "scripts/run_mac_matrix.py"))
         args = command[command.index(runner) + 1:] + ["--executor", "fixture"]
@@ -861,6 +965,8 @@ class CompareTest(unittest.TestCase):
                 patch.object(run_mac_matrix.subprocess, "run", side_effect=checker), \
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(run_mac_matrix.main(args), 0)
+        self.assertFalse(Path(env["BENCH_MODELS_DIR"]).exists())
+        self.assertTrue(self.anchor_dir.is_dir())
         hashes = run_mac_matrix.captured_hashes(directory)
         self.assertEqual(len(hashes), 24)
         for record in records:

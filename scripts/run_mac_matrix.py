@@ -32,6 +32,8 @@ import csv
 import datetime
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -144,7 +146,7 @@ def capture_files(manifest):
 
 
 def verify_artifacts(manifest):
-    """Hash the exact staged files in the model directory used by the Mac runner."""
+    """Hash staged files and the actual Hub snapshots used by MLX launches."""
     from answer_check import content_key, sha256
 
     models = Path(os.environ["BENCH_MODELS_DIR"])
@@ -152,6 +154,14 @@ def verify_artifacts(manifest):
     if sha256(catalog_path) != manifest["catalog_sha256"]:
         raise ValueError("comparison catalog changed")
     catalog = json.loads(catalog_path.read_text())
+    home = Path(os.environ["BENCH_MODEL_HOME"]) if os.environ.get("BENCH_MODEL_HOME") else None
+    if home is not None:
+        cache = Path(os.environ["HF_HUB_CACHE"]).resolve()
+        if ((home / "Documents/models").resolve() != models.resolve()
+                or any(path.resolve() != cache for path in (
+                    home / ".cache/huggingface/hub", home / "Library/Caches/huggingface/hub",
+                    Path(os.environ["HF_HOME"]) / "hub"))):
+            raise ValueError("comparison model home or Hub cache changed")
     verified = {}
     for file in manifest["files"]:
         entries = [entry for entry in catalog[file["runtime"]] if entry["id"] == file["model_id"]]
@@ -162,6 +172,18 @@ def verify_artifacts(manifest):
         digest = content_key(path)
         if digest != file["capture_sha256"] or digest != file["sha256"]:
             raise ValueError(f"comparison artifact changed: {path}")
+        if file["runtime"] == "mlx-swift" and "source_directory" in file:
+            repo = Path(os.environ["HF_HUB_CACHE"]) / ("models--" + file["model_id"].replace("/", "--"))
+            snapshot = repo / "snapshots" / file["revision"]
+            if ((repo / "refs/main").read_text().strip() != file["revision"]
+                    or snapshot.resolve() != Path(file["source_directory"])
+                    or content_key(snapshot) != digest):
+                raise ValueError(f"comparison MLX cache changed: {snapshot}")
+        if home is not None and file["runtime"] == "mlx-swift" and "local" in file:
+            repo = models / ".local-home/.cache/huggingface/hub" / ("models--" + file["model_id"].replace("/", "--"))
+            revision = (repo / "refs/main").read_text().strip()
+            if (repo / "snapshots" / revision).resolve() != path.resolve():
+                raise ValueError(f"comparison local MLX cache changed: {repo}")
         verified[file["runtime"], file["model_id"]] = digest
     return verified
 
@@ -275,6 +297,7 @@ def main(argv=None):
     ap.add_argument("--executor", default="local", choices=sorted(EXECUTORS),
                     help="where the runner runs (default: %(default)s)")
     ap.add_argument("--dry-run", action="store_true", help="the runner's --dry-run: print, write nothing")
+    ap.add_argument("--cleanup-staged", action="store_true", help="remove this comparison's staged models after capture")
     if os.environ.get("BENCH_RAW_ROOT"):
         ap.add_argument("--summary-dir", type=Path,
                         help="screen the captured text and build device-runs.csv in this directory")
@@ -288,27 +311,42 @@ def main(argv=None):
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-mac-matrix"
     campaign_dir = raw_root() / campaign
     if not os.environ.get("BENCH_RAW_ROOT"):
-        if not args.dry_run and (campaign_dir / "compare.json").is_file():
+        if not args.dry_run and (args.cleanup_staged or (campaign_dir / "compare.json").is_file()):
             print("run_mac_matrix: comparison capture requires BENCH_RAW_ROOT and --summary-dir", file=sys.stderr)
             return 2
         return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+    cleanup = None
     try:
         root = private_root(campaign)
         if args.dry_run:
             return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         campaign_dir = write_target(campaign_dir, root)
+        if args.cleanup_staged:
+            plan = comparison_root(campaign) / ("plans" if root else "")
+            models = plan / "models"
+            if (Path(os.environ["BENCH_MODELS_DIR"]) != models or models.resolve() != models
+                    or Path(os.environ["BENCH_EXTRA_CATALOG"]) != plan / "catalog.json"):
+                raise ValueError("cleanup requires this campaign's own staged model directory")
+            cleanup = models
         manifest_path = campaign_dir / "compare.json"
         manifest = None
         if manifest_path.is_file():
             manifest = json.loads(manifest_path.read_text())
             if not isinstance(manifest, dict):
                 raise ValueError(f"{manifest_path}: invalid comparison manifest")
+        if args.cleanup_staged and manifest is None:
+            raise ValueError("staged cleanup requires a comparison manifest")
         hashes = {}
         if manifest is not None:
             if any(campaign_records(campaign_dir)):
                 raise ValueError(f"{campaign_dir}: cannot resume a comparison with existing records; start a new campaign")
             if args.summary_dir is None:
                 raise ValueError("comparison capture requires a text screen and summary")
+            if cleanup is not None and not cleanup.exists():
+                # The queue can retry a launch that produced no records. Use the
+                # original sources recorded by the planner, outside the staging dir.
+                from compare import stage_models
+                stage_models(cleanup, capture_files(manifest))
             verified = verify_artifacts(manifest)
         rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         if rc:
@@ -344,7 +382,17 @@ def main(argv=None):
     except (OSError, ValueError, KeyError) as exc:
         print(f"run_mac_matrix: {exc}", file=sys.stderr)
         return 2
+    finally:
+        if cleanup is not None and cleanup.exists():
+            shutil.rmtree(cleanup)
+
+
+def terminate(signum, _frame):
+    # Let the capture's finally block run on a normal queue termination.
+    raise SystemExit(128 + signum)
 
 
 if __name__ == "__main__":
+    if "--cleanup-staged" in sys.argv:
+        signal.signal(signal.SIGTERM, terminate)
     sys.exit(main())

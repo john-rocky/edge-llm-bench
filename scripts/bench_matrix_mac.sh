@@ -230,6 +230,22 @@ except (ValueError, OSError) as exc:
 PYTHON
 }
 
+model_launch_env(){
+  # Foundation's Documents lookup and HubClient's home-based cache paths
+  # may be used even by builds that ignore the explicit model/cache variables.
+  # Only yardstick gets this home, including on gate retries.
+  launch_env=()
+  [ -n "${BENCH_MODEL_HOME:-}" ] || return 0
+  local home="$BENCH_MODEL_HOME" hf_home="$HF_HOME" hub="$HF_HUB_CACHE"
+  if [ "$rt" = "mlx-swift" ] && [ "$is_local" = 1 ]; then
+    home="$BENCH_MODELS_DIR/.local-home"
+    hf_home="$home/.cache/huggingface"
+    hub="$hf_home/hub"
+  fi
+  launch_env=(env "HOME=$home" "CFFIXED_USER_HOME=$home" "XDG_CACHE_HOME=$home/.cache"
+              "HF_HOME=$hf_home" "HF_HUB_CACHE=$hub" "HF_HUB_OFFLINE=1")
+}
+
 run_ys_cell(){
   # One capture attempt for the current loop cell (bash dynamic scope: rt/mid/
   # task_arg/runs/extra/slug are run_cell locals). Wrapped in gtimeout when
@@ -237,6 +253,8 @@ run_ys_cell(){
   # after its records are on disk (CLAUDE.md), and a hung launch must not stall
   # the session — the records already appended stand.
   local -a to=()
+  local -a launch_env=()
+  model_launch_env
   command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
   if [ "$rt" = "litert-lm" ] && [ "$backend" = "cpu" ]; then
     to=(run_ys_cpu_cell ${to[@]+"${to[@]}"})
@@ -254,7 +272,7 @@ run_ys_cell(){
         busy=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$") || busy=""
       fi ;;
   esac
-  ${to[@]+"${to[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
+  ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
     ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
     | LC_ALL=C awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
            END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
@@ -343,7 +361,11 @@ dry_run_ys_cell(){
   esac
   local xs=""
   [ ${#extra[@]} -gt 0 ] && xs=" ${extra[*]}"   # bash 3.2 + set -u: an empty "${extra[@]}" is unbound
-  printf 'DRY-RUN %s run --runtime %s --model-id %s --task %s --runs %s%s --output %s\n' \
+  local -a launch_env=()
+  model_launch_env
+  printf 'DRY-RUN '
+  if [ ${#launch_env[@]} -gt 0 ]; then printf '%q ' "${launch_env[@]}"; fi
+  printf '%s run --runtime %s --model-id %s --task %s --runs %s%s --output %s\n' \
     "$YS" "$rt" "$mid" "$task_arg" "$runs" "$xs" "$OUT/${slug}.jsonl"
 }
 
@@ -589,8 +611,9 @@ run_cell(){
   local rt mid task rest
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
-  local runs cool ctx maxtok backend ynnpack outcap slug beside
+  local runs cool ctx maxtok backend ynnpack outcap slug beside is_local
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
+  is_local="$(cell_opt local 0 ${opts[@]+"${opts[@]}"})"
   beside="$(cell_opt beside "" ${opts[@]+"${opts[@]}"})"
   cool="$(cell_opt cooldown "$BASE_COOLDOWN" ${opts[@]+"${opts[@]}"})"
   ctx="$(cell_opt context-tokens "" ${opts[@]+"${opts[@]}"})"

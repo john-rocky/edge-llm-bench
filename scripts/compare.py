@@ -314,6 +314,9 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
     import dashboard_job  # this machine's queue tool lives outside the repo (BENCH_QUIET_TOOLS / LOCAL_PATHS)
     queue = Path(dashboard_job.quiet_tools_dir() or ".") / "band_queue.py"
     lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
+    cache = hub_cache()
+    home = plan / "models/.home"
+    hf_home = cache.parent if cache.name == "hub" else home / ".cache/huggingface"
     return [sys.executable, str(queue), "add", "--lane", lane, "--kind", "bench",
             "--label", label, "--hold-max", str(hold), "--mem-need", "24",
             # The queue's status board shows this note as the entry's owner; COMPARE_OWNER names the caller.
@@ -328,10 +331,11 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
             "decode 256, context 2048, 4 runs per arm and task", "--",
             "env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
-            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={hub_cache()}",
+            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
+            f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
             "HF_HUB_OFFLINE=1", "ROUNDS=1",
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
-            "--campaign", campaign, "--summary-dir", str(summary)]
+            "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
 
 
 def submit_queue(command):
@@ -341,15 +345,24 @@ def submit_queue(command):
     return subprocess.check_output(command, text=True, cwd=ROOT).strip()
 
 
+def link_or_copy(source, target):
+    """Use the bytes behind snapshot symlinks, with a copy across volumes."""
+    try:
+        os.link(Path(source).resolve(strict=True), target)
+    except OSError:
+        return shutil.copy2(source, target)
+    return target
+
+
 def stage_local(file, root):
     path = Path(file["local"])
     dest = root / file["runtime"] / file["repo"].replace("/", "__")
     if path.is_dir():
-        shutil.copytree(path, dest)
+        shutil.copytree(path, dest, copy_function=link_or_copy)
     else:
         dest.mkdir(parents=True)
         for name in file["parts"]:
-            shutil.copy2(path.parent / name, dest / name)
+            link_or_copy(path.parent / name, dest / name)
     # Verify the staged artifact, since the caller may still be converting it.
     staged = dest / file["file"] if file["file"] else dest
     bits = model_bits.read_model(str(staged))
@@ -362,6 +375,59 @@ def stage_local(file, root):
 def hub_cache():
     home = Path(os.environ.get("HF_HOME") or Path.home() / ".cache/huggingface").expanduser()
     return Path(os.environ.get("HF_HUB_CACHE") or home / "hub").expanduser().resolve()
+
+
+def mlx_types():
+    """Read the pinned Swift model factory registries, or the checked-in type list."""
+    scripts_root = Path(__file__).resolve().parents[1]
+    fallback = json.loads((scripts_root / "models/mlx-swift-types.json").read_text())
+    lock = json.loads((scripts_root / "environment.lock.json").read_text())
+    revision = lock["arms"]["mlx-swift-lm"]["mac"]["revision"]
+    derived = Path(os.environ.get("DD_MAC") or ROOT / ".build/dd-mac")
+    for checkout in (ROOT / "ios/BenchmarkApp/Vendored/mlx-swift-lm",
+                     ROOT / "ios/BenchmarkApp/.build/checkouts/mlx-swift-lm",
+                     derived / "SourcePackages/checkouts/mlx-swift-lm"):
+        factories = [checkout / name for name in fallback["sources"]]
+        if all(path.is_file() for path in factories):
+            if (checkout / ".git").exists():
+                head = subprocess.run(["git", "-C", str(checkout), "rev-parse", "HEAD"],
+                                      capture_output=True, text=True, check=False)
+                if head.returncode != 0 or head.stdout.strip() != revision:
+                    continue
+            types = {name for path in factories for name in re.findall(
+                r'"([\w.-]+)"\s*:\s*(?:create|\{)', path.read_text())}
+            if types:
+                return types
+    if fallback["revision"] != revision:
+        raise ValueError(f"MLX Swift model type list needs updating for {revision}")
+    return set(fallback["model_types"])
+
+
+def unsupported_mlx(files, args):
+    """Check the actual config at the selected revision, before staging or queueing."""
+    dropped = []
+    for file in files:
+        if file["runtime"] != "mlx-swift":
+            continue
+        path = (Path(file["local"]) if "local" in file else snapshot(file)) / "config.json"
+        if present(path):
+            config = json.loads(path.read_text())
+        elif args.fetch and "local" not in file:
+            url = f"{model_bits.HUB}/{file['repo']}/resolve/{file['revision']}/config.json"
+            with model_bits.open_hub(url) as stream:
+                config = json.load(stream)
+        else:
+            # Missing inputs are handled by the completeness preflight. A dry run
+            # can still show the prospective cells without downloading anything.
+            if args.dry_run:
+                print(f"mlx-swift: model type check pending (missing {path})")
+            continue
+        model_type = config.get("model_type") if isinstance(config, dict) else None
+        if not isinstance(model_type, str) or model_type not in mlx_types():
+            reason = f"unsupported model type: {model_type!r} (pinned mlx-swift-lm)"
+            dropped.append({"runtime": file["runtime"], "ref": file["ref"], "reason": reason})
+            print(f"Dropped mlx-swift {file['ref']}: {reason}")
+    return dropped
 
 
 def hub_repo(file):
@@ -431,8 +497,8 @@ def published_source(file):
 
 def stage_published(file, root):
     """Stage verified local inputs only; no Hub requests in the queue path."""
-    source = published_source(file)
-    if source is None:
+    source = Path(file["source_directory"]) if "source_directory" in file else published_source(file)
+    if source is None or not verified_source(file, source):
         raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
     dest = run_mac_matrix.artifact_directory(root, file)
     if file["file"]:
@@ -440,9 +506,9 @@ def stage_published(file, root):
         for name in model_list.shards(file):
             target = dest / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source / name, target)
+            link_or_copy(source / name, target)
     else:
-        shutil.copytree(source, dest)
+        shutil.copytree(source, dest, copy_function=link_or_copy)
 
 
 def fetch_published(file):
@@ -505,18 +571,6 @@ def anchor_file(selected):
     return {**anchor, "model_id": repo, "ref": model_list.ref_of(anchor)}
 
 
-def stage_anchor(root, selected):
-    anchor = anchor_file(selected)
-    if anchor is None:
-        return None
-    stage_published(anchor, root)
-    digest = answer_check.content_key(run_mac_matrix.artifact_path(root, anchor))
-    if digest != anchor["sha256"]:
-        raise ValueError(f"{anchor['ref']}: staged anchor does not match selected content")
-    anchor["capture_sha256"] = digest
-    return anchor
-
-
 def missing_models(files, anchor):
     required = files + ([anchor] if anchor else [])
     return [file for file in required if "local" not in file and published_source(file) is None]
@@ -532,7 +586,50 @@ def fetch_command(args):
     return shlex.join(command)
 
 
-def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private):
+def stage_models(root, files):
+    """Populate only campaign-owned models, including the CLI's default home layouts."""
+    root.mkdir()
+    for file in files:
+        if "local" in file:
+            stage_local(file, root)
+        else:
+            stage_published(file, root)
+        staged = run_mac_matrix.artifact_path(root, file)
+        digest = answer_check.content_key(staged)
+        if digest != file["sha256"]:
+            raise ValueError(f"{file['ref']}: staged artifact does not match selected content")
+        file["capture_sha256"] = digest
+
+    # The binary's Foundation Documents lookup and HubClient's default cache
+    # lookup both derive from its home directory. Only the child process gets
+    # this home; the Python runner keeps the real home and raw/summary paths.
+    make_model_home(root / ".home", root, hub_cache())
+    local_mlx = next((f for f in files if f["runtime"] == "mlx-swift" and "local" in f), None)
+    if local_mlx:
+        home = root / ".local-home"
+        cache = home / ".cache/huggingface/hub"
+        repo = cache / ("models--" + local_mlx["model_id"].replace("/", "--"))
+        revision = local_mlx["sha256"][:40]
+        (repo / "refs").mkdir(parents=True)
+        (repo / "refs/main").write_text(revision)
+        (repo / "snapshots").mkdir()
+        (repo / "snapshots" / revision).symlink_to(run_mac_matrix.artifact_path(root, local_mlx),
+                                                   target_is_directory=True)
+        make_model_home(home, root, cache)
+
+
+def make_model_home(home, models, cache):
+    documents = home / "Documents"
+    documents.mkdir(parents=True)
+    (documents / "models").symlink_to(models, target_is_directory=True)
+    for parent in (home / ".cache/huggingface", home / "Library/Caches/huggingface"):
+        parent.mkdir(parents=True, exist_ok=True)
+        hub = parent / "hub"
+        if hub != cache:
+            hub.symlink_to(cache, target_is_directory=True)
+
+
+def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private, dropped=()):
     root = run_mac_matrix.comparison_root(campaign)
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
     if private:
@@ -541,23 +638,25 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
         (root / "summary").mkdir(mode=0o700)
     (plan / "compare.cells").write_text(cells)
     (plan / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
-    (plan / "models").mkdir()
-    for file in selected:
-        if "local" in file:
-            stage_local(file, plan / "models")
-        else:
-            stage_published(file, plan / "models")
-        staged = run_mac_matrix.artifact_path(plan / "models", file)
-        digest = answer_check.content_key(staged)
-        if digest != file["sha256"]:
-            raise ValueError(f"{file['ref']}: staged artifact does not match selected content")
-        file["capture_sha256"] = digest
-    anchor = stage_anchor(plan / "models", selected)
+    anchor = anchor_file(selected)
+    files = selected + ([anchor] if anchor else [])
+    for file in files:
+        if "local" not in file:
+            source = published_source(file)
+            if source is None:
+                raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
+            file["source_directory"] = str(source.resolve())
+    try:
+        stage_models(plan / "models", files)
+    except (OSError, ValueError):
+        if (plan / "models").is_dir():
+            shutil.rmtree(plan / "models")
+        raise
     campaign_dir = raw / campaign
     campaign_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
     (campaign_dir / "compare.json").write_text(json.dumps(
         {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
-         "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor},
+         "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped},
         indent=2) + "\n")
 
 
@@ -578,6 +677,12 @@ def prepare(args):
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-mac"
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
+    dropped = unsupported_mlx(files, args)
+    if dropped:
+        files = [file for file in files if file["runtime"] != "mlx-swift"]
+        if len(files) < 2:
+            raise ValueError(f"{args.set}: at least two supported runtime files are needed for a comparison")
+        cells, catalog = make_cells(model, files, campaign)
     print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
     print(f"Records: {raw / campaign}\nSummary: {summary}")
     print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
@@ -603,7 +708,7 @@ def prepare(args):
     if args.device in model.get("skip", {}) or any(f["bytes"] > device["max_file_bytes"] for f in files):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
     yardstick()  # refuse before queueing, not seconds into the sitting
-    write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private)
+    write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped)
     print(f"Queue ID: {submit_queue(command)}")
 
 
