@@ -1,0 +1,67 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-21T16:37:36+09:00",
+ "written_by": "scripts/session_check.py 75d2fa2f9",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/MiniCPM5-2B/int4_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI allows you to process photos directly on your phone without sending them to the cloud. This means you keep your personal data private while sti…",
+   "run_rules": {
+    "34C9FE80-7DAE-4C70-8846-37D774B7A218": [],
+    "CE94CADB-1CCC-40D1-A81A-6A8CFF6D31A3": [],
+    "DB91FB3B-B151-4D74-8052-BF7640E402D6": [],
+    "E02C3385-D703-4DC8-80C2-DED759460555": []
+   }
+  },
+  "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "Okay, the user wants to understand on-device AI in simple terms. Let me start by breaking down what on-device AI is. From what I remember, AI is a big topic, b…",
+   "run_rules": {
+    "0CD861E8-9E2E-4114-ADBC-D53AD07BA6EB": [],
+    "3235E2A5-372F-4A29-AA8C-A62EC5D24FB5": [],
+    "EDC1A3E2-BEB6-46B0-B6EB-1FD668FCD7A2": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "6C25FB71-C267-4B4B-8DA5-3D7BA08E887D": [],
+    "AC667707-4F6F-47E2-A356-2EC4F0824738": [],
+    "CA927D0F-3E06-49DC-8A1B-9E8D1C2CD21A": []
+   }
+  },
+  "mlx-swift openbmb/MiniCPM5-2B-MLX long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "<think> First, I need to make sure that I'm only using my own knowledge and not relying on the filler text provided. Next, I have to make sure that I list 25 d…",
+   "run_rules": {
+    "285235DA-FA8A-4FF7-914A-52A1E3CF755A": [],
+    "53AEC902-A57A-404A-9680-B31EF5ADBBDB": [],
+    "ADD5CD20-6D7A-4925-8C26-DD8AC8F27D91": [],
+    "B7A38057-6D74-453E-ABC6-93391E792551": []
+   }
+  }
+ }
+}
