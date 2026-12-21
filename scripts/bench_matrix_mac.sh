@@ -518,7 +518,9 @@ guard(){
   # argv (their prompt text) named coreai-models/.venv/bin/python.
   # A process that is stopped (state T: a timing window pauses the other jobs) uses no CPU or GPU and does not
   # count (2026-12-19); a live one gets 3 minutes to end, and the refusal names it.
-  local py='^[^ ]*[Pp]ython[0-9.]*( [^ ]+)* ' pat found t=0
+  # python's own flags only before the module or script (2026-12-21: a python wrapper whose later operands, a
+  # coding agent's prompt, named scripts/convert.py held two sittings)
+  local py='^[^ ]*[Pp]ython[0-9.]*( -[A-Za-z]*[IBEsSuOqbdRv][A-Za-z]*| -[XW] [^ ]+)* ' pat found t=0
   pat='^[^ ]*coreai-models/\.venv/bin/python|^[^ ]*release/llm-benchmark( |$)|^[^ ]*coreai-build compile'
   pat="$pat|$py"'(-m coreai\.llm\.export|[^ ]*export_simple_template\.py|[^ ]*scratchpad/export_[A-Za-z0-9_]*\.py|[^ ]*scripts/(convert|verify_lock)\.py)'
   # ExecuTorch exports (export_llm, export_gemma4.py; scripts/executorch/) load the same

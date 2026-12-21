@@ -207,6 +207,14 @@ def main():
        "mac guard: the hf-to-litertlm one-command export (scripts/convert.py) is heavy")
     ok(not heavy("/Users/u/.local/bin/claude --model m 'read scripts/convert.py first'"),
        "mac guard: an agent CLI whose prompt names convert.py is not heavy")
+    # 2026-12-21: a python wrapper (its own script first) whose later operands name an export is not the export
+    ok(not heavy("/x/MacOS/Python -I /x/tools/quiet/quiet_yield.py --disk-need 0.01 -- /x/bin/codex exec -m m "
+                 "'read scripts/convert.py and export_gemma4.py'"),
+       "mac guard: a python wrapper around an agent whose prompt names convert.py is not heavy")
+    ok(heavy("/x/MacOS/Python -I -B scripts/convert.py Qwen/Qwen3-1.7B"),
+       "mac guard: python with its own flags running scripts/convert.py is heavy")
+    ok(heavy("python3 -X importtime -u -m executorch.extension.llm.export.export_llm --config q.yaml"),
+       "mac guard: python -X opt -u -m executorch export is heavy")
     # the Mac's HDD gate (2026-11-10): model files that resolve to the USB HDD hold a Mac
     # sitting while hdd_streams.sh counts HDD_STREAMS_BUSY or more; none there, or fewer streams, it
     # passes; the volume gone, it is not ready

@@ -161,7 +161,10 @@ ANDROID_LOCK_DIR = "/tmp"
 MAC_HEAVY_PROGRAM_RE = re.compile(
     r"^[^ ]*(coreai-models/\.venv/bin/python|release/llm-benchmark( |$)|coreai-build compile)")
 MAC_HEAVY_PYTHON_RE = re.compile(
-    r"^[^ ]*[Pp]ython[0-9.]*( [^ ]+)* (-m coreai\.llm\.export|[^ ]*export_simple_template\.py|"
+    # python's own flags only before the module or script: a later operand is the argument of another program
+    # (2026-12-21 11:57 and 12:01: a quiet_yield.py wrapper around a codex exec whose prompt named
+    # scripts/convert.py and export_*.py held two Mac sittings as BUSY)
+    r"^[^ ]*[Pp]ython[0-9.]*( -[A-Za-z]*[IBEsSuOqbdRv][A-Za-z]*| -[XW] [^ ]+)* (-m coreai\.llm\.export|[^ ]*export_simple_template\.py|"
     r"[^ ]*scratchpad/export_[A-Za-z0-9_]*\.py|[^ ]*scripts/(convert|verify_lock)\.py|-m executorch\.extension\.llm\.export|"
     r"[^ ]*export_gemma4\.py|[^ ]*scripts/executorch/(export_|run_gemma4_export))")
 
