@@ -102,6 +102,8 @@
           "tag": "q",
           "cells": "matrices/dashboard-nk-context-v1-mac-qwen06.cells",
           "own_set": "matrices/dashboard-nk-context-v1-mac-qwen06.cells",
+          "rungs": ["matrices/rungs/m4max-q-ctx1024.cells", "matrices/rungs/m4max-q-ctx3072.cells", "matrices/rungs/m4max-q-ctx7168.cells", "matrices/rungs/m4max-q-ctx15360.cells", "matrices/rungs/m4max-q-ctx31744.cells"],
+          "_rungs_doc": "Since 2026-12-21: as part g, one rung per prompt length (a whole-part sitting ran past the Mac queue's 4500 s line for one long bench a day).",
           "mem_gb": 16,
           "expected_hours": 1.3,
           "_doc": "Since 2026-12-19: the long-context table of Qwen 3 0.6B ((N-1)K-token questions, 4K to 32K, 256 tokens out; LiteRT-LM, llama.cpp and MLX) in the weekly round. expected_hours from the 2026-12-20 sittings: the file's cells took 74 min twice (10:14-11:28 and 12:02-13:16), plus the anchor and the post."
@@ -120,6 +122,8 @@
           "tag": "s",
           "cells": "matrices/dashboard-samebits-v1-mac.cells",
           "own_set": "matrices/dashboard-samebits-v1-mac.cells",
+          "rungs": ["matrices/rungs/m4max-s-w8.cells", "matrices/rungs/m4max-s-w4.cells"],
+          "_rungs_doc": "Since 2026-12-21: one rung per bit width of MiniCPM5-2B, each with every arm.",
           "mem_gb": 16,
           "expected_hours": 1.3,
           "_doc": "Since 2026-12-20: the same-bits table of MiniCPM5-2B (8-bit weights on LiteRT-LM GPU, llama.cpp Q8_0 and MLX 8bit; 4-bit weights on LiteRT-LM GPU and MLX) in the weekly round. 12 rows, 10 of them with a 300 s cooldown and 4 runs; expected_hours is an estimate (no weekly run has used the file yet); correct it from the first weekly run's log."

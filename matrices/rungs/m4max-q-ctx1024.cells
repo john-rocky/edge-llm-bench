@@ -1,0 +1,9 @@
+# One rung of matrices/dashboard-nk-context-v1-mac-qwen06.cells (part q of ops/dashboard-v1/schedule.json): one prompt length (1024 tokens),
+# with the session anchor first, so every comparison in it stays inside one session. A short daytime sitting runs one rung;
+# the part counts done for the week once every rung of it has an admitted session (scripts/dashboard_job.py part_sessions).
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=gpu runs=4 cooldown=100 context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cooldown=100 context-tokens=2048
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=100 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256 runs=4 cooldown=100 context-tokens=2048
