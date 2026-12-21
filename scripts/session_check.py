@@ -1113,6 +1113,8 @@ class Check:
 
     # ------------------------------------------------------------ rules: records
     def check_records(self, recs):
+        """Check the session's records. SESSION_CHECK_BESIDE_PINS may name a fixture registry;
+        by default beside releases are read from the checkout's ops/beside-pins.json."""
         if not recs:
             return
         when = min((t for t in (parse_time(r.get("timestamp")) for _, r in recs) if t), default=None)
@@ -1186,7 +1188,9 @@ class Check:
         beside_pins = {}
         if beside_runtimes:
             try:
-                with open(os.path.join(base, "ops", "beside-pins.json")) as fh:
+                registry = (os.environ.get("SESSION_CHECK_BESIDE_PINS")
+                            or os.path.join(base, "ops", "beside-pins.json"))
+                with open(registry) as fh:
                     beside_pins = json.load(fh)
                 if not isinstance(beside_pins, dict):
                     beside_pins = {}
