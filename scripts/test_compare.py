@@ -33,6 +33,11 @@ class CompareTest(unittest.TestCase):
         self.work = Path(self.temp.name).resolve()  # macOS: /var is a link to /private/var
         self.repo = self.work / "checkout"
         self.repo.mkdir()
+        # A stand-in yardstick in the fixture checkout's own build place (compare refuses without one).
+        stand_in = self.repo / ".build" / "dd-mac" / "Build" / "Products" / "Release" / "yardstick"
+        stand_in.parent.mkdir(parents=True)
+        stand_in.write_text("")
+        self.stand_in = stand_in
         self.home = self.work / "home"
         self.home.mkdir()
         home_patch = patch.object(Path, "home", return_value=self.home)
@@ -349,7 +354,8 @@ class CompareTest(unittest.TestCase):
         with patch.object(compare, "ROOT", root), patch.object(model_list, "ROOT", root), \
                 patch.object(model_list, "LIST", root / "models/tracked-models.json"), \
                 patch.object(model_files, "BITS_FILE", root / "models/file-bits.json"), \
-                patch.object(model_list, "compiled_ids", side_effect=FileNotFoundError):
+                patch.object(model_list, "compiled_ids", side_effect=FileNotFoundError), \
+                patch.dict(os.environ, {"YS_BIN": str(self.stand_in)}):  # this checkout may have no build
             for base, expected in (("Qwen/Qwen3-0.6B", expected_weekly), ("Qwen/Qwen3.5-2B", expected_onchange)):
                 with self.subTest(base=base):
                     self.assertEqual(len(expected), 7)
