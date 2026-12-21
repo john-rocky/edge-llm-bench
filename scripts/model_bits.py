@@ -6,10 +6,11 @@
     python3 scripts/model_bits.py mlx-community/Qwen3.5-0.8B-MLX-4bit          # a safetensors folder
     python3 scripts/model_bits.py /local/path/model.gguf
     python3 scripts/model_bits.py /local/path/model.pte
+    python3 scripts/model_bits.py /local/path/coreai-bundle
     python3 scripts/model_bits.py --compare A B [C ...]                        # group by group; exit 1 = they differ
 
 Hub files are read by HTTP range requests for headers and metadata, without a full download.
-Four formats, one output. Each large weight (rank >= 2, at least 65,536 elements) falls in one group:
+Five formats, one output. Each large weight (rank >= 2, at least 65,536 elements) falls in one group:
 
     embedding   the token embedding table (a tied table is also the output head)
     head        the output projection, when it is stored on its own
@@ -17,7 +18,7 @@ Four formats, one output. Each large weight (rank >= 2, at least 65,536 elements
     body        every other weight of the text decoder
 
 Per group: the number of weights, the share stored at each element width (`widths`), and `bpw`, the average
-bits per weight with scales and zero points. Vision, audio and drafter tensors are left out. Stdlib only.
+bits per weight with scales and zero points. Vision, audio and drafter tensors are left out. Only Core AI requires coreai-core.
 """
 from __future__ import annotations
 
@@ -1033,6 +1034,207 @@ def read_pte(src) -> dict:
         raise ValueError(f"PTE: missing or invalid field or index ({e})") from e
 
 
+# ---------------------------------------------------------------- Core AI (Qwen3-0.6B dynamic source asset)
+_COREAI_TABLE = (151936, 1024)
+# Q/K/V are fused along the output dimension, followed by O, gate/up and down.
+_COREAI_LAYER = [(4096, 1024), (1024, 2048), (3072, 1024), (3072, 1024), (1024, 3072)]
+
+
+def _coreai_summary(summary, body_width, zero_shape):
+    """Cross-check the graph against coreai-core 1.0.0b3's storage census."""
+    _require(summary is not None and sorted(summary.function_names) == ["main", "prefill"],
+             "Core AI: missing or unsupported decoder functions")
+    for name in summary.function_names:
+        inputs = list(summary.function_inputs(name))
+        _require(inputs == [(key, "NDArray (Int32, 1 × ?)") for key in ("input_ids", "position_ids")],
+                 f"Core AI: unexpected {name} inputs")
+        expected = [("logits", f"NDArray (Float16, 1 × ? × {_COREAI_TABLE[0]})")] if name == "main" else []
+        _require(list(summary.function_outputs(name)) == expected,
+                 f"Core AI: missing or unexpected vocabulary logits head in {name}")
+
+    # The summary counts the first integer zero splat at its logical size, once
+    # across shapes and functions. It is an offset operand, never a matrix of codes.
+    body = 28 * sum(map(numel, _COREAI_LAYER))
+    counts = dict(summary.storage_types)
+    _require(len(counts) == len(summary.storage_types), "Core AI: repeated storage type")
+    expected = collections.Counter(Int8=numel(_COREAI_TABLE))
+    expected[f"Int{body_width}"] += body + numel(zero_shape)
+    for dtype, n in expected.items():
+        actual = counts.pop(dtype, 0)
+        _require(actual == n, f"Core AI: {dtype} count {actual}, expected {n} from the graph")
+    # Scales, normalization vectors, the first fp16 bias splat, and scalars.
+    fp16 = (body + numel(_COREAI_TABLE)) // 32 + 57 * 1024 + 28 * 24 * 128 + 151936 * 32 + 3
+    # This version's expanded graph also contains small shape/index and rotary constants.
+    _require(counts == {"Int32": 359, "UInt32": 25, "UInt64": 1, "Float32": 66, "Float16": fp16},
+             f"Core AI: unaccounted storage types or counts {counts}")
+
+
+def _coreai_consumers(value, tokens, logits, table):
+    """Require the very same decoded value on the lookup and output paths."""
+    consumers = list(value.uses)
+    uses = {(u.owner.operation.name, u.operand_number): u.owner.operation for u in consumers}
+    _require(len(uses) == len(consumers), "Core AI: repeated weight consumer")
+    if table:
+        gather = uses.pop(("coreai.gather_nd", 0), None)
+        _require(gather is not None and gather.operands[1].owner.name == "coreai.expand_dims"
+                 and gather.operands[1].owner.operands[0] == tokens, "Core AI: missing token lookup")
+        if logits is None:  # prefill only populates the cache
+            _require(not uses, "Core AI: unexpected prefill table consumer")
+            return
+    transpose = uses.pop(("coreai.transpose", 0), None)
+    _require(transpose is not None and not uses, "Core AI: missing projection or ambiguous weight consumer")
+    products = list(transpose.result.uses)
+    _require(len(products) == 1 and products[0].operand_number == 1
+             and products[0].owner.operation.name == "coreai.decomposable.broadcasting_batch_matmul",
+             "Core AI: missing weight matmul")
+    product = products[0].owner.operation.result
+    _require(logits is None or (product == logits) == table, "Core AI: missing tied logits head")
+
+
+def _coreai_block(op):
+    """Read the encoded weight, per-block scale and scalar zero splats."""
+    codes, scales, zero, bias = op.operands
+    shape = tuple(codes.type.shape)
+    width = {"si4": 4, "si8": 8}.get(str(codes.type.element_type))
+    _require(width and len(shape) == 2 and numel(shape) >= MIN_WEIGHTS and shape[1] % 32 == 0
+             and tuple(op.result.type.shape) == shape and str(op.result.type.element_type) == "f16",
+             "Core AI: invalid blockwise code type or shape")
+    group_shape = (shape[0], shape[1] // 32)
+    _require(all(tuple(v.type.shape) == group_shape for v in (scales, zero, bias))
+             and str(scales.type.element_type) == str(bias.type.element_type) == "f16"
+             and zero.type.element_type == codes.type.element_type, "Core AI: invalid block metadata")
+    for v in (zero, bias):
+        a = v.owner.attributes["value"]
+        _require(getattr(a, "is_splat", False) and a.get_splat_value().value == 0,
+                 "Core AI: nonzero or nonuniform block offset")
+    resources = []
+    for v in (codes, scales):
+        match = re.fullmatch(r"dense_resource<([^>]+)> : tensor<.*>", str(v.owner.attributes["value"]))
+        _require(match, "Core AI: missing weight or scale resource")
+        resources.append(match[1])
+    return shape, width, *resources
+
+
+def _coreai_graph(program):
+    """Inspect resource identities, block parameters and uses in the source MLIR."""
+    graphs = {}
+    for graph in program._module._body.operations:
+        _require(graph.operation.name == "coreai.graph" and len(graph.regions[0].blocks) == 1,
+                 "Core AI: unsupported graph layout")
+        name = graph.sym_name.value
+        block = graph.regions[0].blocks[0]
+        ops = [op.operation for op in block.operations]
+        weights, constants, offsets = [], set(), []
+        quantized = set()
+        for i, op in enumerate(ops):
+            _require(not op.regions, "Core AI: nested graph")
+            if op.name == "coreai.constant":
+                t = op.result.type
+                dtype, n = str(t.element_type), numel(t.shape)
+                if dtype in ("si4", "si8") or n >= MIN_WEIGHTS:
+                    constants.add(op.result)
+                    if dtype in ("si4", "si8") and getattr(op.attributes["value"], "is_splat", False):
+                        offsets.append(tuple(t.shape))
+                else:
+                    _require(dtype in ("f16", "f32") or (dtype in ("si32", "ui32") and n <= 16),
+                             f"Core AI: unexpected constant {t}")
+            if op.name != "coreai.blockwise_shift_scale":
+                continue
+            _require(name in ("main", "prefill") and len(op.operands) == 4 and set(op.operands) <= constants,
+                     f"Core AI: unresolved blockwise operands in {name}")
+            quantized.update(op.operands)
+            shape, width, codes, scales = _coreai_block(op)
+            logits = ops[-1].operands[-1] if name == "main" else None
+            _coreai_consumers(op.result, block.arguments[0], logits, shape == _COREAI_TABLE)
+            weights.append((shape, width, codes, scales, i))
+
+        _require(constants == quantized and all(u.owner.operation.name == "coreai.blockwise_shift_scale"
+                                                for v in constants for u in v.uses),
+                 f"Core AI: unattributed constant in {name}")
+        if name in ("main", "prefill"):
+            _require(name not in graphs and ops[-1].name == "coreai.output" and offsets,
+                     f"Core AI: missing output or ambiguous {name} graph")
+            graphs[name] = weights, offsets[0]
+
+    return graphs
+
+
+def _coreai_inventory(graphs, summary):
+    """Reconcile both functions and the independent census before tallying any weights."""
+    _require(graphs.keys() == {"main", "prefill"}, "Core AI: missing main or prefill graph")
+    main, first_zero = graphs["main"]
+    prefill, _ = graphs["prefill"]
+    _require([w[0] for w in main] == [_COREAI_TABLE] + _COREAI_LAYER * 28,
+             "Core AI: incomplete Qwen3 decoder or embedding inventory")
+    # Prefill stops after the last fused Q/K/V. All its resources must be shared.
+    _require([w[:4] for w in prefill] == [w[:4] for w in main[:-4]], "Core AI: prefill weights differ")
+    _require(len({r for w in main for r in w[2:4]}) == 2 * len(main), "Core AI: aliased decoder resources")
+    _require(main[0][1] == 8, "Core AI: expected an INT8 token table")
+    _require(len({w[1] for w in main[1:]}) == 1, "Core AI: mixed decoder widths")
+    _require(first_zero == (1024, 96), "Core AI: unresolved first zero point")
+    _coreai_summary(summary, main[1][1], first_zero)
+    return main
+
+
+def _coreai_asset(path):
+    if path.suffix in (".aimodel", ".aimodelc"):
+        asset = path
+    else:
+        manifests = [path / "metadata.json"] if (path / "metadata.json").is_file() else list(path.glob("*/metadata.json"))
+        _require(len(manifests) == 1, "Core AI: missing or ambiguous bundle manifest")
+        meta = json.loads(manifests[0].read_text())
+        _require(set(meta["assets"]) == {"main"} and not meta.get("auxiliary_assets"),
+                 "Core AI: unresolved extra assets or per-layer embeddings")
+        _require(meta["language"]["vocab_size"] == _COREAI_TABLE[0], "Core AI: unsupported vocabulary")
+        main = meta["assets"]["main"]
+        _require(Path(main).name == main, "Core AI: invalid main asset path")
+        asset = manifests[0].parent / main
+    _require(asset.suffix != ".aimodelc", "coreai-compiled-opaque: compiled main asset")
+    source = asset / "main.mlirb"
+    _require(asset.suffix == ".aimodel" and source.is_file(), "Core AI: missing source asset")
+    digest = asset / "main.hash"
+    if digest.exists():
+        with source.open("rb") as f:
+            _require(hashlib.file_digest(f, "sha256").digest() == digest.read_bytes(), "Core AI: main.hash mismatch")
+    return asset
+
+
+def read_coreai(path: str | Path) -> dict:
+    """Read the dynamic Qwen3 source bundle. Fail the entire read on ambiguous storage."""
+    try:
+        source = _coreai_asset(Path(path))
+        from coreai.authoring.asset import AIModelAsset
+        asset = AIModelAsset.load(source)
+        summary = asset.summary(include_statistics=True)
+        weights = _coreai_inventory(_coreai_graph(asset.program), summary)
+    except ImportError as e:
+        raise ValueError(f"Core AI: reading this bundle requires coreai-core ({e})") from e
+    except (AttributeError, IndexError, KeyError, OSError, RuntimeError, TypeError) as e:
+        raise ValueError(f"Core AI: unreadable source bundle ({e})") from e
+
+    tally, audit, offsets = Tally(), [], set()
+    for shape, width, codes, scales, index in weights:
+        table = shape == _COREAI_TABLE
+        role = "embedding" if table else "body"
+        n = numel(shape)
+        metadata = n // 32 * 16
+        if shape not in offsets:  # one shared integer zero and fp16 zero splat per block layout
+            metadata += 8 + 16
+            offsets.add(shape)
+        form = f"INT{width} group 32"
+        tally.add(role, n, width, n * width + metadata, form)
+        audit.append(dict(role=role, shape=shape, width=width, form=form, storage=codes, metadata=scales,
+                          code_bits=n * width, metadata_bits=metadata, evidence=f"main[{index}]",
+                          consumer="gather_nd + logits matmul" if table else "matmul"))
+    result = tally.result("coreai", audit=audit, storage_types=dict(summary.storage_types))
+    if __package__:
+        from .model_files import set_of
+    else:
+        from model_files import set_of
+    result["set"] = set_of(result)
+    return result
+
+
 # ---------------------------------------------------------------- one entry for every format
 def shard_names(name: str, names) -> list[str]:
     """Every shard of a split GGUF (x-00001-of-00003.gguf), or the file alone."""
@@ -1074,10 +1276,13 @@ def mlx_shards(names) -> list[str]:
 
 
 def read_model(ref: str, revision: str = "main") -> dict:
-    """`ref`: a local file or MLX folder, or ORG/REPO[/FILE] on the Hub."""
+    """`ref`: a local file, MLX folder or Core AI bundle, or ORG/REPO[/FILE] on the Hub."""
     path = Path(ref).expanduser()
     if path.exists():
         if path.is_dir():
+            if path.suffix in (".aimodel", ".aimodelc") or (not (path / "config.json").exists() and
+                    ((path / "metadata.json").is_file() or any(path.glob("*/metadata.json")))):
+                return {"ref": ref, **read_coreai(path)}
             shards, index = [LocalFile(path / n) for n in mlx_shards([p.name for p in path.iterdir()])], path / MLX_INDEX
             return {"ref": ref, **read_mlx(json.loads((path / "config.json").read_text()), shards,
                                            json.loads(index.read_text()) if index.exists() else None)}
