@@ -101,6 +101,20 @@ plan=$(run "$PY" scripts/dashboard_job.py m4max --dry-run --no-retake 2>&1); prc
 [ "$prc" = 0 ] || fail "the job's dry run exited $prc: $(printf '%s\n' "$plan" | tail -1 | cut -c1-160)"
 pending=$(printf '%s\n' "$plan" | grep -o 'pending: [a-z0-9, ]*' | head -1 | sed -E 's/pending: //; s/,/ /g; s/ +/ /g; s/(^| )none( |$)/ /g')
 if [ -z "${pending// /}" ]; then log "nothing pending this week"; exit 0; fi
+# the same tree and disk checks part.sh makes before its sitting (part.sh restores results/summary first, so a change
+# there passes unless it is untracked), made here before anything is queued: an entry that would stop in its first
+# seconds takes the Mac's turn for nothing (2026-12-21: 18:06 tracked changes, 19:35 a local commit)
+if [ "$DRY" != 1 ]; then
+  git diff --cached --quiet -- . ':(exclude)results/summary' || fail "staged changes in $W: not queued until they are cleared"
+  st=$(git status --porcelain --untracked-files=no -- . ':(exclude)results/summary') || fail "git status failed"
+  [ -z "$st" ] || fail "tracked changes in $W: ${st:0:160}: not queued until they are cleared"
+  # part.sh puts results/summary back to HEAD, which leaves a file HEAD lacks (untracked or newly staged) in place
+  st=$(git status --porcelain --untracked-files=all -- results/summary) || fail "git status failed"
+  st=$(printf '%s\n' "$st" | grep -vE '^[ MD][ MD] |^$' || true)   # only edits and deletions of HEAD's files are put back
+  [ -z "$st" ] || fail "files outside HEAD in $W/results/summary: ${st:0:120}: not queued until they are removed"
+  ifree=$(df -g / | awk 'NR==2 {print $4}')
+  [ -n "$ifree" ] && [ "$ifree" -ge 50 ] || fail "internal disk ${ifree:-?} GB free, under 50: not queued until it is freed"
+fi
 
 git fetch -q origin || fail "git fetch failed"
 sched=$(git show origin/main:ops/dashboard-v1/schedule.json) || fail "cannot read origin/main's schedule.json"

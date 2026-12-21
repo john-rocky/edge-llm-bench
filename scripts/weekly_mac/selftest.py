@@ -293,6 +293,27 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     # Also inspect real add argv using the fake queue, including the delayed job environment
     # (the queue without today's failures, so part b is queued again).
     write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "".join(json.dumps(r) + "\n" for r in records[:3]))
+    # The stack makes the part's tree and disk checks before it queues anything.
+    readme = worktree / "ops/dashboard-v1/schedule.json"
+    readme.write_text(readme.read_text() + "\n")
+    notes = root / "notifications.jsonl"
+    def refused(text, **extra):
+        run(env, "stack.sh", expected=3, WEEKLY_MAC_DRY="0", WEEKLY_MAC_FORCE="1", TMPDIR="tmp", **extra)
+        assert text in json.loads(notes.read_text().splitlines()[-1])[0], notes.read_text()
+        assert len(notes.read_text().splitlines()) == 1 and not (root / "adds.jsonl").exists()
+        notes.unlink()
+    refused("tracked changes in")
+    git(worktree, env, "checkout", "--", "ops/dashboard-v1/schedule.json")
+    refused("under 50: not queued", TEST_FREE_GB="49")
+    stray = worktree / "results/summary/stray.csv"
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_text("x\n")
+    refused("files outside HEAD in")
+    git(worktree, env, "add", "results/summary/stray.csv")
+    refused("files outside HEAD in")
+    git(worktree, env, "rm", "-q", "--cached", "results/summary/stray.csv")
+    stray.unlink()
+    print("PASS stack pre-queue checks: a tracked change or a disk under 50 GB queues nothing")
     run(env, "stack.sh", WEEKLY_MAC_DRY="0", WEEKLY_MAC_FORCE="1", TMPDIR="tmp")
     adds = [json.loads(line) for line in (root / "adds.jsonl").read_text().splitlines()]
     assert len(adds) == 2, adds
