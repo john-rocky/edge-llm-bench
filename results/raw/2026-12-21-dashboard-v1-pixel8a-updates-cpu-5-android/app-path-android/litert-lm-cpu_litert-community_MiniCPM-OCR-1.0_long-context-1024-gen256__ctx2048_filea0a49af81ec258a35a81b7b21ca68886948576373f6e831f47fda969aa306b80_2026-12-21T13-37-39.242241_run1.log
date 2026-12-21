@@ -1,0 +1,569 @@
+CPUPOLICY policy0 1704000 0 1 2 3
+CPUPOLICY policy4 2367000 4 5 6 7
+CPUPOLICY policy8 2914000 8
+CPUMAX 1704000 2367000 2914000
+VmHWM:	 1284384 kB
+VmRSS:	 1260948 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1519556 kB
+VmRSS:	 1460864 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1597352 kB
+VmRSS:	 1564380 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1639180 kB
+VmRSS:	 1590252 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1649792 kB
+VmRSS:	 1589772 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1662540 kB
+VmRSS:	 1595088 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1671588 kB
+VmRSS:	 1671528 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1675784 kB
+VmRSS:	 1671316 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1680220 kB
+VmRSS:	 1643516 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 1694612 kB
+VmRSS:	 1671800 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2164152 kB
+VmRSS:	 2163432 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2168736 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2163500 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2210092 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2209088 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211704 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213800 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213800 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213800 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213272 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213800 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211912 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211652 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211652 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213504 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211920 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211660 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211660 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213504 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2212452 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211664 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211664 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2211664 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213508 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2230252 kB
+VmRSS:	 2213508 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282732 kB
+VmRSS:	 2215984 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282732 kB
+VmRSS:	 2215388 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282732 kB
+VmRSS:	 2239540 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282732 kB
+VmRSS:	 2215984 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282732 kB
+VmRSS:	 2282712 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2232404 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2215248 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2217948 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2214316 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2212624 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2213440 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2212912 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 2211596 kB
+Cpus_allowed_list:	4-8
+VmHWM:	 2282736 kB
+VmRSS:	 1745532 kB
+Cpus_allowed_list:	4-8
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1774425456.112877   32149 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1774425456.113141   32149 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1774425456.113269   32149 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1774425456.113280   32149 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1774425456.113292   32149 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1774425456.119158   32149 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1774425456.119279   32149 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1774425456.120214   32150 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1774425456.120401   32150 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1774425456.120449   32150 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070537405c0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007053741900, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 2216 out of 2251 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_1024).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 2216 out of 2251 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_256).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 2216 out of 2251 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_64).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 2216 out of 2251 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_16).
+ERROR: external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+VERBOSE: Replacing 2216 out of 2251 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 1 out of 61 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 2117 out of 2129 node(s) with delegate (YNNPackDelegate) node, yielding 12 partitions for subgraph 5 (prefill_1).
+VERBOSE: Replacing 2176 out of 2188 node(s) with delegate (YNNPackDelegate) node, yielding 13 partitions for subgraph 6 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm_1797668254_1954926592.xnnpack_cache'.
+INFO: [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070537ae2c0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070537ad990, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070537aaa50, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1774425457.645989   32149 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1774425457.646086   32149 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1774425457.654797   32149 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1774425457.656986   32149 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1774425465.871970   32149 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+1. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+2. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+3. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+4. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+5. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+6. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+7. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+8. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+9. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+10. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+11. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+12. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+1
+I0000 00:00:1774425477.549166   32149 litert_lm_lib.cc:261] Captured model output: 1. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+2. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+3. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+4. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+5. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+6. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+7. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+8. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+9. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+10. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+11. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+12. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+1
+
+I0000 00:00:1774425477.549344   32149 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.11 ms
+    - Init Executor: 645.81 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 5.53 ms
+    - Init Tokenizer: 1525.76 ms
+    - Init Total: 1541.36 ms
+--------------------------------------------------
+  Time to first token: 8.21 s
+  Init to first token: 9.76 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 8.162531864s duration.
+      Prefill Speed: 166.49 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 11.719741094s duration.
+      Decode Speed: 21.84 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1774425477.550193   32149 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1774425477.551002   32149 litert_lm_lib.cc:1612] Running single-turn conversation
+1. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+2. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+3. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+4. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+5. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+6. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+7. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+8. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+9. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+10. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+11. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+12. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+1
+I0000 00:00:1774425494.455225   32149 litert_lm_lib.cc:261] Captured model output: 1. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+2. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+3. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+4. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+5. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+6. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+7. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+8. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+9. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+10. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+11. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+12. AI can perform real-time actions on a phone in a manner without a cloud model cannot.
+
+1
+
+I0000 00:00:1774425494.455424   32149 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.06 ms
+    - Init Executor: 645.81 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 5.53 ms
+    - Init Tokenizer: 1525.76 ms
+    - Init Total: 1541.36 ms
+--------------------------------------------------
+  Time to first token: 5.46 s
+  Init to first token: 26.91 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1359 tokens in 5.420087731s duration.
+      Prefill Speed: 250.73 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 11.478840663s duration.
+      Decode Speed: 22.30 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1774425494.456369   32149 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.08 ms
+    - Init Executor: 645.81 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 5.53 ms
+    - Init Session: 0.04 ms
+    - Init Tokenizer: 1525.76 ms
+    - Init Total: 1541.36 ms
+--------------------------------------------------
+  Time to first token: 6.84 s
+  Init to first token: 18.33 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 208.61 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 22.07 tokens/sec.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007053741900, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070537405c0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070537aaa50, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070537ad990, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070537ae2c0, name=LiteRT GPU
+EXIT_CODE=0
