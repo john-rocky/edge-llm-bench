@@ -645,6 +645,7 @@ def main() -> int:
         eq(any("follow" in e for e in ml.validate(c)), True, f"a bad follow entry is an error: {bad}")
     # gaps: the GGUF and MLX files to make, for models of interest only
     c = copy.deepcopy(d)
+    c["make_skip"] = {}  # the list's own entries would leave out the set this case picks
     m = next(x for x in c["models"] if not x.get("retired") and x["licence"].get("read") and any(
         ml.members(x, s, "litert-lm") and not ml.members(x, s, "llama.cpp") for s in mf.SETS))
     c["models"] = [m]
@@ -659,6 +660,10 @@ def main() -> int:
     eq(has(), False, "make_skip, in any case, keeps a model out")
     c["make_skip"] = {m["base"]: ""}
     eq(any("make_skip" in e for e in ml.validate(c)), True, "a make_skip entry needs its reason")
+    c["make_skip"] = {f"{m['base']} {s} llama.cpp".upper(): "the made file does not load"}
+    eq(has(), False, "a make_skip entry of one set and runtime keeps that gap out")
+    eq(any(g["id"] == m["id"] and g["set"] == s and g["runtime"] == "mlx-swift" for g in ml.gaps(c))
+       or bool(ml.members(m, s, "mlx-swift")), True, "and only that runtime's")
     c["make_skip"] = {}
     read = m["licence"]["read"]
     m["licence"]["read"] = None

@@ -1002,7 +1002,8 @@ def counts(d: dict) -> dict:
 
 def gaps(d: dict, runtime: str | None = None) -> list[dict]:
     """The same-bits files this bench would make: a set of a model of interest (`INTEREST`, never `pipeline` alone) whose
-    licence text was read and that `make_skip` does not name, where a LiteRT-LM file is listed and llama.cpp or MLX
+    licence text was read and that `make_skip` does not name (a key "BASE" leaves out the model, a key "BASE SET RUNTIME"
+    leaves out that one set of that runtime, each with its reason), where a LiteRT-LM file is listed and llama.cpp or MLX
     has no file (a row still needs the answer checks of both sides). For `--runtime litert-lm`, the set needs a
     llama.cpp or MLX file whose verdicts in the list (newest per ref and backend, as in `pick`) hold no fail, and no LiteRT-LM file: one that passed first (`against_checked` true),
     else one with no pass recorded in the list yet (false).
@@ -1019,7 +1020,7 @@ def gaps(d: dict, runtime: str | None = None) -> list[dict]:
         model = {"id": m["id"], "base": m["base"], "base_revision": m.get("base_revision")}
         if runtime == "litert-lm":
             for s in model_files.SETS:
-                if members(m, s, runtime):
+                if members(m, s, runtime) or f"{m['base']} {s} {runtime}".lower() in skip:
                     continue
                 other = pick(m, s, "llama.cpp") or pick(m, s, "mlx-swift")
                 checked = other is not None
@@ -1041,7 +1042,7 @@ def gaps(d: dict, runtime: str | None = None) -> list[dict]:
             if not lit:
                 continue
             for r in ("llama.cpp", "mlx-swift"):
-                if members(m, s, r) or (s == "w4e8" and tied):
+                if members(m, s, r) or (s == "w4e8" and tied) or f"{m['base']} {s} {r}".lower() in skip:
                     continue
                 out.append({**model, "set": s, "runtime": r, "against": ref_of(lit[0]), "why": m["why"]})
     return out

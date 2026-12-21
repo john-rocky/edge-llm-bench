@@ -37,7 +37,12 @@
  },
  "make_skip": {
   "XHToken/Spark-X2.6-4B": "no file of it is made or hosted here (a person decided, 2026-12-17)",
-  "tiiuae/Falcon-H1R-7B": "a made file's card must carry TII's statement (TII Falcon License): a person writes that card"
+  "tiiuae/Falcon-H1R-7B": "a made file's card must carry TII's statement (TII Falcon License): a person writes that card",
+  "LiquidAI/LFM2.5-230M w4h8 llama.cpp": "a made w4h8 GGUF (Q4_0 body) answered two of four questions wrong (2026-12-20)",
+  "LiquidAI/LFM2.5-230M w4h8 mlx-swift": "not made, as the 4-bit GGUF of the same set answered wrong (2026-12-20); a person may undo this",
+  "LiquidAI/LFM2.5-350M w4h8 llama.cpp": "a made w4h8 GGUF (Q4_0 body) and an ExecuTorch w4 file each answered one of four questions wrong (2026-12-20, 2026-12-21)",
+  "LiquidAI/LFM2.5-350M w4h8 mlx-swift": "not made, as the 4-bit GGUF and ExecuTorch files of the same model answered wrong (2026-12-20, 2026-12-21); a person may undo this",
+  "nvidia/NVIDIA-Nemotron-Nano-9B-v2 w4h8 llama.cpp": "a GGUF made with llama.cpp b12986 does not load (tensor blk.1.ssm_in.weight not found, 2026-12-21)"
  },
  "models": [
   {
