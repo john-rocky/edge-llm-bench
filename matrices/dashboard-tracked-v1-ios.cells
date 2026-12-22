@@ -31,7 +31,7 @@ ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 nativ
 ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- LFM3-1.7B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
+# --- LFM3-1.7B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- Qwen3-1.7B w4 ---
 #   litert-community/Qwen3-1.7B/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm revision 3e71fdc616e5 content 2a72330b504a

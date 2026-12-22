@@ -689,6 +689,22 @@ def main() -> int:
     eq([ac.judge(x, ac.QUESTIONS[i][1]) for i, x in ((0, "Lyon, not _Paris_."), (2, "Wednesday, not _Tuesday_."),
                                                       (0, "$\\text{Paris}$"))],
        [False, False, True], "the other word answers are judged as before")
+    said = ("Paris", "42", "Tuesday", "H₂O")
+    def four(before, after):
+        return [{"question": q, "text": before + t + after, "hit_the_limit": False} for (q, _), t in zip(ac.QUESTIONS, said)]
+    eq([ac.verdict({"runtime": "litert-lm", "result": "fail", "answers": four(*x)}) for x in
+        (("<|message_model|><|content_text|>", "<|end_message|>"), ("<|im_start|>", "<|im_end|>"), ("", ""),
+         ("<|message_model|><|content_thinking|>", "<|end_message|>"))],
+       ["pass", "fail", "pass", "fail"], "the message marks a card tells an app to remove do not spoil an answer; other marks do")
+    eq(ac.judge("4<|end_message|>2", "42"), False, "a mark between two digits does not join them")
+    eq([ac.verdict({"runtime": rt, "error": e, "answers": a}) for rt, e, a in (
+        ("mlx-swift", "ValueError: Model type lfm3 not supported.", None),
+        ("mlx-swift", "ValueError: Received 600 parameters not in model: \nlanguage_model.model.x", None),
+        ("mlx-swift", "ValueError: The model at ~/x requires importing and running a custom model file", None),
+        ("mlx-swift", "RuntimeError: out of memory", None),
+        ("mlx-swift", "ValueError: Received 1 parameters not in model: \nmodel.nrom.weight", None), ("litert-lm", "ValueError: Model type x not supported.", None),
+        ("mlx-swift", "ValueError: Model type lfm3 not supported.", four("", "")))],
+       ["not loaded"] * 3 + ["fail"] * 4, "a folder mlx-lm cannot load has no verdict; every other error is a fail")
     eq(ac.verdict({"result": "pass", "answers": [{"question": ac.QUESTIONS[0][0], "text": "Paris", "hit_the_limit": False}]}),
        "fail", "a record with one answer is no pass")
     for line in ("Copyright 2026 Acme. Distribution is limited exclusively to universities.",
@@ -772,6 +788,12 @@ def main() -> int:
        "a set the bits do not support is an error")
     eq(broken(lambda m: m["files"][0].update(sha256="0" * 64)), True, "a file whose bits were never read is an error")
     eq(broken(lambda m: m.update(why=[])), True, "a model with no reason is an error")
+    for table, held in (("matrices/dashboard-samebits-v1-*.cells", ["minicpm5-2b"]), ("matrices/no-such-table.cells", [])):
+        c = copy.deepcopy(d)
+        for m in c["models"]:
+            m["rows_in"] = table
+        named = {e.split(":")[0] for e in ml.validate(c) if "no row there runs" in e}
+        eq(len(named), len(c["models"]) - len(held), f"rows_in {table} is refused for every model without a row in it")
     eq(broken(lambda m: m["sets"][s].update({"llama.cpp": []})), True, "an emptied place in a set is an error")
     c = copy.deepcopy(d)
     x, y = (next(m for m in c["models"] if m["base"] == b) for b in ("LiquidAI/LFM2.5-1.2B-Instruct", "LiquidAI/LFM2.5-1.2B-Thinking"))

@@ -43,7 +43,7 @@ mac litert-lm litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_compo
 mac litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac litert-lm litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- LFM3-1.7B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
+# --- LFM3-1.7B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- Hy-MT3-1.8B: followed LiteRT-LM files, GPU, every engine version ---
 mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048

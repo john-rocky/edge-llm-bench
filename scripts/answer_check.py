@@ -40,6 +40,13 @@ QUESTIONS = (
 # The four are what the unquantized (BF16) Qwen3-0.6B, the smallest model of the list, answers right out of a pool of ten:
 # a wrong answer then points at the file, not at the size of the model.
 LIMIT = 1024
+# Inkling writes its message marks out as text, and its card tells an app to remove them. Only these: any other mark in an
+# answer may be a wrong chat template, and stays.
+MARKS = re.compile(r"<\|(?:message_model|content_text|end_message)\|>")
+# On Linux an MLX folder is read by mlx-lm, while the bench runs it with mlx-swift. A folder mlx-lm cannot load was not
+# asked anything: no verdict on the file.
+NOT_LOADED = re.compile(r"ValueError: (?:Model type \S+ not supported|The model at .* requires importing and running a custom|"
+                        r"Received \d+ parameters not in model: \s*language_model\.)")
 
 
 def sha256(path: Path) -> str:
@@ -138,6 +145,8 @@ LATEX_WATER = {f"{w}" for h, o in (("H", "O"), ("\\text{H}", "\\text{O}"), ("\\m
 
 def judge(text: str, want: str) -> bool:
     """The text after the last thought holds the expected word; a thought that never closed is no answer."""
+    bare = MARKS.sub(" ", text)
+    text = text if re.search(r"<\|\w+\|>", bare) else bare.strip()
     # a thought ends with </think>, or with a model's own form of it such as </ifm|think> (K2-Horizon)
     answer = re.split(r"</(?:[A-Za-z0-9_]+\|)?think>", text)[-1]
     if re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer):
@@ -166,6 +175,8 @@ def judge(text: str, want: str) -> bool:
 def verdict(record: dict) -> str:
     """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show."""
     got = record.get("answers") or []
+    if record.get("runtime") == "mlx-swift" and not got and NOT_LOADED.match(record.get("error") or ""):
+        return "not loaded"
     if record.get("runtime") == "litert-lm" and any(len((x.get("text") or "").encode()) >= LIMIT for x in got):
         return "fail"  # its stream gives no stop reason: see ask_litert
     ok = [x.get("question") for x in got] == [q for q, _ in QUESTIONS] and all(
@@ -197,7 +208,8 @@ def main() -> int:
     try:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
-                              "right": judge(r["text"], want)} for (q, want), r in zip(QUESTIONS, answers)]
+                              "right": judge(r["text"], want), **({"marks_removed": True} if MARKS.search(r["text"]) else {})}
+                             for (q, want), r in zip(QUESTIONS, answers)]
     except Exception as e:  # a file that does not load is a result, kept like any other
         record["error"] = f"{type(e).__name__}: {e}"[:2000]
     record["result"] = verdict(record)

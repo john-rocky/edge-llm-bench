@@ -193,6 +193,8 @@ def records() -> dict:
     out: dict = {}
     for path in sorted(ROOT.glob("results/answer-check/*/*.json"), key=lambda p: (p.parent.name, p.name)):
         r = json.loads(path.read_text())
+        if answer_check.verdict(r) == "not loaded":
+            continue
         out.setdefault((r.get("ref"), r.get("sha256"), r.get("runtime")), {})[r.get("backend")] = {
             "result": answer_check.verdict(r), "on": r.get("on"), "date": r.get("date"),
             "record": str(path.relative_to(ROOT))}
@@ -983,6 +985,11 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             meant = {v: f"{r}/{f}" for (r, f), v in compiled_ids().items()}.get(follow_id(ref))
             if meant is not None and meant != ref and set(on) & {"mac", "ios"}:
                 errors.append(f"{where}: follow {ref}: its id {follow_id(ref)} already means {meant} in the app's catalog")
+        if m.get("rows_in"):
+            rows = [x for p in sorted(ROOT.glob(m["rows_in"])) for x in p.read_text().splitlines() if x and x[0] != "#" and " anchor=" not in x]
+            repos = {f["repo"] for f in m["files"]} - {model_files.MADE_REPO}
+            if not any("/".join(x.split()[2].split("/")[:2]) in repos for x in rows if len(x.split()) > 2):
+                errors.append(f"{where}: rows_in {m['rows_in']}: no row there runs a file of this model")
         errors += [f"{where}: follows {r} twice" for r in twice(x.get("ref") for x in m.get("follow", []))]
         agreed = model_files.agreed(m["files"], known)
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
