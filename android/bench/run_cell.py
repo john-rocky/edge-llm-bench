@@ -95,6 +95,7 @@ Design decisions (methodology/android.md):
 """
 import argparse
 import atexit
+import collections
 import datetime
 import glob
 import hashlib
@@ -493,7 +494,7 @@ def ensure_model(model_id, file_hint, runtime, serial):
     # it directly, no download. Everything else resolves through the HF hub.
     if file_hint and os.path.exists(os.path.expanduser(file_hint)):
         local = os.path.expanduser(file_hint)
-        dev_path = f"{DEV_DIR}/models/{model_id.replace('/', '_')}_{os.path.basename(local)}"
+        dev_path = f"{DEV_DIR}/models/{device_name(model_id, runtime, file_hint)}"
         push_verified(local, dev_path, serial)
         return dev_path, local
     from huggingface_hub import list_repo_files
@@ -508,6 +509,17 @@ def ensure_model(model_id, file_hint, runtime, serial):
                 f"{model_id} holds {len(cands)} {ext} artifacts — pass file= in the "
                 f"cell (match the iOS ModelCatalog primaryFile):\n  " + "\n  ".join(sorted(cands)))
         fname = cands[0]
+    dev_path = f"{DEV_DIR}/models/{device_name(model_id, runtime, fname)}"
+    window = no_send_window()
+    if window:
+        # nothing can be sent now, so the Hub is not asked for a newer file (a download, and then a copy the phone
+        # cannot get): the run measures the version this host sent (cell_copies names the same one)
+        local = host_copy(model_id, fname)
+        if local is None:
+            raise SystemExit(f"no-send window {window}: {model_id} {fname} is not in this host's Hub cache: "
+                             "neither downloaded nor sent")
+        push_verified(local, dev_path, serial)
+        return dev_path, local
     if os.environ.get(WAIT_TOOL):
         entry = next((f for f in hub_files(model_id) if f.rfilename == fname), None)
         declared = entry.size if entry else None
@@ -526,9 +538,100 @@ def ensure_model(model_id, file_hint, runtime, serial):
         local = download_model_file(model_id, fname, declared, force_download=True)
         if os.path.getsize(local) != declared:
             raise SystemExit(f"{fname}: size still mismatched after re-download")
-    dev_path = f"{DEV_DIR}/models/{model_id.replace('/', '_')}_{fname}"
     push_verified(local, dev_path, serial)
     return dev_path, local
+
+
+def device_name(model_id, runtime, file_hint):
+    """The name one cells row's model has under {DEV_DIR}/models/: <repo>_<file>, or for a file= that is a host path its
+    base name (an ExecuTorch .pte always is one), for an ONNX Runtime GenAI folder the folder's last name."""
+    tail = file_hint.rstrip("/")
+    if runtime in ("onnxruntime-genai", "executorch") or os.path.exists(os.path.expanduser(file_hint)):
+        tail = os.path.basename(tail)
+    return f"{model_id.replace('/', '_')}_{tail}"
+
+
+def device_prefix(model_id, runtime, file_hint):
+    """What everything of one cells row's model on the phone begins with, under models/ (its first path part): the file
+    with its .sha256 marker and engine caches beside it, an ONNX Runtime GenAI folder, an ExecuTorch export with its
+    tokenizer and prompts. The storage steps of the dashboard job keep and delete by it."""
+    name = device_name(model_id, runtime, file_hint).split("/", 1)[0]
+    return name[:-len(".pte")] if runtime == "executorch" and name.endswith(".pte") else name
+
+
+def host_copy(repo, name, revision=None):
+    """The path of a Hub file in this host's cache, None when it is not there. No network."""
+    try:
+        from huggingface_hub import hf_hub_download
+        path = hf_hub_download(repo, name, revision=revision, local_files_only=True)
+        return path if os.path.isfile(path) else None
+    except Exception:  # noqa: BLE001 — not in the cache, or no huggingface_hub here
+        return None
+
+
+# one model file a cells row needs on the phone: its path there, its device_prefix, this host's copy of it (None: none)
+# and that copy's sha256 (None: not known without reading the file)
+Copy = collections.namedtuple("Copy", "path prefix local sha")
+
+
+def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
+    """Every model file one cells row needs on the phone, named, found and checked as this runner does it before a launch
+    -> [Copy]: ensure_model's one file; an ExecuTorch export's .pte (parsers.executorch_inputs, under ET_MODEL_DIR); each
+    file of an ONNX Runtime GenAI folder (its registered member list: this runner runs no unregistered folder). What is
+    on this host only: no network, no file read whole. `repo`: the Hub repo when it is not the model id. A row whose
+    files cannot be told here gives a Copy with no local file."""
+    if not file_hint:
+        name = f"{model_id.replace('/', '_')}_?"   # the Hub's file list would name it
+        return [Copy(f"{DEV_DIR}/models/{name}", name, None, None)]
+    path = f"{DEV_DIR}/models/{device_name(model_id, runtime, file_hint)}"
+    prefix = device_prefix(model_id, runtime, file_hint)
+    if runtime == "onnxruntime-genai":
+        return _ortgenai_copies(path, prefix, model_id, file_hint, revision, repo or model_id)
+    if runtime == "executorch":
+        return _executorch_copies(path, prefix, file_hint)
+    local = os.path.expanduser(file_hint)
+    if not os.path.exists(local):
+        local = host_copy(repo or model_id, file_hint)
+    return [Copy(path, prefix, local, hub_blob_sha(local) if local else None)]
+
+
+def _ortgenai_copies(path, prefix, model_id, folder, revision, repo):
+    local = None
+    if folder.startswith(("/", "~")):
+        local = os.path.expanduser(folder)
+    elif revision:
+        try:
+            from huggingface_hub import snapshot_download
+            local = os.path.join(snapshot_download(repo, revision=revision, local_files_only=True), folder)
+        except Exception:  # noqa: BLE001 — the revision is not in the cache, or no huggingface_hub here
+            local = None
+    entry = next((e for e in ortgenai_recipe.load_registry().get("recipes", [])
+                  if (e.get("model_id"), e.get("folder"), e.get("revision")) == (model_id, folder, revision)), None)
+    names = {n: f.get("sha256") for n, f in ((entry or {}).get("files") or {}).items()}
+    if not names and local and os.path.isdir(local):
+        names = {n: None for n in sorted(os.listdir(local))}
+    if not names:
+        return [Copy(path, prefix, None, None)]
+    out = []
+    for n, sha in sorted(names.items()):
+        real = os.path.realpath(os.path.join(local, n)) if local else None
+        real = real if real and os.path.isfile(real) else None
+        out.append(Copy(f"{path}/{n}", prefix, real, sha or (hub_blob_sha(real) if real else None)))
+    return out
+
+
+def _executorch_copies(path, prefix, pte_file):
+    pte = os.path.expanduser(pte_file)
+    if not os.path.isabs(pte):
+        pte = os.path.join(EXECUTORCH_MODEL_DIR, pte)
+    recipe = {}
+    try:
+        with open((pte[:-len(".pte")] if pte.endswith(".pte") else pte) + ".recipe.json", encoding="utf-8") as fh:
+            recipe = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    sha = recipe.get("pte_sha256") if isinstance(recipe, dict) else None
+    return [Copy(path, prefix, pte if os.path.isfile(pte) and sha else None, sha)]
 
 
 # dev_path -> the sha256 push_verified checked the phone holds there (this process): the
@@ -562,10 +665,15 @@ def device_file_state(dev_path, serial):
     """One shell: the file's (size, mtime) on the phone, None when it is absent, and its
     sha256 marker <dev_path>.sha256 ("<size> <mtime> <sha256>", written by push_verified
     only) as (size, mtime, sha256), None when absent or unreadable."""
-    out = adb(["shell", f"stat -c '%s %Y' {dev_path} 2>/dev/null; cat {dev_path}.sha256 2>/dev/null; true"],
-              serial)
+    return parse_file_state(adb(
+        ["shell", f"stat -c '%s %Y' {dev_path} 2>/dev/null; cat {dev_path}.sha256 2>/dev/null; true"],
+        serial).splitlines())
+
+
+def parse_file_state(lines):
+    """device_file_state's (stat, marker) from what its two commands print."""
     stat = marker = None
-    for line in out.splitlines():
+    for line in lines:
         parts = line.split()
         if len(parts) == 2 and stat is None and all(p.isdigit() for p in parts):
             stat = (int(parts[0]), int(parts[1]))
@@ -648,6 +756,135 @@ def record_accuracy(witness, model_sha):
             **{k: entry[k] for k in ("yardstick", "score", "n")}}
 
 
+def no_send_window(now=None):
+    """BENCH_NO_SEND_WINDOW ("HH:MM-HH:MM", a window past midnight wraps) -> that text while `now` is inside it, else
+    None (unset or malformed: None)."""
+    w = os.environ.get("BENCH_NO_SEND_WINDOW", "")
+    m = re.fullmatch(r"(\d\d):(\d\d)-(\d\d):(\d\d)", w.strip())
+    if not m:
+        return None
+    now = now or datetime.datetime.now()
+    a, b, t = int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4]), now.hour * 60 + now.minute
+    inside = (a <= t < b) if a <= b else (t >= a or t < b)
+    return w.strip() if inside else None
+
+
+def send_until(now=None):
+    """(epoch seconds, words) by which a copy sent to the phone must have arrived, (None, "") when nothing bounds it: the
+    next start of the no-send window, and BENCH_SEND_BY (epoch seconds: the end of the evening step's own time)."""
+    now = now or datetime.datetime.now()
+    out = (None, "")
+    m = re.fullmatch(r"(\d\d):(\d\d)-(\d\d):(\d\d)", os.environ.get("BENCH_NO_SEND_WINDOW", "").strip())
+    if m:
+        start = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+        if start <= now:
+            start += datetime.timedelta(days=1)
+        out = (start.timestamp(), f"no-send window {m[0]}")
+    try:
+        by = float(os.environ.get("BENCH_SEND_BY") or "nan")
+    except ValueError:
+        by = float("nan")
+    if by == by and (out[0] is None or by < out[0]):
+        out = (by, f"the send's time is up at {datetime.datetime.fromtimestamp(by):%H:%M}")
+    return out
+
+
+# what the phone holds of a copy this host would send (copy_state)
+HELD, ABSENT, OTHER, UNHASHED, NO_HOST = "held", "absent", "another version", "not checked", "no copy on this host"
+
+
+def copy_state(stat, marker, want_sha):
+    """device_file_state's answer against the sha256 this host's copy has: HELD (the marker describes this very file and
+    names that sha), OTHER (it names another), UNHASHED (the file is there, no marker describes it: only the phone's own
+    sha256sum tells), ABSENT."""
+    if stat is None:
+        return ABSENT
+    if marker is None or marker[:2] != stat:
+        return UNHASHED
+    return HELD if marker[2] == want_sha else OTHER
+
+
+def settle_copy(dev_path, serial, want_sha, stat, marker):
+    """copy_state, an UNHASHED file hashed on the phone, once: its marker is written with the hash that was found, so a
+    copy with other bytes reads as another version from then on, also where nothing is hashed (phone_states)."""
+    state = copy_state(stat, marker, want_sha)
+    if state == UNHASHED:
+        found = device_sha256(dev_path, serial)
+        if found is None:
+            return OTHER
+        adb(["shell", f"echo '{stat[0]} {stat[1]} {found}' > {dev_path}.sha256"], serial)
+        return HELD if found == want_sha else OTHER
+    return state
+
+
+def read_files_command(paths):
+    """One shell that says of each file its size and mtime and its sha256 marker. Every part of it is a file tool with the
+    file's name behind it (no loop, no variable): an `adb` in front of the real one that guards a shared phone reads a part
+    that names a model file in any other way as an engine start, and refuses it."""
+    return "; ".join([f"echo {shlex.quote('@ ' + p)}; stat -c '%s %Y' {shlex.quote(p)} 2>/dev/null; "
+                      f"cat {shlex.quote(p + '.sha256')} 2>/dev/null" for p in paths] + ["echo '@ end'"])
+
+
+def phone_states(copies, serial, settle=False):
+    """[(Copy, state)] for cell_copies' files, by the rule push_verified follows: a copy that is HELD is not sent, any
+    other is. NO_HOST: this host has no copy, so the runner can neither check nor send one without a download. The files
+    are read in one shell. `settle`: hash what no marker describes (the whole file is read on the phone, as the first
+    launch would: only while the phone is the caller's)."""
+    paths = list(dict.fromkeys(c.path for c in copies))
+    out = adb(["shell", read_files_command(paths)], serial, retries=1) if paths else "@ end"
+    files, name = {}, None
+    for line in out.splitlines():
+        if line.startswith("@ "):
+            name = line[2:].strip()
+            files[name] = []
+        elif name is not None:
+            files[name].append(line)
+    if "end" not in files or any(p not in files for p in paths):
+        raise RuntimeError("the phone's model files could not be read")
+    states = []
+    for c in copies:
+        if c.local is None:
+            states.append((c, NO_HOST))
+            continue
+        stat, marker = parse_file_state(files[c.path])
+        if stat is not None and stat[0] != os.path.getsize(c.local):
+            states.append((c, OTHER))   # another version, or the part of a send that was stopped
+        elif settle and stat is not None:
+            states.append((c, settle_copy(c.path, serial, c.sha or sha256_file(c.local), stat, marker)))
+        else:
+            states.append((c, copy_state(stat, marker, c.sha) if c.sha or stat is None else UNHASHED))
+    return states
+
+
+def refuse_in_window(local, dev_path):
+    """SystemExit while the dashboard job's no-send window is open (BENCH_NO_SEND_WINDOW, docs/dashboard-recurring-job-v1.md
+    §13), or past BENCH_SEND_BY: no model file goes from this host to a phone; the copy on the phone stays as it is."""
+    window, (by, words) = no_send_window(), send_until()
+    if window or (by is not None and by <= time.time()):
+        why = f"no-send window {window}" if window else words
+        raise SystemExit(f"{why}: {os.path.basename(local)} is not on the phone as this host holds it "
+                         f"({dev_path}); not sent")
+
+
+def push_by(local, dev_path, serial, timeout):
+    """`adb push` of a model file, over by send_until(): a push still running then is stopped and not tried again, and
+    its part of a file leaves the phone (SystemExit). `timeout` seconds bound it besides, except under BENCH_SEND_BY: the job
+    that set it watches the send itself, and does not count the time it holds the send back (dashboard_job.SendTime)."""
+    by, words = send_until()
+    if by is None:
+        adb(["push", local, dev_path], serial, timeout=timeout)
+        return
+    try:
+        adb(["push", local, dev_path], serial, until=by,
+            timeout=max(by - time.time(), 1) if os.environ.get("BENCH_SEND_BY") else timeout)
+    except subprocess.TimeoutExpired:
+        if time.time() < by - 1:
+            raise
+        adb(["shell", f"rm -f {dev_path}"], serial, retries=1)
+        raise SystemExit(f"{words}: the push of {os.path.basename(local)} was not over and was stopped; its part of the "
+                         f"file is off the phone ({dev_path})")
+
+
 def push_verified(local, dev_path, serial, want_sha=None):
     """Push unless the phone already holds the LOCAL BYTES (sha256); returns that sha256,
     the one checked on the phone, and keeps it in DEVICE_SHA for the record.
@@ -674,33 +911,27 @@ def push_verified(local, dev_path, serial, want_sha=None):
             raise SystemExit(f"strict smoke model hash mismatch: {dev_path}")
         DEVICE_SHA[dev_path] = want_sha
         return want_sha
-    stat, marker = device_file_state(dev_path, serial)
-    if stat and marker and marker[:2] == stat:
-        if marker[2] == want_sha:
-            DEVICE_SHA[dev_path] = want_sha
-            return want_sha
-        # the marker still describes this copy: other bytes than the host's -> re-push
-    elif stat:
-        # never hashed at this size and mtime (no marker, or the file changed since)
-        if device_sha256(dev_path, serial) == want_sha:
-            adb(["shell", f"echo '{stat[0]} {stat[1]} {want_sha}' > {dev_path}.sha256"], serial)
-            DEVICE_SHA[dev_path] = want_sha
-            return want_sha
-    adb(["shell", "mkdir", "-p", os.path.dirname(dev_path)], serial)
-    # A real (re)push means the engine caches that lived beside the old copy
-    # are gone or stale, so this artifact's firstEver markers must go too —
-    # otherwise the next run 1 rebuilds the cache with the marker still saying
-    # "built" and pools as the engine's speed. Observed on the Pixel 8a
-    # (2026-09-07): 10 markers present, 7 of their bundles deleted between the
-    # split dashboard sessions to free storage. The old copy's engine caches
-    # (<file>_<mtime>_<size>…, the globs dashboard_job.android_rotate deletes) and its
-    # sha256 marker go with them.
-    adb(["shell", f"rm -f {dev_path}.sha256 {dev_path}_* "
-                  f"{DEV_DIR}/markers/{os.path.basename(dev_path)}.*.cachebuilt"], serial)
+    if settle_copy(dev_path, serial, want_sha, *device_file_state(dev_path, serial)) == HELD:
+        DEVICE_SHA[dev_path] = want_sha
+        return want_sha
+    refuse_in_window(local, dev_path)
     size = os.path.getsize(local)
     print(f"pushing {os.path.basename(local)} ({size >> 20} MB) …", file=sys.stderr)
     with host_stage(f"push {os.path.basename(local)}", size):
-        adb(["push", local, dev_path], serial, timeout=1800)
+        # read again here: the stage before it can wait for hours for this host's measurement window
+        refuse_in_window(local, dev_path)
+        adb(["shell", "mkdir", "-p", os.path.dirname(dev_path)], serial)
+        # A real (re)push means the engine caches that lived beside the old copy
+        # are gone or stale, so this artifact's firstEver markers must go too —
+        # otherwise the next run 1 rebuilds the cache with the marker still saying
+        # "built" and pools as the engine's speed. Observed on the Pixel 8a
+        # (2026-09-07): 10 markers present, 7 of their bundles deleted between the
+        # split dashboard sessions to free storage. The old copy's engine caches
+        # (<file>_<mtime>_<size>…, what dashboard_job.android_drop deletes too) and its
+        # sha256 marker go with them.
+        adb(["shell", f"rm -f {dev_path}.sha256 {dev_path}_* "
+                      f"{DEV_DIR}/markers/{os.path.basename(dev_path)}.*.cachebuilt"], serial)
+        push_by(local, dev_path, serial, 1800)
     have = device_sha256(dev_path, serial)
     stat, _ = device_file_state(dev_path, serial)
     if have != want_sha or not stat:
@@ -714,7 +945,7 @@ def push_verified(local, dev_path, serial, want_sha=None):
 def ortgenai_dev_dir(model_id, folder):
     """The device folder one ORT GenAI model folder is pushed to (run_campaign.py removes it
     when the campaign ends): {DEV_DIR}/models/<repo>_<folder name>."""
-    return f"{DEV_DIR}/models/{model_id.replace('/', '_')}_{os.path.basename(folder.rstrip('/'))}"
+    return f"{DEV_DIR}/models/{device_name(model_id, 'onnxruntime-genai', folder)}"
 
 
 def resolve_ortgenai_folder(model_id, folder, revision):
@@ -730,15 +961,17 @@ def resolve_ortgenai_folder(model_id, folder, revision):
                              "an HF repo (cells revision=)")
         from huggingface_hub import snapshot_download
         declared = None
-        if os.environ.get(WAIT_TOOL):
+        # in the no-send window the folder of this host's cache, as ensure_model
+        cached = {"local_files_only": True} if no_send_window() else {}
+        if os.environ.get(WAIT_TOOL) and not cached:
             sizes = [bytes_to_fetch(model_id, f, revision) for f in hub_files(model_id, revision)
                      if f.rfilename.startswith(folder + "/")]
             if sizes and all(isinstance(n, int) for n in sizes):
                 declared = sum(sizes)
             else:
                 report(f"phone host download {folder}: source size unavailable")
-        with host_stage(f"download {folder}", declared):
-            local = os.path.join(snapshot_download(model_id, revision=revision,
+        with host_stage(f"download {folder}", 0 if cached else declared):
+            local = os.path.join(snapshot_download(model_id, revision=revision, **cached,
                                                    allow_patterns=[f"{glob.escape(folder)}/*"]), folder)
     if not (os.path.isfile(os.path.join(local, "genai_config.json"))
             and os.path.isfile(os.path.join(local, "model.onnx"))):

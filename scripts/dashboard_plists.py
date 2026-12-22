@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""dashboard_plists — one launchd plist per firing of the dashboard job, from schedule.json "slots".
+
+  python3 scripts/dashboard_plists.py                      # list the firings and their labels
+  python3 scripts/dashboard_plists.py --out DIR            # write <label>.plist for each into DIR
+
+A firing is the slots that share an "only" (design §12, docs/dashboard-recurring-job-v1.md): the shared
+firing (no "only": `./bench dashboard-job auto`, label com.edge-llm-bench.dashboard-v1) and each phone's
+own firing (`./bench dashboard-job auto --only <key>`, label com.edge-llm-bench.dashboard-v1.<key>), each
+with its slots' times. The plists come from ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
+with this checkout as the job's folder (--repo) and $HOME (--home). Nothing is installed: with --out the
+script prints, per label, the lines that install, check and disable it (an owner's step), and writes into
+DIR only. Exit 0, or 2 when the schedule's slots do not pass dashboard_job.check_slots.
+"""
+import argparse
+import json
+import os
+import plistlib
+import re
+import shlex
+import sys
+from xml.parsers.expat import ExpatError
+from xml.sax.saxutils import escape as xml_escape
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
+TEMPLATE = os.path.join(ROOT, "ops", "dashboard-v1", "com.edge-llm-bench.dashboard-v1.plist.template")
+PLACEHOLDER = re.compile(r"__(?:WHAT|LABEL|ARGS|TIMES|LOG|REPO_SH|REPO|HOME)__")
+
+
+def firings(schedule):
+    """[(only or None, [times])] — the shared firing first, then the phones in schedule order of their first slot."""
+    import dashboard_job as dj
+    keys = [None] + list(dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only")))
+    return [(k, dj.slot_times(schedule, k)) for k in keys if dj.slot_times(schedule, k)]
+
+
+def evening_firings(schedule):
+    """[(phone key, [time])]: the evening step of each Android phone with an own firing (schedule.json evening_send,
+    docs/dashboard-recurring-job-v1.md §13: `./bench dashboard-job auto --only <key> --evening-send` at its "from"
+    time, label com.edge-llm-bench.dashboard-v1.<key>.evening); none when evening_send is off."""
+    win = schedule.get("evening_send")
+    if not isinstance(win, dict) or not isinstance(win.get("from"), str):
+        return []
+    devices = schedule.get("devices") or {}
+    return [(k, [win["from"]]) for k, _ in firings(schedule)
+            if k is not None and (devices.get(k) or {}).get("platform") == "android"]
+
+
+def all_firings(schedule):
+    """[(label, only, times, args, what, log)] for every plist: the firings, then the evening steps."""
+    import dashboard_job as dj
+    devices = schedule.get("devices") or {}
+    out = []
+    for only, times in firings(schedule):
+        dev = devices.get(only) or {}
+        out.append((dj.firing_label(only), only, times, f" --only {shlex.quote(only)}" if only else "",
+                    f"the own firing of {only} ({dev.get('display', only)})" if only else "the shared firing",
+                    "launchd" + (f".{only}" if only else "")))
+    for only, times in evening_firings(schedule):
+        dev = devices.get(only) or {}
+        out.append((dj.firing_label(only) + ".evening", only, times, f" --only {shlex.quote(only)} --evening-send",
+                    f"the evening send of {only} ({dev.get('display', only)})", f"launchd.{only}.evening"))
+    return out
+
+
+def render(schedule, template, repo, home):
+    """{label: plist text} for every firing of the schedule (check_slots must pass: ValueError)."""
+    import dashboard_job as dj
+    dj.check_slots(schedule)
+    out = {}
+    for label, only, times, args, what, logname in all_firings(schedule):
+        what += " at " + " and ".join(times)
+        entries = "\n".join(f"\t\t<dict>\n\t\t\t<key>Hour</key><integer>{int(t[:2])}</integer>\n"
+                            f"\t\t\t<key>Minute</key><integer>{int(t[3:])}</integer>\n\t\t</dict>" for t in times)
+        # every value XML-escaped, the shell's operands quoted (a checkout path with a space or an &), the comment's
+        # text without "--" (XML comments cannot hold it), and one pass, so no value is read as a placeholder
+        x = xml_escape
+        comment = x(what)
+        while "--" in comment:
+            comment = comment.replace("--", "- -")
+        values = {"__WHAT__": comment.rstrip("-"), "__LABEL__": x(label),
+                  "__ARGS__": x(args),
+                  "__TIMES__": entries, "__LOG__": x(logname),
+                  "__REPO_SH__": x(shlex.quote(repo)), "__REPO__": x(repo), "__HOME__": x(home)}
+        text = PLACEHOLDER.sub(lambda m: values[m.group(0)], template)
+        try:
+            plistlib.loads(text.encode("utf-8"))   # a well-formed plist
+        except (ValueError, ExpatError) as e:
+            raise ValueError(f"{label}: the rendered plist is not well-formed ({e})")
+        out[label] = text
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--schedule", default=SCHEDULE)
+    ap.add_argument("--template", default=TEMPLATE)
+    ap.add_argument("--repo", default=ROOT, help="the job's checkout (default: this one)")
+    ap.add_argument("--home", default=os.path.expanduser("~"))
+    ap.add_argument("--out", help="write <label>.plist into this folder (nothing is installed)")
+    args = ap.parse_args()
+    with open(args.schedule, encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    with open(args.template, encoding="utf-8") as fh:
+        template = fh.read()
+    try:
+        plists = render(schedule, template, os.path.abspath(args.repo), args.home)
+    except ValueError as e:
+        print(f"schedule slots: {e}", file=sys.stderr)
+        return 2
+    for label, only, times, fargs, _, _ in all_firings(schedule):
+        print(f"{label}: ./bench dashboard-job auto{fargs} at {', '.join(times)}")
+    if not args.out:
+        return 0
+    os.makedirs(args.out, exist_ok=True)
+    agents = os.path.join(args.home, "Library", "LaunchAgents")
+    for label, text in plists.items():
+        path = os.path.join(args.out, f"{label}.plist")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        print(f"\n{path}\n  install: cp {path} {agents}/ && launchctl bootstrap gui/$(id -u) {agents}/{label}.plist"
+              f"\n  check:   launchctl print gui/$(id -u)/{label} | head"
+              f"\n  disable: launchctl bootout gui/$(id -u)/{label}"
+              f"\n  (a label already loaded keeps its old times until bootout, then bootstrap)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

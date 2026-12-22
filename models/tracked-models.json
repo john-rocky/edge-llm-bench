@@ -9,11 +9,13 @@
   "s26": {
    "platform": "android",
    "max_file_bytes": 4535463776,
+   "part_gb": 25,
    "basis": "the largest file that loaded; a larger one was not tried"
   },
   "pixel8a": {
    "platform": "android",
    "max_file_bytes": 2200000000,
+   "part_gb": 13,
    "basis": "8 GB phone: 4B-class files swap, 1.7B at 8 bits runs"
   },
   "pixel11pro": {
@@ -3725,6 +3727,7 @@
    "follow": [
     {
      "ref": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm",
+     "bytes": 1954926592,
      "on": [
       "mac",
       "android"
@@ -3865,6 +3868,7 @@
    "follow": [
     {
      "ref": "litert-community/MiniCPM-V-4.7-1B/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
+     "bytes": 2168207360,
      "on": [
       "mac",
       "android"
@@ -4442,6 +4446,7 @@
    "follow": [
     {
      "ref": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+     "bytes": 2083880960,
      "on": [
       "mac",
       "android"

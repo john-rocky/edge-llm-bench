@@ -24,6 +24,7 @@
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench dashboard-job <device-key|auto>   # one slot of the recurring job (docs/dashboard-recurring-job-v1.md)
+  ./bench dashboard-job auto --only <phone> # a phone's own firing (the design's section 12)
 
 (The archive repo's `./reproduce` is the backward-looking "published table ->
 pinned command" registry; this file is the forward-looking driver.) matrix =
@@ -296,6 +297,9 @@ def main():
     dj.add_argument("--no-page-commit", action="store_true", help="scripts/dashboard_job.py --no-page-commit")
     dj.add_argument("--post-page-out", metavar="PATH", help="scripts/dashboard_job.py --post-page-out")
     dj.add_argument("--no-retake", action="store_true", help="run no pending retake of the device before its weekly set (scripts/dashboard_job.py --no-retake)")
+    dj.add_argument("--only", metavar="KEY", help="auto: a phone's own firing, the choice among this one phone (scripts/dashboard_job.py --only)")
+    dj.add_argument("--as-installed", action="store_true", help="auto --dry-run: read the phones' own firings as loaded (scripts/dashboard_job.py --as-installed)")
+    dj.add_argument("--evening-send", action="store_true", help="auto --only KEY: send the copies of the parts expected tonight ahead (scripts/dashboard_job.py --evening-send)")
 
     au = sub.add_parser("autopilot", help="one DDP lab-unit sitting by hand, end to end: the sitting, the "
                                           "check and local commit, DASHBOARD.md, the red points, the requests")
@@ -352,6 +356,12 @@ def main():
             cmd.append("--no-page-commit")
         if args.post_page_out:
             cmd += ["--post-page-out", args.post_page_out]
+        if args.only is not None:   # an empty key too: dashboard_job.py refuses it, never runs the shared firing
+            cmd += ["--only", args.only]
+        if args.as_installed:
+            cmd.append("--as-installed")
+        if args.evening_send:
+            cmd.append("--evening-send")
 
         return run(cmd)
     if args.cmd == "autopilot":

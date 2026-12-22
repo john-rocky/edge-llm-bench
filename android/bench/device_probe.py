@@ -15,7 +15,7 @@ THERMAL_NAMES = {0: "nominal", 1: "light", 2: "moderate", 3: "severe",
                  4: "critical", 5: "emergency", 6: "shutdown"}
 
 
-def adb(args, serial=None, timeout=30, retries=3):
+def adb(args, serial=None, timeout=30, retries=3, until=None):
     """adb with transient-drop tolerance: a USB renegotiation mid-campaign
     (measured: the probe between two cells) used to kill the whole run. On
     failure, wait for the device to re-enumerate and retry; only after
@@ -26,7 +26,10 @@ def adb(args, serial=None, timeout=30, retries=3):
     retries=1 = no retry: run_cell.run_once passes it for the engine shell,
     which must never run twice — on 2026-10-07 the Pixel 8a rebooted under a
     running engine, the shell was replayed after wait-for-device on the
-    rebooted phone, and the replay's record read as one run."""
+    rebooted phone, and the replay's record read as one run.
+
+    until (epoch seconds): the command, its retries and the waits between them
+    are over by then; a try still running is killed (TimeoutExpired)."""
     cmd = ["adb"] + (["-s", serial] if serial else []) + args
     if os.environ.get("BENCH_SESSION_DEADLINE"):
         timeout = min(timeout, max(1, float(os.environ["BENCH_SESSION_DEADLINE"]) - time.time() - 1))
@@ -34,14 +37,23 @@ def adb(args, serial=None, timeout=30, retries=3):
         # A failed engine shell must never be replayed after a USB loss.
         return subprocess.check_output(cmd, text=True, errors="replace", timeout=timeout)
     last = None
+
+    def capped(seconds):
+        """`seconds`, or what `until` leaves of them; TimeoutExpired when it leaves none."""
+        if until is None:
+            return seconds
+        if time.time() >= until:
+            raise subprocess.TimeoutExpired(cmd, timeout)
+        return min(seconds, until - time.time())
     for attempt in range(retries):
         try:
             return subprocess.check_output(cmd, text=True, errors="replace",
-                                           timeout=timeout)
+                                           timeout=capped(timeout))
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
             last = e
             if retries == 1:
                 break  # no wait-for-device either: nothing is re-run
+            capped(0)
             if attempt == 0:
                 why = (f"exit {e.returncode}" if isinstance(e, subprocess.CalledProcessError)
                        else f"timeout {e.timeout:g} s")
@@ -49,7 +61,7 @@ def adb(args, serial=None, timeout=30, retries=3):
                       file=sys.stderr, flush=True)
             wait = ["adb"] + (["-s", serial] if serial else []) + ["wait-for-device"]
             try:
-                subprocess.run(wait, timeout=60, check=False)
+                subprocess.run(wait, timeout=capped(60), check=False)
             except subprocess.TimeoutExpired:
                 pass
     raise last

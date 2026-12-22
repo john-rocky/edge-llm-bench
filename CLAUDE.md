@@ -85,14 +85,18 @@ the line for other CPU tasks, with a warning).
 - **The dashboard recurring job is live** (launchd `com.edge-llm-bench.dashboard-v1`:
   every night at 02:00 and 05:30 it measures the first free device — Mac, S26,
   Pixel 8a, Pixel 11 Pro, or the iPhone 18 Pro (05:30 firing only; the 17 Pro is by hand only) — whose weekly
-  plan is not all admitted since Monday; 1.5–11 h a sitting (`expected_hours` in
+  plan is not all admitted since Monday; since 2026-12-23 each phone also has its own firing,
+  `com.edge-llm-bench.dashboard-v1.<key>` running `./bench dashboard-job auto --only <key>` (design §12; it waits in
+  the phone's line at the bench rank, runs a part per turn, keeps a free-space floor, sends no model file 02:00-07:00
+  and has an evening step that sends them ahead: §13): while it
+  is loaded the shared firing leaves that phone to it, so the phones sit side by side, one sitting each, and the
+  shared firing queues the Mac's week and runs the lab units; 1.5–11 h a sitting (`expected_hours` in
   `ops/dashboard-v1/schedule.json`; the S26's took 10 h 48 min on 2026-10-26), but a phone with `release_by`
   there (S26, Pixel 8a, Pixel 11 Pro, iPhone 18 Pro: 08:00) starts no run expected to end past it, nor a gate re-run
   that would end past 07:58 (on the iPhone: with the cells after it; its capture quarantined, `GATE_DEFERRED.txt`;
   the device's next sitting re-runs the cell first, the `-rerun` run), and runs the rest of its week at a
-  later firing (design §11; the week then fills 7 of the 7 nights and leaves no retry night: a lost night is taken
-  again by hand in the day); `./bench dashboard-job auto --dry-run` shows which device the next firing
-  would take). It takes the
+  later firing (design §11); `./bench dashboard-job auto --dry-run` shows which device the next shared firing
+  would take and each device's next firing). It takes the
   sibling hold and backs off from a busy device — do the same for it: read
   `logs/dashboard-job/ledger.tsv` and the hold before touching a phone at night
   (while the job holds a phone, the hold says when it expects to free it:

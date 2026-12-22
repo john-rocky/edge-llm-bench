@@ -14,6 +14,8 @@
 
 Generated from the list, never edited by hand:
     matrices/dashboard-tracked-v1-{mac,ios,android}.cells            same-bits rows of the weekly round
+    matrices/dashboard-tracked-v1-android-<n>.cells           the Android table again, cut into parts by the size of
+                                                             their files (devices.<phone>.part_gb)
     matrices/rungs/m4max-k-*.cells                            Mac part k, model rows grouped into ~30 min sittings
     matrices/dashboard-tracked-onchange-v1-{mac,ios,android}.cells   same-bits rows run when a model enters the list
                                                              and when a runtime's version changes
@@ -700,7 +702,7 @@ def table(d: dict, platform: str, weekly: bool) -> str:
             "# a speed gap may also come from the files (methodology/fairness-rules.md, section 3)."]
     anchor = {"mac": MAC_ANCHOR,
               "ios": "ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3",
-              "android": "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf"}
+              "android": ANDROID_ANCHOR}
     return "\n".join([*head, "", anchor[platform], *lines]) + "\n"
 
 
@@ -762,10 +764,87 @@ def quant_label(f: dict, known: dict) -> str:
     return "; ".join(f"{name} {', '.join(x for x, share in v['forms'].items() if share >= 0.001)}" for name, v in g.items())
 
 
+ANDROID_ANCHOR = "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf"
+ANCHOR_BYTES = 396_705_472
+CUT_GLOB = "dashboard-tracked-v1-android-[0-9]*.cells"
+
+
+def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
+    """What Android rows take on a phone that holds none of their files, as the dashboard job counts a part
+    (dashboard_job.files_footprint): each file once, and a file LiteRT-LM runs on the CPU once more, for its weight
+    cache. A row that excludes the device takes nothing there."""
+    files, cached = {}, set()
+    for row in rows:
+        words = row.split()
+        opts = dict(w.split("=", 1) for w in words[4:])
+        if device in opts.get("exclude-on", "").split(":")[0].split(","):
+            continue
+        ref = f"{words[2]}/{opts['file']}"
+        if ref not in sizes:
+            raise ValueError(f"{ref}: no size in the list: the Android table cannot be cut into parts")
+        files[ref] = sizes[ref]
+        if words[1] == "litert-lm" and opts.get("backend") == "cpu":
+            cached.add(ref)
+    return (sum(files.values()) + sum(files[r] for r in cached)) / 1e9
+
+
+def android_cuts(d: dict) -> dict[Path, str]:
+    """The Android weekly table in parts, for the phones that cannot hold all of its files at once: the blocks of the
+    table (a same-bits set, the files a model follows) in its order, a new part where the next block would take a phone
+    over its part_gb. A set is never cut: its rows are compared with each other, so they run in one session. Each part
+    starts with the session anchor. No part_gb in the list: no parts."""
+    room = {k: v["part_gb"] for k, v in d["devices"].items() if v["platform"] == "android" and v.get("part_gb")}
+    if not room:
+        return {}
+    sizes = {(f"{catalog_id(f, {})}/{f['file']}" if f["runtime"] == "executorch" else ref_of(f)): f["bytes"]
+             for m in d["models"] for f in m["files"]}
+    sizes.update({x["ref"]: x["bytes"] for m in d["models"] for x in m.get("follow", []) if x.get("bytes")})
+    blocks = []
+    for line in platform_rows(d, "android", True)[0]:
+        if line.startswith("# --- "):
+            blocks.append([])
+        if line:
+            blocks[-1].append(line)
+    parts = []
+    for block in blocks:
+        rows = [x for x in block if x.startswith("android ")]
+        if not rows:
+            continue
+        over = {k: gb for k in room if (gb := row_gb(rows, sizes, k) + ANCHOR_BYTES / 1e9) > room[k]}
+        if over:
+            raise ValueError(f"{block[0].strip('# -')}: {over} GB, over the phone's part_gb")
+        last = [x for b in parts[-1] for x in b if x.startswith("android ")] if parts else []
+        if not parts or any(row_gb(last + rows, sizes, k) + ANCHOR_BYTES / 1e9 > gb for k, gb in room.items()):
+            parts.append([])
+        parts[-1].append(block)
+    out = {}
+    for n, blocks in enumerate(parts, 1):
+        rows = [x for b in blocks for x in b if x.startswith("android ")]
+        gb = ", ".join(f"{k} {row_gb(rows, sizes, k) + ANCHOR_BYTES / 1e9:.1f} of {room[k]:g}" for k in room)
+        head = [RUNG_MARK, f"# Part {n} of {len(parts)} of matrices/dashboard-tracked-v1-android.cells, cut by the size of the files.",
+                f"# GB of files and CPU weight caches: {gb}."]
+        out[ROOT / "matrices" / f"dashboard-tracked-v1-android-{n}.cells"] = "\n".join(
+            [*head, "", ANDROID_ANCHOR, *(x for b in blocks for x in ["", *b])]) + "\n"
+    return out
+
+
+def cuts_unscheduled(paths: list[Path]) -> list[str]:
+    """A phone that runs the Android table in parts runs all of them, and not the whole table too."""
+    errors, want = [], [p.relative_to(ROOT).as_posix() for p in paths]
+    for key, dev in json.loads(SCHEDULE.read_text())["devices"].items():
+        have = [e["cells"] for e in dev.get("extra_cells") or []]
+        named = [c for c in have if re.fullmatch(r"matrices/dashboard-tracked-v1-android-\d+\.cells", c)]
+        if named and (sorted(named) != sorted(want) or "matrices/dashboard-tracked-v1-android.cells" in have):
+            errors.append(f"schedule device {key}: names {', '.join(named)} of the Android table; its parts are {', '.join(want)}, "
+                          "without the whole table")
+    return errors
+
+
 def generated(d: dict, known: dict | None = None) -> dict[Path, str]:
     out = {ROOT / "matrices" / f"dashboard-tracked-{name}v1-{p}.cells": table(d, p, weekly)
            for p in PLATFORMS for name, weekly in (("", True), ("onchange-", False))}
     out[CATALOG] = catalog(d, known)
+    out.update(android_cuts(d))
     out.update(k_rungs(d))
     return out
 
@@ -916,6 +995,7 @@ def write(d: dict, known: dict | None = None) -> None:
     for path, content in outputs.items():
         write_if_changed(path, content)
     write_if_changed(SCHEDULE, schedule)
+    obsolete += [path for path in (ROOT / "matrices").glob(CUT_GLOB) if path not in outputs]
     for path in obsolete:
         if marked_rung(path):
             path.unlink()
@@ -987,6 +1067,8 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
     errors += [f"device {k}: scheduled, and neither in devices nor in devices_without_rows"
                for k in sorted(keys - set(d["devices"]) - set(d["devices_without_rows"]))]
     errors += [f"device {k}: platform {v['platform']}" for k, v in d["devices"].items() if v["platform"] not in PLATFORMS]
+    errors += [f"device {k}: part_gb is a positive number, of an Android phone" for k, v in d["devices"].items()
+               if "part_gb" in v and not (v["platform"] == "android" and type(v["part_gb"]) in (int, float) and v["part_gb"] > 0)]
     for m in d["models"]:
         where = m["id"]
         if not m["why"] or set(m["why"]) - WHY:
@@ -1125,6 +1207,9 @@ def check(d: dict) -> list[str]:
     for path, text in outputs.items():
         if not path.exists() or path.read_text() != text:
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
+    errors += cuts_unscheduled(list(android_cuts(d)))
+    errors += [f"{path.relative_to(ROOT)}: a part the list no longer makes: run scripts/model_list.py write"
+               for path in sorted((ROOT / "matrices").glob(CUT_GLOB)) if path not in outputs]
     if not errors:
         errors += coverage(d)
     return errors

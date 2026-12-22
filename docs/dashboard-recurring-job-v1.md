@@ -80,7 +80,8 @@ is tried again the next night, the week's order is whatever the devices
 allow, and the ledger says which device ran when. What the weekday map
 bought — one device per morning to review — is kept: one device per firing,
 and a long phone sitting started at 02:00 absorbs the 05:30 firing (launchd
-does not start a second instance while one runs).
+does not start a second instance while one runs). Since 2026-12-23 each
+phone has its own firing and the phones sit side by side (§12).
 
 Why weekly and not nightly:
 
@@ -251,7 +252,8 @@ firing with nothing pending — every device measured this week, or only the
 iPhone pending outside its window — exits 0 and leaves no ledger line; a
 firing whose pending devices are all held or detached leaves one under
 device `auto` (BUSY / DEVICE with the reasons) so the morning brief shows
-what to plug in. One device per firing; one sitting per device
+what to plug in. One device per firing (since 2026-12-23 each phone has its
+own firing, §12); one sitting per device
 (`logs/dashboard-job/.job.lock.<device>` — a second run on a device that is
 being measured exits 3 at once, while sittings on different devices run side
 by side; `auto` holds `.choose.lock` for the seconds of its choice so two
@@ -362,12 +364,14 @@ caches beside each bundle). The job compares free space with
 `storage_gb_full` and, when short, runs the split files
 (`dashboard-text-v1-android-{a,b1,b2}.cells`, each with the session anchor)
 one after another; before each half whose floor (`min_free_gb`: on the
-Pixel 8a the footprints measured at its first rotation on 2026-09-08 — a 15.4,
-b1 10.0, b2 13.2 GB; on the S26 still the 18 / 10 / 13 estimates, to be
+Pixel 8a the footprints its logs of 2026-12-09 and 2026-12-15 give: a 13.1 GB,
+b1 and b2 0.4 GB, since every row of theirs but the anchor is excluded there;
+on the S26 still the 18 / 10 / 13 estimates, to be
 replaced when it first runs split) is not met it
 deletes the *other* halves' pushed copies — models, the caches that share
 their prefix, and their `firstEver` markers — never this half's own and
-never a raw record. The job log carries, per half, the free space before and
+never a raw record (which copies may go and when, since 2026-12-23: §13). The
+job log carries, per half, the free space before and
 after it ran and the on-device footprint of its copies with their caches;
 that footprint is the measured floor.
 
@@ -945,10 +949,12 @@ retake's basis, but it takes a new hold); a keeper's hold (`--hold-held-by`:
 the job never writes into a hold it did not take); the Mac's measurement
 window (`quiet_lock`), which is not a device hold.
 
-Safety: the job writes only while the hold names its own pid, and replaces
-the file in one step (`os.replace` of a temp file in the same directory: a
-reader sees the old hold or the new, never a part), on one line with the
-hold's own keys first. Every reader of these files read them by key or
+Safety: the job writes only while the hold names its own pid, in one write
+into the very file it read, on one line with the hold's own keys first
+(`scripts/phone_line.py update_hold`, since 2026-12-23). Until then it
+replaced the file (`os.replace` of a temp file): a hold given back and taken
+by another lane between the read and the replace was overwritten by the
+sitting's. Every reader of these files read them by key or
 print them whole and ignore a key they do not know (checked 2026-10-26:
 `device_hold.py`, `queue_cli.py`, `hold_cli.py read`, `check_holds`, the
 lanes' drivers that `json.load` the hold, the iPhone gate scripts that read
@@ -1215,3 +1221,399 @@ first cell, the hold's basis carries `+ any re-run the gate adds for a cell of
 <verdict> — quarantined, re-run deferred: ~N min would end …, past the
 deadline 07:58:00 … ===` and leaves `GATE_DEFERRED.txt` at the payload dir's
 top, in `logs/dashboard-job/<date>-iphone18pro.log`.
+
+## 12. One firing per phone (2026-12-23)
+
+Until 2026-12-23 every firing took one device (§2, §3), so at most two phones
+sat on a night and the week's phone work queued behind itself. At the 02:00
+firing of 2026-12-22 the S26, the Pixel 8a and the Pixel 11 Pro were all
+candidates; the firing took the Pixel 11 Pro, which ran split t and left a,
+b1, b2 and tracked for later firings, and the S26 waited for the 05:30
+firing, which ran its split t and left eight runs (`ledger.tsv`, that day's
+auto log). One weekly round needs about 16.7 h on the S26, 16.8 h on the
+Pixel 8a and 16.6 h on the Pixel 11 Pro (`expected_hours`) and 7.2 h on the
+iPhone 18 Pro (its five parts), and every phone gives its hold back by 08:00.
+Nothing on the host needs the phones in turn: sittings on different devices
+have run side by side since 2026-09-08 (§3), the host-driver check reads which
+phone a driver drives, and the three phones sat side by side on
+2026-12-19 (`ledger.tsv`: the S26 and the Pixel 11 Pro from 16:13, the
+Pixel 8a from 16:58, all three 23:36-01:16).
+
+**What changed.** A slot in `schedule.json` may name a phone (`"only":
+"<key>"`). The slots that name the same phone are that phone's own firing: a
+launchd job of its own, label `com.edge-llm-bench.dashboard-v1.<key>`, that
+runs `./bench dashboard-job auto --only <key>` at those times. `--only` is the
+choice of `auto` (§3) among that one phone: its week, its window and idle
+hours, its holds and its line, its release_by, its retakes, its busy polls.
+The slots without `only` are the shared firing, as before:
+`./bench dashboard-job auto` under the label `com.edge-llm-bench.dashboard-v1`.
+The S26, the Pixel 8a and the Pixel 11 Pro have own firings at 02:00 and 05:30
+and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
+05:30 for the Mac and the lab units.
+
+- launchd starts no second instance of a label while it runs. A long sitting
+  therefore absorbs only its own phone's 05:30; the other phones' firings start
+  on time.
+- The shared firing alone asks the timing queue for the Mac's week. The queue
+  still holds one Mac sitting at a time (`queue_sittings`). The shared firing
+  also runs the lab units (§3). A phone's own firing does neither. Only phones
+  may have an own firing, and a schedule with own firings keeps at least one
+  shared slot (`check_slots`).
+- The shared firing leaves a phone to its own firing only while launchd holds
+  that firing (`launchctl print gui/<uid>/<label>` exits 0). Its report line
+  still shows what the phone's firing would find. While the firing is not
+  loaded, the shared firing takes the phone as before, and the line says
+  `its own firing … is not loaded in launchd, so the shared firing takes it`.
+  The schedule can reach the job's checkout before or after the plists are
+  installed, and no phone loses a night either way.
+- `./bench dashboard-job auto --dry-run` starts every device's line with the
+  firing that takes it and when that firing fires next, for example `[own
+  firing 02:00, 05:30: next 2026-12-23 02:00]` or `[shared firing 02:00, 05:30:
+  next …]`. `--as-installed` (dry run only) reads every own firing in the slots
+  as loaded: it shows a night after the plists are installed.
+  `./bench dashboard-job auto --only <key> --dry-run` prints that phone's plan.
+- An own firing's busy or not-ready ledger line names its phone, not `auto`.
+
+**One sitting per phone stays.** Nothing here runs two jobs on one phone:
+
+- the device lock `logs/dashboard-job/.job.lock.<key>`: a sitting holds it
+  for its whole length; a choice that finds it held reads the phone busy;
+- the choice lock `.choose.lock`: the firings that start at the same minute
+  choose one after another, and each takes its device's lock before the next
+  one chooses. The choice and its report lines are written under it, and the
+  shared firing reads which own firings launchd holds again at each choice,
+  with the lock held.
+  An `auto` invocation no longer probes every device before its first choice:
+  that probe took and let go of each device lock outside the choice lock;
+- the device hold through `hold_cli.py`, created exclusively, so a sibling
+  lane and a sitting never hold a phone together. Each of a phone's hold
+  names is created apart, so the sitting also takes the phone's other names
+  (`hold_also_check`) that are its alone: no other device of the schedule
+  names them, and no id is missing. A lane that holds the phone by such a
+  name then waits for the sitting. A name another phone shares (the two
+  iPhones' `.device_hold.iphone`) is only read. With its holds taken, the sitting reads the
+  other names again. When a live process took one meanwhile, the sitting gives
+  its holds back and polls as for any busy device;
+- the phone's line (since 2026-12-23): the sibling lanes queue for a phone in
+  a line beside its hold (`queue_cli.py`, next to `hold_cli.py`:
+  `<hold>.queue`). A keeper waiting there takes the hold within seconds of its
+  release. A sitting that would take the hold itself reads the phone busy
+  while one waits, and polls as for any busy device: at its choice, at its
+  preflight, and once more right before the hold, under the line's own lock
+  (`<hold>.queue.lock`, which `queue_cli.py` takes for every change of the
+  line), so a keeper that queued meanwhile goes first and one that queues
+  later finds the phone held. A lock file that cannot be opened means busy;
+  the hold is never taken past the line unlocked. A waiting keeper is an entry
+  whose `waiter` is a live process that started before the line's last write,
+  whose command line is this entry's `queue_cli.py wait <hold> <script> <owner
+  pid>`, and whose `owner` is alive. Not counted: entries with no live waiter, entries
+  without the field (older keepers, whose life cannot be read: a stale one
+  would stop the phone for good), and the entry of a live holder. A keeper's
+  sitting (`--hold-held-by`) holds the phone already and does not read the
+  line.
+
+The Mac's measurement window is unchanged: a phone sitting's host steps
+(pushes, scans, the page) wait for an open window as before (`host_stage`),
+whichever firing started the sitting.
+
+**Installing.** `python3 scripts/dashboard_plists.py --out <folder>` writes one
+plist per firing from the slots and the template
+`ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template`. It prints,
+for each label, the lines that install, check and disable it. It installs
+nothing: enabling a firing is the owner's step (§7). The shared firing's plist
+keeps its label, command and times, so the loaded one can stay. Each phone's
+own firing is a new label to bootstrap. Its launchd output goes to
+`logs/dashboard-job/launchd.<key>.out` and `.err`.
+`scripts/dashboard_job_selftest.py` ("own firings") pins all of the above.
+
+## 13. The phone's line, one part at a time, and the night's sends (2026-12-23)
+
+§12 gave each phone a firing of its own. That firing still only read the
+phone's line and polled while someone waited in it. This section has it wait
+in the line, give the phone back between parts, keep a free-space floor while
+a part runs, and send model files only outside the night's measuring hours.
+The settings are in `schedule.json` (`_line_doc`).
+
+Three questions come up at several steps of a sitting. Each has one answer in
+the code, and every step asks it there:
+
+- who has the phone: the job, from the first byte of the hold to its release
+  (`PhoneHold`; the facts more than one process reads are in
+  `scripts/phone_line.py`);
+- which model files a run needs, and whether the phone holds them: the runner
+  (`run_cell.cell_copies`, `run_cell.phone_states`), which also sends them;
+- whether a run can start now: `dashboard_job.part_state`.
+
+**Waiting in the line** (`own_firing_line`, default on). A phone's own firing
+(`auto --only <key>`, not a dry run) joins the phone's line through a keeper,
+`scripts/line_keeper.py`. `queue_cli.py` ranks a waiting entry by the start
+environment of its keeper process. The keeper is started with
+`QUIET_CLASS=bench` and without any `QUIET_LANE`, so the entry waits at the
+bench rank of the host's priority table, and the job's own processes keep their
+environment. The line's own rule decides the turn: rank, then arrival, then any
+`front` moves.
+
+The keeper only waits. In its turn it creates the hold in the job's name, says
+so and ends; no keeper runs during a sitting. From then on the hold is the
+job's, as in a sitting that takes it directly, and the sitting takes the
+phone's other hold names as in §12.
+
+- It waits only while the phone's `release_by` still leaves room for the
+  anchor phase and the next run that can start (below). The room is each run's
+  start length (`hold_eta.Sitting.start_length`) plus `GATE_RESERVE_S`. The
+  latest start is a time of day, not a length: the keeper takes no turn that
+  comes after it, and the job stops waiting for the keeper soon after it
+  whatever the keeper does. The ledger line (BUSY) then names the holder and
+  the entries served before it, with their ranks. Without a `release_by` the
+  wait is the busy window.
+- On every way out the keeper takes its own entry out of the line, never one
+  of another keeper, and a hold it had created goes back. A signal that comes
+  while the hold is being created is acted on when its record is written. A
+  keeper killed hard leaves an entry with no live waiter, which blocks no one
+  (`queue_cli.py`). The next keeper of the same script removes it as it joins,
+  in the same change of the line (the stale-entry rule). A second keeper of the
+  same sitting is refused and leaves the first one's entry as it is.
+- The shared firing and runs by hand take the hold directly, with the line
+  read under its lock as in §12. They see the own firing's keeper as a keeper
+  waiting. An own firing that finds a sitting by hand on its phone looks again
+  every busy poll, within the busy window, and joins the line after it.
+- `./bench dashboard-job auto --only <key> --dry-run` prints when the firing
+  would stop waiting and how the line stands now (`queue_cli.py list`).
+
+**The hold under a run.** Everything that uses the phone runs in a session of
+its own (`run_on_phone`). Its process groups are written into the hold before
+it starts and while it runs, those a nested `timeout` opens too. A job killed
+hard leaves its hold behind, and `device_hold.dead_hold` keeps the phone from
+other lanes until the last process of those groups is over; then the next
+keeper takes it. The job itself gives the phone back once, whatever ended the
+sitting (an error, a TERM, a stop between two names), and only after nothing of
+the run is left on this host: its processes, and its adb connections through
+the send limit's proxy. After a run that was cut short or ended with an error
+the job also looks for its engine in the phone's process list, since the end of
+an adb shell on this host does not end it. The engine gets 3 seconds to end by
+itself, then a TERM, then a KILL; what still runs after that is named in the
+log. If the hold stops naming the job while a run is on the
+phone, the run is stopped, its campaign is marked `LOST` and is not posted, and
+the other lane's hold is left as it is. The release estimate (§10) is written
+into the file that was read, so it can never land on a hold another lane has
+taken meanwhile.
+
+**Which run can start.** `part_state` answers for one run: it can start, or it
+was made or given up earlier in this firing, or a side build is missing, or its
+model files are not on the phone in the no-send window, or the free space is
+too small for it, or it would take the phone below its floor. The same answer
+is used for the time the firing may wait in the line, for the start test before
+the anchor phase, again when the phone is the sitting's, for the release
+estimate (§10: a run that cannot start is not counted), and right before each
+run. A run that cannot start therefore never holds up one that can, and the
+anchor phase does not run when no run can follow it. This check applies to
+every Android sitting, the shared firing's and those by hand too. A dry run
+plans what the sitting would do; when no run can start, it says so and plans
+as if each could.
+
+**One part per sitting.** A sitting of an own firing runs the anchor phase and
+one part. A device with storage halves always runs them as parts. After the
+part, the sitting checks the phone's line. If a keeper waits there, the sitting
+gives the phone back and the firing joins the line again for the next part.
+If none waits, the next part follows under the same anchor phase. A new
+sitting would run the anchor phase again: 20 to 25 min on the Pixel 8a, from
+its logs of 2026-12-15 and 2026-12-16. Set `own_firing_part_yield` to
+`"always"` to give the phone back after every part. Each sitting writes its
+own ledger line and goes to the post.
+
+A firing makes a run at most once, whatever came of it; what it lacks is left
+for a later firing. A sitting that made no payload run is not a measured
+sitting: it ends BUSY or DEVICE, nothing is posted, and the firing stops. A
+retake with no room that night stays pending and says so in the ledger; the
+week's runs go on. A retake counts as done only when its run was made with a
+record for every row.
+
+**Measured lengths.** A run's start length already took the larger of its
+counted length and its newest measured rounds. `hold_eta.history` used to read
+only the phone's newest 16 job logs. It now looks further back, up to 120
+logs, for a planned run that those 16 do not measure. From the older logs it
+takes only that run's own lengths.
+
+**The free-space floor during a part** (`free_floor_gib` per device: S26 60,
+Pixel 11 Pro 30, Pixel 8a 15). Before each part, the job checks what the part
+will still add to the phone: its footprint less what of it the phone already
+holds, and at least what it still sends plus 1 GB. Free space less that amount
+must stay at or above the floor; free space that cannot be read fails the
+check. A part that would go below is skipped that night, and the log line gives
+the figures. For example, the Pixel 8a's half `a` (13.1 GB) needs about 29 GB
+free before it starts when none of its copies is on the phone, since 15 GiB is
+16.1 GB. When no part passes, the firing runs nothing and writes a DEVICE
+ledger line with the figures.
+
+The footprint is the entry's `min_free_gb`, a measured value (the job logs what
+each part took), or the whole set's `storage_gb_full`. An entry without
+`min_free_gb` is counted from its files: each file once, and a file LiteRT-LM
+runs on the CPU once more, for the weight cache it writes beside it. That count
+is up to 20 % above what was measured for the halves of the weekly set. A value
+above the measured one keeps a part out that would fit, and one night of the
+week goes by.
+
+A weight cache belongs to the parts that run its file on the CPU. For a part
+that runs the file on the GPU only, a cache another part left there does not
+count as already on the phone, and it may go when room is short. A file whose
+rows the phone leaves out (`exclude-on`) does not count either.
+
+**The room for the next part.** A phone does not hold all of its week at once,
+so the copies on it change from part to part. When a part lacks room, for
+itself or for the phone's floor, these go, in this order, as many whole models
+with their caches as it needs:
+
+1. the copies of parts that have their admitted session of the week, less those
+   a part still to come needs too;
+2. in a sitting, for a storage half: the other halves' copies. In the evening
+   step: those of the week's parts that are not expected tonight, the last of
+   the week's order first (they are sent again on a later evening);
+3. in a sitting only: the copies no file of the phone's week uses.
+
+Nothing goes when all of that would not be enough, or before the part is known
+to start by its `release_by`. Never deleted: the part's own copies and the
+anchors', in the evening the copies of every part expected tonight and of every
+pending retake, at night the copies sent ahead for tonight or for a retake and,
+in the no-send window, those of every later part of the sitting. The evening
+step names only files of the phone's own weekly parts, so nothing another lane
+put on the phone goes. Every deletion is a log line with its size, and each is
+made with the phone held.
+
+Step 2 of the evening is what gets a phone from one week into the next: on a
+Monday nothing of the new week is done, and the last week's copies still fill
+the phone. `scripts/dashboard_job_selftest.py` walks whole weeks of evenings and
+nights with the real schedule, file sizes and run lengths
+(`scripts/testdata/phone-week.json`) and prints for each phone which parts ran,
+which never did and why. A new model in a phone's weekly files needs its size
+there.
+
+**The followed models' table in parts.** `matrices/dashboard-tracked-v1-android.cells`
+takes about 38 GB on the Pixel 8a and 45 GB on the S26, more than either can
+make free. `scripts/model_list.py write` also writes it in parts by size,
+`matrices/dashboard-tracked-v1-android-<n>.cells` (`docs/model-list.md`,
+`part_gb`). A phone runs the parts when its `extra_cells` name all of them in
+place of the whole table, each with a tag of its own and without a
+`min_free_gb`.
+
+**The send limit** (`pc_send_limit`: 8 MB/s for the two Pixels). This host
+reaches the Pixels through the Windows PC's adb server, over a link that
+other work on the PC shares. `adb push` has no rate option, so the job puts a
+proxy in front of that server (`scripts/adb_throttle.py`). The proxy passes
+every adb connection on unchanged and lets the bytes sent toward the PC flow
+only as fast as a token bucket allows. The bucket is one file under a lock
+(`logs/dashboard-job/.pc-send-bucket`), so both phones' jobs and the evening
+step share one budget. A connection that ends by an error is ended both ways,
+and what a stopped send had still on its way is dropped. The start tests count
+a send at the phone's share (the rate divided by the number of phones named): a
+part whose copies are not on the phone needs that time first. Set `mb_per_s` to
+0 or the setting to null when the link is wired again.
+
+**No sends in the night** (`no_send_window`: 02:00 to 07:00). While the window
+is open the job sends no model file from this host to any phone:
+
+- before the anchor phase, the anchors' copies must be on the phone;
+- a file this host has no copy of cannot come at all, since nothing is
+  downloaded. One log line names it; its rows stay out (the runner fails them at
+  once, and the session's `cells_with_records` shows it) and the rest of the part
+  runs. Only a part of which nothing is left, or whose anchor lacks its file,
+  does not run;
+- a part with any other copy missing waits for the window's end or another
+  night, and the log names the copies. A copy counts as missing when the runner would send
+  it: it is not there, its size or its checksum differs, or one file of a
+  folder is absent. Copies this host built itself (a `file=` path, an
+  ExecuTorch export, an ONNX folder) count like those of the Hub cache;
+- before the window, a part whose sends would not be over at its start waits
+  too;
+- a part that starts before the window and may still run when it opens (a run by
+  hand in the evening) gets all its missing files before its first row. The
+  runner alone would send each file when its row comes, and the later rows would
+  find the window open;
+- as a guard, the runner (`run_cell.push_verified`) refuses a model push while
+  the window is open (`BENCH_NO_SEND_WINDOW`). It reads the clock again right
+  before the push, since the push may have waited for this host's measurement
+  window. A push that is still running when the window opens is stopped, and its
+  part of the file leaves the phone.
+
+Prompts and tokenizers are small inputs and still go. The iPhone app
+downloads its own models on the phone; the job sends it no model file.
+
+**A start after the night.** `release_by` is the end of the night a firing
+belongs to. A firing that starts after it (the host slept through the night)
+does not take the next night's: the phone is reported as "too late" and nothing
+runs. A run by hand names the device, or gives `--release-by`.
+
+**The evening step** (`evening_send`: 20:30 to 01:50). `./bench dashboard-job
+auto --only <key> --evening-send` sends ahead the copies that tonight's
+expected parts do not find on the phone. The expected parts are the pending
+retakes, which the firing runs first, and then what the week of the phone's next
+firing still lacks (on a Sunday evening: the new week; none when the week is
+done), as far as they end by the phone's `release_by` from that firing, one
+sitting each, counted as the firing counts them.
+
+- A part that cannot run tonight (too little room, no file of it on this host, a
+  send that failed) gives its hours to the next one, as the firing passes over
+  it at night. The log names the reason and the new list of the night. Its own
+  copies on the phone may then go for the others, a retake's never.
+- When a sitting by hand has the phone as the step begins, the step looks again
+  every `busy_poll_minutes` until its end.
+
+- It sends one file per turn in the phone's line and gives the phone back
+  between files, so short phone checks can get in between.
+- What to send is decided with the phone held, from the files and the free
+  space as they are then. The floor is held against everything this part and
+  the parts before it still add, their caches included.
+- It sends the very file this host checked, under the send limit and with the
+  runner's own checks: the file of the Hub cache at the row's revision, an
+  export, each file of a folder. Nothing is downloaded: a file this host lacks
+  is named in one line and the part's other files are sent.
+- It makes room for a part's files as described above, also for a part whose
+  files are all there and that lacks room for its caches.
+- A copy of the right size whose checksum marker is missing is hashed the first
+  time a sitting holds the phone, and the hash that was found is written as its
+  marker. A wrong copy is then known as one, and the next evening sends it again.
+- A part gets its files only when all of them would be over by the end of the
+  step. A send still running at 01:50 is stopped with
+  every process it started.
+- What is on the phone for tonight's parts and the retakes is listed for the
+  night in `logs/dashboard-job/sent-ahead-<key>.json`, and no cleanup deletes
+  those copies that night. The step's log is
+  `logs/dashboard-job/<date>-<key>-evening.log`.
+- `scripts/dashboard_plists.py` renders one evening plist per Android phone
+  with an own firing (label `com.edge-llm-bench.dashboard-v1.<key>.evening`).
+  Installing it is the owner's step, as in §12.
+
+**A timing run on this computer.** A send costs this host some CPU time, which
+a timing run on it would count as noise. When `ops/local-paths.json` (this
+machine's own, not in the repository) has the key `mac_timing_lock`, the path
+of a file that says a timing run is using this computer, the evening sends wait
+for it:
+
+- While the file holds a line, the proxy (`scripts/adb_throttle.py`) lets
+  nothing of a model file through. When the line is gone the send goes on at its
+  rate. The connection stays open, so adb sees a slow link. A phone on this
+  host's own cable is reached through such a proxy too, without a rate limit.
+- Commands and small inputs (the first 1 MB of a connection) always pass: a file
+  check that waited would look like a phone that does not answer.
+- A line that names a process (`pid N`) which is gone does not count.
+- The pause does not count as the send's own time. A send that needs more than
+  45 minutes of its own time is stopped as stuck. One that still waits at 01:50
+  is stopped there like any other, and its part of the file leaves the phone.
+- The log line of the file says how long it was paused in all.
+- The phone stays held during a pause.
+
+Without the key nothing waits. A sitting's own sends do not use it: they wait
+for the host's measurement window before they start (`host_stage`).
+
+One limit. A retake is sent for on the evenings before it runs, so one queued
+after the evening step, with a file that is not on the phone, waits for the
+night after the next evening. A retake that finds no room stays pending until it
+expires.
+
+`scripts/dashboard_job_selftest.py` pins the behaviour above ("the phone's
+line", "the phone's hold under a run", "a timing run on this computer", "the runs
+of a night", "the evening", "the room on the phone", "the evening before a
+retake", "whole weeks", "the night"). The line cases need the sibling lanes'
+`queue_cli.py`,
+`device_hold.py` and `hold_cli.py`: the folder `EDGE_LLM_BENCH_LINE_TOOLS`
+names, or the one of `schedule.json`'s `hold_cli`. They run on macOS and Linux
+and are skipped where neither has the tools.

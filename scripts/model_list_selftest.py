@@ -10,6 +10,7 @@ import copy
 import hashlib
 import io
 import json
+import re
 import struct
 import sys
 import tempfile
@@ -469,6 +470,55 @@ def extra_runtime_cases(d: dict, root: Path) -> None:
            ([], {}, [[], [], []]), "no export, rungs or extra rows for an incomplete set")
 
 
+def cut_cases(d: dict) -> None:
+    """The Android table in parts by the size of their files."""
+    outputs = ml.android_cuts(d)
+    whole = [x for x in ml.table(d, "android", True).splitlines() if x.startswith("android ") and x != ml.ANDROID_ANCHOR]
+    parts = [[x for x in text.splitlines() if x.startswith("android ")] for text in outputs.values()]
+    eq([x for rows in parts for x in rows[1:]], whole, "the parts hold the Android table's rows once each, in its order")
+    eq({rows[0] for rows in parts}, {ml.ANDROID_ANCHOR}, "every part starts with the session anchor")
+    eq([p.name for p in outputs], [f"dashboard-tracked-v1-android-{n}.cells" for n in range(1, len(parts) + 1)], "their names")
+    sets = [re.findall(r"^# --- (.*) ---$", text, re.M) for text in outputs.values()]
+    eq(len(sum(sets, [])), len(set(sum(sets, []))), "no set is in two parts")
+    sizes = {**{ml.ref_of(f): f["bytes"] for m in d["models"] for f in m["files"]},
+             **{x["ref"]: x["bytes"] for m in d["models"] for x in m.get("follow", []) if x.get("bytes")},
+             "unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_K_M.gguf": ml.ANCHOR_BYTES}
+    room = {k: v["part_gb"] for k, v in d["devices"].items() if v.get("part_gb")}
+    eq(sorted(room), ["pixel8a", "s26"], "the phones that cannot hold the whole table")
+    eq([k for rows in parts for k, gb in room.items() if ml.row_gb(rows, sizes, k) > gb], [], "each part fits every one of them")
+    eq(all(ml.row_gb(parts[0], sizes, k) < ml.row_gb(whole, sizes, k) for k in room), True, "and the whole table is larger")
+    pair = ["android litert-lm r/a short-chat backend=cpu file=f", "android litert-lm r/a long backend=gpu file=f",
+            "android llama.cpp r/b short-chat file=g exclude-on=p:too-large"]
+    eq((round(ml.row_gb(pair, {"r/a/f": 2e9, "r/b/g": 5e9}, "p"), 3), round(ml.row_gb(pair, {"r/a/f": 2e9, "r/b/g": 5e9}, "q"), 3)),
+       (4.0, 9.0), "a file counts once, once more for a CPU weight cache, and not where the phone leaves the row out")
+    small = copy.deepcopy(d)
+    small["devices"]["pixel8a"]["part_gb"] = 2
+    raises("a set larger than a part stops the write", lambda: ml.android_cuts(small), "over the phone's part_gb")
+    unsized = copy.deepcopy(d)
+    for x in [x for m in unsized["models"] for x in m.get("follow", [])]:
+        x.pop("bytes", None)
+    raises("a file with no size stops the write", lambda: ml.android_cuts(unsized), "no size in the list")
+    free = copy.deepcopy(d)
+    for v in free["devices"].values():
+        v.pop("part_gb", None)
+    eq(ml.android_cuts(free), {}, "no part_gb, no parts")
+    wrong = copy.deepcopy(d)
+    wrong["devices"]["m4max"]["part_gb"], wrong["devices"]["s26"]["part_gb"] = 10, "25"
+    eq([e for e in ml.validate(wrong) if "part_gb" in e], ["device m4max: part_gb is a positive number, of an Android phone",
+                                                          "device s26: part_gb is a positive number, of an Android phone"],
+       "part_gb is checked")
+    names = [p.relative_to(ml.ROOT).as_posix() for p in outputs]
+    with tempfile.TemporaryDirectory() as t:
+        schedule = Path(t) / "schedule.json"
+        got = []
+        for cells in (names, ["matrices/dashboard-tracked-v1-android.cells"], names[1:],
+                      [*names, "matrices/dashboard-tracked-v1-android.cells"], [*names, names[0].replace("-1.", "-99.")]):
+            schedule.write_text(json.dumps({"devices": {"s26": {"extra_cells": [{"cells": c} for c in cells]}, "x": {}}}))
+            with patch.object(ml, "SCHEDULE", schedule):
+                got.append(len(ml.cuts_unscheduled(list(outputs))))
+        eq(got, [0, 0, 1, 1, 1], "a phone runs all parts, or the whole table, never some of them or both")
+
+
 def rung_cases(d: dict) -> None:
     rows = [f"mac litert-lm model-{i} long-context-1024-gen256 runs=4 cooldown=60" for i in range(3)]
     eq(ml.k_rung_groups({"params_b": 12, "mac_row_minutes": 12}, rows),
@@ -509,6 +559,9 @@ def rung_cases(d: dict) -> None:
         old_large.write_text(ml.RUNG_MARK + "\nold unsplit rung\n")
         manual = rung_dir / "m4max-k-manual.cells"
         manual.write_text("# manual rung\n")
+        old_part, own_part = (root / "matrices" / f"dashboard-tracked-v1-android-{n}.cells" for n in (98, 99))
+        old_part.write_text(ml.RUNG_MARK + "\nold part\n")
+        own_part.write_text("# written by hand\n")
 
         def snapshot():
             return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -567,6 +620,7 @@ def rung_cases(d: dict) -> None:
             eq(stale.exists(), False, "a stale marked rung is removed")
             eq(old_large.exists(), False, "the marked unsplit rung is removed after splitting")
             eq(manual.read_bytes(), b"# manual rung\n", "a stale unmarked rung survives")
+            eq((old_part.exists(), own_part.exists()), (False, True), "a part the list no longer makes goes, a file made by hand stays")
             eq(all(p.read_text() == outputs[p] and ml.marked_rung(p) for p in paths), True,
                "each generated rung contains its ownership marker")
             new_list = json.dumps([p.relative_to(root).as_posix() for p in paths])
@@ -821,6 +875,7 @@ def main() -> int:
     import unittest, model_bits_selftest  # noqa: E401 - run here, so the one CI step covers it
     ran = unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.loadTestsFromModule(model_bits_selftest))
     eq((ran.testsRun > 0, ran.wasSuccessful()), (True, True), "model_bits_selftest.py")
+    cut_cases(d)
     rung_cases(d)
     with tempfile.TemporaryDirectory() as tmp:
         try:

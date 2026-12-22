@@ -47,7 +47,7 @@ operator did by hand for the first pass, in this order:
               device that ran the same engine build (none: first session on that
               build): short / collapse / thermal rules (schedule.json "admission")
   phase B     ./bench matrix <dashboard cells>        -> <campaign>   (or one run per
-              storage half, rotating pushed model copies out between halves; or the
+              storage half, deleting other pushed copies when one lacks room (§13); or the
               sitting's part, <campaign> = <date>-dashboard-v1-<device>-<part tag>)
   close       SESSION.json in every campaign dir it created, a ledger line under
               logs/dashboard-job/, DASHBOARD.md re-rendered, hold released
@@ -61,6 +61,22 @@ Busy and aborted sittings retry inside the firing's window per schedule.json
 on different devices run side by side, a second run on a device already being
 measured exits 3 at once, and `auto` holds .choose.lock while it picks so two
 autos never pick the same device.
+
+A phone's own firing (since 2026-12-23, docs/dashboard-recurring-job-v1.md §12): a slot of
+schedule.json "slots" with "only": <phone key> is a launchd firing of its own,
+`./bench dashboard-job auto --only <key>`: the same choice restricted to that one phone (its week,
+window, idle hours, holds, its line, release_by), so the phones run side by side, one firing each.
+While that firing is loaded in launchd (label com.edge-llm-bench.dashboard-v1.<key>), the shared
+firing (`auto` with no --only) leaves the phone to it and only reports what it would find there;
+while it is not loaded, the shared firing takes the phone as before. Only the shared firing puts
+the Mac's week into the timing queue and runs the lab units. `auto --dry-run` prints every device's
+next firing; --as-installed (dry run only) reads every own firing in the slots as loaded.
+
+Since 2026-12-23 (design §13) a phone's own firing waits in the phone's line (scripts/line_keeper.py), runs one part per
+sitting and joins the line again for the next; on every Android sitting one function (part_state) says which run can
+start: its model files on the phone in the no-send window, its room, the phone's free-space floor. The hold names this
+process from its first byte to its release (PhoneHold), and all that runs on the phone runs under it (run_on_phone).
+`auto --only <key> --evening-send` sends the night's missing model files ahead.
 
 --hold-held-by <pid> (one device, never `auto`): the device hold is already taken by that live
 pid (a keeper script that queued for the phone through the sibling lane's queue); the job
@@ -112,6 +128,7 @@ the next run 1 rebuilds the cache unlabelled and pools as speed.
 """
 import argparse
 import collections
+import contextlib
 import csv
 import datetime
 import fcntl
@@ -120,12 +137,16 @@ import hashlib
 import importlib.util
 import json
 import os
+import queue
 import re
 import shlex
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -138,8 +159,11 @@ from bench_common import tilde  # noqa: E402
 import hold_eta  # noqa: E402
 import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
+import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
+import phone_line  # noqa: E402
 from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
+from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 
 PY = sys.executable
@@ -211,8 +235,44 @@ class TooLate(Exception):
     `auto` passes the device over for this firing, a device by key exits 3."""
 
 
+class NoSend(TooLate):
+    """In the no-send window (§13) the sitting would need a model copy sent to the phone first: nothing started, the
+    phone given back; `auto` passes the phone over as for release_by. The text names the copies."""
+
+
+class FloorShort(Exception):
+    """No part left tonight keeps the phone's free-space floor while it runs (§13): nothing started, the phone given
+    back; the text has the figures."""
+
+
+class NoRoom(Exception):
+    """A phone's own firing waited in the phone's line (§13) past the latest start its release_by leaves for the
+    anchor phase and one part: it has left the line; the text names what it waited behind."""
+
+
+class HoldLost(Busy):
+    """The phone's hold no longer names this sitting (removed by a person, or taken by another lane): nothing is started
+    on the phone under it, and what runs there is stopped."""
+
+
+class Stopped(SystemExit):
+    """A TERM or HUP (launchctl bootout, a logout) while a phone is held: the sitting ends as on any error, what runs on
+    the phone stopped and the phone given back (stoppable)."""
+
+
 # --hold-held-by: the pid that took the device hold for this sitting (None = the job takes it)
 HOLD_KEEPER = None
+# a dry run of a phone's own firing (§13, main: args.line_preview): its preflight reads a holder or a waiting keeper as
+# what the firing would wait behind in the line, not as busy
+LINE_PREVIEW = False
+# the line keeper (scripts/line_keeper.py), the script name its line entry and the hold carry (the job's own hold's),
+# how often it says what it waits behind, and how long past its latest time a keeper or a send still has for its last word
+LINE_KEEPER = os.path.join(ROOT, "scripts", phone_line.KEEPER_NAME)
+LINE_SCRIPT = "edge-llm-bench/scripts/dashboard_job.py"   # each phone has its own line: the job's name is enough
+LINE_REPORT_S = 300
+LINE_GRACE_S = 30
+# attempt()'s reason, with exit 0 and no campaign dir, when an own firing has made or given up every run left
+NOTHING_LEFT = "nothing left this firing can run"
 
 
 # ---------------------------------------------------------------- utilities
@@ -241,33 +301,44 @@ def sh(cmd, timeout=60, env=None, cwd=ROOT):
         return 127, str(e)
 
 
+def no_send_start(now=None):
+    """The next start of the no-send window from `now` (None when no window is set)."""
+    if not NO_SEND:
+        return None
+    now = now or datetime.datetime.now()
+    a = datetime.datetime.combine(now.date(), datetime.time(int(NO_SEND[0][:2]), int(NO_SEND[0][3:])))
+    return a if a > now else a + datetime.timedelta(days=1)
+
+
+@contextlib.contextmanager
+def stoppable(on=True):
+    """While a phone is held (`on`): TERM and HUP raise Stopped in the main thread, so the sitting's own cleanup runs (a
+    plain TERM ends this process at once and leaves its run on the phone). Once: a second one during the cleanup is
+    ignored."""
+    if not on or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    sigs = (signal.SIGTERM, signal.SIGHUP)
+
+    def stop(signum, _frame):
+        for s in sigs:
+            signal.signal(s, signal.SIG_IGN)
+        raise Stopped(128 + signum)
+    before = {s: signal.signal(s, stop) for s in sigs}
+    try:
+        yield
+    finally:
+        for s, h in before.items():
+            signal.signal(s, h if h is not None else signal.SIG_DFL)
+
+
 def expand(p):
     return os.path.expanduser(p) if p else p
 
 
-def pid_alive(pid):
-    try:
-        os.kill(int(pid), 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except (ValueError, TypeError, OSError):
-        return False
-    return True
-
-
 def read_hold(path):
-    """None = no hold; {} = unowned legacy hold; dict = owned hold (sibling
-    lane's device_hold.py format: {pid, script, device, started})."""
-    path = expand(path)
-    if not path or not os.path.exists(path):
-        return None
-    try:
-        text = open(path).read().strip()
-        return json.loads(text) if text else {}
-    except (OSError, ValueError):
-        return {}
+    """phone_line.read_hold of a schedule path (~ expanded): None = no hold; {} = unowned; dict = owned."""
+    return phone_line.read_hold(expand(path))
 
 
 def pgrep(pattern):
@@ -429,11 +500,12 @@ def missing_id(dev):
     return None
 
 
-def check_holds(dev, dry):
+def check_holds(dev, dry, line=True):
     """A live foreign pid in any of the device's hold files = busy. An
     unowned zero-byte hold cannot be attributed and is treated as busy too
     (someone's driver wrote it; leaving it alone costs a slot, taking the
-    phone costs a measurement)."""
+    phone costs a measurement). With `line` and no keeper's hold, a keeper
+    waiting in the phone's line = busy too (line_waiting)."""
     for path in [dev.get("hold")] + list(dev.get("hold_also_check", [])):
         if not path:
             continue
@@ -456,18 +528,92 @@ def check_holds(dev, dry):
         if HOLD_KEEPER is not None and same_pid(h.get("pid"), HOLD_KEEPER):
             log(f"hold kept by keeper pid {HOLD_KEEPER} at {path} — the sitting's own")
             continue
-        if h.get("pid") not in (None, os.getpid()) and pid_alive(h.get("pid")):
-            raise Busy(f"device held by pid {h.get('pid')} ({h.get('script')}) "
-                       f"since {h.get('started')}: {path}")
+        if same_pid(h.get("pid"), os.getpid()):
+            continue    # this sitting's own (hold_acquire reads the holds again with it taken)
+        if h.get("pid") is not None and pid_alive(h.get("pid")):
+            why = f"device held by pid {h.get('pid')} ({h.get('script')}) since {h.get('started')}: {path}"
+            if dry and LINE_PREVIEW:
+                # a dry run of a phone's own firing (§13): the firing waits in the line for this holder, and its
+                # sitting reads the holds once its keeper holds the phone; the plan goes on as from that turn
+                log(f"{why}: the own firing would wait for it in the phone's line [dry-run]")
+                continue
+            raise Busy(why)
         log(f"stale hold from pid {h.get('pid')} ({h.get('script')}) at {path} — "
             "not live; the acquire step will clear it" + (" [dry-run]" if dry else ""))
+    if line and HOLD_KEEPER is None and not phone_line.names_pid(expand(dev.get("hold")), os.getpid()):
+        # the hold is free (or stale): a keeper waiting in the phone's line takes it next, not this sitting (a
+        # sitting that has the phone already has had its turn: the keepers behind it wait for it)
+        why = line_waiting(dev)
+        if why and dry and LINE_PREVIEW:
+            log(f"{why}: the own firing would wait in the line with it [dry-run]")
+        elif why:
+            raise Busy(why)
 
 
-def same_pid(a, b):
+def line_waiting(dev):
+    """Why the phone's waiting line makes it busy for a sitting that would take the hold itself, or None.
+    The sibling lanes queue for a shared phone in a line beside its hold (queue_cli.py, next to hold_cli.py:
+    <hold>.queue, a JSON list). An entry whose `waiter` is a live `queue_cli.py wait` is a keeper polling for
+    the hold, which takes it within seconds of its release; a sitting does not step in front of it (since
+    2026-12-23, when each phone got its own firing, §12; hold_acquire reads the line again under its lock).
+    Not counted: an entry with no live waiter (a place kept before its keeper starts, or a keeper gone: its
+    `owner` pid dead; a waiter pid that started after the line's last write or whose command line is not this
+    entry's `queue_cli.py wait <hold> <script> <owner>`, a reused pid of a wait killed hard), an entry without the field (a keeper of a version before
+    2026-10-05, whose life cannot be read: a stale one would stop the phone for good) and the entry of a live
+    holder (running; a dead holder's hold is free for the line, as queue_cli.py reads it). Only the device's
+    own hold has a line here; a keeper's sitting (--hold-held-by) holds the phone already."""
+    path = expand(dev.get("hold"))
+    if not path:
+        return None
+    line = os.path.abspath(path) + ".queue"
     try:
-        return int(a) == int(b)
-    except (TypeError, ValueError):
-        return False
+        with open(line, encoding="utf-8") as fh:
+            entries = json.load(fh)
+        written = os.stat(line).st_mtime
+    except (OSError, ValueError):
+        return None
+    if not isinstance(entries, list):
+        return None
+    holder = read_hold(path) or {}
+    running = holder.get("script") if holder.get("script") and pid_alive(holder.get("pid")) else None
+    for e in entries:
+        if not isinstance(e, dict) or (running and e.get("script") == running):
+            continue
+        w = phone_line.keeper_waits(e, path, written)
+        if w is not None:
+            return (f"a keeper waits in the phone's line ({e.get('script', '?')}, pid {w}, queued "
+                    f"{e.get('enqueued', '?')}): {line}")
+    return None
+
+
+@contextlib.contextmanager
+def line_lock(path, wait_s=30):
+    """The phone's line held still: the exclusive flock queue_cli.py takes on <hold>.queue.lock for every change
+    of the line, for at most `wait_s` (it holds it for a load and a save); Busy past that, and Busy when the
+    lock file can be neither made nor opened (the hold is never taken past the line unlocked)."""
+    lock = os.path.abspath(path) + ".queue.lock"
+    fd = None
+    for flags in (os.O_RDWR | os.O_CREAT, os.O_RDONLY):   # a lock file another user made: read-only flocks too
+        try:
+            fd = os.open(lock, flags, 0o666)
+            break
+        except OSError as e:
+            why = e
+    if fd is None:
+        raise Busy(f"the phone's line lock could not be opened ({why}): {lock}")
+    try:
+        end = time.time() + wait_s
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.time() >= end:
+                    raise Busy(f"the phone's line stayed locked for {wait_s} s: {lock}")
+                time.sleep(0.2)
+        yield
+    finally:
+        os.close(fd)
 
 
 def keeper_hold_problem(dev, pid):
@@ -530,16 +676,150 @@ def android_server(serial):
     return None, None
 
 
-def use_adb_server(serial):
+def use_adb_server(serial, key=None, evening=False):
     """Point this process and every tool it starts (run_campaign, run_cell, adb) at the server that
-    lists the serial. One device per firing, so a process-wide setting is safe."""
-    socket, _ = android_server(serial)
+    lists the serial. One device per firing, so a process-wide setting is safe. A phone the send limit
+    names (send_rate) is reached through this process's throttling proxy in front of the PC's server
+    (scripts/adb_throttle.py, §13). `evening`: the evening step, whose sends also wait while a timing run uses this
+    computer (timing_run_file): any phone is reached through a proxy then, one behind this host's own server too."""
+    socket, state = android_server(serial)
+    limited = bool(key is not None and send_rate(key) and socket == PC_ADB_SOCKET)
+    timing = timing_run_file() if evening and state else ""
     if socket:
         os.environ["ADB_SERVER_SOCKET"] = socket
         if socket != _LOCAL_ADB_SOCKET:
             log(f"{serial}: reached through the PC's adb server ({socket})")
     else:
         os.environ.pop("ADB_SERVER_SOCKET", None)
+    if limited or timing:
+        # the PC's link, also when the caller's own ADB_SERVER_SOCKET names it
+        os.environ["ADB_SERVER_SOCKET"] = send_proxy(socket or OWN_ADB_SOCKET, limited, timing)
+    if limited:
+        log(f"{serial}: model sends held to {SEND_LIMIT['mb_per_s']:g} MB/s with the other phones of the "
+            f"limit ({', '.join(SEND_LIMIT['phones'])}), through {os.environ['ADB_SERVER_SOCKET']}")
+    if timing:
+        log(f"{serial}: model sends wait while a timing run uses this computer")
+
+
+# where adb's own server listens when nothing names another
+OWN_ADB_SOCKET = "tcp:127.0.0.1:5037"
+
+
+def timing_run_file():
+    """This machine's file that holds a line while a timing run uses the computer (BENCH_MAC_TIMING_LOCK, else LOCAL_PATHS'
+    "mac_timing_lock"), or "": the evening step waits for none."""
+    return os.path.expanduser(os.environ.get("BENCH_MAC_TIMING_LOCK", "")) or local_path("mac_timing_lock")
+
+
+# the send limit on the PC's link (schedule.json pc_send_limit, §13): {"mb_per_s": total MB/s, "phones": [keys]};
+# None = off. Set by main() from the schedule
+SEND_LIMIT = None
+# a phone outside the limit is counted at this rate for a send's time: the Galaxy S26's pushes over its own cable ran at
+# 30-34 MB/s on 2026-12-22, taken lower for a margin
+UNLIMITED_SEND_B_S = 25e6
+_PC_PROXY = {}
+
+
+def send_rate(key):
+    """Bytes a second a model send to phone `key` is counted at in a start test: its share of the limit (the total
+    over the phones it names, as when they all send), or None when the limit is off or does not name it."""
+    lim = SEND_LIMIT
+    if not lim or key not in lim.get("phones", []):
+        return None
+    return float(lim["mb_per_s"]) * 1e6 / max(len(lim["phones"]), 1)
+
+
+def send_pace(key):
+    """Bytes a second a model send to phone `key` is counted at when its time decides something: send_rate, else
+    UNLIMITED_SEND_B_S."""
+    return send_rate(key) or UNLIMITED_SEND_B_S
+
+
+def send_proxy(target, limited, timing):
+    """This process's proxy in front of the adb server at `target` (started once) -> its socket: within the send limit when
+    `limited`, waiting for a timing run's end when `timing` names the file that says so."""
+    p = _PC_PROXY.get((target, limited, timing))
+    if p is None:
+        p = _PC_PROXY[(target, limited, timing)] = adb_throttle.Proxy(
+            target,
+            adb_throttle.Bucket(os.path.join(LOG_DIR, ".pc-send-bucket"), float(SEND_LIMIT["mb_per_s"]) * 1e6)
+            if limited else None,
+            adb_throttle.TimingRun(timing) if timing else None)
+    return p.socket
+
+
+def sends_paused():
+    """Seconds this process's sends have waited for a timing run on this computer, in all."""
+    return sum(p.paused() for p in _PC_PROXY.values())
+
+
+def drop_sends():
+    """End what is still on its way through this process's proxies (adb_throttle.Proxy.drop_connections): called when
+    nothing of a run is left on this host, before the phone can go back."""
+    for p in _PC_PROXY.values():
+        n = p.drop_connections()
+        if n:
+            log(f"{n} adb connection{'s' if n != 1 else ''} left open by the run ended")
+
+
+def send_seconds(key, dev, runs):
+    """{stage key: seconds} the model copies each matrix run still sends to phone `key` take at its share of the send
+    limit (send_rate; the copies not on the phone, sized from the host's Hub cache: android_push_need_gb), for the
+    start tests (hold_eta.Sitting send); {} when the limit does not name the phone."""
+    rate = send_rate(key)
+    if not rate or dev.get("platform") != "android":
+        return {}
+    out = {}
+    for kind, cells, _ in runs:
+        if kind == "matrix" and f"{kind}|{cells}" not in out:
+            need, _ = android_push_need_gb(dev["serial"], cells, dev)
+            if need:
+                out[f"{kind}|{cells}"] = need * 1e9 / rate
+    return out
+
+
+def check_send_limit(lim):
+    """schedule.json pc_send_limit -> the setting, or None when off (absent, null, mb_per_s 0); ValueError when
+    malformed."""
+    if lim is None:
+        return None
+    if not isinstance(lim, dict):
+        raise ValueError("pc_send_limit must be an object")
+    rate, phones = lim.get("mb_per_s"), lim.get("phones")
+    if not isinstance(rate, (int, float)) or isinstance(rate, bool) or rate < 0:
+        raise ValueError("pc_send_limit.mb_per_s must be a number >= 0 (0: off)")
+    if not isinstance(phones, list) or not all(isinstance(p, str) for p in phones):
+        raise ValueError("pc_send_limit.phones must be a list of device keys")
+    return lim if rate > 0 and phones else None
+
+
+# the no-send window (schedule.json no_send_window, §13): ("HH:MM", "HH:MM") while the job sends no model file from
+# this Mac to any phone; None = off. Set by main() from the schedule
+NO_SEND = None
+
+
+def check_no_send(win):
+    """schedule.json no_send_window -> (from, to) "HH:MM", or None when off (absent, null); ValueError when
+    malformed."""
+    if win is None:
+        return None
+    if not isinstance(win, dict) or not all(isinstance(win.get(k), str) and re.fullmatch(r"\d\d:\d\d", win[k])
+                                            for k in ("from", "to")):
+        raise ValueError('no_send_window must be {"from": "HH:MM", "to": "HH:MM"} (or null: off)')
+    return win["from"], win["to"]
+
+
+def no_send_until(now=None):
+    """The end of the no-send window when `now` is inside it, else None (a window past midnight wraps)."""
+    if not NO_SEND:
+        return None
+    now = now or datetime.datetime.now()
+    a, b = (datetime.datetime.combine(now.date(), datetime.time(int(t[:2]), int(t[3:]))) for t in NO_SEND)
+    if a <= b:
+        return b if a <= now < b else None
+    if now >= a:
+        return b + datetime.timedelta(days=1)
+    return b if now < b else None
 
 
 def android_state(serial):
@@ -754,7 +1034,7 @@ def preflight_android(dev, dry, cells_files=()):
         raise NotReady(f"{serial} not visible to adb — plug it in")
     if state != "device":
         raise NotReady(f"{serial} adb state {state!r} — authorize USB debugging")
-    use_adb_server(serial)
+    use_adb_server(serial, device_key_of(dev))
     rc, out = sh(adb_cmd(serial, "shell", "getprop ro.product.model"))
     require_model(dev, out.strip() if rc == 0 else "")
     for ln in pgrep("run_campaign.py|run_cell.py"):
@@ -1062,6 +1342,136 @@ def check_release_by(schedule):
             raise ValueError(f"devices.{key}.release_by: \"HH:MM\" local time, not {v!r}")
 
 
+# ---------------------------------------------------------------- firings (schedule.json "slots")
+
+# the launchd label of the shared firing (ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template); a phone's
+# own firing is this label plus "." and its key (scripts/dashboard_plists.py renders one plist per firing)
+FIRING_LABEL = "com.edge-llm-bench.dashboard-v1"
+# the devices a slot's "only" may name: the phones. The Mac's week goes through this machine's timing queue (one
+# sitting at a time, queue_sittings), which only the shared firing asks; a lab unit runs after the shared firing.
+FIRING_PLATFORMS = ("android", "iphone")
+
+
+def firing_label(only=None):
+    return FIRING_LABEL + (f".{only}" if only else "")
+
+
+def check_slots(schedule):
+    """ValueError unless every slot is {"at": "HH:MM", "device": "auto"} or, a phone's own firing, the same with
+    "only": <key> of a phone (platform android or iphone, not `auto`: false); no slot twice; and with an own
+    firing, a shared slot too (the Mac's week, the lab units and a phone whose own firing is not loaded go there)."""
+    devices = schedule.get("devices") or {}
+    slots = schedule.get("slots")
+    if slots is None:
+        slots = []
+    if not isinstance(slots, list) or not isinstance(devices, dict):
+        raise ValueError(f"slots: a list of {{\"at\": \"HH:MM\", \"device\": \"auto\"}} (got {type(slots).__name__}), "
+                         f"devices: an object (got {type(devices).__name__})")
+    seen = set()
+    for i, slot in enumerate(slots):
+        if not isinstance(slot, dict) or slot.get("device") != "auto":
+            raise ValueError(f"slots[{i}]: {{\"at\": \"HH:MM\", \"device\": \"auto\"}}, with \"only\": <phone key> "
+                             f"for a phone's own firing (got {slot!r})")
+        at, only = slot.get("at"), slot.get("only")
+        if not isinstance(at, str) or not RELEASE_BY_RE.match(at):
+            raise ValueError(f"slots[{i}].at: \"HH:MM\" local time, not {at!r}")
+        if only is not None:
+            dev = devices.get(only) if isinstance(only, str) else None
+            if dev is None:
+                raise ValueError(f"slots[{i}].only: {only!r} is no device key of the schedule")
+            if dev.get("platform") not in FIRING_PLATFORMS:
+                raise ValueError(f"slots[{i}].only: {only} is not a phone (platform {dev.get('platform')}): the Mac's "
+                                 "week goes through the timing queue the shared firing asks, a lab unit runs after it")
+            if dev.get("auto") is False:
+                raise ValueError(f"slots[{i}].only: {only} says auto: false (by hand only)")
+        if (at, only) in seen:
+            raise ValueError(f"slots[{i}]: {at} {'for ' + only if only else 'shared'} twice")
+        seen.add((at, only))
+    if seen and all(only is not None for _, only in seen):
+        raise ValueError("slots: own firings and no shared slot: the Mac's week, the lab units and a phone whose own "
+                         "firing is not loaded have no firing")
+
+
+def slot_times(schedule, only=None):
+    """The daily local times ("HH:MM", sorted) of the firing whose slots name `only` (None: the shared firing)."""
+    return sorted({s["at"] for s in schedule.get("slots") or [] if s.get("only") == only})
+
+
+def launchd_loaded(label):
+    """True when launchd holds `label` in this user's GUI domain (`launchctl print` exits 0; 113 when it does not);
+    False too where launchctl cannot be run (a Linux host: no firing runs there)."""
+    try:
+        r = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{label}"], capture_output=True, text=True,
+                           timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+def own_firings(schedule, loaded=None):
+    """{phone key: {"times", "label", "loaded"}} for every phone whose own firing the slots name. `loaded`: label ->
+    bool, default launchd_loaded. A firing the slots name but launchd does not hold is no firing yet: the shared
+    firing keeps taking that phone, so the schedule can reach the job's checkout before or after the plists are
+    installed and no phone loses its nights either way."""
+    loaded = launchd_loaded if loaded is None else loaded
+    out = {}
+    for key in dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only")):
+        label = firing_label(key)
+        out[key] = {"times": slot_times(schedule, key), "label": label, "loaded": bool(loaded(label))}
+    return out
+
+
+def next_firing(times, now):
+    """The first of the daily local times ("HH:MM") after `now` (aware: the firing at this minute is not next), or
+    None with no times."""
+    best = None
+    for t in times:
+        h, m = (int(x) for x in t.split(":"))
+        at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if at <= now:
+            at += datetime.timedelta(days=1)
+        if best is None or at < best:
+            best = at
+    return best
+
+
+# a start this long before a firing time counts for that firing (one by hand); launchd itself starts none early
+EARLY_FIRING = datetime.timedelta(hours=1)
+
+
+def late_firing(schedule, key, dev, now, only=None):
+    """Why an `auto` firing that starts at `now` (aware) is too late for `dev`, or "": the night its last firing time
+    belongs to ended with the device's release_by before it started (the host slept through the night). The next
+    release_by is another night's: a sitting that took it as its limit would hold the phone all day."""
+    times = slot_times(schedule, only) or slot_times(schedule)
+    if not dev.get("release_by") or not times or next_firing(times, now) - now <= EARLY_FIRING:
+        return ""
+    due = max(at if at <= now else at - datetime.timedelta(days=1) for at in (
+        now.replace(hour=int(t[:2]), minute=int(t[3:]), second=0, microsecond=0) for t in times))
+    end = release_deadline(dev, due)
+    return "" if now < end else (f"too late: this firing was due {due:%F %H:%M} and that night ended at release_by "
+                                 f"{end:%H:%M} (by hand: name the device, or --release-by)")
+
+
+def firing_note(schedule, key, dev, own, now, only=None):
+    """The bracket a report line starts with: which firing takes this device and when it fires next; '' for a device
+    no firing takes (auto: false)."""
+    if dev.get("auto") is False:
+        return ""
+    info = (own or {}).get(key)
+    if only is not None or (info and info["loaded"]):
+        times = slot_times(schedule, key)
+        nxt = next_firing(times, now)
+        return (f"[own firing {', '.join(times)}: next {nxt:%F %H:%M}] " if nxt else
+                "[no slot of its own: this invocation only] ")
+    times = slot_times(schedule)
+    nxt = next_firing(times, now)
+    text = f"shared firing {', '.join(times)}: next {nxt:%F %H:%M}" if nxt else "no shared slot"
+    if info:
+        text += f"; its own firing {info['label']} is not loaded in launchd, so the shared firing takes it"
+    return f"[{text}] "
+
+
 def release_deadline(dev, start, override=None):
     """When a sitting of `dev` in an invocation begun at `start` (naive local time) gives its hold back: the
     first release_by (schedule.json "HH:MM", local) after `start`, so a firing's busy polls, its abort
@@ -1133,7 +1543,7 @@ def write_rerun_cells(schedule, key, dev, rows, date, catalog=None):
 
 def rerun_floor(dev, rows):
     """The free-space floor of the rerun run: the largest min_free_gb of the device's halves and extra files that
-    hold one of its rows (its models are theirs)."""
+    hold one of its rows (its models are theirs); 0 (part_takes counts its own files) when one of those has none."""
     best = 0.0
     for e in list(dev.get("split") or []) + list(dev.get("extra_cells") or []):
         try:
@@ -1142,7 +1552,9 @@ def rerun_floor(dev, rows):
         except OSError:
             continue
         if any(r in have for r in rows):
-            best = max(best, float(e.get("min_free_gb", 0)))
+            if not e.get("min_free_gb"):
+                return 0.0
+            best = max(best, float(e["min_free_gb"]))
     return best
 
 
@@ -1262,35 +1674,353 @@ def run_tag(cells_file, extras):
             or re.sub(r"^.*-android-|\.cells$", "", os.path.basename(cells_file)))
 
 
-def sitting_runs(schedule, dev, args, info):
-    """The runs a sitting makes once it holds the device, in order, for the hold's release estimate
-    (scripts/hold_eta.py) -> [(kind, cells file, tag)]: the anchor phase, the rerun run (the cells whose
-    gate re-run release_by deferred earlier this week, args.rerun_files, grouped by catalog), then phase B's files as
-    phase B picks them (the storage halves when the phone is short of space, then the extra files),
-    less a file whose side build preflight found missing, a retake file followed by its profile pair."""
-    runs = [("matrix", schedule["anchors"], "anchor")]
-    reruns = getattr(args, "rerun_files", None)
-    if reruns is None:
-        reruns = [args.rerun_file] if getattr(args, "rerun_file", None) else []
-    for rerun in reruns:
-        if not args.cells and rerun not in info.get("side_build_missing", {}):
-            runs.append(("matrix", rerun, RERUN_TAG))
+# ---------------------------------------------------------------- a sitting's payload runs, and which can start now
+
+# one payload run: its cells file, its storage floor in GB (min_free_gb: what its models and caches take on a phone that
+# holds none of them; 0: not measured, part_takes counts its files), its campaign tag, and what it is of the week's plan
+Part = collections.namedtuple("Part", "cells floor tag kind")
+# (RETAKE: a retake sitting's file, in the evening's plan of a night alone)
+RERUN, HALF, WHOLE, EXTRA, RETAKE = "rerun", "half", "set", "extra", "retake"
+
+
+def week_reruns(schedule, key, dev, left, date):
+    """{generated cells file: its rows} of the rerun runs a sitting on `date` makes for the rows `left` (sitting_left)
+    says a gate deferred this week, one file per entry catalog (write_rerun_cells)."""
+    left = left or {}
+    groups = left.get("rerun_catalogs") or {None: left.get("rerun") or []}
+    return {write_rerun_cells(schedule, key, dev, rows, date, catalog): rows for catalog, rows in groups.items() if rows}
+
+
+def payload_plan(schedule, dev, args, info):
+    """The payload runs a sitting makes after its anchor phase, in order -> [Part]: the rerun runs (args.rerun_files),
+    then phase B's files (phase_b_plan: the storage halves, the set, the sitting's part or the --cells file), then the
+    device's extra files. Every step that asks what a sitting runs asks here."""
     halves = phase_b_halves(dev, args, info)
     plan, extras = phase_b_plan(schedule, dev, args, halves)
-    for cells_file in [f for f, _ in plan] + list(extras):
-        if cells_file in info.get("side_build_missing", {}):
+    part = getattr(args, "part_entry", None)
+
+    def tag(f):
+        if halves:
+            return run_tag(f, extras)
+        if args.cells:
+            return os.path.basename(f).replace(".cells", "")
+        return part["tag"] if part else "set"
+    reruns = {} if args.cells else getattr(args, "rerun_files", None) or {}
+    return ([Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)), RERUN)
+             for f, rows in reruns.items()]
+            + [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
+            + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()])
+
+
+class PhoneNow:
+    """What an Android phone holds for a sitting's runs, read at most once each for one decision (a new one is made for
+    the next). `mine`: the phone is this sitting's, so what is read is final (a copy whose bytes nothing vouches for is
+    hashed there); without it another lane may still change the phone, and what cannot be read is no reason against a
+    run. `free`: the free GB, when the caller has it (a dry run: the preflight's)."""
+
+    def __init__(self, dev, mine=False, free=None):
+        self.dev, self.serial, self.mine = dev, dev["serial"], mine
+        self._got = {} if free is None else {"free": free}
+
+    def _once(self, name, read):
+        if name not in self._got:
+            self._got[name] = read()
+        return self._got[name]
+
+    def leave_out(self, names):
+        """Read as if these entries of models/ were gone (a dry run)."""
+        sizes, free = self.sizes, self.free
+        self._got["free"] = None if free is None else free + sum(sizes.get(n, 0.0) for n in names)
+        self._got["sizes"] = {n: gb for n, gb in sizes.items() if n not in names}
+
+    @property
+    def free(self):
+        return self._once("free", lambda: android_free_gb(self.serial))
+
+    @property
+    def sizes(self):
+        """android_sizes: {name under models/: GB}, {} when unreadable (nothing can then be counted or dropped)."""
+        return self._once("sizes", lambda: android_sizes(self.serial) or {})
+
+    def lacks(self, cells_file):
+        return self._once(("lacks", cells_file), lambda: android_lacks(self.serial, cells_file, self.dev, self.mine))
+
+    def present(self, cells_file):
+        return android_present_gb(self.serial, cells_file, self.dev, self.sizes)
+
+
+def send_block(key, phone, cells_file, now=None):
+    """Why the no-send window (§13) keeps a run of `cells_file` from starting whose model files the phone (PhoneNow)
+    lacks, or None: while it is open nothing can be sent; before it, a send that would not be over at its start is
+    stopped there, and the run would go on without the file. A file this host has no copy of keeps only its own rows out
+    (host_lacks). On a phone that is this sitting's, files that could not be
+    read count as lacking."""
+    now = now or datetime.datetime.now()
+    lacks = phone.lacks(cells_file) if NO_SEND else []
+    if lacks == [] or (lacks is None and not phone.mine):
+        return None
+    until = no_send_until(now)
+    if until is not None:
+        names, rest = host_lacks(cells_file, phone.dev)
+        if lacks is not None and rest:
+            lacks = [(c, s) for c, s in lacks if c.local]
+            if not lacks:
+                return None
+        return (f"no-send window until {until:%H:%M}: model copies not on the phone: {lacks_words(lacks)}"
+                + (f" ({host_lacks_words(names, rest)})" if names else ""))
+    gb, start = push_need(lacks)[0], no_send_start(now)
+    took = (gb or 0.0) * 1e9 / send_pace(key)
+    if gb and now + datetime.timedelta(seconds=took) > start:
+        return (f"no-send window from {start:%H:%M}: the {gb:.1f} GB of model copies not on the phone take "
+                f"~{hold_eta.fmt_span(took)} to send: {lacks_words(lacks)}")
+    return None
+
+
+def files_footprint(cells_file, dev):
+    """GB a run of `cells_file` takes on a phone that holds none of it, from the sizes of its model files on this host
+    (one this host lacks counts nothing; push_need names it): each file once, and a file LiteRT-LM runs on the CPU once
+    more, for the weight cache it writes beside it. Against the footprints the job measured for the four halves of the
+    weekly set (2026-11 and 2026-12) this is up to 20 % too much and never too little by more than 0.1 GB. The GPU's
+    program caches are not in it: 15 to 20 MB for a 3B file with the engine of 2026-12."""
+    sizes, cpu = {}, set()
+    for c, repo in part_rows(cells_file, dev):
+        for copy in row_copies(c, repo):
+            sizes[copy.path] = os.path.getsize(copy.local) / 1e9 if copy.local else 0.0
+            if c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
+                cpu.add(copy.path)
+    return sum(sizes.values()) + sum(sizes[p] for p in cpu)
+
+
+def part_takes(schedule, dev, part, phone):
+    """(GB, GB, words): the free space `part` needs to run, and the most it adds to the phone while it runs. Both count
+    what of the run the phone holds already as there (`present`: its copies, sent ahead or left by an earlier run, with
+    their caches), and are never less than the copies it still sends plus PUSH_HEADROOM_GB. The first is the run's own
+    floor: the measured min_free_gb, or for a run of the weekly plan whose entry names none the size of its files
+    (files_footprint). The second, which the phone's floor is held against (free_floor_gb), is that same footprint, or the
+    device's storage_gb_full for the whole set, which has none of its own."""
+    push, unknown = push_need(phone.lacks(part.cells))
+    present = phone.present(part.cells)
+    least = (push or 0.0) + PUSH_HEADROOM_GB
+    floor = part.floor or (files_footprint(part.cells, dev) if part.kind != WHOLE else 0.0)
+    foot = floor or (float(dev.get("storage_gb_full", 0)) if part.cells == schedule.get("cells") else 0.0)
+    words = (f"{foot:.4g} GB less {present:.1f} on the phone, " + (f"{push:.1f} GB" if push is not None else "an unknown size")
+             + f" to push + {PUSH_HEADROOM_GB:g}"
+             + (f", not in the host cache and not counted: {', '.join(unknown)}" if unknown else ""))
+    return max(floor - present, least), max(foot - present, least), words
+
+
+# what part_state answers. The first is the run that starts; NO_SEND passes with the window or an evening's send, the
+# others stand for the night
+RUNS, SKIPPED, NO_BUILD, HELD_BACK, NO_SPACE, UNDER_FLOOR = "runs", "skipped", "no side build", "no-send", "storage", "floor"
+PartState = collections.namedtuple("PartState", "word why drops")
+
+
+def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=None):
+    """Whether the payload run `part` can start on the device now -> PartState(word, why, drops): the one answer to that
+    question, asked before a turn in the phone's line (line_room), before the anchor phase (window_plan,
+    first_part_gate) and before each run (attempt). It changes nothing. `later`: the runs of the sitting after it;
+    `phone`: PhoneNow, None for a device with no adb storage.
+
+    SKIPPED: this firing ran it or gave it up (args.skip_tonight). NO_BUILD: preflight found a side build it launches
+    missing. HELD_BACK: the no-send window (send_block). NO_SPACE: too little free space for the run itself. UNDER_FLOOR:
+    the run would take the phone below its free-space floor (free_floor_gb; free space unread: below). RUNS otherwise:
+    `drops` are the entries of models/ that must go first (android_drop) to make the room (copies_for_room), for the run
+    and for the phone's floor alike: the copies of runs the week has done and no run left of it needs, for a storage
+    half then the other halves' copies, then the copies no run of the week uses; never what kept_models names. A run
+    that these would not save drops nothing."""
+    if part.cells in (getattr(args, "skip_tonight", None) or ()):
+        return PartState(SKIPPED, "ran or was skipped earlier this firing; not tried again tonight", [])
+    tools = info.get("side_build_missing", {}).get(part.cells)
+    if tools:
+        return PartState(NO_BUILD, f"side build not on the phone ({', '.join(tools)}; android/README.md, 'Side builds')", [])
+    if phone is None:
+        return PartState(RUNS, "", [])
+    why = send_block(key, phone, part.cells, now)
+    if why:
+        return PartState(HELD_BACK, why, [])
+    room, adds, words = part_takes(schedule, dev, part, phone)
+    free, dfloor = phone.free, free_floor_gb(dev)
+    want = max(room, adds + dfloor if dfloor is not None else 0.0)
+    keep = kept_models(schedule, key, dev, args, part, later, now) if free is None or free < want else set()
+    drops = []
+    if free is None or free < want:
+        need = float("inf") if free is None else want - free
+        done = week_done(schedule, dev, None if args.cells else getattr(args, "week_left", None))
+        todo = {p.cells for p in payload_plan(schedule, dev, args, info)}
+        groups = [models_of(done, dev) - models_of(todo, dev)]
+        if part.kind in (HALF, RERUN) and dev.get("split"):
+            groups.append(models_of([h["cells"] for h in dev["split"]], dev))
+        drops = copies_for_room(phone.sizes, need, groups, keep)
+        if free is not None and sum(phone.sizes[n] for n in drops) < need:
+            keep |= models_of(weekly_files(schedule, dev), dev)
+            for n in sorted((n for n in phone.sizes if n not in drops and not of_models(n, keep)),
+                            key=lambda n: -phone.sizes[n]):
+                if sum(phone.sizes[x] for x in drops) >= need:
+                    break
+                drops.append(n)
+    gone = sum(phone.sizes[n] for n in drops)
+    have = "free space unknown" if free is None else f"free {free:.1f} GB" + (
+        f" + {gone:.1f} GB of other copies that can go" if drops else "")
+    if free is not None and free + gone < room:
+        return PartState(NO_SPACE, f"{have}, it needs {room:.1f} GB ({words}): needs a human look at the device "
+                         "storage", [])
+    if dfloor is not None:
+        have += (f" less up to {adds:.1f} GB it adds ({words}) against the phone's floor {dev['free_floor_gib']:g} GiB "
+                 f"= {dfloor:.1f} GB")
+        if free is None or free + gone - adds < dfloor:
+            return PartState(UNDER_FLOOR, have, [])
+    else:
+        have += f", it needs {room:.1f} GB ({words})"
+    return PartState(RUNS, have, drops)
+
+
+def week_done(schedule, dev, left):
+    """The cells files of a week's plan whose admitted session is there, from what is `left` of it (plan_left; None: all
+    of it, or a sitting by hand of a week that is done: no file counts as done)."""
+    if left is None:
+        return set()
+    split = [h["cells"] for h in dev.get("split") or []]
+    todo = set(split) if left["set"] == "whole" else set(left["set"] or ())
+    return (set(split) | {e["cells"] for e in dev.get("extra_cells") or []}) - todo - set(left["extras"])
+
+
+def models_of(files, dev):
+    """android_models_of several cells files."""
+    return set().union(*(android_models_of(f, dev) for f in files))
+
+
+def copies_for_room(sizes, need, groups, keep):
+    """The entries of models/ (`sizes`: android_sizes) that go to free `need` GB: whole models with their caches, from the
+    first of `groups` (sets of models, android_models_of) on, the largest of a group first, until it is enough; never
+    one of the models `keep` (a cache alone goes when only its file is kept). All of them when they are not enough: the
+    caller drops none then."""
+    names, gone = [], 0.0
+    for models in groups:
+        packs = []
+        for file in sorted({m.partition("@")[0] for m in models}):
+            names_of = {m for m in models if m.partition("@")[0] == file} | ({file + "@"} if file in models else set())
+            pack = [n for n in sorted(sizes) if of_models(n, names_of) and not of_models(n, keep)]
+            packs.append((sum(sizes[n] for n in pack), pack))
+        for gb, pack in sorted(packs, key=lambda p: -p[0]):
+            if gone >= need:
+                return names
+            new = [n for n in pack if n not in names]
+            names += new
+            gone += sum(sizes[n] for n in new)
+    return names
+
+
+def kept_models(schedule, key, dev, args, part, later=(), now=None):
+    """What no cleanup before `part` may take, as android_models_of names it: the run's own models and the anchors', the
+    copies the evening step sent ahead for a run this firing has neither made nor given up, and, while the no-send window
+    is open, those of every later run of the sitting (nothing could send them back)."""
+    done = set(getattr(args, "skip_tonight", None) or ())
+    keep = android_models_of(part.cells, dev) | android_models_of(schedule["anchors"], dev)
+    for f, names in sent_ahead(key, now).items():
+        if f not in done:
+            keep |= names
+    if no_send_until(now) is not None:
+        for p in later:
+            if p.cells not in done:
+                keep |= android_models_of(p.cells, dev)
+    return keep
+
+
+def part_states(schedule, key, dev, args, info, phone=None, now=None):
+    """[(Part, PartState)] of every payload run of the sitting, in its order, as they read now."""
+    plan = payload_plan(schedule, dev, args, info)
+    return [(p, part_state(schedule, key, dev, args, info, p, plan[i + 1:], phone, now)) for i, p in enumerate(plan)]
+
+
+def first_part(states, final=True):
+    """The run a sitting makes first: the first that can start; None when none can. Not `final` (the phone is not the
+    sitting's yet): with none, the first that only lacks space, which the lane that has the phone may give back."""
+    for words in ((RUNS,),) if final else ((RUNS,), (NO_SPACE, UNDER_FLOOR)):
+        part = next((p for p, s in states if s.word in words), None)
+        if part is not None:
+            return part
+    return None
+
+
+def first_part_gate(schedule, key, dev, args, info, dry):
+    """Before the anchor phase of an Android sitting (§13), with every hold of the phone taken -> the Part it will run
+    first (None: a dry run in which none could). The runs that cannot start as the phone reads now go into info not_now:
+    the release estimate counts none of them (sitting_runs). NoSend when the anchors' model copies cannot be there for
+    the anchor phase; with no run that can start, FloorShort (the phone's space kept one out: a person looks) or NoSend
+    (all of them wait for a send): the anchor phase never runs for nothing."""
+    phone = PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None)
+    why = send_block(key, phone, schedule["anchors"])
+    if why:
+        raise NoSend(f"the anchors: {why}: nothing started")
+    states = part_states(schedule, key, dev, args, info, phone)
+    first = first_part(states)
+    if first is not None:
+        info["not_now"] = {p.cells for p, s in states if s.word != RUNS}
+        return first
+    said = "; ".join(f"{p.tag}: {s.why}" for p, s in states if s.word != SKIPPED) or "every run was made or skipped tonight"
+    if dry:
+        log(f"no part left to run now: {said} [dry-run: the plan goes on as if one could]")
+        return None
+    words = {s.word for _, s in states}
+    kind = FloorShort if words & {NO_SPACE, UNDER_FLOOR} else NoSend if HELD_BACK in words else NotReady
+    raise kind(f"no part left to run now: {said}: nothing started")
+
+
+def sitting_runs(schedule, dev, args, info):
+    """The runs a sitting makes once it holds the device, in order, for the release estimate and the start tests
+    (scripts/hold_eta.py) -> [(kind, cells file, tag)]: the anchor phase, then its payload runs (payload_plan) less a
+    file whose side build preflight found missing, those that cannot start as the phone reads with every hold taken
+    (first_part_gate, info not_now) and those this firing has made or given up (args.skip_tonight), a retake file
+    followed by its profile pair."""
+    out = (set(info.get("side_build_missing", {})) | set(info.get("not_now", ()))
+           | set(getattr(args, "skip_tonight", None) or ()))
+    runs = [("matrix", schedule["anchors"], "anchor")]
+    for p in payload_plan(schedule, dev, args, info):
+        if p.cells in out:
             continue
-        if halves or cells_file in extras:
-            tag = run_tag(cells_file, extras)
-        elif args.cells:
-            tag = os.path.basename(cells_file).replace(".cells", "")
-        else:
-            part = getattr(args, "part_entry", None)
-            tag = part["tag"] if part else "set"
-        runs.append(("matrix", cells_file, tag))
-        if getattr(args, "profile", False) and dev["platform"] == "android":
-            runs.append(("profile", cells_file, "profile"))
+        runs.append(("matrix", p.cells, RERUN_TAG if p.kind == RERUN else p.tag))
+        if p.kind != RERUN and getattr(args, "profile", False) and dev["platform"] == "android":
+            runs.append(("profile", p.cells, "profile"))
     return runs
+
+
+def run_keys(schedule, dev, args, info):
+    """The runs a sitting may make ("<kind>|<cells>", hold_eta.Stage.key), the storage halves included on a device
+    that has them: the lengths hold_eta.history looks for in older logs when the newest have none (history `want`)."""
+    keys = {f"{k}|{c}" for k, c, _ in sitting_runs(schedule, dev, args, info)}
+    if dev.get("split"):
+        keys |= {f"{k}|{c}" for k, c, _ in sitting_runs(schedule, dev, args, dict(info, window_halves=True))}
+    return keys
+
+
+def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True):
+    """hold_eta.Sitting of the runs a sitting makes (sitting_runs), each with its length: measured where the job logs
+    have one, with the time its missing model copies take to send (`send`; not for a night whose copies are sent
+    ahead)."""
+    lengths = hold_eta.history(LOG_DIR, key, want=run_keys(schedule, dev, args, info))
+    # the device's expected_hours is the weekly set's (a part's, on a device whose set is in parts):
+    # a --cells sitting (a retake) is not shared it
+    budget = None if args.cells else part_budget(dev, getattr(args, "part_entry", None))
+    runs = sitting_runs(schedule, dev, args, info)
+    stages = hold_eta.plan_stages(runs, dev, key, lengths, platform_token=PLATFORM_TOKEN[dev["platform"]],
+                                  budget_s=budget)
+    return hold_eta.Sitting(stages, lengths, deadline=deadline, send=send_seconds(key, dev, runs) if send else {})
+
+
+def first_need(sitting, cells_file, profile=False):
+    """(seconds, seconds): the anchor phase of `sitting`, and its payload run `cells_file` (0.0: it has no such run) as
+    the first after it, with the retake profile pair that follows. The runs planned before it do not count: they are
+    not made (part_state)."""
+    before = [st for st in sitting.stages[1:] if st.kind == "matrix" and not st.skipped]
+    before = before[:next((i for i, st in enumerate(before) if st.cells == cells_file), 0)]
+    for st in before:
+        st.skipped = True
+    try:
+        need, _ = run_start_test(sitting, cells_file, datetime.datetime.now(), profile=profile)
+        return sitting.start_length(sitting.stages[0]), need or 0.0
+    finally:
+        for st in before:
+            st.skipped = False
 
 
 def release_estimate(schedule, key, dev, args, info, hold, dry, deadline=None):
@@ -1303,23 +2033,13 @@ def release_estimate(schedule, key, dev, args, info, hold, dry, deadline=None):
     stops a sitting: a failure is one WARN line and no estimate."""
     try:
         now = datetime.datetime.now()
-        lengths = hold_eta.history(LOG_DIR, key)
-        token = PLATFORM_TOKEN[dev["platform"]]
-        # the device's expected_hours is the weekly set's (a part's, on a device whose set is in parts):
-        # a --cells sitting (a retake) is not shared it
-        budget = part_budget(dev, getattr(args, "part_entry", None))
-        stages = hold_eta.plan_stages(sitting_runs(schedule, dev, args, info), dev, key, lengths,
-                                      platform_token=token, budget_s=None if args.cells else budget)
-        sitting = hold_eta.Sitting(stages, lengths, deadline=deadline)
+        sitting = planned_sitting(schedule, key, dev, args, info, deadline)
         then = None
         if getattr(args, "weekly_follows", False):
             wargs = argparse.Namespace(**dict(vars(args), cells=None, profile=False))
             wargs.part_entry = sitting_part(schedule, key, dev, wargs)[0]
             wargs.week_left = sitting_left(schedule, key, dev, wargs)
-            weekly = hold_eta.Sitting(hold_eta.plan_stages(sitting_runs(schedule, dev, wargs, info), dev, key,
-                                                           lengths, platform_token=token,
-                                                           budget_s=part_budget(dev, wargs.part_entry)), lengths,
-                                      deadline=deadline)
+            weekly = planned_sitting(schedule, key, dev, wargs, info, deadline, send=False)
             # from when this sitting is expected to end: the weekly set's runs meet release_by from there
             mine, _ = sitting.estimate(now)
             weta, _ = weekly.estimate(mine)
@@ -1332,7 +2052,7 @@ def release_estimate(schedule, key, dev, args, info, hold, dry, deadline=None):
                     f"({basis}{'; ' + then if then else ''}) [dry-run]")
             return None
         _LOG.flush()
-        note = hold_eta.HoldNote(hold[1], os.getpid(), sitting, _LOG.name, os.path.getsize(_LOG.name),
+        note = hold_eta.HoldNote(hold.path, os.getpid(), sitting, _LOG.name, os.path.getsize(_LOG.name),
                                  warn=log, then=then)
         note.update(force=True)
         return note
@@ -1364,23 +2084,11 @@ def window_plan(schedule, key, dev, args, info, deadline, now=None):
     hold_eta.Sitting of its runs, which the cut between runs reads where the hold's own estimate is not
     kept (a dry run, a failed estimate). The whole set gives way to the storage halves (info window_halves)
     when it would end past the deadline after the anchor phase and the device has halves: the same rows,
-    one session each, so a sitting can stop between them. TooLate when the anchor phase and the first
-    payload run would not end by then: no hold, nothing runs (docs/dashboard-recurring-job-v1.md §11)."""
+    one session each, so a sitting can stop between them. Then the start test (window_test) of the first run
+    that can start as the device reads now (first_part), which info first_part names."""
     now = now or datetime.datetime.now()
-    lengths = hold_eta.history(LOG_DIR, key)
-    budget = None if args.cells else part_budget(dev, getattr(args, "part_entry", None))
-
-    def sitting():
-        return hold_eta.Sitting(hold_eta.plan_stages(sitting_runs(schedule, dev, args, info), dev, key, lengths,
-                                                     platform_token=PLATFORM_TOKEN[dev["platform"]], budget_s=budget),
-                                lengths, deadline=deadline)
-
-    def first_of(s):
-        return next((st for st in s.stages[1:] if st.kind == "matrix"), None)
-    s = sitting()
-    anchor_s = s.start_length(s.stages[0])
-    after_anchor = now + datetime.timedelta(seconds=anchor_s)
-    first = first_of(s)
+    s = planned_sitting(schedule, key, dev, args, info, deadline)
+    after_anchor = now + datetime.timedelta(seconds=s.start_length(s.stages[0]))
     whole = next((st for st in s.stages[1:] if st.kind == "matrix" and st.cells == schedule["cells"]), None)
     if whole is not None and phase_b_halves(dev, args, dict(info, window_halves=True)):
         # the set starts after the runs before it (a rerun run)
@@ -1392,12 +2100,21 @@ def window_plan(schedule, key, dev, args, info, deadline, now=None):
             log(f"release_by {deadline:%F %H:%M}: the whole set (~{hold_eta.fmt_span(need)}) would end "
                 f"{end:%H:%M} after the anchor phase — running its storage halves instead (the same rows, one "
                 "session each, so the sitting can stop between them)")
-            s = sitting()
-            first = first_of(s)
-    if first is None:
-        return s
-    need, end = run_start_test(s, first.cells, after_anchor,
-                               profile=getattr(args, "profile", False) and dev["platform"] == "android")
+            s = planned_sitting(schedule, key, dev, args, info, deadline)
+    phone = PhoneNow(dev, free=info.get("free_gb")) if dev["platform"] == "android" else None
+    first = first_part(part_states(schedule, key, dev, args, info, phone), final=False)
+    info["first_part"] = first.cells if first is not None else None
+    if first is not None:
+        window_test(s, first, dev, args, deadline, now)
+    return s
+
+
+def window_test(s, first, dev, args, deadline, now=None):
+    """TooLate when the anchor phase and the sitting's first payload run (`first`, a Part) would not end by the device's
+    release_by: nothing runs (docs/dashboard-recurring-job-v1.md §11)."""
+    now = now or datetime.datetime.now()
+    anchor_s, need = first_need(s, first.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
+    end = now + datetime.timedelta(seconds=anchor_s + need)
     if end > deadline:
         raise TooLate(f"release_by {deadline:%F %H:%M}: the anchor phase (~{hold_eta.fmt_span(anchor_s)}) and "
                       f"{first.tag} (~{hold_eta.fmt_span(need)}) would end {end:%H:%M}; nothing started")
@@ -1411,32 +2128,343 @@ def window_plan(schedule, key, dev, args, info, deadline, now=None):
         log(f"release_by {deadline:%F %H:%M}: the gate starts a re-run only when it and the cells after it end by "
             f"{s.gate_deadline:%H:%M} (BENCH_GATE_DEADLINE); a later one is deferred, its capture quarantined and "
             "its cell left for a later firing this week (the rerun run)")
-    return s
 
 
 # ---------------------------------------------------------------- holds
 
-def hold_acquire(schedule, dev):
+class PhoneHold:
+    """The phone, taken for one sitting or one evening send: its hold file and its other names (`names`, in the order
+    they were taken), each naming this process. This process is their only owner, from the first byte to release():
+    a keeper that waited in the line created the hold in its name (line_join) and is gone.
+
+    What uses the phone under it runs through run_on_phone, which writes the run's process groups into every name before
+    the run starts (started / refresh): the write is refused when a name is no longer this process's (HoldLost), and a
+    hold left by a process killed hard is kept by the lanes' tools until those groups are gone (device_hold.dead_hold)."""
+
+    def __init__(self, cli, path, names=()):
+        self.cli, self.path = cli, path
+        self.names = list(names)
+        self.groups = set()     # the process groups that run on the phone under this hold, as the hold files say
+        self.runs = []
+
+    def take(self, dev, path, what=""):
+        """Take one name of the phone with hold_cli.py: the line read again with the hold taken under its lock, so a
+        keeper that queued after the preflight goes first, and one that queues now finds the phone held (§12)."""
+        if phone_line.names_pid(path, os.getpid()):
+            raise Busy(f"hold refused{what}: {path} still names this job (a run of an earlier sitting did not end)")
+        try:
+            with line_lock(path):
+                why = line_waiting(dict(dev, hold=path))
+                if why:
+                    raise Busy(why)
+                rc, out = sh([PY, self.cli, "acquire", path, LINE_SCRIPT, str(os.getpid())])
+        except BaseException:
+            phone_line.remove_own(path, os.getpid())   # stopped between the tool's write and here
+            raise
+        if rc != 0:
+            raise Busy(f"hold refused{what}: {out.strip()}")
+        self.names.append(path)
+        self.record()
+        log(f"hold taken: {path}")
+
+    def record(self):
+        """Write the job record (phone_line.job_record: this process and the groups that run) into every name."""
+        job = phone_line.job_record(os.getpid(), self.groups)
+        for p in self.names:
+            if not (phone_line.update_hold(p, os.getpid(), {"job": job}) if job else
+                    phone_line.names_pid(p, os.getpid())):
+                raise HoldLost(f"the hold at {p} no longer names this sitting (pid {os.getpid()}): "
+                               f"{phone_line.read_hold(p)}")
+
+    def started(self, run):
+        """`run` is about to start on the phone: its group goes into the hold first."""
+        self.runs.append(run)
+        self.groups |= run.groups()
+        self.record()
+
+    def refresh(self, run):
+        """While `run` runs: a group it opened since goes into the hold; HoldLost when the hold is not ours any more."""
+        now = run.groups()
+        if not now <= self.groups:
+            self.groups |= now
+            self.record()
+        else:
+            for p in self.names:
+                if not phone_line.names_pid(p, os.getpid()):
+                    raise HoldLost(f"the hold at {p} no longer names this sitting (pid {os.getpid()}) while a run is "
+                                   f"on the phone: {phone_line.read_hold(p)}")
+
+    def ended(self, run):
+        """`run` is over: what is left of it is stopped, and only then does its group leave the hold."""
+        left = run.left()
+        if left:
+            log(f"stopping what the run left on this host (pid {', '.join(map(str, left[:8]))})")
+            left = run.stop()
+        if left:
+            log(f"WARN still running after KILL: pid {', '.join(map(str, left))}: the phone is not given back while "
+                "they run")
+            return
+        self.runs.remove(run)
+        self.groups = set().union(*(r.groups() for r in self.runs)) if self.runs else set()
+
+    def release(self):
+        """Give the phone back: the other names first, its own last, each once and only while it names this process. A
+        phone on which a run could not be ended stays held: its hold names this process and the run's group, and the
+        lanes' tools take it over once both are gone."""
+        if self.runs:
+            for run in list(self.runs):
+                self.ended(run)
+        if self.runs:
+            log(f"WARN {', '.join(self.names)} not given back: a run could not be ended")
+            return
+        names, self.names = self.names, []
+        try:
+            for p in names[:0:-1]:
+                self._give(p)
+        finally:
+            if names:
+                self._give(names[0])
+
+    def _give(self, path):
+        me = os.getpid()
+        if not phone_line.names_pid(path, me):
+            log(f"WARN the hold at {path} was no longer this sitting's ({phone_line.read_hold(path)}): left as it is")
+            return
+        out = "stopped"
+        try:
+            _, out = sh([PY, self.cli, "release", path, str(me)])
+        finally:
+            tool = not phone_line.names_pid(path, me)
+            gone = tool or phone_line.remove_own(path, me)
+            log(f"hold released: {path}" + ("" if tool else f" (by the job itself: {out.strip()[-160:]})") if gone
+                else f"WARN hold release failed: {path}: {out.strip()}")
+
+
+def hold_acquire(schedule, dev, line=None):
+    """The device hold for a sitting -> PhoneHold, None without a hold. `line`: what line_join returned (its phone is
+    this process's already), to which the phone's other names are added here. On a refusal nothing stays taken."""
     cli, path = expand(schedule.get("hold_cli")), expand(dev.get("hold"))
-    if not path:
-        return None
-    if not cli or not os.path.exists(cli):
-        log(f"WARN hold protocol not available on this host ({cli}); running without a hold")
-        return None
-    rc, out = sh([PY, cli, "acquire", path, "edge-llm-bench/scripts/dashboard_job.py",
-                  str(os.getpid())])
-    if rc != 0:
-        raise Busy(f"hold refused: {out.strip()}")
-    log(f"hold taken: {path}")
-    return (cli, path)
+    if line is None:
+        if not path:
+            return None
+        if not cli or not os.path.exists(cli):
+            log(f"WARN hold protocol not available on this host ({cli}); running without a hold")
+            return None
+    h = line if line is not None else PhoneHold(cli, path)
+    # each hold file is created apart: the phone's other names that are its alone are taken too, so a lane that
+    # holds the phone by one of them waits for this sitting; a shared name (another phone's too) is only read
+    try:
+        if line is None:
+            h.take(dev, path)
+        for p in alias_holds(schedule, dev):
+            h.take(dev, p, f" (another name of this phone; {path} given back)")
+        # a sibling lane may have taken another name of this phone between the preflight and now: give the holds
+        # back and wait as for any busy phone
+        try:
+            check_holds(dev, False, line=False)
+        except Busy as e:
+            raise Busy(f"{e} (taken while this sitting took {path}: given back)")
+    except BaseException:
+        if h.names:
+            hold_release(h)
+        raise
+    return h
+
+
+def alias_holds(schedule, dev):
+    """The phone's other hold names (`hold_also_check`) that are its alone: no other device of the schedule names
+    them as its hold or among its own, the folder exists and no id is missing ({serial} left in). Sorted."""
+    def norm(p):
+        return os.path.abspath(expand(p)) if isinstance(p, str) and p else None
+    me = norm(dev.get("hold"))
+    mine = {norm(p) for p in dev.get("hold_also_check") or []
+            if isinstance(p, str) and p and "{" not in p}
+    for other in (schedule.get("devices") or {}).values():
+        if not isinstance(other, dict) or norm(other.get("hold")) == me:
+            continue
+        for p in [other.get("hold")] + list(other.get("hold_also_check") or []):
+            mine.discard(norm(p))
+    mine.discard(me)
+    mine.discard(None)
+    return sorted(p for p in mine if os.path.isdir(os.path.dirname(p)))
 
 
 def hold_release(h):
-    if not h:
+    """Give back what hold_acquire or line_join took (PhoneHold.release; None: nothing was taken)."""
+    if h is not None:
+        h.release()
+
+
+# ---------------------------------------------------------------- the phone's line (§13)
+
+def line_words(data):
+    """What a keeper waits behind, in words, from line_keeper.py's AHEAD / TIMEOUT payload."""
+    if not isinstance(data, dict):
+        return "?"
+    if data.get("unreadable"):
+        return f"(the line could not be read: {data['unreadable']})"
+    out = []
+    h = data.get("holder")
+    if h:
+        out.append(f"the holder {h.get('script', '?')} (pid {h.get('pid', '?')}, since {h.get('started', '?')}"
+                   + (f", expected release {h['expected_release']}" if h.get("expected_release") else "")
+                   + (f"; stale: {h['stale']}" if h.get("stale") else "") + ")")
+    for e in data.get("ahead") or []:
+        out.append(f"{e.get('script', '?')} (rank {e.get('rank', '?')}, ~{e.get('minutes', '?')} min, "
+                   f"queued {e.get('enqueued', '?')})")
+    return "; ".join(out) if out else "nothing (the line was free)"
+
+
+def line_room(schedule, key, dev, args, deadline, now=None):
+    """(the latest start, minutes, words, the next run's tag): how long a phone's own firing may wait in the phone's line
+    (§13) for the run it would make next, the first that can start as the phone reads now (first_part; the phone may be
+    another lane's, so a run that only lacks space counts). With a release_by, until the anchor phase and that run
+    (first_need: the measured lengths where the logs have them) still end by it, less GATE_RESERVE_S; without one, the
+    busy window. The tag is None when nothing is left this firing can run. NoSend, the line not joined, when what is
+    left waits for a send the no-send window does not allow."""
+    now = now or datetime.datetime.now()
+    info = {"window_halves": True} if dev.get("split") else {}
+    phone = None
+    if dev.get("platform") == "android" and android_state(dev["serial"]) == "device":
+        use_adb_server(dev["serial"], key)
+        info["side_build_missing"] = android_side_builds_missing(
+            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)])
+        phone = PhoneNow(dev)
+        why = send_block(key, phone, schedule["anchors"], now)
+        if why:
+            raise NoSend(f"the anchors: {why}: the line not joined")
+    states = part_states(schedule, key, dev, args, info, phone, now)
+    first = first_part(states, final=False)
+    if first is None:
+        held = [f"{p.tag}: {s.why}" for p, s in states if s.word == HELD_BACK]
+        if held:
+            raise NoSend(f"no part left to run now: {'; '.join(held)}: the line not joined")
+        return now, 0.0, NOTHING_LEFT, None
+    if deadline is None:
+        window = float(schedule.get("retry", {}).get("busy_window_minutes", 120)) * 60
+        return (now + datetime.timedelta(seconds=window), window / 60,
+                f"no release_by: the busy window of {window / 60:.0f} min", first.tag)
+    anchor, part = first_need(planned_sitting(schedule, key, dev, args, info, deadline), first.cells,
+                              profile=getattr(args, "profile", False) and dev["platform"] == "android")
+    need = anchor + part + hold_eta.GATE_RESERVE_S
+    return (deadline - datetime.timedelta(seconds=need), need / 60,
+            f"release_by {deadline:%H:%M} less the anchor phase ~{hold_eta.fmt_span(anchor)} and {first.tag} "
+            f"~{hold_eta.fmt_span(part)}", first.tag)
+
+
+def line_join(schedule, dev, until, minutes, what):
+    """Join the phone's line (queue_cli.py, next to hold_cli.py) through a keeper (scripts/line_keeper.py) that waits
+    there at the bench rank and, at its turn, takes the phone in this process's name -> the PhoneHold, which
+    hold_acquire goes on with; None where this host has no line tool (the hold is then taken directly).
+    NoRoom when `until` (line_room) passes first, whatever the keeper does: its last word is waited for LINE_GRACE_S,
+    then it is stopped; Busy when it ends without the hold. On every way out the keeper has ended, and on every way out
+    but the first a hold in this process's name has gone back."""
+    cli, path = expand(schedule.get("hold_cli")), expand(dev.get("hold"))
+    qcli = os.path.join(os.path.dirname(cli), "queue_cli.py") if cli else None
+    if not path or not qcli or not os.path.exists(qcli) or not os.path.exists(cli):
+        log(f"line: no line tool on this host ({qcli}); the hold is taken directly")
+        return None
+    start, me = datetime.datetime.now(), os.getpid()
+    if until <= start:
+        raise NoRoom(f"line: no room left: {what}: the latest start {until:%H:%M} has passed; the line not joined")
+    if phone_line.names_pid(path, me):
+        raise Busy(f"line: {path} still names this job (a run of an earlier sitting did not end)")
+    env = dict(os.environ)
+    env.pop("QUIET_LANE", None)   # the keeper's start env: queue_cli.py ranks its entry at the bench rank, always
+    env["QUIET_CLASS"] = "bench"
+    if _LOG:
+        _LOG.flush()
+    keeper, ahead, words = None, None, queue.Queue()
+
+    def listen(pipe):
+        for ln in pipe:
+            words.put(ln)
+        words.put(None)
+
+    def waited():
+        now = datetime.datetime.now()
+        return (f"waited {hold_eta.fmt_span((now - start).total_seconds())} ({start:%H:%M}-{now:%H:%M}) behind "
+                f"{line_words(ahead)}")
+    try:
+        keeper = subprocess.Popen([PY, LINE_KEEPER, qcli, path, LINE_SCRIPT, str(max(int(round(minutes)), 1)),
+                                   f"{until.timestamp():.3f}", "--job", str(me), "--report", str(LINE_REPORT_S)],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=_LOG or None, text=True,
+                                  env=env, cwd=ROOT)
+        threading.Thread(target=listen, args=(keeper.stdout,), daemon=True).start()
+        log(f"line: joined {path}.queue (keeper pid {keeper.pid}, bench rank); waits until {until:%H:%M} at the "
+            f"latest ({what})")
+        while True:
+            try:
+                ln = words.get(timeout=max(until.timestamp() + LINE_GRACE_S - time.time(), 0.1))
+            except queue.Empty:
+                raise NoRoom(f"line: no room left: {what}: the keeper (pid {keeper.pid}) gave no word by "
+                             f"{until:%H:%M} and was stopped; {waited()}")
+            if ln is None:
+                keeper_end(keeper)
+                raise Busy(f"line: the keeper ended without the hold (exit {keeper.returncode})"
+                           + (f"; it {waited()}" if ahead else ""))
+            word, _, rest = ln.strip().partition(" ")
+            try:
+                data = json.loads(rest) if rest else {}
+            except ValueError:
+                data = {"unreadable": rest}
+            if word == "AHEAD":
+                ahead = data
+                log(f"line: waiting behind {line_words(data)}")
+            elif word == "HOLD":
+                if time.time() > until.timestamp() + LINE_GRACE_S:
+                    raise NoRoom(f"line: no room left: {what}: its turn was read at {datetime.datetime.now():%H:%M}, "
+                                 f"past the latest start {until:%H:%M} (this host slept?)")
+                h = PhoneHold(cli, path, [path])
+                h.record()
+                log(f"hold taken: {path} (its turn in the line after "
+                    f"{hold_eta.fmt_span((datetime.datetime.now() - start).total_seconds())})")
+                keeper_end(keeper)
+                return h
+            elif word == "TIMEOUT":
+                ahead = data
+                raise NoRoom(f"line: no room left: {what}: {waited()}; left the line")
+            elif word == "LIVE":
+                raise Busy(f"line: another keeper of this phone's dashboard sitting waits in its line ({path}.queue)")
+            elif word == "LOST":
+                raise Busy(f"line: the keeper's wait ended without the hold ({data})")
+    except BaseException:
+        # first the keeper, which may be taking the phone at this moment; then what it took
+        keeper_end(keeper)
+        if phone_line.names_pid(path, me):
+            PhoneHold(cli, path, [path]).release()
+        raise
+
+
+def line_show(schedule, dev):
+    """The phone's line as queue_cli.py lists it (the holder, then the waiting keepers in the order they are served),
+    into the log: a dry run's view of what the own firing would wait behind. Read only."""
+    cli, path = expand(schedule.get("hold_cli")), expand(dev.get("hold"))
+    qcli = os.path.join(os.path.dirname(cli), "queue_cli.py") if cli else None
+    if not path or not qcli or not os.path.exists(qcli):
+        log(f"line: no line tool on this host ({qcli})")
         return
-    cli, path = h
-    rc, out = sh([PY, cli, "release", path, str(os.getpid())])
-    log(f"hold released: {path}" if rc == 0 else f"WARN hold release failed: {out.strip()}")
+    rc, out = sh([PY, qcli, "list", path], timeout=60)
+    for ln in (out.strip().splitlines() if out.strip() else ["(empty)"]):
+        log(f"line now: {ln}")
+
+
+def keeper_end(keeper):
+    """The line keeper has ended when this returns: by itself (its last word said, or its input closed), else stopped."""
+    if keeper is None:
+        return
+    try:
+        keeper.stdin.close()
+    except OSError:
+        pass
+    for stop in (None, keeper.terminate, keeper.kill):
+        if stop is not None:
+            stop()
+        try:
+            keeper.wait(timeout=15)
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 QUIET_SCHEDULED = re.compile(r"\d+\s+(?:adopted|thaw)\s+(\d+)")  # a scheduler's slot line names its root
@@ -1731,7 +2759,79 @@ def run_logged(cmd, env, watch=None):
             raise
 
 
-def run_matrix(cells, platform, campaign, env, timeout_s, dry, ddp=None, watch=None):
+# the engines this bench starts on a phone, as `ps -A` names them
+ENGINES_RE = re.compile(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_bench|gemma4_e2e_runner")
+# seconds an engine left on the phone gets to end by itself, then after a TERM, then after a KILL: together well inside the
+# 20 s launchd gives a job it ends
+ENGINE_END_S = 3
+
+
+def phone_engines(serial):
+    """{pid: name} of the engines that run on the phone, None when its process list cannot be read."""
+    rc, out = sh(adb_cmd(serial, "shell", "ps -A"), timeout=20)
+    if rc != 0:
+        return None
+    rows = [ln.split() for ln in out.splitlines() if ENGINES_RE.search(ln)]
+    return {r[1]: r[-1] for r in rows if len(r) > 2 and r[1].isdigit()}
+
+
+def end_phone_engines(serial):
+    """After a run that was cut short, before the phone can go back: its engine may still run there, since the end of its
+    adb shell on this host does not end it. It gets ENGINE_END_S to end by itself, then a TERM, then a KILL. The phone is
+    this sitting's, so an engine on it is this run's."""
+    for sig in ("", "TERM", "KILL", None):
+        end = time.monotonic() + ENGINE_END_S
+        left = phone_engines(serial)
+        if left and sig:
+            log(f"ending what the run left on the phone ({sig}): " + ", ".join(f"{n} (pid {p})" for p, n in left.items()))
+            sh(adb_cmd(serial, "shell", f"kill -{sig} {' '.join(left)}"), timeout=20)
+        while left and sig is not None and time.monotonic() < end:
+            time.sleep(0.5)
+            left = phone_engines(serial)
+        if left is None:
+            log("WARN the phone's process list could not be read: whether the run's engine still runs there is not known")
+        if not left:
+            return
+    log("WARN still running on the phone after KILL: " + ", ".join(f"{n} (pid {p})" for p, n in left.items()))
+
+
+def run_on_phone(hold, cmd, env=None, watch=None, timeout=None, out=None):
+    """Run `cmd`, which uses the phone, under the sitting's `hold` (PhoneHold) -> its exit code, 124 when `timeout`
+    seconds pass first. The one way a sitting or an evening send starts anything that keeps using the phone:
+    - its process group is in the hold before it starts (phone_line.Run's gate), so while any of it runs the lanes'
+      tools keep the phone for it, also when this job is killed hard;
+    - every WATCH_POLL_S the hold is read again (HoldLost: the run is stopped) and `watch` reads the log (run_logged);
+    - when this returns or raises, nothing of it runs on this host any more (its whole session, whatever process groups
+      it opened), nor, after a bench run that did not end with 0, on the phone (end_phone_engines; its serial is in the
+      run's environment, an evening send names none), so the phone is never given back under a run or a push."""
+    run = phone_line.Run(cmd, env=env, cwd=ROOT, stdout=out or _LOG or None, stderr=subprocess.STDOUT)
+    rc = None
+    try:
+        hold.started(run)
+        run.go()
+        end = None if timeout is None else time.monotonic() + timeout
+        while True:
+            left = WATCH_POLL_S if end is None else min(WATCH_POLL_S, max(end - time.monotonic(), 0.0))
+            try:
+                rc = run.p.wait(timeout=left)
+                return rc
+            except subprocess.TimeoutExpired:
+                if end is not None and time.monotonic() >= end:
+                    return 124
+                hold.refresh(run)
+                if watch is not None:
+                    watch.update()
+    finally:
+        try:
+            hold.ended(run)
+        finally:
+            drop_sends()
+            serial = (env or {}).get("BENCH_ANDROID_SERIAL")
+            if rc != 0 and serial and all(phone_line.names_pid(p, os.getpid()) for p in hold.names):
+                end_phone_engines(serial)       # never on a phone another lane has taken (HoldLost)
+
+
+def run_matrix(cells, platform, campaign, env, timeout_s, dry, ddp=None, watch=None, hold=None):
     # a lab unit (ddp = its catalog id): the android rows as Device Run sessions, android/ddp/run_ddp.py
     target = ["--ddp", ddp] if ddp else ["--platform", platform]
     cmd = ["gtimeout", "--kill-after=60", str(int(timeout_s)),
@@ -1745,14 +2845,14 @@ def run_matrix(cells, platform, campaign, env, timeout_s, dry, ddp=None, watch=N
     # log through a pipe; unbuffered, or they arrive in 8 KB chunks hours late
     # (first S26 run, 2026-09-08: round markers invisible until exit)
     e["PYTHONUNBUFFERED"] = "1"
-    rc = run_logged(cmd, e, watch)
+    rc = run_logged(cmd, e, watch) if hold is None else run_on_phone(hold, cmd, e, watch)
     log(f"bench matrix exit {rc}")
     if watch is not None:
         watch.update()
     return rc
 
 
-def run_profile(cells, campaign, env, timeout_s, dry, watch=None):
+def run_profile(cells, campaign, env, timeout_s, dry, watch=None, hold=None):
     """A retake's per-op profile (docs/dashboard-autopilot-v1.md §8): `./bench profile <cells>
     --campaign <campaign>` writes, per android litert-lm native-benchmark row of the file, a control
     run and its --enable_profiling twin into <campaign>-android/profiles/ (android/bench/run_profile.py,
@@ -1766,7 +2866,7 @@ def run_profile(cells, campaign, env, timeout_s, dry, watch=None):
     e = dict(os.environ)
     e.update(env)
     e["PYTHONUNBUFFERED"] = "1"
-    rc = run_logged(cmd, e, watch)
+    rc = run_logged(cmd, e, watch) if hold is None else run_on_phone(hold, cmd, e, watch)
     log(f"bench profile exit {rc}")
     if watch is not None:
         watch.update()
@@ -2009,77 +3109,173 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
 
 # ---------------------------------------------------------------- storage rotation
 
-def android_model_inputs(cells_file, dev=None):
-    """Pushed model basenames and their Hub inputs (Android rows name file= explicitly)."""
+_RUNNER = []
+
+
+def phone_runner():
+    """android/bench/run_cell.py, loaded once. The phone runner is the one owner of what a cells row needs on the phone:
+    how a copy is named there, where this host has it, and whether the phone holds it (cell_copies, phone_states,
+    device_prefix, push_verified). The job asks it; it answers none of these itself."""
+    if not _RUNNER:
+        folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench")
+        if folder not in sys.path:
+            sys.path.append(folder)
+        import run_cell
+        _RUNNER.append(run_cell)
+    return _RUNNER[0]
+
+
+def part_rows(cells_file, dev=None, every=False):
+    """The Android rows of a cells file that run on `dev` -> (row, its Hub repo: the entry's catalog may name another
+    than the model id). A row whose exclude-on= names the device does not run there (run_campaign.skip_on_device);
+    `every` lists it too."""
     catalog = storage_catalog(dev, cells_file)
+    key = device_key_of(dev) if dev else None
     for c in load_cells(os.path.join(ROOT, cells_file)):
-        if c["platform"] != "android" or c["exclude"]:
+        if c["platform"] != "android" or c["exclude"] or (not every and key is not None and key in c["exclude_on"]):
             continue
-        model = c["model_id"]
-        entry = catalog.get((c["runtime"], model), {})
-        f = c["opts"].get("file")
-        if f and not os.path.exists(os.path.expanduser(f)):
-            yield (f"{model.replace('/', '_')}_{f}", entry.get("hfRepoId", model), f,
-                   c["opts"].get("revision"))
+        yield c, catalog.get((c["runtime"], c["model_id"]), {}).get("hfRepoId", c["model_id"])
+
+
+def row_copies(c, repo):
+    """The model files one row (part_rows) needs on the phone: [run_cell.Copy]."""
+    return phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+
+
+def part_copies(cells_file, dev=None):
+    """Every model file a run of `cells_file` needs on phone `dev`: run_cell.Copy, one per path on the phone."""
+    seen = {}
+    for c, repo in part_rows(cells_file, dev):
+        for copy in row_copies(c, repo):
+            seen.setdefault(copy.path, copy)
+    return list(seen.values())
+
+
+def host_lacks(cells_file, dev=None):
+    """([the model files of a run that this host has no copy of], whether the rest of the run can go on: its session
+    anchor has its files, and one other row at least, when it has others). In the no-send window and in the evening
+    nothing is downloaded, so such a file comes only when someone fetches it: its rows fail in the runner, at once, and
+    the other rows of the run do not wait for it."""
+    names, anchor, others = [], True, []
+    for c, repo in part_rows(cells_file, dev):
+        out = [copy_name(x) for x in row_copies(c, repo) if not x.local]
+        names += [n for n in out if n not in names]
+        if c["anchor"]:
+            anchor = anchor and not out
+        else:
+            others.append(not out)
+    return names, anchor and (any(others) or not others)
+
+
+def host_lacks_words(names, rest):
+    return (f"not on this host, and nothing is downloaded now: {', '.join(names)}: "
+            + ("its rows stay out, the rest of the run goes on" if rest else "nothing of the run is left"))
+
+
+def copy_name(copy):
+    """A copy's path under models/, as the logs name it."""
+    return copy.path.split("/models/", 1)[-1]
+
+
+def android_names(cells_file, dev=None, every=False):
+    """(what the model files of a cells file begin with under models/ on the phone (run_cell.device_prefix), the weight
+    caches LiteRT-LM writes beside those it runs on the CPU: <that>@; a side build writes its own elsewhere). `every`: the
+    rows excluded on `dev` too."""
+    files, cached = set(), set()
+    for c, _ in part_rows(cells_file, dev, every=every):
+        if c["opts"].get("file"):
+            name = phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["file"])
+            files.add(name)
+            if (c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu"
+                    and not c["opts"].get("engine-build")):
+                cached.add(name + "@")
+    return files, cached
 
 
 def android_models_of(cells_file, dev=None):
-    """On-device basenames the driver pushes for a cells file."""
-    return {base for base, _, _, _ in android_model_inputs(cells_file, dev)}
+    """What the storage steps keep and drop by: the names of a cells file's model files and of the weight caches its rows
+    write (android_names), the rows excluded on `dev` included."""
+    files, cached = android_names(cells_file, dev, every=True)
+    return files | cached
 
 
-def android_rotate(serial, previous_files, next_file, dry, dev=None):
-    """Delete pushed model copies of earlier halves that the next half does
-    not use — with their engine caches (same prefix, same dir) AND their
-    firstEver markers. Raw records are never touched; the host HF cache
-    re-pushes the file next time."""
-    keep = android_models_of(next_file, dev)
-    drop = set()
-    for f in previous_files:
-        drop |= android_models_of(f, dev)
-    drop -= keep
-    for base in sorted(drop):
-        cmd = (f"rm -f {ANDROID_DEV_DIR}/models/{base} {ANDROID_DEV_DIR}/models/{base}_* "
-               f"{ANDROID_DEV_DIR}/models/{base}.* {ANDROID_DEV_DIR}/markers/{base}.*.cachebuilt")
-        log(("[dry-run] " if dry else "") + f"adb shell {cmd}")
+def of_models(name, prefixes):
+    """Whether an entry of models/ belongs to one of the models `prefixes` (android_models_of): the copy itself, or a
+    marker, an engine cache or an input beside it. A CPU weight cache belongs to <model>@ alone: a run that has the file on
+    the GPU only neither counts nor keeps the one another run left."""
+    cache = "xnnpack_cache" in name
+    prefixes = [p for p, at, _ in (p.partition("@") for p in prefixes) if bool(at) == cache]
+    return any(name == p or name.startswith((p + "_", p + ".")) for p in prefixes)
+
+
+def android_lacks(serial, cells_file, dev=None, mine=False):
+    """[(Copy, state)] of the model files a run of `cells_file` would have to send first, by the runner's own check
+    (run_cell.phone_states): not there, there with other bytes, or with no copy on this host to check it against. A file
+    whose bytes were never checked at its size and time is hashed on the phone when the phone is this sitting's (`mine`)
+    and counts as there until then. None when the phone's files cannot be read; no models folder yet = every file."""
+    rc = phone_runner()
+    try:
+        states = rc.phone_states(part_copies(cells_file, dev), serial, settle=mine)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+        log(f"the phone's copies for {os.path.basename(cells_file)} could not be read: {type(e).__name__}: {e}")
+        return None
+    return [(c, s) for c, s in states if s not in (rc.HELD, rc.UNHASHED)]
+
+
+def lacks_words(lacks):
+    """The copies android_lacks names, for a log line."""
+    if lacks is None:
+        return "its model files unreadable"
+    absent = phone_runner().ABSENT
+    return ", ".join(copy_name(c) + ("" if s == absent else f" ({s})") for c, s in lacks)
+
+
+def android_sizes(serial):
+    """{name under models/: GB} of what the phone holds there, as the job counts space (KiB / 10^6); {} with no models
+    folder, None when it cannot be read."""
+    rc, out = sh(adb_cmd(serial, "shell", f"cd {ANDROID_DEV_DIR}/models 2>/dev/null && du -sk ./* 2>/dev/null; echo DONE"),
+                 timeout=120)
+    lines = out.splitlines()
+    if rc != 0 or "DONE" not in [ln.strip() for ln in lines]:
+        return None
+    sizes = {}
+    for ln in lines:
+        p = ln.split(None, 1)
+        if len(p) == 2 and p[0].isdigit() and p[1].strip().startswith("./"):
+            sizes[p[1].strip()[2:]] = int(p[0]) / 1e6
+    return sizes
+
+
+def android_drop(serial, names, dry):
+    """Delete entries of models/ (`names`: {name: GB}) with their firstEver markers (they go with the engine caches, or
+    the next run 1 rebuilds a cache unlabelled and pools as speed) and the program caches the side builds keep for them
+    in their own folders (named after the copy's time: the next copy would not find them). Raw records are never touched;
+    the host's copy is sent again when a cells file needs it."""
+    for name, gb in names.items():
+        cmd = (f"rm -rf {ANDROID_DEV_DIR}/models/{shlex.quote(name)} "
+               f"{ANDROID_DEV_DIR}/markers/{shlex.quote(name)}.*.cachebuilt "
+               f"{ANDROID_DEV_DIR}/engines/*/models/{shlex.quote(name)}_*cache*")
+        log(("[dry-run] " if dry else "") + f"adb shell {cmd} ({gb:.2f} GB)")
         if not dry:
             sh(adb_cmd(serial, "shell", cmd), timeout=120)
-    return sorted(drop)
 
 
-def android_drop_stale(serial, keep_files, dry, dev=None):
-    """Delete pushed model copies that no file in `keep_files` uses (the device's halves and the
-    anchors): copies left by other matrices or older weeks, with their engine caches and
-    firstEver markers. android_rotate never drops these, so they piled up (2026-12-09, Pixel 8a:
-    14 old copies, 13 GB, half a skipped). The host HF cache re-pushes a file when a cells file
-    needs it again."""
-    keep = set()
-    for f in keep_files:
-        keep |= android_models_of(f, dev)
-    rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/models"), timeout=60)
-    if rc != 0:
-        return []
-
-    def kept(name):
-        return any(name == k or name.startswith(k + "_") or name.startswith(k + ".") for k in keep)
-    drop = sorted(n for n in (ln.strip() for ln in out.splitlines()) if n and "/" not in n and not kept(n))
-    for name in drop:
-        cmd = f"rm -rf {ANDROID_DEV_DIR}/models/{name} {ANDROID_DEV_DIR}/markers/{name}.*.cachebuilt"
-        log(("[dry-run] " if dry else "") + f"adb shell {cmd}")
-        if not dry:
-            sh(adb_cmd(serial, "shell", cmd), timeout=120)
-    return drop
+def weekly_files(schedule, dev):
+    """Every cells file of the device's week, its anchors' included: the runs whose models stay on the phone (the prune
+    at a sitting's close, the cleanup before a run that lacks space)."""
+    files = {schedule["anchors"]} | (set() if device_parts(dev) else set(phase_b_files(schedule, dev, None)))
+    for entry in dashboard_plan.plan_entries(dev):
+        files |= {entry["cells"], *(entry.get("rungs") or [])}
+    return files
 
 
 def android_prune_has_hold(hold):
     if hold is None:
         log("WARN android prune skipped: this job did not acquire the phone hold")
         return False
-    _, path = hold
-    owner = read_hold(path)
-    if isinstance(owner, dict) and same_pid(owner.get("pid"), os.getpid()):
+    if phone_line.names_pid(hold.path, os.getpid()):
         return True
-    log(f"WARN android prune skipped: this job no longer owns the phone hold at {path}")
+    log(f"WARN android prune skipped: this job no longer owns the phone hold at {hold.path}")
     return False
 
 
@@ -2097,15 +3293,10 @@ def android_prune(serial, dev, dry, schedule=None, hold=None):
     if schedule is None:
         with open(SCHEDULE) as fh:
             schedule = json.load(fh)
-    files = {schedule["anchors"]}
-    if not device_parts(dev):
-        files.update(phase_b_files(schedule, dev, None))
-    for entry in dashboard_plan.plan_entries(dev):
-        files.add(entry["cells"])
-        files.update(entry.get("rungs") or [])
     keep = set()
-    for cells_file in sorted(files):
+    for cells_file in sorted(weekly_files(schedule, dev)):
         keep.update(android_models_of(cells_file, dev))
+    keep.update(*sent_ahead(device_key_of(dev)).values())    # a retake's file need not be a weekly one
 
     if dry:
         _android_prune_files(serial, keep, dry)
@@ -2130,7 +3321,7 @@ def android_prune(serial, dev, dry, schedule=None, hold=None):
                 rc, out = sh(adb_cmd(serial, "shell", "ps -A"), timeout=min(60, left))
                 if rc != 0:
                     reason = "phone process list unavailable"
-                elif re.search(r"litert_lm|llama|ortgenai_run|model_benchmark|executorch|et_native_bench|gemma4_e2e_runner", out):
+                elif ENGINES_RE.search(out):
                     reason = "engine processes running"
                 else:
                     if android_prune_has_hold(hold):
@@ -2202,21 +3393,15 @@ def _android_prune_files(serial, keep, dry, hold=None):
         log(prefix + f"android prune: free after: {_gb(android_free_gb(serial))} GB")
 
 
-def android_footprint_gb(serial, cells_file, dev=None):
-    """On-device size of one half's pushed copies with the caches beside them
-    (same globs as android_rotate): the free space that half needs on a phone
-    holding none of it — the measured value for schedule.json min_free_gb."""
-    total_kb = 0
-    for base in sorted(android_models_of(cells_file, dev)):
-        rc, out = sh(adb_cmd(serial, "shell",
-                             f"du -k {ANDROID_DEV_DIR}/models/{base} {ANDROID_DEV_DIR}/models/{base}_* "
-                             f"{ANDROID_DEV_DIR}/models/{base}.* 2>/dev/null | cut -f1"), timeout=120)
-        for ln in out.splitlines():
-            try:
-                total_kb += int(ln.strip())
-            except ValueError:
-                continue
-    return total_kb / 1e6
+def android_present_gb(serial, cells_file, dev=None, sizes=None):
+    """GB the phone holds of what a run of `cells_file` leaves on it: its model copies with what is beside them, and the
+    weight caches the run writes itself. One that another run left for a file this one has on the GPU only is not in the
+    run's footprint, so it is not part of what is there of it (`sizes`: android_sizes, read when not given); 0.0 when none
+    or unreadable. After a half has run it is the free space that half needs on a phone holding none of it: the measured
+    value for schedule.json min_free_gb."""
+    sizes = android_sizes(serial) if sizes is None else sizes
+    files, cached = android_names(cells_file, dev)
+    return sum(gb for name, gb in (sizes or {}).items() if of_models(name, files | cached))
 
 
 # A run file with no measured floor (schedule.json min_free_gb: a single --cells file, the whole set) starts
@@ -2226,27 +3411,57 @@ def android_footprint_gb(serial, cells_file, dev=None):
 PUSH_HEADROOM_GB = 1.0
 
 
-def android_push_need_gb(serial, cells_file, dev=None):
-    """(GB, unknown names): the host size of the model copies `cells_file` pushes that are not on the
-    phone yet (android_models_of's names, the files in the local HF cache only), and the names whose
-    host file was not found locally (the run downloads them; their size is not counted). (None, [])
-    when the phone's model list cannot be read: the need is unknown, not every copy."""
-    rc, out = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/models"), timeout=60)
-    if rc != 0:
+def push_need(lacks):
+    """(GB, unknown names) of the copies a run still sends (android_lacks): their size on this host, and the names of
+    those this host has no copy of (the run downloads them first; their size is not counted). (None, []) when the
+    phone's files could not be read: the need is unknown, not every copy."""
+    if lacks is None:
         return None, []
-    present = {ln.strip() for ln in out.splitlines()}
-    total, unknown, seen = 0, [], set()
-    for base, repo, f, revision in android_model_inputs(cells_file, dev):
-        if base in present or base in seen:
-            continue
-        seen.add(base)
-        try:
-            from huggingface_hub import hf_hub_download
-            path = hf_hub_download(repo, f, revision=revision, local_files_only=True)
-            total += os.path.getsize(path)
-        except Exception:  # not in the local cache (or no huggingface_hub): the run downloads it
-            unknown.append(base)
-    return total / 1e9, unknown
+    return (sum(os.path.getsize(c.local) for c, _ in lacks if c.local) / 1e9,
+            [copy_name(c) for c, _ in lacks if not c.local])
+
+
+def android_push_need_gb(serial, cells_file, dev=None):
+    """push_need of a cells file, read from the phone now."""
+    return push_need(android_lacks(serial, cells_file, dev))
+
+
+GIB_GB = 2 ** 30 / 1e9    # one GiB in the job's GB (free_floor_gib is in GiB)
+
+
+def night_of(now=None):
+    """The night a time belongs to (§13): the date of the evening it began, so the evening step (20:30-01:50) and
+    the 02:00 and 05:30 firings after it share one."""
+    now = now or datetime.datetime.now()
+    return (now - datetime.timedelta(hours=12)).date().isoformat()
+
+
+def sent_ahead_path(key):
+    return os.path.join(LOG_DIR, f"sent-ahead-{key}.json")
+
+
+def sent_ahead(key, now=None):
+    """{cells file: {on-device basenames}} the evening step (evening_send, `--evening-send`) sent ahead for tonight's
+    parts of device `key`; {} when it sent none, or its list is another night's or unreadable."""
+    try:
+        with open(sent_ahead_path(key), encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict) or d.get("night") != night_of(now):
+        return {}
+    out = {}
+    for e in d.get("sent") or []:
+        if isinstance(e, dict) and isinstance(e.get("cells"), str):
+            out.setdefault(e["cells"], set()).update(b for b in e.get("bases") or [] if isinstance(b, str))
+    return out
+
+
+def free_floor_gb(dev):
+    """The free space a part must leave on the phone while it runs (schedule `free_floor_gib`, GiB: the room the
+    phone's other lanes keep, §13) in the job's GB, or None when the device names none."""
+    v = dev.get("free_floor_gib")
+    return float(v) * GIB_GB if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
 
 
 # ---------------------------------------------------------------- session record
@@ -2469,9 +3684,27 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None):
 
 # ---------------------------------------------------------------- one attempt
 
+class Desk:
+    """What a sitting has taken that must go back however it ends (attempt)."""
+    hold = None     # PhoneHold
+
+
 def attempt(schedule, key, dev, attempt_no, args):
     """One sitting -> (exit code, reason, the last campaign dir, the campaign dirs it wrote
-    SESSION.json in — a dry run: the ones it would; what main() hands to the post step)."""
+    SESSION.json in — a dry run: the ones it would; what main() hands to the post step). Exit 0 says
+    that a payload run was made and judged; a sitting that made none ends otherwise. The phone the sitting
+    takes (in its turn in the line, or by hold_acquire) is given back here and nowhere else, once,
+    whatever ended the sitting: an error, a TERM or HUP to this process included (stoppable)."""
+    desk = Desk()
+    with stoppable(dev["platform"] in FIRING_PLATFORMS and not args.dry_run):
+        try:
+            return sitting_of(schedule, key, dev, attempt_no, args, desk)
+        finally:
+            hold_release(desk.hold)
+
+
+def sitting_of(schedule, key, dev, attempt_no, args, desk):
+    """The body of attempt(): what it takes of the phone is in `desk` from the moment it has it."""
     platform = dev["platform"]
     date = datetime.date.today().isoformat()
     suffix = ("-" + args.suffix.strip("-")) if args.suffix else ""   # always one leading dash
@@ -2480,11 +3713,13 @@ def attempt(schedule, key, dev, attempt_no, args):
     # the weekly plan's runs that earlier sittings this week left (a sitting stopped at release_by, §11)
     left = sitting_left(schedule, key, dev, args)
     # the cells whose gate re-run release_by deferred earlier this week, grouped by catalog after the anchor phase
-    rerun_rows = [] if args.cells else list((left or {}).get("rerun") or [])
-    rerun_groups = (left or {}).get("rerun_catalogs") or {None: rerun_rows}
-    rerun_files = {write_rerun_cells(schedule, key, dev, rows, date, catalog): rows
-                   for catalog, rows in rerun_groups.items() if rows and not args.cells}
-    args = argparse.Namespace(**dict(vars(args), part_entry=part, week_left=left, rerun_files=rerun_files))
+    rerun_files = week_reruns(schedule, key, dev, left, date)
+    # the runs made or given up, not tried again: this firing's (own_firing's set, one for all its sittings) or, for a
+    # firing of one sitting, this sitting's
+    skip_tonight = getattr(args, "skip_tonight", None)
+    skip_tonight = set() if skip_tonight is None else skip_tonight
+    args = argparse.Namespace(**dict(vars(args), part_entry=part, week_left=left, rerun_files=rerun_files,
+                                     skip_tonight=skip_tonight))
     stem = f"{date}-dashboard-v1-{key}" + (f"-{part['tag']}" if part else "") + suffix
     n = attempt_no
     # a weekly sitting never runs in a campaign an earlier sitting of the day ran in (its anchor phase's
@@ -2529,6 +3764,10 @@ def attempt(schedule, key, dev, attempt_no, args):
         # after it, §11)
         env["BENCH_GATE_DEADLINE"] = str(int((deadline - datetime.timedelta(
             seconds=hold_eta.GATE_RESERVE_S)).timestamp()))
+    if NO_SEND and platform == "android":
+        # the runner pushes no model copy while the window is open (run_cell.push_verified reads the clock at each
+        # push, so a run that began before the window is held too); the job's own checks come first (§13)
+        env["BENCH_NO_SEND_WINDOW"] = f"{NO_SEND[0]}-{NO_SEND[1]}"
     for rerun_file, rows in rerun_files.items():
         log(f"the week's plan: {len(rows)} cell{'s' if len(rows) > 1 else ''} whose gate re-run "
             f"release_by deferred earlier this week — the rerun run over {rerun_file} after the anchor phase")
@@ -2542,18 +3781,50 @@ def attempt(schedule, key, dev, attempt_no, args):
         log(f"--hold-held-by {HOLD_KEEPER}: the keeper holds {expand(dev.get('hold'))}")
     files = (list(rerun_files)
              + phase_b_files(schedule, dev, args.cells or (part["cells"] if part else None), left))
+    # a phone's own firing waits in the phone's line before it reads the phone (§13); at its turn the phone is this
+    # sitting's
+    preview = dry and getattr(args, "only", None) and getattr(args, "line_preview", False)
+    line = None
+    if platform in FIRING_PLATFORMS and (preview or getattr(args, "line", False) and HOLD_KEEPER is None and not dry):
+        try:
+            until, minutes, what, nxt = line_room(schedule, key, dev, args, deadline)
+        except NoSend as e:
+            if not dry:
+                raise
+            log(f"line: the own firing would not join it now: {e} [dry-run]")
+        else:
+            if dry:
+                log(f"line: the own firing joins {expand(dev.get('hold'))}.queue through a keeper at the bench rank, "
+                    f"one sitting per part; next part {nxt or 'none'}; it waits until {until:%H:%M} at the latest "
+                    f"({what}) [dry-run]")
+            elif nxt is None:
+                skipped = sorted(os.path.basename(f) for f in skip_tonight)
+                return (EXIT_OK, NOTHING_LEFT + (f" (made or skipped tonight: {', '.join(skipped)})" if skipped else ""),
+                        None, [])
+            else:
+                line = desk.hold = line_join(schedule, dev, until, minutes, what)
+        if dry:
+            line_show(schedule, dev)
     info = PREFLIGHT[platform](dev, dry, files)  # raises Busy / NotReady
     log("preflight ok")
+    if getattr(args, "one_part", False) and dev.get("split"):
+        info["window_halves"] = True    # one part per sitting: the storage halves, each a part (§13)
     # before the hold: the anchor phase and the first payload run must end by release_by (TooLate)
     fit = window_plan(schedule, key, dev, args, info, deadline) if deadline is not None else None
     if dry:
         log("plan:")
     if HOLD_KEEPER is not None:
-        hold = None
         log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)"
             + (" [dry-run]" if dry else ""))
-    else:
-        hold = None if dry else hold_acquire(schedule, dev)
+    elif not dry:
+        desk.hold = hold_acquire(schedule, dev, line=line)
+    hold = desk.hold
+    if platform == "android":
+        # again with every hold of the phone taken: another lane may have changed what is on it (§13)
+        first = first_part_gate(schedule, key, dev, args, info, dry)
+        if fit is not None and first is not None and first.cells != info.get("first_part"):
+            log(f"the first run is {first.tag} now that the phone is this sitting's")
+            window_test(fit, first, dev, args, deadline)
     created = []
     planned = []    # a dry run: the campaign dirs the sitting would create
 
@@ -2562,6 +3833,7 @@ def attempt(schedule, key, dev, attempt_no, args):
                 [d for d in created if os.path.exists(os.path.join(ROOT, d, "SESSION.json"))])
     qlock = None
     eta = None
+    stopped = False
     try:
         # the Mac measurement window for the whole sitting (schedule "quiet_lock"; Busy when held)
         qlock = None if dry else quiet_lock_take(dev, f"{key} {base}")
@@ -2577,13 +3849,28 @@ def attempt(schedule, key, dev, attempt_no, args):
         # a dry run's clock for the release_by test: each run taken to end when it is expected to
         clock = (datetime.datetime.now() + datetime.timedelta(seconds=fit.start_length(fit.stages[0]))
                  if fit is not None and dry else None)
+
+        def lost_session(rel_path, phase, cells_file, why):
+            """SESSION.json of a run that was stopped because the phone's hold was lost: never admitted, never posted
+            (the dir waits for a person), and the file stays to run this week."""
+            if os.path.isdir(os.path.join(ROOT, rel_path)):
+                write_session(rel_path, {"campaign": rel_path, "phase": phase,
+                                         "cells": tilde(cells_file) if comparison else cells_file, "device_key": key,
+                                         "device_display": dev["display"], "device_identifier": dev["identifier"],
+                                         "platform": platform, "attempt": attempt_no, "started": started,
+                                         "ended": time.strftime("%F %T"), "admitted": False, "verdict": "LOST",
+                                         "reason": why})
         # --- phase A: the session anchor as its own short campaign
         anchor_camp = f"{base}-anchor"
         anchor_rel = campaign_rel(anchor_camp, platform)
         comparison = None if dry else getattr(args, "comparison", None)
         if comparison:
             mark_comparison(anchor_rel, comparison)
-        rc = run_matrix(schedule["anchors"], platform, anchor_camp, env, 45 * 60, dry, watch=eta)
+        try:
+            rc = run_matrix(schedule["anchors"], platform, anchor_camp, env, 45 * 60, dry, watch=eta, hold=hold)
+        except HoldLost as e:
+            lost_session(anchor_rel, "anchor", schedule["anchors"], str(e))
+            raise
         if dry:
             planned.append(anchor_rel)
             log(f"  admission would read {anchor_rel} against the newest admitted session "
@@ -2634,40 +3921,66 @@ def attempt(schedule, key, dev, attempt_no, args):
         # each runs after the set as its own tagged session with its own timeout
         # (the tag: the entry's "tag", else from the file name as for a half);
         # an explicit --cells retake never fans out into them
-        plan, extras = phase_b_plan(schedule, dev, args, halves)
-        timeout_s = float(dev.get("timeout_hours", 6)) * 3600 / max(len(plan), 1)
-        plan += [(f, float(e.get("min_free_gb", 0))) for f, e in extras.items()]
-        plan = [(f, rerun_floor(dev, rows)) for f, rows in rerun_files.items()] + plan
+        extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
+        plan = payload_plan(schedule, dev, args, info)
+        timeout_s = float(dev.get("timeout_hours", 6)) * 3600 / max(sum(p.kind in (HALF, WHOLE) for p in plan), 1)
+        one_part = getattr(args, "one_part", False)
         worst = EXIT_OK
-        previous = []
         last_rel = None
-        no_build = []
         cut = []        # the runs release_by left for a later firing (§11)
+        nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
+        out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
+        errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
+        lost_hold = ""
+        as_if = dry and platform == "android" and first is None
 
-        def tag_of(cells_file):
-            if cells_file in rerun_files:
-                return RERUN_TAG + catalog_suffix(entry_catalog(dev, cells_file))
-            if halves or cells_file in extras:
-                return run_tag(cells_file, extras)
-            return part["tag"] if part else ("set" if cells_file == schedule["cells"]
-                                             else os.path.basename(cells_file).replace(".cells", ""))
-        for i, (cells_file, floor) in enumerate(plan):
+        def state_of(i):
+            """(the phone as it reads now, part_state) of the i-th run."""
+            phone = (PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None) if platform == "android"
+                     else None)
+            return phone, part_state(schedule, key, dev, args, info, plan[i], plan[i + 1:], phone)
+
+        def passed_over(p, st):
+            """Whether the run does not start; said in the log (hold_eta takes the line) and, but for the no-send
+            window's, not tried again by this firing. A dry run in which none could start goes on as if they could: its
+            plan is then what a night with the copies there would do."""
+            if st.word == RUNS:
+                return False
+            if as_if and st.word in (HELD_BACK, NO_SPACE, UNDER_FLOOR):
+                log(f"{p.tag}: would not start now: {st.why} [dry-run]")
+                return False
+            log(f"skipping {p.cells}: {st.why}")
+            for s in fit.stages if fit is not None else ():
+                # no run before the next one: the plan's own start test must say what the first one said (first_need)
+                s.skipped = s.skipped or s.cells == p.cells
+            out[st.word].append(p)
+            if st.word != HELD_BACK:
+                skip_tonight.add(p.cells)
+            return True
+        for i, p in enumerate(plan):
+            cells_file, tag, kind = p.cells, p.tag, p.kind
+            phone, st = state_of(i)
+            if passed_over(p, st):
+                continue
+            if one_part and last_rel is not None:
+                # between parts (§13): the phone goes back to its line when a keeper waits there (or always, by the
+                # schedule's own_firing_part_yield); with none waiting the next part follows at once, under
+                # the anchor phase it has (a new sitting would run the anchor phase again)
+                always = schedule.get("own_firing_part_yield", "waiting") == "always"
+                waits = "" if always or dry else line_waiting(dev)
+                if always or waits:
+                    nextturn = [tag] + [plan[j].tag for j in range(i + 1, len(plan)) if state_of(j)[1].word == RUNS]
+                    log("one part per sitting (§13): the phone goes back to its line"
+                        + (f" ({waits})" if waits else "") + f"; {', '.join(nextturn)} at this firing's next turn"
+                        + (" [dry-run]" if dry else ""))
+                    break
+                log(f"between parts (§13): no keeper waits in the phone's line; {tag} follows at once"
+                    + (" [dry-run]" if dry else ""))
             run_env = dict(env)
             catalog = entry_catalog(dev, cells_file)
             if catalog:
                 run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
-            camp = base
-            if halves or cells_file in extras or cells_file in rerun_files:
-                tag = tag_of(cells_file)
-                camp = f"{base}-{tag}"
-            if cells_file in info.get("side_build_missing", {}):
-                # preflight found its side build missing: no session, no rotation for it; the
-                # verdict stays the sitting's, the reason names the file (ledger)
-                log(f"skipping {cells_file}: side build not on the phone "
-                    f"({', '.join(info['side_build_missing'][cells_file])}; android/README.md, "
-                    "'Side builds')")
-                no_build.append(os.path.basename(cells_file))
-                continue
+            camp = base if kind == WHOLE else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, nor any after it;
                 # the run under way was never stopped. The hold's own estimate has read this sitting's
@@ -2681,72 +3994,36 @@ def attempt(schedule, key, dev, attempt_no, args):
                 if need is None:
                     log(f"WARN release_by: no estimate of {cells_file}; it runs")
                 elif end > deadline:
-                    cut = [tag_of(f) for f, _ in plan[i:]]
-                    log(f"release_by {deadline:%F %H:%M}: {tag_of(cells_file)} (~{hold_eta.fmt_span(need)}) "
+                    cut = [q.tag for q in plan[i:] if q.cells not in skip_tonight]
+                    log(f"release_by {deadline:%F %H:%M}: {tag} (~{hold_eta.fmt_span(need)}) "
                         f"would end {end:%H:%M} — not started; the sitting closes with the runs it finished "
                         f"and gives the hold back; left for a later firing this week: {', '.join(cut)}"
                         + (" [dry-run]" if dry else ""))
                     break
                 elif dry:
                     clock = end
-            if halves or (cells_file in rerun_files and dev.get("split")):
-                free = android_free_gb(dev["serial"]) if not dry else info.get("free_gb")
-                log(f"free before {tag}: {free:.1f} GB (floor {floor:g} GB)" if free is not None
-                    else f"free before {tag}: unknown (floor {floor:g} GB)")
-                if free is None or free < floor:
-                    # rotate out every OTHER half's copies (last week's leftover
-                    # half included), never this half's own: every half of the device, also
-                    # those an earlier sitting this week ran (args.week_left)
-                    others = [h["cells"] for h in dev["split"] if h["cells"] != cells_file]
-                    dropped = android_rotate(dev["serial"], others, cells_file, dry, dev)
-                    free = android_free_gb(dev["serial"]) if not dry else free
-                    log(f"rotated out {len(dropped)} pushed copies; free now "
-                        f"{free:.1f} GB" if free is not None else "rotated; free unknown")
-                if free is not None and free < floor:
-                    # then the copies no half of this device and no anchor uses
-                    keep_files = [h["cells"] for h in dev["split"]] + [cells_file, schedule["anchors"]]
-                    stale = android_drop_stale(dev["serial"], keep_files, dry, dev)
-                    free = android_free_gb(dev["serial"]) if not dry else free
-                    log(f"dropped {len(stale)} copies no half or anchor uses; free now "
-                        f"{free:.1f} GB" if free is not None else "dropped; free unknown")
-                if free is not None and free < floor and not dry:
-                    log(f"still {free:.1f} GB < floor {floor} GB for {cells_file} — "
-                        "skipping this half (needs a human look at the device storage)")
-                    worst = max(worst, EXIT_DEVICE)
-                    continue
-            elif platform == "android":
-                # a file with no halves rotation: its own floor, or the copies it still pushes plus
-                # PUSH_HEADROOM_GB; short of that, the copies no file of this device and no anchor uses
-                # go (as for a half), and a file still short does not start (a dry run reads the
-                # preflight's free value and only says so)
-                need, unknown = android_push_need_gb(dev["serial"], cells_file, dev)
-                # the phone's model list unreadable: the need is unknown, the headroom alone stands
-                want = max(floor, (need or 0.0) + PUSH_HEADROOM_GB)
-                free = android_free_gb(dev["serial"]) if not dry else info.get("free_gb")
-                log(f"free before {tag_of(cells_file)}: " + (f"{free:.1f} GB" if free is not None else "unknown")
-                    + f" (needs {want:.1f} GB: " + (f"{need:.1f} GB" if need is not None else "unknown")
-                    + f" to push + {PUSH_HEADROOM_GB:g} GB"
-                    + (f"; not in the host cache, not counted: {', '.join(unknown)}" if unknown else "") + ")")
-                if free is not None and free < want:
-                    keep_files = ([h["cells"] for h in (dev.get("split") or [])] + [schedule["cells"], cells_file,
-                                  schedule["anchors"]] + [e["cells"] for e in (dev.get("extra_cells") or [])]
-                                  + [p["cells"] for p in device_parts(dev)])
-                    stale = android_drop_stale(dev["serial"], keep_files, dry, dev)
-                    free = android_free_gb(dev["serial"]) if not dry else free
-                    log(f"dropped {len(stale)} copies no file of this device or anchor uses; free now "
-                        + (f"{free:.1f} GB" if free is not None else "unknown"))
-                if free is not None and free < want:
-                    log(f"still {free:.1f} GB < {want:.1f} GB for {cells_file} — not started "
-                        "(needs a human look at the device storage)" + (" [dry-run]" if dry else ""))
-                    if not dry:
-                        worst = max(worst, EXIT_DEVICE)
+            if platform == "android":
+                log(f"storage for {tag}: {st.why}" + (" [dry-run]" if dry else ""))
+                missing, rest = host_lacks(cells_file, dev) if no_send_until() is not None else ([], True)
+                if missing:
+                    log(f"{tag}: {host_lacks_words(missing, rest)}")
+            if st.drops:
+                # the room it needs is made now that it is known to start, and read again (§13): other copies only,
+                # never what tonight still needs (kept_models)
+                log(f"{tag}: {len(st.drops)} other entries of models/ go first ({sum(phone.sizes[n] for n in st.drops):.1f} GB)")
+                android_drop(dev["serial"], {n: phone.sizes[n] for n in st.drops}, dry)
+                if not dry:
+                    phone, st = state_of(i)
+                    if st.word == RUNS and st.drops:
+                        st = PartState(NO_SPACE, f"{st.why}: the copies that had to go are still there", [])
+                    log(f"storage for {tag} after that: {st.why}")
+                    if passed_over(p, st):
                         continue
             rel_path = campaign_rel(camp, platform)
-            session_timeout = (float(extras[cells_file].get("timeout_hours", 1)) * 3600
-                               if cells_file in extras else timeout_s)
+            session_timeout = (float(extras[cells_file].get("timeout_hours", 1)) * 3600 if kind == EXTRA else timeout_s)
             # Capture the runnable payload before launch, independently of later regeneration.
             rung = not dry and platform == "mac" and is_rung_file(
-                cells_key(cells_file), {cells_key(f) for p in device_parts(dev) for f in p.get("rungs", [])})
+                cells_key(cells_file), {cells_key(f) for q in device_parts(dev) for f in q.get("rungs", [])})
             rung_cells = {}
             if rung:
                 try:
@@ -2755,22 +4032,35 @@ def attempt(schedule, key, dev, attempt_no, args):
                     log(f"rung {cells_file}: cannot read before launch ({e}); no rung_rows will be recorded")
             if comparison:
                 mark_comparison(rel_path, comparison)
-            rc = run_matrix(cells_file, platform, camp, run_env, session_timeout, dry, watch=eta)
             prof_rc = None
-            if getattr(args, "profile", False) and platform == "android" and rc != 124:
-                # a retake's native-benchmark row: the per-op pair in the same campaign, under the hold
-                prof_rc = run_profile(cells_file, camp, run_env, PROFILE_TIMEOUT_S, dry, watch=eta)
-            previous.append(cells_file)
+            try:
+                if platform == "android" and not dry:
+                    send_first(hold, dev, phone, cells_file, run_env, session_timeout)
+                rc = run_matrix(cells_file, platform, camp, run_env, session_timeout, dry, watch=eta, hold=hold)
+                if getattr(args, "profile", False) and platform == "android" and rc != 124:
+                    # a retake's native-benchmark row: the per-op pair in the same campaign, under the hold
+                    prof_rc = run_profile(cells_file, camp, run_env, PROFILE_TIMEOUT_S, dry, watch=eta, hold=hold)
+            except HoldLost as e:
+                lost_session(rel_path, "payload", cells_file, str(e))
+                if last_rel is None:
+                    raise
+                lost_hold = f"{tag} stopped, left for a later sitting: {e}"
+                log(f"HOLD LOST: {lost_hold}")
+                break
+            # made: whatever came of it, this firing does not make it again
+            skip_tonight.add(cells_file)
             last_rel = rel_path
             if dry:
                 planned.append(rel_path)
                 continue
-            if halves or (cells_file in rerun_files and dev.get("split")):
+            if rc not in (0, 124):
+                errors.append(f"{tag} (exit {rc})")
+            if kind in (HALF, RERUN) and dev.get("split"):
                 # the measured storage floors (design §3, §7): what this half
                 # consumed this sitting, and what its copies occupy on the phone
                 # with their caches — the latter is what min_free_gb should carry
-                after = android_free_gb(dev["serial"])
-                foot = android_footprint_gb(dev["serial"], cells_file, dev)
+                free, after = phone.free, android_free_gb(dev["serial"])
+                foot = android_present_gb(dev["serial"], cells_file, dev)
                 used = (f"{free - after:.1f} GB" if free is not None and after is not None
                         else "unknown")
                 log(f"free after {tag}: {after:.1f} GB" if after is not None
@@ -2843,9 +4133,19 @@ def attempt(schedule, key, dev, attempt_no, args):
             rc = phone_host_step("dashboard render", gate, sh,
                                  [PY, os.path.join(ROOT, "scripts", "render_dashboard.py")], timeout=300)[0]
             log(f"render_dashboard exit {rc}")
+        if out[NO_SPACE] and not one_part:
+            worst = max(worst, EXIT_DEVICE)     # an own firing goes on with its other parts: its reason says it
         reason = "ok" if worst == EXIT_OK else VERDICT_NAME[worst].lower()
-        if no_build:
-            reason += "; skipped, side build not on the phone: " + ", ".join(no_build)
+        for word, said in ((NO_BUILD, "skipped, side build not on the phone"),
+                           (NO_SPACE, "skipped, too little free space on the phone (needs a human look)"),
+                           (UNDER_FLOOR, "skipped tonight, the free space during the part would fall below the phone's "
+                                         f"floor ({dev.get('free_floor_gib')} GiB)"),
+                           (HELD_BACK, "not started, model copies not on the phone in the no-send window")):
+            if out[word]:
+                reason += f"; {said}: " + ", ".join(os.path.basename(p.cells) if word == NO_BUILD else p.tag
+                                                    for p in out[word])
+        if errors:
+            reason += f"; the runner ended with an error in {', '.join(errors)}"
         if cut:
             why = f"release_by {deadline:%H:%M}: not started, left for a later firing this week: {', '.join(cut)}"
             if last_rel is None:
@@ -2853,21 +4153,69 @@ def attempt(schedule, key, dev, attempt_no, args):
                 # nothing measured, no post; the device is tried again at a later firing
                 return EXIT_BUSY, f"{why} (no payload run fits after the anchor phase)", anchor_rel, sitting_dirs()
             reason += f"; {why}"
+        if nextturn:
+            reason += f"; one part per sitting: {', '.join(nextturn)} at the firing's next turn in the phone's line"
+        if lost_hold:
+            reason += f"; the phone's hold was lost: {lost_hold}"
+        if last_rel is None:
+            # the anchor phase ran and no payload run could start after it (the phone changed under the anchor phase):
+            # nothing measured, no post
+            return (EXIT_DEVICE if out[NO_SPACE] or out[UNDER_FLOOR] or out[NO_BUILD] else EXIT_BUSY,
+                    "no payload run after the anchor phase" + reason[len("ok" if worst == EXIT_OK else VERDICT_NAME[worst]):],
+                    anchor_rel, sitting_dirs())
         return worst, reason, last_rel, sitting_dirs()
+    except (KeyboardInterrupt, SystemExit):
+        stopped = True      # this process was told to end: the phone goes back now, uncleaned (the next sitting's prune)
+        raise
     finally:
         try:
-            if platform == "android":
+            if platform == "android" and not stopped:
                 try:
                     android_prune(dev["serial"], dev, dry, schedule=schedule, hold=hold)
                 except Exception as e:
                     log(f"WARN android prune failed: {type(e).__name__}: {e}")
         finally:
             if eta is not None:
-                eta.stop()   # no estimate written after this: the hold goes next
+                eta.stop()   # no estimate written after this: the hold goes next (attempt)
             quiet_lock_release(qlock)
             if HOLD_KEEPER is not None:
                 log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)")
-            hold_release(hold)
+
+
+def retake_groups(key, dev, write=True):
+    """The device's pending retakes -> {entry catalog: [retake]}, one sitting each (retake_sitting; the evening step asks
+    too: night_runs); {} when there is none or the retake state is unusable. `write`: mark the expired and superseded."""
+    try:
+        gone = []
+        entries = regression_watch.pending_retakes(LOG_DIR, key, write=write, root=ROOT, gone=gone)
+        for rid, why in gone:
+            log(f"retake {rid} superseded: {why} (the cell's row changed after it was queued; not run)")
+        groups = {}
+        for entry in entries:
+            session = read_session_json(entry["red_campaign"]) if entry.get("red_campaign") else {}
+            source = entry.get("cells_file")
+            catalog = session.get("extra_catalog") or (entry_catalog(dev, source) if source else None)
+            groups.setdefault(catalog, []).append(entry)
+        return groups
+    except (regression_watch.Config, OSError, ValueError, KeyError) as e:
+        log(f"WARN retake state unusable, no retake this sitting: {e}")
+        return {}
+
+
+def retake_file(schedule, key, dev, catalog, entries, date):
+    """(the cells file of the retake sitting of `date` over `entries`, written now and named from ROOT, its slug, its
+    rows); None when it cannot be made: the retake state is the autopilot's, never a reason to skip the weekly set."""
+    try:
+        path, slug, rows = regression_watch.write_retake_cells(ROOT, LOG_DIR, schedule["anchors"],
+                                                               PLATFORM_TOKEN[dev["platform"]],
+                                                               key + catalog_suffix(catalog), entries, date)
+        if catalog:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(EXTRA_CATALOG_HEADER + json.dumps(catalog) + "\n")
+    except (regression_watch.Config, OSError, ValueError, KeyError) as e:
+        log(f"WARN retake state unusable, no retake this sitting: {e}")
+        return None
+    return os.path.relpath(path, ROOT), slug, rows
 
 
 def retake_sitting(schedule, key, dev, args, weekly_follows=False):
@@ -2880,20 +4228,7 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
     exit counts an attempt (abandoned after regression_watch.RETAKE_MAX_ATTEMPTS). A dry run writes
     the generated cells file its plan names and changes no retake state. weekly_follows: the weekly
     set runs after it (its hold's release estimate says so: that set takes a new hold)."""
-    try:
-        gone = []
-        entries = regression_watch.pending_retakes(LOG_DIR, key, write=not args.dry_run, root=ROOT, gone=gone)
-        for rid, why in gone:
-            log(f"retake {rid} superseded: {why} (the cell's row changed after it was queued; not run)")
-        groups = {}
-        for entry in entries:
-            session = read_session_json(entry["red_campaign"]) if entry.get("red_campaign") else {}
-            source = entry.get("cells_file")
-            catalog = session.get("extra_catalog") or (entry_catalog(dev, source) if source else None)
-            groups.setdefault(catalog, []).append(entry)
-    except (regression_watch.Config, OSError, ValueError, KeyError) as e:
-        log(f"WARN retake state unusable, no retake this sitting: {e}")
-        return None
+    groups = retake_groups(key, dev, write=not args.dry_run)
     codes = []
     for i, (catalog, group) in enumerate(groups.items()):
         code = retake_group(schedule, key, dev, args, group, catalog,
@@ -2905,21 +4240,36 @@ def retake_sitting(schedule, key, dev, args, weekly_follows=False):
     return max(codes) if codes else None
 
 
+def retake_result(code, reason, sessions):
+    """(exit code, reason) of a retake sitting as regression_watch.finish_retakes counts it, from its SESSION.json files.
+    0 marks the retakes done, so only when their run was made and every row of it has a record. The busy code leaves them
+    pending and counts no attempt: their run was not made (the phone busy, not ready, short of space; an anchor phase
+    that was not admitted counts, as it always has), or a row's gate re-run was deferred at release_by (its next sitting
+    takes it)."""
+    made = [s for s in sessions if s.get("phase") == "payload"]
+    if code != EXIT_OK:
+        ran = bool(made) or (bool(sessions) and code in (EXIT_ABORTED, EXIT_TIMEOUT))
+        return (code if ran else EXIT_BUSY), reason
+    if not made:
+        return EXIT_BUSY, f"{reason}; its run was not made"
+    held = [str(s.get("campaign")) for s in made if s.get("gate_deferred")]
+    if held:
+        return EXIT_BUSY, f"{reason}; the gate's re-run was deferred at release_by in {', '.join(held)}"
+    short = [f"{s.get('cells_with_records')} of {s.get('cells_expected')} rows of {s.get('campaign')}" for s in made
+             if (s.get("cells_with_records") or 0) < (s.get("cells_expected") or 0)]
+    if short:
+        return EXIT_ABORTED, f"{reason}; records for only {', '.join(short)}"
+    return code, reason
+
+
 def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=False):
     """One retake sitting for rows that share the same entry catalog."""
-    date = datetime.date.today().isoformat()
     suffix = catalog_suffix(catalog)
-    try:
-        path, slug, rows = regression_watch.write_retake_cells(ROOT, LOG_DIR, schedule["anchors"],
-                                                               PLATFORM_TOKEN[dev["platform"]], key + suffix, entries, date)
-        if catalog:
-            with open(path, "a", encoding="utf-8") as fh:
-                fh.write(EXTRA_CATALOG_HEADER + json.dumps(catalog) + "\n")
-    except (regression_watch.Config, OSError, ValueError, KeyError) as e:
-        # the retake state is the autopilot's, never a reason to skip the weekly set
-        log(f"WARN retake state unusable, no retake this sitting: {e}")
+    # the day of the job's clock: the evening before wrote the same name (night_runs)
+    made = retake_file(schedule, key, dev, catalog, entries, datetime.datetime.now().date().isoformat())
+    if made is None:
         return None
-    rel = os.path.relpath(path, ROOT)
+    rel, slug, rows = made
     ids = [e["id"] for e in entries]
     profile, why = regression_watch.profile_plan(dev["platform"], entries)
     rargs = argparse.Namespace(**dict(vars(args), cells=rel, suffix=f"retake-{slug}{suffix}", profile=profile,
@@ -2942,11 +4292,7 @@ def retake_group(schedule, key, dev, args, entries, catalog, weekly_follows=Fals
         code, reason = EXIT_CONFIG, str(e)
         log(f"CONFIG: {e}")
     if not args.dry_run:
-        # a retake row whose gate re-run release_by deferred has no capture: the retake stays pending (the busy
-        # code is never counted toward its attempts), its next sitting takes it
-        held = [d for d in sitting if read_session_json(d).get("gate_deferred")]
-        fcode, freason = ((EXIT_BUSY, f"{reason}; the gate's re-run was deferred at release_by in {', '.join(held)}")
-                          if code == EXIT_OK and held else (code, reason))
+        fcode, freason = retake_result(code, reason, [read_session_json(d) for d in sitting])
         try:
             regression_watch.finish_retakes(LOG_DIR, ids, fcode, freason, camp or "", cells_file=rel,
                                             suffix=rargs.suffix)
@@ -3492,7 +4838,10 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     if pending:
         done = [f"{p['tag']} admitted {covered[p['tag']][0][0]:%F %H:%M}" for p in parts
                 if p["tag"] not in pending]
-        return (next(p for p in parts if p["tag"] == pending[0]),
+        # a part this firing made or gave up is not its next one (all of them: the first, which part_state skips)
+        tried = getattr(args, "skip_tonight", None) or ()
+        left = [p for p in parts if p["tag"] in pending]
+        return (next((p for p in left if p["cells"] not in tried), left[0]),
                 f"the first part pending this week (pending: {', '.join(pending)}"
                 + (f"; {', '.join(done)}" if done else "") + ")")
     rerun = week_rerun(sessions, session_cells, week_start(now),
@@ -3634,8 +4983,28 @@ def outside_window(dev, now):
     return f"outside its window {w}"
 
 
+def week_state(schedule, dev, sessions, session_cells, monday, session_gate):
+    """(done, the pending parts' tags, words): whether every run of the device's week has an admitted session since
+    `monday` (`sessions`: device_sessions of the device), and what is pending. A week with nothing admitted yet names
+    nothing: all of it is."""
+    parts = device_parts(dev)
+    if parts:
+        # a weekly set in parts is done when every part has an admitted session this week
+        todo = parts_pending(parts, part_sessions(parts, sessions, session_cells, schedule.get("cells")), monday)
+        # and the rows a gate deferred this week keep it open (week_rerun, §11)
+        rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev)
+        said = ([RERUN_TAG] if rerun else []) + ([f"part{'s' if len(todo) > 1 else ''} {', '.join(todo)}"] if todo else [])
+        return not todo and not rerun, todo, ", ".join(said)
+    # done when every run of the weekly plan has an admitted session this week (plan_left): a
+    # sitting stopped at release_by leaves runs for a later firing (§11)
+    left = plan_left(schedule, dev, sessions, session_cells, monday, session_gate)
+    done = left["set"] is None and not left["extras"] and not left.get("rerun")
+    last = sessions[0] if sessions else None
+    return done, [], ", ".join(left_tags(dev, left)) if not done and last and last[0] >= monday else ""
+
+
 def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=None, retakes=None,
-                   skip=None, session_cells=None, session_gate=None):
+                   skip=None, session_cells=None, session_gate=None, only=None, own=None, line=False, late=False):
     """(key, dev, report). An explicit key resolves as given (report []).
 
     `auto`: the device to measure at this firing — among the devices whose weekly
@@ -3655,7 +5024,14 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
     SESSION.json files that name retakes) are not weekly sessions. `exclude` maps
     keys already tried this firing to (state, detail). The report has one dict per
     device — key, state (done / by-hand / ddp / candidate / busy / not-ready / waiting),
-    detail, last, weekly_done — for the log."""
+    detail, last, weekly_done, firing (the note of the firing that takes it and when it fires
+    next, firing_note), own (its own firing takes it, not this one) — for the log.
+    `only`: a phone's own firing (--only, §12): the same choice among that one device, and the
+    report has its line alone. `own`: own_firings() for the shared firing: a phone whose own
+    firing is loaded is evaluated and reported as usual but never chosen here (own: True). `line`: the
+    own firing waits in the phone's line (§13): a phone that is held, or has a keeper waiting, is a
+    candidate all the same (the detail says what holds it). `late`: a device whose night is over is no candidate
+    (late_firing; not asked for a preview)."""
     register_devices(schedule)
     devices = schedule.get("devices", {})
     if key != "auto":
@@ -3663,6 +5039,9 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         if not dev:
             raise SystemExit(f"unknown device key {key!r}; known: {sorted(devices)}")
         return key, dev, []
+    if only is not None and only not in devices:
+        raise SystemExit(f"unknown device key {only!r}; known: {sorted(devices)}")
+    own = {} if only is not None else (own or {})
     now = now or datetime.datetime.now().astimezone()
     rows = load_rows() if rows is None else rows
     admitted = load_admission() if admitted is None else admitted
@@ -3675,9 +5054,13 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
     monday = week_start(now)
     report, ranked = [], []
     for i, (k, dev) in enumerate(devices.items()):
+        if only is not None and k != only:
+            continue
         last = sessions[k][0] if sessions[k] else None
         entry = {"key": k, "last": last[0] if last else None, "state": "candidate",
-                 "detail": (f"last admitted {last[0]:%F %H:%M}" if last else "never measured")}
+                 "detail": (f"last admitted {last[0]:%F %H:%M}" if last else "never measured"),
+                 "firing": firing_note(schedule, k, dev, own, now, only),
+                 "own": bool(own.get(k, {}).get("loaded"))}
         report.append(entry)
         if dev.get("auto") is False:
             entry.update(state="by-hand", detail=f"auto: false, by hand only; {entry['detail']}")
@@ -3689,24 +5072,9 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
             continue
         pending = retakes.get(k, 0)
         retake_text = f"{pending} retake{'s' if pending != 1 else ''} pending"
-        parts = device_parts(dev)
-        if parts:
-            # a weekly set in parts is done when every part has an admitted session this week
-            todo = parts_pending(parts, part_sessions(parts, sessions[k], session_cells, schedule.get("cells")), monday)
-            # and the rows a gate deferred this week keep it open (week_rerun, §11)
-            rerun = week_rerun(sessions[k], session_cells, monday, session_gate, dev=dev)
-            week_done = not todo and not rerun
-            if not week_done:
-                said = ([RERUN_TAG] if rerun else []) + (
-                    [f"part{'s' if len(todo) > 1 else ''} {', '.join(todo)}"] if todo else [])
-                entry["detail"] += f"; {', '.join(said)} pending this week"
-        else:
-            # done when every run of the weekly plan has an admitted session this week (plan_left): a
-            # sitting stopped at release_by leaves runs for a later firing (§11)
-            left = plan_left(schedule, dev, sessions[k], session_cells, monday, session_gate)
-            week_done = left["set"] is None and not left["extras"] and not left.get("rerun")
-            if not week_done and last and last[0] >= monday:
-                entry["detail"] += f"; {', '.join(left_tags(dev, left))} pending this week"
+        week_done, todo, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
+        if said:
+            entry["detail"] += f"; {said} pending this week"
         if week_done:
             if not pending:
                 entry.update(state="done", detail=f"admitted {last[0]:%F %H:%M} {last[1]}")
@@ -3720,13 +5088,13 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
             continue
         if dev.get("queue"):
             # its sitting goes through this machine's timing queue (queue_sittings), never this firing's one device
-            entry.update(state="queue", todo=todo if parts else [], retakes=pending)
+            entry.update(state="queue", todo=todo, retakes=pending)
             continue
         why = missing_id(dev)
         if why:
             entry.update(state="not-ready", detail=f"{why}; {entry['detail']}")
             continue
-        why = outside_window(dev, now)
+        why = outside_window(dev, now) or (late_firing(schedule, k, dev, now, only) if late else "")
         if not why and dev.get("auto_idle_hours"):
             used = newest_record(rows, dev)
             age_h = (now - used).total_seconds() / 3600 if used else None
@@ -3739,7 +5107,14 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
             holder = device_lock_holder(k)
             if holder:
                 raise Busy(f"a dashboard sitting is running on it (pid {holder})")
-            check_holds(dev, dry=True)
+            if line and dev.get("platform") in FIRING_PLATFORMS:
+                # a phone's own firing in its line (§13): the holder and the keepers ahead are what it waits behind
+                try:
+                    check_holds(dev, dry=True)
+                except Busy as e:
+                    entry["detail"] += f"; {e}: this firing waits for it in the phone's line"
+            else:
+                check_holds(dev, dry=True)
             if dev["platform"] == "mac":
                 mac_guard()
         except Busy as e:
@@ -3754,6 +5129,9 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
                 continue
         elif dev["platform"] == "iphone" and not iphone_attached(dev["udid"]):
             entry.update(state="not-ready", detail=f"not available to devicectl; {entry['detail']}")
+            continue
+        if entry["own"]:
+            # its own firing takes it (§12): this firing only says what that one would find
             continue
         # a pending retake first (the next firing re-measures a red cell), then the oldest
         ranked.append(((0 if pending else 1,) + ((1, last[0].timestamp(), i) if last else (0, 0, i)), k))
@@ -3832,11 +5210,13 @@ def queue_sittings(schedule, report, dry=False, flags=()):
     return out
 
 
-def log_report(now, report, chosen):
-    log(f"auto @ {now:%F %H:%M} (week of Mon {week_start(now):%F}):")
+def log_report(now, report, chosen, only=None):
+    log(f"auto{' --only ' + only if only else ''} @ {now:%F %H:%M} (week of Mon {week_start(now):%F}):")
     for e in report:
-        log(f"  {e['key']:<12} {e['state']:<10} {e['detail']}")
-    log(f"  -> {chosen}" if chosen else "  -> no device to measure now")
+        log(f"  {e['key']:<12} {e['state']:<10} {e.get('firing', '')}{e['detail']}")
+    own = [e["key"] for e in report if e.get("own")]
+    log(f"  -> {chosen}" if chosen else "  -> no device to measure now"
+        + (f" (their own firings take {', '.join(own)})" if own else ""))
 
 
 # ---------------------------------------------------------------- main
@@ -3915,6 +5295,543 @@ def open_log(name):
     _LOG = open(os.path.join(LOG_DIR, f"{datetime.date.today().isoformat()}-{name}.log"), "a")
 
 
+# the evening step (§13): one file of a run's models sent as the runner sends it (run_cell.push_verified), the very file
+# this host holds, to the runner's own path on the phone, in a child of its own (run_on_phone)
+SEND_ONE = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
+            "run_cell.push_verified(sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] or None); print('SENT', flush=True)")
+Send = collections.namedtuple("Send", "part copy gb seconds latest drops", defaults=((),))
+
+
+def evening_window(win, now=None):
+    """The end (until) of the evening window `win` {"from", "until"} when `now` is inside it, else None (a window
+    past midnight wraps)."""
+    if not isinstance(win, dict) or not all(isinstance(win.get(k), str) and RELEASE_BY_RE.match(win[k])
+                                            for k in ("from", "until")):
+        return None
+    now = now or datetime.datetime.now()
+    a, b = (now.replace(hour=int(win[k][:2]), minute=int(win[k][3:]), second=0, microsecond=0)
+            for k in ("from", "until"))
+    if a <= b:
+        return b if a <= now < b else None
+    if now >= a:
+        return b + datetime.timedelta(days=1)
+    return b if now < b else None
+
+
+def night_runs(schedule, key, dev, args, start):
+    """Every payload run the phone's own firing has to make from `start` on (its first firing, naive local), in its order
+    -> [(Part, seconds)]: one for each of its retake sittings (retake_sitting goes first), then the runs the week `start`
+    falls in still lacks then (week_state: none when it is done, though a sitting by hand would run it all again), less
+    those whose side build is not on the phone. `seconds`: a sitting of its own as the firing itself counts it (line_room:
+    first_need and GATE_RESERVE_S; no send counted, the copies are sent ahead)."""
+    at, date = start.astimezone(), start.date().isoformat()
+    known = dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
+                 session_cells=load_session_cells(), session_gate=load_session_gate())
+    sessions = device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
+    largs = argparse.Namespace(**dict(vars(args), cells=None, one_part=True, skip_tonight=set()))
+    info = {"window_halves": True} if dev.get("split") else {}
+    sittings = []
+    for catalog, entries in ({} if getattr(args, "no_retake", False) else
+                             retake_groups(key, dev, write=not args.dry_run)).items():
+        made = retake_file(schedule, key, dev, catalog, entries, date)
+        if made is not None:
+            rargs = argparse.Namespace(**dict(vars(largs), cells=made[0],
+                                              profile=regression_watch.profile_plan(dev["platform"], entries)[0]))
+            sittings.append((rargs, [Part(made[0], 0.0, "retake" + catalog_suffix(catalog), RETAKE)]))
+    if not week_state(schedule, dev, sessions, known["session_cells"], week_start(at), known["session_gate"])[0]:
+        largs.part_entry = sitting_part(schedule, key, dev, largs, now=at, **known)[0]
+        largs.week_left = sitting_left(schedule, key, dev, largs, now=at, **known)
+        largs.rerun_files = week_reruns(schedule, key, dev, largs.week_left, date)
+        sittings.append((largs, payload_plan(schedule, dev, largs, info)))
+    info["side_build_missing"] = android_side_builds_missing(dev["serial"], [p.cells for _, plan in sittings for p in plan])
+    out = []
+    for sargs, plan in sittings:
+        s = planned_sitting(schedule, key, dev, sargs, info, send=False)
+        out += [(p, sum(first_need(s, p.cells, profile=getattr(sargs, "profile", False))) + hold_eta.GATE_RESERVE_S)
+                for p in plan if p.cells not in info["side_build_missing"]]
+    return out
+
+
+def night_plan(runs, dev, start, without=()):
+    """The runs of `runs` (night_runs) the firing is expected to make tonight -> [Part], in order: one sitting each, while
+    they end by the release_by after `start`. The hours of a run that cannot run tonight (`without`: cells files) go to the
+    next ones, as the firing passes it over; a retake that would end too late is passed over too."""
+    deadline, t, out = release_deadline(dev, start), start, []
+    for p, seconds in runs:
+        end = t + datetime.timedelta(seconds=seconds)
+        late = deadline is not None and end > deadline
+        if p.cells in without or (late and p.kind == RETAKE):
+            continue
+        if late:
+            break
+        t = end
+        out.append(p)
+    return out
+
+
+def week_files(schedule, key, dev, start):
+    """(done, left) of the week `start` falls in: the cells files with their admitted session, and the others in the
+    week's order."""
+    sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(),
+                               regression_watch.retake_sitting_dirs(ROOT))[key]
+    done = week_done(schedule, dev, plan_left(schedule, dev, sessions, load_session_cells(),
+                                              week_start(start.astimezone()), load_session_gate()))
+    return done, [f for f in dict.fromkeys([h["cells"] for h in dev.get("split") or []]
+                                           + [e["cells"] for e in dashboard_plan.plan_entries(dev)]) if f not in done]
+
+
+def evening_spare(dev, week, plan):
+    """The models whose copies the evening step may delete to make room for the runs of the coming night (`plan`,
+    night_plan), as sets in the order they go (copies_for_room): first those of the runs that have their admitted session
+    of the week (`week`: week_files), less those a run left of that week needs; then those of the runs left that are not
+    expected tonight, the last of the week's order first, each less those an earlier one needs too. The second kind is
+    sent again on a later evening. Without it a phone whose space last week's runs still fill would take no file at all.
+    Only files of the phone's weekly runs are named: nothing another lane put on the phone goes."""
+    done, order = week
+    out = [models_of(done, dev) - models_of(order, dev)]
+    tonight = {p.cells for p in plan}
+    for i in range(len(order) - 1, -1, -1):
+        if order[i] not in tonight:
+            out.append(android_models_of(order[i], dev) - models_of(order[:i], dev))
+    return out
+
+
+def evening_next(schedule, key, dev, runs, week, phone, start, end, sent=(), gave_up=(), now=None, roomed=()):
+    """(Send or None, {tag: words}, the runs expected tonight): the file the evening step sends next, as the phone reads
+    now, and why a run of the night (`runs`, night_runs) gets none. It is asked before a turn in the phone's line and again
+    with the phone held: only the second answer is sent. The first file missing of the first run that could then run
+    tonight whole:
+    - none of the files it lacks was given up this evening; one this host has no copy of (nothing is downloaded) keeps
+      only its own rows out (host_lacks), a run of which nothing is left gets none;
+    - all of them would be over by `end`;
+    - the phone keeps its free-space floor with all that this run and the runs before it still add (part_takes: their
+      caches too, also where every copy is there already), where that is needed after some other copies are gone
+      (evening_spare; `week`: week_files, None: none goes): the file's `drops`, none when they are not enough, and never a
+      copy that a run of the night or a pending retake needs, tonight's or not.
+    A run that fails one of these cannot run tonight: its hours go to the next ones (night_plan), and all is asked again
+    without it. A run whose copies are all there and that lacks room for what it writes beside them gets a Send with no
+    file (`copy` None), its `drops` alone, once (`roomed`: the tags that had theirs). `sent`: the paths taken as sent (a
+    dry run's)."""
+    now = now or datetime.datetime.now()
+    words, out, dfloor = {}, set(), free_floor_gb(dev)
+    held = [schedule["anchors"], *(p.cells for p, _ in runs if p.kind == RETAKE)]
+    while True:
+        plan, reserved = night_plan(runs, dev, start, out), 0.0
+        keep = models_of(held + [p.cells for p in plan], dev)
+        spare = evening_spare(dev, week, plan) if week else []
+        for p in plan:
+            lacks = phone.lacks(p.cells)
+            if lacks is None:
+                words[p.tag] = "the phone's model files could not be read: nothing sent for it"
+                continue
+            lacks = [(c, s) for c, s in lacks if c.path not in sent]
+            if any(not c.local for c, _ in lacks):
+                names, rest = host_lacks(p.cells, dev)
+                if not rest:
+                    words[p.tag] = f"not sent ahead: {host_lacks_words(names, rest)}"
+                    out.add(p.cells)
+                    break
+                lacks = [(c, s) for c, s in lacks if c.local]
+            stuck = [copy_name(c) for c, _ in lacks if c.path in gave_up]
+            if stuck:
+                words[p.tag] = f"not sent ahead any more this evening: {', '.join(stuck)} did not go through"
+                out.add(p.cells)
+                break
+            _, adds, figures = part_takes(schedule, dev, p, phone)
+            # what the run needs whatever the floor is; a phone with no floor of its own is held to that
+            short = float("inf") if phone.free is None else reserved + adds + (dfloor or 0.0) - phone.free
+            drops = copies_for_room(phone.sizes, short, spare, keep) if 0 < short < float("inf") else []
+            gone = sum(phone.sizes[n] for n in drops)
+            if not lacks and drops and gone >= short and p.tag not in roomed:
+                return Send(p, None, 0.0, 0.0, end, drops), words, plan
+            if short > gone and (phone.free is not None or lacks and dfloor is not None):
+                words[p.tag] = (("not sent ahead" if lacks else "every copy on the phone, but too little room")
+                                + f": free {'unknown' if phone.free is None else f'{phone.free:.1f} GB'}"
+                                + (f" + {gone:.1f} GB of other weekly runs' copies" if drops else "")
+                                + f" less {reserved:.1f} GB for the runs before it less up to {adds:.1f} GB for it "
+                                + f"({figures}) " + ("is too little" if dfloor is None else "would fall below the phone's "
+                                                     f"floor {dev['free_floor_gib']:g} GiB = {dfloor:.1f} GB"))
+                out.add(p.cells)
+                break
+            seconds = [os.path.getsize(c.local) / send_pace(key) for c, _ in lacks]
+            if lacks and now + datetime.timedelta(seconds=sum(seconds)) > end:
+                words[p.tag] = (f"not sent ahead: its {len(lacks)} files (~{hold_eta.fmt_span(sum(seconds))}) would end "
+                                f"past {end:%H:%M}")
+                out.add(p.cells)
+                break
+            reserved += adds
+            if lacks:
+                copy = lacks[0][0]
+                return Send(p, copy, os.path.getsize(copy.local) / 1e9, seconds[0],
+                            end - datetime.timedelta(seconds=sum(seconds)), drops), words, plan
+            words[p.tag] = "every copy on the phone"
+        else:
+            return None, words, plan
+
+
+# the own time of one send, its wait for a timing run left out: past it the send is taken as stuck. What the runner gives
+# a push and the phone's hash of it by themselves (run_cell.push_verified, device_sha256: 1800 s and 900 s)
+SEND_TIME_S = 2700
+
+
+class SendStuck(Exception):
+    """A send that is not over after SEND_TIME_S of its own time."""
+
+
+class SendTime:
+    """run_on_phone's look at a send while it runs: SendStuck when it has used SEND_TIME_S of its own time, the time a
+    timing run on this computer held it back (sends_paused) not counted. The one limit of a send that does not get on:
+    the runner's push counts none while the job names its end (push_by), since a pause looks like a dead phone there."""
+
+    def __init__(self):
+        self.start, self.before = time.monotonic(), sends_paused()
+
+    def paused(self):
+        return sends_paused() - self.before
+
+    def update(self):
+        if time.monotonic() - self.start - self.paused() > SEND_TIME_S:
+            raise SendStuck(f"not over after {hold_eta.fmt_span(SEND_TIME_S)} of its own time: stopped")
+
+
+def send_first(hold, dev, phone, cells_file, env, seconds):
+    """Before a run that may still be going when the no-send window opens (`seconds`: the longest it may take): every model
+    file the phone lacks for it goes now. The runner sends a file when its first row comes, and a row that comes inside the
+    window would fail without it. That all of them are over by then is asked before the run starts (send_block); one that
+    does not go through, or that this host has no copy of yet, is left to the runner."""
+    start = no_send_start()
+    if start is None or no_send_until() is not None or datetime.datetime.now() + datetime.timedelta(seconds=seconds) <= start:
+        return
+    for copy, _ in phone.lacks(cells_file) or []:
+        done, text = (send_one(hold, dev, Send(None, copy, 0.0, 0.0, start), start, env)[:2] if copy.local
+                      else (False, "no copy on this host yet"))
+        log(f"{copy_name(copy)}: " + (f"sent before the run, which may still be going at {start:%H:%M}, when the no-send "
+                                      "window opens" if done else f"not sent before the run ({text}): left to the runner"))
+
+
+def send_one(hold, dev, send, end, env=None):
+    """Send one file under `hold`, over by `end` whatever happens -> (sent, the child's last words, the seconds it waited
+    for a timing run on this computer). The runner's own guards hold too (the no-send window, BENCH_SEND_BY: a push still
+    running then is stopped, a paused one like any other). `env`: a sitting's own settings for its runner."""
+    env = dict(os.environ, **(env or {}), BENCH_SEND_BY=f"{end.timestamp():.0f}")
+    if NO_SEND:
+        env["BENCH_NO_SEND_WINDOW"] = f"{NO_SEND[0]}-{NO_SEND[1]}"
+    here = os.path.dirname(os.path.abspath(__file__))
+    cmd = [PY, "-c", SEND_ONE, os.path.join(os.path.dirname(here), "android", "bench"), here, send.copy.local,
+           send.copy.path, dev["serial"], send.copy.sha or ""]
+    spent = SendTime()
+    with tempfile.TemporaryFile("w+", errors="replace") as out:
+        try:
+            rc = run_on_phone(hold or PhoneHold(None, None), cmd, env, watch=spent, out=out,
+                              timeout=max((end - datetime.datetime.now()).total_seconds(), 0.0) + LINE_GRACE_S)
+        except SendStuck as e:
+            return False, str(e), spent.paused()
+        out.seek(0)
+        said = out.read()
+    return rc == 0 and "SENT" in said.split(), f"exit {rc}: {one_line(said, 300)}", spent.paused()
+
+
+def save_sent_ahead(key, data):
+    path = sent_ahead_path(key)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=1)
+    os.replace(tmp, path)
+
+
+def evening_send(schedule, args):
+    """The evening step of a phone's own firing (`auto --only <key> --evening-send`, §13) -> exit code. Inside
+    schedule.json evening_send it sends the model files the runs expected tonight (night_runs, night_plan) do not find
+    on the phone, in their order (evening_next): each file in a turn of its own in the phone's line (line_join: the keeper at
+    the bench rank, the phone given back after the file, so short checks get in between), under the send limit (the
+    proxy, use_adb_server). What is on the phone for tonight goes into logs/dashboard-job/sent-ahead-<key>.json for the
+    night (no cleanup takes it: kept_models). Its log: logs/dashboard-job/<date>-<key>-evening.log. Exit 0 (sent, or
+    nothing to send), 3 (the phone busy, or the line left no turn), 5 (the phone not ready)."""
+    key, dry = args.only, args.dry_run
+    dev = schedule["devices"][key]
+    open_log(f"{key}-evening")
+    now = datetime.datetime.now()
+    end = evening_window(schedule.get("evening_send"), now)
+    log(f"evening send {key} ({dev['display']})" + (" [dry-run]" if dry else ""))
+    if dev.get("platform") != "android":
+        log("the job sends this phone no model file (its app downloads its own models): nothing to do")
+        return EXIT_OK
+    if end is None and not dry:
+        log(f"outside the evening window {schedule.get('evening_send')}: nothing sent")
+        return EXIT_OK
+    end = end or now + datetime.timedelta(hours=1)
+    end = min(end, no_send_start(now) or end)
+    first = next_firing(slot_times(schedule, key) or slot_times(schedule), now.astimezone())
+    start = first.replace(tzinfo=None) if first is not None else now
+    poll = float(schedule.get("retry", {}).get("busy_poll_minutes", 15)) * 60
+    other = None if dry else device_lock(key)
+    while other:
+        # this step starts once an evening: it waits for the end of a sitting by hand
+        left = (end - datetime.datetime.now()).total_seconds()
+        if left <= 0:
+            log(f"a dashboard sitting still runs on {key} (pid {other}) at {end:%H:%M}: nothing sent")
+            return EXIT_BUSY
+        log(f"a dashboard sitting runs on {key} (pid {other}): looking again in {min(poll, left) / 60:.0f} min")
+        time.sleep(min(poll, left))
+        other = device_lock(key)
+    try:
+        with stoppable(not dry):
+            return evening_turns(schedule, key, dev, args, start, end)
+    finally:
+        if not dry:
+            _unlock(f".job.lock.{key}")
+
+
+def evening_turns(schedule, key, dev, args, start, end):
+    """The body of evening_send, with the device's lock taken."""
+    dry, serial = args.dry_run, dev.get("serial")
+    state = android_state(serial) if serial else None
+    if state != "device":
+        log(f"{serial} not ready (adb state {state!r}): nothing sent")
+        return EXIT_DEVICE
+    use_adb_server(serial, key, evening=True)
+    runs = night_runs(schedule, key, dev, args, start)
+    week = week_files(schedule, key, dev, start) if runs else None
+
+    def tags(plan):
+        return ", ".join(p.tag for p in plan) or "nothing"
+    expected = tags(night_plan(runs, dev, start))
+    log(f"expected tonight from {start:%H:%M}: {expected}; the sends end by {end:%H:%M}")
+    night = night_of(start - datetime.timedelta(minutes=1))
+    there = sent_ahead(key, now=start - datetime.timedelta(minutes=1))    # {cells file: what is there for tonight}
+    sent, through, gave_up, roomed, said, count, stop = set(), set(), set(), set(), {}, 0, None
+    named, gone = set(), set()      # the runs whose files this host lacks are said; what a dry run would have deleted
+    while True:
+        phone = PhoneNow(dev)
+        if gone:
+            phone.leave_out(gone)
+        send, words, plan = evening_next(schedule, key, dev, runs, week, phone, start, end, sent, gave_up, roomed=roomed)
+        for p in plan:
+            missing, rest = host_lacks(p.cells, dev) if p.cells not in named else ([], True)
+            named.add(p.cells)
+            if missing and rest:
+                log(f"{p.tag}: {host_lacks_words(missing, rest)}")
+        for tag, text in words.items():
+            if said.get(tag) != text:
+                said[tag] = text
+                log(f"{tag}: {text}")
+        if tags(plan) != expected:
+            expected = tags(plan)
+            log(f"expected tonight from {start:%H:%M} now: {expected}")
+        if not dry:
+            # what is there for tonight, and of every pending retake: no cleanup of the night takes it
+            before, there = there, {}
+            for f in dict.fromkeys([p.cells for p, _ in runs if p.kind == RETAKE] + [p.cells for p in plan]):
+                lacks = phone.lacks(f)
+                files = {c.prefix for c in part_copies(f, dev)} - {c.prefix for c, _ in lacks or []}
+                there[f] = (before.get(f, set()) if lacks is None else
+                            files | {m for m in android_names(f, dev)[1] if m.partition("@")[0] in files})
+            save_sent_ahead(key, {"night": night, "key": key,
+                                  "sent": [{"cells": f, "bases": sorted(b)} for f, b in there.items() if b]})
+        if send is None:
+            break
+        name, about = "room for its caches", "every copy is there"
+        if send.copy is not None:
+            name, about = copy_name(send.copy), f"{send.gb:.2f} GB, ~{hold_eta.fmt_span(send.seconds)}"
+        if dry:
+            android_drop(serial, {n: phone.sizes[n] for n in send.drops}, dry)
+            gone.update(send.drops)
+            log(f"{send.part.tag}: would {'send' if send.copy else 'make'} {name} ({about}) in a turn of its own in the "
+                "phone's line [dry-run]")
+            (sent.add(send.copy.path) if send.copy else roomed.add(send.part.tag))
+            continue
+        hold = None
+        try:
+            hold = line_join(schedule, dev, send.latest, send.seconds / 60,
+                             f"the sends end by {end:%H:%M}, less the files of {send.part.tag} still to send, {name} first")
+            hold = hold_acquire(schedule, dev, line=hold)
+            # the phone is this process's now: what to send is asked again, with its files and its space read again
+            mine = PhoneNow(dev, mine=True)
+            again, words, _ = evening_next(schedule, key, dev, runs, week, mine, start, end, sent, gave_up, roomed=roomed)
+            if again is not None and again.drops:
+                log(f"{again.part.tag}: room for it: {len(again.drops)} entries of models/ go, copies of weekly runs that "
+                    f"are done or not expected tonight ({sum(mine.sizes[n] for n in again.drops):.1f} GB; free "
+                    f"{mine.free:.1f} GB)")
+                android_drop(serial, {n: mine.sizes[n] for n in again.drops}, dry)
+                if again.copy is None:
+                    roomed.add(again.part.tag)
+                again, words, _ = evening_next(schedule, key, dev, runs, None, PhoneNow(dev, mine=True), start, end, sent,
+                                               gave_up)
+            asked = send.copy.path if send.copy else None
+            if (again.copy.path if again else None) != asked:
+                log(f"{send.part.tag}: {name} is not what to send now that the phone is held ("
+                    + words.get(send.part.tag, f"first {copy_name(again.copy)}" if again else "nothing is") + ")")
+            if again is None:
+                (gave_up.add(asked) if asked else roomed.add(send.part.tag))
+                continue
+            name, t0 = copy_name(again.copy), time.time()
+            done, text, paused = send_one(hold, dev, again, end)
+            took = time.time() - t0
+        except (NoRoom, Busy) as e:
+            stop = str(e)
+            break
+        finally:
+            hold_release(hold)
+        waited = (f"; paused for {hold_eta.fmt_span(paused)} of it in all, a timing run used this computer" if paused >= 1
+                  else "")
+        if done:
+            count += 1
+            if again.copy.path in through:
+                gave_up.add(again.copy.path)    # it went through before and is read as missing again: not a third time
+            through.add(again.copy.path)
+            log(f"{again.part.tag}: sent {name} ({again.gb:.2f} GB in {hold_eta.fmt_span(took)}, "
+                f"{again.gb * 1e3 / max(took - paused, 1):.1f} MB/s{waited})")
+        else:
+            gave_up.add(again.copy.path)
+            log(f"{again.part.tag}: {name} not sent ({text}{waited})")
+    if stop:
+        log(f"stopped: {stop}")
+    log(f"=== evening send done: {count} file{'s' if count != 1 else ''} sent ahead for {night}"
+        + (f"; stopped: {stop}" if stop else ""))
+    return EXIT_BUSY if stop else EXIT_OK
+
+
+def payload_dirs(dirs):
+    """The campaign dirs of a sitting that are payload runs (its anchor phase measures nothing for the table)."""
+    return [d for d in dirs if not re.search(ANCHOR_CAMPAIGN_RE, d)]
+
+
+def own_firing(schedule, args):
+    """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code.
+
+    One sitting per part. Each sitting joins the phone's line through a keeper at the bench rank (line_join, in
+    attempt()), takes the phone in its turn, runs the anchor phase and one part (args one_part) and gives the phone
+    back; then the firing chooses again and joins the line for the next part, while a part is left this week and
+    the release_by leaves room for the anchor phase and that part (line_room). Each sitting writes its ledger line
+    and goes to the post, as a sitting of main()'s loop does; a pending retake runs first, in the line too. A run
+    this firing made, whatever came of it, or gave up (side build, storage) is not made again by it (args
+    skip_tonight, attempt()).
+
+    It stops when nothing is left (the week done, or every run left was made or given up tonight), when the line, the
+    start test or the no-send window leaves no room (a ledger line names what it waited behind), when the phone is not
+    ready, after a sitting that made no payload run, and after one that ended otherwise than ok (an aborted sitting is
+    followed by one more after the abort wait, a busy preflight by another after the busy poll, both bounded). While a
+    sitting by hand runs on the phone it chooses again after the busy poll, within the busy window."""
+    key = args.only
+    largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
+    retry = schedule.get("retry", {})
+    poll = float(retry.get("busy_poll_minutes", 15)) * 60
+    busy_left = max(int(float(retry.get("busy_window_minutes", 120)) * 60 // max(poll, 1)), 0)
+    abort_wait = retry.get("abort_retry_after_minutes", {})
+    aborts_left = int(retry.get("max_attempts_per_slot", 2)) - 1
+    code, reason, retaken = EXIT_OK, "", False
+    log(f"own firing of {key} (§13): one sitting per part, each in the phone's line")
+    while True:
+        now = datetime.datetime.now().astimezone()
+        t0, started = time.time(), time.strftime("%F %T")
+        choose_lock()
+        try:
+            k, dev, report = resolve_device(schedule, "auto", now=now,
+                                            retakes={} if (args.cells or args.no_retake) else None,
+                                            only=key, line=True, late=getattr(args, "release_by", None) is None)
+            if k:
+                other = device_lock(k)
+                if other:
+                    for e in report:
+                        e.update(state="busy", detail=f"a dashboard sitting is running on it (pid {other})")
+                    k = dev = None
+            log_report(now, report, k, key)
+        finally:
+            choose_unlock()
+        if not k:
+            e = report[0] if report else {"state": "?", "detail": "not in the schedule"}
+            if e["state"] == "busy" and busy_left > 0:
+                # a sitting by hand has the device: the phone's line is joined after it, as main()'s loop chooses again
+                busy_left -= 1
+                log(f"{key} busy ({e['detail']}) — choosing again in {poll / 60:.0f} min")
+                time.sleep(poll)
+                continue
+            code, reason = {"not-ready": EXIT_DEVICE, "busy": EXIT_BUSY}.get(e["state"], EXIT_OK), e["detail"]
+            if code == EXIT_OK:
+                reason = ("nothing pending this week" if e["state"] == "done"
+                          else f"nothing to measure now: {key}: {e['detail']}")
+            else:
+                ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
+                        "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason, "exit": code,
+                        "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+            log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
+            return code
+        open_log(k)
+        weekly_done = any(e.get("weekly_done") for e in report)
+        stop = False
+        if not retaken and not (args.cells or args.no_retake):
+            retaken = True
+            try:
+                rcode = retake_sitting(schedule, k, dev, largs, weekly_follows=not weekly_done)
+            except (TooLate, NoRoom, FloorShort) as e:
+                # the retake has no room tonight (it stays pending); whether a run of the week has is asked next
+                rcode = None
+                code, reason = (EXIT_DEVICE if isinstance(e, FloorShort) else EXIT_BUSY), f"retake: {e}"
+                log(f"NO ROOM: {reason}")
+                ledger({"started": started, "ended": time.strftime("%F %T"), "device": k, "campaign": "",
+                        "verdict": VERDICT_NAME[code], "reason": reason, "exit": code,
+                        "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+                stop = weekly_done
+            else:
+                if weekly_done:
+                    code = EXIT_OK if rcode is None else rcode
+                    reason, stop = "the retake sitting only: the weekly set is done this week", True
+                elif rcode in (EXIT_BUSY, EXIT_DEVICE, EXIT_CONFIG):
+                    code, reason, stop = rcode, f"its retake sitting: {VERDICT_NAME[rcode]}", True
+        if stop:
+            _unlock(f".job.lock.{k}")
+            log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
+            return code
+        t0, started = time.time(), time.strftime("%F %T")
+        camp, sitting, noroom = "", [], False
+        try:
+            code, reason, camp, sitting = attempt(schedule, k, dev, 1, largs)
+        except (NoRoom, TooLate) as e:
+            code, reason, noroom = (EXIT_BUSY, str(e) if isinstance(e, (NoRoom, NoSend)) else f"release_by: {e}",
+                                    True)
+            log(f"NO ROOM: {reason}")
+        except FloorShort as e:
+            code, reason, noroom = EXIT_DEVICE, str(e), True
+            log(f"DEVICE: {e}")
+        except Busy as e:
+            code, reason = EXIT_BUSY, str(e)
+            log(f"BUSY: {e}")
+        except NotReady as e:
+            code, reason = EXIT_DEVICE, str(e)
+            log(f"DEVICE: {e}")
+        except ConfigError as e:
+            code, reason = EXIT_CONFIG, str(e)
+            log(f"CONFIG: {e}")
+        left_none = code == EXIT_OK and not sitting and reason.startswith(NOTHING_LEFT)
+        if not left_none:
+            ledger({"started": started, "ended": time.strftime("%F %T"), "device": k, "campaign": camp or "",
+                    "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason, "exit": code,
+                    "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+        log(f"=== sitting done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
+        post_sitting(code, sitting, False, post_args(largs, sitting),
+                     gate=phone_gate_env(dev, largs, after_release=True) if code == EXIT_OK and sitting and not NO_POST
+                     else {})
+        _unlock(f".job.lock.{k}")
+        open_log("auto")
+        if noroom or left_none:
+            log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
+            return code
+        if code == EXIT_ABORTED and aborts_left > 0:
+            aborts_left -= 1
+            wait = float(abort_wait.get(reason, 30)) * 60
+            log(f"aborted ({reason}) — the next sitting joins the line again in {wait / 60:.0f} min")
+            time.sleep(wait)
+            continue
+        if code == EXIT_BUSY and not sitting and busy_left > 0:
+            busy_left -= 1
+            log(f"busy ({reason}) — the next sitting joins the line again in {poll / 60:.0f} min")
+            time.sleep(poll)
+            continue
+        if code != EXIT_OK or not payload_dirs(sitting):
+            log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
+            return code
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -3941,6 +5858,16 @@ def main():
                     help="one device by its key: run its pending retakes and nothing of its weekly set")
     ap.add_argument("--no-ddp", action="store_true",
                     help="auto: no lab-unit (DDP) sitting after the attached device's")
+    ap.add_argument("--only", metavar="KEY",
+                    help="auto, a phone's own firing (schedule.json slots \"only\", design §12): the same choice "
+                         "among this one phone; the timing queue is not asked and no lab unit runs")
+    ap.add_argument("--as-installed", action="store_true",
+                    help="auto --dry-run: read every phone's own firing in the slots as loaded in launchd "
+                         "(what a night looks like once their plists are installed)")
+    ap.add_argument("--evening-send", action="store_true",
+                    help="auto --only KEY: the evening step (§13): send the model copies of the parts expected "
+                         "tonight ahead, one file per turn in the phone's line, inside schedule.json evening_send, "
+                         "within the free-space floor and the send limit (--dry-run: the plan only)")
     ap.add_argument("--post-page-out", metavar="DIR",
                     help="the post builds the page into DIR/<the sitting's last campaign> "
                          "(scripts/dashboard_post.py --page-out)")
@@ -3959,11 +5886,17 @@ def main():
     args = ap.parse_args()
     if args.hold_held_by is not None and args.device == "auto":
         ap.error("--hold-held-by names one device's hold: not with auto")
+    if args.only is not None and args.device != "auto":
+        ap.error("--only restricts auto's choice to one phone: only with auto (a device by its key runs whatever "
+                 "its week)")
+    if args.as_installed and not (args.device == "auto" and args.dry_run and args.only is None):
+        ap.error("--as-installed reads the own firings as loaded for the shared firing's dry run: only with "
+                 "auto --dry-run, without --only")
     if args.release_by is not None and args.release_by.lower() != "none" and not RELEASE_BY_RE.match(args.release_by):
         ap.error(f"--release-by {args.release_by}: HH:MM local time, or none")
     # the invocation's start: a sitting's release_by is the first after it (release_deadline)
     args.started_at = datetime.datetime.now()
-    global HOLD_KEEPER, NO_POST
+    global HOLD_KEEPER, NO_POST, SEND_LIMIT, NO_SEND, LINE_PREVIEW
     HOLD_KEEPER = args.hold_held_by
     NO_POST = args.no_post
 
@@ -3974,15 +5907,33 @@ def main():
         check_parts(schedule)
         check_extra_catalogs(schedule)
         check_release_by(schedule)
+        check_slots(schedule)
+        SEND_LIMIT = check_send_limit(schedule.get("pc_send_limit"))
+        NO_SEND = check_no_send(schedule.get("no_send_window"))
     except (OSError, ValueError) as e:
         print(f"schedule unreadable: {e}", file=sys.stderr)
         return EXIT_CONFIG
     auto = args.device == "auto"
+    if args.only is not None:
+        odev = schedule.get("devices", {}).get(args.only)
+        if odev is None or odev.get("platform") not in FIRING_PLATFORMS:
+            ap.error(f"--only {args.only}: " + ("no device key of the schedule" if odev is None else
+                     f"not a phone (platform {odev.get('platform')}); the Mac's week goes through the timing "
+                     "queue the shared firing asks, a lab unit runs after the shared firing"))
+    # a dry run of a phone's own firing shows the line it would join (§13); the firing itself is own_firing()
+    args.line_preview = bool(auto and args.only is not None and args.dry_run and schedule.get("own_firing_line", True))
+    LINE_PREVIEW = args.line_preview
+    if args.evening_send:
+        if not auto or args.only is None or args.cells or args.part is not None or args.retake_only:
+            ap.error("--evening-send: with auto --only <phone key> alone")
+        return evening_send(schedule, args)
     if args.retake_only and (auto or args.cells or args.no_retake or args.part is not None):
         ap.error("--retake-only runs one device's pending retakes: not with auto, --cells, --part or --no-retake")
     if args.part is not None and (auto or args.cells):
         ap.error("--part names a part of one device's weekly set: not with auto or --cells")
-    key, dev, _ = resolve_device(schedule, args.device)
+    # auto chooses in its loop, under the choice lock: no probe of every device before it (a probe takes and
+    # lets go of each device lock, and the firings of 02:00 start together, §12)
+    key, dev, _ = (None, None, []) if auto else resolve_device(schedule, args.device)
     if args.comparison is not None:
         if auto or not args.cells or dev.get("platform") not in ("android", "iphone"):
             ap.error("--comparison goes with one phone and --cells")
@@ -4011,6 +5962,9 @@ def main():
         # a lab unit by hand: its sitting, ledger line and post (no retake, no busy poll, one attempt)
         return ddp_slot(schedule, key, dev, args, cells=args.cells, suffix=args.suffix)
 
+    if auto and args.only is not None and not args.dry_run and not args.once and schedule.get("own_firing_line", True):
+        # a phone's own firing waits in the phone's line, one sitting per part (§13)
+        return own_firing(schedule, args)
     retry = schedule.get("retry", {})
     poll = float(retry.get("busy_poll_minutes", 15)) * 60
     window = float(retry.get("busy_window_minutes", 120)) * 60
@@ -4031,20 +5985,30 @@ def main():
             now = datetime.datetime.now().astimezone()
             if not args.dry_run:
                 choose_lock()
-            key, dev, report = resolve_device(schedule, "auto", exclude=tried, now=now,
-                                              retakes={} if (args.cells or args.no_retake) else None)
-            if key and not args.dry_run:
-                other = device_lock(key)
-                if other:  # taken between the probe and now: pass it over
-                    for e in report:
-                        if e["key"] == key:
-                            e.update(state="busy", detail=f"a sitting started on it (pid {other})")
-                    tried[key] = ("busy", f"a sitting is running on it (pid {other})")
-                    key = dev = None
-            if not args.dry_run:
-                choose_unlock()
-            log_report(now, report, key)
-            if not queue_asked:
+            # the phones whose own firing launchd holds now, read with the choice lock held (§12): the shared
+            # firing leaves them to it
+            own = (own_firings(schedule, loaded=(lambda label: True) if args.as_installed else None)
+                   if args.only is None else {})
+            try:
+                key, dev, report = resolve_device(schedule, "auto", exclude=tried, now=now,
+                                                  retakes={} if (args.cells or args.no_retake) else None,
+                                                  only=args.only, own=own, line=args.line_preview,
+                                                  late=not args.dry_run and args.release_by is None)
+                if key and not args.dry_run:
+                    other = device_lock(key)
+                    if other:  # taken between the probe and now: pass it over
+                        for e in report:
+                            if e["key"] == key:
+                                e.update(state="busy", detail=f"a sitting started on it (pid {other})")
+                        tried[key] = ("busy", f"a sitting is running on it (pid {other})")
+                        key = dev = None
+                # under the choice lock: the firings that start at the same minute (§12) log their choices whole
+                log_report(now, report, key, args.only)
+            finally:
+                if not args.dry_run:
+                    choose_unlock()
+            # the shared firing alone asks the timing queue for the Mac (one sitting at a time there)
+            if not queue_asked and args.only is None:
                 queue_asked = True
                 asking = None if args.dry_run else _try_lock(".job.lock.queue")
                 if asking:
@@ -4058,24 +6022,28 @@ def main():
                     finally:
                         _unlock(".job.lock.queue")
             if not key:
-                busy = [e["key"] for e in report if e["state"] == "busy"]
-                notready = [e for e in report if e["state"] == "not-ready"]
+                # a phone its own firing takes is not this firing's to wait for or to report
+                busy = [e["key"] for e in report if e["state"] == "busy" and not e.get("own")]
+                notready = [e for e in report if e["state"] == "not-ready" and not e.get("own")]
                 if busy and not (args.once or args.dry_run) and time.time() - t0 + poll <= window:
                     log(f"pending devices busy ({', '.join(busy)}) — choosing again in "
                         f"{poll/60:.0f} min")
                     time.sleep(poll)
                     tried = {k: v for k, v in tried.items() if v[0] != "busy"}
                     continue
-                late = [e for e in report if e["state"] == "waiting" and e["key"] in tried]
+                late = [e for e in report if e["state"] == "waiting" and (e["key"] in tried or "too late:" in e["detail"])]
                 if notready:
                     code, reason = EXIT_DEVICE, "; ".join(f"{e['key']}: {e['detail']}" for e in notready)
                 elif busy:
                     code, reason = EXIT_BUSY, "busy: " + ", ".join(busy)
-                elif late:
+                elif late or (args.only and any(e["state"] == "waiting" for e in report)):
                     code, reason = EXIT_OK, "nothing to measure now: " + "; ".join(
-                        f"{e['key']}: {e['detail']}" for e in late)
+                        f"{e['key']}: {e['detail']}" for e in (late or report))
                 else:
                     code, reason = EXIT_OK, "nothing pending this week"
+                own_keys = [e["key"] for e in report if e.get("own")]
+                if own_keys:
+                    reason += f"; their own firings take {', '.join(own_keys)}"
                 break
             open_log(key)
             log(f"auto chose {key} (the decision is in {datetime.date.today().isoformat()}-auto.log)")
@@ -4086,7 +6054,7 @@ def main():
             retaken.add(key)
             try:
                 rcode = retake_sitting(schedule, key, dev, args, weekly_follows=not retake_only)
-            except TooLate as e:
+            except (TooLate, FloorShort) as e:
                 retaken.discard(key)    # nothing ran: no ledger line, no retake attempt
                 late = e
             if late is None and rcode == EXIT_BUSY:
@@ -4107,7 +6075,7 @@ def main():
             sitting = []
             try:
                 code, reason, camp, sitting = attempt(schedule, key, dev, attempt_no, args)
-            except TooLate as e:
+            except (TooLate, FloorShort) as e:
                 late = e
             except Busy as e:
                 code, reason = EXIT_BUSY, str(e)
@@ -4119,15 +6087,17 @@ def main():
                 code, reason = EXIT_CONFIG, str(e)
                 log(f"CONFIG: {e}")
         if late is not None:
-            log(f"TOO LATE: {late}")
+            short = isinstance(late, FloorShort)    # the phone's free space, a person's to look at, not the time
+            log(f"{'DEVICE' if short else 'TOO LATE'}: {late}")
             if auto and not pinned:
                 # passed over for this firing, not polled again: the time to release_by only gets shorter
-                tried[key] = ("waiting", str(late))
+                tried[key] = ("not-ready" if short else "waiting", str(late))
                 _unlock(f".job.lock.{key}")
                 open_log("auto")
                 continue
-            # by key: busy (exit 3); an abort retry that no longer fits keeps the abort's verdict
-            code, reason = (EXIT_ABORTED, f"{reason}; the retry not started: {late}") if pinned else (EXIT_BUSY, str(late))
+            # by key: busy (exit 3), not ready for a floor (5); an abort retry that no longer fits keeps the abort's verdict
+            code, reason = ((EXIT_ABORTED, f"{reason}; the retry not started: {late}") if pinned else
+                            (EXIT_DEVICE if short else EXIT_BUSY, str(late)))
             break
         if auto and not pinned and code in (EXIT_BUSY, EXIT_DEVICE):
             # pass over this device now; a busy one is reconsidered after the poll
@@ -4158,7 +6128,8 @@ def main():
     ended = time.strftime("%F %T")
     # a firing that found nothing pending is the normal nightly case: log only
     if not args.dry_run and not own_ledger and not (auto and not key and code == EXIT_OK):
-        ledger({"started": started, "ended": ended, "device": key or "auto", "campaign": camp or "",
+        # an own firing's busy or not-ready line names its phone (§12)
+        ledger({"started": started, "ended": ended, "device": key or args.only or "auto", "campaign": camp or "",
                 "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason,
                 "exit": code, "minutes": round((time.time() - t0) / 60, 1),
                 "attempt": attempt_no})
@@ -4167,8 +6138,9 @@ def main():
     # campaign dirs to the post step; nothing it does changes `code` or the line above
     post_sitting(code, sitting, args.dry_run, post_args(args, sitting),
                  gate=phone_gate_env(dev, args, after_release=True) if code == EXIT_OK and sitting and not NO_POST else {})
-    if auto and not args.no_ddp:
-        # the lab units after the attached device's sitting: that device is free again first
+    if auto and not args.no_ddp and args.only is None:
+        # the lab units after the attached device's sitting: that device is free again first (the shared
+        # firing only: a phone's own firing runs none, §12)
         if key:
             _unlock(f".job.lock.{key}")
         ddp_after(schedule, args)

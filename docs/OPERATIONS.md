@@ -268,6 +268,11 @@ One sitting per device (`.job.lock.<device>`): a second run on a device
 being measured exits 3, while sittings on different devices may run side by
 side (a phone sitting is only adb traffic on the host); `auto` serializes
 its choice with `.choose.lock` so two autos never pick the same device.
+Since 2026-12-23 each phone has its own firing, `./bench dashboard-job auto
+--only <key>` under the label `com.edge-llm-bench.dashboard-v1.<key>`
+(`scripts/dashboard_plists.py` renders the plists; design §12): the phones
+sit side by side, and the shared firing leaves a phone to its own firing
+while launchd holds it.
 
 Core AI cells (v2 of the cells file) need their bundles side-loaded before
 a sitting — Mac under `~/.cache/edge-llm-bench/CoreAIModels/<folder>/`

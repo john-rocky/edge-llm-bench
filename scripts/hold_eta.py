@@ -45,9 +45,9 @@ gate's lines):
   (BENCH_GATE_DEADLINE, android/bench/run_campaign.py) and defers the others (`gate: ... re-run
   deferred`), so the gate's re-runs are counted up to that time and no further.
 
-The job writes the keys only into a hold it took itself (never a keeper's), replacing the file in
-one step (os.replace: a reader sees the old hold or the new, never a part of one) and only while
-it still names the job's pid. Every reader of these files (device_hold.py, queue_cli.py,
+The job writes the keys only into a hold it took itself (never a keeper's) and only while it still
+names the job's pid, in one write into the file it read (phone_line.update_hold: a hold another lane
+has taken since is another file, and is not touched). Every reader of these files (device_hold.py, queue_cli.py,
 hold_cli.py, dashboard_job.check_holds, the lanes' drivers and gate scripts) reads them as JSON
 by key or prints them whole: a key they do not know is ignored.
 """
@@ -63,6 +63,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import phone_line  # noqa: E402
 from render_dashboard import load_cells  # noqa: E402
 
 FIELDS = ("expected_release", "release_basis", "release_updated")
@@ -87,6 +88,7 @@ PROFILE_S = 600.0          # a retake's profile pair, none on record (2026-10-20
 # 11-07 parts was 9.1 min (Qwen3 4B ONNX 1K, 300 s + 248 s); the session anchor row counts as one
 RERUN_ROW_S = 600.0
 HISTORY_LOGS = 16          # the device's newest job logs read for lengths (a week's sitting among by-hand days)
+HISTORY_DEEP = 120         # and older ones, for a planned run those have no length of (history `want`)
 HISTORY_KEEP = 5           # newest lengths per launch / run kept for the median
 # when the job rewrites the hold besides its events (a run's start and end, a round, the gate):
 WRITE_MOVED_S = 600        # the time moved this much since the last write
@@ -95,7 +97,7 @@ WRITE_EVERY_S = 1800       # or this long without a write
 JOB_LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$")
 RUN_START = re.compile(r"^\$ gtimeout --kill-after=\d+ \d+ \S*bench (matrix|profile) (\S+) ")
 RUN_EXIT = re.compile(r"^bench (matrix|profile) exit (-?\d+)")
-SKIP_FILE = re.compile(r"^skipping (\S+): side build not on the phone")
+SKIP_FILE = re.compile(r"^skipping (\S+): ")    # the job starts no run of this file (side build, space, send)
 SKIP_HALF = re.compile(r" for (\S+) — skipping this half")
 RELEASED = re.compile(r"^hold released")
 LAUNCH = re.compile(r"^=== (\S+) (\S+) (\S+) \((\d\d):(\d\d):(\d\d)\)\s*$")
@@ -207,12 +209,15 @@ class Sitting:
 
     stages: the plan in order (plan_stages); a run the log starts that the plan does not name is
     added where it starts (a history log is read with no plan at all). lengths: history(). deadline:
-    the device's release_by for this sitting (dashboard_job.release_deadline), or None."""
+    the device's release_by for this sitting (dashboard_job.release_deadline), or None. send: {stage
+    key: seconds} the model copies a run still sends take before it measures (a slow link,
+    dashboard_job.send_seconds), added to its start length."""
 
-    def __init__(self, stages=(), lengths=None, deadline=None):
+    def __init__(self, stages=(), lengths=None, deadline=None, send=None):
         self.stages = list(stages)
         self.hist = lengths or {"launches": {}, "stages": {}, "leads": {}}
         self.deadline = deadline
+        self.send = dict(send or {})
         # the Android runner's BENCH_GATE_DEADLINE: no gate re-run ends past it
         self.gate_deadline = (deadline - datetime.timedelta(seconds=GATE_RESERVE_S)
                               if deadline is not None else None)
@@ -622,7 +627,7 @@ class Sitting:
         rounds = self.hist.get("rounds")
         newest = ((rounds.get(st.key) if rounds is not None else self.hist["stages"].get(st.key)) or [None])[0]
         cap = CAP_WAIT_S if st.rows is not None and st.kind == "matrix" and self.follows_payload(st) else 0.0
-        return max(counted, newest or 0.0) + cap
+        return max(counted, newest or 0.0) + cap + self.send.get(st.key, 0.0)
 
     def estimate(self, now):
         """(expected release datetime, basis) at `now`. With a deadline (release_by), a run not yet started
@@ -693,18 +698,27 @@ class Sitting:
 
 # ---------------------------------------------------------------- history and the plan
 
-def history(log_dir, key, before=None, n=HISTORY_LOGS):
+def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_DEEP):
     """Lengths from the device's newest job logs (logs/dashboard-job/<date>-<key>.log, at most n,
     dated before `before` when given) -> {"launches": {"<label>|<runs>": [s, ...]},
     "stages": {"<kind>|<cells>": [s, ...]}, "leads": {...}, "rounds": {"<kind>|<cells>": [s, ...]}},
     newest first ("rounds": a run to the end of its last round, its gate re-runs left out). Only runs
-    that exited 0 count; a launch whose end is the gate's start does not."""
+    that exited 0 count; a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
+    the caller plans; one the n newest logs have no length of is looked for in older logs, up to `deep`
+    logs in all, so a part that ran last more than n logs ago still starts by its measured length
+    (only its own lengths are taken there: a launch length stays the newest logs')."""
     out = {"launches": collections.defaultdict(list), "stages": collections.defaultdict(list),
            "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list)}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
         paths = [p for p in paths if os.path.basename(p)[:10] < before]
-    for path in paths[:n]:
+    missing = None
+    for i, path in enumerate(paths[:max(n, deep if want else n)]):
+        if i >= n:
+            missing = {k for k in want if k not in out["rounds"]} if missing is None else \
+                {k for k in missing if k not in out["rounds"]}
+            if not missing:
+                break
         s = Sitting()
         try:
             with open(path, errors="replace") as fh:
@@ -714,6 +728,8 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS):
             continue
         for st in reversed(s.stages):     # newest first within the file too
             if st.end is None or st.rc != 0 or st.start is None:
+                continue
+            if missing is not None and st.key not in missing:
                 continue
             out["stages"][st.key].append((st.end - st.start).total_seconds())
             if st.ios:
@@ -725,6 +741,8 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS):
             tail = next((l for l in st.launches if l.tail), None)
             rounds_end = min(tail.start - datetime.timedelta(seconds=GATE_COOLDOWN_S), st.end) if tail else st.end
             out["rounds"][st.key].append(max((rounds_end - st.start).total_seconds(), 0.0))
+            if missing is not None:
+                continue    # an older log: the run's own lengths only, the launches' stay the newest logs'
             if st.launches:
                 out["leads"][st.key].append((st.launches[0].start - st.start).total_seconds())
             for l in reversed(st.launches):
@@ -808,36 +826,10 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
 # ---------------------------------------------------------------- the hold file
 
 def note_hold(path, pid, fields):
-    """Write `fields` into the hold at `path` while it names `pid` -> True when written. The file is
-    replaced whole in one step (a temp file in the same directory, then os.replace), its own keys
-    first and in their order, on one line as hold_cli.py writes it; a hold that is gone, is not a
-    JSON object or names another pid is left as it is."""
-    try:
-        with open(path) as fh:
-            cur = json.loads(fh.read().strip() or "null")
-    except (OSError, ValueError):
-        return False
-    if not isinstance(cur, dict):
-        return False
-    try:
-        if int(cur.get("pid")) != int(pid):
-            return False
-    except (TypeError, ValueError):
-        return False
-    new = {k: v for k, v in cur.items() if k not in FIELDS}
-    new.update(fields)
-    tmp = os.path.join(os.path.dirname(path) or ".", f".hold-eta-{os.getpid()}.tmp")
-    try:
-        with open(tmp, "w") as fh:
-            json.dump(new, fh)
-        os.replace(tmp, path)
-    except OSError:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        return False
-    return True
+    """Write the estimate's `fields` into the hold at `path` while it names `pid` -> True when written
+    (phone_line.update_hold: into the file that was read, its own keys first; a hold that is gone, is not
+    a JSON object or names another pid is left as it is)."""
+    return phone_line.update_hold(path, pid, fields, drop=FIELDS)
 
 
 class HoldNote:

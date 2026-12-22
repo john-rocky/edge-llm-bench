@@ -30,22 +30,31 @@ was admitted.
 import argparse
 import contextlib
 import datetime
+import fnmatch
+import glob
 import hashlib
 import io
 import json
 import os
+import plistlib
+import re
+import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 
 FAKE_ADB = '''#!/usr/bin/env python3
-import json, os, shlex, sys
+import fnmatch, json, os, re, shlex, sys
 STATE = __STATE__
 
 
@@ -80,6 +89,32 @@ def main(argv):
         elif files is not None and cmd.startswith("rm -f "):
             path = shlex.split(cmd)[-1]
             files.pop(path, None)
+            with open(manifest, "w") as fh:
+                json.dump(files, fh)
+        elif cmd.startswith("echo '@ ") and cmd.endswith("echo '@ end'"):
+            # the runner's read of its model files (run_cell.phone_states): size and mtime, and the sha256 marker where
+            # phone-sha.json names one
+            shas = os.path.join(STATE, "phone-sha.json")
+            shas = json.load(open(shas)) if os.path.exists(shas) else {}
+            for path in re.findall("echo '@ (/[^']*)'", cmd):
+                print("@ " + path)
+                if path in (files or {}):
+                    print(files[path], 1)
+                    if path in shas:
+                        print(files[path], 1, shas[path])
+            print("@ end")
+        elif "/models" in cmd and "du -sk ./*" in cmd:
+            # what models/ holds, by entry (dashboard_job.android_sizes): KiB
+            root, sizes = "/data/local/tmp/llmbench/models/", {}
+            for path, size in (files if files is not None else {root + "fake.gguf": 300000 * 1024}).items():
+                if path.startswith(root):
+                    name = path[len(root):].split("/")[0]
+                    sizes[name] = sizes.get(name, 0) + size
+            print("".join(f"{size // 1024}\\t./{name}\\n" for name, size in sorted(sizes.items())) + "DONE")
+        elif files is not None and cmd.startswith("rm -rf "):
+            for word in shlex.split(cmd)[2:]:
+                for path in [p for p in files if fnmatch.fnmatch(p, word) or p.startswith(word + "/")]:
+                    files.pop(path)
             with open(manifest, "w") as fh:
                 json.dump(files, fh)
         elif cmd == "ps -A":
@@ -339,14 +374,15 @@ def android_prune_cases(tmp, dj):
         return str(path)
 
     anchor, whole, half, extra, part, rung, hand = map(cells, ("anchor", "whole", "half", "extra", "part", "rung", "hand"))
-    onnx_dir = "onnx-community_Qwen3-0.6B-ONNX_onnxruntime"
+    # on the phone the folder has its last name only (run_cell.ortgenai_dev_dir), whatever it hangs under in the repo
+    onnx_dir = "onnx-community_Qwen3-0.6B-ONNX_cpu-int4-kld-block-128"
     onnx_variant = "cpu_and_mobile/cpu-int4-kld-block-128"
     with open(extra, "a") as fh:
         fh.write("android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat "
                  f"backend=cpu file=onnxruntime/{onnx_variant}\n")
     schedule = {"anchors": anchor, "cells": whole}
     hold_path = root / "phone.hold"
-    hold = ("fake-hold-cli", str(hold_path))
+    hold = dj.PhoneHold("fake-hold-cli", str(hold_path))
     dev = {"platform": "android", "serial": "FAKE-PRUNE", "display": "Fake prune", "identifier": "Fake prune",
            "hold": str(hold_path), "split": [{"cells": half}], "extra_cells": [{"cells": extra, "tag": "extra"}]}
 
@@ -363,7 +399,7 @@ def android_prune_cases(tmp, dj):
                  f"{dev_dir}/engines/v1/models/libsidebuild.so",   # not a cache: an engine's own file stays
                  f"{dev_dir}/markers/other.txt", "/data/local/tmp/other/models/old.gguf"]
     plan = {p for name in ("anchor", "whole", "half", "extra") for p in copies(name)}
-    onnx_files = {f"{dev_dir}/models/{onnx_dir}/{onnx_variant}/model.onnx",
+    onnx_files = {f"{dev_dir}/models/{onnx_dir}/model.onnx",
                   f"{dev_dir}/models/{onnx_dir}/config.json",
                   f"{dev_dir}/models/{onnx_dir}.sha256"}
     plan.update(onnx_files)
@@ -395,7 +431,7 @@ def android_prune_cases(tmp, dj):
            and all(any(f"deleted {p} (33554432 bytes)" in line for line in deleted) for p in stale),
            "prune: keeps weekly anchor, whole, half and extra models and caches; deletes stale copies, caches, "
            "orphan marker and side-build caches, logs each size; keeps binaries and records")
-        ok(f"{onnx_dir}/{onnx_variant}" in dj.android_models_of(extra, dev)
+        ok(onnx_dir in dj.android_models_of(extra, dev)
            and onnx_files <= read_files() and f"{dev_dir}/models/{onnx_dir}2/config.json" not in read_files(),
            "prune: a planned ONNX variant keeps its entire top-level directory")
         ok(all(p in read_files() for p in plan if p.endswith(".sha256"))
@@ -437,7 +473,7 @@ def android_prune_cases(tmp, dj):
             launches, released = [], []
             elapsed = 0
 
-            def acquire(*args):
+            def acquire(*args, **kwargs):
                 if case == "hold None":
                     return None
                 hold_path.write_text(json.dumps({"pid": os.getpid()}))
@@ -1299,28 +1335,33 @@ def main():
            f"a --cells retake of a side-build file whose build is absent: device not ready ({e})")
 
     print("--- free space: a run file with no measured floor (a --cells file) needs room for the copies it "
-          "still pushes plus PUSH_HEADROOM_GB; short of it, the copies no file of the device uses go, and a "
-          "file still short does not start (dry-run plan: said, not done; fake adb)")
+          "still pushes plus PUSH_HEADROOM_GB; short of it, the copies no file of the device uses go when that makes "
+          "the room, and a file still short does not start (dry-run plan: said, not done; fake adb)")
     df_kb = os.path.join(state, "df_kb.txt")
-    with open(df_kb, "w") as fh:
-        fh.write("500000")   # 0.5 GB free
-    code, reason, text = plan(cells=half)
-    ok("[dry-run] adb shell rm -rf /data/local/tmp/llmbench/models/fake.gguf " in text,
-       "0.5 GB free: the copy no file of this device or anchor uses (fake.gguf) would go")
-    ok(f"for {half} — not started (needs a human look at the device storage) [dry-run]" in text
-       and code == dj.EXIT_OK and matrix_line(text, half, cells_base),
-       "0.5 GB free, under the 1 GB headroom: the --cells file would not start (a dry run says so, its plan "
-       "line stays, exit 0)")
-    with open(df_kb, "w") as fh:
-        fh.write("30000000")   # 30 GB free
-    code, reason, text = plan(cells=half)
-    ok("not started" not in text and "adb shell rm -rf" not in text and matrix_line(text, half, cells_base),
-       "30 GB free: nothing dropped, the --cells file runs")
-    os.remove(df_kb)
     need, unknown = dj.android_push_need_gb("FAKE-S", half)
     ok(need >= 0 and unknown in ([], ["unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf"]),
        f"the push need counts the copy the phone lacks from the host cache, or names it when not cached "
        f"({need:.2f} GB, {unknown})")
+
+    def free_kb(gb):
+        with open(df_kb, "w") as fh:
+            fh.write(str(int(gb * 1e6)))
+    free_kb(need + 0.9)     # 0.1 GB short of the 1 GB headroom; fake.gguf is 0.3 GB
+    code, reason, text = plan(cells=half)
+    ok("[dry-run] adb shell rm -rf /data/local/tmp/llmbench/models/fake.gguf " in text and "would not start" not in text
+       and matrix_line(text, half, cells_base),
+       "0.1 GB short: the copy no file of this device or anchor uses (fake.gguf, 0.3 GB) would go, the file runs")
+    free_kb(need + 0.5)
+    code, reason, text = plan(cells=half)
+    ok("would not start now: free " in text and "needs a human look at the device storage [dry-run]" in text
+       and "rm -rf" not in text and code == dj.EXIT_OK and matrix_line(text, half, cells_base),
+       "0.5 GB short: the old copy would not make the room, so it stays; the --cells file would not start (a dry run "
+       "says so, its plan line stays, exit 0)")
+    free_kb(30)
+    code, reason, text = plan(cells=half)
+    ok("would not start" not in text and "adb shell rm -rf" not in text and matrix_line(text, half, cells_base),
+       "30 GB free: nothing dropped, the --cells file runs")
+    os.remove(df_kb)
 
     print("--- post: a sitting that exits 0 hands the campaign dirs it wrote SESSION.json in to "
           "scripts/dashboard_post.py after its ledger line (a dry run prints the command); any other exit hands none")
@@ -1826,6 +1867,17 @@ def main():
     gate_deadline_cases(tmp, dj)
     ios_gate_cases(tmp, dj)
     missing_id_cases(tmp, dj)
+    own_firing_cases(tmp, dj, state)
+    line_cases(tmp, dj)
+    hold_cases(tmp, dj)
+    pause_cases(tmp, dj)
+    part_cases(tmp, dj)
+    week_cases(tmp, dj)
+    room_cases(tmp, dj)
+    retake_cases(tmp, dj)
+    window_cases(tmp, dj)
+    whole_weeks(tmp, dj)
+    night_cases(tmp, dj)
 
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
@@ -2255,7 +2307,7 @@ def comparison_host(dj, root, run_matrix, load_rows):
     """dashboard_job in a stand-in repository with a stand-in phone: `run_matrix` is its runner."""
     with contextlib.ExitStack() as stack:
         stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda *a: {}}))
-        for name, value in {"ROOT": str(root), "HOLD_KEEPER": None, "hold_acquire": lambda *a: None,
+        for name, value in {"ROOT": str(root), "HOLD_KEEPER": None, "hold_acquire": lambda *a, **kw: None,
                             "hold_release": lambda *a: None, "phone_gate_env": lambda *a, **kw: {},
                             "release_estimate": lambda *a: None, "load_admission": lambda *a: {},
                             "tracked_campaign_dirs": lambda *a: None, "sh": lambda *a, **kw: (0, ""),
@@ -2751,14 +2803,15 @@ def release_by_cases(tmp, dj):
     try:
         # a dry run: anchor ~20 min, h1 ~10 min, h2 4 h fit in 5 h; x (3 h) does not (h2 and x follow a payload
         # run: their start test adds hold_eta.CAP_WAIT_S, 5 min)
-        code, reason, dirs, text = dry("sx", sx, at_hhmm(hours=5))
+        by = at_hhmm(hours=5)      # once: the minute can turn while the job plans
+        code, reason, dirs, text = dry("sx", sx, by)
         base = f"{datetime.date.today().isoformat()}-dashboard-v1-sx"
         cut_line = next((ln for ln in text.splitlines() if "x (~3h05m) would end" in ln), "")
         ok(code == dj.EXIT_OK and matrix(text, h1) and matrix(text, h2) and not matrix(text, xf)
            and "not started; the sitting closes with the runs it finished and gives the hold back; left for a later "
                "firing this week: x [dry-run]" in cut_line
            and dirs == [f"results/raw/{base}-{t}-android" for t in ("anchor", "h1", "h2")]
-           and reason.endswith("release_by " + at_hhmm(hours=5) + ": not started, left for a later firing this week: x"),
+           and reason.endswith("release_by " + by + ": not started, left for a later firing this week: x"),
            f"a dry run with release_by 5 h ahead: h1 and h2 run, x is not started (the cut line, the dirs, the reason: "
            f"{cut_line.strip()[:150]}; {reason})")
         eta_line = next((ln for ln in text.splitlines() if "the hold would read expected_release" in ln), "")
@@ -3462,6 +3515,19 @@ def missing_id_cases(tmp, dj):
     before any adb or devicectl call, by hand (NotReady) and in auto (not-ready, the next device is tried)."""
     print("--- a phone without an id in the host's device ids file")
     ok(dj.sh(["printf", "a\\360(b"]) == (0, "a\ufffd(b"), "sh: output that is not valid UTF-8 is read, not raised")
+    stub = os.path.join(tmp, "ps-stub")
+    os.makedirs(stub)
+    with open(os.path.join(stub, "ps"), "w") as fh:
+        fh.write("#!/bin/sh\nprintf 'Tue Dec 22 23:00:00 2026 python3 cut \\360(off'\n")
+    os.chmod(os.path.join(stub, "ps"), 0o755)
+    path = os.environ["PATH"]
+    os.environ["PATH"] = stub + os.pathsep + path
+    try:
+        facts = dj.phone_line.pid_facts(4242)
+    finally:
+        os.environ["PATH"] = path
+    ok(facts[0] is not None and facts[1] == "python3 cut \ufffd(off",
+       f"phone_line: so is the command line of a process that holds a phone or waits for one ({facts})")
     ids_file = dj.device_ids.path()
     s = {"devices": {"noserial": {"platform": "android", "display": "Fake no-serial", "hold": os.path.join(tmp, "hold_noid")},
                      "noudid": {"platform": "iphone", "display": "Fake no-udid", "app": "x.y"},
@@ -3497,6 +3563,2973 @@ def missing_id_cases(tmp, dj):
     finally:
         dj.android_state, dj.iphone_attached = real
     ok(calls == [("adb", "FAKE-WITHID")], f"adb or devicectl is called only for the phone with its id ({calls})")
+
+
+def own_firing_cases(tmp, dj, state):
+    """Each phone's own firing (design §12): schedule.json slots with "only" are launchd firings of their own,
+    `auto --only <key>` chooses among that one phone, the shared firing leaves a phone to its own firing only while
+    launchd holds it, and one sitting per phone stays (the device lock, the hold, the phone's line)."""
+    print("--- own firings: the slots' form, the next firing, the choice per phone, one sitting per phone")
+    import dashboard_plists
+    base = os.path.join(tmp, "own")
+    os.makedirs(os.path.join(base, "matrices"))
+    os.makedirs(os.path.join(base, "logs"))
+    shutil.copyfile(os.path.join(ROOT, "matrices", "anchors.cells"), os.path.join(base, "matrices", "anchors.cells"))
+    half = os.path.join(base, "set-android-h1.cells")
+    with open(half, "w") as fh:
+        fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf\n")
+
+    def phone(name, serial):
+        return {"platform": "android", "display": f"Fake {name}", "identifier": f"Fake{name}", "serial": serial,
+                "cpu_mask": "", "hold": os.path.join(base, f"hold_{name}"), "storage_gb_full": 100,
+                "timeout_hours": 3, "split": [{"cells": half, "min_free_gb": 1}]}
+    pa, pb = phone("PA", "FAKE-PA"), phone("PB", "FAKE-PB")
+    ip = {"platform": "iphone", "display": "Fake IP", "identifier": "FakeIP", "udid": "FAKE-IP", "app": "x.y",
+          "auto_window": "05:00-08:00", "auto_idle_hours": 4}
+    desk = {"platform": "mac", "display": "Fake desk", "identifier": "FakeDesk", "expected_hours": 1,
+            "parts": [{"tag": "t", "cells": "t.cells", "expected_hours": 1}], "queue": {"lane": "fake-lane", "mem_gb": 8}}
+    unit = {"platform": "ddp", "display": "Fake unit", "identifier": "FakeU", "ddp_id": "u-1", "cells": half}
+    hand = dict(phone("PH", "FAKE-PH"), auto=False)
+    slots = [{"at": "02:00", "device": "auto"}, {"at": "05:30", "device": "auto"},
+             {"at": "02:00", "device": "auto", "only": "pa"}, {"at": "05:30", "device": "auto", "only": "pa"},
+             {"at": "05:30", "device": "auto", "only": "ip"}]
+    sched = {"anchors": "matrices/anchors.cells", "cells": half, "slots": slots,
+             "devices": {"desk": desk, "pa": pa, "pb": pb, "ip": ip}}
+
+    # the slots' form
+    bad = []
+    for what, s in (("device not auto", [{"at": "02:00", "device": "pa"}]),
+                    ("time not HH:MM", [{"at": "2:00", "device": "auto"}]),
+                    ("unknown key", [{"at": "02:00", "device": "auto", "only": "nope"}]),
+                    ("the Mac", [{"at": "02:00", "device": "auto", "only": "desk"}]),
+                    ("a lab unit", [{"at": "02:00", "device": "auto", "only": "unit"}]),
+                    ("by hand only", [{"at": "02:00", "device": "auto", "only": "hand"}]),
+                    ("twice", [{"at": "02:00", "device": "auto", "only": "pa"}, {"at": "02:00", "device": "auto",
+                                                                                 "only": "pa"}]),
+                    ("no shared slot", [{"at": "02:00", "device": "auto", "only": "pa"}]),
+                    ("slots not a list", 1),
+                    ("slots an object", {"at": "02:00", "device": "auto"})):
+        try:
+            dj.check_slots(dict(sched, slots=s, devices=dict(sched["devices"], unit=unit, hand=hand)))
+            bad.append(f"{what}: passed")
+        except ValueError as e:
+            if not str(e).startswith("slots"):
+                bad.append(f"{what}: {e}")
+        except Exception as e:   # noqa: BLE001 — any other error is a crash of the check
+            bad.append(f"{what}: {type(e).__name__} {e}")
+    try:
+        dj.check_slots(sched)
+        good = True
+    except ValueError as e:
+        good = str(e)
+    ok(good is True and not bad, f"check_slots: the shared and own slots pass; a device not auto, a bad time, an "
+                                 f"unknown key, the Mac, a lab unit, a by-hand phone, a slot twice, own firings with "
+                                 f"no shared slot and slots that are no list do not, a ValueError each ({good}; {bad})")
+    real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
+    dj.check_slots(real)
+    own_real = dj.own_firings(real, loaded=lambda label: False)
+    ok(sorted(own_real) == ["iphone18pro", "pixel11pro", "pixel8a", "s26"]
+       and own_real["s26"]["times"] == ["02:00", "05:30"] and own_real["iphone18pro"]["times"] == ["05:30"]
+       and own_real["s26"]["label"] == "com.edge-llm-bench.dashboard-v1.s26" and dj.slot_times(real) == ["02:00", "05:30"]
+       and not any(v["loaded"] for v in own_real.values()),
+       f"schedule.json: an own firing for each phone (the S26 and the Pixels at 02:00 and 05:30, the iPhone 18 Pro "
+       f"at 05:30), none for the Mac; the shared firing keeps 02:00 and 05:30 ({sorted(own_real)})")
+
+    # the next firing
+    day = datetime.datetime.now().astimezone().replace(hour=1, minute=0, second=0, microsecond=0)
+    nf = dj.next_firing
+    ok(nf(["02:00", "05:30"], day) == day.replace(hour=2)
+       and nf(["02:00", "05:30"], day.replace(hour=2)) == day.replace(hour=5, minute=30)
+       and nf(["02:00", "05:30"], day.replace(hour=6)) == day.replace(hour=2) + datetime.timedelta(days=1)
+       and nf(["05:30"], day.replace(hour=6)) == day.replace(hour=5, minute=30) + datetime.timedelta(days=1)
+       and nf([], day) is None,
+       "next_firing: 01:00 -> 02:00; at 02:00 the next is 05:30; 06:00 -> tomorrow 02:00 (an iPhone's 05:30 only: "
+       "tomorrow 05:30); no times -> None")
+
+    # the choice
+    with open(os.path.join(state, "devices.txt"), "w") as fh:
+        fh.write("FAKE-PA\nFAKE-PB\n")
+    now = day.replace(hour=2)
+
+    def ts(days):
+        return (now - datetime.timedelta(days=days)).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = [{"campaign": "results/raw/d21-dashboard-v1-pa-android", "platform": "android", "timestamp": ts(21),
+             "device": "FakePA"},
+            {"campaign": "results/raw/d14-dashboard-v1-pb-android", "platform": "android", "timestamp": ts(14),
+             "device": "FakePB"}]
+    saved = (dj.HOLD_KEEPER, dj.pgrep, dj.iphone_attached)
+    dj.HOLD_KEEPER, dj.pgrep, dj.iphone_attached = None, (lambda pattern: []), (lambda udid: True)
+
+    def choose(only=None, loaded=False, at=now):
+        own = dj.own_firings(sched, loaded=lambda label: loaded)
+        k, _, rep = dj.resolve_device(sched, "auto", now=at, rows=rows, admitted={}, retakes={}, skip=set(),
+                                      session_cells={}, session_gate={}, only=only, own=own)
+        return k, {e["key"]: e for e in rep}
+
+    kids = []
+
+    def sleeper():
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        kids.append(p)
+        return p
+    try:
+        k0, r0 = choose(loaded=False)
+        ok(k0 == "pa" and not r0["pa"]["own"] and "its own firing com.edge-llm-bench.dashboard-v1.pa is not loaded"
+           in r0["pa"]["firing"] and r0["pa"]["firing"].startswith("[shared firing 02:00, 05:30: next "),
+           f"own firings not loaded: the shared firing takes the oldest phone as before, its line says why ({k0}; "
+           f"{r0['pa']['firing']})")
+        k1, r1 = choose(loaded=True)
+        ok(k1 == "pb" and r1["pa"]["own"] and r1["pa"]["state"] == "candidate"
+           and r1["pa"]["firing"] == f"[own firing 02:00, 05:30: next {now:%F} 05:30] "
+           and r1["pb"]["firing"] == f"[shared firing 02:00, 05:30: next {now:%F} 05:30] "
+           and r1["ip"]["own"] and r1["ip"]["state"] == "waiting" and r1["desk"]["state"] == "queue",
+           f"own firings loaded: the shared firing reports pa (candidate, its own next firing) and takes pb; the "
+           f"iPhone waits for its 05:30; the Mac stays in the queue ({k1}; {r1['pa']['firing']}{r1['pa']['state']})")
+        k2, r2 = choose(only="pa")
+        k3, r3 = choose(only="pb")
+        k4, r4 = choose(only="ip")
+        ok(k2 == "pa" and list(r2) == ["pa"] and k3 == "pb" and list(r3) == ["pb"]
+           and r3["pb"]["firing"] == "[no slot of its own: this invocation only] "
+           and k4 is None and r4["ip"]["state"] == "waiting",
+           f"--only: the choice among that one phone, the report its line alone; a phone with no slot of its own runs "
+           f"by this call; the iPhone at 02:00 waits for its window ({k2}, {k3}, {k4})")
+
+        # one sitting per phone: a sitting running on pa (its device lock held by another process)
+        os.makedirs(dj.LOG_DIR, exist_ok=True)
+        holder = subprocess.Popen([sys.executable, "-c", "import fcntl, sys, time\n"
+                                   "fh = open(sys.argv[1], 'a+'); fcntl.flock(fh, fcntl.LOCK_EX)\n"
+                                   "print('held', flush=True); time.sleep(60)",
+                                   os.path.join(dj.LOG_DIR, ".job.lock.pa")], stdout=subprocess.PIPE, text=True)
+        kids.append(holder)
+        held = holder.stdout.readline().strip() == "held"
+        k5, r5 = choose(only="pa")
+        k6, r6 = choose(loaded=False)
+        holder.kill()
+        holder.wait()
+        ok(held and k5 is None and r5["pa"]["state"] == "busy" and "a dashboard sitting is running on it" in r5["pa"]["detail"]
+           and k6 == "pb" and r6["pa"]["state"] == "busy",
+           f"a sitting running on pa (its .job.lock): pa's own firing takes nothing, the shared firing takes pb, never "
+           f"pa ({k5}, {k6}; {r5['pa']['detail'][:60]})")
+        k7, _ = choose(only="pa")
+        ok(k7 == "pa", f"the lock let go: pa's own firing takes it again ({k7})")
+
+        # the phone's line (queue_cli.py beside the hold): a live keeper waiting goes first
+        line = pa["hold"] + ".queue"
+
+        def waiting_proc(hold, script, owner):
+            """a process whose command line reads as `queue_cli.py wait <hold> <script> <owner pid>`"""
+            p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "queue_cli.py", "wait",
+                                  hold, script, str(owner)])
+            kids.append(p)
+            return p
+        keeper, other = sleeper(), sleeper()
+        waiter = waiting_proc(pa["hold"], "lane-x", keeper.pid)
+        waiter_else = waiting_proc(pa["hold"] + ".other", "lane-x", keeper.pid)   # waits for another hold
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+
+        def put(entries, mtime=None):
+            with open(line, "w") as fh:
+                json.dump(entries, fh)
+            if mtime:
+                os.utime(line, (mtime, mtime))
+
+        def hold_by(pid, script):
+            with open(pa["hold"], "w") as fh:
+                json.dump({"pid": pid, "script": script, "device": "S26", "started": "x"}, fh)
+        e_live = {"script": "lane-x", "supervisor": "s", "minutes": 5, "enqueued": "2099-01-01 00:00:00",
+                  "waiter": waiter.pid, "ranked": waiter.pid, "owner": keeper.pid}
+        put([e_live])
+        k8, r8 = choose(only="pa")
+        k8b, r8b = choose(loaded=False)
+        put([dict(e_live, waiter=gone.pid)])
+        k9, _ = choose(only="pa")
+        put([dict(e_live, waiter=None)])
+        k10, _ = choose(only="pa")
+        put([{k: v for k, v in e_live.items() if k not in ("waiter", "ranked", "owner")}])
+        k11, _ = choose(only="pa")
+        put([dict(e_live, owner=gone.pid)])
+        k12, _ = choose(only="pa")
+        put([e_live], mtime=10 ** 9)   # the line last written long before the waiter started: a reused pid
+        k13, _ = choose(only="pa")
+        put([dict(e_live, waiter=other.pid)])   # a live pid that is no queue_cli.py wait: a reused pid too
+        k13b, _ = choose(only="pa")
+        put([dict(e_live, waiter=waiter_else.pid)])   # a queue_cli.py wait, but for another hold
+        k13c, _ = choose(only="pa")
+        put([dict(e_live, owner=other.pid)])   # this hold's wait, but given another owner pid: not this entry's
+        k13d, _ = choose(only="pa")
+        put([e_live])
+        hold_by(keeper.pid, "lane-x")    # a live holder's own entry is the one running
+        k14 = dj.line_waiting(pa)
+        hold_by(gone.pid, "lane-x")      # a dead holder's hold is free for the line: its keeper waiting counts
+        k14b = dj.line_waiting(pa)
+        hold_by(keeper.pid, "k")         # a keeper's sitting (--hold-held-by): the keeper holds the phone
+        dj.HOLD_KEEPER = keeper.pid
+        try:
+            dj.check_holds(pa, True)
+            k15 = "no stop"
+        except dj.Busy as e:
+            k15 = str(e)
+        finally:
+            dj.HOLD_KEEPER = None
+            os.unlink(pa["hold"])
+        ok(k8 is None and "a keeper waits in the phone's line (lane-x, pid" in r8["pa"]["detail"]
+           and k8b == "pb" and r8b["pa"]["state"] == "busy",
+           f"a keeper waiting in pa's line (a live queue_cli.py wait, its owner alive): pa is busy for its own firing "
+           f"and the shared one ({r8['pa']['detail'][:70]})")
+        ok((k9, k10, k11, k12, k13, k13b, k13c, k13d) == ("pa",) * 8 and k14 is None
+           and (k14b or "").startswith("a keeper waits") and k15 == "no stop",
+           f"not counted: a dead waiter, no waiter, an entry of an older keeper without the field, a dead owner, a "
+           f"reused pid (started after the line's last write; no queue_cli.py wait; a wait for another hold or "
+           f"another owner), a live holder's own entry; a dead holder's is; a keeper's sitting does not read the "
+           f"line ({k9}, {k10}, {k11}, {k12}, {k13}, {k13b}, {k13c}, {k13d}, {k14}, {(k14b or '')[:30]}, {k15})")
+
+        # hold_acquire reads the line again under its lock with the hold taken, and gives its hold back when a
+        # sibling lane took another name of the phone meanwhile (a fake hold_cli.py that creates the file exclusively)
+        cli = os.path.join(base, "hold_cli.py")
+        with open(cli, "w") as fh:
+            fh.write("import json, os, sys\n"
+                     "a = sys.argv[1:]\n"
+                     "if a[0] == 'acquire':\n"
+                     "    try:\n"
+                     "        fd = os.open(a[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)\n"
+                     "    except FileExistsError:\n"
+                     "        sys.exit('device held')\n"
+                     "    os.write(fd, json.dumps({'pid': int(a[3]), 'script': a[2], 'device': 'S26',\n"
+                     "                             'started': 'x'}).encode())\n"
+                     "    os.close(fd)\n"
+                     "elif a[0] == 'release':\n"
+                     "    try:\n"
+                     "        if json.load(open(a[1])).get('pid') == int(a[2]):\n"
+                     "            os.unlink(a[1])\n"
+                     "    except (OSError, ValueError):\n"
+                     "        pass\n")
+        sib = os.path.join(base, "hold_PA.sibling")          # another name of pa alone
+        shared = os.path.join(base, "hold_shared")            # a name pb reads too
+        pa2 = dict(pa, hold_also_check=[sib, shared, os.path.join(base, "hold.{serial}"),
+                                        os.path.join(base, "no-such-dir", "hold")])
+        hsched = {"hold_cli": cli, "devices": {"pa": pa2, "pb": {"hold": os.path.join(base, "hold_PB"),
+                                                                   "hold_also_check": [shared]}}}
+        aliases = dj.alias_holds(hsched, pa2)
+        put([e_live])
+        try:
+            dj.hold_acquire(hsched, pa2)
+            a1 = "taken"
+        except dj.Busy as e:
+            a1 = str(e)
+        a1_hold = os.path.exists(pa["hold"])
+        os.unlink(line)
+        real_hold_release, real_check = dj.hold_release, dj.check_holds
+        calls = []
+
+        def counted_release(h):
+            calls.append(h)
+            return real_hold_release(h)
+
+        def sibling_taken_meanwhile(dev, dry, line=True):
+            with open(sib, "w") as fh:   # another lane took the sibling name between the preflight and now
+                json.dump({"pid": other.pid, "script": "lane-y", "device": "S26", "started": "x"}, fh)
+            return real_check(dev, dry, line=line)
+        dj.hold_release, dj.check_holds = counted_release, sibling_taken_meanwhile
+        try:
+            dj.hold_acquire(hsched, pa2)
+            a2 = "taken"
+        except dj.Busy as e:
+            a2 = str(e)
+        finally:
+            dj.hold_release, dj.check_holds = real_hold_release, real_check
+        a2_hold = os.path.exists(pa["hold"])
+        os.unlink(sib)
+        with open(sib, "w") as fh:   # a lane holds the phone by its other name: the sitting takes nothing
+            json.dump({"pid": other.pid, "script": "lane-y", "device": "S26", "started": "x"}, fh)
+        try:
+            dj.hold_acquire(hsched, pa2)
+            a2b = "taken"
+        except dj.Busy as e:
+            a2b = str(e)
+        a2b_holds = (os.path.exists(pa["hold"]), json.load(open(sib)).get("pid") == other.pid)
+        os.unlink(sib)
+        h3 = dj.hold_acquire(hsched, pa2)
+        a3 = all(json.load(open(p)).get("pid") == os.getpid() for p in (pa["hold"], sib))
+        a3_names = list(h3.names)
+        dj.hold_release(h3)
+        a3_gone = not os.path.exists(pa["hold"]) and not os.path.exists(sib)
+        locker = subprocess.Popen([sys.executable, "-c", "import fcntl, sys, time\n"
+                                   "fh = open(sys.argv[1], 'a+'); fcntl.flock(fh, fcntl.LOCK_EX)\n"
+                                   "print('held', flush=True); time.sleep(60)", pa["hold"] + ".queue.lock"],
+                                  stdout=subprocess.PIPE, text=True)
+        kids.append(locker)
+        lheld = locker.stdout.readline().strip() == "held"
+        try:
+            with dj.line_lock(pa["hold"], wait_s=1):
+                a4 = "entered"
+        except dj.Busy as e:
+            a4 = str(e)
+        locker.kill()
+        locker.wait()
+        with dj.line_lock(pa["hold"], wait_s=1):
+            a5 = "entered"
+        os.chmod(pa["hold"] + ".queue.lock", 0o444)   # a lock file another user made: flocked read-only
+        try:
+            with dj.line_lock(pa["hold"], wait_s=1):
+                a6 = "entered"
+        except dj.Busy as e:
+            a6 = str(e)
+        try:
+            with dj.line_lock(os.path.join(base, "no-such-dir", "hold"), wait_s=1):
+                a7 = "entered"
+        except dj.Busy as e:
+            a7 = str(e)
+        ok(aliases == [sib],
+           f"alias_holds: the phone's other names that are its alone (not a name another device reads, not one "
+           f"with {{serial}} left in, not one in a missing folder) ({aliases})")
+        ok(a1.startswith("a keeper waits in the phone's line") and not a1_hold,
+           f"hold_acquire: a keeper that queued after the preflight goes first, no hold taken ({a1[:60]})")
+        ok(a2.startswith("device held by pid") and "given back" in a2 and not a2_hold and len(calls) == 1,
+           f"hold_acquire: a sibling name taken meanwhile = its own holds given back, busy ({a2[:70]})")
+        ok(a2b.startswith("hold refused (another name of this phone;") and a2b_holds == (False, True),
+           f"hold_acquire: the phone held by a lane under its other name = nothing taken, that hold untouched "
+           f"({a2b[:70]})")
+        ok(a3 and a3_gone and (h3.cli, h3.path, a3_names) == (cli, pa["hold"], [pa["hold"], sib]),
+           f"hold_acquire: a free phone with a quiet line: its hold and its other name are this process's, both "
+           f"released after ({a3_names})")
+        h4 = dj.hold_acquire(hsched, pa2)
+        try:
+            a8 = dj.android_prune_has_hold(h4)   # the sitting's close reads the hold hold_acquire returned
+        finally:
+            dj.hold_release(h4)
+        ok(a8 is True, f"android_prune_has_hold reads the handle hold_acquire returns: the prune at the close runs "
+                       f"({a8})")
+        ok(lheld and a4.startswith("the phone's line stayed locked for 1 s") and a5 == "entered" and a6 == "entered"
+           and a7.startswith("the phone's line lock could not be opened"),
+           f"line_lock: the line's flock held elsewhere = busy after the wait; free = entered, a read-only lock file "
+           f"too; a lock that cannot be opened = busy, never unlocked ({a4[:40]}; {a5}; {a6}; {a7[:45]})")
+    finally:
+        for p in kids:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+        dj.HOLD_KEEPER, dj.pgrep, dj.iphone_attached = saved
+
+    # the command line, end to end in dry runs (a temp ROOT, the fake adb, no launchd)
+    sched_path = os.path.join(base, "schedule.json")
+    with open(sched_path, "w") as fh:   # no iPhone here: no devicectl in a dry run on this host
+        json.dump(dict(sched, devices={"desk": desk, "pa": pa, "pb": pb},
+                       slots=[s for s in slots if s.get("only") != "ip"]), fh)
+    queued, units = [], []
+
+    def job(*argv, loaded=False):
+        buf, saved_argv = io.StringIO(), sys.argv
+        sys.argv = ["dashboard_job.py", *argv, "--schedule", sched_path]
+        try:
+            with (mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "pgrep", lambda pattern: []),
+                  mock.patch.object(dj, "launchd_loaded", lambda label: loaded),
+                  mock.patch.object(dj, "queue_sittings", lambda *a, **k: queued.append(a) or {}),
+                  mock.patch.object(dj, "ddp_after", lambda *a, **k: units.append(a)),
+                  contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO())):
+                try:
+                    code = dj.main()
+                except SystemExit as e:
+                    code = f"usage {e.code}"
+        finally:
+            sys.argv = saved_argv
+        return code, buf.getvalue()
+
+    def line_of(text, key):
+        return next((ln for ln in text.splitlines() if ln.split("] ", 1)[-1].startswith(f"  {key} ")), "")
+    queued.clear()
+    units.clear()
+    code, out = job("auto", "--only", "pa", "--dry-run")
+    ok(code == dj.EXIT_OK and "auto --only pa @ " in out and "  -> pa" in out and "=== slot pa (Fake PA" in out
+       and not line_of(out, "pb") and not queued and not units and "post: $ " in out,
+       f"auto --only pa --dry-run: pa's plan alone, no timing queue, no lab unit, its post line (exit {code})")
+    queued.clear()
+    units.clear()
+    code, out = job("auto", "--dry-run", "--as-installed")
+    ok(code == dj.EXIT_OK and "  -> pb" in out and "[own firing 02:00, 05:30: next " in line_of(out, "pa")
+       and "[shared firing 02:00, 05:30: next " in line_of(out, "pb") and len(queued) == 1 and len(units) == 1,
+       f"auto --dry-run --as-installed: pa's line names its own next firing, the shared firing takes pb, asks the "
+       f"timing queue once and runs the lab units (exit {code}; {line_of(out, 'pa')[-90:]})")
+    code, out = job("auto", "--dry-run", loaded=True)
+    code0, out0 = job("auto", "--dry-run", loaded=False)
+    ok("  -> pb" in out and "  -> pa" in out0 and "is not loaded in launchd" in line_of(out0, "pa"),
+       "auto --dry-run reads launchd: pa's own firing loaded = the shared firing takes pb; not loaded = it takes pa")
+    usage = [job(*a)[0] for a in (("pa", "--only", "pa", "--dry-run"), ("auto", "--only", "desk", "--dry-run"),
+                                  ("auto", "--only", "", "--dry-run"), ("auto", "--as-installed"),
+                                  ("auto", "--only", "pa", "--dry-run", "--as-installed"))]
+    ok(usage == ["usage 2"] * 5, f"--only only with auto and a phone (an empty key refused, never the shared "
+                                 f"firing); --as-installed only with auto --dry-run ({usage})")
+    wrapped = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", "auto", "--only", "",
+                              "--dry-run"], capture_output=True, text=True, timeout=300,
+                             env=dict(os.environ, EDGE_LLM_BENCH_DEVICE_IDS=os.path.join(base, "no-ids.json")))
+    ok(wrapped.returncode == 2 and "--only : no device key" in wrapped.stderr,
+       f"bench dashboard-job auto --only '': the wrapper hands the empty key on and dashboard_job.py refuses it "
+       f"(exit {wrapped.returncode}; {wrapped.stderr.strip()[-80:]})")
+    with open(sched_path, "w") as fh:
+        json.dump(dict(sched, devices={"pa": pa}), fh)   # a slot names ip, not in this schedule
+    code, _ = job("auto", "--dry-run")
+    ok(code == dj.EXIT_CONFIG, f"a slot that names no device of the schedule: exit {code} (config)")
+
+    # the plists: one per firing, rendered from the template
+    template = open(dashboard_plists.TEMPLATE, encoding="utf-8").read()
+    plists = dashboard_plists.render(real, template, "/r", "/h")
+    parsed = {label: plistlib.loads(text.encode()) for label, text in plists.items()}
+    shared, s26, iph = (parsed.get(f"com.edge-llm-bench.dashboard-v1{x}") or {} for x in ("", ".s26", ".iphone18pro"))
+    ok(sorted(k for k in parsed if not k.endswith(".evening")) == [
+                          "com.edge-llm-bench.dashboard-v1", "com.edge-llm-bench.dashboard-v1.iphone18pro",
+                          "com.edge-llm-bench.dashboard-v1.pixel11pro", "com.edge-llm-bench.dashboard-v1.pixel8a",
+                          "com.edge-llm-bench.dashboard-v1.s26"]
+       and shared["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto")
+       and "/h/google-cloud-sdk/bin" in shared["ProgramArguments"][2]
+       and s26["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto --only s26")
+       and s26["StartCalendarInterval"] == [{"Hour": 2, "Minute": 0}, {"Hour": 5, "Minute": 30}]
+       and iph["StartCalendarInterval"] == [{"Hour": 5, "Minute": 30}]
+       and shared["StandardOutPath"] == "/r/logs/dashboard-job/launchd.out"
+       and s26["StandardErrorPath"] == "/r/logs/dashboard-job/launchd.s26.err" and s26["RunAtLoad"] is False,
+       f"dashboard_plists: five well-formed firing plists (the evening steps apart), the shared firing's command and times as before, each phone's "
+       f"`auto --only <key>` at its slots' times with its own log ({sorted(parsed)})")
+    odd = {label: plistlib.loads(text.encode())
+           for label, text in dashboard_plists.render(real, template, "/r/My Repo & co", "/h/A&B").items()}
+    odd_s26 = odd["com.edge-llm-bench.dashboard-v1.s26"]
+    ok(odd_s26["ProgramArguments"][2].endswith("cd '/r/My Repo & co' && ./bench dashboard-job auto --only s26")
+       and "/h/A&B/google-cloud-sdk/bin" in odd_s26["ProgramArguments"][2]
+       and odd_s26["StandardOutPath"] == "/r/My Repo & co/logs/dashboard-job/launchd.s26.out",
+       f"dashboard_plists: a checkout path with a space and an & stays one shell word and well-formed XML "
+       f"({odd_s26['ProgramArguments'][2][-70:]})")
+    dashed = json.loads(json.dumps(real))
+    dashed["devices"]["s26"]["display"] = "Galaxy S26 -- bench-"
+    tricky = {label: plistlib.loads(text.encode())
+              for label, text in dashboard_plists.render(dashed, template, "/r/__HOME__/checkout", "/h").items()}
+    t_s26 = tricky["com.edge-llm-bench.dashboard-v1.s26"]
+    ok(t_s26["ProgramArguments"][2].endswith("cd /r/__HOME__/checkout && ./bench dashboard-job auto --only s26")
+       and t_s26["StandardErrorPath"] == "/r/__HOME__/checkout/logs/dashboard-job/launchd.s26.err",
+       f"dashboard_plists: one pass (a checkout path holding a placeholder's name stays as it is) and a display "
+       f"name with -- in the comment renders ({t_s26['ProgramArguments'][2][-60:]})")
+
+
+# a stand-in for the rank tool queue_cli.py reads (QUEUE_RANK_TOOL): it reads a process's argv and start environment
+# (/proc on Linux, sysctl KERN_PROCARGS2 on macOS) and ranks QUIET_CLASS=bench at 2 (the bench rank),
+# QUIET_LANE=testfast at 1, anything else at 5 (the default)
+FAKE_RANK_TOOL = r'''
+import ctypes, struct, sys
+from types import SimpleNamespace
+TABLE = __file__
+
+
+def table():
+    return [(1, "testfast")], 5, 2
+
+
+def words_of(pid):
+    """(argv, environment) as the process was started, a list of byte strings each."""
+    if sys.platform != "darwin":
+        return (open(f"/proc/{pid}/cmdline", "rb").read().split(b"\0")[:-1],
+                open(f"/proc/{pid}/environ", "rb").read().split(b"\0")[:-1])
+    libc = ctypes.CDLL(None, use_errno=True)
+    mib, size = (ctypes.c_int * 3)(1, 49, pid), ctypes.c_size_t(1 << 20)
+    buf = ctypes.create_string_buffer(size.value)
+    if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0):
+        raise OSError("sysctl KERN_PROCARGS2")
+    raw = buf.raw[:size.value]
+    n = struct.unpack("i", raw[:4])[0]
+    words = raw[4:].split(b"\0", 1)[1].lstrip(b"\0").split(b"\0")
+    return words[:n], words[n:]
+
+
+def proc(pid, refresh=False):
+    try:
+        argv, raw = words_of(int(pid))
+    except (OSError, ValueError, IndexError, struct.error):
+        return None
+    env = dict(x.decode(errors="replace").split("=", 1) for x in raw if b"=" in x)
+    return SimpleNamespace(pid=int(pid), argv=[a.decode(errors="replace") for a in argv], env=env, cwd="", start=0,
+                           stopped=False)
+
+
+def script(argv):
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 1
+    return i if i < len(argv) and argv[i].endswith(".py") else None
+
+
+def match(env, label, text, cwd):
+    return (1, "testfast", "QUIET_LANE") if env.get("QUIET_LANE") == "testfast" else None
+
+
+class Job:
+    def __init__(self, p, kind):
+        if p.env.get("QUIET_CLASS", "").strip().lower() == "bench":
+            self.rank, self.why = 2, "QUIET_CLASS=bench"
+        elif p.env.get("QUIET_LANE") == "testfast":
+            self.rank, self.why = 1, "testfast in QUIET_LANE"
+        else:
+            self.rank, self.why = 5, "no key"
+'''
+
+# another lane's keeper: queue_cli.py enqueue + wait as its own owner, then it holds the phone `hold_s` seconds,
+# writes "<script> <acquired> <released>" to its marker file and gives the phone back
+OTHER_KEEPER = r'''
+import importlib.util, os, sys, time
+qcli, hold, script, hold_s, marker = sys.argv[1:6]
+spec = importlib.util.spec_from_file_location("queue_cli", qcli)
+qc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(qc)
+qc.enqueue(hold, script, "lane", 5)
+sys.stdout = open(os.devnull, "w")
+rc = qc.wait(hold, script, str(os.getpid()), 600, 0.5)
+got = time.time()
+time.sleep(float(hold_s))
+qc.device_hold.HOLD = os.path.abspath(hold)
+qc.device_hold.release(pid=os.getpid())
+with open(marker, "a") as fh:
+    fh.write(f"{script} {got} {time.time()} {rc}\n")
+'''
+
+# a run on the phone as `gtimeout ... bench matrix` makes one: a leader, and under it a process that opened a process
+# group of its own (a nested timeout does), whose pid it writes to argv[1]; both stay 60 s
+NESTED_RUN = r'''
+import os, subprocess, sys, time
+if len(sys.argv) > 2:
+    os.setpgid(0, 0)
+    with open(sys.argv[1] + ".tmp", "w") as fh:
+        fh.write(str(os.getpid()))
+    os.replace(sys.argv[1] + ".tmp", sys.argv[1])
+else:
+    subprocess.Popen([sys.executable, __file__, sys.argv[1], "child"])
+time.sleep(60)
+'''
+
+# a dashboard job of its own: it takes the phone in its turn in the line, then (argv[5]: the run's script) starts a run
+JOB_IN_LINE = r'''
+import datetime, sys
+sys.path.insert(0, sys.argv[1])
+import dashboard_job as dj
+dj.WATCH_POLL_S = 0.2
+h = dj.line_join({"hold_cli": sys.argv[2]}, {"platform": "android", "hold": sys.argv[3]},
+                 datetime.datetime.now() + datetime.timedelta(seconds=300), 10, "x")
+dj.run_on_phone(h, [sys.executable, sys.argv[5], sys.argv[4]])
+'''
+
+
+def line_tools():
+    """The folder with the sibling lanes' queue_cli.py, device_hold.py and hold_cli.py (they are not in this
+    repository): EDGE_LLM_BENCH_LINE_TOOLS, or where schedule.json's hold_cli is on the host that runs the job; None
+    where neither has them."""
+    folder = os.environ.get("EDGE_LLM_BENCH_LINE_TOOLS")
+    if not folder:
+        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")) as fh:
+            folder = os.path.dirname(os.path.expanduser(json.load(fh).get("hold_cli") or ""))
+    return folder if folder and all(os.path.exists(os.path.join(folder, f))
+                                    for f in ("queue_cli.py", "device_hold.py", "hold_cli.py")) else None
+
+
+def line_cases(tmp, dj):
+    """A phone's own firing in the phone's line (§13): scripts/line_keeper.py with the real queue_cli.py and
+    device_hold.py (line_tools: they are not in this repository) and a stand-in rank tool, on Linux and macOS: a keeper
+    ahead goes first; the own firing's keeper (the bench rank) goes before keepers of a worse rank, one that came
+    earlier and one that comes later; at its turn the hold names the job and the keeper is gone; no room left: it leaves
+    the line and says what it waited behind, and no turn is taken past the latest start; a keeper or a job killed at any
+    of these points leaves neither an entry that blocks the line nor a hold no one gives back; a job killed hard under a
+    run keeps the phone until the run is over; the shared firing's check sees the keeper waiting."""
+    print("--- the phone's line: the own firing's keeper (§13)")
+    import line_keeper
+    import phone_line
+    tools = line_tools()
+    if tools is None:
+        print("  skip the line cases: EDGE_LLM_BENCH_LINE_TOOLS "
+              f"({os.environ.get('EDGE_LLM_BENCH_LINE_TOOLS') or 'unset'}), or the folder of schedule.json's hold_cli, "
+              "must have the sibling lanes' queue_cli.py, device_hold.py and hold_cli.py")
+        return
+    qcli = os.path.join(tools, "queue_cli.py")
+    base = os.path.join(tmp, "line")
+    os.makedirs(base)
+
+    def script_file(name, text):
+        path = os.path.join(base, name)
+        with open(path, "w") as fh:
+            fh.write(text)
+        return path
+    rank_tool = script_file("fake_quiet_rank.py", FAKE_RANK_TOOL)
+    other = script_file("other_keeper.py", OTHER_KEEPER)
+    nested = script_file("nested_run.py", NESTED_RUN)
+    job_py = script_file("job_in_line.py", JOB_IN_LINE)
+    saved_env = {k: os.environ.get(k) for k in ("QUEUE_RANK_TOOL", "QUEUE_RANK_STABLE_S", "QUIET_LANE", "QUIET_CLASS")}
+    os.environ.update(QUEUE_RANK_TOOL=rank_tool, QUEUE_RANK_STABLE_S="0")
+    os.environ.pop("QUIET_LANE", None)
+    os.environ.pop("QUIET_CLASS", None)
+    schedule = {"hold_cli": os.path.join(tools, "hold_cli.py")}
+    kids = []
+    me = os.getpid()
+
+    def spawn(cmd, **kw):
+        p = subprocess.Popen(cmd, **kw)
+        kids.append(p)
+        return p
+
+    def phone(name):
+        return {"platform": "android", "hold": os.path.join(base, f".device_hold.{name}"), "display": name,
+                "identifier": name}
+
+    def hold_by(dev, pid, script):
+        with open(dev["hold"], "w") as fh:
+            json.dump({"pid": pid, "script": script, "device": "x", "started": "x"}, fh)
+
+    def held_phone(name):
+        """a phone another lane holds"""
+        dev = phone(name)
+        hold_by(dev, spawn(["sleep", "300"]).pid, "lane-holder")
+        return dev
+
+    def line_of(dev):
+        try:
+            return json.load(open(dev["hold"] + ".queue"))
+        except (OSError, ValueError):
+            return []
+
+    def until(cond, s=30):
+        end = time.time() + s
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.2)
+        return False
+
+    def waiting(dev, script):
+        return any(e.get("script") == script and e.get("waiter") for e in line_of(dev))
+
+    def keeper(dev, script, hold_s, marker, lane=None):
+        env = dict(os.environ)
+        if lane:
+            env["QUIET_LANE"] = lane
+        return spawn([sys.executable, other, qcli, dev["hold"], script, str(hold_s), marker], env=env)
+
+    def join(dev, s, what="x", tool=None):
+        """line_join with a latest start `s` seconds ahead -> its PhoneHold, or the exception as it is"""
+        try:
+            return dj.line_join(tool or schedule, dev, datetime.datetime.now() + datetime.timedelta(seconds=s), 10, what)
+        except Exception as e:  # noqa: BLE001
+            return e
+
+    def join_bg(dev, s=120, tool=None):
+        box = {}
+
+        def run():
+            box["h"] = join(dev, s, "the test's room", tool)
+            box["at"] = time.time()
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return t, box
+
+    def markers(path):
+        try:
+            return [ln.split() for ln in open(path)]
+        except OSError:
+            return []
+
+    def own_keeper(dev):
+        """the pid of the own firing's keeper that waits in the line"""
+        return next((e["waiter"] for e in line_of(dev) if e.get("script") == dj.LINE_SCRIPT and e.get("waiter")), None)
+
+    def taken(h):
+        return isinstance(h, dj.PhoneHold)
+    try:
+        # (a) a keeper ahead of it (rank 1) takes the phone first; then the own firing, whose hold names the job, with
+        # the record a dead job's hold is judged by, and no keeper left; it gives the phone back once
+        pa, mark_a = held_phone("pa"), os.path.join(base, "a.marks")
+        keeper(pa, "lane-first", 2, mark_a, lane="testfast")
+        a_wait = until(lambda: waiting(pa, "lane-first"))
+        t, box = join_bg(pa)
+        a_join = until(lambda: waiting(pa, dj.LINE_SCRIPT))
+        a_shared = dj.line_waiting(pa) or ""
+        a_keeper = own_keeper(pa)
+        os.unlink(pa["hold"])
+        t.join(60)
+        got, a_marks = box.get("h"), markers(mark_a)
+        a_hold, a_line, a_own = {}, line_of(pa), "?"
+        if taken(got):
+            a_hold = json.load(open(pa["hold"]))
+            try:
+                dj.check_holds(pa, False)
+                a_own = "own"
+            except dj.Busy as e:
+                a_own = str(e)
+            dj.hold_release(got)
+            dj.hold_release(got)
+        ok(a_wait and a_join and taken(got) and a_marks and float(a_marks[0][2]) <= box["at"] and a_own == "own"
+           and a_hold.get("pid") == me and [me] == [p for p, _ in a_hold["job"]["ancestors"]]
+           and os.getpgid(0) in a_hold["job"]["groups"] and a_line == [] and not phone_line.pid_alive(a_keeper)
+           and not os.path.exists(pa["hold"]),
+           f"line: a keeper ahead (rank 1) has the phone first; then the hold names the job itself, no keeper and no "
+           f"entry left, and the phone goes back ({got if not taken(got) else a_hold}; {a_marks}; {a_own})")
+        ok("a keeper waits in the phone's line" in a_shared,
+           f"line: the shared firing's check sees the own firing's keeper waiting ({a_shared[:90]})")
+
+        # (b) the bench rank, whatever QUIET_LANE the launch environment had: before rank 5, one that joined earlier and
+        # one that joins later; after a better rank, one that joins later too
+        pb, mark_b = held_phone("pb"), os.path.join(base, "b.marks")
+        keeper(pb, "lane-early5", 1, mark_b)
+        b_w1 = until(lambda: waiting(pb, "lane-early5"))
+        with mock.patch.dict(os.environ, {"QUIET_LANE": "testfast"}):
+            t, box = join_bg(pb)
+            b_w2 = until(lambda: waiting(pb, dj.LINE_SCRIPT))
+        keeper(pb, "lane-late5", 1, mark_b)
+        keeper(pb, "lane-late1", 1, mark_b, lane="testfast")
+        b_w3 = until(lambda: waiting(pb, "lane-late5") and waiting(pb, "lane-late1"))
+        os.unlink(pb["hold"])
+        t.join(60)
+        got, b_before = box.get("h"), [m[0] for m in markers(mark_b)]
+        if taken(got):
+            dj.hold_release(got)
+        b_after = until(lambda: len(markers(mark_b)) == 3, 30)
+        order = [m[0] for m in sorted(markers(mark_b), key=lambda m: float(m[1]))]
+        ok(b_w1 and b_w2 and b_w3 and taken(got) and b_before == ["lane-late1"] and b_after
+           and order == ["lane-late1", "lane-early5", "lane-late5"],
+           f"line: the own firing's keeper (bench rank 2) goes before a rank-5 keeper that joined earlier and one "
+           f"that joined later, which then go in their arrival order, and after a better rank that joined later, with a "
+           f"QUIET_LANE of that rank in its own environment ({got if not taken(got) else 'held'}; {b_before}; "
+           f"{order})")
+
+        # (c) no room: the holder stays; at its latest start the keeper leaves the line and says what it waited behind:
+        # the holder and a better rank, not the rank-5 keeper that goes after it
+        pc, mark_c = held_phone("pc"), os.path.join(base, "c.marks")
+        c_holder = json.load(open(pc["hold"]))["pid"]
+        keeper(pc, "lane-behind", 0, mark_c)
+        keeper(pc, "lane-ahead", 0, mark_c, lane="testfast")
+        c_w = until(lambda: waiting(pc, "lane-behind") and waiting(pc, "lane-ahead"))
+        t0 = time.time()
+        c = join(pc, start_s(4), "release_by 08:00 less the anchor phase ~30m and a ~1h")
+        c_s = time.time() - t0
+        ok(c_w and isinstance(c, dj.NoRoom) and str(c).startswith("line: no room left: release_by 08:00")
+           and f"behind the holder lane-holder (pid {c_holder}" in str(c) and "lane-ahead" in str(c)
+           and "lane-behind" not in str(c) and "left the line" in str(c) and not waiting(pc, dj.LINE_SCRIPT)
+           and not any(e.get("script") == dj.LINE_SCRIPT for e in line_of(pc)) and c_s < 30,
+           f"line: no room left: the keeper leaves the line at its latest start; the reason names the holder and who is "
+           f"served before it, no one behind it ({c_s:.0f} s; {c})")
+        c2 = join(phone("pc2"), -1, "past")
+        ok(isinstance(c2, dj.NoRoom) and "has passed; the line not joined" in str(c2),
+           f"line: a latest start already past: the line is not joined ({c2})")
+        # the phone comes free just after the latest start, before the wait reads its clock again: not taken
+        pc3 = held_phone("pc3")
+        end = datetime.datetime.now() + datetime.timedelta(seconds=3)
+        t, box = join_bg(pc3, 3)
+        while datetime.datetime.now() < end + datetime.timedelta(seconds=0.1):
+            time.sleep(0.02)
+        os.unlink(pc3["hold"])
+        t.join(60)
+        ok(isinstance(box.get("h"), dj.NoRoom) and not os.path.exists(pc3["hold"]) and line_of(pc3) == [],
+           f"line: a phone that comes free after the latest start is not taken ({box.get('h')})")
+        # a keeper that gives no word (stopped, or blocked on the line's lock): the job does not wait for it for good
+        mute = script_file("mute_keeper.py", "import sys\nsys.stdin.read()\n")
+        with mock.patch.object(dj, "LINE_KEEPER", mute), mock.patch.object(dj, "LINE_GRACE_S", 1):
+            t0 = time.time()
+            t, box = join_bg(phone("pc4"), 2)
+            t.join(40)
+        ok(isinstance(box.get("h"), dj.NoRoom) and "gave no word" in str(box["h"]) and time.time() - t0 < 30,
+           f"line: a keeper that gives no word by the latest start is stopped, the job goes on ({box.get('h')})")
+
+        # (d) the job killed while it waits: its keeper takes the entry out of the line and stops
+        pd = held_phone("pd")
+        job = spawn([sys.executable, job_py, os.path.join(ROOT, "scripts"), schedule["hold_cli"], pd["hold"],
+                     os.path.join(base, "d.pid"), nested], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        d_wait = until(lambda: waiting(pd, dj.LINE_SCRIPT))
+        d_keeper = own_keeper(pd)
+        job.kill()
+        job.wait()
+        d_gone = until(lambda: not line_of(pd) and not phone_line.pid_alive(d_keeper), 20)
+        ok(d_wait and d_gone, f"line: the job killed while it waits: its keeper takes the entry out of the line "
+                              f"({d_wait}, {d_gone}: {line_of(pd)})")
+
+        # (e) the stale-entry rule: an entry of an earlier own firing whose keeper was killed hard goes before this
+        # one joins (an entry another lane keeps stays)
+        pe = phone("pe")
+        with open(pe["hold"] + ".queue", "w") as fh:
+            json.dump([{"script": dj.LINE_SCRIPT, "supervisor": "x", "minutes": 5, "enqueued": "2026-12-22 23:00:00",
+                        "waiter": None, "ranked": None},
+                       {"script": "lane-kept", "supervisor": "x", "minutes": 5, "enqueued": "2026-12-22 23:01:00",
+                        "waiter": None}], fh)
+        h = join(pe, 60)
+        e_line = [e.get("script") for e in line_of(pe)]
+        if taken(h):
+            dj.hold_release(h)
+        ok(taken(h) and e_line == ["lane-kept"],
+           f"line: the stale-entry rule: an earlier keeper's entry of its own goes, another lane's stays ({h}; {e_line})")
+
+        # (f) the keeper killed hard while it waits: the job sees it end and takes nothing; the entry it leaves blocks
+        # no one (the next lane's keeper goes)
+        pf, mark_f = held_phone("pf"), os.path.join(base, "f.marks")
+        t, box = join_bg(pf)
+        f_wait = until(lambda: own_keeper(pf) is not None)
+        os.kill(own_keeper(pf), signal.SIGKILL)
+        t.join(60)
+        keeper(pf, "lane-next", 0, mark_f)
+        until(lambda: waiting(pf, "lane-next"))
+        os.unlink(pf["hold"])
+        f_next = until(lambda: len(markers(mark_f)) == 1, 30)
+        ok(f_wait and type(box.get("h")) is dj.Busy and "ended without the hold" in str(box["h"]) and f_next,
+           f"line: a keeper killed hard while it waits: the job takes nothing, the entry it leaves blocks no one "
+           f"({box.get('h')}; {f_next})")
+
+        # (g) the job killed hard under a run: what it started on the phone runs on, so its hold keeps the phone from the
+        # next keeper until the last of it, a process group the run opened itself included, is over
+        pg, mark_g, pid_g = phone("pg"), os.path.join(base, "g.marks"), os.path.join(base, "g.pid")
+        job = spawn([sys.executable, job_py, os.path.join(ROOT, "scripts"), schedule["hold_cli"], pg["hold"], pid_g, nested],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        g_run = until(lambda: os.path.exists(pid_g))
+        inner = int(open(pid_g).read()) if g_run else 0
+        g_named = until(lambda: inner in (phone_line.read_hold(pg["hold"]) or {}).get("job", {}).get("groups", []), 20)
+        g_hold = phone_line.read_hold(pg["hold"]) or {}
+        leader = os.getsid(inner) if inner else 0
+        job.kill()
+        job.wait()
+        keeper(pg, "lane-after", 0, mark_g, lane="testfast")
+        time.sleep(3)
+        g_kept = [not markers(mark_g) and phone_line.names_pid(pg["hold"], job.pid)]
+        if leader:
+            os.kill(leader, signal.SIGKILL)     # the run's leader dies, what it opened in its own group runs on
+        time.sleep(3)
+        g_kept.append(not markers(mark_g) and phone_line.names_pid(pg["hold"], job.pid))
+        if inner:
+            os.kill(inner, signal.SIGKILL)
+        g_after = until(lambda: len(markers(mark_g)) == 1, 30)
+        ok(g_run and g_named and g_hold.get("pid") == job.pid and g_kept == [True, True] and g_after,
+           f"line: a job killed hard under a run: no lane gets the phone while anything of the run is left, its own "
+           f"process group or one it opened; then the next keeper does ({g_hold}; {g_kept}; {g_after})")
+
+        # (h) a second keeper of the same sitting is refused and leaves the live keeper's entry as it is; a keeper takes
+        # out only its own entry
+        ph = held_phone("ph")
+        t, box = join_bg(ph, 60)
+        h_wait = until(lambda: waiting(ph, dj.LINE_SCRIPT))
+        before = line_of(ph)
+        h2 = join(ph, 30)
+        after = line_of(ph)
+        os.unlink(ph["hold"])
+        t.join(60)
+        if taken(box.get("h")):
+            dj.hold_release(box["h"])
+        ok(h_wait and "another keeper of this phone's dashboard sitting" in str(h2) and before == after
+           and taken(box.get("h")),
+           f"line: a second keeper of the same sitting is refused and the first keeps its place, its time and its entry "
+           f"({h2}; {before} {'==' if before == after else '!='} {after})")
+        qc = line_keeper.load_queue_cli(qcli)
+        ln = line_keeper.Line(qc, phone("ph2")["hold"], dj.LINE_SCRIPT)
+        locks, real_locked = [], qc.locked
+
+        def locked(lock):
+            locks.append(lock)
+            return real_locked(lock)
+        with mock.patch.object(qc, "locked", locked):
+            h_in = ln.join(5)
+            h_locks = len(locks)
+        successor = dict(line_of(phone("ph2"))[0], waiter=me + 1, ranked=me + 1, owner=me + 1)
+        with open(ln.hold + ".queue", "w") as fh:
+            json.dump([successor], fh)
+        ln.leave()
+        ok(h_in and h_locks == 1 and line_of(phone("ph2")) == [successor],
+           f"line: a keeper joins in one change of the line, and takes out no entry of a later keeper ({h_locks}; "
+           f"{line_of(phone('ph2'))})")
+
+        # (i) a signal while the hold is being created: the hold tool is stopped neither before its record is in the
+        # file nor after; what it made goes back
+        slow = os.path.join(base, "slow-tools")
+        os.makedirs(slow)
+        for f in ("queue_cli.py", "hold_cli.py", "device_hold.py"):
+            shutil.copyfile(os.path.join(tools, f), os.path.join(slow, f))
+        with open(os.path.join(slow, "device_hold.py"), "a") as fh:
+            fh.write("\n\n_fdopen = os.fdopen\n\n\ndef _slow_fdopen(fd, *a, **k):\n"
+                     "    if os.path.exists(HOLD) and os.path.getsize(HOLD) == 0:\n"
+                     "        open(HOLD + '.empty', 'w').close()\n        end = time.time() + 60\n"
+                     "        while time.time() < end and not os.path.exists(HOLD + '.told'):\n            time.sleep(0.05)\n"
+                     "    return _fdopen(fd, *a, **k)\n\n\nos.fdopen = _slow_fdopen\n")
+        pi = phone("pi")
+        t, box = join_bg(pi, 60, {"hold_cli": os.path.join(slow, "hold_cli.py")})
+        i_empty = until(lambda: os.path.exists(pi["hold"] + ".empty"))
+        i_keeper = own_keeper(pi)
+        os.kill(i_keeper, signal.SIGTERM)
+        open(pi["hold"] + ".told", "w").close()
+        t.join(60)
+        ok(i_empty and type(box.get("h")) is dj.Busy and not os.path.exists(pi["hold"]) and line_of(pi) == [],
+           f"line: a keeper stopped by a signal between the hold file's creation and its record: no hold and no entry "
+           f"left ({box.get('h')}; {os.path.exists(pi['hold'])})")
+    finally:
+        for p in kids:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+        for k, v in saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def start_s(least):
+    """The seconds a child process gets that must have begun by then: `least`, more on a busy host (what ten Pythons take
+    there to start one after the other)."""
+    t0 = time.time()
+    subprocess.run([sys.executable, "-c", "import json, subprocess"])
+    return max(least, 10 * (time.time() - t0))
+
+
+class FakePhone:
+    """An Android phone's models/ as the job and the runner see it: `adb` stands in for the runner's (device_probe.adb),
+    `sh` for the job's. A file has a size, a time, the sha256 of its bytes (the name of the blob it was pushed from) and
+    the runner's marker; `gb` is the free space with nothing on it, in the job's GB."""
+    MODELS = "/data/local/tmp/llmbench/models/"
+
+    def __init__(self, gb=100.0):
+        self.gb, self.files, self.marks, self.pushed, self.removed, self.clock = gb, {}, {}, [], [], 1000
+        self.readable = True
+
+    def put(self, name, local, marked=True, size=None):
+        self.clock += 1
+        size = os.path.getsize(local) if size is None else size
+        sha = os.path.basename(os.path.realpath(local))
+        if not re.fullmatch("[0-9a-f]{64}", sha):
+            with open(local, "rb") as fh:
+                sha = hashlib.sha256(fh.read()).hexdigest()
+        self.files[self.MODELS + name] = (size, self.clock, sha)
+        self.marks.pop(self.MODELS + name, None)
+        if marked:
+            self.marks[self.MODELS + name] = self.files[self.MODELS + name]
+
+    def names(self):
+        return sorted(p[len(self.MODELS):] for p in self.files)
+
+    def shell(self, cmd):
+        if not self.readable:
+            raise subprocess.CalledProcessError(1, "adb")
+        out = []
+
+        def state(path):
+            if path in self.files:
+                out.append("%d %d" % self.files[path][:2])
+            if path in self.marks:
+                out.append("%d %d %s" % self.marks[path])
+        if cmd.startswith("echo '@ "):
+            for path in re.findall("echo '@ (/[^']*)'", cmd):
+                out.append("@ " + path)
+                state(path)
+            out.append("@ end")
+        elif "du -sk ./*" in cmd:
+            sizes = {}
+            for path, f in self.files.items():
+                name = path[len(self.MODELS):].split("/")[0]
+                sizes[name] = sizes.get(name, 0) + f[0]
+            out += [f"{n // 1024}\t./{name}" for name, n in sizes.items()] + ["DONE"]
+        elif cmd.startswith("df -k"):
+            out.append(f"/dev 1 1 {int(self.gb * 1e6) - sum(f[0] for f in self.files.values()) // 1024} 1% /data")
+        elif cmd.startswith("rm "):
+            for word in shlex.split(cmd)[2:]:
+                for path in [p for p in list(self.files) if fnmatch.fnmatch(p, word) or p.startswith(word + "/")]:
+                    self.removed.append(path[len(self.MODELS):])
+                    del self.files[path]
+                self.marks = {p: m for p, m in self.marks.items() if not (fnmatch.fnmatch(p, word) or p + ".sha256" == word)}
+        elif cmd.startswith("sha256sum "):
+            out += [self.files[p][2] + "  x" for p in shlex.split(cmd)[1:2] if p in self.files]
+        elif cmd.startswith("stat -c "):
+            state(shlex.split(cmd)[3])
+        elif cmd.startswith("echo '"):
+            line, path = cmd[len("echo '"):].split("' > ")
+            size, when, sha = line.split()
+            self.marks[path[:-len(".sha256")]] = (int(size), int(when), sha)
+        return "\n".join(out) + "\n"
+
+    def adb(self, args, serial=None, timeout=30, retries=3, until=None):
+        if args[0] == "push":
+            self.pushed.append((args[2][len(self.MODELS):], args[1]))
+            self.put(args[2][len(self.MODELS):], args[1], marked=False)
+            return ""
+        return self.shell(" ".join(args[1:]))
+
+    def sh(self, cmd, timeout=60, env=None, cwd=None):
+        try:
+            return 0, self.shell(" ".join(cmd[4:])) if cmd[:1] == ["adb"] else ""
+        except subprocess.CalledProcessError:
+            return 1, ""
+
+
+class NightBench:
+    """One phone with two storage halves (a, b) and an extra file (x), a host cache that has their models, and dj with
+    everything outside the job faked: the clock, the phone, the runs. What it takes of a sitting or an evening is the
+    job's own code."""
+
+    def __init__(self, tmp, dj, name):
+        self.dj, self.rc, self.key = dj, dj.phone_runner(), "nb"
+        self.base = os.path.join(tmp, "night-bench-" + name)
+        os.makedirs(os.path.join(self.base, "blobs"))
+        os.makedirs(os.path.join(self.base, "results", "raw"))
+        self.hub, self.phone, self.made, self.runs, self.ledger = {}, FakePhone(), [], {}, []
+        self.lengths = {"stages": {}, "launches": {}, "rounds": {}, "leads": {}}
+        self.records, self.turns, self.builds = {}, [], {}
+        self.anchors = self.cells("anchors", ("m/anchor", 0.4))
+        self.a = self.cells("a", ("m/a1", 4.0), ("m/a2", 3.0))
+        self.b = self.cells("b", ("m/b1", 2.0))
+        self.x = self.cells("x", ("m/x1", 1.0))
+        self.whole = self.cells("whole", ("m/a1", 4.0), ("m/a2", 3.0), ("m/b1", 2.0))
+        self.dev = {"platform": "android", "display": "Night", "identifier": "NB", "serial": "NB", "release_by": "08:00",
+                    "hold": os.path.join(self.base, ".device_hold"), "storage_gb_full": 20, "timeout_hours": 6,
+                    "split": [{"cells": self.a, "min_free_gb": 8}, {"cells": self.b, "min_free_gb": 3}],
+                    "extra_cells": [{"cells": self.x, "tag": "x", "min_free_gb": 2}]}
+        self.schedule = {"anchors": self.anchors, "cells": self.whole, "devices": {"nb": self.dev},
+                         "hold_cli": os.path.join(self.base, "hold_cli.py"), "retry": {"busy_poll_minutes": 60},
+                         "slots": [{"at": "02:00", "device": "auto"}, {"at": "02:00", "device": "auto", "only": "nb"}],
+                         "evening_send": {"from": "20:30", "until": "01:50"}}
+        with open(self.schedule["hold_cli"], "w") as fh:
+            fh.write(FAKE_HOLD_CLI)
+
+    def blob(self, name, gb):
+        """A file of the host's cache: named by a sha256, as big as said and holding nothing."""
+        path = os.path.join(self.base, "blobs", hashlib.sha256(name.encode()).hexdigest())
+        with open(path, "wb") as fh:
+            fh.truncate(int(gb * 1e9))
+        return path
+
+    def cells(self, name, *models):
+        rows = []
+        for model, gb in models:
+            file = model.split("/")[1] + ".litertlm"
+            self.hub[(model, file)] = self.blob(file, gb)
+            rows.append(f"android litert-lm {model} short-chat backend=cpu file={file}")
+        path = os.path.join(self.base, f"night-android-{name}.cells")
+        with open(path, "w") as fh:
+            fh.write("\n".join(rows) + "\n")
+        return path
+
+    def cached(self, repo, f, revision=None):
+        return self.hub.get((repo, f))
+
+    def stage(self, *cells):
+        """Every model file of these cells files on the phone, as the runner leaves them."""
+        with mock.patch.object(self.rc, "host_copy", self.cached):
+            for c in [c for f in cells for c in self.dj.part_copies(f, self.dev)]:
+                self.phone.put(c.path[len(FakePhone.MODELS):], c.local)
+
+    def on(self, now, **patches):
+        """The context everything runs in: `now` is the job's and the runner's clock."""
+        real = datetime.datetime
+
+        class Clock(real):
+            at = None
+
+            @classmethod
+            def now(cls, tz=None):
+                return cls.at if tz is None else cls.at.astimezone(tz)
+        Clock.at, self.clock = now, Clock
+        dj, stack = self.dj, contextlib.ExitStack()
+        everything = {"sh": self.phone.sh, "LOG_DIR": self.base, "ROOT": self.base, "NO_SEND": ("02:00", "07:00"),
+                      "SEND_LIMIT": None, "HOLD_KEEPER": None, "android_state": lambda s: "device",
+                      "use_adb_server": lambda *a, **k: None, "open_log": lambda name: None, "device_lock": lambda k: None,
+                      "_unlock": lambda k: None, "choose_lock": lambda: None, "choose_unlock": lambda: None,
+                      "phone_gate_env": lambda *a, **k: {}, "quiet_lock_take": lambda *a: None,
+                      "android_prune": lambda *a, **k: None, "release_estimate": lambda *a, **k: None,
+                      "android_side_builds_missing": lambda serial, files: self.builds,
+                      "android_reboot_if_stale": lambda *a: False, "load_rows": lambda path=None: [],
+                      "load_admission": lambda: {}, "load_session_cells": lambda: {}, "load_session_gate": lambda: {},
+                      "admit": lambda *a, **k: (True, "nominal", {"anchors": []}), "run_matrix": self.run,
+                      "cells_with_records": lambda rel, f, *a: self.records.get(f, (1, 1)),
+                      "phone_host_step": lambda step, gate, func, *a, **k: (0, "") if step == "dashboard render"
+                      else func(*a, **k), "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
+                      "line_join": self.join, "check_holds": lambda *a, **k: None, "line_waiting": lambda d: "",
+                      "pgrep": lambda p: [], **patches}
+        for name, value in everything.items():
+            stack.enter_context(mock.patch.object(dj, name, value))
+        stack.enter_context(mock.patch.object(dj.hold_eta, "history", lambda *a, **k: self.lengths))
+        stack.enter_context(mock.patch.object(dj.regression_watch, "retake_sitting_dirs", lambda root: set()))
+        stack.enter_context(mock.patch.object(self.rc, "adb", self.phone.adb))
+        stack.enter_context(mock.patch.object(self.rc, "host_copy", self.cached))
+        stack.enter_context(mock.patch.object(dj.datetime, "datetime", Clock))
+        stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"android": lambda dev, dry, files: {
+            "free_gb": dj.android_free_gb("NB"), "side_build_missing": self.builds}}))
+        self.said = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        return stack
+
+    def join(self, schedule, dev, until, minutes, what):
+        """line_join at its turn: the hold is the job's."""
+        self.turns.append((until, what))
+        with open(dev["hold"], "x") as fh:
+            json.dump({"pid": os.getpid(), "script": "x"}, fh)
+        return self.dj.PhoneHold(schedule["hold_cli"], dev["hold"], [dev["hold"]])
+
+    def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
+        name = re.sub(r"^night-android-|-\d{4}-\d\d-\d\d-nb|\.cells$", "", os.path.basename(cells))
+        self.made.append(name)
+        if len(self.made) > 30:
+            raise RuntimeError("the firing does not end")
+        os.makedirs(os.path.join(self.base, self.dj.campaign_rel(camp, platform)))
+        act = self.runs.get(name, 0)
+        return act() if callable(act) else act
+
+    def sit(self, now, own=True, args=None, **patches):
+        """One attempt() -> (its result, or the exception it ended with; the runs made). `own`: as own_firing calls it."""
+        args = args or argparse.Namespace(suffix=None, dry_run=False, cells=None, part=None, one_part=own, line=own,
+                                          skip_tonight=set() if own else None, started_at=now)
+        self.made.clear()
+        self.turns = []
+        with self.on(now, **patches):
+            try:
+                out = self.dj.attempt(self.schedule, "nb", self.dev, 1, args)
+            except Exception as e:  # noqa: BLE001 — the case reads it
+                out = e
+        for d in os.listdir(os.path.join(self.base, "results", "raw")):
+            shutil.rmtree(os.path.join(self.base, "results", "raw", d))
+        return out, list(self.made)
+
+    def fire(self, now, no_retake=True, **patches):
+        """The phone's own firing to its end -> (its exit code, the runs made, its ledger lines)."""
+        args = argparse.Namespace(only="nb", cells=None, no_retake=no_retake, dry_run=False, post_page_out=None, part=None,
+                                  no_page_commit=False, suffix=None, started_at=now)
+        self.made.clear()
+        self.ledger.clear()
+        self.turns = []
+        report = [{"key": "nb", "state": "candidate", "detail": "x"}]
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = lambda s: None    # the job's own waits only (android_prune_cases says why)
+        with self.on(now, resolve_device=lambda *a, **k: ("nb", self.dev, report), log_report=lambda *a: None,
+                     time=clock, **patches):
+            code = self.dj.own_firing(self.schedule, args)
+        for d in os.listdir(os.path.join(self.base, "results", "raw")):
+            shutil.rmtree(os.path.join(self.base, "results", "raw", d))
+        return code, list(self.made), [r["reason"] for r in self.ledger]
+
+    def retake(self, now, *rows):
+        """Pending retakes of these cells rows, queued at `now` (logs/dashboard-job/retakes.json)."""
+        with open(os.path.join(self.base, "retakes.json"), "w") as fh:
+            json.dump({"retakes": [
+                {"id": f"r{i}", "slug": f"r{i}", "device": self.key, "identifier": "NB", "platform": "android", "model": "M",
+                 "backend": "CPU", "task": "short-chat", "arm": "litert-lm-cpu", "model_id": row.split()[2], "series": [],
+                 "cells_file": "gone.cells", "line": 1, "row": row, "red_campaign": "", "captured": f"{now:%F}",
+                 "metrics": [{"metric": "decode_tps", "pct": -20.0, "prev_campaign": "p"}], "created": f"{now:%F %T}",
+                 "status": "pending", "attempts": []} for i, row in enumerate(rows)]}, fh)
+
+    def retakes(self):
+        with open(os.path.join(self.base, "retakes.json")) as fh:
+            return [e["status"] for e in json.load(fh)["retakes"]]
+
+    def evening(self, now, plan=None, dry=False, **patches):
+        """The evening step -> (its exit code, [(name on the phone, the host's file)] sent, the night list)."""
+        dj, rc = self.dj, self.rc
+        self.turns, self.phone.pushed = [], []
+
+        def child(hold, cmd, env=None, watch=None, timeout=None, out=None):
+            # what the child does, on the fake phone: SEND_ONE's arguments
+            self.child = (cmd, env, timeout)
+            with mock.patch.dict(os.environ, env), contextlib.redirect_stderr(io.StringIO()):
+                rc.push_verified(cmd[5], cmd[6], cmd[7], cmd[8] or None)
+            out.write("SENT\n")
+            return 0
+        more = {} if plan is None else {"night_runs": lambda *a: [(p, 0.0) for p in plan]}
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = lambda s: setattr(self.clock, "at", self.clock.at + datetime.timedelta(seconds=s))
+        with self.on(now, run_on_phone=child, time=clock, **more, **patches):
+            code = dj.evening_send(self.schedule, argparse.Namespace(only="nb", dry_run=dry, cells=None))
+            night = dj.sent_ahead("nb", now=now + datetime.timedelta(hours=6))
+        return code, list(self.phone.pushed), night
+
+
+def part_cases(tmp, dj):
+    """Which run can start now, asked of one function (part_state) at every step of a sitting: a run whose model files are
+    not on the phone in the no-send window, whose space is short or that was made already neither starts nor holds the
+    others up; what the phone lacks is what the runner would send; a sitting that made no run is no progress; the phone
+    goes back once, whatever ended the sitting."""
+    print("--- the runs of a night: what the phone lacks, what can start, what a sitting made")
+    D = datetime.datetime
+    rc = dj.phone_runner()
+    nb = NightBench(tmp, dj, "parts")
+    day = D(2099, 1, 1)
+    night = day.replace(hour=3)
+
+    # --- what a run needs on the phone is what the runner names, finds and checks (#12)
+    et_dir, ort_dir = os.path.join(nb.base, "et"), os.path.join(nb.base, "ort", "cpu-int4")
+    os.makedirs(et_dir)
+    os.makedirs(ort_dir)
+    own = os.path.join(nb.base, "own-build.litertlm")
+    for path, n in ((own, 7), (os.path.join(et_dir, "Q.pte"), 9), (os.path.join(ort_dir, "genai_config.json"), 3),
+                    (os.path.join(ort_dir, "model.onnx"), 5)):
+        with open(path, "wb") as fh:
+            fh.truncate(n)
+    pte_sha = "e" * 64
+    with open(os.path.join(et_dir, "Q.recipe.json"), "w") as fh:
+        json.dump({"pte_sha256": pte_sha, "tokenizer": {"file": "tok.json", "sha256": "a" * 64}}, fh)
+    mixed = os.path.join(nb.base, "night-android-mixed.cells")
+    with open(mixed, "w") as fh:
+        fh.write(f"android litert-lm m/own short-chat backend=cpu file={own}\n"
+                 "android executorch m/et short-chat backend=xnnpack file=Q.pte local=1\n"
+                 f"android onnxruntime-genai m/ort short-chat backend=cpu file={ort_dir}\n"
+                 "android litert-lm m/b1 short-chat backend=cpu file=b1.litertlm\n"
+                 "android litert-lm m/a1 short-chat backend=cpu file=a1.litertlm exclude-on=nb:no-memory\n")
+    want = ["m_b1_b1.litertlm", "m_et_Q.pte", "m_ort_cpu-int4/genai_config.json", "m_ort_cpu-int4/model.onnx",
+            "m_own_own-build.litertlm"]
+    with nb.on(night), mock.patch.object(rc, "EXECUTORCH_MODEL_DIR", et_dir):
+        dj.register_devices(nb.schedule)
+        none = dj.android_lacks("NB", mixed, nb.dev)
+        for name in want:
+            local = next(c.local for c, _ in none if dj.copy_name(c) == name)
+            nb.phone.put(name, local)
+        nb.phone.marks[FakePhone.MODELS + "m_et_Q.pte"] = nb.phone.files[FakePhone.MODELS + "m_et_Q.pte"][:2] + (pte_sha,)
+        for name, path in (("m_own_own-build.litertlm", own), ("m_ort_cpu-int4/genai_config.json", None),
+                           ("m_ort_cpu-int4/model.onnx", None)):
+            nb.phone.marks.pop(FakePhone.MODELS + name)     # there, and never hashed: the runner looks at the bytes
+        full = dj.android_lacks("NB", mixed, nb.dev)
+        nb.phone.put("m_b1_b1.litertlm", nb.hub[("m/b1", "b1.litertlm")], size=1234)     # the part of a stopped send
+        nb.phone.marks[FakePhone.MODELS + "m_et_Q.pte"] = nb.phone.files[FakePhone.MODELS + "m_et_Q.pte"][:2] + ("0" * 64,)
+        del nb.phone.files[FakePhone.MODELS + "m_ort_cpu-int4/model.onnx"]
+        some = dj.android_lacks("NB", mixed, nb.dev)
+        nb.phone.readable = False
+        unread = dj.android_lacks("NB", mixed, nb.dev)
+        nb.phone.readable = True
+        pushed = rc.ensure_model("m/own", own, "litert-lm-cpu", "NB")[0]
+    ok(sorted(dj.copy_name(c) for c, _ in none) == want and {s for _, s in none} == {rc.ABSENT} and full == []
+       and FakePhone.MODELS + "m_own_own-build.litertlm" == pushed,
+       f"lacks: with no models folder every file of a run is missing: a file= on this host by its base name (where the "
+       f"runner puts it), an ExecuTorch export, each file of an ONNX folder; none once they are there; a row excluded "
+       f"on this phone needs none ({[dj.copy_name(c) for c, _ in none]}; {full})")
+    ok({dj.copy_name(c): s for c, s in some} == {"m_b1_b1.litertlm": rc.OTHER, "m_et_Q.pte": rc.OTHER,
+                                                 "m_ort_cpu-int4/model.onnx": rc.ABSENT} and unread is None,
+       f"lacks: a truncated copy, other bytes by the runner's marker and one file of a folder are missing; a phone that "
+       f"cannot be read is unknown, not complete ({some}; {unread})")
+    read = rc.read_files_command([FakePhone.MODELS + n for n in want])
+    tools = {part.split()[0] for part in re.split(r"[;|&\n]", read)}
+    ok(tools == {"echo", "stat", "cat"} and "$" not in read and "`" not in read,
+       f"lacks: the read of the phone's model files is file tools alone, each part of it: an adb that guards a shared "
+       f"phone takes any other part that names a model file for an engine start and refuses it ({sorted(tools)})")
+    nb.phone = FakePhone()
+
+    # --- a run that cannot start does not hold up the one that can (#10): a is 8 h long and not on the phone
+    nb.lengths["rounds"] = {f"matrix|{nb.a}": [8 * 3600.0], f"matrix|{nb.b}": [3600.0], f"matrix|{nb.x}": [1800.0]}
+    nb.stage(nb.anchors, nb.b)
+    out, made = nb.sit(night)
+    ok(isinstance(out, tuple) and out[0] == dj.EXIT_OK and made == ["anchors", "b"]
+       and " b ~1h" in nb.turns[0][1] and D(2099, 1, 1, 6, 0) < nb.turns[0][0] < D(2099, 1, 1, 7, 0)
+       and "not started, model copies not on the phone in the no-send window: a, x" in out[1],
+       f"what can start: with a (8 h) and x not on the phone in the no-send window, the turn is waited for and taken for "
+       f"b alone, and b runs ({out}; {made}; {nb.turns})")
+    read = []
+
+    def estimate(schedule, key, dev, args, info, hold, dry, deadline=None):
+        s = dj.planned_sitting(schedule, key, dev, args, info, deadline)
+        read.append(([st.tag for st in s.stages], *s.estimate(night)))
+    nb.sit(night, release_estimate=estimate)
+    plan = argparse.Namespace(suffix=None, dry_run=True, cells=None, part=None, one_part=True, line=True,
+                              skip_tonight=set(), started_at=night)
+    nb.sit(night, args=plan, release_estimate=estimate)
+    ok(len(read) == 2 and all(tags == ["anchor", "b"] and D(2099, 1, 1, 4, 0) < end < D(2099, 1, 1, 5, 0)
+                              and "not started" not in basis for tags, end, basis in read) and nb.made == ["anchors", "b"],
+       f"what can start: the hold's release estimate counts b alone from the start, and a dry run plans b, not a sitting "
+       f"that a (8 h) closes ({read}; {nb.made})")
+    late, made = night.replace(hour=6, minute=41), []       # b ends 07:56:30 as the first run, past 08:00 as a second
+    for dry in (False, True):
+        nb.sit(late, args=argparse.Namespace(**dict(vars(plan), dry_run=dry, skip_tonight=set(), started_at=late)))
+        made.append(list(nb.made))
+    ok(made == [["anchors", "b"]] * 2,
+       f"what can start: b that just fits after the anchor phase runs: a, passed over, is no run before it, in the start "
+       f"test and in the check before the run alike ({made})")
+    nb.dev["free_floor_gib"], nb.phone.gb = 15, 22.0      # 16.1 GB of floor: a adds up to 8, b up to 3
+    nb.stage(nb.a, nb.x)
+    nb.lengths["rounds"][f"matrix|{nb.a}"] = [3600.0]
+    first = dj.Part(nb.a, 8.0, "a", dj.HALF)
+    with nb.on(night):
+        args = argparse.Namespace(cells=None, skip_tonight=set(), week_left=None, part_entry=None)
+        full_a = dj.part_state(nb.schedule, "nb", nb.dev, args, {}, first, (), dj.PhoneNow(nb.dev))
+        nb.phone.gb = 60.0
+        roomy = dj.part_state(nb.schedule, "nb", nb.dev, args, {}, first, (), dj.PhoneNow(nb.dev))
+        nb.phone.readable = False
+        blind = dj.part_state(nb.schedule, "nb", nb.dev, args, {}, first, (), dj.PhoneNow(nb.dev, mine=True))
+        nb.phone.readable = True
+    ok(full_a.word == dj.UNDER_FLOOR and "15 GiB = 16.1 GB" in full_a.why and roomy.word == dj.RUNS
+       and blind.word == dj.HELD_BACK,
+       f"what can start: a run that would take the phone below its floor does not, with its copies there and not "
+       f"counted twice; a phone of ours that cannot be read starts nothing in the window ({full_a}; {roomy.word}; "
+       f"{blind.word})")
+    nb.phone = FakePhone(23.0)
+    nb.stage(nb.anchors, nb.b)
+    out, made = nb.sit(night.replace(hour=12))
+    ok(isinstance(out, tuple) and made[:2] == ["anchors", "b"] and "would fall below the phone's floor (15 GiB): a" in out[1],
+       f"what can start: outside the window a part the floor keeps out is passed over before the anchor phase counts it, "
+       f"and the next one runs ({out}; {made})")
+    nb.phone = FakePhone(17.0)
+    nb.stage(nb.anchors, nb.b, nb.a, nb.x)
+    out, made = nb.sit(night)
+    ok(isinstance(out, dj.FloorShort) and made == [] and not os.path.exists(nb.dev["hold"]),
+       f"what can start: no part keeps the floor: nothing runs, not the anchor phase either, the phone given back "
+       f"({str(out)[:90]}; {made})")
+    del nb.dev["free_floor_gib"]
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors)
+    out, made = nb.sit(night)
+    ok(isinstance(out, dj.NoSend) and "the line not joined" in str(out) and nb.turns == [] and made == [],
+       f"what can start: only runs that wait for a send are left: the line is not joined ({str(out)[:80]})")
+
+    # --- the room is made only for a run that starts, and never from what tonight still needs (#18)
+    book = os.path.join(nb.base, "sent-ahead-nb.json")
+    gone = []
+    for sent in ([], [{"cells": nb.b, "bases": ["m_b1_b1.litertlm"]}]):
+        nb.phone = FakePhone(12.0)
+        nb.stage(nb.anchors, nb.b, nb.x)
+        nb.phone.put("m_old_old.gguf", nb.blob("old", 3.0))
+        with open(book, "w") as fh:
+            json.dump({"night": "2099-01-01", "key": "nb", "sent": sent}, fh)
+        nb.runs = {"a": lambda: gone.append(list(nb.phone.removed)) or 0}
+        _, made = nb.sit(day.replace(hour=22))    # a needs 8 GB of the 5.6 free
+    nb.runs = {}
+    os.unlink(book)
+    ok(gone == [["m_b1_b1.litertlm", "m_old_old.gguf"], ["m_old_old.gguf"]] and made[:2] == ["anchors", "a"],
+       f"room: for a storage half the other half's copies go first, then those no file of the week uses; a copy the "
+       f"evening sent ahead for a later run of tonight stays ({made}; {gone})")
+    nb.phone = FakePhone(12.0)
+    nb.stage(nb.anchors, nb.b, nb.x)
+    nb.lengths["rounds"][f"matrix|{nb.a}"] = [11 * 3600.0]
+    out, made = nb.sit(day.replace(hour=22))
+    ok(made == [] and isinstance(out, dj.TooLate) and nb.phone.removed == [],
+       f"room: a run that does not start (it would end past release_by) costs no copy ({str(out)[:70]}; "
+       f"{nb.phone.removed})")
+    nb.lengths["rounds"][f"matrix|{nb.a}"] = [3600.0]
+
+    # --- a sitting that made no run is no progress, and a run made is not made again (#11)
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors, nb.b)
+    nb.runs = {"anchors": lambda: nb.phone.files.pop(FakePhone.MODELS + "m_b1_b1.litertlm") and 0}
+    code, made, reasons = nb.fire(night)
+    ok(code == dj.EXIT_BUSY and made == ["anchors"] and len(reasons) == 1 and "no payload run after the anchor phase" in reasons[0],
+       f"progress: the anchor phase alone (the copy of the only run went away meanwhile) is no measured sitting and "
+       f"ends the firing ({code}; {made}; {reasons})")
+    nb.stage(nb.b, nb.a, nb.x)
+    nb.runs = {"a": 1}
+    code, made, reasons = nb.fire(night)
+    ok(code == dj.EXIT_OK and made == ["anchors", "a", "b", "x"] and "ended with an error in a (exit 1)" in reasons[0],
+       f"progress: a run that failed is not made again by the same firing, though the week still lacks it; the next ones "
+       f"follow ({code}; {made}; {reasons})")
+    nb.runs = {}
+    results = [dj.retake_result(*x) for x in (
+        (0, "ok", [{"phase": "anchor"}]), (5, "x", []), (4, "x", [{"phase": "anchor"}]),
+        (0, "ok", [{"phase": "payload", "cells_expected": 3, "cells_with_records": 2, "campaign": "c"}]),
+        (0, "ok", [{"phase": "anchor"}, {"phase": "payload", "cells_expected": 3, "cells_with_records": 3}]))]
+    ok([r[0] for r in results] == [dj.EXIT_BUSY, dj.EXIT_BUSY, dj.EXIT_ABORTED, dj.EXIT_ABORTED, dj.EXIT_OK]
+       and "2 of 3 rows" in results[3][1],
+       f"retakes: done only when their run was made with a record for every row; nothing made is no attempt ({results})")
+
+    # --- a retake with no room tonight stays pending and does not end the night: the week's runs go on (#9)
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    for what, error, want in (("floor", dj.FloorShort("no part left to run now: the floor"), "DEVICE"),
+                              ("line", dj.NoRoom("line: no room left"), "BUSY")):
+        tries = mock.Mock(side_effect=error)
+        code, made, reasons = nb.fire(night, retake_sitting=tries, no_retake=False)
+        verdicts = [r["verdict"] for r in nb.ledger]
+        ok(code == dj.EXIT_OK and tries.call_count == 1 and made == ["anchors", "a", "b", "x"]
+           and verdicts == [want, "OK"] and reasons[0].startswith("retake: "),
+           f"retakes: one with no room ({what}) is tried once, says so in the ledger, and the week's runs go on "
+           f"({code}; {made}; {verdicts}; {reasons[0][:60]})")
+
+    # --- the phone goes back once, whatever ends the sitting (#4)
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    gives = []
+    real_give = dj.PhoneHold._give
+
+    def give(self, path):
+        gives.append(path)
+        return real_give(self, path)
+
+    def told_to_end():
+        os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(5)
+        return 0
+    ends = {}
+    with mock.patch.object(dj.PhoneHold, "_give", give):
+        with mock.patch.object(dj, "window_plan", side_effect=ValueError("an error nobody foresaw")):
+            out, _ = nb.sit(night)
+        ends["error before the hold"] = (type(out).__name__, len(gives), os.path.exists(nb.dev["hold"]))
+        gives.clear()
+        nb.runs = {"a": lambda: 1 / 0}
+        out, _ = nb.sit(night)
+        ends["error in a run"] = (type(out).__name__, len(gives), os.path.exists(nb.dev["hold"]))
+        gives.clear()
+        nb.runs = {"a": told_to_end}
+        before = signal.getsignal(signal.SIGTERM)
+        try:
+            out, _ = nb.sit(night)
+        except SystemExit as e:
+            out = e
+        ends["TERM"] = (type(out).__name__, len(gives), os.path.exists(nb.dev["hold"]))
+        after = signal.getsignal(signal.SIGTERM)
+    nb.runs = {}
+    ok(ends == {"error before the hold": ("ValueError", 1, False), "error in a run": ("ZeroDivisionError", 1, False),
+                "TERM": ("Stopped", 1, False)} and before == after,
+       f"hold: an error after the turn, an error in a run and a TERM to the job each give the phone back, once ({ends})")
+
+
+def week_cases(tmp, dj):
+    """The evening step (§13): the runs of the night it sends for, and each send decided with the phone held."""
+    print("--- the evening: whose files, which file, with what it reads once the phone is its own")
+    D = datetime.datetime
+    nb = NightBench(tmp, dj, "evening")
+    sunday = next(D(2099, 1, d) for d in range(1, 8) if D(2099, 1, d).weekday() == 6)
+    evening = sunday.replace(hour=21)
+
+    # --- the week of the firing, not of the evening (#17)
+    def sessions(*done, at):
+        """load_rows / load_session_cells of a week whose `done` cells files were admitted at `at`."""
+        camps = {f"results/raw/w-dashboard-v1-nb-{i}-android": f for i, f in enumerate(done)}
+        when = at.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = [{"campaign": c, "platform": "android", "timestamp": when, "device": "NB"} for c in camps]
+        return {"load_rows": lambda path=None: rows, "load_session_cells": lambda: camps}
+    args = argparse.Namespace(only="nb", cells=None, dry_run=False, part=None)
+
+    def planned(now, start, **patches):
+        with nb.on(now, **patches):
+            return [p.tag for p in dj.night_plan(dj.night_runs(nb.schedule, "nb", nb.dev, args, start), nb.dev, start)]
+    saturday = sunday - datetime.timedelta(days=1)
+    p_new = planned(evening, sunday + datetime.timedelta(days=1, hours=2), **sessions(nb.a, at=saturday))
+    p_old = planned(evening - datetime.timedelta(days=2), saturday.replace(hour=2),
+                    **sessions(nb.a, at=saturday - datetime.timedelta(days=2)))
+    p_done = planned(evening - datetime.timedelta(days=1), sunday.replace(hour=2),
+                     **sessions(nb.a, nb.b, nb.x, at=saturday - datetime.timedelta(days=1)))
+    ok(p_new == ["a", "b", "x"] and p_old == ["b", "x"] and p_done == [],
+       f"evening plan: a Sunday evening sends for Monday's week, all of it; in the week what is left; a week that is done "
+       f"gets nothing ({p_new}; {p_old}; {p_done})")
+    nb.lengths["rounds"] = {f"matrix|{f}": [h * 3600.0] for f, h in ((nb.a, 2.5), (nb.b, 2.5), (nb.x, 1))}
+    p_fit = planned(evening, sunday + datetime.timedelta(days=1, hours=2))
+    with nb.on(evening):
+        with_part = argparse.Namespace(**vars(args), one_part=True, week_left=None, part_entry=None, skip_tonight=set())
+        s = dj.planned_sitting(nb.schedule, "nb", nb.dev, with_part, {"window_halves": True}, send=False)
+        spare = 6 * 3600 - 2 * (sum(dj.first_need(s, nb.a)))
+    nb.lengths["rounds"][f"matrix|{nb.b}"] = [2.5 * 3600.0 + spare - 60]   # ends a minute before release_by: no reserve left
+    p_tight = planned(evening, sunday + datetime.timedelta(days=1, hours=2))
+    ok(p_fit == ["a", "b"] and p_tight == ["a"],
+       f"evening plan: the runs that end by release_by as the firing counts them, its reserve with them ({p_fit}; {p_tight})")
+    nb.lengths["rounds"] = {}
+
+    # --- the very file this host checked, every runtime, one a turn, nothing downloaded (#16)
+    et_dir = os.path.join(nb.base, "et")
+    os.makedirs(et_dir)
+    with open(os.path.join(et_dir, "Q.pte"), "wb") as fh:
+        fh.truncate(5)
+    pte_sha = hashlib.sha256(b"\0" * 5).hexdigest()
+    with open(os.path.join(et_dir, "Q.recipe.json"), "w") as fh:
+        json.dump({"pte_sha256": pte_sha}, fh)
+    with open(nb.x, "a") as fh:
+        fh.write("android executorch m/et short-chat backend=xnnpack file=Q.pte local=1\n")
+    nb.stage(nb.anchors)
+    downloads = mock.Mock(side_effect=AssertionError("the network"))
+    blobs = {k: v for k, v in nb.hub.items()}
+    with mock.patch.object(nb.rc, "EXECUTORCH_MODEL_DIR", et_dir), mock.patch.object(nb.rc, "download_model_file", downloads):
+        code, sent, night = nb.evening(evening)
+        again, resent, _ = nb.evening(evening.replace(hour=22))
+    want = [("m_a1_a1.litertlm", blobs[("m/a1", "a1.litertlm")]), ("m_a2_a2.litertlm", blobs[("m/a2", "a2.litertlm")]),
+            ("m_b1_b1.litertlm", blobs[("m/b1", "b1.litertlm")]), ("m_x1_x1.litertlm", blobs[("m/x1", "x1.litertlm")]),
+            ("m_et_Q.pte", os.path.join(et_dir, "Q.pte"))]
+    ok(code == dj.EXIT_OK and sent == want and again == dj.EXIT_OK and resent == [] and not downloads.called
+       and night.get(nb.x) == {"m_x1_x1.litertlm", "m_x1_x1.litertlm@", "m_et_Q"} and not os.path.exists(nb.dev["hold"]),
+       f"evening: the very files of this host's cache go to the runner's own paths, an ExecuTorch export too, a file a "
+       f"turn; none a second time ({[n for n, _ in sent]}; {resent}; {night.get(nb.x)})")
+    del nb.hub[("m/a2", "a2.litertlm")]
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors)
+    with mock.patch.object(nb.rc, "EXECUTORCH_MODEL_DIR", os.path.join(nb.base, "none")):
+        code, sent, _ = nb.evening(evening)
+        said = nb.said.getvalue()
+        nb.phone.pushed = []
+        out, made = nb.sit(sunday + datetime.timedelta(days=1, hours=3))
+        at_night = nb.said.getvalue()
+        gone = nb.hub.pop(("m/a1", "a1.litertlm"))
+        nb.phone = FakePhone()
+        nb.stage(nb.anchors, nb.b)
+        _, less, _ = nb.evening(evening)
+        _, made_less = nb.sit(sunday + datetime.timedelta(days=1, hours=3))
+    nb.hub.update(blobs)
+    line = "a: not on this host, and nothing is downloaded now: m_a2_a2.litertlm: its rows stay out, the rest of the run goes on"
+    ok(code == dj.EXIT_OK and [n for n, _ in sent] == ["m_a1_a1.litertlm", "m_b1_b1.litertlm", "m_x1_x1.litertlm"]
+       and said.count(line) == 1 and made == ["anchors", "a", "b", "x"] and at_night.count(line) == 1
+       and [n for n, _ in less] == ["m_x1_x1.litertlm"] and made_less == ["anchors", "b", "x"] and gone,
+       f"evening: a file this host has no copy of is named in one line, in the evening and at night, and the rest of its "
+       f"run is sent and runs; a run of which nothing is left gets no file and does not run ({[n for n, _ in sent]}; {made}; "
+       f"{said.count(line)}, {at_night.count(line)}; {[n for n, _ in less]}; {made_less}; {str(out)[:80]})")
+
+    # --- what it decides with the phone held is read with the phone held (#15)
+    nb.dev["free_floor_gib"] = 15       # 16.1 GB
+    nb.phone = FakePhone(26.0)          # a adds up to 8
+    nb.stage(nb.anchors)
+
+    def another_lane(schedule, dev, until, minutes, what):
+        nb.phone.gb -= 8.0              # it filled the phone while this step waited in the line
+        return nb.join(schedule, dev, until, minutes, what)
+    code, sent, _ = nb.evening(evening, line_join=another_lane)
+    left = nb.phone.gb
+    ok(code == dj.EXIT_OK and sent == [] and left <= 18.0,
+       f"evening: space another lane took while the step waited counts: nothing is sent that would take the phone below "
+       f"its floor ({sent}; {nb.said.getvalue()[-200:]!r})")
+    nb.phone = FakePhone(26.9)          # 19.7 free: b's 3 GB fit above the floor, not with the caches of a (1.2 GB) too
+    nb.stage(nb.anchors, nb.a)
+    code, sent, _ = nb.evening(evening)
+    ok(code == dj.EXIT_OK and [n for n, _ in sent if "b1" in n] == [],
+       f"evening: the room a run before it still needs for its caches is kept, though its copies are there already "
+       f"({sent})")
+    del nb.dev["free_floor_gib"]
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors)
+
+    def broken(schedule, dev, line=None):
+        raise ValueError("an error nobody foresaw")
+    try:
+        nb.evening(evening, hold_acquire=broken)
+        end = "?"
+    except ValueError:
+        end = "raised"
+    ok(end == "raised" and not os.path.exists(nb.dev["hold"]), "evening: an error after the turn gives the phone back")
+    late = evening.replace(hour=1, minute=49, second=50) + datetime.timedelta(days=1)
+    code, sent, _ = nb.evening(late)
+    ok(code == dj.EXIT_OK and sent == [], f"evening: at 01:49 no file that would end past 01:50 is started ({sent})")
+    code, sent, _ = nb.evening(evening.replace(hour=20, minute=0))
+    ok(code == dj.EXIT_OK and sent == [], "evening: outside its window it sends nothing")
+    code, sent, _ = nb.evening(evening, dry=True)
+    ok(code == dj.EXIT_OK and sent == [] and nb.said.getvalue().count("would send m_") == 4,
+       f"evening: a dry run names every file it would send ({nb.said.getvalue().count('would send m_')})")
+
+    # --- a sitting by hand has the device when the step, or the night's firing, begins
+    busy = iter([77, 77])
+    code, sent, _ = nb.evening(evening, device_lock=lambda k: next(busy, None))
+    after = nb.clock.at
+    all_evening = nb.evening(evening, device_lock=lambda k: 77)[:2]
+    busy = iter([77, 77])
+    nb.phone.pushed = []
+    fired = nb.fire(sunday + datetime.timedelta(days=1, hours=2), device_lock=lambda k: next(busy, None))
+    nb.schedule["retry"]["busy_window_minutes"] = 120
+    whole_night = nb.fire(sunday + datetime.timedelta(days=1, hours=2), device_lock=lambda k: 77)
+    ok(code == dj.EXIT_OK and len(sent) == 4 and after >= evening + datetime.timedelta(hours=2)
+       and all_evening == (dj.EXIT_BUSY, []) and fired[:2] == (dj.EXIT_OK, ["anchors", "a", "b", "x"])
+       and whole_night[:2] == (dj.EXIT_BUSY, []) and len(whole_night[2]) == 1,
+       f"a sitting by hand on the phone: the evening step and the night's firing go on when it is over; the step ends with "
+       f"the evening, the firing with its busy window, one ledger line ({len(sent)}, {after:%H:%M}; {all_evening}; {fired}; "
+       f"{whole_night})")
+
+    # --- a run by hand that may still be going at 02:00 has its files first
+    def by_hand(now, **patches):
+        nb.phone = FakePhone()
+        nb.stage(nb.anchors)
+        order = []
+
+        def child(hold, cmd, env=None, watch=None, timeout=None, out=None):
+            order.append((os.path.basename(cmd[6]), env["BENCH_SEND_BY"], env.get("BENCH_NO_SEND_WINDOW")))
+            with mock.patch.dict(os.environ, env), contextlib.redirect_stderr(io.StringIO()):
+                nb.rc.push_verified(cmd[5], cmd[6], cmd[7], cmd[8] or None)
+            out.write("SENT\n")
+            return 0
+        for name in ("anchors", "a"):
+            nb.runs[name] = lambda name=name: order.append(name) or 0
+        args = argparse.Namespace(suffix="x", dry_run=False, cells=nb.a, part=None, one_part=False, line=False,
+                                  skip_tonight=None, started_at=now, release_by="none")
+        out, _ = nb.sit(now, args=args, run_on_phone=child, hold_acquire=lambda s, d, line=None: nb.join(s, d, now, 0, "x"),
+                        **patches)
+        nb.runs.clear()
+        return out if isinstance(out, Exception) else out[0], order
+    crossing, by_day = by_hand(evening), by_hand(evening.replace(hour=9))
+    close = by_hand(evening.replace(hour=1, minute=59) + datetime.timedelta(days=1))
+    two = f"{(evening.replace(hour=2) + datetime.timedelta(days=1)).timestamp():.0f}"
+    ok(crossing == (dj.EXIT_OK, ["anchors", ("m_a1_a1.litertlm", two, "02:00-07:00"), ("m_a2_a2.litertlm", two, "02:00-07:00"),
+                                 "a"]) and by_day == (dj.EXIT_OK, ["anchors", "a"]) and isinstance(close[0], dj.NoSend)
+       and close[1] == [],
+       f"no-send: a run by hand that may still be going when the window opens has all its files before it starts, each send "
+       f"over by then; by day the runner sends them as its rows come; one whose files would not be over does not start "
+       f"({crossing}; {by_day}; {close})")
+
+
+def retake_cases(tmp, dj):
+    """A pending retake in the evening (§13): the next firing measures it first, so the evening plans it first, sends the
+    file it lacks and never deletes the one it needs; the night's cleanup leaves it too."""
+    print("--- the evening before a retake: its files are there when it runs")
+    D = datetime.datetime
+    nb = NightBench(tmp, dj, "retake")
+    nb.dev["free_floor_gib"] = 15       # 16.1 GB
+    monday = next(D(2099, 1, d) for d in range(5, 12) if D(2099, 1, d).weekday() == 0)
+    evening, night = monday + datetime.timedelta(days=1, hours=21), monday + datetime.timedelta(days=2, hours=2)
+    when = monday.replace(hour=12).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    done = {"load_rows": lambda path=None: [{"campaign": "results/raw/w-dashboard-v1-nb-a-android", "platform": "android",
+                                             "timestamp": when, "device": "NB"}],
+            "load_session_cells": lambda: {"results/raw/w-dashboard-v1-nb-a-android": nb.a}}
+    a1 = "android litert-lm m/a1 short-chat backend=cpu file=a1.litertlm"
+
+    def through(free, *on_it, retake=None, **patches):
+        """An evening and its first firing -> (sent, deleted in the evening, runs of the night, the retakes after it)."""
+        nb.phone = FakePhone()
+        nb.stage(nb.anchors, *on_it)
+        nb.phone.gb = free + sum(f[0] for f in nb.phone.files.values()) / 1024 / 1e6
+        nb.retake(monday.replace(hour=13), *(retake.split("\n") if retake else []))
+        code, sent, ahead = nb.evening(evening, **done, **patches)
+        said, gone = nb.said.getvalue(), list(nb.phone.removed)
+        said += f"ahead {[(os.path.basename(f), sorted(names)) for f, names in sorted(ahead.items())]}"
+        _, made, _ = nb.fire(night, no_retake=False, **done)
+        return [n[2:4] for n, _ in sent], [n[2:4] for n in gone], made, nb.retakes(), said
+
+    # the week has done a: its copies (6.8 GB) go for b's file, 2.8 GB short
+    plain = through(16.4, nb.a)
+    pending = through(16.4, nb.a, retake=a1)
+    missing = through(40.0, nb.b, nb.x, retake=a1)
+    ok(plain[:3] == (["b1", "x1"], ["a1", "a2"], ["anchors", "b", "x"])
+       and pending[:4] == (["b1"], ["a2"], ["anchors", "retake", "anchors", "b"], ["done"])
+       and missing[:4] == (["a1"], [], ["anchors", "retake", "anchors", "b", "x"], ["done"])
+       and "expected tonight from 02:00: retake, b, x" in missing[4],
+       f"retake: with one pending the copy it needs stays and another goes, and a file it lacks is sent, first of the "
+       f"night's; it runs that night, the week's runs after it ({plain[:3]}; {pending[:4]}; {missing[:4]})")
+    # one that finds no room tonight keeps its copy, and its hours go to the week's runs; an unusable state stops nothing
+    with open(os.path.join(nb.base, "night-android-big.cells"), "w") as fh:
+        fh.write("android litert-lm m/big short-chat backend=cpu file=big.litertlm\n")
+    nb.hub[("m/big", "big.litertlm")] = nb.blob("big.litertlm", 90)
+    big = "android litert-lm m/big short-chat backend=cpu file=big.litertlm"
+    both = through(24.0, nb.a, retake=big)
+    half = through(16.4, nb.a, retake=a1 + "\n" + big)
+    b, x = dj.Part(nb.b, 3.0, "b", dj.HALF), dj.Part(nb.x, 2.0, "x", dj.EXTRA)
+    late = [[p.tag for p in dj.night_plan([(first, 7 * 3600), (x, 3600)], nb.dev, night)]
+            for first in (b._replace(tag="retake", kind=dj.RETAKE), b)]
+    nb.retake(monday)
+    with open(os.path.join(nb.base, "retakes.json"), "w") as fh:
+        fh.write("{")
+    nb.phone.pushed = []
+    code, sent, _ = nb.evening(evening, **done)
+    ok(both[0] == ["b1", "x1"] and both[2] == ["anchors", "b", "x"] and both[3] == ["pending"]
+       and "retake: not sent ahead: free" in both[4] and half[:4] == (["b1"], ["a2"], ["anchors", "b"], ["pending"] * 2)
+       and re.search(r"ahead .*'retake-2099-\d\d-\d\d-nb.cells', \['m_a1_a1.litertlm'", half[4]) and late == [["x"], []]
+       and code == dj.EXIT_OK and "retake state unusable" in nb.said.getvalue(),
+       f"retake: one that has no room tonight stays pending, with the copies it has, and the week's runs get the evening "
+       f"({both[:4]}; {half[:4]}), as they do from one that would end too late ({late}); a retake state nobody can read "
+       f"stops no evening")
+    # the night's cleanup: a retake's file need not be one of the phone's weekly files
+    nb.retake(monday.replace(hour=13), "android litert-lm m/own short-chat backend=cpu file=own.litertlm")
+    nb.hub[("m/own", "own.litertlm")] = nb.blob("own.litertlm", 0.5)
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors, nb.b, nb.x)
+    prune, kept = dj.android_prune, []
+    code, sent, _ = nb.evening(evening, **done)
+    with nb.on(night, android_prune=prune, _android_prune_files=lambda serial, keep, dry, hold=None: kept.append(keep)):
+        dj.register_devices(nb.schedule)
+        dj.android_prune("NB", nb.dev, True, schedule=nb.schedule)
+    ok([n for n, _ in sent] == ["m_own_own.litertlm"] and kept and "m_own_own.litertlm" in kept[0],
+       f"retake: a file only it needs is sent, and the cleanup at a sitting's end leaves it ({[n for n, _ in sent]})")
+
+
+def hold_cases(tmp, dj):
+    """Who has the phone while something runs on it (§13): one owner, the job; a write into a hold never touches one another
+    lane has taken; what runs on the phone is in the hold before it starts and is over, whatever process groups it opened,
+    before the phone goes back; a send ends when the no-send window opens, here and in the proxy."""
+    print("--- the phone's hold under a run, and the end of a send")
+    import phone_line
+    base = os.path.join(tmp, "hold-cases")
+    os.makedirs(base)
+    me = os.getpid()
+    path = os.path.join(base, ".device_hold")
+    cli = os.path.join(base, "hold_cli.py")
+    with open(cli, "w") as fh:
+        fh.write(FAKE_HOLD_CLI)
+
+    def hold_file(pid, script="x"):
+        with open(path, "w") as fh:
+            json.dump({"pid": pid, "script": script, "device": "x", "started": "x"}, fh)
+
+    # --- the estimate's write meets a hold taken by another lane between its read and its write (#2)
+    hold_file(me)
+    real_loads = json.loads
+
+    def taken_meanwhile(text, *a, **k):
+        data = real_loads(text, *a, **k)
+        os.unlink(path)
+        hold_file(1, "another lane")
+        return data
+    with mock.patch.object(json, "loads", side_effect=taken_meanwhile):
+        wrote = dj.hold_eta.note_hold(path, me, {"expected_release": "2099-01-01 08:00"})
+    now_there = json.load(open(path))
+    ok(wrote is False and now_there["pid"] == 1 and "expected_release" not in now_there,
+       f"hold: the release estimate never writes over a hold another lane took meanwhile ({wrote}; {now_there})")
+
+    # --- the groups of a run in the hold, a nested one too (gtimeout opens one), and all of them over at its end (#1, #14)
+    nested = os.path.join(base, "nested.pid")
+    # what `gtimeout ... bench` is: a leader, and under it a process that opened a group of its own
+    run_cmd = ["sh", "-c", f"{sys.executable} -c 'import os, time; os.setpgid(0, 0); "
+               f"open(\"{nested}\", \"w\").write(str(os.getpid())); time.sleep(60)' & wait"]
+    hold_file(me)
+    seen, dropped = [], []
+
+    class Watch:
+        def update(self):
+            seen.append(json.load(open(path)).get("job") or {})
+
+    class Pipe:
+        def drop_connections(self):
+            dropped.append(os.path.exists(path))
+            return 0
+    h = dj.PhoneHold(cli, path, [path])
+    t0 = time.time()
+    with mock.patch.object(dj, "WATCH_POLL_S", 0.2), mock.patch.object(dj, "_PC_PROXY", {"x": Pipe()}):
+        code = dj.run_on_phone(h, run_cmd, watch=Watch(), timeout=start_s(3))
+    took = time.time() - t0
+    group = int(open(nested).read())
+    ok(code == 124 and took < 50 and seen and group in seen[-1].get("groups", []) and len(seen[-1]["groups"]) >= 3
+       and seen[-1]["ancestors"][0][0] == me and not phone_line.pid_alive(group) and dropped == [True]
+       and os.path.exists(path),
+       f"hold: a run's process groups are in the hold while it runs, one it opens itself too; at its time up all of it "
+       f"is over, its adb connections with it, and only then can the phone go back ({code}, {took:.1f} s; {seen[-1:]}; "
+       f"{group})")
+    flag = os.path.join(base, "started")
+    run = phone_line.Run(["touch", flag])
+    run.close_gate()
+    rc = run.p.wait(timeout=10)
+    ok(rc == 125 and not os.path.exists(flag), "hold: a run whose job died before the hold named it never starts")
+
+    # --- a hold that is no longer this sitting's: what runs is stopped, the other lane's hold stays (#4, #2)
+    class Taken:
+        def update(self):
+            os.unlink(path)
+            hold_file(1, "another lane")
+    with mock.patch.object(dj, "WATCH_POLL_S", 0.2), contextlib.redirect_stdout(io.StringIO()):
+        try:
+            dj.run_on_phone(h, run_cmd, watch=Taken(), timeout=30)
+            end = "ran on"
+        except dj.HoldLost as e:
+            end = str(e)
+        h.release()
+        h.release()
+    ok("no longer names this sitting" in end and not phone_line.pid_alive(int(open(nested).read()))
+       and json.load(open(path))["pid"] == 1,
+       f"hold: a hold taken away under a run stops the run, and the release leaves the other lane's hold ({end[:90]})")
+
+    # --- a write into a hold that names another lane from the start
+    before = open(path).read()
+    wrote = [phone_line.update_hold(path, pid, {"job": {"pid": pid}}) for pid in (me, str(me))]
+    ok(wrote == [False, False] and open(path).read() == before,
+       f"hold: nothing is written into a hold that names another process ({wrote}; {open(path).read()!r})")
+
+    # --- a run cut short leaves its engine on the phone: ended before the phone goes back, never on another lane's phone
+    class Engine:
+        """`adb` of a phone on which an engine runs until the signal `ends` ("" by itself, None never)."""
+        def __init__(self, ends):
+            self.ends, self.told, self.asked, self.gone = ends, [], 0, False
+
+        def sh(self, cmd, timeout=60, **k):
+            if cmd[-1] == "ps -A":
+                self.asked += 1
+                self.gone = self.gone or (self.ends == "" and self.asked > 1)
+                return 0, "USER PID PPID VSZ RSS WCHAN ADDR S NAME\nshell 77 1 0 0 0 0 S sh\n" + (
+                    "" if self.gone else "shell 4242 1 0 0 0 0 R litert_lm_main\n")
+            if cmd[-1].startswith("kill "):
+                self.told.append((cmd[-1], os.path.exists(path)))
+                self.gone = cmd[-1].split()[1] == "-" + str(self.ends)
+            return 0, ""
+    env, ends = dict(os.environ, BENCH_ANDROID_SERIAL="S"), {}
+    for what, stop, cmd in (("ok", "TERM", ["true"]), ("by itself", "", ["false"]), ("TERM", "TERM", ["false"]),
+                            ("KILL", "KILL", run_cmd), ("lost", "TERM", run_cmd)):
+        hold_file(me)
+        h, phone = dj.PhoneHold(cli, path, [path]), Engine(stop)
+        with mock.patch.object(dj, "WATCH_POLL_S", 0.2), mock.patch.object(dj, "sh", phone.sh), \
+                mock.patch.object(dj, "ENGINE_END_S", 30 if stop == "" else 0.6), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                dj.run_on_phone(h, cmd, env, watch=Taken() if what == "lost" else None, timeout=1.5)
+            except dj.HoldLost:
+                pass
+        ends[what] = (phone.asked > 0, [c.split()[1] for c, _ in phone.told], all(held for _, held in phone.told), phone.gone)
+        os.unlink(path)
+    ok(ends == {"ok": (False, [], True, False), "by itself": (True, [], True, True), "TERM": (True, ["-TERM"], True, True),
+                "KILL": (True, ["-TERM", "-KILL"], True, True), "lost": (False, [], True, False)},
+       f"hold: after a run that was cut short its engine on the phone is waited for, then ended, before the phone goes back; "
+       f"not after a run that ended well, and not on a phone another lane has taken ({ends})")
+
+    # --- the keeper dies between the hold it took and its word: the job gives the phone back
+    dead = os.path.join(base, "dead_keeper.py")
+    with open(dead, "w") as fh:
+        fh.write("import json, sys\nme = int(sys.argv[sys.argv.index('--job') + 1])\n"
+                 "json.dump({'pid': me, 'script': 'x'}, open(sys.argv[2], 'w'))\nsys.exit(9)\n")
+    open(os.path.join(base, "queue_cli.py"), "w").close()
+    with mock.patch.object(dj, "LINE_KEEPER", dead), \
+            contextlib.redirect_stdout(io.StringIO()) as said:
+        try:
+            dj.line_join({"hold_cli": cli}, {"platform": "android", "serial": "S", "hold": path},
+                         datetime.datetime.now() + datetime.timedelta(minutes=5), 10, "a test")
+            end = "taken"
+        except dj.Busy as e:
+            end = str(e)
+    ok("the keeper ended without the hold (exit 9)" in end and not os.path.exists(path),
+       f"hold: a keeper that died with the phone taken in the job's name costs nobody the phone ({end}; "
+       f"{os.path.exists(path)}; {said.getvalue()[-200:]!r})")
+
+    # --- an error or a signal while the names of the phone are taken or given back: every name taken goes back (#4)
+    sib = path + ".sibling"
+    dev = {"platform": "android", "serial": "S", "hold": path, "hold_also_check": [sib]}
+    sched = {"hold_cli": cli, "devices": {"x": dev}}
+    real_sh, real_record = dj.sh, dj.PhoneHold.record
+
+    def sh_then(raise_at, error):
+        """the hold tool, with `error` right after the call whose words `raise_at` names is done"""
+        def run(cmd, *a, **k):
+            out = real_sh(cmd, *a, **k)
+            if cmd[2:4] == raise_at:
+                raise error
+            return out
+        return run
+
+    def record_then(hold):
+        real_record(hold)
+        if len(hold.names) == 2:
+            raise OSError("the disk is full")
+    ends = {}
+    for p in (path, sib):
+        if os.path.exists(p):
+            os.unlink(p)
+    for what, patch in (("a stop between the tool's write and the job", {"sh": sh_then(["acquire", sib], KeyboardInterrupt())}),
+                        ("an error after the second name", {"PhoneHold.record": record_then}),
+                        ("an error giving the second name back", {"sh": sh_then(["release", sib], OSError("no process")),
+                                                                  "give": True})):
+        with contextlib.ExitStack() as stack, contextlib.redirect_stdout(io.StringIO()):
+            stack.enter_context(mock.patch.object(dj, "line_waiting", lambda d: ""))
+            stack.enter_context(mock.patch.object(dj, "check_holds", lambda *a, **k: None))
+            if "sh" in patch:
+                stack.enter_context(mock.patch.object(dj, "sh", patch["sh"]))
+            if "PhoneHold.record" in patch:
+                stack.enter_context(mock.patch.object(dj.PhoneHold, "record", record_then))
+            try:
+                both = dj.hold_acquire(sched, dev)
+                held = [os.path.exists(p) for p in (path, sib)]
+                dj.hold_release(both)
+                end = "?"
+            except (KeyboardInterrupt, OSError) as e:
+                end = type(e).__name__
+        ends[what] = (end, held == [True, True] if patch.get("give") else None, os.path.exists(path), os.path.exists(sib))
+    ok(list(ends.values()) == [("KeyboardInterrupt", None, False, False), ("OSError", None, False, False),
+                               ("OSError", True, False, False)],
+       f"hold: every name of the phone that was taken goes back, whatever stops the taking or the giving ({ends})")
+
+    # --- a send is over when the no-send window opens (#13)
+    rc = dj.phone_runner()
+    D = datetime.datetime
+    with mock.patch.dict(os.environ, {"BENCH_NO_SEND_WINDOW": "02:00-07:00"}):
+        os.environ.pop("BENCH_SEND_BY", None)
+        by = [rc.send_until(D(2099, 1, 1, 22, 0))[0], rc.send_until(D(2099, 1, 2, 1, 59))[0]]
+        os.environ["BENCH_SEND_BY"] = str(D(2099, 1, 2, 1, 50).timestamp())
+        by.append(rc.send_until(D(2099, 1, 1, 22, 0))[0])
+    ok(by == [D(2099, 1, 2, 2, 0).timestamp()] * 2 + [D(2099, 1, 2, 1, 50).timestamp()],
+       "no-send: a push has to be over by the window's next start, or by the end of the evening step when that is earlier")
+    bin_dir, log_ = os.path.join(base, "bin"), os.path.join(base, "adb.log")
+    os.makedirs(bin_dir)
+    local = os.path.join(base, "m.litertlm")
+    with open(local, "wb") as fh:
+        fh.write(b"model")
+    sha = hashlib.sha256(b"model").hexdigest()
+
+    def fake_adb(push):
+        with open(os.path.join(bin_dir, "adb"), "w") as fh:
+            fh.write(f"#!/bin/sh\necho \"$*\" >> {log_}\ncase \"$*\" in\n*' push '*) {push};;\n"
+                     f"*sha256sum*) echo '{sha}  x';;\n*'stat -c'*) [ -f {base}/there ] && echo '5 1';;\nesac\nexit 0\n")
+        os.chmod(os.path.join(bin_dir, "adb"), 0o755)
+        open(log_, "w").close()
+    fake_adb("exec sleep 60")
+    where = {"PATH": bin_dir + os.pathsep + os.environ["PATH"], "BENCH_SEND_BY": str(time.time() + start_s(1.5))}
+    t0 = time.time()
+    with mock.patch.dict(os.environ, where):
+        try:
+            rc.push_by(local, "/data/local/tmp/llmbench/models/m.litertlm", "S", 1800)
+            end = "pushed"
+        except SystemExit as e:
+            end = str(e)
+    took = time.time() - t0
+    said = open(log_).read().splitlines()
+    ok("was stopped" in end and took < 50 and sum(" push " in ln for ln in said) == 1
+       and any(ln.endswith("shell rm -f /data/local/tmp/llmbench/models/m.litertlm") for ln in said),
+       f"no-send: a push still running then is stopped, not tried again, and its part of the file leaves the phone "
+       f"({took:.1f} s; {end[:80]})")
+    phone = FakePhone()
+    windows = iter([None])      # open when the stage before the push (this host's measurement window) is over
+    with mock.patch.object(rc, "adb", phone.adb), mock.patch.object(rc, "no_send_window",
+                                                                    lambda now=None: next(windows, "02:00-07:00")), \
+            contextlib.redirect_stderr(io.StringIO()):
+        try:
+            rc.push_verified(local, FakePhone.MODELS + "m.litertlm", "S")
+            end = "pushed"
+        except SystemExit as e:
+            end = str(e)
+    ok(end.startswith("no-send window 02:00-07:00: m.litertlm is not on the phone") and phone.pushed == [],
+       f"no-send: the window that opens while a push waits for its turn on this host stops it before it starts "
+       f"({end[:80]})")
+
+    # --- the evening's child: the file it is given, to the path it is given, over by its end (#16, #14)
+    hold_file(me)
+    h = dj.PhoneHold(cli, path, [path])
+    copy = rc.Copy(FakePhone.MODELS + "m.litertlm", "m.litertlm", local, sha)
+    send = dj.Send(dj.Part("a.cells", 1.0, "a", dj.HALF), copy, 0.1, 1.0, None)
+    ends = []
+    for push, seconds in ((f"touch {base}/there", 120), ("exec sleep 60", start_s(2))):
+        fake_adb(push)
+        if os.path.exists(f"{base}/there"):
+            os.unlink(f"{base}/there")
+        with mock.patch.dict(os.environ, where), mock.patch.object(dj, "NO_SEND", None):
+            t0 = time.time()
+            ends.append((*dj.send_one(h, {"serial": "S"}, send, D.now() + datetime.timedelta(seconds=seconds))[:2],
+                         time.time() - t0, sum(ln.endswith(f"push {local} {copy.path}") for ln in open(log_).read().splitlines())))
+    h.release()
+    ok(ends[0][0] is True and ends[0][3] == 1 and ends[1][0] is False and "was stopped" in ends[1][1] and ends[1][2] < 55
+       and not os.path.exists(path),
+       f"evening: a send of the very file, by the runner's own check; one that is not over at the end is stopped and says "
+       f"so ({ends})")
+
+    # --- the proxy: an error or a cancel ends both ways, a normal end of input only its own (#14; night_cases: the rest)
+    import socket
+    import struct
+    import adb_throttle
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(8)
+    got, kept, over = [], [], []
+
+    def target():
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            kept.append(c)      # it never closes its side by itself
+
+            def take(c=c):
+                try:
+                    while True:
+                        b = c.recv(65536)
+                        if not b:
+                            return
+                        got.append(len(b))
+                except OSError:
+                    pass
+                finally:
+                    over.append(c)
+            threading.Thread(target=take, daemon=True).start()
+    threading.Thread(target=target, daemon=True).start()
+
+    def connect(proxy, n):
+        c = socket.create_connection(adb_throttle.parse_socket(proxy.socket))
+        c.sendall(b"x" * n)
+        return c
+
+    def until(cond, s=30):
+        end = time.time() + s
+        while time.time() < end and not cond():
+            time.sleep(0.02)
+        return bool(cond())
+    where = f"tcp:127.0.0.1:{srv.getsockname()[1]}"
+    free = adb_throttle.Proxy(where, None)
+    c = connect(free, 10)
+    p_there = until(lambda: sum(got) == 10)
+    c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    c.close()       # a reset: the client was killed with data on its way
+    p_error = p_there and until(lambda: not free.open and len(over) == 1)
+    slow = adb_throttle.Proxy(where, adb_throttle.Bucket(os.path.join(base, "bucket"), 3e4, burst=adb_throttle.CHUNK))
+    got.clear()
+    c = connect(slow, 4 * adb_throttle.CHUNK)
+    # something came, and the next chunk waits: its turn in the bucket comes 2 s later
+    p_waits = until(lambda: got and any(k.up > slow.sent for k in list(slow.open)))
+    n = slow.drop_connections()
+    c.close()
+    p_over = until(lambda: len(over) == 2)      # the far side has read all that ever comes
+    ok(p_error and p_waits and n == 1 and p_over and 0 < sum(got) <= adb_throttle.CHUNK and not slow.open,
+       f"proxy: a client that is gone by an error ends the connection both ways; one ended here sends nothing more, not "
+       f"the chunk that waited for the bucket ({p_error}; {p_waits}; {n}; {p_over}; {sum(got)} bytes)")
+    srv.close()
+    for c in kept:
+        c.close()
+
+
+# an adb whose every connection goes through ADB_SERVER_SOCKET to the server of pause_cases: a push sends the file (what
+# arrives is on the phone, a folder here, byte by byte), a command waits for the server's word and is done there
+PAUSE_ADB = '''#!/usr/bin/env python3
+import hashlib, os, re, socket, sys
+a, phone = sys.argv[1:], __PHONE__
+if a[:1] == ["-s"]:
+    a = a[2:]
+host, port = os.environ["ADB_SERVER_SOCKET"][4:].rsplit(":", 1)
+c = socket.create_connection((host, int(port)))
+
+
+def there(path):
+    return os.path.join(phone, os.path.basename(path))
+
+
+def read(path):
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+if a[0] == "push":
+    c.sendall(b"push " + os.path.basename(a[2]).encode() + b"\\n" + read(a[1]))
+    c.shutdown(socket.SHUT_WR)
+    sys.exit(0 if c.recv(1) == b"K" else 1)
+c.sendall(b"command\\n")
+if c.recv(1) != b"K":
+    sys.exit(1)
+cmd = " ".join(a[1:])
+if cmd.startswith("stat -c"):
+    p = there(cmd.split()[4])
+    if os.path.exists(p):
+        print(os.path.getsize(p), 1)
+    if os.path.exists(p + ".sha256"):
+        print(read(p + ".sha256").decode())
+elif cmd.startswith("sha256sum"):
+    print(hashlib.sha256(read(there(cmd.split()[1]))).hexdigest() + "  x")
+elif cmd.startswith("echo '"):
+    with open(there(cmd.split("> ")[1]), "w") as fh:
+        fh.write(cmd.split("'")[1])
+elif cmd.startswith("rm -f"):
+    for p in cmd.split()[2:]:
+        if "*" not in p and os.path.exists(there(p)):
+            os.unlink(there(p))
+'''
+
+
+def room_cases(tmp, dj):
+    """The space on the phone over a week (§13): what goes, when, and what never does; and a copy whose bytes nothing
+    vouches for."""
+    print("--- the room on the phone: which copies go for the next run, and which stay")
+    D = datetime.datetime
+    nb = NightBench(tmp, dj, "room")
+    monday = next(D(2099, 1, d) for d in range(5, 12) if D(2099, 1, d).weekday() == 0)
+    night, evening = monday + datetime.timedelta(days=2, hours=3), monday + datetime.timedelta(days=1, hours=21)
+    blobs = dict(nb.hub)
+
+    def sessions(*done):
+        """load_rows / load_session_cells of a week whose `done` cells files were admitted on its Monday."""
+        camps = {f"results/raw/w-dashboard-v1-nb-{i}-android": f for i, f in enumerate(done)}
+        when = monday.replace(hour=12).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = [{"campaign": c, "platform": "android", "timestamp": when, "device": "NB"} for c in camps]
+        return {"load_rows": lambda path=None: rows, "load_session_cells": lambda: camps}
+
+    def holding(free, *cells, other=3.0):
+        """A phone with these runs' copies and another lane's file on it, and `free` GB left."""
+        nb.phone = FakePhone()
+        nb.stage(nb.anchors, *cells)
+        nb.phone.put("another_lane.gguf", nb.blob("other", other))
+        nb.phone.gb = free + sum(f[0] for f in nb.phone.files.values()) / 1024 / 1e6
+
+    # --- a phone that holds a run the week has done: its copies go for the next one, for the phone's floor too
+    nb.dev["free_floor_gib"] = 15       # 16.1 GB
+    a, b, x = dj.Part(nb.a, 8.0, "a", dj.HALF), dj.Part(nb.b, 3.0, "b", dj.HALF), dj.Part(nb.x, 2.0, "x", dj.EXTRA)
+
+    def state(part, left, later=(), now=night):
+        args = argparse.Namespace(cells=None, skip_tonight=set(), part_entry=None,
+                                  week_left={"set": [f for f in left if f != nb.x], "extras": [f for f in left if f == nb.x]})
+        with nb.on(now):
+            return dj.part_state(nb.schedule, "nb", nb.dev, args, {}, part, later, dj.PhoneNow(nb.dev))
+    holding(16.5, nb.a, nb.b, nb.x)     # b and x add up to 1 GB each: 0.6 GB short of the floor, never of their own need
+    half, extra = state(b, [nb.b, nb.x], [x]), state(x, [nb.b, nb.x])
+    none = state(x, [nb.a, nb.b, nb.x], now=night.replace(hour=12))
+    holding(5.0, nb.a, nb.b)
+    short = state(b, [nb.b])
+    ok([half.word, extra.word] == [dj.RUNS] * 2 and half.drops == extra.drops == ["m_a1_a1.litertlm"]
+       and (none.word, none.drops) == (dj.RUNS, ["another_lane.gguf"]) and (short.word, short.drops) == (dj.UNDER_FLOOR, []),
+       f"room: a run that only the phone's floor keeps out takes the copies of a run the week has done, a storage half and "
+       f"an extra file alike, as many models as it needs; none of them while that run is still to come; and nothing goes "
+       f"for a run it would not save ({half}; {extra}; {none.drops}; {short.word})")
+
+    # --- a weight cache is of the run that writes it: a run that has the file on the GPU only neither counts nor keeps it
+    gpu = os.path.join(nb.base, "night-android-gpu.cells")
+    with open(gpu, "w") as fh:
+        fh.write("android litert-lm m/a1 short-chat backend=gpu file=a1.litertlm\n"
+                 "android litert-lm m/a2 short-chat backend=cpu file=a2.litertlm exclude-on=nb:no-memory\n")
+    holding(20.0, nb.a)
+    name, cache = "m_a1_a1.litertlm", "m_a1_a1.litertlm_1_2.xnnpack_cache"
+    nb.phone.files[FakePhone.MODELS + cache] = (10 ** 9, 1, "0")
+    with nb.on(night):
+        dj.register_devices(nb.schedule)
+        sizes = dj.android_sizes("NB")
+        has = [round(dj.android_present_gb("NB", f, nb.dev, sizes), 1) for f in (nb.a, gpu)]
+        needs = [dj.android_models_of(f, nb.dev) for f in (nb.a, gpu)]
+        goes = [dj.copies_for_room(sizes, 99, [needs[n]], keep) for n, keep in ((0, ()), (0, needs[1]), (0, needs[0]), (1, ()))]
+        spare = dj.evening_spare(nb.dev, ([nb.a], [gpu]), [])
+    ok(has == [7.8, 3.9] and goes == [[name, cache, "m_a2_a2.litertlm"], [cache], [], [name, cache, "m_a2_a2.litertlm"]]
+       and spare == [{name + "@"}, {name, "m_a2_a2.litertlm", "m_a2_a2.litertlm@"}],
+       f"room: the CPU's weight cache of a file goes with it, or alone while a run left of the week needs only the file; it "
+       f"is no part of what a run on the GPU finds of itself, nor is a file the phone leaves out ({has}; {goes}; {spare})")
+
+    # --- in the window the copies of tonight's later runs stay: nothing could send them back
+    del nb.dev["free_floor_gib"]
+    holding(0.5, nb.a, nb.b, other=0.1)
+    in_window = state(a, [nb.a, nb.b], [b])
+    by_day = state(a, [nb.a, nb.b], [b], now=night.replace(hour=12))
+    ok((in_window.word, in_window.drops) == (dj.NO_SPACE, []) and by_day.word == dj.RUNS
+       and "m_b1_b1.litertlm" in by_day.drops,
+       f"room: while the no-send window is open no copy of a later run of the sitting goes, outside it the other half's "
+       f"does ({in_window.word}; {by_day.word} {by_day.drops})")
+
+    # --- the evening makes the room, with the phone held
+    nb.dev["free_floor_gib"] = 15
+    held, real_drop = [], dj.android_drop
+
+    def drop(serial, names, dry):
+        held.append(os.path.exists(nb.dev["hold"]))
+        return real_drop(serial, names, dry)
+    ends = {}
+    for what, free, on_it, done, plan in (
+            ("done", 16.5, (nb.a,), (nb.a,), [b, x]), ("too little", 9.0, (nb.a,), (nb.a,), [b]),
+            ("later", 16.5, (nb.a, nb.x), (), [b]), ("later, all there", 16.5, (nb.b, nb.x, nb.a), (), [b])):
+        holding(free, *on_it)
+        held.clear()
+        code, sent, _ = nb.evening(evening, plan=plan, android_drop=drop, **sessions(*done))
+        ends[what] = (code, [n for n, _ in sent], list(nb.phone.removed), all(held), nb.said.getvalue())
+    said = ends["done"][4]
+    ok(ends["done"][:4] == (0, ["m_b1_b1.litertlm", "m_x1_x1.litertlm"], ["m_a1_a1.litertlm", "m_a2_a2.litertlm"], True)
+       and "room for it: 1 entries of models/ go" in said and re.search(r"rm -rf \S*/m_a1_a1.litertlm .*\(3\.91 GB\)", said)
+       and ends["too little"][1:3] == ([], []) and "of other weekly runs' copies" in ends["too little"][4],
+       f"evening: the copies of a run the week has done go for the next run's files, with the phone held, each with its size "
+       f"in the log; none when they would not be enough; another lane's file never "
+       f"({ {k: v[:4] for k, v in ends.items()} })")
+    ok(ends["later"][:4] == (0, ["m_b1_b1.litertlm"], ["m_x1_x1.litertlm", "m_a1_a1.litertlm"], True)
+       and ends["later, all there"][:4] == (0, [], ["m_x1_x1.litertlm"], True),
+       f"evening: with nothing of the week done, the copies of the runs not expected tonight go, the last of the week's order "
+       f"first; also for a run whose copies are all there and that lacks room for its caches "
+       f"({ends['later'][:4]}; {ends['later, all there'][:4]})")
+    holding(16.5, nb.a)
+    code, sent, _ = nb.evening(evening, plan=[b], android_drop=lambda *a: None, **sessions(nb.a))
+    ok(code == dj.EXIT_OK and sent == [] and "would fall below the phone's floor" in nb.said.getvalue(),
+       f"evening: copies that had to go and are still there: the space is read again and nothing is sent ({sent}; "
+       f"{nb.said.getvalue()[-300:]!r})")
+    extras, shared = nb.dev["extra_cells"], nb.cells("shared", ("m/a2", 3.0), ("m/x1", 1.0))
+    nb.dev["extra_cells"] = [{"cells": shared, "tag": "x"}]
+    holding(16.5, nb.a)
+    code, sent, _ = nb.evening(evening, plan=[dj.Part(shared, 4.0, "x", dj.EXTRA)], **sessions())
+    one = ([n for n, _ in sent], list(nb.phone.removed))
+    holding(13.5, nb.a)                 # 4.6 GB short: a1 alone is 3.9
+    code, sent, _ = nb.evening(evening, plan=[dj.Part(shared, 4.0, "x", dj.EXTRA)], **sessions())
+    ok(one == (["m_x1_x1.litertlm"], ["m_a1_a1.litertlm"]) and sent == [] and nb.phone.removed == [],
+       f"evening: a file that a run of tonight shares with one that comes later stays, whatever the room ({one}; {sent}; "
+       f"{nb.phone.removed})")
+    nb.dev["extra_cells"] = extras
+    holding(16.5, nb.a)
+    code, sent, _ = nb.evening(evening, plan=[b, x], dry=True, **sessions(nb.a))
+    ok(nb.phone.removed == [] and nb.said.getvalue().count("[dry-run] adb") == 2 and "would send m_b1" in nb.said.getvalue()
+       and "would send m_x1" in nb.said.getvalue() and "would make" not in nb.said.getvalue(),
+       f"evening: a dry run says what would go and deletes nothing ({nb.phone.removed}; {nb.said.getvalue()[-900:]})")
+    del nb.dev["free_floor_gib"]
+
+    # --- a copy of the right size with other bytes that nothing vouches for (a marker is missing)
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    path = FakePhone.MODELS + "m_b1_b1.litertlm"
+    good = nb.phone.files[path]
+    nb.phone.files[path] = (*good[:2], "0" * 64)
+    nb.phone.marks.pop(path)
+    before = nb.evening(evening)[1]
+    _, made = nb.sit(night)
+    mark = nb.phone.marks.get(path)
+    after = [n for n, _ in nb.evening(evening + datetime.timedelta(days=1))[1]]
+    _, then = nb.sit(night + datetime.timedelta(days=1))
+    ok(before == [] and "a" in made and "b" not in made and mark == (*good[:2], "0" * 64)
+       and after == ["m_b1_b1.litertlm"] and nb.phone.files[path][2] == good[2] and "b" in then,
+       f"evening: a copy with other bytes and no marker is hashed at night with the phone held and does not run; the hash "
+       f"that was found stays as its marker, and the next evening sends the file again ({made}; {mark}; {after}; {then})")
+
+    # --- the size of a run's files stands for a measured footprint
+    cells = os.path.join(nb.base, "night-android-foot.cells")
+    with open(cells, "w") as fh:
+        fh.write("android litert-lm m/a1 short-chat backend=cpu file=a1.litertlm\n"
+                 "android litert-lm m/a1 long-context-1024-gen256 backend=gpu file=a1.litertlm\n"
+                 "android litert-lm m/b1 short-chat backend=gpu file=b1.litertlm\n"
+                 "android litert-lm m/a2 short-chat backend=cpu file=a2.litertlm exclude-on=nb:no-memory\n")
+    dj.register_devices(nb.schedule)
+    nb.phone = FakePhone(40.0)
+    with nb.on(night):
+        foot = dj.files_footprint(cells, nb.dev)
+        room = dj.part_takes(nb.schedule, nb.dev, dj.Part(cells, 0.0, "foot", dj.EXTRA), dj.PhoneNow(nb.dev))[0]
+        floors = [dj.rerun_floor(dict(nb.dev, extra_cells=[dict(nb.dev["extra_cells"][0], **e)]),
+                                 [ln.strip() for f in (nb.a, nb.x) for ln in open(f)]) for e in ({}, {"min_free_gb": 0})]
+    ok(abs(foot - 10.0) < 0.01 and abs(room - 10.0) < 0.01 and floors == [8.0, 0.0],
+       f"room: a run with no measured footprint needs its files once, and once more a file LiteRT-LM runs on the CPU, for "
+       f"its weight cache; a row left out on this phone needs nothing ({foot:.2f}; {room:.2f}; {floors})")
+    nb.hub.update(blobs)
+
+    # --- a firing that starts when its night is over (the host slept): the next night's end is not its limit
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    day, real = monday + datetime.timedelta(days=2), dj.resolve_device
+    late = {}
+    for at, by in ((dict(hour=1, minute=30), None), (dict(hour=2), None), (dict(hour=7, minute=59), None),
+                   (dict(hour=8, minute=1), None), (dict(hour=20), None), (dict(hour=8, minute=1), "13:00")):
+        with nb.on(day.replace(**at), device_lock_holder=lambda k: None):
+            _, _, report = real(nb.schedule, "auto", now=day.replace(**at).astimezone(), only="nb", rows=[], admitted={},
+                                retakes={}, skip=set(), session_cells={}, session_gate={}, late=by is None)
+        late[f"{day.replace(**at):%H:%M}{' by hand' if by else ''}"] = (report[0]["state"], "too late" in report[0]["detail"])
+    ok(late == {"01:30": ("candidate", False), "02:00": ("candidate", False), "07:59": ("candidate", False),
+                "08:01": ("waiting", True), "20:00": ("waiting", True), "08:01 by hand": ("candidate", False)},
+       f"release_by: a firing that starts after the end of its night takes no phone; one with an end of its own does ({late})")
+
+
+class WeekBench(NightBench):
+    """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the real schedule and cells
+    files, the real file sizes and the run lengths of the phone's logs (scripts/testdata/phone-week.json). The phone is
+    free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone. `cut`: the cells
+    files that stand for the whole tracked table."""
+
+    def __init__(self, tmp, dj, key, name, free, there, cut=()):
+        super().__init__(tmp, dj, name)
+        with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.sizes, self.key, self.red = {FakePhone.MODELS + n: v for n, v in data["sizes"].items()}, key, None
+        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+            schedule = json.load(fh)
+        dev = schedule["devices"][key]
+        # the tracked table as the case wants it, whichever way the schedule names it now
+        stem, entries = TRACKED_ANDROID[:-len(".cells")], dev["extra_cells"]
+        at = [i for i, e in enumerate(entries) if e["cells"].startswith(stem)]
+        dev["extra_cells"] = (entries[:at[0]]
+                              + ([{"cells": f, "tag": f"tracked{n}"} for n, f in enumerate(cut, 1)] if cut
+                                 else [{"cells": TRACKED_ANDROID, "tag": "tracked"}])
+                              + [e for i, e in enumerate(entries) if i > at[0] and i not in at])
+        dev.update(serial="NB", hold=self.dev["hold"], hold_also_check=[])
+        self.schedule, self.dev = dict(schedule, devices={key: dev}, hold_cli=self.schedule["hold_cli"]), dev
+        for d in ("matrices", "models", "android", "runtimes", "devices", "scripts", "ops"):
+            os.symlink(os.path.join(ROOT, d), os.path.join(self.base, d))
+        dj.register_devices(self.schedule)
+        self.lengths = data["lengths"][key]
+        extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
+        self.tags = {f: dj.run_tag(f, extras) for f in [h["cells"] for h in dev["split"]] + list(extras)}
+        self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
+        self.real_copies = self.rc.cell_copies
+        args = argparse.Namespace(cells=None, part_entry=None, week_left=None, rerun_files={}, skip_tonight=set(),
+                                  profile=False, one_part=True)
+        with self.week_on(datetime.datetime(2099, 1, 5, 2)):
+            for f in [self.schedule["anchors"], *(f for f, tag in self.tags.items() if tag in there)]:
+                self.held(f)
+            self.phone.gb = free + self.used()
+            s = dj.planned_sitting(self.schedule, key, dev, args, {"window_halves": True}, send=False)
+            self.need = {self.schedule["anchors"]: s.start_length(s.stages[0])}
+            self.need.update({f: dj.first_need(s, f)[1] for f in self.tags})
+
+    def copies(self, *a, **k):
+        out = []
+        for c in self.real_copies(*a, **k):
+            if c.path not in self.sizes:
+                raise RuntimeError(f"{c.path}: no size in scripts/testdata/phone-week.json: add it")
+            local = os.path.join(self.base, "blobs", hashlib.sha256(c.path.encode()).hexdigest())
+            if not os.path.exists(local):
+                with open(local, "wb") as fh:
+                    fh.truncate(self.sizes[c.path])
+            out.append(self.rc.Copy(c.path, c.prefix, local, os.path.basename(local)))
+        return out
+
+    def held(self, cells):
+        """A run of `cells` has been on the phone: its files and the weight caches of its CPU rows, as big as the files or,
+        where the run's footprint was measured (min_free_gb), as big as that leaves."""
+        files, cached = set(), set()
+        for c, repo in self.dj.part_rows(cells, self.dev):
+            for f in self.copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo):
+                files.add(f.path)
+                if f.path not in self.phone.files:
+                    self.phone.put(f.path[len(FakePhone.MODELS):], f.local)
+                if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "cpu":
+                    cached.add(f.path)
+        entry = next((e for e in self.dev["split"] + (self.dev.get("extra_cells") or []) if e["cells"] == cells), {})
+        room = float(entry.get("min_free_gb") or 1e9) * 1e9 - sum(self.sizes[p] for p in files)
+        share = min(1.0, max(0.0, room / max(1, sum(self.sizes[p] for p in cached))))
+        for p in cached:
+            self.phone.files[p + "_1_2.xnnpack_cache"] = (int(self.sizes[p] * share), 1, "0")
+
+    def used(self):
+        return sum(f[0] for f in self.phone.files.values()) / 1024 / 1e6
+
+    EVENING, NIGHT = "not sent", "free |no-send|side build|line: no room"
+
+    def why(self, tag):
+        """The last thing an evening and a night said of a run that never came."""
+        if (tag, self.EVENING) not in self.last and not any(tag in ln for ln in self.expected):
+            return "never expected in a night: the runs before it take the nights"
+        return "; ".join(f"{when}: {self.last[tag, w]}" for when, w in (("evening", self.EVENING), ("night", self.NIGHT))
+                         if (tag, w) in self.last) or "no reason given"
+
+    def week_on(self, now, **patches):
+        """NightBench.on with the real files' sizes and the sessions made so far."""
+        rows = [{"campaign": c, "platform": "android", "device": self.dev["identifier"],
+                 "timestamp": at.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                for c, (_, at) in self.done.items()]
+        stack = self.on(now, **{"load_rows": lambda path=None: [dict(r) for r in rows],
+                                "load_session_cells": lambda: {c: f for c, (f, _) in self.done.items()},
+                                "SEND_LIMIT": self.dj.check_send_limit(self.schedule.get("pc_send_limit")), **patches})
+        stack.enter_context(mock.patch.object(self.rc, "cell_copies", self.copies))
+        return stack
+
+    def pass_time(self, seconds):
+        self.clock.at += datetime.timedelta(seconds=seconds)
+
+    def join(self, schedule, dev, until, minutes, what):
+        if until <= self.clock.now():
+            raise self.dj.NoRoom(f"line: no room left: {what}: the latest start {until:%H:%M} has passed")
+        return super().join(schedule, dev, until, minutes, what)
+
+    def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
+        begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
+        missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
+        self.pass_time(self.need.get(cells, 900))       # a retake's file: a quarter of an hour
+        self.held(cells)
+        if cells not in self.tags and cells != self.schedule["anchors"]:
+            self.took.setdefault("retake", []).append((begin, self.clock.now(), len(missing)))
+        self.low = min(self.low, self.phone.gb - self.used())
+        os.makedirs(os.path.join(self.base, rel), exist_ok=True)
+        if cells in self.tags:
+            # the job names a campaign by the real day (datetime.date); the week needs the day of its own clock
+            self.done[re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)] = (cells, self.clock.now())
+            self.took.setdefault(self.tags[cells], []).append((begin, self.clock.now(), len(missing)))
+            if self.red and self.tags[cells] == self.red[0]:
+                self.retake(self.clock.now(), self.red[1])      # its red point is queued when the run is judged
+                self.red = None
+        return 0
+
+    def note(self, words):
+        """The last reason given for each run that did not start or was not sent for."""
+        for ln in self.said.getvalue().splitlines():
+            for tag in self.tags.values():
+                m = re.search(rf"(?:^|[ ;]){re.escape(tag)}: ((?:{words})[^;]*)", ln)
+                if m:
+                    self.last[tag, words] = m[1] if len(m[1]) < 260 else m[1][:250] + " ..."
+
+    def week(self, sunday, nights=7):
+        """From the evening of `sunday` on -> the tags that ran, in order."""
+        first = len(self.done)
+        self.last, self.expected = {}, []
+        for n in range(nights):
+            day = sunday + datetime.timedelta(days=n)
+            self.an_evening(day.replace(hour=20, minute=30))
+            for at in ((2, 0), (5, 30)):
+                now = day + datetime.timedelta(days=1, hours=at[0], minutes=at[1])
+                if n == 0 and at == (2, 0) or self.clock.at < now:
+                    self.a_night(now)
+        return [self.tags[f] for f, _ in list(self.done.values())[first:]]
+
+    def an_evening(self, at):
+        def child(hold, cmd, env=None, watch=None, timeout=None, out=None):
+            self.pass_time(os.path.getsize(cmd[5]) / self.dj.send_pace(self.key))
+            with mock.patch.dict(os.environ, env):
+                self.rc.push_verified(cmd[5], cmd[6], cmd[7], cmd[8] or None)
+            out.write("SENT\n")
+            return 0
+        with self.week_on(at, run_on_phone=child):
+            self.dj.evening_send(self.schedule, argparse.Namespace(only=self.key, dry_run=False, cells=None, part=None))
+        self.low = min(self.low, self.phone.gb - self.used())
+        self.expected += [re.split(r"[:,;] ?", ln.split("expected tonight", 1)[1]) for ln in self.said.getvalue().splitlines()
+                          if "expected tonight" in ln]
+        self.note(self.EVENING)
+
+    def a_night(self, at):
+        args = argparse.Namespace(only=self.key, cells=None, no_retake=False, dry_run=False, post_page_out=None, part=None,
+                                  no_page_commit=False, suffix=None, started_at=at, release_by=None)
+        clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = self.pass_time
+        with self.week_on(at, time=clock, device_lock_holder=lambda k: None, launchd_loaded=lambda label: True):
+            self.dj.own_firing(self.schedule, args)
+        self.note(self.NIGHT)
+        shutil.rmtree(os.path.join(self.base, "results", "raw"))
+        os.makedirs(os.path.join(self.base, "results", "raw"))
+
+
+TRACKED_ANDROID = "matrices/dashboard-tracked-v1-android.cells"
+
+
+def window_cases(tmp, dj):
+    """Every part of a phone's week ends by its release_by from its firing's first slot, or no night ever runs it: the
+    iPhone's by the hours the schedule expects (the Android phones': whole_weeks, by their logs)."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    dev = schedule["devices"]["iphone18pro"]
+    start = min(datetime.datetime.strptime(t, "%H:%M") for t in dj.slot_times(schedule, "iphone18pro"))
+    room = (datetime.datetime.strptime(dev["release_by"], "%H:%M") - start).total_seconds() / 3600
+    hours = {p["tag"]: p.get("expected_hours", dev["expected_hours"]) for p in dj.device_parts(dev)}
+    ok(hours and max(hours.values()) <= room,
+       f"week: every part of the iPhone 18 Pro ends by {dev['release_by']} from {start:%H:%M} ({room:g} h; {hours})")
+
+
+def whole_weeks(tmp, dj):
+    """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
+    never comes is a hole in the week's table that no single night shows."""
+    print("--- whole weeks: which runs each phone gets through, with the space it had on 2026-12-23")
+    sunday = datetime.datetime(2099, 1, 4)
+    cut = sorted("matrices/" + os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "matrices",
+                                                                                 "dashboard-tracked-v1-android-[0-9]*.cells")))
+    # a red point of part a, queued when a has run
+    red = ("a", "android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu "
+                "file=gemma-4-E2B-it.litertlm context-tokens=2048")
+    for key, free, there, parts, never, retake in (
+            ("pixel8a", 25.3, ("t",), (), ["tracked"], None), ("pixel8a", 41.9, ("t",), (), ["tracked"], None),
+            ("s26", 86.2, ("t",), (), ["tracked"], None), ("pixel11pro", 232.6, ("t",), (), [], None),
+            ("pixel8a", 25.3, ("t",), cut, [], None), ("s26", 86.2, ("t",), cut, [], None),
+            ("pixel11pro", 232.6, ("t",), cut, [], None),
+            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30: a run without room gives its hours to the next one
+            ("pixel8a", 21.5, ("t",), cut, ["a", "tracked2"], None), ("pixel8a", 21.8, ("t",), cut, ["a", "tracked2"], None),
+            ("pixel8a", 21.8, ("t",), (), ["a", "tracked"], None),
+            ("pixel8a", 25.3, ("t",), cut, [], red), ("s26", 86.2, ("t",), cut, [], red)):
+        name = f"{key}-{free:g}-{'cut' if parts else 'whole'}{'-retake' if retake else ''}"
+        w = WeekBench(tmp, dj, key, "week-" + name, free, there, parts)
+        w.red = retake
+        got, floor = [], dj.free_floor_gb(w.dev)
+        for n in range(2 if parts else 1):
+            ran = w.week(sunday + datetime.timedelta(days=7 * n))
+            left = [t for t in w.tags.values() if t not in ran]
+            said = [f"{t} {a:%a %H:%M}-{b:%H:%M}" for t, runs in w.took.items() for a, b, _ in runs[-1:] if t in ran]
+            got.append((ran, left))
+            print(f"  {key}, {free:g} GB free, tracked {'in parts' if parts else 'whole'}, week {n + 1}: ran "
+                  f"{', '.join(sorted(said, key=lambda s: ran.index(s.split()[0]))) or 'nothing'}; never: "
+                  + ("; ".join(f"{t} ({w.why(t)})" for t in left) or "none")
+                  + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
+        ok(all(left == never for _, left in got) and all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
+           and not any(lacked for runs in w.took.values() for _, _, lacked in runs),
+           f"week: {name}: {len(got)} in a row, every run once but {never or 'none'}, each with its files there, the phone "
+           f"never under its floor ({got}; {w.low:.1f} GB)")
+        if retake:
+            again = w.took.get("retake") or [(None, None, None)]
+            ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
+               and again[0][0].date() == w.took["a"][0][1].date() + datetime.timedelta(days=1),
+               f"week: {name}: the retake of a point of part a runs the next night, once, with its file there "
+               f"({w.took['a'][0][1]:%a %H:%M}, {again[0][0]:%a %H:%M})")
+
+
+def pause_cases(tmp, dj):
+    """A timing run uses this computer while the evening step sends (§13): the send waits inside the proxy with its
+    connection open and goes on after it; the wait is no dead phone and is said in the log; the end of the step stops a
+    send that waits; with no file named nothing waits."""
+    print("--- a timing run on this computer while the evening step sends")
+    import socket
+    import adb_throttle
+    base = os.path.join(tmp, "pause")
+    phone, bin_dir = os.path.join(base, "phone"), os.path.join(base, "bin")
+    os.makedirs(phone)
+    os.makedirs(bin_dir)
+    with open(os.path.join(bin_dir, "adb"), "w") as fh:
+        fh.write(PAUSE_ADB.replace("__PHONE__", repr(phone)))
+    os.chmod(os.path.join(bin_dir, "adb"), 0o755)
+    timing, name, whole = os.path.join(base, "timing"), "m.litertlm", 6_000_000
+    local, there = os.path.join(base, name), os.path.join(phone, name)
+    with open(local, "wb") as fh:
+        fh.write(os.urandom(whole))
+    with open(local, "rb") as fh:
+        sha = hashlib.sha256(fh.read()).hexdigest()
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(8)
+    begins = [f"some-bench timing pid {os.getpid()} since now"]     # what the timing run writes, once 1.5 MB are there
+    seen, came = {}, []     # `came`: the bytes of every read
+
+    def serve(c):
+        try:
+            head = b""
+            while not head.endswith(b"\n"):
+                b = c.recv(1)
+                if not b:
+                    return
+                head += b
+                came.append(1)
+            if head.startswith(b"push "):
+                n = 0
+                with open(os.path.join(phone, head[5:-1].decode()), "wb", buffering=0) as fh:
+                    while True:
+                        b = c.recv(65536)
+                        if not b:
+                            break
+                        n += len(b)
+                        fh.write(b)
+                        came.append(len(b))
+                        if n > 1_500_000 and begins:
+                            with open(timing, "w") as line:
+                                line.write(begins.pop())
+            c.sendall(b"K")
+        except OSError:
+            seen["cut"] = seen.get("cut", 0) + 1
+        finally:
+            c.close()
+
+    def accept():
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            threading.Thread(target=serve, args=(c,), daemon=True).start()
+    threading.Thread(target=accept, daemon=True).start()
+    target = f"tcp:127.0.0.1:{srv.getsockname()[1]}"
+    rc = dj.phone_runner()
+    send = dj.Send(dj.Part("a.cells", 1.0, "a", dj.HALF), rc.Copy("/data/local/tmp/llmbench/models/" + name, name, local, sha),
+                   0.006, 1.0, None)
+
+    def size():
+        return os.path.getsize(there) if os.path.exists(there) else -1
+
+    def stands(wait_s=60):
+        """The size of the file on the phone once the proxy holds the send back and all it let through has come."""
+        end = time.time() + wait_s
+        while time.time() < end:
+            ps = list(dj._PC_PROXY.values())
+            if any(p.held for p in ps) and sum(p.sent for p in ps) == sum(came):
+                return size()
+            time.sleep(0.02)
+        return None
+
+    def during():
+        """While the send waits: the size stands, a command goes through at once; then the timing run ends."""
+        seen["first"] = stands()
+        t0 = time.time()
+        try:
+            code = subprocess.run(["adb", "-s", "S", "shell", "true"], timeout=20).returncode
+        except subprocess.TimeoutExpired:
+            code = "waited"
+        seen["command"] = code, time.time() - t0
+        while seen["first"] is not None and dj.sends_paused() < 1.5:
+            time.sleep(0.05)
+        seen["second"] = stands()
+        open(timing, "w").close()
+    with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + os.environ["PATH"], "BENCH_MAC_TIMING_LOCK": timing}), \
+            mock.patch.object(dj, "SEND_LIMIT", {"mb_per_s": 2, "phones": ["pixel8a"]}), \
+            mock.patch.object(dj, "PC_ADB_SOCKET", target), mock.patch.object(dj, "_LOCAL_ADB_SOCKET", None), \
+            mock.patch.object(dj, "android_server", lambda s: (target, "device")), \
+            mock.patch.object(dj, "_PC_PROXY", {}), mock.patch.object(dj, "LOG_DIR", base), mock.patch.object(dj, "NO_SEND", None), \
+            mock.patch.object(dj, "WATCH_POLL_S", 0.2), mock.patch.object(adb_throttle.TimingRun, "POLL_S", 0.05), \
+            contextlib.redirect_stdout(io.StringIO()):
+        # --- the pause comes in the middle of the send, and ends
+        dj.use_adb_server("S", "pixel8a", evening=True)
+        t = threading.Thread(target=during, daemon=True)
+        t0 = time.time()
+        t.start()
+        done = dj.send_one(None, {"serial": "S"}, send, datetime.datetime.now() + datetime.timedelta(minutes=5))
+        own_s = time.time() - t0 - done[2]
+        t.join(60)
+        with open(there, "rb") as fh:
+            same = hashlib.sha256(fh.read()).hexdigest() == sha
+        first = dict(seen)
+        # --- it runs into the end of the step (the no-send window comes after it): stopped there
+        os.unlink(there)
+        os.unlink(there + ".sha256")
+        seen.clear()
+        begins.append("some-bench timing pid %d since now" % os.getpid())
+        got = []
+        watch = threading.Thread(target=lambda: got.append(stands()), daemon=True)
+        watch.start()
+        t0, limit = time.time(), 2 * own_s + 5      # the whole send took `own_s` without its pause
+        late = dj.send_one(None, {"serial": "S"}, send, datetime.datetime.now() + datetime.timedelta(seconds=limit))
+        took = time.time() - t0
+        watch.join(60)
+        left, conns = sorted(os.listdir(phone)), [len(p.open) for p in dj._PC_PROXY.values()]
+        # --- a send that does not get on although nothing holds it back is stuck; one that is held back is not
+        open(timing, "w").close()
+        with open(os.path.join(bin_dir, "adb"), "w") as fh:
+            fh.write("#!/bin/sh\nexec sleep 60\n")
+        with mock.patch.object(dj, "SEND_TIME_S", 1):
+            t0 = time.time()
+            stuck = dj.send_one(None, {"serial": "S"}, send, datetime.datetime.now() + datetime.timedelta(minutes=5))
+            stuck_s = time.time() - t0
+    srv.close()
+    ok(done[0] and same and first["first"] is not None and 1_000_000 < first["first"] < whole
+       and first["second"] == first["first"] and done[2] >= 1.5,
+       f"timing run: a send that is under way when one begins stops where it is, its connection open, and goes on to the end "
+       f"when it is over ({done}; {first}; whole {same})")
+    ok(first["command"][0] == 0 and first["command"][1] < 20,
+       f"timing run: a command to the phone goes through meanwhile, the pause holds back model files only ({first['command']})")
+    ok(late[0] is False and "was stopped" in late[1] and got and got[0] is not None and 0 < got[0] < whole
+       and name not in left and conns and not any(conns) and took < limit + 30 and late[2] >= 1,
+       f"timing run: a send that still waits at the end of the evening step is stopped, its part of the file is off the "
+       f"phone and its connection closed ({late}; {took:.1f} s; {got}; {left}; {conns})")
+    ok(stuck[0] is False and "of its own time" in stuck[1] and stuck_s < 40,
+       f"timing run: a send that gets nowhere with no timing run on is stopped after its own time ({stuck}; {stuck_s:.1f} s)")
+
+    # --- the phone goes away during a pause: the sender hears it then, not at the end of the timing run
+    with open(timing, "w") as fh:
+        fh.write("x timing")
+    gone_srv = socket.socket()
+    gone_srv.bind(("127.0.0.1", 0))
+    gone_srv.listen(1)
+    with mock.patch.object(adb_throttle.TimingRun, "POLL_S", 0.05):
+        p = adb_throttle.Proxy(f"tcp:127.0.0.1:{gone_srv.getsockname()[1]}", None, adb_throttle.TimingRun(timing))
+        c = socket.create_connection(("127.0.0.1", p.port))
+        c.settimeout(20)
+        far, _ = gone_srv.accept()
+        far.settimeout(0.5)
+        n, end = 0, time.time() + 30
+        c.sendall(b"x" * (adb_throttle.SMALL + 2 * adb_throttle.CHUNK))     # the socket buffers take what waits
+        while time.time() < end:
+            try:
+                n += len(far.recv(65536))
+            except socket.timeout:
+                if p.held:
+                    break       # nothing more comes: what is under SMALL went, by whole reads of the proxy
+        waits = p.held
+        far.close()
+        try:
+            heard = c.recv(1) == b""
+            t0 = time.time()
+            while p.open and time.time() < t0 + 20:
+                time.sleep(0.05)
+        except OSError as e:
+            heard = isinstance(e, ConnectionError)
+        left_open = len(p.open)
+        p.close()
+    c.close()
+    gone_srv.close()
+    ok(waits == 1 and adb_throttle.SMALL - adb_throttle.CHUNK < n <= adb_throttle.SMALL and heard and left_open == 0,
+       f"timing run: a phone that goes away during a pause is noticed then, though the timing run goes on (held {waits}, "
+       f"{n} B went, heard {heard}, open {left_open})")
+
+    # --- 40 minutes of pause: neither the runner's push nor the job's own limit takes it for a dead phone
+    asked = []
+    for env in ({"BENCH_SEND_BY": str(time.time() + 5 * 3600)}, {"BENCH_NO_SEND_WINDOW":
+                                                                 f"{datetime.datetime.now() + datetime.timedelta(hours=5):%H:%M}-"
+                                                                 f"{datetime.datetime.now() + datetime.timedelta(hours=6):%H:%M}"}):
+        with mock.patch.dict(os.environ, env), mock.patch.object(rc, "adb", lambda *a, **k: asked.append(k["timeout"])):
+            rc.push_by(local, "/data/local/tmp/llmbench/models/" + name, "S", 1800)
+    clock = SimpleNamespace(monotonic=lambda: clock.now, now=0.0)
+    held, ends = [0.0], []
+    with mock.patch.object(dj, "time", clock), mock.patch.object(dj, "sends_paused", lambda: held[0]):
+        for at, paused in ((2400 + 600, 2400), (4 * 2400 + 2600, 4 * 2400), (2800, 0)):
+            clock.now, held[0] = 0.0, 100.0
+            spent = dj.SendTime()
+            clock.now, held[0] = float(at), 100.0 + paused
+            try:
+                spent.update()
+                ends.append("goes on")
+            except dj.SendStuck:
+                ends.append("stuck")
+    ok(asked[0] > 4 * 3600 and asked[1] == 1800 and ends == ["goes on", "goes on", "stuck"],
+       f"timing run: a pause of 40 minutes, or four of them, is no dead phone: the push under the job's end has no limit of "
+       f"its own (a sitting's push keeps its 30 min), and the job counts the send's own time only ({asked}; {ends})")
+
+    # --- the log says how long, and the rate is that of the time the send went on (none here: a second at least counts)
+    nb = NightBench(tmp, dj, "pause")
+    paused = iter([0.0, 2460.0, 2460.0])
+    with contextlib.redirect_stderr(io.StringIO()):
+        nb.evening(datetime.datetime(2099, 1, 1, 21, 0), sends_paused=lambda: next(paused, 2460.0))
+    said = [ln for ln in nb.said.getvalue().splitlines() if ": sent m_" in ln]
+    ok(len(said) > 1 and ", 4000.0 MB/s; paused for 41m of it in all, a timing run used this computer)" in said[0]
+       and "paused" not in said[1], f"timing run: the log says how long a send was paused in all, its MB/s without that, and "
+       f"nothing of one that was not ({said[:2]})")
+
+    # --- what the file says; no file named: as before
+    lines = {"": False, "\n": False, "x timing": True, f"x timing pid {os.getpid()} since y": True}
+    gone = subprocess.Popen(["true"])
+    gone.wait()
+    lines[f"x timing pid {gone.pid} since y"] = False
+    read = {}
+    for text in lines:
+        with open(timing, "w") as fh:
+            fh.write(text)
+        read[text] = adb_throttle.TimingRun(timing).on()
+    os.unlink(timing)
+    ok(read == lines and adb_throttle.TimingRun(timing).on() is False,
+       f"timing run: one is on while the file holds a line; a line of a process that is gone, an empty file and no file say "
+       f"none is ({read})")
+    ways = {}
+    paths = os.path.join(base, "local-paths.json")
+    for what, text in (("no local paths", None), ("no key", "{}"), ("the key", json.dumps({"mac_timing_lock": timing}))):
+        if text is not None:
+            with open(paths, "w") as fh:
+                fh.write(text)
+        for key, server in (("s26", None), ("pixel8a", target)):
+            for evening in (True, False):
+                with mock.patch.dict(os.environ, {"ADB_SERVER_SOCKET": "x"}), mock.patch.object(dj, "_PC_PROXY", {}), \
+                        mock.patch.object(dj, "LOCAL_PATHS", paths), mock.patch.object(dj, "PC_ADB_SOCKET", target), \
+                        mock.patch.object(dj, "android_server", lambda s, at=server: (at, "device")), \
+                        mock.patch.object(dj, "SEND_LIMIT", {"mb_per_s": 2, "phones": ["pixel8a"]}), \
+                        mock.patch.object(dj, "LOG_DIR", base), contextlib.redirect_stdout(io.StringIO()):
+                    os.environ.pop("BENCH_MAC_TIMING_LOCK", None)
+                    dj.use_adb_server("S", key, evening=evening)
+                    made = list(dj._PC_PROXY.values())
+                    ways[(what, key, evening)] = (os.environ.get("ADB_SERVER_SOCKET") == (made[0].socket if made else None),
+                                                  [(p.bucket is not None, p.timing is not None) for p in made])
+                    for p in made:
+                        p.close()
+    limit = (True, [(True, False)])
+    ok(all(ways[(w, "s26", e)] == (True, []) and ways[(w, "pixel8a", e)] == limit
+           for w in ("no local paths", "no key") for e in (True, False))
+       and ways[("the key", "s26", False)] == (True, []) and ways[("the key", "pixel8a", False)] == limit
+       and ways[("the key", "s26", True)] == (True, [(False, True)]) and ways[("the key", "pixel8a", True)] == (True, [(True, True)]),
+       f"timing run: without the key every phone is reached as before; with it the evening step alone waits, for the phone "
+       f"on this host's own cable too, and a sitting never does ({ways})")
+
+
+def night_cases(tmp, dj):
+    """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window
+    (the job's checks and the runner's guard), the rotation keeping what tonight needs, the night list, the send limit
+    (the proxy and its shared budget), one part per sitting, the own firing's loop, the evening step and its plists."""
+    print("--- the night (§13): lengths, floor, no-send window, send limit, parts, evening step")
+    D = datetime.datetime
+    base = os.path.join(tmp, "night")
+    os.makedirs(base)
+    quiet = contextlib.redirect_stdout(io.StringIO())
+
+    # --- measured lengths beyond the newest 16 logs (hold_eta.history want)
+    hdir = os.path.join(base, "logs")
+    os.makedirs(hdir)
+    shutil.copy(os.path.join(HOLD_ETA_DATA, "2026-11-02-s26-job-log.txt"), os.path.join(hdir, "2026-11-02-s26.log"))
+    keys = sorted(dj.hold_eta.history(hdir, "s26")["rounds"])
+    for d in range(16):
+        open(os.path.join(hdir, f"2026-12-{d + 1:02d}-s26.log"), "w").close()
+    near = dj.hold_eta.history(hdir, "s26")
+    deep = dj.hold_eta.history(hdir, "s26", want=set(keys) | {"matrix|no/such.cells"})
+    ok(keys and not near["rounds"] and sorted(deep["rounds"]) == keys and not deep["launches"],
+       f"lengths: a part last measured past the newest 16 logs keeps its measured length when the plan wants it "
+       f"(its rounds and length only; {len(keys)} runs)")
+    st1, st0 = (dj.hold_eta.Stage("matrix", keys[0].split("|", 1)[1], "a", expected=60.0) for _ in range(2))
+    s = dj.hold_eta.Sitting([st1], deep, send={keys[0]: 600.0})
+    s0 = dj.hold_eta.Sitting([st0], deep)
+    ok(abs(s.start_length(s.stages[0]) - s0.start_length(s0.stages[0]) - 600.0) < 1e-6
+       and s0.start_length(s0.stages[0]) >= deep["rounds"][keys[0]][0],
+       "lengths: a slow send counts toward the start length; the measured rounds are its floor")
+
+    # --- the no-send window
+    def at(h, m):
+        return D(2026, 12, 23, h, m)
+    with mock.patch.object(dj, "NO_SEND", ("02:00", "07:00")):
+        w = [dj.no_send_until(at(1, 59)), dj.no_send_until(at(2, 0)), dj.no_send_until(at(6, 59)),
+             dj.no_send_until(at(7, 0))]
+    with mock.patch.object(dj, "NO_SEND", ("22:00", "03:00")):
+        w2 = [dj.no_send_until(at(23, 0)), dj.no_send_until(at(2, 0)), dj.no_send_until(at(12, 0))]
+    ok(w == [None, at(7, 0), at(7, 0), None] and w2 == [at(3, 0) + datetime.timedelta(days=1), at(3, 0), None]
+       and dj.check_no_send(None) is None and dj.check_no_send({"from": "02:00", "to": "07:00"}) == ("02:00", "07:00"),
+       "no-send: the window 02:00-07:00 (and one past midnight) as the job reads it")
+    try:
+        dj.check_no_send({"from": "2:00", "to": "07:00"})
+        bad = "accepted"
+    except ValueError:
+        bad = "refused"
+    ok(bad == "refused", "no-send: a malformed window is a schedule error")
+    with mock.patch.object(dj, "NO_SEND", ("02:00", "07:00")):
+        ns = [dj.no_send_start(D(2026, 12, 22, 21, 0)), dj.no_send_start(at(3, 0))]
+    with mock.patch.object(dj, "NO_SEND", None):
+        ns.append(dj.no_send_start(at(3, 0)))
+    ok(ns == [at(2, 0), at(2, 0) + datetime.timedelta(days=1), None], f"no-send: the window's next start ({ns})")
+    sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+    import run_cell as rc
+    now = D.now()
+    inside = f"{(now - datetime.timedelta(hours=1)):%H:%M}-{(now + datetime.timedelta(hours=1)):%H:%M}"
+    outside = f"{(now + datetime.timedelta(hours=1)):%H:%M}-{(now + datetime.timedelta(hours=2)):%H:%M}"
+    blob = os.path.join(base, "m.litertlm")
+    with open(blob, "wb") as fh:
+        fh.write(b"model")
+    pushed = []
+
+    def fake_adb(argv, serial, timeout=None, retries=3, until=None):
+        pushed.append(argv[0])
+        return "x"
+
+    def push(window):
+        pushed.clear()
+        with mock.patch.dict(os.environ, {"BENCH_NO_SEND_WINDOW": window}), \
+                mock.patch.object(rc, "STRICT_SMOKE", False), mock.patch.object(rc, "adb", side_effect=fake_adb), \
+                mock.patch.object(rc, "device_file_state", side_effect=[(None, None), (("5", "1"), None)]), \
+                mock.patch.object(rc, "device_sha256", return_value="sha"), \
+                mock.patch.object(rc, "host_stage", return_value=contextlib.nullcontext()):
+            try:
+                rc.push_verified(blob, "/data/local/tmp/llmbench/models/m.litertlm", "S", want_sha="sha")
+                return "pushed" if "push" in pushed else "?"
+            except SystemExit as e:
+                return str(e)
+    p_in = push(inside)
+    in_pushed = "push" in pushed
+    p_out = push(outside)
+    ok(p_in.startswith(f"no-send window {inside}: m.litertlm") and not in_pushed and p_out == "pushed",
+       f"no-send: the runner sends no model copy while the window is open, and does outside it ({p_in[:60]})")
+
+    # --- the night list
+    with mock.patch.object(dj, "LOG_DIR", base):
+        dj.save_sent_ahead("p8", {"night": "2026-12-22", "key": "p8", "sent": [{"cells": "b.cells", "bases": ["B"]}]})
+        n1 = dj.sent_ahead("p8", now=at(2, 0))
+        n2 = dj.sent_ahead("p8", now=at(5, 30))
+        n3 = dj.sent_ahead("p8", now=at(21, 0))
+        os.unlink(dj.sent_ahead_path("p8"))
+    ok(n1 == {"b.cells": {"B"}} and n2 == n1 and n3 == {} and dj.night_of(D(2026, 12, 22, 20, 30)) == "2026-12-22"
+       and dj.night_of(at(5, 30)) == "2026-12-22",
+       "night list: what the evening sent is read by both firings of that night, not by the next evening")
+    ew = {"from": "20:30", "until": "01:50"}
+    ok(dj.evening_window(ew, D(2026, 12, 22, 20, 29)) is None
+       and dj.evening_window(ew, D(2026, 12, 22, 20, 30)) == at(1, 50)
+       and dj.evening_window(ew, at(1, 49)) == at(1, 50) and dj.evening_window(ew, at(1, 50)) is None,
+       "evening: the window 20:30-01:50")
+
+    # --- the send limit: a proxy in front of the PC's adb server, one budget shared through a file
+    import socket
+    import threading
+    import adb_throttle
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(8)
+    got = {}
+
+    def sink():
+        while True:
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+
+            def take(c=c):
+                data = b""
+                while True:
+                    b = c.recv(65536)
+                    if not b:
+                        break
+                    data += b
+                got[len(got)] = data
+                c.sendall(hashlib.sha256(data).hexdigest().encode() + b"x" * 2_000_000)
+                c.close()
+            threading.Thread(target=take, daemon=True).start()
+    threading.Thread(target=sink, daemon=True).start()
+    target = f"tcp:127.0.0.1:{srv.getsockname()[1]}"
+    bucket = os.path.join(base, "bucket")
+    p1 = adb_throttle.Proxy(target, adb_throttle.Bucket(bucket, 1e6))
+    p2 = adb_throttle.Proxy(target, adb_throttle.Bucket(bucket, 1e6))
+
+    def send(proxy, n, out):
+        host, port = adb_throttle.parse_socket(proxy.socket)
+        c = socket.create_connection((host, port))
+        payload = os.urandom(n)
+        t0 = time.time()
+        c.sendall(payload)
+        c.shutdown(socket.SHUT_WR)
+        back = b""
+        while True:
+            b = c.recv(65536)
+            if not b:
+                break
+            back += b
+        out.append((time.time() - t0, back[:64] == hashlib.sha256(payload).hexdigest().encode(), len(back)))
+    one = []
+    send(p1, 3_000_000, one)
+    both = []
+    ts = [threading.Thread(target=send, args=(p, 2_000_000, both)) for p in (p1, p2)]
+    t0 = time.time()
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(60)
+    both_s = time.time() - t0
+    srv.close()
+    ok(one and 1.8 <= one[0][0] < 30 and one[0][1] and one[0][2] == 64 + 2_000_000,
+       f"send limit: 3 MB at 1 MB/s through the proxy takes about 2 s (1 s of burst), arrives whole, and the way back "
+       f"is not held ({one[0][0] if one else None:.1f} s)")
+    ok(len(both) == 2 and all(b[1] for b in both) and 2.8 <= both_s < 40,
+       f"send limit: two phones' proxies share one budget: 4 MB together at 1 MB/s take about 3 s ({both_s:.1f} s)")
+    with mock.patch.object(dj, "SEND_LIMIT", {"mb_per_s": 8, "phones": ["pixel8a", "pixel11pro"]}), \
+            mock.patch.object(dj, "android_push_need_gb", return_value=(8.0, [])):
+        secs = dj.send_seconds("pixel8a", {"platform": "android", "serial": "S"}, [("matrix", "a.cells", "a"),
+                                                                                    ("profile", "a.cells", "p")])
+        none = dj.send_seconds("s26", {"platform": "android", "serial": "S"}, [("matrix", "a.cells", "a")])
+    ok(secs == {"matrix|a.cells": 2000.0} and none == {},
+       "send limit: a phone's send counts at its share (8 MB/s over two phones: 8 GB = 2000 s); a phone outside "
+       "the limit counts none")
+    with mock.patch.object(dj, "SEND_LIMIT", {"mb_per_s": 8, "phones": ["pixel8a", "pixel11pro"]}), \
+            mock.patch.object(dj, "PC_ADB_SOCKET", target), mock.patch.object(dj, "_LOCAL_ADB_SOCKET", target), \
+            mock.patch.object(dj, "_adb_devices", lambda s: {"S": "device"}), mock.patch.object(dj, "_PC_PROXY", {}), \
+            mock.patch.object(dj, "LOG_DIR", base), mock.patch.dict(os.environ, {"ADB_SERVER_SOCKET": target}), quiet:
+        socks = []
+        for key in ("pixel8a", "s26"):
+            dj.use_adb_server("S", key)
+            socks.append(os.environ["ADB_SERVER_SOCKET"])
+        proxies = [p.socket for p in dj._PC_PROXY.values()]
+    ok(proxies == socks[:1] and socks[0] != target and socks[1] == target,
+       f"send limit: a phone it names goes through the proxy also when this process was started with the PC's socket; "
+       f"another phone does not ({socks}; {target})")
+    bad = []
+    for lim in ({"mb_per_s": "8", "phones": []}, {"mb_per_s": 8, "phones": "pixel8a"}, [8]):
+        try:
+            dj.check_send_limit(lim)
+        except ValueError:
+            bad.append(1)
+    ok(len(bad) == 3 and dj.check_send_limit({"mb_per_s": 0, "phones": ["x"]}) is None
+       and dj.check_send_limit(None) is None, "send limit: malformed is a schedule error; 0 or null is off")
+    real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
+    ok(dj.check_send_limit(real.get("pc_send_limit")) == {"mb_per_s": 8, "phones": ["pixel8a", "pixel11pro"]}
+       and dj.check_no_send(real.get("no_send_window")) == ("02:00", "07:00")
+       and {k: real["devices"][k].get("free_floor_gib") for k in ("s26", "pixel11pro", "pixel8a")}
+       == {"s26": 60, "pixel11pro": 30, "pixel8a": 15},
+       "schedule: 8 MB/s for the two Pixels, no sends 02:00-07:00, floors 60 / 30 / 15 GiB")
+
+    # --- one part per sitting (a dry run: the phone goes back after one part when the schedule says always)
+    root = os.path.join(base, "parts")
+    os.makedirs(root)
+    rows = {"anchor.cells": "android litert-lm base-id short-chat backend=cpu file=base.litertlm anchor=1\n",
+            "a.cells": "android litert-lm base-id short-chat backend=cpu file=base.litertlm anchor=1\n",
+            "b.cells": "android litert-lm base-id short-chat backend=gpu file=base.litertlm anchor=1\n"}
+    for n, text in rows.items():
+        with open(os.path.join(root, n), "w") as fh:
+            fh.write(text)
+    pdev = {"platform": "android", "display": "Parts", "identifier": "PT", "serial": "PT", "expected_hours": 2,
+            "split": [{"cells": os.path.join(root, "a.cells"), "min_free_gb": 1},
+                      {"cells": os.path.join(root, "b.cells"), "min_free_gb": 1}], "storage_gb_full": 10}
+    psched = {"cells": os.path.join(root, "a.cells"), "anchors": os.path.join(root, "anchor.cells"),
+              "devices": {"pt": pdev}}
+
+    def parts_run(yield_):
+        args = argparse.Namespace(suffix=None, dry_run=True, cells=None, part=None, one_part=True,
+                                  skip_tonight=set())
+        buf = io.StringIO()
+        with mock.patch.dict(dj.PREFLIGHT, {"android": lambda d, dry, files: {"free_gb": 100}}), \
+                mock.patch.object(dj, "sitting_left", return_value=None), \
+                mock.patch.object(dj, "sh", return_value=(0, "")), \
+                mock.patch.object(dj, "android_free_gb", return_value=100.0), \
+                mock.patch.object(dj, "NO_SEND", None), mock.patch.object(dj, "SEND_LIMIT", None), \
+                contextlib.redirect_stdout(buf):
+            code, reason, _, _ = dj.attempt(dict(psched, own_firing_part_yield=yield_), "pt", pdev, 1, args)
+        out = buf.getvalue()
+        return code, reason, len([ln for ln in out.splitlines() if "bench matrix " in ln]), out
+    c1, r1_, m1, o1 = parts_run("always")
+    c2, r2_, m2, o2 = parts_run("waiting")
+    ok(c1 == dj.EXIT_OK and m1 == 2 and "the phone goes back to its line" in o1 and "b at the firing's next turn" in r1_
+       and c2 == dj.EXIT_OK and m2 == 3 and "no keeper waits in the phone's line; b follows at once" in o2,
+       f"parts: after a part the phone goes back to its line (always), or the next part follows under the same "
+       f"anchor phase while no keeper waits ({m1}, {m2} runs)")
+
+    # --- the own firing's loop: a sitting per part, each in the line; no room left ends it with a ledger line
+    calls, ledger_rows = [], []
+    seq = [(dj.EXIT_OK, "ok; one part per sitting: b at the firing's next turn in the phone's line", "c1", ["d1"]),
+           dj.NoRoom("line: no room left: release_by 08:00 less the anchor phase ~20m and b ~2h: waited 1h (02:00-03:00)"
+                     " behind the holder lane-x (pid 7, since 01:50); left the line")]
+
+    def fake_attempt(schedule, key, dev, n, args):
+        calls.append((args.line, args.one_part))
+        r = seq[len(calls) - 1]
+        if isinstance(r, Exception):
+            raise r
+        return r
+    fargs = argparse.Namespace(only="pt", cells=None, no_retake=True, dry_run=False, post_page_out=None,
+                               no_page_commit=False)
+    with mock.patch.object(dj, "resolve_device", return_value=("pt", pdev, [{"state": "pending", "detail": "x"}])), \
+            mock.patch.object(dj, "choose_lock"), mock.patch.object(dj, "choose_unlock"), \
+            mock.patch.object(dj, "device_lock", return_value=None), mock.patch.object(dj, "_unlock"), \
+            mock.patch.object(dj, "log_report"), mock.patch.object(dj, "open_log"), \
+            mock.patch.object(dj, "attempt", side_effect=fake_attempt), \
+            mock.patch.object(dj, "ledger", side_effect=ledger_rows.append), \
+            mock.patch.object(dj, "post_sitting"), mock.patch.object(dj, "phone_gate_env", return_value={}), quiet:
+        code = dj.own_firing(dict(psched, retry={"busy_poll_minutes": 0}), fargs)
+    ok(code == dj.EXIT_BUSY and calls == [(True, True), (True, True)] and len(ledger_rows) == 2
+       and ledger_rows[1]["verdict"] == "BUSY" and "behind the holder lane-x" in ledger_rows[1]["reason"],
+       f"own firing: one sitting per part, each joining the line; no room left ends the firing with a ledger line "
+       f"naming what it waited behind ({code}, {calls})")
+
+    # --- a dry run of an own firing reads a live holder as what it would wait behind, not as busy
+    sleeper = subprocess.Popen(["sleep", "30"])
+    try:
+        hp = os.path.join(base, ".device_hold.preview")
+        with open(hp, "w") as fh:
+            json.dump({"pid": sleeper.pid, "script": "lane-x", "device": "x", "started": "x"}, fh)
+        pv = {"platform": "android", "hold": hp}
+        outs = {}
+        for preview in (False, True):
+            buf = io.StringIO()
+            with mock.patch.object(dj, "LINE_PREVIEW", preview), mock.patch.object(dj, "line_waiting", return_value=""), \
+                    contextlib.redirect_stdout(buf):
+                try:
+                    dj.check_holds(pv, True)
+                    outs[preview] = "passed: " + buf.getvalue()
+                except dj.Busy as e:
+                    outs[preview] = f"busy: {e}"
+    finally:
+        sleeper.kill()
+        sleeper.wait()
+    ok(outs[False].startswith("busy: device held by pid") and outs[True].startswith("passed: ")
+       and "the own firing would wait for it in the phone's line [dry-run]" in outs[True],
+       "dry run: an own firing's preview reads a live holder as what it would wait behind; any other dry run: busy")
+
+    # --- the evening step's plists
+    import dashboard_plists as dp
+    tmpl = open(dp.TEMPLATE, encoding="utf-8").read()
+    rendered = dp.render(real, tmpl, "/x/edge llm", "/Users/u")
+    ev = {k: plistlib.loads(v.encode()) for k, v in rendered.items() if k.endswith(".evening")}
+    ok(sorted(ev) == [f"com.edge-llm-bench.dashboard-v1.{k}.evening" for k in ("pixel11pro", "pixel8a", "s26")]
+       and all("--evening-send" in p["ProgramArguments"][2] and p["StartCalendarInterval"] == [{"Hour": 20,
+                                                                                                "Minute": 30}]
+               for p in ev.values()),
+       f"plists: an evening send per Android phone with an own firing at 20:30, none for the iPhone ({sorted(ev)})")
 
 
 if __name__ == "__main__":

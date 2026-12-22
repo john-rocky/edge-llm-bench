@@ -64,7 +64,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `mlx_repos` | MLX repos of accounts the search does not read for MLX, each read by a person (`add --mlx-repo`); the name must still be the model's |
 | `skip` | devices that do not run this model, each with its reason |
 | `not_made` | why the bench makes no file of its own for this model where no public file matches (optional); the table prints it beside the missing set |
-| `follow` | LiteRT-LM files (`ref` = ORG/REPO/FILE.litertlm) and the platforms (`on`) whose weekly table runs them on the GPU every round, whatever their bits and whether or not the model is in the weekly round, so a rebuilt file is measured again on each engine version; on the Mac and the iPhone the id is the ref without `.litertlm`, entered in `models/extra-catalog.json`. These are LiteRT-LM rows alone, not same-bits rows |
+| `follow` | LiteRT-LM files (`ref` = ORG/REPO/FILE.litertlm) and the platforms (`on`) whose weekly table runs them on the GPU every round, whatever their bits and whether or not the model is in the weekly round, so a rebuilt file is measured again on each engine version; on the Mac and the iPhone the id is the ref without `.litertlm`, entered in `models/extra-catalog.json`. These are LiteRT-LM rows alone, not same-bits rows. `bytes`: the file's size, for a file that is not among the model's `files` |
 | `thinking` | the `enable_thinking` value passed to llama.cpp's template; null passes nothing |
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
 | `weekly_round` | which table the rows go to. Meant for: true, once a week; false, when the model enters the list and when a runtime's version changes |
@@ -98,6 +98,14 @@ estimate uses one minute per billion parameters rounded up for a four-run row be
 unknown parameter count, it gets one payload row per rung until measured. A row that alone exceeds the budget also
 gets its own rung. These are planning estimates that can change with runtime builds, model files and retries.
 When a model needs multiple rungs, their names gain `-1`, `-2`, etc. in table order. Each starts with the matrix anchor.
+
+The Android table is also written in parts, `matrices/dashboard-tracked-v1-android-<n>.cells`, for the phones that
+cannot hold all of its files at once. `devices.<phone>.part_gb` is the room one part may take on that phone, in GB: its
+free space with the copies of the other weekly runs gone, less the free-space floor of `schedule.json`. A part is filled
+in table order until the next set would take a phone over its `part_gb`; each file counts once, and a file LiteRT-LM
+runs on the CPU once more, for the weight cache it writes beside it. A set is never cut: its rows are compared with each
+other and run in one session. Each part starts with the session anchor. The schedule names the parts, all of them, as
+extra files of a phone in place of the whole table; `check` says when a phone has only some.
 
 ## Adding a model
 `intake` proposes and writes nothing: it reads the Hub as below on a copy of the list and prints (or writes with
