@@ -28,6 +28,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import uuid
 from urllib.parse import quote
 
@@ -144,7 +145,14 @@ def resolve_model(base):
             raise ValueError("expected ORG/NAME")
         # Supplying known makes add a purely in-memory discovery, including its bit cache.
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        model = model_list.add(data, base, ["pipeline"], None, today, known=known)
+        try:
+            model = model_list.add(data, base, ["pipeline"], None, today, known=known)
+        except urllib.error.HTTPError as exc:
+            # The Hub answers 401 for a repo that does not exist, as for one it does not show to this caller.
+            if exc.code in (401, 403, 404) and base in (exc.url or ""):
+                raise ValueError(f"{base}: the Hugging Face Hub has no such model, or it is gated "
+                                 f"(HTTP {exc.code})") from None
+            raise
     return data, model, known
 
 
@@ -890,7 +898,9 @@ def submit_phone(command, plan):
     it on its own; it logs to the plan folder."""
     if sys.platform != "darwin":
         raise ValueError("phone sittings start on the Mac the phones are attached to; use --dry-run here")
-    subprocess.run([*command, "--dry-run"], cwd=ROOT, check=True)
+    rc = subprocess.run([*command, "--dry-run"], cwd=ROOT).returncode
+    if rc:
+        raise ValueError(f"the phone run did not start; the job's last lines say why (exit {rc})")
     with (plan / "sitting.log").open("ab") as log:
         return subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                 start_new_session=True).pid

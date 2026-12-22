@@ -387,11 +387,15 @@ def iphone_runner_busy(udid, dev):
 # every name a hold file may use for a schedule device -> its key (register_devices, from the
 # schedule the run loaded); device_key_of maps a device entry back to its key the same way
 KNOWN_DEVICES = {}
+PHONE_MODELS = {}   # an attached phone's key -> the model number its records carry
 
 
 def register_devices(schedule):
     KNOWN_DEVICES.clear()
+    PHONE_MODELS.clear()
     for key, d in (schedule.get("devices") or {}).items():
+        if d.get("platform") in ("android", "iphone") and d.get("identifier"):
+            PHONE_MODELS[key] = d["identifier"]
         for name in (key, d.get("display"), d.get("identifier"), d.get("serial"), d.get("udid"), d.get("coredevice")):
             if name:
                 KNOWN_DEVICES[str(name).strip().lower()] = key
@@ -402,6 +406,15 @@ def device_key_of(dev):
         if name and str(name).strip().lower() in KNOWN_DEVICES:
             return KNOWN_DEVICES[str(name).strip().lower()]
     return None
+
+
+def require_model(dev, read):
+    """NotReady for a phone of another model than the entry's. Every row is matched by this number, so the sitting
+    would end after its anchor run with no row to show. A number that could not be read stops nothing."""
+    if read and dev.get("identifier") and read != dev["identifier"]:
+        known = ", ".join(f"{key} = {model}" for key, model in PHONE_MODELS.items())
+        raise NotReady(f"this phone's model number is {read}, {device_key_of(dev)} is {dev['identifier']} "
+                       f"(known: {known})")
 
 
 def missing_id(dev):
@@ -625,10 +638,15 @@ def android_reboot_if_stale(dev, dry):
     return True
 
 
-def iphone_attached(udid):
+def iphone_row(udid):
+    """The phone's line of `devicectl list devices`, "" when it has none."""
     rc, out = devicectl("list", "devices")
-    row = next((ln for ln in out.splitlines() if udid in ln), None)
-    return row is not None and ("available" in row or "connected" in row)
+    return next((ln for ln in out.splitlines() if udid in ln), "")
+
+
+def iphone_attached(udid):
+    row = iphone_row(udid)
+    return "available" in row or "connected" in row
 
 
 def mac_guard():
@@ -737,6 +755,8 @@ def preflight_android(dev, dry, cells_files=()):
     if state != "device":
         raise NotReady(f"{serial} adb state {state!r} — authorize USB debugging")
     use_adb_server(serial)
+    rc, out = sh(adb_cmd(serial, "shell", "getprop ro.product.model"))
+    require_model(dev, out.strip() if rc == 0 else "")
     for ln in pgrep("run_campaign.py|run_cell.py"):
         # run_cell.py names its phone in argv (--serial); a campaign driver names it only
         # in its environment (driver_serial), so the job's own sitting on another phone
@@ -809,6 +829,8 @@ def preflight_iphone(dev, dry, cells_files=()):
                        "(the runner's default is the retired app)")
     if not iphone_attached(udid):
         raise NotReady(f"{udid} not available to devicectl — connect + trust the phone")
+    model = re.search(r"\((iPhone\d+,\d+)\)", iphone_row(udid))   # the listing's Model column
+    require_model(dev, model[1] if model else "")
     busy = iphone_runner_busy(udid, dev)
     if busy:
         raise Busy(busy)

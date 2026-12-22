@@ -14,6 +14,7 @@ import tempfile
 import subprocess
 import sys
 import unittest
+import urllib.error
 from unittest.mock import Mock, patch
 
 import compare
@@ -887,6 +888,26 @@ class CompareTest(unittest.TestCase):
                     self.assertEqual(error, "compare: test/toy-litert/toy.litertlm is 2.1 GB, more than 60% of this "
                                             "Mac's memory (3.4 GB)\n")
 
+    def test_mistyped_model_is_named(self):
+        def hub(url):
+            raise urllib.error.HTTPError(f"{model_bits.HUB}/api/models/{url}", 401, "Unauthorized", {}, io.BytesIO())
+
+        with patch.object(model_bits, "hub_json", side_effect=lambda path: hub("test/typo")):
+            rc, _, error = self.cli("test/typo", "--dry-run")
+        self.assertEqual(rc, 2)
+        self.assertEqual(error, "compare: test/typo: the Hugging Face Hub has no such model, or it is gated (HTTP 401)\n")
+        # The same answer for another repo it reads on the way is not put down to this one.
+        with patch.object(model_bits, "hub_json", side_effect=lambda path: hub("other/repo")):
+            rc, _, error = self.cli("test/typo", "--dry-run")
+        self.assertEqual(rc, 2)
+        self.assertNotIn("no such model", error)
+
+    def test_page_names_every_phone_s_model_number(self):
+        root = Path(compare.__file__).resolve().parent.parent
+        page = (root / "docs/compare.md").read_text()
+        devices = json.loads((root / "ops/dashboard-v1/schedule.json").read_text())["devices"]
+        for key in ("s26", "pixel8a", "pixel11pro", "iphone18pro"):
+            self.assertIn(f"| `{key}` | {devices[key]['identifier']} |", page)
 
     def test_direct_form_starts_nothing_off_macos(self):
         self.no_local_tools()
@@ -2679,7 +2700,8 @@ class PhoneCompareTest(unittest.TestCase):
             self.assertIn(str(self.repo / "scripts/dashboard_job.py"), command)
             self.assertNotIn("band_queue", output)
             # The real start: the job's own dry run, then the job, both from this repository.
-            with patch.object(compare.sys, "platform", "darwin"), patch.object(compare.subprocess, "run") as run, \
+            with patch.object(compare.sys, "platform", "darwin"), \
+                    patch.object(compare.subprocess, "run", return_value=Mock(returncode=0)) as run, \
                     patch.object(compare.subprocess, "Popen", return_value=Mock(pid=7)) as popen:
                 rc, output, error = self.cli("test/toy", "--set", "w8", "--device", "s26")
         self.assertEqual(rc, 0, error)
@@ -2696,6 +2718,7 @@ class PhoneCompareTest(unittest.TestCase):
         plan = self.work / "plan"
         plan.mkdir()
         calls = Mock()
+        calls.run.return_value = Mock(returncode=0)
         calls.Popen.return_value = Mock(pid=7)
         with patch.object(compare.sys, "platform", "darwin"), \
                 patch.object(compare.subprocess, "run", calls.run), \
@@ -2704,14 +2727,12 @@ class PhoneCompareTest(unittest.TestCase):
         # The job's dry run comes first, and the sitting starts only after it.
         self.assertEqual([name for name, *_ in calls.mock_calls], ["run", "Popen"])
         self.assertEqual(calls.run.call_args.args[0], ["job", "s26", "--dry-run"])
-        self.assertTrue(calls.run.call_args.kwargs["check"])
         self.assertEqual(calls.Popen.call_args.args[0], ["job", "s26"])
         self.assertTrue(calls.Popen.call_args.kwargs["start_new_session"])
-        failing = subprocess.CalledProcessError(3, ["job", "s26", "--dry-run"])
         with patch.object(compare.sys, "platform", "darwin"), \
-                patch.object(compare.subprocess, "run", side_effect=failing), \
+                patch.object(compare.subprocess, "run", return_value=Mock(returncode=5)), \
                 patch.object(compare.subprocess, "Popen") as popen:
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaisesRegex(ValueError, r"did not start; the job's last lines say why \(exit 5\)"):
                 compare.submit_phone(["job", "s26"], plan)
         popen.assert_not_called()
         with patch.object(compare.sys, "platform", "linux"):

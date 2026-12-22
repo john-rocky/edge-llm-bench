@@ -99,6 +99,9 @@ def main(argv):
             print("SwapFree:        2500000 kB")
         elif cmd.startswith("getprop sys.boot_completed"):
             print("1")
+        elif cmd.startswith("getprop ro.product.model"):
+            model = os.path.join(STATE, "model.txt")   # a case's own phone; none = a number that is not read
+            print(open(model).read() if os.path.exists(model) else "")
         elif cmd.startswith("am kill-all"):
             pass
         elif cmd.startswith("ls ") and "/models" in cmd:
@@ -1452,6 +1455,37 @@ def main():
         except dj.Busy as e:
             ok(busy, f"host driver, {what}: busy ({e})")
     dj.driver_serial = real_driver_serial
+
+    print("--- a phone of another model than its entry: stopped before anything runs on it")
+    dj.pgrep = lambda pattern: []
+    dj.register_devices({"devices": {"s26": s26, "fone": {"platform": "iphone", "identifier": "iPhone0,1"},
+                                     "desk": {"platform": "mac", "identifier": "FakeD"}}})
+    model_file = os.path.join(state, "model.txt")
+    try:
+        for read, stops in (("OtherS", True), ("FakeS", False), ("", False)):
+            with open(model_file, "w") as fh:
+                fh.write(read)
+            try:
+                dj.preflight_android(s26, True, [half])
+                got = ""
+            except dj.NotReady as e:
+                got = str(e)
+            ok(bool(got) == stops, f"model number {read!r}: {got or 'the preflight goes on'}")
+            if stops:
+                ok(got == "this phone's model number is OtherS, s26 is FakeS (known: s26 = FakeS, fone = iPhone0,1)",
+                   "the line names the number read and the phones' known ones, not the Mac's")
+        fone = {"platform": "iphone", "identifier": "iPhone0,1", "udid": "FAKE-UDID", "app": "x.y"}
+        listing = "Name     Hostname     Identifier     State     Model\nPhone    p.local    FAKE-UDID    connected    Phone (%s)"
+        with mock.patch.object(dj, "devicectl", lambda *a, **k: (0, listing % "iPhone9,9")):
+            try:
+                dj.preflight_iphone(fone, True)
+                got = ""
+            except dj.NotReady as e:
+                got = str(e)
+        ok(got.startswith("this phone's model number is iPhone9,9, fone is iPhone0,1 "), f"iPhone: {got}")
+    finally:
+        os.remove(model_file)
+        dj.register_devices(sched)
 
     print("--- a DDP lab unit (stage 4): never the firing's device; its weekly sitting after the attached "
           "device's, on the switch, once a week (doctor and plan faked, a gcloud that must never run on PATH)")

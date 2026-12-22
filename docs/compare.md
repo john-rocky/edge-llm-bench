@@ -29,7 +29,17 @@ The records are in `results/raw/<date>-compare-<model>-<set>-<id>-mac/`. To prin
 
 ## On a phone
 
-The phone is attached to a Mac. `--device` takes `s26`, `pixel8a`, `pixel11pro` or `iphone18pro`.
+The phone is attached to a Mac that has `gtimeout` (`brew install coreutils`). These phones have rows. A phone with
+another model number is refused before anything runs on it:
+
+| `--device` | Model number |
+|---|---|
+| `s26` | SM-S942Q |
+| `pixel8a` | Pixel 8a |
+| `pixel11pro` | Pixel 11 Pro |
+| `iphone18pro` | iPhone19,2 |
+
+`adb shell getprop ro.product.model` prints the number of an Android phone.
 
 An Android phone needs:
 
@@ -95,6 +105,7 @@ Before it measures:
 - Fewer than two runtimes have a file at these bits. There is nothing to compare.
 - A `--file` stores other bits than `--set` names. The bits are read from the file, not from its name.
 - A model file is missing. The message has the `--fetch` command to run.
+- The Hugging Face Hub has no model of that name, or the model is gated.
 - A file is larger than 60 % of the Mac's memory, or an Android phone has no line in the size table.
 - The phone is busy, or an engine is not on it. The message or the log file names what is missing.
 
