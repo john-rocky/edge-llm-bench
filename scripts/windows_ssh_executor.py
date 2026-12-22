@@ -5,7 +5,8 @@ The transport of scripts/run_windows_matrix.py (`register_executor`, the runner'
 fn(plan, campaign_dir, args) -> int): it stages the pinned llama.cpp zips (a CUDA label's CUDA runtime zip with
 its own) and windows/run_job.ps1 on the host, starts the job detached so that it outlives the SSH connection, waits for it
 through one SSH session held open until the job ends (wait_job), pulls the logs into <campaign>/host-logs/<invocation>/
-and writes the records with run_windows_matrix.write_records.
+with C:\\Users\\USER in place of the account's own folder (scripts/hide_windows_account.py), and writes the records from
+them with run_windows_matrix.write_records.
 
   scripts/windows_ssh_executor.py matrices/dashboard-windows-v1.cells --campaign <date>-windows \\
       --litert-label v0.19.0 \\
@@ -13,7 +14,8 @@ and writes the records with run_windows_matrix.write_records.
 
 The model files are on the host already (BENCH_WINDOWS_MODEL_DIR); a --model-file names one by its bare file
 name and size. LiteRT-LM has no Windows release asset: its build sits in <root>\\engines\\litert and its sha256
-comes from windows/engine-pins.json, or from BENCH_EXTRA_PINS (windows_litert-lm) for a label not listed there;
+comes from windows/engine-pins.json, or from BENCH_EXTRA_PINS (windows_litert-lm) for a label not listed there (a label
+listed in both stops the job before it starts);
 windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads OpenVINO from <root>\\engines\\openvino
 (the runtime's bin\\intel64\\Release and tbb\\bin DLLs). Environment:
 
@@ -52,6 +54,7 @@ import os
 import pathlib
 import re
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -59,6 +62,7 @@ import time
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import hide_windows_account  # noqa: E402
 import run_windows_matrix as rwm  # noqa: E402
 
 HARNESS = "scripts/windows_ssh_executor.py"
@@ -117,6 +121,20 @@ def scp_up(local: pathlib.Path, remote: str, runner=subprocess.run) -> None:
 def scp_down(remote: str, local: pathlib.Path, runner=subprocess.run) -> None:
     source = f"{host()}:{remote.replace(chr(92), '/')}"
     runner(["scp", "-q", "-r", source, str(local)], check=True, timeout=1800)
+
+
+def bring_logs(logs_remote: str, logs_local: pathlib.Path) -> None:
+    """The host's log folder -> logs_local, with the account name in its paths replaced by USER on the way: the copy
+    lands in a temporary folder first, so results/raw never holds the name (scripts/hide_windows_account.py)."""
+    with tempfile.TemporaryDirectory(prefix="winlogs-") as tmp:
+        scp_down(logs_remote, pathlib.Path(tmp))
+        got = pathlib.Path(tmp) / logs_local.name
+        changed, paths, left = hide_windows_account.clean_folder(got)
+        shutil.copytree(got, logs_local)
+    print(f"== the account name in {paths} path(s) of {changed} log file(s) is USER here")
+    for path, n in left:
+        print(f"warning: {logs_local / path.relative_to(got)}: the account name stands {n} time(s) outside a path of its "
+              "folder; read it before the file goes anywhere", file=sys.stderr)
 
 
 def host_mismatch(remote_dir: str, want: dict) -> list:
@@ -481,6 +499,9 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
     if any(row.two_launch for row in plan.rows) and engine_qos() == "alt":
         raise RuntimeError("BENCH_WINDOWS_ENGINE_QOS=alt switches by run_job.ps1's launch entry, and a llama-bench run "
                            "is two of them (prefill, decode): on or off with these rows")
+    # Both registries now, for every list, and the records are written with what is read here: a BENCH_EXTRA_PINS the
+    # registry refuses (a label it has already) stops the job here, not the records after its last run.
+    pins, litert_pins = rwm.load_pins(), rwm.load_litert_pins()
     if args.dry_run:
         job = job_for_host(plan, env("BENCH_WINDOWS_ROOT", "%USERPROFILE%\\bench"))
         print(json.dumps(job, indent=1))
@@ -490,7 +511,7 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
                   + (f"   [Windows graphics preference of the exe: {launch['gpuPreference']}]"
                      if launch.get("gpuPreference") else ""))
         print("== the job's own options: " + (" ".join(job_options()) or "none, run_job.ps1's defaults"))
-        if any(row.runtime == "litert-lm" for row in plan.rows) and args.litert_label not in rwm.load_litert_pins():
+        if any(row.runtime == "litert-lm" for row in plan.rows) and args.litert_label not in litert_pins:
             print(f"warning: --litert-label {args.litert_label!r} is in neither windows/engine-pins.json nor "
                   "BENCH_EXTRA_PINS; a real run refuses it", file=sys.stderr)
         return 0
@@ -525,9 +546,9 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
         for old in logs_local.iterdir():
             old.unlink()
         logs_local.rmdir()
-    scp_down(logs_remote, logs_local.parent)
-    clean, total = rwm.write_records(plan, campaign_dir, invocation, litert_label=args.litert_label,
-                                     extra_catalog=args.extra_catalog, harness=HARNESS)
+    bring_logs(logs_remote, logs_local)
+    clean, total = rwm.write_records(plan, campaign_dir, invocation, litert_label=args.litert_label, pins=pins,
+                                     litert_pins=litert_pins, extra_catalog=args.extra_catalog, harness=HARNESS)
     marker.write_text(datetime.datetime.now().isoformat() + "\n", encoding="utf-8")
     planned = sum(row.runs for row in plan.rows)
     print(f"== {clean}/{total} runs clean, records in {campaign_dir}")

@@ -25,6 +25,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_summary  # noqa: E402
+import hide_windows_account  # noqa: E402
 import render_dashboard  # noqa: E402
 import run_windows_matrix as rwm  # noqa: E402
 import validate_cells  # noqa: E402
@@ -136,10 +137,9 @@ class Case(unittest.TestCase):
         # the tag the saved host.json was read from, whatever tag windows_pins names by now
         return rwm.plan_job([self.cells(text)], "c", pins or self.pins, rwm.parse_model_specs(SPECS), llama_tag="b13368")
 
-    def host_run(self, plan, campaign: pathlib.Path, change=None) -> str:
-        """The logs the host leaves for a plan; change(launch, run, console, meta) -> (console, meta), or None for a
-        launch that did not run."""
-        logs = campaign / "host-logs" / "inv"
+    def host_run(self, plan, logs: pathlib.Path, change=None) -> None:
+        """The logs the host leaves for a plan, in the folder logs; change(launch, run, console, meta) ->
+        (console, meta), or None for a launch that did not run."""
         logs.mkdir(parents=True)
         (logs / "host.json").write_text((DATA / "host.json").read_text(encoding="utf-8"), encoding="utf-8")
         at = datetime.datetime(2026, 12, 23, 10, 15, 0)
@@ -166,15 +166,14 @@ class Case(unittest.TestCase):
                     continue
                 (logs / f"{launch['id']}_run{run}.log").write_text(out[0], encoding="utf-8")
                 (logs / f"{launch['id']}_run{run}.json").write_text(json.dumps(out[1]), encoding="utf-8")
-        return "inv"
 
     def records(self, text: str = SIX, change=None, pins: dict | None = None, name: str = "camp"):
         """-> (clean, total, planned, {arm: its records}), from the host's logs of the rows."""
         plan = self.plan(text)
         campaign = self.tmp / "raw" / name
-        inv = self.host_run(plan, campaign, change)
+        self.host_run(plan, campaign / "host-logs" / "inv", change)
         with contextlib.redirect_stdout(io.StringIO()) as said:
-            clean, total = rwm.write_records(plan, campaign, inv, litert_label=LITERT_LABEL, pins=pins or self.pins,
+            clean, total = rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=pins or self.pins,
                                              litert_pins=LITERT_PINS, harness=ex.HARNESS)
         self.said = said.getvalue()
         by_arm = {}
@@ -298,29 +297,68 @@ class Host(Case):
         with patch.dict(os.environ, {"BENCH_WINDOWS_ENGINE_QOS": "alt"}), self.assertRaisesRegex(RuntimeError, "alt"):
             self.dry_run()
 
+    def extra_pins(self, entries: dict) -> None:
+        path = self.tmp / "pins.json"
+        path.write_text(json.dumps(entries), encoding="utf-8")
+        os.environ["BENCH_EXTRA_PINS"] = str(path)
+
+    def whole_run(self, name: str, change=None, done: str = "OK") -> tuple:
+        """ex.run with the host's side faked -> (rc, what it said, the campaign folder, the job's command line)."""
+        self.extra_pins({"windows_litert-lm": {"build-of-the-test": LITERT_PINS[LITERT_LABEL]}})
+        args = argparse.Namespace(dry_run=False, litert_label="build-of-the-test", extra_catalog=None, engines_dir=None)
+        plan, campaign, started = self.plan(), self.tmp / name, []
+        os.environ["BENCH_WINDOWS_INVOCATION"] = "inv"
+        with (patch.object(ex, "ssh"), patch.object(ex, "scp_up"), patch.object(ex, "check_litert_build"),
+              patch.object(ex, "stage_llama"), patch.object(ex, "wait_job", return_value=done),
+              patch.object(ex, "start_detached", side_effect=lambda command, clear="": started.append(command)),
+              patch.object(ex, "scp_down", side_effect=lambda remote, local: self.host_run(plan, local / "inv", change)),
+              contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(said)):
+            rc = ex.run(plan, campaign, args)
+        return rc, said.getvalue(), campaign, started[0]
+
     def test_a_whole_run_and_one_that_was_stopped(self):
         def stopped(launch, run, console, meta):
             return None if launch["id"].startswith(("r04-3", "r05")) else (console, meta)
         os.environ["BENCH_WINDOWS_STOP_AT"] = "2099-01-02T11:50"
-        extra = self.tmp / "pins.json"
-        extra.write_text(json.dumps({"windows_litert-lm": LITERT_PINS}), encoding="utf-8")
-        os.environ["BENCH_EXTRA_PINS"] = str(extra)
-        args = argparse.Namespace(dry_run=False, litert_label=LITERT_LABEL, extra_catalog=None, engines_dir=None)
         for name, change, done, want_rc, want_runs in (("whole", None, "OK", 0, 18),
                                                        ("cut", stopped, "FAILED stopped before r04-3-prefill_run1", 1, 14)):
-            plan, campaign, started = self.plan(), self.tmp / name, []
-            os.environ["BENCH_WINDOWS_INVOCATION"] = "inv"
-            with (patch.object(ex, "ssh"), patch.object(ex, "scp_up"), patch.object(ex, "check_litert_build"),
-                  patch.object(ex, "stage_llama"), patch.object(ex, "wait_job", return_value=done),
-                  patch.object(ex, "start_detached", side_effect=lambda command, clear="": started.append(command)),
-                  patch.object(ex, "scp_down", side_effect=lambda remote, local: self.host_run(plan, campaign, change)),
-                  contextlib.redirect_stdout(io.StringIO()) as said):
-                self.assertEqual(ex.run(plan, campaign, args), want_rc, said.getvalue())
-            self.assertRegex(started[0], r" -StopAt 2099-01-0\dT\d\d:50:00Z$")
+            rc, said, campaign, started = self.whole_run(name, change, done)
+            self.assertEqual(rc, want_rc, said)
+            self.assertRegex(started, r" -StopAt 2099-01-0\dT\d\d:50:00Z$")
             lines = [ln for path in campaign.glob("*.jsonl") for ln in path.read_text(encoding="utf-8").splitlines()]
             self.assertEqual(len(lines), want_runs)
-            self.assertIn(f"{want_runs}/{want_runs} runs clean", said.getvalue())
-            self.assertEqual("of 18 planned runs did not run" in said.getvalue(), name == "cut")
+            self.assertIn(f"{want_runs}/{want_runs} runs clean", said)
+            self.assertEqual("of 18 planned runs did not run" in said, name == "cut")
+
+    def test_no_account_name_reaches_the_results(self):
+        paths = saved("profile-paths")
+
+        def named(launch, run, console, meta):
+            return console + paths, {**meta, "command": r"C:\Users\jdoe\bench\engines" + "\\" + meta["command"]}
+        rc, said, campaign, _ = self.whole_run("named", named)
+        self.assertEqual(rc, 0, said)
+        texts = {p: p.read_bytes().lower() for p in campaign.rglob("*") if p.is_file()}
+        self.assertEqual(len([p for p in texts if p.suffix == ".jsonl"]), 6)
+        self.assertEqual([p.name for p, t in texts.items() if b"jdoe" in t.replace(b"jdoestuff", b"")], [])
+        rec = json.loads((campaign / f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm.jsonl").read_text().splitlines()[0])
+        self.assertTrue(rec["conditions"]["engineCommand"].startswith("C:\\Users\\USER\\bench\\engines\\"))
+        self.assertNotIn("warning", said)
+        # the name on its own is not changed, and the executor says where it stands
+        rc, said, _, _ = self.whole_run("bare", lambda launch, run, console, meta: (console + paths + "by jdoe\n", meta))
+        self.assertRegex(said, r"warning: \S+r00_run1\.log: the account name stands 1 time")
+
+    def test_a_label_in_both_registries_stops_before_the_host(self):
+        # setUp's ssh and scp raise when they are called, so these stop before the host hears of the job
+        with open(rwm.PINS_PATH, encoding="utf-8") as fh:
+            registry = json.load(fh)
+        llama_only = "".join(line + "\n" for line in SIX.splitlines() if "llama.cpp" in line)
+        for section, label in (("litert-lm", LITERT_LABEL), ("llama.cpp", "b13368-win-cpu-x64")):
+            self.extra_pins({f"windows_{section}": {label: registry[section][label]}})
+            for dry in (False, True):
+                args = argparse.Namespace(dry_run=dry, litert_label=LITERT_LABEL, extra_catalog=None, engines_dir=None)
+                with self.subTest(f"{section} dry_run={dry}"), self.assertRaisesRegex(SystemExit, "is already"):
+                    ex.run(self.plan(llama_only), self.tmp / "none", args)
+        self.assertFalse((self.tmp / "none").exists())
 
     def test_job_files_and_staging(self):
         plan = self.plan()
@@ -336,6 +374,59 @@ class Host(Case):
         self.assertEqual(len(asked), 3)
         for _, names in asked:
             self.assertLessEqual({"llama-bench.exe", "llama-bench-impl.dll", "llama-cli.exe", "llama.dll"}, names)
+
+
+class AccountName(Case):
+    """scripts/hide_windows_account.py: the profile folder's name in every spelling, and nothing else."""
+
+    def test_every_spelling(self):
+        data = (DATA / "profile-paths.console.txt").read_bytes()
+        want = (DATA / "profile-paths.expected.txt").read_bytes()
+        names = hide_windows_account.account_names(data)
+        self.assertEqual(names, {b"jdoe"})
+        new, n = hide_windows_account.hide(data, names)
+        self.assertEqual(new.decode().splitlines(), want.decode().splitlines())
+        self.assertEqual((new, n), (want, 16))
+        self.assertEqual(hide_windows_account.account_names(new), set())  # a second pass finds nothing
+
+    def test_other_names(self):
+        for text, want in (
+                (r"at C:\Users\Jane Q Doe\bench, in C:\Users\Jane Q Doe", r"at C:\Users\USER\bench, in C:\Users\USER"),
+                (r"C:\Users\JANEQD~1\AppData C:\Users\a.b-c\x", r"C:\Users\USER\AppData C:\Users\USER\x"),
+                (r"C:\Users\ann and /tmp/x, C:\Users\ann\y", r"C:\Users\USER and /tmp/x, C:\Users\USER\y"),
+                ("C:\\Users\\\u5c71\u7530\\x \"C:\\\\Users\\\\\\u5c71\\u7530\\\\x\"", r'C:\Users\USER\x "C:\\Users\\USER\\x"'),
+        ):
+            data = text.encode()
+            with self.subTest(text):
+                self.assertEqual(hide_windows_account.hide(data, hide_windows_account.account_names(data))[0].decode(), want)
+
+    def test_command_on_a_finished_folder(self):
+        camp = self.tmp / "camp"
+        logs = camp / "host-logs" / "inv"
+        logs.mkdir(parents=True)
+        record = {"conditions": {"engineCommand": r"C:\Users\jdoe\tool.exe -m C:\Users\jdoe\m"}, "metrics": {"x": 1.5}}
+        (camp / "a.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+        (logs / "r00_run1.log").write_bytes(b"\x83\x47\x83\x89 C:\\Users\\jdoe\\m\r\n")  # not UTF-8, CRLF
+        (logs / "job.done").write_text("OK", encoding="utf-8")
+        before = {p: p.read_bytes() for p in camp.rglob("*") if p.is_file()}
+
+        def command(*args) -> tuple:
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+                return hide_windows_account.main([*args, str(camp)]), out.getvalue()
+        rc, said = command("--check")
+        self.assertEqual((rc, {p: p.read_bytes() for p in camp.rglob("*") if p.is_file()}), (1, before))
+        self.assertIn("3 path(s) in 2 file(s)", said)
+        self.assertEqual(command()[0], 0)
+        self.assertEqual(json.loads((camp / "a.jsonl").read_text()),
+                         {"conditions": {"engineCommand": r"C:\Users\USER\tool.exe -m C:\Users\USER\m"}, "metrics": {"x": 1.5}})
+        self.assertEqual((logs / "r00_run1.log").read_bytes(), b"\x83\x47\x83\x89 C:\\Users\\USER\\m\r\n")
+        self.assertEqual(command("--check")[0], 0)
+        self.assertEqual({p.name for p in camp.rglob("*") if p.is_file()}, {"a.jsonl", "r00_run1.log", "job.done"})
+        (logs / "r00_run2.log").write_text("C:\\Users\\jdoe\\m, run by jdoe\n", encoding="utf-8")
+        rc, said = command()
+        self.assertEqual(rc, 1)
+        self.assertIn("r00_run2.log: the name stands 1 time(s) outside a path", said)
+        self.assertNotIn("jdoe", said)
 
 
 class Records(Case):

@@ -1,0 +1,15 @@
+single: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=cpu
+doubled: {"command": "tool.exe --model_path=C:\\Users\\USER\\models\\m.litertlm"}
+twice doubled: {"text": "{\"cwd\": \"C:\\\\Users\\\\USER\\\\bench\"}"}
+forward: Loading shared library: C:/Users/USER/bench/engines/litert-v0.21.0/LiteRtDispatch_IntelOpenvino.dll
+mixed: C:/Users\USER/bench\jobs
+wsl: /mnt/c/Users/USER/models/m.gguf
+msys: /c/Users/USER/models/m.gguf
+share: \\pc\c$\Users\USER\models
+other case: c:\users\USER\AppData\Local\Temp
+the folder itself: C:\Users\USER
+the folder itself, quoted: "C:\\Users\\USER", 'C:\Users\USER', C:\Users\USER.
+no drive: \Device\HarddiskVolume3\Users\USER\models
+two in one line: C:\Users\USER\a C:\Users\USER\b
+not an account: C:\Users\Public\Documents C:\Users\USER\bench C:\Users\%USERNAME%\bench
+another folder: C:\Program Files\jdoestuff\x.dll D:\models\m.gguf

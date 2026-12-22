@@ -157,7 +157,10 @@ This runs the dashboard's whole Windows column and needs every file its `--model
 whose model file is missing stops before its first run. For one cell, the skill has the block
 (`skills/run-edge-llm-bench/SKILL.md`, "A Windows PC over SSH"), with how to read the records. They land in
 `results/raw/<campaign>/`: one `.jsonl` per row with a line per record, the generated texts in `decoded/`, the host's
-logs in `host-logs/<invocation>/`.
+logs in `host-logs/<invocation>/`. The host's account name does not reach that folder: the executor writes `C:\Users\USER`
+for the account's own folder in every path of the logs it copies, and the records are made from those logs.
+`python3 scripts/hide_windows_account.py results/raw/<campaign>` does the same in place for files that came another way, and
+`--check` exits 1 when a name is still there.
 
 The llama.cpp rows need no step on the host. The executor downloads the zips `windows/engine-pins.json` pins into
 `windows/bin` on the Mac (`BENCH_WINDOWS_BIN_DIR` names another dir), checks each zip's size and sha256, and expands them
@@ -169,7 +172,8 @@ files in the run's dir matched it (`unknown (<files> unmatched in <label>)` othe
 
 `--litert-label` names the build the LiteRT-LM rows run: your own label with `BENCH_EXTRA_PINS`, or `v0.19.0` on the host
 whose build `windows/engine-pins.json` lists. Before the job is staged, the executor stops with `error: ...` and exit 1
-when the label is in neither registry or when the files in `<root>\engines\litert` are not that label's build. After the
+when the label is in neither registry or when the files in `<root>\engines\litert` are not that label's build. It stops too
+when `BENCH_EXTRA_PINS` holds a label `windows/engine-pins.json` has already. After the
 job it exits 1 when a run is not clean (its record's `conditions.exitCode`, `textCheck` or `protocolFlags` says why),
 when the job failed on the host, or when fewer runs came back than the cells file plans
 (`== N of M planned runs did not run on the host`): on 2026-11-06 Windows Update restarted the PC one run into a

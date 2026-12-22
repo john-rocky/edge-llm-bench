@@ -1,0 +1,15 @@
+single: C:\Users\jdoe\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=cpu
+doubled: {"command": "tool.exe --model_path=C:\\Users\\jdoe\\models\\m.litertlm"}
+twice doubled: {"text": "{\"cwd\": \"C:\\\\Users\\\\jdoe\\\\bench\"}"}
+forward: Loading shared library: C:/Users/jdoe/bench/engines/litert-v0.21.0/LiteRtDispatch_IntelOpenvino.dll
+mixed: C:/Users\jdoe/bench\jobs
+wsl: /mnt/c/Users/jdoe/models/m.gguf
+msys: /c/Users/jdoe/models/m.gguf
+share: \\pc\c$\Users\jdoe\models
+other case: c:\users\JDOE\AppData\Local\Temp
+the folder itself: C:\Users\jdoe
+the folder itself, quoted: "C:\\Users\\jdoe", 'C:\Users\jdoe', C:\Users\jdoe.
+no drive: \Device\HarddiskVolume3\Users\jdoe\models
+two in one line: C:\Users\jdoe\a C:\Users\jdoe\b
+not an account: C:\Users\Public\Documents C:\Users\USER\bench C:\Users\%USERNAME%\bench
+another folder: C:\Program Files\jdoestuff\x.dll D:\models\m.gguf
