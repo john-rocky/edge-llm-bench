@@ -16,24 +16,24 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 # --- Granite 4.0 350M w8: no rows, no file that passed the answer check: litert-lm
 
 # --- LFM2.5-350M (Q4_K_M) w8 ---
-#   litert-community/LFM2.5-350M/LFM2.5-350M_int8.litertlm revision a51120746117 content 5666ce3b783f
+#   litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200.litertlm revision a51120746117 content 86ec4d2d36b3
 #   LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0.gguf revision 657e078c9408 content be036a757295
 #   LiquidAI/LFM2.5-350M-MLX-8bit revision 2eb1bb33c541 content 6644c0719ec2
-mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-350M-GGUF/LFM2.5-350M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-350M-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2-700M w8 ---
-#   litert-community/LFM2-700M/LFM2-700M_int8.litertlm revision d912a922fcfd content d904a5318be7
+#   litert-community/LFM2-700M/LFM2-700M_int8_v0200.litertlm revision d912a922fcfd content 0223231e1033
 #   LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0.gguf revision fd39e80d7a5a content 0967d902ed27
 #   mlx-community/LFM2-700M-8bit revision cc0f7efcc1c1 content ee06b282774d
-mac litert-lm litert-community/LFM2-700M/LFM2-700M_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2-700M/LFM2-700M_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/LFM2-700M-8bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2-700M/LFM2-700M_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2-700M/LFM2-700M_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2-700M-GGUF/LFM2-700M-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlx-community/LFM2-700M-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
@@ -62,35 +62,35 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-hea
 mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w8 ---
-#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8.litertlm revision c223e2e7893b content ed8201f88a1a
+#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200.litertlm revision c223e2e7893b content 1daff49ce919
 #   LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0.gguf revision 8ed288026e23 content f6b981dcb869
 #   LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit revision ce5150fd0de5 content 10a4a58fd900
-mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-1.2B-Instruct-GGUF/LFM2.5-1.2B-Instruct-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-Instruct-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w4h8 ---
-#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4.litertlm revision c223e2e7893b content e904729a8a8a
+#   litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200.litertlm revision c223e2e7893b content 44d1e3d002b8
 #   mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 1c478f7e3a28
 #   mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 revision 7b5b01572838 content 2e1cb38605c7
-mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Instruct-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-JP w8 ---
-#   litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8.litertlm revision 3cd6210ed827 content 98b3e9bdb2ea
+#   litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200.litertlm revision 3cd6210ed827 content 11a1d763418a
 #   LiquidAI/LFM2.5-1.2B-JP-GGUF/LFM2.5-1.2B-JP-Q8_0.gguf revision 170ae1cecf0e content 60585553df37
 #   LiquidAI/LFM2.5-1.2B-JP-MLX-8bit revision 826d6523e9ec content 9bd79eced71d
-mac litert-lm litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-1.2B-JP-GGUF/LFM2.5-1.2B-JP-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-JP-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-JP/LFM2.5-1.2B-JP_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-1.2B-JP-GGUF/LFM2.5-1.2B-JP-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-JP-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
@@ -106,13 +106,13 @@ mac llama.cpp LiquidAI/LFM2.5-1.2B-JP-202606-GGUF/LFM2.5-1.2B-JP-202606-Q8_0 nat
 mac mlx-swift LiquidAI/LFM2.5-1.2B-JP-202606-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-Thinking w8 ---
-#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8.litertlm revision c8a3dfd7000d content 97129cb622ef
+#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200.litertlm revision c8a3dfd7000d content 50f3f2a3b6cd
 #   LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0.gguf revision b71945805f7d content e346f3d63c9e
 #   LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit revision f3df05e13020 content ab211334af7a
-mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
@@ -158,13 +158,13 @@ mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 
 mac mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- MiniTranslator-2B w8 ---
-#   litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm revision 48a555e6894f content 4276ba7d3936
+#   litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200.litertlm revision 48a555e6894f content a84c192e0051
 #   Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0.gguf revision 9651d6ea24e6 content 5999502dd1e5
 #   mlboydaisuke/MiniTranslator-2B-MLX-w8 revision b2d02da5b41c content 7a1324a45ad5
-mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp Caldalis/MiniTranslator-2B-GGUF/MiniTranslator-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
@@ -173,46 +173,46 @@ mac mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 ru
 # --- MiniCPM5-2B w4e8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
 # --- LFM2-2.6B w8 ---
-#   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
+#   litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200.litertlm revision 537f730eb057 content 1a90bcdd9e61
 #   LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0.gguf revision a759abdc5955 content 36bddde1745f
 #   mlx-community/LFM2-2.6B-8bit revision bf50a6b1531e content 2d2c70d21239
-mac litert-lm litert-community/LFM2-2.6B/LFM2-2.6B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/LFM2-2.6B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/LFM2-2.6B/LFM2-2.6B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/LFM2-2.6B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- LFM2-2.6B-Exp w8 ---
-#   litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8.litertlm revision 2cc9942d284f content 8ff356115e7d
+#   litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8_v0200.litertlm revision 2cc9942d284f content 05f3285fc8ec
 #   LiquidAI/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q8_0.gguf revision 7d9bef941a26 content c614bc3c329a
 #   mlx-community/LFM2-2.6B-Exp-8bit revision cc6a704eeb3d content 3ae2c6985df3
-mac litert-lm litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/LFM2-2.6B-Exp-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2-2.6B-Exp/LFM2-2.6B-Exp_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/LFM2-2.6B-Exp-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- LFM2.5-2.6B w8 ---
-#   litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8.litertlm revision afd88a1ddb45 content a29080bf6d17
+#   litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200.litertlm revision afd88a1ddb45 content 995d9d285dfb
 #   LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0.gguf revision e7caca5d835a content 1e22128dfa12
 #   LiquidAI/LFM2.5-2.6B-MLX-8bit revision b372ebbb518c content 99765056349a
-mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int8_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp LiquidAI/LFM2.5-2.6B-GGUF/LFM2.5-2.6B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift LiquidAI/LFM2.5-2.6B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- LFM2.5-2.6B w4h8 ---
-#   litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4.litertlm revision afd88a1ddb45 content 9df81c4ebe93
+#   litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200.litertlm revision afd88a1ddb45 content ed0c92df29ea
 #   mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content 64d0e3b6a874
 #   mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 revision 439e7b3bbe1e content c931a4469f94
-mac litert-lm litert-community/LFM2.5-2.6B long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-2.6B native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-2.6B/LFM2.5-2.6B_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-2.6B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 

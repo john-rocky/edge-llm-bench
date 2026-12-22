@@ -434,14 +434,14 @@ def passed(f: dict) -> bool:
 
 # The GPU file form the pinned LiteRT-LM (0.21.0) runs on these platforms, taken first there: the cards name it for the
 # GPU, and it was loaded and timed on the Mac GPU with 0.21.0 (2026-12-21). A platform joins once it was seen to load there.
-GPU_FORM = {"mac": "_gpu_composite_v0200"}
+GPU_FORM = {"mac": ("_gpu_composite_v0200", "_v0200")}  # the forms made for this engine's GPU path, the first one first
 OLD_GPU_FORM = "_gpu_composite_v0190"  # does not load on the pinned engine: no row runs it, whatever else failed
 
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | None = None) -> dict | None:
     """The file a row runs: one that passed the answer check. For LiteRT-LM a plain file first, as the weekly tables run:
     a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19).
-    A GPU row of a platform in GPU_FORM takes that form first, and the plain file where no such file passed."""
+    A GPU row of a platform in GPU_FORM takes those forms first, and the plain file where no such file passed."""
     candidates = members(m, s, runtime)
     if not candidates:
         return None
@@ -450,8 +450,9 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     files = [f for f in candidates if passed(f) and f["sha256"] not in failed]  # also under another name
     if runtime == "litert-lm":
         files = [f for f in files if OLD_GPU_FORM not in f["file"]]
-        form = GPU_FORM.get(platform) if backend == "gpu" else None
-        files.sort(key=lambda f: (not (form and form in f["file"]), "gpu" in f["file"].lower(), f["file"]))
+        forms = GPU_FORM.get(platform, ()) if backend == "gpu" else ()
+        files.sort(key=lambda f: (next((i for i, x in enumerate(forms) if x in f["file"]), len(forms)),
+                                  "gpu" in f["file"].lower(), "gptq" in f["file"].lower(), f["file"]))
     if runtime == "executorch":
         files.sort(key=lambda f: f["backend"] != "xnnpack")  # one pick for both Mac and Android when available
     return files[0] if files else None

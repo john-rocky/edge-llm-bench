@@ -252,6 +252,14 @@ def gpu_form_cases(d: dict) -> None:
     eq(name(platform="mac"), plain, "a GPU form that failed its answers falls back to the plain file")
     next(f for f in m["files"] if f["file"] == plain)["answers"]["cpu"]["result"] = "fail"
     eq([ml.pick(m, "w8", "litert-lm", platform=p) for p in ("mac", None)], [None, None], "and never to a v0190 file")
+    m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "LiquidAI/LFM2.5-1.2B-Instruct"))
+    plain, form = "LFM2.5-1.2B-Instruct_int8.litertlm", "LFM2.5-1.2B-Instruct_int8_v0200.litertlm"
+    eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
+       [form, plain, plain, plain, plain], "a _v0200 file is a GPU form of the pinned engine too")
+    next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"]["result"] = "fail"
+    eq(name(platform="mac"), plain, "a _v0200 file that failed its answers falls back too")
+    m = next(x for x in d["models"] if x["base"] == "openbmb/MiniCPM5-2B")
+    eq(ml.pick(m, "w4e8", "litert-lm", platform="mac")["file"], "MiniCPM5-2B_int4_v0200.litertlm", "the plain recipe before a gptq one")
 
 
 def extra_runtime_cases(d: dict, root: Path) -> None:
