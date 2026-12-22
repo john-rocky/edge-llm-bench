@@ -1,0 +1,320 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 2444600 kB
+VmRSS:	 2444600 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3859200
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+VmHWM:	 2498880 kB
+VmRSS:	 2498880 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 3763200
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3513600 4185600
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3398400
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3187200 3129600
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2899200 2880000
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2496000 2438400
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2499392 kB
+VmRSS:	 2499392 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501056 kB
+VmRSS:	 2501056 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501056 kB
+VmRSS:	 2501056 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501056 kB
+VmRSS:	 2501056 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501056 kB
+VmRSS:	 2501056 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2501056 kB
+VmRSS:	 2501056 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501184 kB
+VmRSS:	 2501184 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501184 kB
+VmRSS:	 2501184 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501184 kB
+VmRSS:	 2501184 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2227200 2227200
+VmHWM:	 2501184 kB
+VmRSS:	 2501184 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501184 kB
+VmRSS:	 2501184 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 2501184 kB
+VmRSS:	 2501184 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+CPUMAX 2745600 2668800
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+CPUMAX 1996800 1977600
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501312 kB
+VmRSS:	 2501312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2501440 kB
+VmRSS:	 2501440 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-1.7B-GGUF_Qwen3-1.7B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+Okay, the user wants me to list 25 distinct things that on-device AI can do that a cloud model can't. They also want each item explained with two sentences. Let me start by recalling what I know about on-device AI versus cloud-based models.
+
+First, on-device AI can process data locally, which means it doesn't rely on the cloud for computation. That's important for privacy and latency. For example, a phone can run a model without internet, which is useful for real-time applications.
+
+Another point is that on-device AI can make decisions in real-time. If a phone needs to recognize a face or detect a gesture, it can do it instantly without waiting for a cloud response. That's crucial for things like augmented reality or voice assistants.
+
+Also, on-device AI can handle sensitive data locally, which is better for privacy. The cloud might store data, which could be a security risk. So, local processing is a big advantage here.
+
+I should think of other aspects. Maybe edge computing, where the AI is on the device itself, not in the cloud. That allows for faster responses and reduces dependency on the internet.
+
+Another thing is that on-device AI can adapt to the device's environment. For example, a phone's AI can
+
+[ Prompt: 47.4 t/s | Generation: 19.0 t/s ]
+
+
+Exiting...
+EXIT_CODE=0

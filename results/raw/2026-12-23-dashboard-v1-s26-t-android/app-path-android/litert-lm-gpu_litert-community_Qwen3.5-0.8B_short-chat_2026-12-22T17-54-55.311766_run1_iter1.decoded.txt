@@ -1,0 +1,6 @@
+In simple terms, **on-device AI** is AI that **runs directly on your phone, tablet, or computer** without needing you to send it data to a central server.
+
+Here is a breakdown of why this is important:
+
+*   **Speed & Privacy:** Because the processing happens locally, the model runs faster and uses less electricity. More importantly, you are **private**—your data never leaves your device, so you don't have to worry about data theft or cloud privacy issues.
+*   **Real-time Decision Making:** It can make decisions instantly, like recognizing a face in real-time or calculating a price in your

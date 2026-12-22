@@ -1,0 +1,88 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1521364 kB
+VmRSS:	 1521364 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 3046908 kB
+VmRSS:	 3046908 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4084860 kB
+VmRSS:	 4084860 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4503968 kB
+VmRSS:	 4503968 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4507040 kB
+VmRSS:	 4507040 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4507040 kB
+VmRSS:	 4507040 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4339200
+VmHWM:	 4507168 kB
+VmRSS:	 4507168 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+VmHWM:	 4507168 kB
+VmRSS:	 4507168 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4507168 kB
+VmRSS:	 4507168 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 3974400
+VmHWM:	 4507168 kB
+VmRSS:	 4507168 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4070400
+VmHWM:	 4507168 kB
+VmRSS:	 4507168 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 4507168 kB
+VmRSS:	 4507168 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4185600
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\|/-\|/ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+Imagine you have a really smart assistant, like a personal helper, but instead of sending all your information to a giant computer in the cloud (like a big server on the internet), **the smart assistant lives right on your device**—your phone, your laptop, or your smart speaker.
+
+**That's what "on-device AI" means.**
+
+Here’s a breakdown using simple analogies:
+
+### The Traditional Way (Cloud AI)
+
+* **Analogy:** Calling a professional consultant.
+* **How it works:** You ask a complex question (e.g., "Analyze this huge video and tell me the
+
+[ Prompt: 135.3 t/s | Generation: 29.3 t/s ]
+
+
+Exiting...
+EXIT_CODE=0

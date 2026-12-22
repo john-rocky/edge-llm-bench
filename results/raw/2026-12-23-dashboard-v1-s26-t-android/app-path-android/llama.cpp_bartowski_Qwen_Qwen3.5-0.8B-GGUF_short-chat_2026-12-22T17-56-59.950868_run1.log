@@ -1,0 +1,61 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	 1247340 kB
+VmRSS:	 1247340 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1271788 kB
+VmRSS:	 1270988 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1271788 kB
+VmRSS:	 1270988 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+VmHWM:	 1271788 kB
+VmRSS:	 1271116 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4262400
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/bartowski_Qwen_Qwen3.5-0.8B-GGUF_Qwen_Qwen3.5-0.8B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+**On-device AI** is a type of artificial intelligence where the model runs entirely on your computer's hardware, without ever sending its data to a cloud server.
+
+Here is a simple breakdown of how it works:
+
+### 1. The Core Concept
+In the cloud, AI models are trained on massive amounts of data from people everywhere. When you use an app, the model processes that data and sends the results back to the cloud.
+
+In **on-device AI**, the model is trained on your specific data and then runs that specific model locally on your device. It does not send the data anywhere else.
+
+### 2
+
+[ Prompt: 242.2 t/s | Generation: 72.3 t/s ]
+
+
+Exiting...
+EXIT_CODE=0
