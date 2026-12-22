@@ -1,0 +1,42 @@
+{
+ "ref": "litert-community/MiniCPM5-2B/minicpm_wi4c_wi8_afp32.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "c092abe5062ea7fe148d144dea52eb966b3b5652bd886d8e89aada244d9fb32c",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "062303.305422",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "I can help you with various tasks. How would you like me to assist you? Here are some common ways I can help:\n\n1. **Generate content**: I can help you create text, such as articles, stories, or creative writing.\n2. **Answer questions**: I can provide information, explanations, or solutions to your questions.\n3. **Brainstorm ideas**: I can help you come up with ideas for projects, events, or problems.\n4. **Learn new concepts**: I can assist you in learning new topics or concepts.\n5. **Provide support**: I can offer support, encouragement, or guidance in various situations.\n\nPlease let me know what you need, and I'll do my best to assist you.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "I can help you with various tasks. How would you like me to assist you? Here are some common ways I can help:\n\n1. **Generate content**: I can help you create text, such as articles, stories, or creative writing.\n2. **Answer questions**: I can provide information, explanations, or solutions to your questions.\n3. **Brainstorm ideas**: I can help you come up with ideas for projects, events, or problems.\n4. **Learn new concepts**: I can assist you in learning new topics or concepts.\n5. **Provide support**: I can offer support, encouragement, or guidance in various situations.\n\nPlease let me know what you need, and I'll do my best to assist you.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "I can help you with various tasks. How would you like me to assist you? Here are some common ways I can help:\n\n1. **Generate content**: I can help you create text, such as articles, stories, or creative writing.\n2. **Answer questions**: I can provide information, explanations, or solutions to your questions.\n3. **Brainstorm ideas**: I can help you come up with ideas for projects, events, or problems.\n4. **Learn new concepts**: I can assist you in learning new topics or concepts.\n5. **Provide support**: I can offer support, encouragement, or guidance in various situations.\n\nPlease let me know what you need, and I'll do my best to assist you.",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "I can help you with various tasks. How would you like me to assist you? Here are some common ways I can help:\n\n1. **Generate content**: I can help you create text, such as articles, stories, or creative writing.\n2. **Answer questions**: I can provide information, explanations, or solutions to your questions.\n3. **Brainstorm ideas**: I can help you come up with ideas for projects, events, or problems.\n4. **Learn new concepts**: I can assist you in learning new topics or concepts.\n5. **Provide support**: I can offer support, encouragement, or guidance in various situations.\n\nPlease let me know what you need, and I'll do my best to assist you.",
+   "hit_the_limit": false,
+   "right": false
+  }
+ ],
+ "result": "fail"
+}

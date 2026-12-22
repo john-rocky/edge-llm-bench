@@ -1,0 +1,42 @@
+{
+ "ref": "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm",
+ "runtime": "litert-lm",
+ "sha256": "bb1dcd5b1f7616fc94b60965394352497f1941ae161f88ef662e3bd2c7620f3b",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "065318.730035",
+ "token_limit": 1024,
+ "engine": "litert-lm 0.21.0",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "<|message_model|><|message_model|><|content_text|>The capital of France is Paris.<|end_message|>",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "<|message_model|><|message_model|><|content_text|>42<|end_message|>",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "<|message_model|><|message_model|><|content_text|>Tuesday<|end_message|>",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "<|message_model|><|message_model|><|content_text|>H2O<|end_message|>",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "fail"
+}
