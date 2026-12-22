@@ -139,8 +139,10 @@ function Stage-Tools {
     Copy-Item "$bin\runtime\engine\litert_lm_main.exe" $EngineDir
     # what the tag holds: five DLLs at v0.19.0, webgpu_dawn.dll alone at v0.21.0
     Get-ChildItem "$Src\prebuilt\windows_x86_64" -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $EngineDir }
-    $dispatch = Get-ChildItem "$bin\external\litert" -Recurse -Filter LiteRtDispatch.dll -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $dispatch) { Stop-Build "no LiteRtDispatch.dll under $bin\external\litert" }
+    # LiteRtDispatch.dll at v0.19.0, LiteRtDispatch_IntelOpenvino.dll at v0.21.0; it keeps the name the tag gave it
+    $dispatch = Get-ChildItem "$bin\external\litert" -Recurse -File -Filter LiteRtDispatch*.dll -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match "^LiteRtDispatch(_IntelOpenvino)?\.dll$" } | Select-Object -First 1
+    if (-not $dispatch) { Stop-Build "no Intel LiteRtDispatch library under $bin\external\litert" }
     Copy-Item $dispatch.FullName $EngineDir
     if ($DxcDir) {
         foreach ($dll in "dxcompiler.dll", "dxil.dll") {
