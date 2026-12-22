@@ -1,0 +1,14 @@
+1. **Local voice recognition**
+On-device AI can transcribe and understand spoken commands directly within the phone without requiring an internet connection. This means users can navigate apps, set reminders, or send messages using their voice while traveling in areas with poor or no cellular coverage.
+
+2. **Real-time translation**
+A phone's local models can translate text and speech instantly between dozens of languages using the device's neural processing units. Because the computation happens offline, users can communicate across language barriers without waiting for network requests or incurring data charges.
+
+3. **Personalized image recognition**
+Device AI can identify objects, people, landmarks, and text within a captured photo or video frame using models trained locally. This allows users to tag photos, create visual memories, and understand their surroundings without uploading private imagery to a remote server.
+
+4. **Context-aware assistant actions**
+Local AI can execute tasks such as setting alarms, adjusting screen brightness, or launching apps based on the phone's current location and calendar. These actions respond to the user's immediate environment without needing to query a central cloud database.
+
+5. **Privacy-preserving data analysis**
+On-device models can analyze personal contacts, messages, and app usage to detect patterns and offer relevant suggestions. Since

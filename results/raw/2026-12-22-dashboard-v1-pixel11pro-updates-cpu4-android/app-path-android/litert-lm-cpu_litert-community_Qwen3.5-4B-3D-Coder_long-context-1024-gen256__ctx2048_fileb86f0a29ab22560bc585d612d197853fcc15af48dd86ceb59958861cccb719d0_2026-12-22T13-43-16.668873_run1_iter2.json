@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "id": "0cc76366-e149-4974-bd1d-ebf4820524e9",
+  "runtime": "litert-lm-cpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/Qwen3.5-4B-3D-Coder",
+    "quantization": "unrecorded (artifact name carries no quant label)",
+    "file": "litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm",
+    "sha256": "9e4dba63891773e1ebcfb977004d709235535a5b5518936acc7eca92ec4728e0",
+    "bytes": 2710552576
+  },
+  "task": "long-context-1024-gen256",
+  "timestamp": "2026-12-22T13:43:16Z",
+  "device": {
+    "modelIdentifier": "Pixel 11 Pro",
+    "systemName": "Android",
+    "systemVersion": "17",
+    "securityPatch": "2026-12-05",
+    "soc": "Tensor G6",
+    "product": "grizzly",
+    "batteryLevel": 1.0,
+    "batteryState": "charging",
+    "serialSha256": "91fcc2bf0320c803a2ee0d8dc212d3d6b83985df13a1e69be5f31f18a5de20f8"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "taskset 7c",
+    "cpusAllowedList": "2-6",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 2649,
+        "start": 2649,
+        "hw": 2649,
+        "cpus": "0-1"
+      },
+      "policy2": {
+        "min": 2899,
+        "start": 3379,
+        "hw": 3379,
+        "cpus": "2-5"
+      },
+      "policy6": {
+        "min": 3571,
+        "start": 4109,
+        "hw": 4109,
+        "cpus": "6"
+      }
+    },
+    "contextTokens": 2048,
+    "promptVersion": "noref-2026-10-19",
+    "thinking": false,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 1,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 333.2,
+    "exitCode": 0,
+    "ynnpackMode": "auto",
+    "ynnpackLines": {
+      "ops": 0,
+      "partitions": 0
+    },
+    "cpuKernels": "xnnpack",
+    "ynnpackRequested": "default",
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "b686d342-21ab-486c-b99c-3d0acff2b689",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 35.3,
+    "batteryTemperatureFinalC": 37.6,
+    "batteryLevelFinal": 1.0,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 256,
+    "engineCommand": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3.5-4B-3D-Coder_Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --enable_thinking=false",
+    "allocationWitnessTokens": [
+      2048
+    ],
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "iterationIndex": 2,
+    "regime": "warm",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 1121,
+      "distinctWords": 142,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "a2c6bfaaaaf11e1a34a0676367e8f37d3cc719b54716863e34d1f593d880187a"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "light",
+    "memoryMedianResidentMB": 5053.4375,
+    "memoryPeakResidentMB": 5056.3828125,
+    "firstEver": false,
+    "firstTokenLatencyMS": 53700.0,
+    "promptTokensPerSecond": 25.52,
+    "decodeTokensPerSecond": 2.23,
+    "promptTokenCount": 1359,
+    "generatedTokenCount": 256,
+    "coldRun": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu_litert-community_Qwen3.5-4B-3D-Coder_long-context-1024-gen256__ctx2048_fileb86f0a29ab22560bc585d612d197853fcc15af48dd86ceb59958861cccb719d0_2026-12-22T13-43-16.668873_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "decodedText": "litert-lm-cpu_litert-community_Qwen3.5-4B-3D-Coder_long-context-1024-gen256__ctx2048_fileb86f0a29ab22560bc585d612d197853fcc15af48dd86ceb59958861cccb719d0_2026-12-22T13-43-16.668873_run1_iter2.decoded.txt"
+  }
+}

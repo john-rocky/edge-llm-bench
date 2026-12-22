@@ -1,0 +1,14 @@
+1. **Local voice recognition**
+On-device AI can transcribe and understand spoken commands directly within the phone without requiring an internet connection. This means users can navigate apps, set reminders, or launch applications using their voice while offline, a capability unavailable to cloud-only models.
+
+2. **Real-time translation**
+Phone-based neural machine translation processes language conversion locally, allowing users to communicate across borders instantly without network delays. Cloud models cannot offer this same level of immediate response when the device is disconnected from the internet.
+
+3. **Context-aware photo editing**
+Built-in image processing algorithms analyze a photo's subject, lighting, and composition locally to apply filters and enhancements. These adjustments happen instantly on the device, whereas cloud-based image tools would require uploading the file and waiting for a server response.
+
+4. **Privacy-focused personal data analysis**
+On-device models can examine contacts, messages, and calendar events to identify patterns and suggest actions without exposing that information to remote servers. Cloud models inherently require data transmission, creating a potential privacy risk that local processing avoids.
+
+5. **Autonomous gesture controls**
+Modern phones use local computer vision to interpret hand gestures and finger movements for direct app control. Cloud models cannot execute these controls in real time because the necessary visual
