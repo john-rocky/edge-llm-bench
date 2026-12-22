@@ -427,9 +427,16 @@ def passed(f: dict) -> bool:
     return {a["result"] for a in answers.values()} == {"pass"}
 
 
-def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
+# The GPU file form the pinned LiteRT-LM (0.21.0) runs on these platforms, taken first there: the cards name it for the
+# GPU, and it was loaded and timed on the Mac GPU with 0.21.0 (2026-12-21). A platform joins once it was seen to load there.
+GPU_FORM = {"mac": "_gpu_composite_v0200"}
+OLD_GPU_FORM = "_gpu_composite_v0190"  # does not load on the pinned engine: no row runs it, whatever else failed
+
+
+def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | None = None) -> dict | None:
     """The file a row runs: one that passed the answer check. For LiteRT-LM a plain file first, as the weekly tables run:
-    a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19)."""
+    a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19).
+    A GPU row of a platform in GPU_FORM takes that form first, and the plain file where no such file passed."""
     candidates = members(m, s, runtime)
     if not candidates:
         return None
@@ -437,7 +444,9 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
         | {sha for (_, sha, _), got in records().items() if any(a["result"] == "fail" for a in got.values())}
     files = [f for f in candidates if passed(f) and f["sha256"] not in failed]  # also under another name
     if runtime == "litert-lm":
-        files.sort(key=lambda f: ("gpu" in f["file"].lower(), f["file"]))
+        files = [f for f in files if OLD_GPU_FORM not in f["file"]]
+        form = GPU_FORM.get(platform) if backend == "gpu" else None
+        files.sort(key=lambda f: (not (form and form in f["file"]), "gpu" in f["file"].lower(), f["file"]))
     if runtime == "executorch":
         files.sort(key=lambda f: f["backend"] != "xnnpack")  # one pick for both Mac and Android when available
     return files[0] if files else None
@@ -564,7 +573,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                         opts.append(f"backend={backend}")
                         if backend == "gpu":
                             opts.append(f"engine-build={gpu_build()}")
-                    arms.append((r, pick(m, s, r, backend), opts))
+                    arms.append((r, pick(m, s, r, backend, platform), opts))
             unchecked = [r for r in model_files.RUNTIMES if pick(m, s, r) is None]
             if unchecked:
                 lines += ["", f"# --- {m['name']} {s}: no rows, no file that passed the answer check: {', '.join(unchecked)}"]

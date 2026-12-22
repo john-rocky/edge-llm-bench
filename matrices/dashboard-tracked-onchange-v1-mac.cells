@@ -132,13 +132,13 @@ mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x2
 # --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Hy-MT3-1.8B w8 ---
-#   litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8.litertlm revision df61635c9b4b content 3f85ee21ad6b
+#   litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm revision df61635c9b4b content 2ad0c8131cc5
 #   tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0.gguf revision 02969629feae content 03e246991a57
 #   mlboydaisuke/Hy-MT3-1.8B-MLX-w8 revision 6c570d246d60 content 29760e4a35be
-mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
@@ -147,13 +147,13 @@ mac mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 native-benchmark-1024x256 runs=4 c
 # --- LFM3-Omni-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift. No file is made for it: mlx-lm 0.32.2 does not know the model type lfm3_omni, so no MLX folder
 
 # --- Qwen3.5 2B w8 ---
-#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8.litertlm revision 35ec14774165 content c2438cb9c050
+#   litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm revision 35ec14774165 content 3310d2c2694c
 #   unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0.gguf revision f6d5376be1ed content 1b04acba8248
 #   mlx-community/Qwen3.5-2B-8bit revision 562fb8ea19bb content 4cb5a6b04aa2
-mac litert-lm litert-community/Qwen3.5-2B long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-2B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-2B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-2B/Qwen3.5-2B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-2B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
@@ -280,35 +280,35 @@ mac mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 run
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Qwen3.5-4B-3D-Coder w4h8 ---
-#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm revision 1a0bb539dd7e content 9e4dba638917
+#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm revision 1a0bb539dd7e content db758a1df202
 #   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf revision cb4d5877f7cf content 51a8e651aa5e
 #   mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 revision c44f2c71eaac content 9cf215f49ea5
-mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 4B w8 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm revision fa0e0f255647 content f04cff86142c
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200.litertlm revision fa0e0f255647 content 01af83106fee
 #   ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf revision 8d43d974efc4 content 1b19cef95f45
 #   mlx-community/Qwen3.5-4B-MLX-8bit revision 5319bbbe4f1c content cebd6478a614
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-4B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-4B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 4B w4h8 ---
-#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision fa0e0f255647 content 878e5d1926ec
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm revision fa0e0f255647 content 50bdbc9196d2
 #   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content 4b9aaa7d3179
 #   mlboydaisuke/Qwen3.5-4B-MLX-w4h8 revision 19dd6ffc65f2 content 5a0e4e044d62
-mac litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
@@ -360,35 +360,35 @@ mac mlx-swift mlx-community/Ministral-3-8B-Instruct-2512-8bit native-benchmark-1
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Ornith-1.5-9B (Q4_K_M) w8 ---
-#   litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8.litertlm revision 80566d6a2686 content 04d420cb65fb
+#   litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200.litertlm revision 80566d6a2686 content 4ad578ede8f4
 #   ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0.gguf revision abdd624b12eb content 22086870b009
 #   ornith-ai/Ornith-1.5-9B-MLX-8bit revision b4b70543d60c content 30fa7d96211e
-mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 9B w8 ---
-#   litert-community/Qwen3.5-9B/Qwen3.5-9B_int8.litertlm revision 025ba70a2989 content 93b43cc888ab
+#   litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200.litertlm revision 025ba70a2989 content ffb51b359d28
 #   unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf revision 3885219b6810 content 809626574d0c
 #   mlx-community/Qwen3.5-9B-MLX-8bit revision 84f7c2deea24 content 3288a4280db4
-mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 9B w4h8 ---
-#   litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4.litertlm revision 025ba70a2989 content 52261a4bf8bf
+#   litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200.litertlm revision 025ba70a2989 content 921388ae832d
 #   mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf revision 9eddac9d55e9 content 95c314156935
 #   mlboydaisuke/Qwen3.5-9B-MLX-w4h8 revision 81aeaef5eaaf content 8eea13b2ba54
-mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-9B-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-9B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 

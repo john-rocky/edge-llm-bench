@@ -239,6 +239,19 @@ def real_mit_terms() -> str:
     return text[text.index("Permission is hereby granted"):]
 
 
+def gpu_form_cases(d: dict) -> None:
+    """A Mac GPU row takes the pinned engine's GPU form, only when it passed; every other row keeps the plain file."""
+    m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3.5-4B"))
+    name = lambda **kw: ml.pick(m, "w8", "litert-lm", **kw)["file"]
+    plain, form = "Qwen3.5-4B_int8.litertlm", "Qwen3.5-4B_int8_gpu_composite_v0200.litertlm"
+    eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
+       [form, plain, plain, plain, plain], "only a Mac GPU row takes the GPU form")
+    next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"]["result"] = "fail"
+    eq(name(platform="mac"), plain, "a GPU form that failed its answers falls back to the plain file")
+    next(f for f in m["files"] if f["file"] == plain)["answers"]["cpu"]["result"] = "fail"
+    eq([ml.pick(m, "w8", "litert-lm", platform=p) for p in ("mac", None)], [None, None], "and never to a v0190 file")
+
+
 def extra_runtime_cases(d: dict, root: Path) -> None:
     """Use a real checked set, a small Hub and the usual answer-record loader and cell validator."""
     m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-0.6B"))
@@ -688,6 +701,7 @@ def main() -> int:
     rung_cases(d)
     with tempfile.TemporaryDirectory() as tmp:
         try:
+            gpu_form_cases(d)
             extra_runtime_cases(d, Path(tmp))
         finally:
             ml.records.cache_clear()
