@@ -34,7 +34,10 @@ RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "uzu",
             # ONNX Runtime GenAI on a published GenAI folder (docs/ortgenai-arm-v1.md):
             # scripts/ortgenai_mac.py on the Mac, android/bench/run_cell.py on Android
-            "onnxruntime-genai"}
+            "onnxruntime-genai",
+            # Python MLX (mlx + mlx-metal + mlx-lm) in a registered venv, the pinned release and a
+            # newer one beside it (Mac only; scripts/mlxlm_mac.py, docs/dashboard-cells-v1.md)
+            "mlx-lm"}
 TASKS = {"short-chat", "long-context-512", "long-context-1024",
          "long-context-1024-gen256", "long-context-2048-gen256", "long-context",
          # the 2048 blocks with a tail that calls them filler (scripts/gen_task_prompts.py
@@ -54,6 +57,8 @@ TASKS = {"short-chat", "long-context-512", "long-context-1024",
          # scripts/vl_response_mac.py TASK_SETS) and TTS real-time factor over a pinned text
          # (docs/tts-rtf-v1.md; scripts/tts_rtf_mac.py TASK_SETS).
          "vl-describe-catcouch-gen64", "tts-rtf-libri1272-2sent"}
+# the Mac runtimes whose beside= lines bench_matrix_mac.sh runs (mac_cells drops the others)
+MAC_BESIDE_RUNTIMES = ("executorch", "mlx-lm")
 ASR_TASK = re.compile(r"^asr-rtf-")
 VL_TASK = re.compile(r"^vl-")
 TTS_TASK = re.compile(r"^tts-rtf-")
@@ -124,6 +129,26 @@ COREAI_STOCK_ID = re.compile(r"^core-ai/.+-stock-ctx(\d+|default)(?:-[a-z0-9]+)?
 ORTGENAI_BACKENDS = {"mac": {"cpu", "webgpu"}, "android": {"cpu"}, "ios": {"cpu"}}
 ORTGENAI_TASKS = {"short-chat", "long-context-1024-gen256"}
 HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
+# mlx-lm: the tasks of v1 and the registries its versions come from (scripts/mlxlm_mac.py)
+MLXLM_TASKS = {"short-chat", "long-context-1024-gen256"}
+LOCK_PATH = os.path.join(ROOT, "environment.lock.json")
+BESIDE_PINS_PATH = os.path.join(ROOT, "ops", "beside-pins.json")
+
+
+def mlxlm_versions(lock_path=LOCK_PATH, pins_path=BESIDE_PINS_PATH):
+    """(the pinned MLX release of the mlx-lm arm, the releases registered beside it); None and an
+    empty set for a registry that has none."""
+    try:
+        with open(lock_path) as fh:
+            pinned = json.load(fh)["arms"]["mlx-lm"]["mac"]["engine_version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pinned = None
+    try:
+        with open(pins_path) as fh:
+            beside = set((json.load(fh).get("mlx-lm") or {}).keys())
+    except (OSError, ValueError, AttributeError):
+        beside = set()
+    return pinned, beside
 # schedule.json device platform -> cells-file platform token
 SCHEDULE_PLATFORM = {"iphone": "ios"}
 
@@ -356,8 +381,39 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       "(quant-per-arm-rule: the recipe travels with the row)")
                     if not local and not HF_REVISION.match(opts.get("revision", "")):
                         errors.append(f"{where}: onnxruntime-genai needs revision=<the 40-hex HF commit of the repo>")
+            elif rt == "mlx-lm":
+                # One local MLX folder per row (file=, absolute or ~) or the HF cache snapshot of one
+                # commit (revision=): the instrument never downloads. The version is the registry's:
+                # the pin, or beside=<a release ops/beside-pins.json registers under mlx-lm>.
+                if plat != "mac":
+                    errors.append(f"{where}: mlx-lm v1 is Mac-only (scripts/mlxlm_mac.py)")
+                if task not in MLXLM_TASKS:
+                    errors.append(f"{where}: mlx-lm v1 tasks are {', '.join(sorted(MLXLM_TASKS))} (got {task!r})")
+                if not opts.get("exclude"):
+                    has_file, has_rev = bool(opts.get("file")), bool(opts.get("revision"))
+                    if has_file == has_rev:
+                        errors.append(f"{where}: mlx-lm needs exactly one of file=<local MLX folder> or "
+                                      "revision=<the 40-hex HF commit of the repo>")
+                    elif has_file and not opts["file"].startswith(("/", "~")):
+                        errors.append(f"{where}: mlx-lm file= is a local folder path (absolute or ~)")
+                    elif has_rev and not HF_REVISION.match(opts["revision"]):
+                        errors.append(f"{where}: mlx-lm revision= must be a 40-hex HF commit")
+                for key in ("backend", "context-tokens", "max-tokens", "output-cap", "engine-build", "recipe"):
+                    if key in opts:
+                        errors.append(f"{where}: mlx-lm takes no {key}= (one GPU backend, the task budget, "
+                                      "the folder's own allocation)")
+                if int(opts.get("runs", "1")) < 1:
+                    errors.append(f"{where}: mlx-lm runs must be positive")
+                if opts.get("beside"):
+                    pinned, registered = mlxlm_versions()
+                    if opts["beside"] == pinned:
+                        errors.append(f"{where}: beside={opts['beside']} is the pinned mlx-lm release "
+                                      "(environment.lock.json arms.mlx-lm.mac)")
+                    elif opts["beside"] not in registered:
+                        errors.append(f"{where}: beside={opts['beside']} is not an mlx-lm release in "
+                                      f"ops/beside-pins.json (registered: {', '.join(sorted(registered)) or 'none'})")
             elif "revision" in opts:
-                errors.append(f"{where}: revision= is for onnxruntime-genai or Mac LiteRT-LM NPU cells only")
+                errors.append(f"{where}: revision= is for onnxruntime-genai, mlx-lm or Mac LiteRT-LM NPU cells only")
             if rt == "core-ai":
                 # The stock arm (docs/coreai-arm-v1.md): Apple's own exports on the stock path stamp
                 # core-ai-ane (CoreAIRuntime.recordRuntimeLabel), so backend=ane names the arm and
@@ -596,7 +652,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       f"{dev.get('platform')} device; the row is {plat}")
             # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
-            if (catalog is not None and plat not in ("android", "windows") and rt != "uzu"
+            if (catalog is not None and plat not in ("android", "windows") and rt not in ("uzu", "mlx-lm")
                     and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):
@@ -645,8 +701,8 @@ def measured_mac_rows_from_lines(lines, source):
         if plat != "mac" or opts.get("anchor") == "1" or opts.get("exclude") or opts.get("manual") == "1":
             continue
         # exclude-on= is Android-only. The Mac runs those rows on every device.
-        # bench_matrix_mac.sh's mac_cells runs beside releases only for ExecuTorch.
-        if "beside" in opts and rt != "executorch":
+        # bench_matrix_mac.sh's mac_cells runs beside releases only for ExecuTorch and mlx-lm.
+        if "beside" in opts and rt not in MAC_BESIDE_RUNTIMES:
             continue
         rows[canonical_cell_line(plat, rt, mid, task, opts)] += 1
     return rows

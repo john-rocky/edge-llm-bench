@@ -670,6 +670,12 @@ def registry_pin(platform, runtime, pins, lock, day=None):
         return None, "no registry entry"
     if platform == "mac" and runtime == "litert-lm-npu":
         return None, "side build (LiteRT-LM Python package with Apple CoreAI dispatch)"
+    if platform == "mac" and runtime == "mlx-lm":
+        # Python MLX: the pinned core release (scripts/mlxlm_mac.py checks the venv and libraries against it)
+        block = (arms.get("mlx-lm") or {}).get("mac") or {}
+        if not block.get("engine_version"):
+            return None, "no environment.lock.json arms.mlx-lm.mac"
+        return block["engine_version"], f"environment.lock.json arms.mlx-lm.mac.engine_version (since {block.get('since')})"
     if runtime in ("litert-lm", "litert-lm-cpu"):
         litert = arms.get("litert-lm") or {}
         block = (litert.get(platform) or {}) if platform in ("mac", "ios") else {}

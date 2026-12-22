@@ -1,0 +1,501 @@
+#!/usr/bin/env python3
+"""Mac mlx-lm cells: Python MLX (mlx + mlx-metal + mlx-lm) in a named venv, the pinned MLX release
+and a newer one beside it in the same session (docs/dashboard-cells-v1.md, "MLX in two versions").
+
+  ~/venvs/mlx0325/bin/python scripts/mlxlm_mac.py --model-id mlx-community/gemma-4-e2b-it-4bit \\
+      --revision <40-hex> --task long-context-1024-gen256 --runs 3 --output results/raw/<campaign>/<cell>.jsonl
+  ~/venvs/mlx0330/bin/python scripts/mlxlm_mac.py ... --beside 0.33.0 ...
+
+Which environment a cell runs in is registered, never guessed: the pinned one is
+environment.lock.json arms.mlx-lm.mac, a beside=<version> line's is ops/beside-pins.json "mlx-lm"
+(or BENCH_EXTRA_PINS). Before anything loads, the interpreter's installed mlx, mlx-metal and
+mlx-lm versions and the sha256 of the engine libraries (mlx/core, libmlx.dylib, mlx.metallib)
+must equal that entry; otherwise nothing runs (exit 75, the reason on stderr). Every record
+stamps engineVersion = the entry's engine_version (the MLX core release: the version a cells
+line names) and all package versions in conditions.engines, so a pinned and a beside record of
+one model never meet in one cell.
+
+The measurement is mlx-lm's own `benchmark` loop: one model load, one unmeasured warm-up
+generation, then --runs timed generations in the same process (all warm: metrics.coldRun false). Each decodes exactly the
+task budget (prompts/text/budgets.tsv) with the stop tokens emptied, greedy, prefill step 2048.
+The prompt is the task's text (prompts/text/<task>.txt) as one user turn under the model
+folder's own chat template. prefillTokensPerSecond / decodeTokensPerSecond are mlx-lm's
+prompt_tps / generation_tps; memoryPeakAllocatedMB is mx.get_peak_memory() (reset per run) / 1e6.
+
+The model is a local folder: --file <folder>, or the Hugging Face cache snapshot of --revision
+(HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub). Nothing is downloaded
+(HF_HUB_OFFLINE=1); a folder that is not staged exits 75 before anything loads.
+
+Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = not staged or not the
+registered environment (nothing ran), 2 = usage. --print-python prints the registered
+interpreter of the pinned or --beside environment (stdlib only; the Mac runner asks it).
+"""
+import argparse
+import datetime as dt
+import hashlib
+import importlib.metadata
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import re
+import shlex
+import subprocess
+import sys
+import time
+import uuid
+
+REPO = Path(__file__).resolve().parents[1]
+STAMP = "mlx-lm-mac-v1-2026-12-23"
+RUNTIME = "mlx-lm"
+TASKS = ("short-chat", "long-context-1024-gen256")
+PACKAGES = ("mlx", "mlx-metal", "mlx-lm")
+# the engine build: every entry hashes these (relative to the folder holding the mlx package)
+LIBRARIES = ("mlx/core.cpython-314-darwin.so", "mlx/lib/libmlx.dylib", "mlx/lib/mlx.metallib")
+PREFILL_STEP = 2048
+WARMUP = 1
+EXIT_NOT_STAGED = 75
+HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
+MEMORY_BASIS = "mx.get_peak_memory() after mx.reset_peak_memory() before the run, / 1e6 (MLX allocator high-water)"
+DEFINITIONS = ("mlx_lm.stream_generate's last response: prompt_tps = prompt tokens / prefill seconds, "
+               "generation_tps = generated tokens / decode seconds (mlx_lm benchmark's figures)")
+
+
+class NotStaged(Exception):
+    """The cell cannot run as registered: nothing loads, the runner logs SKIPPED with this reason."""
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_entry(lock_path, pins_path, beside):
+    """The registered environment of the cell -> (entry dict, pinned engine_version). The pinned
+    one is environment.lock.json arms.mlx-lm.mac; a beside version's is the "mlx-lm" section of
+    the extra registry. That registry only adds labels: one equal to the pin is refused."""
+    lock = json.loads(Path(lock_path).read_text())
+    try:
+        pinned = lock["arms"][RUNTIME]["mac"]
+    except KeyError:
+        raise NotStaged(f"{lock_path}: no arms.{RUNTIME}.mac entry")
+    if not beside:
+        return pinned, pinned["engine_version"]
+    if beside == pinned["engine_version"]:
+        raise NotStaged(f"beside={beside} is the pinned version (a beside line names a newer release)")
+    extra = json.loads(Path(pins_path).read_text())
+    entry = (extra.get(RUNTIME) or {}).get(beside)
+    if not isinstance(entry, dict):
+        raise NotStaged(f"beside={beside} is not registered in {pins_path} ({RUNTIME})")
+    if entry.get("engine_version", beside) != beside:
+        raise NotStaged(f"{pins_path} {RUNTIME} {beside}: engine_version {entry.get('engine_version')!r} differs")
+    return entry, pinned["engine_version"]
+
+
+def registered_python(entry, beside):
+    """The venv interpreter of an entry; MLXLM_PYTHON (pinned) or MLXLM_PYTHON_<version, dots as
+    underscores> (beside) names another one. The instrument checks it either way."""
+    key = "MLXLM_PYTHON" + (("_" + beside.replace(".", "_")) if beside else "")
+    if os.environ.get(key):
+        return os.environ[key]
+    return str(Path(os.path.expanduser(entry["venv"])) / "bin" / "python")
+
+
+def installed_versions():
+    out = {}
+    for name in PACKAGES + ("transformers",):
+        try:
+            out[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            out[name] = None
+    return out
+
+
+def site_root():
+    """The folder holding the mlx package (the base of the registry's library paths), found
+    without importing mlx.core."""
+    spec = importlib.util.find_spec("mlx")
+    if spec is None or not spec.submodule_search_locations:
+        return None
+    return Path(list(spec.submodule_search_locations)[0]).parent
+
+
+def imported_from_distribution(module, dist):
+    """Is the code `import <module>` would load the one the checked distribution installed (not a
+    copy earlier on sys.path, e.g. a PYTHONPATH checkout)? Compared by the module's folder."""
+    spec = importlib.util.find_spec(module)
+    if spec is None or not spec.origin:
+        return False
+    try:
+        installed = Path(importlib.metadata.distribution(dist).locate_file(module.split(".")[0]))
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    # mlx_lm/__init__.py lies in mlx_lm/, mlx/core.<ext> in mlx/: the top package's folder either way
+    return Path(spec.origin).parent.resolve() == installed.resolve()
+
+
+def check_environment(entry):
+    """Installed packages and engine libraries against the entry -> (versions, libraries) or NotStaged.
+    Every registered package version, the MLX core release named by engine_version, all of LIBRARIES
+    with their sha256, and the imported code's origin must match; nothing is assumed."""
+    have = installed_versions()
+    want = entry.get("packages") or {}
+    if want.get("mlx") != entry.get("engine_version") or want.get("mlx-metal") != entry.get("engine_version"):
+        raise NotStaged(f"registry entry {entry.get('engine_version')!r}: its mlx / mlx-metal versions "
+                        f"({want.get('mlx')} / {want.get('mlx-metal')}) are not its engine_version")
+    wrong = [f"{name} {have.get(name)} (registered {want.get(name)})"
+             for name in PACKAGES + tuple(n for n in want if n not in PACKAGES) if have.get(name) != want.get(name)]
+    if wrong:
+        raise NotStaged(f"not the registered environment ({sys.executable}): " + ", ".join(wrong))
+    for module, dist in (("mlx.core", "mlx"), ("mlx_lm", "mlx-lm")):
+        if not imported_from_distribution(module, dist):
+            raise NotStaged(f"`import {module}` does not load the installed {dist} {have[dist]} "
+                            "(another copy earlier on sys.path, e.g. PYTHONPATH)")
+    libraries = entry.get("engine_libraries") or {}
+    missing = [rel for rel in LIBRARIES if rel not in libraries]
+    if missing:
+        raise NotStaged(f"the registry entry does not hash {', '.join(missing)} (nothing to check that build against)")
+    root = site_root()
+    libs = {}
+    for rel, spec in sorted(libraries.items()):
+        path = root / rel if root else None
+        if path is None or not path.is_file():
+            raise NotStaged(f"engine library {rel} missing under {root}")
+        got = sha256(path)
+        if got != spec["sha256"]:
+            raise NotStaged(f"engine library {rel} sha256 {got[:16]}... is not the registered {spec['sha256'][:16]}...")
+        libs[rel] = got
+    return have, libs
+
+
+def hub_cache():
+    if os.environ.get("HF_HUB_CACHE"):
+        return Path(os.environ["HF_HUB_CACHE"])
+    if os.environ.get("HF_HOME"):
+        return Path(os.environ["HF_HOME"]) / "hub"
+    return Path.home() / ".cache" / "huggingface" / "hub"
+
+
+def model_folder(model_id, file, revision):
+    """The local MLX folder of the cell, or NotStaged. Never downloads."""
+    if file and revision:
+        raise NotStaged("file= and revision= name two folders: give one")
+    if file:
+        folder = Path(os.path.expanduser(file))
+    elif revision:
+        if not HF_REVISION.match(revision):
+            raise NotStaged(f"revision={revision!r} is not a 40-hex commit")
+        folder = hub_cache() / ("models--" + model_id.replace("/", "--")) / "snapshots" / revision
+    else:
+        raise NotStaged("an mlx-lm cell names its folder: file=<local folder> or revision=<40-hex HF commit>")
+    if not (folder / "config.json").is_file():
+        raise NotStaged(f"model folder not staged: {folder} (no config.json)")
+    weights = sorted(p for p in folder.iterdir() if p.name.endswith(".safetensors"))
+    if not weights:
+        raise NotStaged(f"model folder not staged: {folder} (no *.safetensors)")
+    if not any((folder / n).is_file() for n in ("tokenizer.json", "tokenizer.model", "tokenizer_config.json")):
+        raise NotStaged(f"model folder not staged: {folder} (no tokenizer)")
+    return folder, weights
+
+
+def quantization_label(config):
+    """The recipe from config.json (quant-per-arm-rule: visible in every row)."""
+    q = config.get("quantization") or config.get("quantization_config")
+    if not isinstance(q, dict):
+        return "mlx-unquantized (" + str(config.get("torch_dtype") or config.get("dtype") or "dtype unstated") + ")"
+    parts = [f"mlx-{q.get('mode', 'affine')}", f"{q.get('bits', '?')}bit", f"g{q.get('group_size', '?')}"]
+    mixed = sorted(k for k, v in q.items() if isinstance(v, dict))
+    if mixed:
+        parts.append(f"+{len(mixed)}-layer-overrides")
+    return "-".join(parts)
+
+
+def task_text(task):
+    return (REPO / "prompts" / "text" / f"{task}.txt").read_text()
+
+
+def task_budget(task):
+    budgets = dict(line.split() for line in (REPO / "prompts" / "text" / "budgets.tsv").read_text().splitlines()
+                   if line.strip() and not line.startswith("#"))
+    return int(budgets[task])
+
+
+def prompt_version(task):
+    versions = dict(line.split("\t") for line in (REPO / "prompts" / "text" / "versions.tsv").read_text().splitlines()
+                    if line.strip())
+    return versions.get(task)
+
+
+def sh(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def host_snapshot():
+    """Load and the CPU speed limit (pmset), as scripts/executorch_mac.py reads them; never assumed idle."""
+    m = re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", sh(["pmset", "-g", "therm"]))
+    limit = int(m.group(1)) if m else None
+    snap = {"loadAverage": list(os.getloadavg()), "cpuSpeedLimit": limit,
+            "thermal": "nominal" if (limit is None or limit >= 100) else f"throttled(cpu_speed_limit={limit})"}
+    try:
+        sys.path.insert(0, str(REPO / "scripts"))
+        from mac_host_busy import busy_others
+        snap["others"] = busy_others()
+    except Exception:  # an optional reading: its absence is recorded as None
+        snap["others"] = None
+    return snap
+
+
+def device_info():
+    mem = sh(["sysctl", "-n", "hw.memsize"])
+    return {"systemName": "macOS", "modelIdentifier": sh(["sysctl", "-n", "hw.model"]),
+            "chip": sh(["sysctl", "-n", "machdep.cpu.brand_string"]),
+            "systemVersion": f"Version {sh(['sw_vers', '-productVersion'])} (Build {sh(['sw_vers', '-buildVersion'])})",
+            "physicalMemoryMB": int(mem) // (1024 * 1024) if mem.isdigit() else None,
+            "batteryState": "unknown"}
+
+
+def text_check(text):
+    try:
+        sys.path.insert(0, str(REPO / "android" / "bench"))
+        import parsers
+        return dict(parsers.text_integrity(text), method="mlx-lm decoded text + parsers.text_integrity; full text retained")
+    except ImportError:
+        return {"ok": None, "flags": [], "method": "android/bench/parsers.py not importable: not checked"}
+
+
+def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
+    budget = ctx["budget"]
+    verdict = text_check(text)
+    flags = list(verdict.get("flags") or [])
+    if res["generation_tokens"] != budget:
+        flags.append(f"generated-{res['generation_tokens']}-of-{budget}")
+    for key in ("prompt_tps", "generation_tps", "peak_memory_bytes"):
+        value = res[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            flags.append(f"counter-{key}-not-positive-finite")
+            res = dict(res, **{key: None})
+    metrics = {"prefillTokensPerSecond": res["prompt_tps"], "decodeTokensPerSecond": res["generation_tps"],
+               "promptTokenCount": res["prompt_tokens"], "generatedTokenCount": res["generation_tokens"],
+               "firstTokenLatencyMS": 1000.0 * res["prompt_tokens"] / res["prompt_tps"] if res["prompt_tps"] else None,
+               "decodeTokensPerSecondWallClock": res["generation_tokens"] / wall if wall > 0 else None,
+               "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None,
+               "coldRun": False,
+               "harnessStamp": STAMP, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
+    metrics = {k: v for k, v in metrics.items() if v is not None}
+    conditions = {"warm": True, "regime": "warm", "warmupGenerations": WARMUP, "runIndex": index,
+                  "sampler": "greedy (mlx_lm stream_generate default sampler, temperature 0)",
+                  "maxOutputTokens": budget, "stopTokensIgnored": True, "firstStopIndex": first_stop,
+                  "prefillStepSize": PREFILL_STEP, "chatTemplate": ctx["chat_template"],
+                  "gpuAccelerator": "MLX Metal", "engines": ctx["engines"], "engineLibraries": ctx["libraries"],
+                  "pythonExecutable": sys.executable, "pythonVersion": platform.python_version(),
+                  "mlxPackageRoot": ctx["mlx_root"],
+                  "versionSlot": "beside" if args.beside else "pinned", "pinnedVersion": ctx["pinned_version"],
+                  "thermalInitial": before["thermal"], "thermalFinal": after["thermal"],
+                  "loadAverage": before["loadAverage"][0], "loadAverages": before["loadAverage"],
+                  "cpuSpeedLimit": before["cpuSpeedLimit"], "launchWallSeconds": round(wall, 3),
+                  "modelLoadSeconds": ctx["load_seconds"], "textCheck": verdict,
+                  "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+    if ctx["chat_template"] == "jinja":
+        # nothing is passed to the template (no enable_thinking): its own default decides, as the schema names it
+        conditions["thinking"] = "template-default"
+    if before.get("others") is not None:
+        conditions["busyOthers"] = before["others"]
+    if ctx["prompt_version"]:
+        conditions["promptVersion"] = ctx["prompt_version"]
+    if flags:
+        conditions["protocolFlags"] = flags
+    rel = (lambda p: os.path.relpath(p, REPO) if str(p).startswith(str(REPO)) else str(p))
+    model = {"id": args.model_id, "quantization": ctx["quantization"], "file": str(ctx["folder"])}
+    if args.revision:
+        model["hfRevision"] = args.revision
+    versions = ctx["engines"]
+    return {"schemaVersion": 1, "id": str(uuid.uuid4()),
+            "timestamp": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "runtime": RUNTIME, "engineVersion": ctx["engine_version"],
+            "engineArtifact": (f"mlx {versions['mlx']} + mlx-metal {versions['mlx-metal']} + mlx-lm {versions['mlx-lm']} "
+                               f"(libmlx.dylib sha256:{ctx['libraries'].get('mlx/lib/libmlx.dylib', '?')})"),
+            "model": model, "task": args.task, "device": ctx["device"], "conditions": conditions,
+            "metrics": metrics, "harnessStamp": STAMP, "decodedText": text, "outputSample": text[:4000],
+            "provenance": {"harness": "scripts/mlxlm_mac.py", "rawLog": rel(ctx["log"]), "campaign": rel(args.campaign_dir),
+                           "command": shlex.join([sys.executable] + sys.argv), "definitions": DEFINITIONS,
+                           "memoryBasis": MEMORY_BASIS, "modelFolder": str(ctx["folder"]),
+                           "modelWeights": ctx["weights"], "hostBefore": before, "hostAfter": after},
+            "status": "ok" if not flags and res["generation_tps"] else "failed"}
+
+
+def validate(rec):
+    try:
+        from jsonschema import Draft7Validator, FormatChecker
+    except ImportError:
+        return "jsonschema not importable: record written without schema validation"
+    schema = json.loads((REPO / "schema" / "result.v1.json").read_text())
+    Draft7Validator(schema, format_checker=FormatChecker()).validate(rec)
+    return None
+
+
+def prepare_prompt(tokenizer, text):
+    """One user turn under the folder's chat template (mlx-lm's tokenizer wrapper over the HF
+    tokenizer) -> (ids, "jinja" | "bare"). The template's own BOS stays; no second one is added."""
+    if getattr(tokenizer, "chat_template", None):
+        rendered = tokenizer.apply_chat_template([{"role": "user", "content": text}], tokenize=False,
+                                                 add_generation_prompt=True)
+        return tokenizer.encode(rendered, add_special_tokens=False), "jinja"
+    return tokenizer.encode(text), "bare"
+
+
+def run(args, entry, pinned_version, versions, libraries, folder, weights):
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    import mlx.core as mx
+    from mlx_lm import load, stream_generate
+
+    # the allocator high-water: top-level in current MLX, under mx.metal in older releases
+    reset_peak = getattr(mx, "reset_peak_memory", None) or mx.metal.reset_peak_memory
+    get_peak = getattr(mx, "get_peak_memory", None) or mx.metal.get_peak_memory
+    budget = task_budget(args.task)
+    log_path = args.output.with_suffix(".log")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    config = json.loads((folder / "config.json").read_text())
+    t0 = time.perf_counter()
+    model, tokenizer = load(str(folder))
+    load_seconds = round(time.perf_counter() - t0, 3)
+    prompt, chat_template = prepare_prompt(tokenizer, task_text(args.task))
+    eos = set(tokenizer.eos_token_ids)
+    tokenizer._eos_token_ids = set()  # as mlx_lm benchmark: no early stop, every run decodes the budget
+
+    def generate():
+        toks, last = [], None
+        for last in stream_generate(model, tokenizer, prompt, max_tokens=budget, prefill_step_size=PREFILL_STEP):
+            toks.append(last.token)
+        if last is None:
+            raise RuntimeError("stream_generate gave no response")
+        return last, toks
+
+    def write(rec):
+        note = validate(rec)
+        if note:
+            rec["provenance"]["schemaCheck"] = note
+        with args.output.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+
+    def failed_run(index, what, error, before, tic):
+        """A run that raised stays in the capture as a failed record (failed-runs-stay)."""
+        wall = time.perf_counter() - tic
+        res = {"prompt_tps": None, "generation_tps": None, "prompt_tokens": len(prompt), "generation_tokens": 0,
+               "peak_memory_bytes": None}
+        rec = build_record(args, ctx, index, res, "", None, wall, before, host_snapshot())
+        rec["conditions"].setdefault("protocolFlags", []).append(f"{what}: {type(error).__name__}: {error}"[:500])
+        # what the run did before it raised is unknown: no token count, no rate
+        for key in ("generatedTokenCount", "decodeTokensPerSecondWallClock"):
+            rec["metrics"].pop(key, None)
+        rec["status"] = "failed"
+        write(rec)
+        return f"Trial {index}: FAILED ({what}: {type(error).__name__}: {error})"
+
+    ctx = {"budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
+           "engines": dict(versions, python=platform.python_version()), "libraries": libraries,
+           "mlx_root": str(site_root()),
+           "folder": folder, "weights": [{"name": p.name, "bytes": p.stat().st_size} for p in weights],
+           "quantization": quantization_label(config), "chat_template": chat_template,
+           "prompt_version": prompt_version(args.task), "device": device_info(), "log": log_path,
+           "load_seconds": load_seconds}
+    with log_path.open("a", encoding="utf-8") as log:
+        log.write(f"{dt.datetime.now().isoformat()} {RUNTIME} {entry['engine_version']} {args.model_id} {args.task} "
+                  f"prompt_tokens={len(prompt)} budget={budget} load_s={load_seconds} eos={sorted(eos)}\n")
+        before, tic = host_snapshot(), time.perf_counter()
+        try:
+            generate()  # the unmeasured warm-up
+        except Exception as e:  # noqa: BLE001 - any engine error ends the cell, recorded
+            line = failed_run(0, "warm-up raised", e, before, tic)  # runIndex 0: no timed run started
+            print(line, flush=True)
+            log.write(line + "\n")
+            return 1
+        failed = False
+        for index in range(1, args.runs + 1):
+            if index > 1 and args.pause:
+                time.sleep(args.pause)
+            before = host_snapshot()
+            reset_peak()
+            tic = time.perf_counter()
+            try:
+                last, toks = generate()
+            except Exception as e:  # noqa: BLE001 - the run stays as failed; the later runs are not attempted
+                line = failed_run(index, "run raised", e, before, tic)
+                print(line, flush=True)
+                log.write(line + "\n")
+                return 1
+            wall = time.perf_counter() - tic
+            peak = get_peak()
+            after = host_snapshot()
+            res = {"prompt_tps": last.prompt_tps, "generation_tps": last.generation_tps,
+                   "prompt_tokens": getattr(last, "prompt_tokens", len(prompt)),
+                   "generation_tokens": last.generation_tokens, "peak_memory_bytes": peak}
+            first_stop = next((j for j, t in enumerate(toks) if t in eos), None)
+            text = tokenizer.decode(toks)
+            rec = build_record(args, ctx, index, res, text, first_stop, wall, before, after)
+            write(rec)
+            line = (f"Trial {index}: prompt_tps={res['prompt_tps']}, generation_tps={res['generation_tps']}, "
+                    f"peak_memory_MB={peak / 1e6 if isinstance(peak, (int, float)) else peak}, total_time={wall:.3f}, "
+                    f"generation_tokens={res['generation_tokens']}, first_stop={first_stop}, status={rec['status']}")
+            print(line, flush=True)
+            log.write(line + "\n")
+            failed = failed or rec["status"] != "ok"
+    return 1 if failed else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--model-id")
+    ap.add_argument("--file", help="a local MLX folder (absolute or ~)")
+    ap.add_argument("--revision", help="the 40-hex HF commit whose cache snapshot is the folder")
+    ap.add_argument("--task", choices=TASKS)
+    ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--pause", type=float, default=0, help="seconds between timed runs")
+    ap.add_argument("--beside", default="", help="a newer MLX release registered beside the pin (ops/beside-pins.json)")
+    ap.add_argument("--output", type=Path)
+    ap.add_argument("--campaign-dir", type=Path)
+    ap.add_argument("--lock", type=Path, default=REPO / "environment.lock.json")
+    ap.add_argument("--beside-pins", type=Path,
+                    default=Path(os.environ.get("BENCH_EXTRA_PINS") or REPO / "ops" / "beside-pins.json"))
+    ap.add_argument("--dry-run", action="store_true", help="check the environment and the folder, load nothing")
+    ap.add_argument("--print-python", action="store_true", help="print the registered interpreter and exit")
+    args = ap.parse_args(argv)
+    try:
+        entry, pinned_version = load_entry(args.lock, args.beside_pins, args.beside)
+    except NotStaged as e:
+        print(f"NOT STAGED {RUNTIME} {args.beside or 'pinned'}: {e}", file=sys.stderr)
+        return EXIT_NOT_STAGED
+    if args.print_python:
+        print(registered_python(entry, args.beside))
+        return 0
+    if not (args.model_id and args.task and args.output):
+        ap.error("--model-id, --task and --output are required")
+    if args.runs < 1 or args.pause < 0:
+        ap.error("runs must be positive, pause nonnegative")
+    args.output = args.output.resolve()
+    args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
+    try:
+        versions, libraries = check_environment(entry)
+        folder, weights = model_folder(args.model_id, args.file, args.revision)
+    except NotStaged as e:
+        print(f"NOT STAGED {RUNTIME} {entry['engine_version']} {args.model_id} {args.task}: {e}", file=sys.stderr)
+        return EXIT_NOT_STAGED
+    if args.dry_run:
+        print(f"DRY-RUN {RUNTIME} {entry['engine_version']} ({'beside' if args.beside else 'pinned'}) {args.model_id} "
+              f"{args.task} runs={args.runs} warmup={WARMUP} budget={task_budget(args.task)} folder={folder} "
+              f"python={sys.executable} mlx={versions['mlx']} mlx-metal={versions['mlx-metal']} "
+              f"mlx-lm={versions['mlx-lm']} -> {args.output}")
+        return 0
+    return run(args, entry, pinned_version, versions, libraries, folder, weights)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

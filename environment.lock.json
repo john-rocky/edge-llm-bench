@@ -477,6 +477,46 @@
         ],
         "note": "each revision is that repo's commit \"Add optimized models for ORT GenAI (#3)\" (2026-04-20, authors Xenova and kvaishnavi); the recipe labels live in models/ortgenai-recipes.json"
       }
+    },
+    "mlx-lm": {
+      "source": "https://github.com/ml-explore/mlx-lm",
+      "platforms": [
+        "mac"
+      ],
+      "arms": [
+        "mlx-lm"
+      ],
+      "doc": "docs/dashboard-cells-v1.md, \"MLX in two versions in one session (mlx-lm, 2026-12-23)\"",
+      "note": "Python MLX on the Mac GPU (Metal), the arm a newer MLX core release is measured with beside the pinned one in the same session (cells beside=<version>; the newer release's entry is in ops/beside-pins.json). engine_version is the MLX core release (the mlx and mlx-metal packages); mlx-lm stays 0.32.2 in both environments, so the two rows differ in the core alone. The Swift arm (mlx-swift-lm above) is a separate arm: mlx-swift 0.33.0 carries MLX core 0.32.5. scripts/mlxlm_mac.py refuses to run unless the interpreter's mlx, mlx-metal and mlx-lm versions and the sha256 of every engine_libraries file equal this entry.",
+      "mac": {
+        "engine_version": "0.32.5",
+        "runner": "scripts/mlxlm_mac.py (the venv's interpreter; MLXLM_PYTHON names another)",
+        "venv": "~/venvs/mlx0325",
+        "python": "3.14.6",
+        "spec": "tools/python-envs/mlx0325.requirements.txt",
+        "packages": {
+          "mlx": "0.32.5",
+          "mlx-metal": "0.32.5",
+          "mlx-lm": "0.32.2",
+          "transformers": "5.24.1"
+        },
+        "wheels": "PyPI mlx-0.32.5-cp314-cp314-macosx_27_0_arm64.whl (sha256 2e5ea651dbea067f6fa880569fcc0248d85a7a282cebaade6e93c5d3e11cc4aa) and mlx_metal-0.32.5-py3-none-macosx_27_0_arm64.whl (sha256 4dc95a2960b5431ceb8f6a1bd7621449c09b71c43a4b864c92dbbf7ec8e01570); the macOS 14, 15 and 26 wheels of the same release hold other binaries",
+        "engine_libraries": {
+          "mlx/core.cpython-314-darwin.so": {
+            "sha256": "8eb3c321282becc21cc274568fc4828cc35ec3796daa038d18bdc9cc46e4a29f",
+            "bytes": 1679960
+          },
+          "mlx/lib/libmlx.dylib": {
+            "sha256": "0b8158bf29ecac60049f9163dda9537aab10d6fd8aa3d7614c646c3e6f810750",
+            "bytes": 21907200
+          },
+          "mlx/lib/mlx.metallib": {
+            "sha256": "5871f53317992c3c325c9079cecb9554bf4fe25c8060b1aa42ca847ddd8b747e",
+            "bytes": 224807776
+          }
+        },
+        "since": "2026-12-23"
+      }
     }
   },
   "python_instruments": {

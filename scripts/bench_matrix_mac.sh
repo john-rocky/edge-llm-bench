@@ -58,7 +58,16 @@
 #
 # litert-lm backend=npu cells use the pinned CoreAI dispatch in LITERTLM_NPU_PYTHON.
 # Both instruments append schema-v1 records directly (docs/coreai-arm-v1.md).
-# A file of only these, uzu and onnxruntime-genai cells needs no yardstick.
+#
+# mlx-lm cells (docs/dashboard-cells-v1.md, "MLX in two versions in one session"): Python MLX
+# through scripts/mlxlm_mac.py in the interpreter the registry names: the pinned release's venv
+# (environment.lock.json arms.mlx-lm.mac) or, on a beside=<version> line, that release's venv
+# (ops/beside-pins.json mlx-lm; MLXLM_PYTHON / MLXLM_PYTHON_<version> name others). One model
+# load, one warm-up, runs= timed generations of the task budget; file= (a local MLX folder) or
+# revision= (the HF cache snapshot) is the model, and both are capture identity. Before the
+# cooldown the instrument checks the interpreter's versions and engine library sha256 against
+# the entry and that the folder is staged: otherwise SKIPPED with the reason, nothing runs.
+# A file of only these, uzu, mlx-lm and onnxruntime-genai cells needs no yardstick.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -397,13 +406,13 @@ run_ort_cell(){
 mac_cells(){
   # Use the side arm's own name for binary selection, capture and FAILURES.txt
   # (session_check never counts its records towards the yardstick's litert-lm).
-  # A beside= line of a runtime other than executorch is dropped here, before the yardstick
+  # A beside= line of a runtime other than executorch and mlx-lm is dropped here, before the yardstick
   # check, the dry run and the round list read the cells (its reason on stderr = SKIPPED.txt).
   cells_for mac "$1" | awk '
     { sub(/\r$/, "") }
-    $1 != "executorch" && / beside=[^ ]+/ {
+    $1 != "executorch" && $1 != "mlx-lm" && / beside=[^ ]+/ {
       b = $0; sub(/.* beside=/, "", b); sub(/ .*/, "", b)
-      print "SKIPPED " $1 " " $2 " " $3 " beside=" b " reason=beside-not-supported (executorch only on the Mac)" > "/dev/stderr"
+      print "SKIPPED " $1 " " $2 " " $3 " beside=" b " reason=beside-not-supported (executorch and mlx-lm only on the Mac)" > "/dev/stderr"
       next }
     $1 == "litert-lm" && / backend=npu( |$)/ { $1 = "litert-lm-npu" }
     { print }'
@@ -444,6 +453,14 @@ leg_close(){ # <handle>
   python3 "$LEG_MARK" cell-close "$1" >/dev/null 2>&1; echo "leg mark close: $1 rc=$? $(date +%T)"
 }
 
+run_mlxlm_cell(){
+  # One capture attempt of an mlx-lm cell: mlx_py and mlx_args are run_cell locals. One process:
+  # the model loads once, one warm-up generation, then the cell's runs. Exit 75 = not the
+  # registered environment or the folder is not staged (nothing ran); 1 = a run failed.
+  "$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --pause "${MLXLM_PAUSE:-0}" \
+    --output "$OUT/${slug}.jsonl" --campaign-dir "$OUT"
+}
+
 run_capture(){
   # A Core AI stock native-benchmark cell prints YARDSTICK_NATIVE_OK console lines, not records:
   # each launch that printed one gets its UTC start in app-path-native/<slug>.launch_times, which
@@ -462,6 +479,7 @@ run_capture(){
   case "$rt" in
     onnxruntime-genai) run_ort_cell || rc=$? ;;
     litert-lm-npu) run_npu_cell || rc=$? ;;
+    mlx-lm) run_mlxlm_cell || rc=$? ;;
     *) run_ys_cell || rc=$? ;;
   esac
   leg_close "$leg"
@@ -718,6 +736,43 @@ run_cell(){
       return
     fi
   fi
+  local -a mlx_args=()
+  local mlx_py=""
+  if [ "$rt" = "mlx-lm" ]; then
+    local mlx_file mlx_rev mlx_check mlx_rc
+    mlx_file="$(cell_opt file "" ${opts[@]+"${opts[@]}"})"
+    mlx_rev="$(cell_opt revision "" ${opts[@]+"${opts[@]}"})"
+    # The folder and its HF revision are capture identity beside the version (the beside suffix above).
+    slug="${slug}_$(printf '%s' "$mlx_file|$mlx_rev" | shasum -a 256 | cut -c1-12)"
+    mlx_args=(--model-id "$mid" --task "$task" --runs "$runs")
+    [ -n "$mlx_file" ] && mlx_args+=(--file "$mlx_file")
+    [ -n "$mlx_rev" ] && mlx_args+=(--revision "$mlx_rev")
+    [ -n "$beside" ] && mlx_args+=(--beside "$beside")
+    # before the cooldown: the registered interpreter, its versions and engine libraries, and a staged
+    # folder (the instrument's --dry-run), or the cell takes no session time
+    mlx_py="$(python3 "$REPO/scripts/mlxlm_mac.py" --print-python ${beside:+--beside "$beside"} 2>&1)"
+    mlx_rc=$?
+    if [ "$mlx_rc" = 0 ] && [ -x "$mlx_py" ]; then
+      mlx_check="$("$mlx_py" "$REPO/scripts/mlxlm_mac.py" "${mlx_args[@]}" --output "$OUT/${slug}.jsonl" --dry-run 2>&1)"
+      mlx_rc=$?
+    else
+      mlx_check="mlx-lm venv missing (${mlx_py})"
+      mlx_rc=75
+    fi
+    if [ "$DRY_RUN" = 1 ]; then
+      printf 'DRY-RUN %s%s -> %s.jsonl\n' "$rt" "${beside:+ beside=$beside}" "$slug"
+      [ "$mlx_rc" = 0 ] && echo "$mlx_check" \
+        || echo "DRY-RUN SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=mlx-lm-not-staged ($mlx_check)"
+      return
+    fi
+    case "$mlx_rc" in
+      0) ;;
+      75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=mlx-lm-not-staged ($mlx_check)" \
+            | tee -a "$OUT/SKIPPED.txt"; return ;;
+      *) echo "FAIL $rt $mid $task${beside:+ beside=$beside} preflight (exit $mlx_rc): $mlx_check" \
+            | tee -a "$OUT/FAILURES.txt"; return ;;
+    esac
+  fi
   if [ "$DRY_RUN" = 1 ]; then
     dry_run_ys_cell
     return
@@ -837,12 +892,16 @@ run_cell(){
     return ;;
   esac
 
-  if [ "$rt" = "onnxruntime-genai" ] || [ "$rt" = "litert-lm-npu" ]; then
-    log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
+  if [ "$rt" = "onnxruntime-genai" ] || [ "$rt" = "litert-lm-npu" ] || [ "$rt" = "mlx-lm" ]; then
+    if [ "$rt" = "mlx-lm" ]; then
+      log "CELL $rt${beside:+ beside=$beside} / $mid / $task runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: one load, one warm-up, $runs warm runs)"
+    else
+      log "CELL $rt / $mid / $task backend=$backend ctx=$ctx runs=$runs round=$round ($(date +%H:%M:%S)) (one engine process: run 1 cold, runs 2..$runs warm)"
+    fi
     run_capture
     case "$rt:$?" in
       *:0) ;;
-      litert-lm-npu:75) echo "SKIPPED $rt $mid $task reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
+      litert-lm-npu:75|mlx-lm:75) echo "SKIPPED $rt $mid $task${beside:+ beside=$beside} reason=inputs-not-staged" | tee -a "$OUT/SKIPPED.txt"; return ;;
       *) echo "FAIL $rt $mid $task backend=$backend ctx=$ctx round=$round" >> "$OUT/FAILURES.txt" ;;
     esac
     post_capture_gate
@@ -938,7 +997,7 @@ cmd_run(){
     while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(mac_cells "$cells_file")
     return
   fi
-  if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu' >/dev/null; then
+  if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm' >/dev/null; then
     check_binary
   else
     echo "yardstick: not needed (every mac cell uses a Python driver)"

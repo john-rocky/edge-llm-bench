@@ -7,5 +7,34 @@
       "mac_llama_main_mlx_sha256": "44a7428137af9349256684d40117220689894fde3d9db739a7be2295b36022ba",
       "built": "2026-12-19 on the Mac Studio (M4 Max, macOS 27.0) by scripts/executorch/build_llama_main_mac.sh and build_llama_main_mac_mlx.sh at tag v1.6.0; the MLX build's mlx.metallib sha256 e957ab5cbd6be207a125b441f57050e0bf2c5f9a24d6be9b85fbe0f230c9ea7a. Stage them at .build/executorch-v1.6.0/ and .build/executorch-v1.6.0-mlx/."
     }
+  },
+  "mlx-lm": {
+    "0.33.0": {
+      "engine_version": "0.33.0",
+      "venv": "~/venvs/mlx0330",
+      "python": "3.14.6",
+      "spec": "tools/python-envs/mlx0330.requirements.txt",
+      "packages": {
+        "mlx": "0.33.0",
+        "mlx-metal": "0.33.0",
+        "mlx-lm": "0.32.2",
+        "transformers": "5.24.1"
+      },
+      "engine_libraries": {
+        "mlx/core.cpython-314-darwin.so": {
+          "sha256": "cf8034c8f514af51227621c5c8f49862d9776c4657cbae36d234cf1ea4c09a40",
+          "bytes": 1715512
+        },
+        "mlx/lib/libmlx.dylib": {
+          "sha256": "d656f9e69f6256377eb882db4d30910ceb26ee54fa3479f6b71146569dd3782e",
+          "bytes": 22966192
+        },
+        "mlx/lib/mlx.metallib": {
+          "sha256": "eb85b5953c11ecec1d1ec0b4949c50a7241f1fb67ebc9515f7fd2744e98405a8",
+          "bytes": 229656160
+        }
+      },
+      "built": "PyPI wheels mlx-0.33.0-cp314-cp314-macosx_27_0_arm64.whl (sha256 596e9ca7d5b44f2916460e5f89cb122e13aef56a0a24a602dec4e73cd24b1980) and mlx_metal-0.33.0-py3-none-macosx_27_0_arm64.whl (sha256 badd3decd5bbd9ddd905a6f35e5ac6111a72a43294acd0679b5414ab9dafc6e0), with mlx-lm 0.32.2 as in the pinned environment (environment.lock.json arms.mlx-lm.mac): only the MLX core differs. scripts/mlxlm_mac.py --beside 0.33.0 runs only in an interpreter with these versions and libraries."
+    }
   }
 }

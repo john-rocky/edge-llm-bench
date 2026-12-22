@@ -131,7 +131,7 @@ import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
 import device_ids  # noqa: E402
 from phone_host_gate import RELEASE_BY, WAIT_TOOL, host_stage  # noqa: E402
-from validate_cells import canonical_cell_line, measured_mac_rows  # noqa: E402
+from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 
 PY = sys.executable
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -2229,7 +2229,7 @@ def mac_capture_name(c):
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
     elif rt == "uzu":
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}|{opts.get('thinking', 'model-default')}"
-    elif rt in ("litert-lm-npu", "onnxruntime-genai"):
+    elif rt in ("litert-lm-npu", "onnxruntime-genai", "mlx-lm"):
         artifact = f"{opts.get('file', '')}|{opts.get('revision', '')}"
     else:
         artifact = None
@@ -2247,7 +2247,7 @@ def beside_cell_of(cells, platform, arm, model, task, source):
             continue
         opts = c["opts"]
         tag = opts["beside"]
-        if platform == "mac" and c["runtime"] == "executorch":
+        if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES:
             if name == mac_capture_name(c):
                 return c
         elif platform == "android":
@@ -2269,8 +2269,9 @@ def beside_cell_of(cells, platform, arm, model, task, source):
 def is_beside_capture(platform, arm, model, task, source):
     """Does the capture name mark a beside release, even without a matching cells row?"""
     name = os.path.basename(source or "")
-    if platform == "mac" and arm.startswith("executorch"):
-        stem = f"executorch_{model}_{task}".replace("/", "_").replace(".", "_")
+    if platform == "mac" and (arm.startswith("executorch") or arm in MAC_BESIDE_RUNTIMES):
+        base = "executorch" if arm.startswith("executorch") else arm
+        stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
         return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
     if platform == "android":
         stem = f"{arm}_{model.replace('/', '_')}_{task}"
@@ -2288,7 +2289,7 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     want = {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None)
             for c in cells if c["platform"] == plat and not c["exclude"]
             and not (plat == "android" and key and key in c["exclude_on"])
-            and not (plat == "mac" and c.get("base_arm") and c["runtime"] != "executorch")}
+            and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
     have = set()
     for r in load_rows():
         if r["campaign"] == rel_path and r["device"] == ident:
@@ -2304,7 +2305,7 @@ def mac_rung_cells(cells_file):
     return {canonical_cell_line(c["platform"], c["runtime"], c["model_id"], c["task"], c["opts"]): c
             for c in load_cells(os.path.join(ROOT, cells_file))
             if c["platform"] == "mac" and not c["exclude"]
-            and not (c.get("base_arm") and c["runtime"] != "executorch")}
+            and not (c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
 
 
 def mac_rung_records(rel_path, cells, ident):

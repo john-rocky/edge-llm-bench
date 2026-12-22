@@ -1,0 +1,41 @@
+# ~/venvs/mlx0325, Python 3.14.6: the mlx-lm arm's environment of environment.lock.json arms.mlx-lm.mac (the pin).
+# The installed set as read from the venv's site-packages on 2026-12-22 (pip excluded). On macOS 27 arm64,
+# pip install --only-binary=:all: -r <this file> takes the macosx_27_0 wheels the registry's engine_libraries hash.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+filelock==4.3.2
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.0
+httpcore2==2.17.0
+httpx2==2.17.0
+huggingface-hub==2.5.0
+idna==3.20
+jinja2==3.1.6
+markdown-it-py==4.3.0
+markupsafe==3.0.4
+mdurl==0.1.2
+mlx-lm==0.32.2
+mlx-metal==0.32.5
+mlx==0.32.5
+numpy==2.5.5
+packaging==26.4
+protobuf==7.36.2
+pydantic-core==2.50.5
+pydantic==2.14.4
+pygments==2.21.0
+pyyaml==6.0.4
+regex==2026.11.30
+rich==15.0.0
+safetensors==0.8.0
+sentencepiece==0.2.3
+shellingham==1.5.4
+tokenizers==0.23.3
+tqdm==4.70.1
+transformers==5.24.1
+truststore==0.10.5
+typer==0.29.3
+typing-extensions==4.16.0
+typing-inspection==0.4.5

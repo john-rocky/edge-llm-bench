@@ -278,8 +278,43 @@ and the runner refuses to start (exit 75, SKIPPED, nothing runs) unless that bui
 `ops/beside-pins.json` registers for `<tag>`, so a beside record never stamps the pin or `unknown` and never lands
 in the pinned row (`ET_MAC_RUNNER_DIR`, which names the pinned runners, is ignored for a beside line). The
 weekly job starts each capture session in a fresh campaign folder, so a beside line added later never resumes an older
-capture. A beside line of another runtime is dropped before the session starts (`beside-not-supported`, in
-SKIPPED.txt) until its runner learns the same.
+capture. The Mac's mlx-lm lines do the same with a Python environment (next section). A beside line of another
+runtime is dropped before the session starts (`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+
+### MLX in two versions in one session (mlx-lm, 2026-12-23)
+
+The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer
+MLX core release is measured beside the pinned one in the same session. The pinned release is
+`environment.lock.json` `arms.mlx-lm.mac` (MLX 0.32.5 with mlx-lm 0.32.2, venv `~/venvs/mlx0325`); a newer one is
+an `mlx-lm` entry of `ops/beside-pins.json` (0.33.0, venv `~/venvs/mlx0330`, the same mlx-lm 0.32.2, so the two rows
+differ in the core alone). Each entry names its venv, its package versions and the sha256 of the engine libraries
+(`mlx/core`, `libmlx.dylib`, `mlx.metallib`, the PyPI macOS 27 wheels); the venvs' package sets are
+`tools/python-envs/mlx0325.requirements.txt` and `mlx0330.requirements.txt`. This arm is not the Swift arm
+(`mlx-swift`): mlx-swift 0.33.0 carries MLX core 0.32.5.
+
+```
+mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<40-hex> runs=3
+mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<40-hex> runs=3 beside=0.33.0
+```
+
+- A row names its folder: `revision=<40-hex>` (the Hugging Face cache snapshot) or `file=<absolute or ~ path>`;
+  both are capture identity. Nothing is downloaded in a sitting (`HF_HUB_OFFLINE=1`); a folder that is not staged is
+  SKIPPED before the cooldown.
+- A row without `beside=` runs the pin; `beside=<version>` runs that registered release (`validate_cells.py` refuses
+  an unregistered one and the pin itself). The runner takes the interpreter from the entry's venv
+  (`MLXLM_PYTHON`, or `MLXLM_PYTHON_<version with underscores>` for a beside release, names another), and the
+  instrument refuses (exit 75, SKIPPED, nothing runs) unless that interpreter's mlx, mlx-metal and mlx-lm versions
+  and every engine library's sha256 are the entry's.
+- Every record stamps `runtime` `mlx-lm`, `engineVersion` = the entry's MLX core release, and the package versions,
+  library hashes, interpreter and slot (`pinned` / `beside`) in `conditions`; the capture file of a beside line ends
+  in `_beside<version>` before the folder hash, so the page and the session check keep the two rows apart.
+- The measurement is mlx-lm's own benchmark loop: one load, one unmeasured warm-up, then `runs=` generations in the
+  same process (all warm), each decoding exactly the task budget with the stop tokens emptied, greedy, prefill step
+  2048; the prompt is the task's text as one user turn under the folder's chat template. Tasks: `short-chat` and
+  `long-context-1024-gen256`.
+- Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
+  other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
+  once).
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`
 (`validate_cells.py` and `run_cell.py` refuse anything else): `android/bench/run_campaign.py` runs it from

@@ -1,0 +1,18 @@
+# Mac Studio (M4 Max): MLX in two versions in one session (docs/dashboard-cells-v1.md, "MLX in two versions in one
+# session"). Each model's pinned line (environment.lock.json arms.mlx-lm.mac: MLX 0.32.5 + mlx-lm 0.32.2, venv
+# ~/venvs/mlx0325) sits next to its beside=0.33.0 line (ops/beside-pins.json mlx-lm 0.33.0: MLX 0.33.0 + the same
+# mlx-lm 0.32.2, venv ~/venvs/mlx0330), the order alternating between models; ROUNDS=2 runs the list again backwards,
+# so each version goes first once per model. The folders are the Hugging Face cache snapshots of the named commits
+# (staged before the sitting: the runner SKIPS a cell whose folder is missing and never downloads).
+# Acceptance set of the arm (2026-12-23): the Gemma 4 E2B / E4B 4-bit folders, on the task's own prompt.
+# Run inside a Mac measurement window (no yardstick needed: every line is a Python driver):
+#   ROUNDS=2 RUNS=3 CAMPAIGN=<YYYY-MM-DD>-mlx-lm-versions-mac \
+#     scripts/bench_matrix_mac.sh run matrices/mlx-lm-versions-mac.cells
+# Check first, outside the window (versions, library hashes and folders; loads nothing):
+#   scripts/bench_matrix_mac.sh run matrices/mlx-lm-versions-mac.cells --dry-run
+
+# ---- mac ----
+mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=238767527555cb75a05732a84dff5d6ba0dd6809 runs=3
+mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=238767527555cb75a05732a84dff5d6ba0dd6809 runs=3 beside=0.33.0
+mac mlx-lm mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 revision=475b9088d29754a3379866cf5aeb6b41acd313c2 runs=3 beside=0.33.0
+mac mlx-lm mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 revision=475b9088d29754a3379866cf5aeb6b41acd313c2 runs=3
