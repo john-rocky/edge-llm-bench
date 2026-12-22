@@ -1,5 +1,6 @@
 """Selftest of model_bits.py: the decoder stored without its graph (Gemma 4's *-gpu.litertlm)."""
 import unittest
+from unittest import mock
 
 import model_bits as mb
 
@@ -103,6 +104,69 @@ class Artisan(unittest.TestCase):
             del t[gone]
             with self.subTest(gone), self.assertRaises(ValueError):
                 groups(t)
+
+
+class SharedTables(unittest.TestCase):
+    """Two graphs of one .litertlm that read the same table (the weights of each section are given, not parsed)."""
+    VOCAB, HIDDEN = 1000, 64
+    LOOKUP, DENSE = 7, 9  # TFLite operator codes: EMBEDDING_LOOKUP, FULLY_CONNECTED
+
+    def read(self, decoder, embedder, homes=("tf_lite_prefill_decode", "tf_lite_embedder")):
+        """Each weight: (name, rows, width, operator, external group, offset)."""
+        sections, begin = [], 0
+        for kind, model_type in [(3, "tf_lite_prefill_decode"), (3, "tf_lite_embedder"), *((7, x) for x in homes)]:
+            begin += 1_000_000
+            sections.append({"begin": begin, "end": begin + 1_000_000, "kind": kind, "items": {"model_type": model_type}})
+
+        def weights(_, start, __):
+            for name, rows, width, op, group, offset in (decoder if start == 1_000_000 else embedder):
+                n = rows * self.HIDDEN
+                yield {"name": name, "shape": [rows, self.HIDDEN], "n": n, "width": width, "bits": n * width, "form": f"INT{width}",
+                       "readers": {op}, "key": ("ext", 1, offset, n * width // 8), "group": group}
+
+        class Source:
+            def read(self, pos, _):
+                return b"TFL3" if pos < 3_000_000 else b"\0\0\0\0"  # the weights sections hold no graph
+
+        with mock.patch.object(mb, "litertlm_sections", lambda src: sections), \
+                mock.patch.object(mb, "tflite_weights", lambda *a: list(weights(*a))):
+            return mb.read_litertlm(Source())
+
+    def body(self):
+        return ("layer", 5000, 4, self.DENSE, "tflite_weights", 500_000)
+
+    def table(self, group="tflite_weights", offset=0, width=8, op=None):
+        return ("table", self.VOCAB, width, op or self.LOOKUP, group, offset)
+
+    def test_a_table_two_graphs_read_counts_once(self):
+        got = self.read([self.body(), self.table("tflite_weights:tf_lite_embedder")], [self.table()])["groups"]
+        self.assertEqual(got["embedding"]["weights"], self.VOCAB * self.HIDDEN)
+        self.assertEqual(got["embedding"]["width"], "8")
+
+    def test_two_stored_tables_count_twice(self):
+        got = self.read([self.body(), self.table()], [self.table()])["groups"]  # each in its own weights section
+        self.assertEqual(got["embedding"]["weights"], 2 * self.VOCAB * self.HIDDEN)
+        got = self.read([self.body(), self.table("tflite_weights:tf_lite_embedder", 64_000)], [self.table()])["groups"]
+        self.assertEqual(got["embedding"]["weights"], 2 * self.VOCAB * self.HIDDEN)
+
+    def test_a_head_of_its_own_stays_a_head(self):
+        got = self.read([self.body(), self.table(op=self.DENSE, width=4)], [self.table()])
+        self.assertEqual((got["groups"]["head"]["width"], got["groups"]["embedding"]["width"]), ("4", "8"))
+        self.assertFalse(got["tied_head"])
+
+    def test_a_head_that_reads_the_embedding_is_tied(self):
+        got = self.read([self.body(), self.table("tflite_weights:tf_lite_embedder", op=self.DENSE)], [self.table()])
+        self.assertTrue(got["tied_head"])
+        self.assertEqual(got["groups"]["embedding"]["weights"], self.VOCAB * self.HIDDEN)
+
+    def test_an_unclear_home_is_not_merged(self):
+        for homes in (("tf_lite_prefill_decode",), ("tf_lite_embedder", "tf_lite_embedder")):
+            got = self.read([self.body(), self.table("tflite_weights:tf_lite_embedder")], [self.table()], homes)["groups"]
+            self.assertEqual(got["embedding"]["weights"], 2 * self.VOCAB * self.HIDDEN)
+
+    def test_one_table_read_at_two_widths_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "different weights"):
+            self.read([self.body(), ("table", self.VOCAB * 2, 4, self.LOOKUP, "tflite_weights:tf_lite_embedder", 0)], [self.table()])
 
 
 if __name__ == "__main__":

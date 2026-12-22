@@ -184,6 +184,18 @@
    "parameterCountB": 2.52
   },
   {
+   "id": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200",
+   "displayName": "MiniCPM5-2B (w4e8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+   "hfRepoId": "litert-community/MiniCPM5-2B",
+   "hfFilePatterns": [
+    "MiniCPM5-2B_int4_gptq_v0200.litertlm"
+   ],
+   "primaryFile": "MiniCPM5-2B_int4_gptq_v0200.litertlm",
+   "onDiskSizeMB": 1545,
+   "parameterCountB": 2.52
+  },
+  {
    "id": "litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200",
    "displayName": "LFM2-2.6B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel",
@@ -280,15 +292,15 @@
    "parameterCountB": 3.97
   },
   {
-   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200",
+   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200",
    "displayName": "Qwen3.5-4B-3D-Coder (w4h8)",
    "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel",
    "hfRepoId": "litert-community/Qwen3.5-4B-3D-Coder",
    "hfFilePatterns": [
-    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm"
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm"
    ],
-   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
-   "onDiskSizeMB": 2692,
+   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm",
+   "onDiskSizeMB": 2713,
    "parameterCountB": 4.54
   },
   {
@@ -343,15 +355,27 @@
    "parameterCountB": 8.0
   },
   {
-   "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4",
+   "id": "mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8",
+   "displayName": "Granite 4.2 8B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "mlboydaisuke/granite-4.2-8b-LiteRT",
+   "hfFilePatterns": [
+    "granite-4.2-8b_int8.litertlm"
+   ],
+   "primaryFile": "granite-4.2-8b_int8.litertlm",
+   "onDiskSizeMB": 8966,
+   "parameterCountB": 8.79
+  },
+  {
+   "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup",
    "displayName": "Granite 4.2 8B (w4e8)",
    "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
    "hfRepoId": "litert-community/granite-4.2-8b",
    "hfFilePatterns": [
-    "granite-4.2-8b_int4.litertlm"
+    "granite-4.2-8b_int4_decode-lookup.litertlm"
    ],
-   "primaryFile": "granite-4.2-8b_int4.litertlm",
-   "onDiskSizeMB": 5156,
+   "primaryFile": "granite-4.2-8b_int4_decode-lookup.litertlm",
+   "onDiskSizeMB": 5157,
    "parameterCountB": 8.79
   },
   {
@@ -640,14 +664,14 @@
    "parameterCountB": 2.17
   },
   {
-   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200",
-   "displayName": "Qwen3.5-4B-3D-Coder (Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm)",
-   "quantization": "as the file name says (Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm)",
+   "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200",
+   "displayName": "Qwen3.5-4B-3D-Coder (Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm)",
+   "quantization": "as the file name says (Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm)",
    "hfRepoId": "litert-community/Qwen3.5-4B-3D-Coder",
    "hfFilePatterns": [
-    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm"
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm"
    ],
-   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm",
+   "primaryFile": "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
    "parameterCountB": 4.54
   }
  ],
@@ -871,6 +895,18 @@
    "parameterCountB": 2.52
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
+   "displayName": "MiniCPM5-2B (w4e8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf",
+   "onDiskSizeMB": 1555,
+   "parameterCountB": 2.52
+  },
+  {
    "id": "LiquidAI/LFM2-2.6B-GGUF/LFM2-2.6B-Q8_0",
    "displayName": "LFM2-2.6B (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -1064,6 +1100,18 @@
    "primaryFile": "NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf",
    "onDiskSizeMB": 4286,
    "parameterCountB": 8.0
+  },
+  {
+   "id": "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0",
+   "displayName": "Granite 4.2 8B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "ibm-granite/granite-4.2-8b-GGUF",
+   "hfFilePatterns": [
+    "granite-4.2-8b-Q8_0.gguf"
+   ],
+   "primaryFile": "granite-4.2-8b-Q8_0.gguf",
+   "onDiskSizeMB": 9346,
+   "parameterCountB": 8.79
   },
   {
    "id": "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
@@ -1420,6 +1468,18 @@
    "parameterCountB": 2.52
   },
   {
+   "id": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+   "displayName": "MiniCPM5-2B (w4e8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32",
+   "hfRepoId": "mlboydaisuke/MiniCPM5-2B-MLX-w4e8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 1707,
+   "parameterCountB": 2.52
+  },
+  {
    "id": "mlx-community/LFM2-2.6B-8bit",
    "displayName": "LFM2-2.6B (w8)",
    "quantization": "body 8-bit group 64; embedding 8-bit group 64",
@@ -1610,6 +1670,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 4199,
    "parameterCountB": 8.0
+  },
+  {
+   "id": "mlboydaisuke/granite-4.2-8b-MLX-w8",
+   "displayName": "Granite 4.2 8B (w8)",
+   "quantization": "body 8-bit group 32; embedding 8-bit group 32; head 8-bit group 32",
+   "hfRepoId": "mlboydaisuke/granite-4.2-8b-MLX-w8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 9891,
+   "parameterCountB": 8.79
   },
   {
    "id": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",

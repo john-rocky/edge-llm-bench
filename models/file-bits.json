@@ -4687,8 +4687,8 @@
  "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415": {
   "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm",
   "format": "litertlm",
-  "bpw": 3.33,
-  "tied_head": false,
+  "bpw": 3.444,
+  "tied_head": true,
   "groups": {
    "body": {
     "weights": 1876819968,
@@ -4706,17 +4706,6 @@
     }
    },
    "embedding": {
-    "weights": 402653184,
-    "bpw": 2.021,
-    "width": "2",
-    "widths": {
-     "2": 1.0
-    },
-    "forms": {
-     "INT2 per channel": 1.0
-    }
-   },
-   "head": {
     "weights": 402653184,
     "bpw": 2.021,
     "width": "2",
@@ -5678,7 +5667,7 @@
  "48088627bda42d447c67d0df05cc31b3befddf17f64d33ebc315911de00a87b7": {
   "read_from": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm",
   "format": "litertlm",
-  "bpw": 4.813,
+  "bpw": 4.664,
   "tied_head": false,
   "groups": {
    "body": {
@@ -5693,7 +5682,7 @@
     }
    },
    "embedding": {
-    "weights": 822083584,
+    "weights": 411041792,
     "bpw": 8.008,
     "width": "8",
     "widths": {
@@ -7879,8 +7868,8 @@
  "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d": {
   "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm",
   "format": "litertlm",
-  "bpw": 3.068,
-  "tied_head": false,
+  "bpw": 3.163,
+  "tied_head": true,
   "groups": {
    "body": {
     "weights": 3972792320,
@@ -7896,17 +7885,6 @@
     }
    },
    "embedding": {
-    "weights": 671088640,
-    "bpw": 2.013,
-    "width": "2",
-    "widths": {
-     "2": 1.0
-    },
-    "forms": {
-     "INT2 per channel": 1.0
-    }
-   },
-   "head": {
     "weights": 671088640,
     "bpw": 2.013,
     "width": "2",
@@ -11063,6 +11041,47 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "886d04aabec7715438189ff64f62b489b033e072bcc0fbdfd9f484d57f52ae3e": {
+  "read_from": "mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8.litertlm",
+  "format": "litertlm",
+  "bpw": 8.007,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7969177600,
+    "bpw": 8.006,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
@@ -20522,7 +20541,7 @@
   "read_from": "litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_ekv2048.litertlm",
   "format": "litertlm",
   "bpw": 8.013,
-  "tied_head": false,
+  "tied_head": true,
   "groups": {
    "body": {
     "weights": 1465909248,
@@ -20536,17 +20555,6 @@
     }
    },
    "embedding": {
-    "weights": 262144000,
-    "bpw": 8.016,
-    "width": "8",
-    "widths": {
-     "8": 1.0
-    },
-    "forms": {
-     "INT8 per channel": 1.0
-    }
-   },
-   "head": {
     "weights": 262144000,
     "bpw": 8.016,
     "width": "8",

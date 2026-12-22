@@ -170,7 +170,16 @@ ios mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 ru
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
-# --- MiniCPM5-2B w4e8: its rows are in matrices/dashboard-samebits-v1-*.cells
+# --- MiniCPM5-2B w4e8 ---
+#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm revision e3e9d26e21d7 content 05b78bb57dd5
+#   mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf revision ce8c9ba8f94d content c8b738f8fd85
+#   mlboydaisuke/MiniCPM5-2B-MLX-w4e8 revision 5631f9bcee58 content 7c88379a6c54
+ios litert-lm litert-community/MiniCPM5-2B/int4 long-context-1024-gen256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048
+ios litert-lm litert-community/MiniCPM5-2B/int4 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
@@ -330,6 +339,8 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF1
 ios mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Granite 4.2 8B w8: no rows, iphone18pro: the largest file is 9.9 GB, over this device's 5.0 GB
 
 # --- Granite 4.2 8B w4e8: no rows, iphone18pro: the largest file is 5.7 GB, over this device's 5.0 GB
 

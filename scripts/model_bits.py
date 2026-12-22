@@ -480,6 +480,7 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
     buffers = [(fb.count(b, 0), fb.scalar(b, 2, "Q")) for b in fb.tables(model, 4)]
     external = {fb.scalar(b, 0): (fb.scalar(b, 1), fb.scalar(b, 2, "Q"), fb.scalar(b, 3, "Q"))
                 for b in fb.tables(model, 9)}
+    external_groups = [fb.string(g, 0) if 0 in g else "" for g in fb.tables(model, 8)]
     found: dict[tuple, dict] = {}
     for graph in fb.tables(model, 2):
         tensors = fb.tables(graph, 0)
@@ -528,7 +529,8 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
                                 else "" if label.endswith(("16", "32")) else " (scales stored elsewhere, not counted)")
             key = ("ext",) + external[ext] if ext else ("buf", buf)
             w = found.setdefault(key, {"name": fb.string(t, 3), "shape": shape, "n": n, "width": width,
-                                       "bits": bits, "form": form, "readers": set()})
+                                       "bits": bits, "form": form, "readers": set(), "key": key,
+                                       "group": external_groups[key[1]] if ext and key[1] < len(external_groups) else ""})
             w["readers"] |= readers[i]
     return list(found.values())
 
@@ -630,9 +632,25 @@ def artisan_tensors(src, begin: int, end: int) -> dict[str, tuple[int, int]]:
     return {fb.string(t, 3): (fb.scalar(t, 1, "b"), buffers[fb.scalar(t, 2)]) for t in fb.tables(graphs[0], 0)}
 
 
+WEIGHTS_SECTION = 7  # the section kind that holds the external weights of the TFLite section of the same model_type
+
+
+def stored_at(w: dict, s: dict, sections: list[dict]) -> tuple:
+    """Where in the file a weight's bytes are. The external group "tflite_weights" is the weights section of the graph's
+    own model_type, "tflite_weights:TYPE" that of another one: two graphs can read one table. Anything else, or a type
+    with no weights section or with two, stays a location of its own section."""
+    group, _, owner = w["group"].partition(":")
+    owner = (owner or s["items"].get("model_type", "")).lower()
+    homes = [x for x in sections if x["kind"] == WEIGHTS_SECTION and x["items"].get("model_type", "").lower() == owner]
+    if w["key"][0] == "ext" and group == "tflite_weights" and len(homes) == 1:
+        return homes[0]["begin"] + w["key"][2], w["key"][3]
+    return s["begin"], w["key"]
+
+
 def read_litertlm(src) -> dict:
-    tally, lookups, others, sections = Tally(), [], [], []
-    for s in litertlm_sections(src):
+    tally, stored, sections = Tally(), {}, []
+    everything = litertlm_sections(src)
+    for s in everything:
         if src.read(s["begin"] + 4, 4) != b"TFL3":
             continue
         kind = s["items"].get("model_type", "").lower()
@@ -647,15 +665,21 @@ def read_litertlm(src) -> dict:
         if weights and kind not in DECODER_SECTIONS:
             raise ValueError(f"section {kind or 'without a model_type'} holds large weights: its role is not known")
         for w in weights:
-            w["section"] = kind
             if not w["readers"]:
                 raise ValueError(f"{w['name']}: a stored weight no operator reads")
-            if "per_layer" in kind:
-                tally.add("ple", w["n"], w["width"], w["bits"], w["form"])
-            elif "embedder" in kind or w["readers"] & {OP_GATHER, OP_EMBEDDING_LOOKUP}:
-                lookups.append(w)
-            else:
-                others.append(w)
+            one = stored.setdefault(stored_at(w, s, everything), {**w, "readers": set(), "sections": set()})
+            if (one["n"], one["width"]) != (w["n"], w["width"]):
+                raise ValueError(f"{w['name']}: two graphs read the same bytes as different weights")
+            one["readers"] |= w["readers"]
+            one["sections"].add(kind)
+    lookups, others = [], []
+    for w in stored.values():  # one entry per stored table, however many graphs read it
+        if any("per_layer" in x for x in w["sections"]):
+            tally.add("ple", w["n"], w["width"], w["bits"], w["form"])
+        elif any("embedder" in x for x in w["sections"]) or w["readers"] & {OP_GATHER, OP_EMBEDDING_LOOKUP}:
+            lookups.append(w)
+        else:
+            others.append(w)
     if ARTISAN_SECTION in sections:
         if others or lookups:
             raise ValueError(f"two decoders in sections {sections}: this form is not read")
@@ -664,7 +688,7 @@ def read_litertlm(src) -> dict:
         raise ValueError(f"no decoder weight with a reader in sections {sections}: this form is not read")
     if not lookups:
         raise ValueError(f"no token embedding in sections {sections}: this form is not read")
-    own = [w for w in lookups if "embedder" in w["section"]]  # the embedder's table before any other looked-up one
+    own = [w for w in lookups if any("embedder" in x for x in w["sections"])]  # the embedder's table before any other looked-up one
     vocab = max(max(own or lookups, key=lambda w: w["n"])["shape"])
     for w in lookups:  # a small looked-up table (positions) is no token embedding
         tally.add("embedding" if vocab in w["shape"] else "body", w["n"], w["width"], w["bits"], w["form"])

@@ -70,6 +70,8 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `weekly_round` | which table the rows go to. Meant for: true, once a week; false, when the model enters the list and when a runtime's version changes |
 | `retired` | the date and the reason a model left the rounds; it gets no rows, and its entry and results stay |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
+| `rows_in_sets` | the sets that table covers (optional; all of them when absent). The other sets get generated rows |
+| `choose` | files a person named for one platform (`on`) and one `set`, each with its reason (`why`), printed in the table; at most one per runtime. The rows of LiteRT-LM on a CPU keep the usual order, and so does every row whose named file has not passed the answer check. `export` does not read this field |
 
 ## When a row is written
 

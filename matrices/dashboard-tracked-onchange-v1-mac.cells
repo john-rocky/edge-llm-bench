@@ -170,7 +170,17 @@ mac mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 ru
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
-# --- MiniCPM5-2B w4e8: its rows are in matrices/dashboard-samebits-v1-*.cells
+# --- MiniCPM5-2B w4e8 ---
+#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm revision e3e9d26e21d7 content 11252e0fae6a
+#   mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf revision ce8c9ba8f94d content c8b738f8fd85
+#   mlboydaisuke/MiniCPM5-2B-MLX-w4e8 revision 5631f9bcee58 content 7c88379a6c54
+#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm is chosen by hand: its card names it for the GPU of a Mac; the same bits, with weights fitted by GPTQ where the files of the other runtimes are rounded
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8_v0200.litertlm revision 537f730eb057 content 1a90bcdd9e61
@@ -289,13 +299,14 @@ mac mlx-swift mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit native-benchmark-1024
 # --- Nanbeige4.2-3B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Qwen3.5-4B-3D-Coder w4h8 ---
-#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm revision 1a0bb539dd7e content db758a1df202
+#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm revision 1a0bb539dd7e content 15c19b48a273
 #   mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf revision cb4d5877f7cf content 51a8e651aa5e
 #   mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 revision c44f2c71eaac content 9cf215f49ea5
-mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+#   litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm is chosen by hand: the same bits as the 16K file, with a 1,024-token prefill length that the 16K file lacks
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
@@ -340,14 +351,26 @@ mac mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit native-be
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
+# --- Granite 4.2 8B w8 ---
+#   mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8.litertlm revision 6ae9c80f956e content 886d04aabec7
+#   ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf revision 40810e10af35 content fb66ad575068
+#   mlboydaisuke/granite-4.2-8b-MLX-w8 revision dde3f51cf7c5 content 14f9078195f6
+mac litert-lm mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+
 # --- Granite 4.2 8B w4e8 ---
-#   litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm revision dffb2187db0e content 5c2802cf05ff
-#   mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf revision ce8c9ba8f94d content 0e274ae40789
+#   litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm revision dffb2187db0e content 48088627bda4
+#   mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf revision cca7f1c6c40a content 0e274ae40789
 #   mlboydaisuke/granite-4.2-8b-MLX-w4e8 revision 4c86e66786f6 content 0e27564db860
-mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+#   litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm is chosen by hand: the same weights as the plain file; its decode graph looks the token up itself
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/granite-4.2-8b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 

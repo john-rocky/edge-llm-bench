@@ -118,7 +118,12 @@ android llama.cpp Caldalis/MiniTranslator-2B-GGUF long-context-1024-gen256 coold
 
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
-# --- MiniCPM5-2B w4e8: its rows are in matrices/dashboard-samebits-v1-*.cells
+# --- MiniCPM5-2B w4e8 ---
+#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm revision e3e9d26e21d7 content 05b78bb57dd5
+#   mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf revision ce8c9ba8f94d content c8b738f8fd85
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=cpu file=MiniCPM5-2B_int4.litertlm context-tokens=2048
+android litert-lm litert-community/MiniCPM5-2B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=MiniCPM5-2B_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 file=MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf context-tokens=2048
 
 # --- LFM2-2.6B w8 ---
 #   litert-community/LFM2-2.6B/LFM2-2.6B_int8.litertlm revision 537f730eb057 content a3dadf41fdb0
@@ -231,6 +236,8 @@ android litert-lm litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B long-context-102
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Granite 4.2 8B w8: no rows, s26: the largest file is 9.3 GB, over this device's 4.5 GB; pixel8a: the largest file is 9.3 GB, over this device's 2.2 GB; pixel11pro: the largest file is 9.3 GB, over this device's 4.5 GB
 
 # --- Granite 4.2 8B w4e8: no rows, s26: the largest file is 5.2 GB, over this device's 4.5 GB; pixel8a: the largest file is 5.2 GB, over this device's 2.2 GB; pixel11pro: the largest file is 5.2 GB, over this device's 4.5 GB
 

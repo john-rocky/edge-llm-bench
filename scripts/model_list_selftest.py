@@ -74,15 +74,17 @@ def raises(what: str, call, text: str = "") -> None:
 
 def litertlm_cases() -> None:
     """The rules of read_litertlm, on weights as tflite_weights returns them."""
+    places = iter(range(10**6))  # each weight is stored at a place of its own
+
     def w(shape, width, *readers):
         n = mb.numel(shape)
-        return {"name": "t", "shape": shape, "n": n, "width": width, "bits": n * width, "form": f"INT{width}",
+        return {"key": ("buf", next(places)), "group": "", "name": "t", "shape": shape, "n": n, "width": width, "bits": n * width, "form": f"INT{width}",
                 "readers": set(readers)}
 
     def read(**sections):
         order = list(sections)
         real = mb.litertlm_sections, mb.tflite_weights
-        mb.litertlm_sections = lambda src: [{"begin": i, "end": 0, "items": {"model_type": k}} for i, k in enumerate(order)]
+        mb.litertlm_sections = lambda src: [{"begin": i, "end": 0, "kind": 3, "items": {"model_type": k}} for i, k in enumerate(order)]
         mb.tflite_weights = lambda src, begin, end: sections[order[begin]]
         src = type("Src", (), {"read": staticmethod(lambda pos, size: b"TFL3")})
         try:
@@ -258,8 +260,59 @@ def gpu_form_cases(d: dict) -> None:
        [form, plain, plain, plain, plain], "a _v0200 file is a GPU form of the pinned engine too")
     next(f for f in m["files"] if f["file"] == form)["answers"]["cpu"]["result"] = "fail"
     eq(name(platform="mac"), plain, "a _v0200 file that failed its answers falls back too")
+    choose_cases(d)
+
+
+def choose_cases(d: dict) -> None:
+    """A file named by hand runs only on its platform, its set and the GPU, only when it passed, and says why."""
+    d = copy.deepcopy(d)
     m = next(x for x in d["models"] if x["base"] == "openbmb/MiniCPM5-2B")
-    eq(ml.pick(m, "w4e8", "litert-lm", platform="mac")["file"], "MiniCPM5-2B_int4_v0200.litertlm", "the plain recipe before a gptq one")
+    m.pop("choose", None)
+    repo, plain, form, gptq = "litert-community/MiniCPM5-2B/", *(f"MiniCPM5-2B_int4{x}.litertlm" for x in ("", "_v0200", "_gptq_v0200"))
+    name = lambda **kw: ml.pick(m, "w4e8", "litert-lm", **kw)["file"]
+    eq(name(platform="mac"), form, "the plain recipe before a gptq one")
+    m["choose"] = [{"on": "mac", "set": "w4e8", "ref": repo + gptq, "why": "the card names it for this GPU"}]
+    eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
+       [gptq, plain, plain, plain, plain], "a chosen file runs on its platform's GPU only")
+    eq(ml.pick(m, "w8", "litert-lm", platform="mac")["file"], "MiniCPM5-2B_int8_v0200.litertlm", "and in its set only")
+    m["rows_in_sets"] = ["w8"]
+    text = "\n".join(ml.platform_rows(d, "mac", False)[0])
+    eq(f"{repo}{gptq} is chosen by hand: the card names it for this GPU" in text, True, "the table says why")
+    eq("# --- MiniCPM5-2B w8: its rows are in" in text and "# --- MiniCPM5-2B w4e8 ---" in text, True,
+       "a hand-written table holds back only the sets it covers")
+    mine = lambda: [e for e in ml.check(d) if "choose" in e or "rows_in_sets" in e]
+    eq(mine(), [], "a choice with a reason is clean")
+    for change, word in (({"why": " "}, "its reason"), ({"set": "w8"}, "not a file of its set"), ({"on": "moon"}, "a platform")):
+        old = dict(m["choose"][0])
+        m["choose"][0].update(change)
+        eq([word in e for e in mine()], [True], f"check stops a choice with {change}")
+        m["choose"][0] = old
+    m["choose"].append({**m["choose"][0], "ref": repo + form})
+    eq(all("two files of one runtime" in e for e in mine()) and bool(mine()), True, "check stops two choices for one arm")
+    m["choose"].pop()
+    good = m["choose"][0]
+    for bad in (None, 5, "x", {}, [None], ["x"], [good, "x"], [good, {k: v for k, v in good.items() if k != "set"}],
+                [good, {k: v for k, v in good.items() if k != "on"}], [{**good, "set": ["w4e8"]}], [{**good, "ref": []}],
+                [good, good]):
+        m["choose"] = bad
+        eq(len(mine()), 1, f"check reports a mistyped choose: {str(bad)[:50]}")
+    m["choose"] = [good]
+    old = next(x for x in d["models"] if x["base"] == "Qwen/Qwen3.5-0.8B")
+    f = next(f for f in old["files"] if ml.OLD_GPU_FORM in f["file"])
+    old["choose"] = [{"on": "mac", "set": f["set"], "ref": ml.ref_of(f), "why": "x"}]
+    eq(["does not load" in e for e in mine()], [True], "check stops a choice of a form the pinned engine does not load")
+    old.pop("choose")
+    q = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-0.6B"))
+    a, b = ({"runtime": "executorch", "repo": "o/r", "file": x, "set": "w8", "backend": "xnnpack", "recipe": "r", "sha256": x, "bytes": 1,
+             "answers": {"cpu": {"result": "pass"}}} for x in ("a.pte", "b.pte"))
+    q["files"] += [a, b]
+    q["choose"] = [{"on": "mac", "set": "w8", "ref": "o/r/b.pte", "why": "x"}]
+    eq([[f["file"] for r, f, _ in ml.extra_arms(q, "w8", p) if r == "executorch"] for p in ("mac", "android")],
+       [["b.pte"], ["a.pte"]], "a choice reaches the optional runtimes, on its platform only")
+    m["rows_in_sets"] = ["w9"]
+    eq(len(mine()), 1, "check stops an unknown set in rows_in_sets")
+    next(f for f in m["files"] if f["file"] == gptq)["answers"]["cpu"]["result"] = "fail"
+    eq(name(platform="mac"), form, "a chosen file that failed its answers is not run")
 
 
 def extra_runtime_cases(d: dict, root: Path) -> None:

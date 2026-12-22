@@ -441,7 +441,8 @@ OLD_GPU_FORM = "_gpu_composite_v0190"  # does not load on the pinned engine: no 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | None = None) -> dict | None:
     """The file a row runs: one that passed the answer check. For LiteRT-LM a plain file first, as the weekly tables run:
     a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19).
-    A GPU row of a platform in GPU_FORM takes those forms first, and the plain file where no such file passed."""
+    A GPU row of a platform in GPU_FORM takes those forms first, and the plain file where no such file passed.
+    A file named in `choose` for this platform and set goes before all of them, if it passed too."""
     candidates = members(m, s, runtime)
     if not candidates:
         return None
@@ -455,7 +456,39 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
                                   "gpu" in f["file"].lower(), "gptq" in f["file"].lower(), f["file"]))
     if runtime == "executorch":
         files.sort(key=lambda f: f["backend"] != "xnnpack")  # one pick for both Mac and Android when available
+    named = {c["ref"] for c in chosen(m, s, platform)} if backend == "gpu" else set()
+    files.sort(key=lambda f: ref_of(f) not in named)
     return files[0] if files else None
+
+
+def chosen(m: dict, s: str, platform: str | None) -> list[dict]:
+    """The files a person named for the rows of this set on this platform, each with its reason."""
+    return [c for c in m.get("choose", []) if c["set"] == s and c["on"] == platform]
+
+
+def choose_errors(m: dict) -> list[str]:
+    """What is wrong with the model's `choose`, in any shape a person may have typed it."""
+    given = m.get("choose", [])
+    if not isinstance(given, list):
+        return ["choose is a list"]
+    errors, arms = [], set()
+    for c in given:
+        if not (isinstance(c, dict) and set(c) == {"on", "set", "ref", "why"}
+                and all(isinstance(v, str) and v.strip() for v in c.values())
+                and c["on"] in PLATFORMS and c["set"] in model_files.SETS):
+            errors.append("choose needs a platform (on), a set, a ref and its reason (why)")
+            continue
+        f = next((f for f in m["files"] if ref_of(f) == c["ref"] and f["set"] == c["set"]), None)
+        if f is None:
+            errors.append(f"choose names {c['ref']}, not a file of its set {c['set']}")
+            continue
+        if f["runtime"] == "litert-lm" and OLD_GPU_FORM in f["file"]:
+            errors.append(f"choose names {c['ref']}, which the pinned engine does not load")
+        arm = c["on"], c["set"], f["runtime"]
+        if arm in arms:
+            errors.append(f"choose names two files of one runtime for {c['set']} on {c['on']}")
+        arms.add(arm)
+    return errors
 
 
 def extra_ready(m: dict, f: dict) -> bool:
@@ -534,10 +567,10 @@ def gpu_build() -> str:
 
 def extra_arms(m: dict, s: str, platform: str):
     """Own exports use the staged-file runners and the text task. The MLX delegate is Apple-only."""
-    if platform in ("mac", "android") and (f := pick(m, s, "executorch")):
+    if platform in ("mac", "android") and (f := pick(m, s, "executorch", platform=platform)):
         if platform == "mac" or f["backend"] == "xnnpack":
             yield "executorch", f, [f"backend={f['backend']}", "local=1", f"file={f['file']}", f"recipe={f['recipe']}"]
-    if platform in ("mac", "ios") and (f := pick(m, s, "core-ai")):
+    if platform in ("mac", "ios") and (f := pick(m, s, "core-ai", platform=platform)):
         yield "core-ai", f, ["local=1"]
 
 
@@ -568,7 +601,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
         for s in model_files.SETS:
             if states[s] != "complete":
                 continue
-            if m.get("rows_in"):
+            if m.get("rows_in") and s in m.get("rows_in_sets", model_files.SETS):
                 lines += ["", f"# --- {m['name']} {s}: its rows are in {m['rows_in']}"]
                 continue
             arms = []  # (runtime, file, options)
@@ -604,6 +637,8 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
             lines += ["", f"# --- {m['name']} {s} ---"]
             lines += [f"#   {ref_of(f)} revision {f['revision'][:12]} content {f['sha256'][:12]}"
                       for f in {ref_of(f): f for f in files}.values()]
+            lines += [f"#   {c['ref']} is chosen by hand: {c['why']}" for c in chosen(m, s, platform)
+                      if c["ref"] in {ref_of(f) for f in files}]
             for task in TASKS[platform]:
                 for r, f, opts in arms:
                     if r in model_files.EXTRA_RUNTIMES and task.startswith("native-benchmark-"):
@@ -971,6 +1006,9 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
+        errors += [f"{where}: {e}" for e in choose_errors(m)]
+        if "rows_in_sets" in m and not (m.get("rows_in") and m["rows_in_sets"] and set(m["rows_in_sets"]) <= set(model_files.SETS)):
+            errors.append(f"{where}: rows_in_sets names sets of the table in rows_in")
         if "not_made" in m and not (isinstance(m["not_made"], str) and m["not_made"].strip()):
             errors.append(f"{where}: not_made needs its reason as text")
         for x in m.get("litert_repos", []):

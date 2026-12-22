@@ -2052,7 +2052,15 @@
    "skip": {},
    "unread": [],
    "weekly_round": true,
-   "base_revision": "2fc06364715b967f1860aea9cf38778875588b17"
+   "base_revision": "2fc06364715b967f1860aea9cf38778875588b17",
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w8",
+     "ref": "litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm",
+     "why": "the file the rows have run so far; the _gpu_composite_v0200 file has not been timed beside it"
+    }
+   ]
   },
   {
    "id": "minicpm5-1b",
@@ -5813,7 +5821,18 @@
      ]
     }
    ],
-   "base_revision": "d51d4c66ed6602a87bb6db31e61f0517e04cac22"
+   "base_revision": "d51d4c66ed6602a87bb6db31e61f0517e04cac22",
+   "rows_in_sets": [
+    "w8"
+   ],
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w4e8",
+     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200.litertlm",
+     "why": "its card names it for the GPU of a Mac; the same bits, with weights fitted by GPTQ where the files of the other runtimes are rounded"
+    }
+   ]
   },
   {
    "id": "lfm2-2.6b",
@@ -8781,7 +8800,15 @@
      ]
     }
    ],
-   "base_revision": "4b9f05f3a0382725b679c5e32a338b88acaf0064"
+   "base_revision": "4b9f05f3a0382725b679c5e32a338b88acaf0064",
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w4h8",
+     "ref": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm",
+     "why": "the same bits as the 16K file, with a 1,024-token prefill length that the 16K file lacks"
+    }
+   ]
   },
   {
    "id": "qwen3.5-4b",
@@ -10768,13 +10795,31 @@
      "sha256": "48088627bda42d447c67d0df05cc31b3befddf17f64d33ebc315911de00a87b7",
      "shards": 1,
      "bytes": 5156896768,
-     "set": null,
+     "set": "w4e8",
      "answers": {
       "cpu": {
        "result": "pass",
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_granite-4.2-8b_granite-4.2-8b_int4_decode-lookup.litertlm__cpu__2026-12-22T064622.373536.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/granite-4.2-8b-LiteRT",
+     "file": "granite-4.2-8b_int8.litertlm",
+     "revision": "6ae9c80f956e80e55a0d63fe0648f9b44679f6c9",
+     "sha256": "886d04aabec7715438189ff64f62b489b033e072bcc0fbdfd9f484d57f52ae3e",
+     "shards": 1,
+     "bytes": 8965668864,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_granite-4.2-8b-LiteRT_granite-4.2-8b_int8.litertlm__cpu.json"
       }
      }
     },
@@ -10858,7 +10903,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
-     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
+     "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
      "sha256": "0e274ae407899818bdf08f0d62bd8408a41088e7cf8aaa2f89ffffe656de370b",
      "shards": 1,
      "bytes": 5155504320,
@@ -10925,10 +10970,7 @@
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm (body 4, embedding 8, head 4)"
-      ]
+      "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
       "missing": "no public file at these bits in every group",
@@ -10942,12 +10984,9 @@
      }
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm (body 4, embedding 8, head 4)"
-      ]
-     },
+     "litert-lm": [
+      "mlboydaisuke/granite-4.2-8b-LiteRT/granite-4.2-8b_int8.litertlm"
+     ],
      "llama.cpp": [
       "ibm-granite/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
@@ -10959,7 +10998,8 @@
     },
     "w4e8": {
      "litert-lm": [
-      "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm"
+      "litert-community/granite-4.2-8b/granite-4.2-8b_int4.litertlm",
+      "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm"
      ],
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf"
@@ -10970,10 +11010,7 @@
     },
     "w4h8": {
      "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm (body 4, embedding 8, head 4)"
-      ]
+      "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
       "missing": "no public file at these bits in every group",
@@ -10994,7 +11031,15 @@
    "why": [
     "aa-phone"
    ],
-   "base_revision": "a7042144125ce5ae64f89610e8289647fc000b9a"
+   "base_revision": "a7042144125ce5ae64f89610e8289647fc000b9a",
+   "choose": [
+    {
+     "on": "mac",
+     "set": "w4e8",
+     "ref": "litert-community/granite-4.2-8b/granite-4.2-8b_int4_decode-lookup.litertlm",
+     "why": "the same weights as the plain file; its decode graph looks the token up itself"
+    }
+   ]
   },
   {
    "id": "nvidia-nemotron-nano-9b-v2",
