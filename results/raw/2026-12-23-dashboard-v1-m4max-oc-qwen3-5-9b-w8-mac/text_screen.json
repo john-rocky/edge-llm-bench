@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-23T06:27:36+09:00",
+ "written_by": "scripts/session_check.py 3cead8ed5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8_gpu_composite_v0200 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI can process voice commands and transcribe speech in real-time without sending audio data to a remote server, ensuring complete privacy for sens…",
+   "run_rules": {
+    "34E7B743-CFC9-408D-A3D9-2DD32B941E24": [],
+    "4CE2E495-2E19-4CDD-AC1B-284630499B70": [],
+    "5339FFD6-3A1C-4333-89DE-6A539837F8B2": [],
+    "89F590BB-DC72-4541-BF36-64BC9A6BFD26": []
+   }
+  },
+  "llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. On-device AI can process voice commands and transcribe speech in real-time without sending audio data to a remote server, ensuring complete privacy for sens…",
+   "run_rules": {
+    "1856B6B7-F626-4E3C-975C-2DB2813F28F4": [],
+    "899E2540-F7F5-45B1-81BB-7424726F6C21": [],
+    "9D512DF6-5269-410F-B383-AECC11A586BD": [],
+    "EE3DB528-C543-4C41-8FF5-D208663E6909": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "2B288D64-DDA1-4B21-AD9A-D6D3BB21A409": [],
+    "BB09D08E-333E-46CE-AB7C-62C95F709466": [],
+    "D6E6E5E6-9479-457D-96F1-310B48214D05": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "Thinking Process: 1. **Analyze the Request:** * Input: A list of 18 identical blocks of Lorem Ipsum text (numbered [0] to [17]). * Constraint 1: The numbered b…",
+   "run_rules": {
+    "3A72A349-ABDA-4DD7-AA40-83BCAEB77E55": [],
+    "A17793AB-B675-4D95-902D-B71C9D9B6A98": [],
+    "B1E2D8A3-F0F2-4861-8BF5-69D2630BF029": [],
+    "D63DBC90-9148-4588-B6A8-2E4307E458EF": []
+   }
+  }
+ }
+}
