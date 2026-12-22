@@ -23,6 +23,8 @@ import model_files
 import model_list
 import render_leaderboard
 import run_mac_matrix
+import run_linux_cpu as linux
+import linux_engines
 import validate_cells
 from model_list_selftest import gguf, mlx as fixture_mlx
 
@@ -1973,10 +1975,147 @@ class CompareTest(unittest.TestCase):
                 finally:
                     shutil.rmtree(self.private_campaign())
 
-    def test_linux_cpu(self):
-        rc, _, error = self.cli("test/toy", "--device", "linux-cpu")
+    def test_linux_cpu_needs_private(self):
+        rc, _, error = self.cli("test/toy", "--device", "linux-cpu", "--dry-run")
         self.assertEqual(rc, 2)
-        self.assertIn("linux-cpu is not supported", error)
+        self.assertIn("private cache", error)
+        self.assertFalse(self.private.exists())
+
+    def test_linux_cpu_dry_run_lists_cells(self):
+        with patch.object(compare, "queue_command", side_effect=AssertionError):
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private", "--dry-run")
+        self.assertEqual(rc, 0, error)
+        cells = [line for line in output.splitlines() if line.startswith("linux-cpu ")]
+        self.assertEqual(cells, [
+            "linux-cpu llama.cpp test/toy-gguf/toy long-context-1024-gen256 runs=4 context-tokens=2048",
+            "linux-cpu litert-lm test/toy-litert/compiled-int8 native-benchmark-1024x256 runs=4 cooldown=60 "
+            "context-tokens=2048",
+            "linux-cpu llama.cpp test/toy-gguf/toy native-benchmark-1024x256 runs=4 context-tokens=2048"])
+        self.assertIn("litert-lm: no long-context-1024-gen256 row on Linux", output)
+        self.assertIn("run_linux_cpu.py", output)
+        self.assertNotIn("anchor=", output)
+        self.assertFalse(self.private.exists())
+        with patch.object(linux_engines, "releases", return_value={"llama.cpp": linux_engines.releases()["llama.cpp"]}):
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private", "--dry-run")
+        self.assertEqual(rc, 0, error)
+        self.assertIn("litert-lm: no Linux CPU arm; left out", output)
+
+    def test_linux_cpu_private_capture_and_report(self):
+        pins = linux_engines.releases()
+        with patch.object(compare, "queue_command", side_effect=AssertionError):
+            rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private")
+        self.assertEqual(rc, 0, error)
+        self.assertIn("run_linux_cpu.py", output)
+        self.assertNotIn("mlx-swift", output.split("Cells")[1])
+        root = self.private_campaign()
+        cells = root / "plans/compare.cells"
+        self.assertEqual(len(linux.read_cells(cells)), 3)
+        args = [str(cells), "--campaign", root.name]
+        device = dict(modelIdentifier="Example CPU", systemVersion="6.8", physicalCores=6)
+        conditions = dict(cpuThreads=3, cpusAllowedList="1,3,5", contextTokens=2048)
+        answer = ("A phone can run an on-device AI model to interpret a spoken command "
+                  "without sending any recordings to a cloud service.")
+        calls, launches = [], []
+
+        def responses(sock, route, payload=None):
+            if route == "/health":
+                return {"status": "ok"}
+            i = len(calls) % 4
+            calls.append(payload)
+            native = route == "/completion"
+            self.assertFalse(payload["cache_prompt"])
+            if native:
+                self.assertEqual(len(payload["prompt"]), 1024)
+                self.assertTrue(payload["ignore_eos"])
+            else:
+                self.assertEqual(payload["messages"][0]["content"], linux.PROMPT)
+                self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
+            return {"choices": [{"message": {"content": "" if i == 2 else answer}}],
+                    "timings": {"prompt_n": 1024 if native else 1355, "predicted_n": 256,
+                                "prompt_per_second": [1, 200, 999, 300][i],
+                                "predicted_per_second": [1, 20, 99, 30][i], "cache_n": 0}}
+
+        def package(cmd, **kwargs):
+            launches.append(cmd)
+            self.assertEqual(cmd[:5], ["taskset", "-c", "1,3,5", sys.executable, str(linux.INSTRUMENT)])
+            options = dict(zip(cmd[5::2], cmd[6::2]))
+            self.assertTrue(Path(options.pop("--model")).is_file())
+            self.assertEqual(options, {"--threads": "3", "--context": "2048", "--prefill": "1024", "--decode": "256",
+                                       "--runs": "4"})
+            self.assertEqual(kwargs["env"]["PYTHONPATH"], "package")
+            rows = [{"last_prefill_token_count": 1024, "last_prefill_tokens_per_second": p,
+                     "last_decode_token_count": 256, "last_decode_tokens_per_second": d,
+                     "time_to_first_token_in_second": 0.5} for p, d in ((2, 2), (600, 60), (900, 90), (600, 60))]
+            return subprocess.CompletedProcess(cmd, 0, "".join(
+                ["VERBOSE: Replacing 9 out of 9 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 "
+                 "partitions for subgraph 0 (decode).\n", *(linux.RUN_MARK + json.dumps(row) + "\n" for row in rows)]))
+
+        def install(runtime, asset, directory):
+            self.assertEqual(asset, pins[runtime])
+            return Path({"llama.cpp": "llama-server", "litert-lm": "package"}[runtime]), asset["tag"]
+
+        with patch.object(linux, "machine", return_value=(device, conditions)), \
+                patch.object(linux_engines, "install", side_effect=install), \
+                patch.object(linux, "request", side_effect=responses), \
+                patch.object(linux, "run_cli", side_effect=package), \
+                patch.object(linux, "gate", return_value={"loadAverage": [1, 2, 3]}) as gate, \
+                patch.object(linux.time, "sleep") as pause, \
+                patch.object(linux, "Popen") as launch:
+            launch.return_value.poll.return_value = None
+            self.assertEqual(linux.main(args), 0)
+            for call in launch.call_args_list:
+                self.assertEqual(call.args[0][:3], ["taskset", "-c", "1,3,5"])
+            self.assertEqual((launch.call_count, len(launches), gate.call_count), (2, 1, 3))
+            self.assertIn(60, [call.args[0] for call in pause.call_args_list])  # the heavy file's cooldown
+            # A second run of the same campaign is refused.
+            self.assertEqual(linux.main(args), 2)
+        directory = self.private_record_dir()
+        self.assertFalse((directory / "text_screen.json").exists())
+        records = [r for _, r, _ in run_mac_matrix.campaign_records(directory)]
+        self.assertEqual(len(records), 12)
+        for runtime, task in (("litert-lm", linux.NATIVE), ("llama.cpp", linux.NATIVE), ("llama.cpp", linux.TEXT)):
+            runs = [r for r in records if (r["runtime"], r["task"]) == (runtime, task)]
+            self.assertEqual([r["metrics"]["coldRun"] for r in runs], [True, False, False, False])
+        self.assertEqual(len(run_mac_matrix.captured_hashes(directory)), 12)
+        for record in records:
+            self.assertEqual(record["schemaVersion"], 1)
+            self.assertEqual(record["platform"], "linux")
+            self.assertEqual(record["conditions"]["loadAverage"], [1, 2, 3])
+            self.assertEqual(record["conditions"]["cpuThreads"], 3)
+            self.assertEqual(record["engineVersion"], pins[record["runtime"]]["tag"])
+            self.assertEqual(record["engineArtifact"], "sha256:" + pins[record["runtime"]]["artifact_sha256"])
+            self.assertEqual("textCheck" in record["conditions"], record["task"] == linux.TEXT)
+        self.assertEqual({r["conditions"]["ynnpackRequested"] for r in records if r["runtime"] == "litert-lm"}, {"default"})
+        checks = [r["conditions"]["textCheck"]["status"] for r in records if r["task"] == linux.TEXT]
+        self.assertEqual(checks, ["PASS", "PASS", "FAIL", "PASS"])
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual(rc, 0, error)
+        self.assertIn("linux Example CPU", output)
+        self.assertIn("| llama.cpp | 250.00 | 25.00 | 2 | 40.00 | 1 fail / 4 checked", output)
+        # Warm runs only, on both sides of the ratio.
+        self.assertIn("| llama.cpp | 300.00 | 30.00 | 3 |", output)
+        self.assertIn("| litert-lm | 600.00 | 60.00 | 3 | 50.00 | unchecked", output)
+        ratio, = [line for line in output.splitlines() if line.startswith("LiteRT-LM / ")]
+        self.assertTrue(ratio.startswith("LiteRT-LM / llama.cpp "), ratio)
+        self.assertTrue(ratio.endswith("prefill 2.00x, decode 2.00x"), ratio)
+        self.assertFalse((self.repo / "results").exists())
+
+    def test_linux_local_file_and_staged_hashes(self):
+        rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private",
+                                     "--file", f"llama.cpp={self.path}")
+        self.assertEqual(rc, 0, error)
+        self.assertIn("local=1", output)
+        self.assertIn("linux-cpu litert-lm", output)
+        directory = self.private_record_dir()
+        plan = self.private_campaign() / "plans"
+        manifest = json.loads((directory / "compare.json").read_text())
+        self.assertEqual(len(manifest["requested_cells"]), 3)
+        self.assertEqual(len(linux.verify_staged(manifest, plan)), 2)
+        staged = next((plan / "models").rglob("*.gguf"))
+        staged.unlink()
+        staged.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "artifact changed"):
+            linux.verify_staged(manifest, plan)
 
 
 class PhoneCompareTest(unittest.TestCase):

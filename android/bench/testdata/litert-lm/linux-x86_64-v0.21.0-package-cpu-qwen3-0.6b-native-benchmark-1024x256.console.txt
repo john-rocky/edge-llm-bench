@@ -1,0 +1,52 @@
+WARNING: Logging before InitGoogle() is written to STDERR
+W0000 00:00:1797974250.635194 3745681 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797974250.635231 3745681 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797974250.635234 3745681 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797974250.635238 3745681 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797974250.635258 3745685 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797974250.635276 3745685 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797974250.635287 3745685 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x9068400, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x969cb00, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797974250.651303 3745681 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1242 out of 1306 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 58 partitions for subgraph 0 (decode).
+VERBOSE: Replacing 1293 out of 1358 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 57 partitions for subgraph 1 (prefill_128).
+W0000 00:00:1797974251.943702 3745681 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x96a88b0, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x3df97ee0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x94ae420, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797974252.879949 3745681 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797974252.879985 3745681 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797974252.879993 3745681 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797974252.880018 3745681 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797974252.880333 3745681 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+I0000 00:00:1797974285.596448 3745748 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+LITERTLM_RUN {"init_time_in_second": 2.245707337, "time_to_first_token_in_second": 32.58105949325, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 31.937966442643045, "last_decode_token_count": 256, "last_decode_tokens_per_second": 1.9271333632190553, "init_to_first_token_time_in_second": 34.962260444}
+I0000 00:00:1797974417.795996 3745681 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+LITERTLM_RUN {"init_time_in_second": 2.245707337, "time_to_first_token_in_second": 41.713649497, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 24.939252325611307, "last_decode_token_count": 256, "last_decode_tokens_per_second": 1.5293371082384133, "init_to_first_token_time_in_second": 209.095368664}
+I0000 00:00:1797974626.254501 3745681 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+LITERTLM_RUN {"init_time_in_second": 2.245707337, "time_to_first_token_in_second": 43.1234062495, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 23.994249502172934, "last_decode_token_count": 256, "last_decode_tokens_per_second": 2.239571307494726, "init_to_first_token_time_in_second": 419.036847437}
+I0000 00:00:1797974783.242277 3745681 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+LITERTLM_RUN {"init_time_in_second": 2.245707337, "time_to_first_token_in_second": 43.670407209000004, "last_prefill_token_count": 1024, "last_prefill_tokens_per_second": 23.714897868902998, "last_decode_token_count": 256, "last_decode_tokens_per_second": 2.03749419135825, "init_to_first_token_time_in_second": 576.328741827}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x969cb00, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x9068400, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x94ae420, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x3df97ee0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x96a88b0, name=GPU WebGPU

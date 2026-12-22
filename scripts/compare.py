@@ -6,7 +6,8 @@ timing queue when the machine has one (--now starts at once all the same). A pho
 pixel11pro, iphone18pro) runs the model list's own rows for that device, byte for byte, as one ordinary
 dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
 Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
-leaves them out; --report prints one folder's numbers.
+leaves them out; --report prints one folder's numbers. A Linux x86-64 host (--device linux-cpu --private) runs the
+llama.cpp and LiteRT-LM files on its CPU through scripts/run_linux_cpu.py.
 
 Scope: honest operator mistakes and the record shapes written by the Mac runners.
 Out of scope: deliberately setting TMPDIR under results/, redirecting links or
@@ -912,13 +913,15 @@ def prepare_phone(args, data, model):
 
 def prepare(args):
     if args.device == "linux-cpu":
-        raise ValueError("linux-cpu is not supported by the bench's runners today")
+        import run_linux_cpu  # imports this module; the Linux arm plans and runs its own cells
+        return run_linux_cpu.prepare(args)
     data, model, known = resolve_model(args.model)
     device = data["devices"].get(args.device)
     if device and device["platform"] in PHONE_PLATFORMS:
         return prepare_phone(args, data, model)
     if not device or device["platform"] != "mac":
-        raise ValueError(f"{args.device}: not a Mac or phone of the model list ({', '.join(data['devices'])})")
+        raise ValueError(f"{args.device}: not linux-cpu, nor a Mac or phone of the model list "
+                         f"({', '.join(data['devices'])})")
     files = select_files(model, known, args.set, overrides(args.file, args.set), device["platform"])
     for file in files:
         print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
@@ -1190,6 +1193,10 @@ def report_campaign(directory):
             if arm["text_fail_flags"]:
                 text += f" ({arm['text_fail_flags']})"
             prefill = arm["prefill"] if arm["prefill_regime"] == "warm" else None
+            if platform not in render_leaderboard.REGIME and not arm["prefill_regime"] and arm["warm_n"]:
+                # arm_row pools prefill over both regimes on a platform REGIME does not name (Linux CPU);
+                # the warm prefill is arm_row's over the warm runs alone, as REGIME "warm" would select.
+                prefill = render_leaderboard.arm_row([r for r in rows if r["cold_run"] == "False"])["prefill"]
             print(f"| {runtime} | {number(prefill)} | {number(arm['warm'])} | {arm['warm_n']} | "
                   f"{number(arm['spread']) if arm['warm_n'] else '—'} | {text} | {ref} | {bits} |")
             results.append((runtime, ref, prefill, arm["warm"]))
@@ -1234,7 +1241,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", nargs="?", help="ORG/NAME")
     parser.add_argument("--set", choices=list(model_files.SETS), default="w8")
-    parser.add_argument("--device", default="m4max")
+    parser.add_argument("--device", default="m4max",
+                        help="a Mac or phone of the model list, or linux-cpu for this Linux host (default: %(default)s)")
     parser.add_argument("--file", action="append", default=[], metavar="RUNTIME=PATH")
     parser.add_argument("--private", action="store_true", help="keep the sitting in the private comparison cache")
     mode = parser.add_mutually_exclusive_group()
