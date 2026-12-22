@@ -23,6 +23,10 @@ jobs:
         run: python scripts/validate_cells.py --check-rungs b a c g k
       - name: model list selftest (no network, no model)
         run: python scripts/model_list_selftest.py
+      - name: bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
+        run: python scripts/test_model_bits_pte.py -v
+      - name: bits per weight of Core AI files (the same)
+        run: python scripts/test_model_bits_coreai.py -v
 
   summary-fresh:
     name: results/summary matches the raw tree

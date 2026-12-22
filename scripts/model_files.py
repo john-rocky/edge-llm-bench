@@ -25,7 +25,6 @@ import functools
 import hashlib
 import json
 import re
-import struct
 import sys
 import tempfile
 import urllib.error
@@ -370,7 +369,7 @@ def describe(bits: dict) -> str:
     return ", ".join(f"{g} {model_bits.group_width(bits, g)}" for g in bits["groups"])
 
 
-UNREADABLE = (ValueError, KeyError, TypeError, IndexError, struct.error)
+UNREADABLE = model_bits.UNREADABLE
 
 
 def sets_of(files: list[dict], known: dict) -> dict:

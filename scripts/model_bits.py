@@ -1012,7 +1012,7 @@ def _pte_plan(pte, plan) -> tuple[str, int]:
             width, codes, scales = 8 if op.endswith("byte") else 4, shapes[args[0]], shapes[args[1]]
             shape = [codes[0], codes[1] * 8 // width]
             _require(scales[0] == shape[0], "PTE: embedding scales do not match its rows")
-            form = "INT8 per row" if len(scales) == 1 else f"INT{width} group {shape[1] // scales[1]}"
+            form = f"INT{width} per row" if len(scales) == 1 else f"INT{width} group {shape[1] // scales[1]}"
             pte.matrix("embedding", shape, width, form, where[args[0]], [where[args[1]]], f"{op} at {ins[1]}")
         pte.steps.append((writes, reads))
     return backend, outputs[0]
@@ -1087,7 +1087,8 @@ def _coreai_asset(path):
 
 
 def read_coreai(path: str | Path, config: dict | None = None) -> dict:
-    """`config`: the base model's config.json; the bundle's manifest names the model."""
+    """`config`: the base model's config.json; the bundle's manifest names the model. An output head stored on its own is refused:
+    it is not told from the body's matrices, so only a model whose head is its embedding table is read."""
     if __package__:
         from . import coreai_bytecode
     else:
@@ -1242,6 +1243,9 @@ def differences(a: dict, b: dict) -> list[str]:
     return out
 
 
+UNREADABLE = (ValueError, KeyError, TypeError, IndexError, struct.error)  # what a file in a form not known here raises
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("refs", nargs="+")
@@ -1253,8 +1257,8 @@ def main() -> int:
     for ref in a.refs:
         try:
             models.append(read_model(ref, a.revision))
-        except ValueError as e:
-            print(f"{ref}: not read: {e}", file=sys.stderr)
+        except (*UNREADABLE, OSError) as e:  # OSError: the Hub's HTTPError, the network, a local file that cannot be opened
+            print(f"{ref}: not read: {e if isinstance(e, ValueError) else f'{type(e).__name__}: {e}'}", file=sys.stderr)
             return 2
     if a.json:
         print(json.dumps(models if len(models) > 1 else models[0], indent=1))

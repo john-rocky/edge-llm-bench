@@ -7,6 +7,8 @@ import struct
 import sys
 import tempfile
 import unittest
+import urllib.error
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
@@ -138,12 +140,12 @@ def linear_delegate(rows, cols, width):
 
 class Decoder(Flat):
     """An ET12 Program of one Qwen3 layer: 256 wide, two heads of 128, a table of 320 rows. A test changes one thing in it."""
-    def __init__(self, width=4, change=""):
+    def __init__(self, width=4, change="", table=8):
         super().__init__(b"ET12")
         self.values, self.buffers, self.ops, self.calls, self.blobs = [], [bytes(9000) if change == "first buffer" else b""], [], [], []
         self.tokens, self.position = self.tensor([1, 1], 4), self.tensor([1], 4)
-        x = self.kernel("quantized_decomposed::embedding_byte",
-                        [self.tensor([320, 256], 1, bytes(320 * 256)), self.tensor([320], 6, bytes(1280)), self.tokens])
+        x = self.kernel("quantized_decomposed::embedding_" + ("byte" if table == 8 else "4bit"),
+                        [self.tensor([320, 32 * table], 1 if table == 8 else 0, bytes(320 * 32 * table)), self.tensor([320], 6, bytes(1280)), self.tokens])
         for value in (1, 0) if change != "rotary" else (1, 1):
             self.kernel("aten::index", [self.tensor([8, 128], 6, struct.pack("<f", value) * 128 + bytes(7 * 512)), self.position])
         x = self.kernel("aten::mean", [x, self.tensor([256], 6, bytes(8192))]) if change == "long norm" else self.norm(x)
@@ -162,6 +164,8 @@ class Decoder(Flat):
             last = product
         elif change == "id used twice":  # its value is overwritten before the only step that reads its id
             self.kernel("aten::copy_", [last, product], out=last)
+        elif change == "copy goes on":  # the same, and what goes on is the result of the copy, under an id of its own
+            last = self.kernel("aten::copy_", [last, product])
         elif change == "shape only":
             last = self.kernel("aten::where", [product, self.kernel("aten::sym_size", [last, self.value(2)])])
         elif change == "one more":
@@ -221,11 +225,18 @@ class ClosedCount(unittest.TestCase):
                     "head": (320 * 256, str(width), head)})
                 self.assertFalse(r["tied_head"])
 
+    def test_table_with_one_scale_a_row(self):
+        for table, bpw in ((8, 8.125), (4, 4.125)):
+            with self.subTest(table=table):
+                g = self.read(table=table)["groups"]["embedding"]
+                self.assertEqual((g["weights"], g["width"], g["bpw"], g["forms"]), (320 * 256, str(table), bpw, {f"INT{table} per row": 1.0}))
+
     def test_changed_graphs_are_refused(self):
         for change, reason in {
             "pieces": "PTE: stored constants that are no weight of config.json: 2 of 256x128",
             "thrown away": "PTE: the matrices in use are not those of config.json: 1 body 256x512 missing",
             "id used twice": "PTE: the matrices in use are not those of config.json: 1 body 256x512 missing",
+            "copy goes on": "PTE: the matrices in use are not those of config.json: 1 body 256x512 missing",
             "shape only": "1 body 256x512 missing",
             "one more": "1 body 256x256 too many",
             "unknown kernel": "aten::mystery is not a kernel of the known exports",
@@ -272,9 +283,6 @@ class ClosedCount(unittest.TestCase):
             path.write_bytes(data)
             with self.assertRaisesRegex(ValueError, "no .recipe.json beside the .pte"):
                 mb.read_model(str(path))
-            with patch.object(sys, "argv", ["model_bits.py", str(path)]), contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(mb.main(), 2)
-            self.assertEqual(err.getvalue(), f"{path}: not read: {mb.NO_RECIPE}\n")
             path.with_name("tiny.recipe.json").write_text(json.dumps(recipe(len(data))))
             with patch.object(mb, "repo_json", return_value=TINY) as config:
                 self.assertEqual(mb.read_model(str(path))["groups"]["body"]["bpw"], 4.5)
@@ -294,6 +302,26 @@ class ClosedCount(unittest.TestCase):
             del files["a/tiny.recipe.json"]
             with self.assertRaisesRegex(ValueError, "no .recipe.json"):
                 mb.read_model("org/repo/a/tiny.pte")
+
+    def test_exit_code_of_a_file_not_read(self):
+        def run(ref):
+            with patch.object(sys, "argv", ["model_bits.py", str(ref)]), contextlib.redirect_stderr(io.StringIO()) as err, \
+                    warnings.catch_warnings(action="ignore", category=ResourceWarning):  # the MLX reader leaves its files open
+                self.assertEqual(mb.main(), 2)
+            return err.getvalue()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "config.json").write_text("{}")
+            head = json.dumps({"model.layers.0.mlp.up_proj.weight": {"dtype": "F8_E4M3", "shape": [256, 256]}}).encode()
+            (folder / "model.safetensors").write_bytes(struct.pack("<Q", len(head)) + head)
+            self.assertEqual(run(folder), f"{folder}: not read: KeyError: 'F8_E4M3'\n")
+            (folder / "tiny.pte").write_bytes(b"")
+            self.assertEqual(run(folder / "tiny.pte"), f"{folder / 'tiny.pte'}: not read: {mb.NO_RECIPE}\n")
+        for error, text in ((urllib.error.HTTPError("url", 401, "Unauthorized", None, None), "HTTPError: HTTP Error 401: Unauthorized"),
+                            (ConnectionError("reset"), "ConnectionError: reset")):
+            with self.subTest(error=text), patch.object(mb, "open_hub", side_effect=error):
+                self.assertEqual(run("org/gone"), f"org/gone: not read: {text}\n")
 
 
 class Bytes(unittest.TestCase):
