@@ -118,7 +118,7 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
 
 def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
     from mlx_lm import load, stream_generate
-    model, tok = load(str(path))
+    model, tok = load(str(path), trust_remote_code=a.trust_remote_code)
     out = []
     for q, _ in QUESTIONS:
         prompt = tok.apply_chat_template([{"role": "user", "content": q}], add_generation_prompt=True,
@@ -138,8 +138,9 @@ LATEX_WATER = {f"{w}" for h, o in (("H", "O"), ("\\text{H}", "\\text{O}"), ("\\m
 
 def judge(text: str, want: str) -> bool:
     """The text after the last thought holds the expected word; a thought that never closed is no answer."""
-    answer = text.rsplit("</think>", 1)[-1]
-    if "<think>" in answer:
+    # a thought ends with </think>, or with a model's own form of it such as </ifm|think> (K2-Horizon)
+    answer = re.split(r"</(?:[A-Za-z0-9_]+\|)?think>", text)[-1]
+    if re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer):
         return False
     if want == QUESTIONS[3][1] and ("$" in answer or "\\(" in answer or "\\[" in answer):
         # the formula written in LaTeX ($\text{H}_2\text{O}$): one pair of math delimiters, then one \boxed{} come off,
@@ -182,10 +183,17 @@ def main() -> int:
     ap.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--llama-server", default="llama-server")
+    ap.add_argument("--trust-remote-code", action="store_true",
+                    help="mlx-swift only: let mlx-lm import the folder's own model module; the record names each .py file "
+                         "at the folder's top level with its sha256")
     a = ap.parse_args()
+    if a.trust_remote_code and a.runtime != "mlx-swift":
+        ap.error("--trust-remote-code is for mlx-swift folders only")
     ask = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}[a.runtime]
     record = {"ref": a.ref, "runtime": a.runtime, "sha256": content_key(a.path, a.runtime), "on": a.on, "backend": a.backend,
               "date": datetime.date.today().isoformat(), "time": datetime.datetime.now().strftime("%H%M%S.%f"), "token_limit": LIMIT}
+    if a.trust_remote_code:  # the folder's own code ran: name it, with its content, so the record says what was run
+        record["remote_code"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(a.path.glob("*.py"))}
     try:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],

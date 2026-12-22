@@ -615,6 +615,9 @@ def main() -> int:
 
     eq([ac.judge(x, ac.QUESTIONS[0][1]) for x in ("Paris.", "<think>x</think>Paris", "Paris</think> London", "<think>Paris")],
        [True, True, False, False], "only the text after the thought is the answer")
+    eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("12 + 30 = 42, so 42.</ifm|think>42", "So 42.</ifm|think>",
+                                                  "<ifm|think>42")],
+       [True, False, False], "a model's own form of the thought tags (</ifm|think>) ends the thought too")
     eq([ac.judge(x, ac.QUESTIONS[1][1]) for x in ("42.", "**42**", "-42", "42.5", "142", "42,000", "42/7", "- 42", "42 / 7", "42e+3", "42 + 1", "42%", "12 + 30 = 42.",
                                                       "12 + 30 = 42  Answer: 42", "12 + 30 = 42\n\n42", "\\boxed{42}")],
        [True, True, False, False, False, False, False, False, False, False, False, False, True, True, True, True],
