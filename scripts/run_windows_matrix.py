@@ -2,6 +2,11 @@
 """Runs the windows rows of cells files through a pluggable executor.
 LiteRT-LM CPU rows use the engine default unless ynnpack=1 requests --enable_ynnpack=true.
 
+A native-benchmark-<P>x<D> row runs each engine's own benchmark with the counts forced, by the phones' rules
+(android/bench/run_cell.py): LiteRT-LM's --benchmark flags, with regime=warm two iterations in one process and the
+second one recorded; llama.cpp's llama-bench of the same release asset, two launches per run (the prefill one, then the
+decode one on a P-token context), one record.
+
 The Windows counterpart of scripts/run_mac_matrix.py and android/ddp/run_ddp.py. It plans the
 `windows` rows of one or more cells files (matrices/README.md grammar) using android/bench/run_cell.py's
 command rules, fetches and SHA256-verifies pinned Windows x64 llama.cpp release assets from
@@ -49,7 +54,7 @@ HARNESS_STAMP = "2026-10-windows-cli-v1"
 RSS_BASIS = "PeakWorkingSet64 of the engine process, read every 0.5 s while it runs"
 NAMESPACE = uuid.UUID("5d3f8a2e-1c47-4b8e-9a51-7e2c0f6b9d14")
 GPU_SUBSTR = "NVIDIA"
-ROW_KEYS = {"backend", "context-tokens", "runs", "ynnpack", "local", "file", "exclude", "manual", "adapter"}
+ROW_KEYS = {"backend", "context-tokens", "runs", "ynnpack", "local", "file", "exclude", "manual", "adapter", "regime"}
 # A LiteRT-LM GPU row's adapter= (validate_cells.ADAPTERS) -> what the host is told and what the run's log has to show.
 # LiteRT-LM's WebGPU path asks Dawn by a power preference (use_low_power=0, from the GPU priority) and reads no device
 # flag, so a row without adapter= runs on the discrete GPU (the run's `Selected adapter:` line has to name NVIDIA,
@@ -68,6 +73,10 @@ LLAMA_FLAVOR = {"": "cpu", "gpu": "vulkan", "cuda": "cuda"}
 LLAMA_TOOL = {"": "llama-cpu", "gpu": "llama-gpu", "cuda": "llama-cuda"}
 # The device a GPU row's own `using device` line has to name: Vulkan<n> on the Vulkan asset, CUDA<n> on the CUDA one.
 LLAMA_DEVICE_PREFIX = {"gpu": "Vulkan", "cuda": "CUDA"}
+# A native-benchmark row's tool and the device its GPU launches name (--device). llama-bench silences llama's log, so its
+# JSON is the witness: `devices` has to be this one and `gpu_info` has to name GPU_SUBSTR at its index.
+LLAMA_BENCH_EXE = "llama-bench.exe"
+LLAMA_BENCH_DEVICE = {"gpu": "Vulkan0", "cuda": "CUDA0"}
 ANDROID_FLAGS = ("-t", "-ub", "--device")
 UNSAFE = frozenset(' \t"%!^&|<>')
 # run_cell's --chat-template-kwargs value for a Gemma 4 GGUF, quoted for sh: on the host one word, quoted for
@@ -95,6 +104,13 @@ def file_sha256(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+def native_counts(task: str) -> tuple | None:
+    """(prefill, decode) of a native-benchmark-<P>x<D> task, None for a prompt task."""
+    if not validate_cells.NATIVE_TASK.match(task):
+        return None
+    return tuple(int(n) for n in task[len("native-benchmark-"):].split("x"))
+
+
 @dataclasses.dataclass(frozen=True)
 class WinRow:
     """A planned windows row and its edge-llm-bench arm."""
@@ -110,6 +126,7 @@ class WinRow:
     arm: str
     file_opt: str = ""
     adapter: str = ""
+    regime: str = "cold"
 
     @property
     def row_id(self) -> str:
@@ -117,7 +134,24 @@ class WinRow:
 
     @property
     def stem(self) -> str:
-        return f"{self.arm}_{self.model_id.replace('/', '_')}_{self.task}"
+        # a warm row's captures keep a name of their own, as run_cell.capture_stem's do
+        return (f"{self.arm}_{self.model_id.replace('/', '_')}_{self.task}"
+                + ("__warm" if self.regime == "warm" else ""))
+
+    @property
+    def native(self) -> tuple | None:
+        return native_counts(self.task)
+
+    @property
+    def two_launch(self) -> bool:
+        """A run = llama-bench's prefill launch, then its decode launch (run_cell.LLAMA_BENCH_PHASES)."""
+        return run_cell.llama_bench_two_launch(self.runtime, self.task)
+
+    def run_logs(self, run_idx: int) -> list:
+        """The run's launches as [(phase or None, name of its host log and JSON)], in the order the host runs them."""
+        if self.two_launch:
+            return [(phase, f"{self.row_id}-{run_idx}-{phase}_run1") for phase in run_cell.LLAMA_BENCH_PHASES]
+        return [(None, f"{self.row_id}_run{run_idx}")]
 
     @property
     def tool(self) -> str:
@@ -177,6 +211,12 @@ def pin_assets(pin: dict) -> list:
 def llama_files(pin: dict) -> dict:
     """{file name: sha256} of the files of a label the witness reads on the host: llama-cli.exe and its dll_files."""
     return {"llama-cli.exe": pin["llama_cli_sha256"], **(pin.get("dll_files") or {})}
+
+
+def llama_bench_files(pin: dict) -> dict:
+    """The same for a native-benchmark row: llama-bench.exe, a small launcher, with the DLL its code is in
+    (`llama_bench_files`), and the label's dll_files."""
+    return {**pin["llama_bench_files"], **(pin.get("dll_files") or {})}
 
 
 def default_llama_tag(pins_path: pathlib.Path = PINS_PATH) -> str | None:
@@ -258,6 +298,8 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
             ctx = opts.get("context-tokens", "")
             ynnpack = opts.get("ynnpack") == "1"
             adapter = opts.get("adapter", "")
+            regime = opts.get("regime", "cold")
+            native = native_counts(task)
             if set(opts) - ROW_KEYS:
                 problems.append(f"{where}: unsupported option(s): {sorted(set(opts) - ROW_KEYS)}")
             if rt == "litert-lm":
@@ -268,9 +310,17 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
                     problems.append(f"{where}: llama.cpp takes no backend= (CPU), backend=gpu (Vulkan) or backend=cuda")
             else:
                 problems.append(f"{where}: runtime must be litert-lm or llama.cpp")
-            if task.startswith(("native-", "endurance-")):
-                problems.append(f"{where}: only prompt tasks are supported on windows")
-            if backend == "npu":
+            if task.startswith(("native-", "endurance-")) and native is None:
+                problems.append(f"{where}: only prompt tasks and native-benchmark-<P>x<D> are supported on windows")
+            if native and backend == "npu":
+                problems.append(f"{where}: a native-benchmark row runs on the CPU or a GPU, not on the NPU")
+            if regime == "warm" and not run_cell.warm_capable(rt, backend, task):
+                problems.append(f"{where}: regime=warm is a litert-lm native-benchmark-<P>x<D> row on "
+                                "backend=cpu|gpu only (llama-bench is warm by itself)")
+            if native and rt == "llama.cpp":
+                if ctx:
+                    problems.append(f"{where}: no context-tokens= (llama-bench sizes its own context)")
+            elif backend == "npu":
                 if ctx:
                     problems.append(f"{where}: no context-tokens= on the NPU (a bundle's cache is fixed at export)")
                 if not opts.get("file"):
@@ -284,7 +334,7 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
             arm = run_cell.arm_name(rt, backend or None, ynnpack or None) + (f"-{adapter}" if adapter else "")
             runs = int(opts.get("runs", "3"))
             rows.append(WinRow(len(rows), rt, backend, mid, task, runs, int(ctx or 0),
-                               ynnpack, arm, opts.get("file", ""), adapter))
+                               ynnpack, arm, opts.get("file", ""), adapter, regime))
     seen = {}
     for row in rows:
         if row.stem in seen:
@@ -309,10 +359,13 @@ def task_budget(task: str) -> int:
     raise ValueError(f"task {task}: no budget in {tsv}")
 
 
-def lab_args(row: WinRow, model_filename: str, budget: int, gpu_substr: str = GPU_SUBSTR) -> list:
+def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: str = GPU_SUBSTR,
+             bench_phase: str | None = None) -> list:
     """run_cell.engine_command's argv for a Windows row, less Android-specific flags. The CUDA row takes the GPU
     row's line (every layer on the device, flash attention on): the --device it names is an Android device and is
-    dropped here, and each release asset loads one GPU backend, so both GPU rows run the same words on their own asset."""
+    dropped here, and each release asset loads one GPU backend, so both GPU rows run the same words on their own asset.
+    bench_phase names one launch of a llama-bench run; its GPU launches get their own asset's --device back
+    (LLAMA_BENCH_DEVICE), which their JSON then states."""
     cmd = run_cell.engine_command(
         row.runtime,
         ("gpu" if row.backend == "cuda" else row.backend) or None,
@@ -324,6 +377,8 @@ def lab_args(row: WinRow, model_filename: str, budget: int, gpu_substr: str = GP
         row.ctx or None,
         engine_dir="E",
         ynnpack=row.ynnpack or None,
+        bench_phase=bench_phase,
+        regime=row.regime,
     )[0]
     words, out = cmd.replace(THINKING_OFF_SH, THINKING_OFF_CMD).split()[1:], []
     while words:
@@ -332,6 +387,8 @@ def lab_args(row: WinRow, model_filename: str, budget: int, gpu_substr: str = GP
             words.pop(0)
         else:
             out.append(word)
+    if row.two_launch and row.backend:
+        out += ["--device", LLAMA_BENCH_DEVICE[row.backend]]
     if (row.runtime, row.backend) == ("litert-lm", "gpu"):
         # the flag reaches no adapter choice at this tag (ADAPTERS); each row still names the GPU it asks for
         out.append(f"--preferred_device_substr={ADAPTERS[row.adapter]['substr'] if row.adapter else gpu_substr}")
@@ -401,7 +458,24 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             models[key] = resolve_model(row, model_specs)
         if row.runtime == "llama.cpp":
             labels[row.tool] = pinned_label(pins, row.backend, llama_tag=llama_tag)
-        budget = task_budget(row.task)
+        if row.two_launch:
+            # one launch entry per llama-bench launch, prefill then decode for each run: the host's job runs its
+            # entries in order, so a job cut short leaves whole runs behind
+            if not pins[labels[row.tool]].get("llama_bench_files"):
+                raise ValueError(f"windows/engine-pins.json: {labels[row.tool]} lists no llama_bench_files, so a "
+                                 f"{row.task} record could not name its llama-bench")
+            for run_idx in range(1, row.runs + 1):
+                for phase, name in row.run_logs(run_idx):
+                    launches.append({
+                        "id": name.removesuffix("_run1"),
+                        "stem": row.stem,
+                        "tool": row.tool,
+                        "exe": LLAMA_BENCH_EXE,
+                        "runs": 1,
+                        "args": lab_args(row, models[key][0].name, None, bench_phase=phase),
+                    })
+            continue
+        budget = None if row.native else task_budget(row.task)
         launch = {
             "id": row.row_id,
             "stem": row.stem,
@@ -469,10 +543,82 @@ def catalog_quantization(runtime: str, model_id: str, extra_catalog: str | None 
 
 
 def engine_threads(console: str):
-    """The CPU thread count the launch's log states (LiteRT-LM's settings echo, llama-cli at -lv 4), else the fact that
-    no flag set one. Rows pass no thread flag, so each engine runs its default (windows/README.md)."""
-    m = re.search(r"^number_of_threads: (\d+)", console, re.M) or re.search(r"\bn_threads = (\d+)", console)
+    """The CPU thread count the launch's log states (LiteRT-LM's settings echo, llama-cli at -lv 4, llama-bench's JSON),
+    else the fact that no flag set one. Rows pass no thread flag, so each engine runs its default (windows/README.md)."""
+    m = (re.search(r"^number_of_threads: (\d+)", console, re.M) or re.search(r"\bn_threads = (\d+)", console)
+         or re.search(r'^\s*"n_threads": (\d+)', console, re.M))
     return int(m.group(1)) if m else "engine default"
+
+
+def _litert_device(row: WinRow, console: str, gpu_substr: str = GPU_SUBSTR) -> tuple:
+    """A LiteRT-LM cpu / gpu launch's device lines -> (conditions, whether it ran off the device the row asks for)."""
+    cond = parsers.litert_backend_conditions(console, row.backend, row.ynnpack or None)
+    off = cond.get("backendOffReason")
+    if row.backend == "gpu":
+        cond["gpuAccelerator"], cond["gpuAcceleratorLine"] = parsers.litert_gpu_accelerator(console)
+        adapters = [ln for ln in cond["backendRegistered"] if ln.startswith(ADAPTER_LINE)]
+        # the GPU the run ran on is the one its log selected (the cell's adapter= only asks for it)
+        cond["gpuAdapter"] = adapters[-1][len(ADAPTER_LINE):] if adapters else None
+        if row.adapter and not adapters:
+            off = off or f"no {ADAPTER_LINE.strip()} line in the log (the row asks for adapter={row.adapter})"
+        elif adapters and (ADAPTERS[row.adapter]["line"] if row.adapter else gpu_substr) not in adapters[-1]:
+            off = off or adapters[-1]
+    if off:
+        cond["backendOffReason"] = off
+    return cond, bool(off)
+
+
+def _bench_device(row: WinRow, tests: list, gpu_substr: str = GPU_SUBSTR) -> tuple:
+    """A llama-bench GPU run's device fields -> (conditions, whether they show another device than the row's), from
+    its launches' JSON tests: `devices`, `n_gpu_layers` and `backends` by the phones' rule
+    (parsers.llama_backend_registered), and in `gpu_info`, the asset's GPUs in index order, gpu_substr at the device's
+    index."""
+    device = LLAMA_BENCH_DEVICE[row.backend]
+    index = int(re.search(r"\d+$", device).group())
+    cond = {"ggmlDevice": device, "nGpuLayers": 99, "flashAttn": "auto (llama-bench default)",
+            "ubatch": "512 (llama-bench default)", "backendRegistered": parsers.llama_bench_device_lines(tests)}
+    gpus = [str(t.get("gpu_info") or "").split(", ") for t in tests]
+    if not parsers.llama_backend_registered([], device, "", "llama-bench", tests):
+        cond["backendOffReason"] = f"the llama-bench JSON does not show every layer on {device}"
+    elif not all(len(g) > index and gpu_substr in g[index] for g in gpus):
+        cond["backendOffReason"] = f"{device} is not {gpu_substr} in gpu_info: {' | '.join(', '.join(g) for g in gpus)}"
+    return cond, "backendOffReason" in cond
+
+
+def _native_fields(row: WinRow, launches: list) -> tuple:
+    """A native-benchmark run's launches ({"phase", "console"} each) -> (metrics, conditions, flags, off), read by the
+    phones' functions (run_cell.warm_launch, run_cell.llama_bench_rates). The allocation a LiteRT-LM launch logs has to
+    be the row's, as on the prompt rows (parsers.context_prompt_results)."""
+    if row.two_launch:
+        reads = []
+        for launch in launches:
+            try:
+                parsers.parse_llama_bench_json(launch["console"])
+                reads.append({"phase": launch["phase"], "console": launch["console"]})
+            except (ValueError, AttributeError):  # no whole JSON of llama-bench's: no test, and the count flags say so
+                reads.append({"phase": launch["phase"], "console": "[]"})
+        metrics, flags = run_cell.llama_bench_rates(reads, row.native)
+        for launch, read in zip(launches, reads):
+            launch["tests"] = read["tests"]
+        cond = {"contextTokens": run_cell.llama_bench_context(row.task, run_cell.LLAMA_BENCH_PHASES[-1]),
+                "contextTokensBasis": run_cell.LLAMA_BENCH_CONTEXT_BASIS}
+        if not row.backend:
+            return metrics, cond, flags, False
+        device, off = _bench_device(row, [t for launch in launches for t in launch["tests"]])
+        return metrics, {**cond, **device}, flags, off
+    console = launches[0]["console"]
+    if row.regime == "warm":
+        metrics, flags, cond = run_cell.warm_launch(console, row.native)
+    else:
+        metrics, cond = parsers.parse_litert(console), {}
+        flags = list(parsers.litert_native_counts(console, *row.native)["flags"])
+    witnesses = [int(v) for v in re.findall(r"\bmax_tokens:\s*(\d+)", console)]
+    if not witnesses:
+        flags.append("allocation-witness-missing")
+    elif any(v != row.ctx for v in witnesses):
+        flags.append("allocation-witness-mismatch")
+    device, off = _litert_device(row, console)
+    return metrics, {"contextTokens": row.ctx, "allocationWitnessTokens": witnesses, **device, **cond}, flags, off
 
 
 def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_SUBSTR):
@@ -488,21 +634,10 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
         return samples, cond, parsers.context_prompt_texts(console), not parsers.litert_npu_registered(lines)
     if row.runtime == "litert-lm":
         samples, cond = parsers.context_prompt_results(console, row.ctx, ctx["budget"])
-        cond.update(parsers.litert_backend_conditions(console, row.backend, row.ynnpack or None))
-        off = cond.get("backendOffReason")
-        if row.backend == "gpu":
-            cond["gpuAccelerator"], cond["gpuAcceleratorLine"] = parsers.litert_gpu_accelerator(console)
-            adapters = [ln for ln in cond["backendRegistered"] if ln.startswith(ADAPTER_LINE)]
-            # the GPU the run ran on is the one its log selected (the cell's adapter= only asks for it)
-            cond["gpuAdapter"] = adapters[-1][len(ADAPTER_LINE):] if adapters else None
-            if row.adapter and not adapters:
-                off = off or f"no {ADAPTER_LINE.strip()} line in the log (the row asks for adapter={row.adapter})"
-            elif adapters and (ADAPTERS[row.adapter]["line"] if row.adapter else gpu_substr) not in adapters[-1]:
-                off = off or adapters[-1]
-        if off:
-            cond["backendOffReason"] = off
+        device, off = _litert_device(row, console, gpu_substr)
+        cond.update(device)
         samples = list(samples) + [{}] * max(0, 2 - len(samples))
-        return samples, cond, parsers.context_prompt_texts(console), bool(off)
+        return samples, cond, parsers.context_prompt_texts(console), off
     invalid = console.lower().count("invalid decode")
     cond = {
         "invalidDecodeCount": invalid,
@@ -521,6 +656,144 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
         off = device is None or not parsers.llama_backend_registered(lines, device, device, "llama-cli")
     samples = [parsers.parse_llama_cli(console)]
     return samples, cond, texts, off
+
+
+_ISO_FRACTION = re.compile(r":\d{2}(\.\d+)")
+
+
+def epoch_seconds(text: str) -> float | None:
+    """The same timestamps -> seconds since the epoch, the fraction kept."""
+    utc = utc_timestamp(text)
+    if utc is None:
+        return None
+    base = datetime.datetime.strptime(utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+    fraction = _ISO_FRACTION.search(text)
+    return base + (float(fraction.group(1)) if fraction else 0.0)
+
+
+# conditions key -> the key of a run's host JSON: the job's reads of the host around the engine process
+HOST_READS = {"hostBefore": "before", "hostAfter": "after", "sshConnections": "sshConnections", "hostCpu": "hostCpu",
+              "engineQos": "engineQos"}
+
+
+def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, common: dict, build: str,
+                         harness: str, built: set) -> tuple:
+    """The records of a native-benchmark row, one per run, in the phones' form (android/bench/run_cell.py), appended to
+    `<campaign_dir>/<stem>.jsonl` -> (runs the host ran, runs that are clean).
+
+    LiteRT-LM, regime=warm: iteration 2 of the run's process, conditions.regime "warm", iteration 1 in
+    conditions.warmupIteration, never firstEver (iteration 1 built whatever the process builds). llama.cpp: the prefill
+    rate of the run's first launch and the decode rate of its second, each the mean of llama-bench's five repetitions
+    after its own warmup run; conditions.launches holds both, metrics.coldRun is false and conditions carries no
+    regime, as on the phones. Both consoles of such a run are joined in one log, which provenance.rawLog names. No text:
+    the engines print none."""
+    ran = clean = 0
+    key = (row.arm, common["model"]["file"], row.ctx)
+    logs = campaign_dir / log_rel
+    for run_idx in range(1, row.runs + 1):
+        launches = []
+        for phase, name in row.run_logs(run_idx):
+            log_file = logs / f"{name}.log"
+            launches.append({"phase": phase, "name": name, "meta": read_json(logs / f"{name}.json"),
+                             "console": log_file.read_text(errors="replace") if log_file.is_file() else ""})
+        missing = [launch["phase"] or "its launch" for launch in launches if not launch["meta"]]
+        if missing:
+            print(f"  {row.stem} run {run_idx}: not run on the host ({', '.join(missing)})")
+            continue
+        first, last = launches[0]["meta"], launches[-1]["meta"]
+        metrics, fields, flags, off = _native_fields(row, launches)
+        for launch in launches:
+            if launch["meta"].get("timedOut"):
+                flags.append("engine-timeout")
+            elif launch["meta"].get("exitCode") != 0:
+                flags.append(f"engine-exit-{launch['meta'].get('exitCode')}")
+        want_pref = ADAPTERS[row.adapter]["preference"] if row.adapter else None
+        if want_pref and first.get("gpuPreference") != want_pref:
+            flags.append("gpu-preference-not-applied")
+            fields.setdefault("backendOffReason", f"no {want_pref} on the tool for the run (the job read back "
+                                                  f"{first.get('gpuPreference')!r})")
+            off = True
+        if first.get("gpuCacheWrite"):
+            built.discard(key)
+        cold = not row.two_launch and row.regime != "warm"
+        first_ever = cold and key not in built
+        exits = [launch["meta"].get("exitCode") for launch in launches]
+        starts = [epoch_seconds(str(launch["meta"].get("start") or "")) for launch in launches]
+        elapsed = first.get("elapsedSeconds")
+        if row.two_launch and None not in starts and last.get("elapsedSeconds") is not None:
+            # from the first launch's start to the last one's end, as run_cell.two_launch_run counts it
+            elapsed = round(starts[-1] + last["elapsedSeconds"] - starts[0], 3)
+        stamp = HARNESS_STAMP + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
+        metrics.update(coldRun=cold, harnessStamp=stamp, firstEver=first_ever)
+        peaks = [p for p in (launch["meta"].get("peakWorkingSetBytes") for launch in launches) if isinstance(p, int)]
+        if peaks and max(peaks) > 0:
+            metrics["memoryPeakResidentMB"] = max(peaks) / 2**20
+        run_name = f"{row.row_id}_run{run_idx}"
+        cond = {
+            "sampler": "n/a (llama-bench)" if row.two_launch else "engine-default",
+            "threads": engine_threads(launches[0]["console"]),
+            **fields,
+            "elapsedSeconds": elapsed,
+            "exitCode": next((code for code in exits if code != 0), 0),
+            "engineBuild": build,
+            "launchID": str(uuid.uuid5(NAMESPACE, f"{logs.name}/{run_name}")),
+        }
+        if row.two_launch:
+            cond["launches"] = [{
+                "phase": launch["phase"],
+                "engineCommand": launch["meta"].get("command"),
+                **({"cooldownBeforeSeconds": round(starts[n] - starts[n - 1]
+                                                   - launches[n - 1]["meta"]["elapsedSeconds"], 1)}
+                   if n and None not in starts and launches[n - 1]["meta"].get("elapsedSeconds") is not None else {}),
+                "startedAt": utc_timestamp(str(launch["meta"].get("start") or "")),
+                "elapsedSeconds": launch["meta"].get("elapsedSeconds"),
+                "exitCode": launch["meta"].get("exitCode"),
+                "llamaBenchTests": run_cell.llama_bench_tests(launch),
+                "rawLog": f"{log_rel}/{launch['name']}.log",
+                **{k: launch["meta"][m] for k, m in HOST_READS.items() if launch["meta"].get(m)},
+            } for n, launch in enumerate(launches)]
+            raw_log = f"{log_rel}/{run_name}.log"
+            (campaign_dir / raw_log).write_text(
+                "\n".join(f"===LAUNCH {n}/{len(launches)} {launch['phase']}===\n{launch['console']}"
+                          for n, launch in enumerate(launches, 1)), encoding="utf-8")
+        else:
+            cond["engineCommand"] = first.get("command")
+            cond.update({k: first[m] for k, m in HOST_READS.items() if first.get(m)})
+            raw_log = f"{log_rel}/{launches[0]['name']}.log"
+            if row.backend == "gpu":
+                cond["gpuPreference"] = first.get("gpuPreference")
+                if first.get("gpuCachePurge"):
+                    cond["gpuCachePurge"] = first["gpuCachePurge"]
+        start = utc_timestamp(str(first.get("start") or ""))
+        model = {**common["model"], "quantization": bench_common.corrected_quant(
+            row.arm, row.model_id, common["model"]["quantization"],
+            {"platform": "windows", "timestamp": start or "", "model_file": common["model"]["file"]})[0]}
+        flags = list(dict.fromkeys(flags)) + (["backend-not-registered"] if off else [])
+        if flags:
+            cond["protocolFlags"] = flags
+        with open(campaign_dir / f"{row.stem}.jsonl", "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({
+                "schemaVersion": 1,
+                "id": str(uuid.uuid5(NAMESPACE, f"{logs.name}/{run_name}/1")),
+                "runtime": row.arm,
+                "engineVersion": common["engineVersion"],
+                "engineArtifact": common["engineArtifact"],
+                "model": model,
+                "task": row.task,
+                "timestamp": start,
+                "device": common["device"],
+                "conditions": cond,
+                "metrics": metrics,
+                "provenance": {"rawLog": raw_log, "harness": harness, "rssBasis": RSS_BASIS},
+            }) + "\n")
+        prefill, decode = metrics.get("promptTokensPerSecond"), metrics.get("decodeTokensPerSecond")
+        ok = bool(not flags and prefill and decode)
+        if ok:
+            built.add(key)
+        ran, clean = ran + 1, clean + ok
+        print(f"  {row.stem} run {run_idx}/{row.runs} {'OK' if ok else 'FAIL'} prefill {prefill} decode {decode} tok/s"
+              + (f" [{', '.join(flags)}]" if flags else ""))
+    return ran, clean
 
 
 def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
@@ -569,11 +842,19 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             artifact = f"{LITERT_EXE} sha256:{shas.get(LITERT_EXE)}"
         else:
             build = version = plan.labels.get(row.tool) or pinned_label(pins, row.backend)
-            want = llama_files(pins[build])
+            want = llama_bench_files(pins[build]) if row.native else llama_files(pins[build])
             bad = sorted(n for n, sha in want.items() if shas.get(f"{row.tool}/{n}") != sha)
             if bad:
                 version = f"unknown ({', '.join(bad)} unmatched in {build})"
-            artifact = f"llama-cli.exe sha256:{shas.get(row.tool + '/llama-cli.exe')}"
+            exe = LLAMA_BENCH_EXE if row.native else "llama-cli.exe"
+            artifact = f"{exe} sha256:{shas.get(f'{row.tool}/{exe}')}"
+        if row.native:
+            model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
+            ran, good = write_native_records(row, campaign_dir, f"{log_subdir}/{invocation}", {
+                "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device,
+            }, build, harness, built)
+            clean, total = clean + good, total + ran
+            continue
         ctx = {
             "budget": task_budget(row.task),
             "prompt": prompt_file(row.task).read_text(encoding="utf-8"),

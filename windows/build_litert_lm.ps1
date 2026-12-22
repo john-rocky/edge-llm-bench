@@ -6,7 +6,7 @@ BENCH_EXTRA_PINS for a label not listed there). Windows PowerShell 5.1.
 
   powershell -NoProfile -ExecutionPolicy Bypass -File build_litert_lm.ps1 -Tag v0.19.0 -Label v0.19.0
       -Src C:\src\LiteRT-LM -OutputBase C:\bzl -EngineDir C:\Users\me\bench\engines\litert
-      [-DxcDir <dir>] [-Log <file>] [-StageOnly]
+      [-DxcDir <dir>] [-Log <file>] [-Jobs <n>] [-StageOnly]
 
 Needs (LiteRT-LM docs/getting-started/build-and-run.md "Deploy to Windows"): Visual Studio 2022 or its Build
 Tools with the C++ workload, Git for Windows with LFS, Python 3.13 for all users, Bazelisk, a JDK with JAVA_HOME,
@@ -28,6 +28,7 @@ param(
     [Parameter(Mandatory = $true)][string]$EngineDir,
     [string]$DxcDir = "",
     [string]$Log = "",
+    [int]$Jobs = 0,
     [switch]$StageOnly
 )
 
@@ -94,15 +95,24 @@ function Get-Source {
     # bazel's crate rule rewrites this lock file with LF line ends on every build; nothing else may differ
     $dirty = & git status --porcelain --untracked-files=no | Where-Object { $_ -notmatch "cxxbridge_cmd/Cargo\.lock" }
     if ($dirty) { Stop-Build "$Src has local changes: $dirty" }
+    $null = Invoke-Tool "git checkout -- cxxbridge_cmd/Cargo.lock"   # or it blocks the checkout when the tag changes it
     $rc = Invoke-Tool "git checkout -B windows-$Tag $Tag"
     if ($rc -ne 0) { Stop-Build "git checkout ${Tag}: exit $rc" }
     $rc = Invoke-Tool "git lfs pull --include `"prebuilt/windows_x86_64/*`""
     if ($rc -ne 0) { Stop-Build "git lfs pull: exit $rc" }
 }
 
+function Get-Config {
+    # AVX2 moved out of the config windows into windows_x86_64 between v0.19.0 and v0.21.0: with the old name alone a
+    # newer tag builds without it, with no error.
+    if (Select-String -Path "$Src\.bazelrc" -Pattern "^build:windows_x86_64\b" -Quiet) { return "windows_x86_64" }
+    return "windows"
+}
+
 function Build-Tools {
-    Say "bazel build $Targets"
-    $flags = "--config=windows --copt=/utf-8 --host_copt=/utf-8 --curses=no --color=no --show_progress_rate_limit=30"
+    Say "bazel build $Targets, config $(Get-Config)"
+    $flags = "--config=$(Get-Config) --copt=/utf-8 --host_copt=/utf-8 --curses=no --color=no --show_progress_rate_limit=30"
+    if ($Jobs -gt 0) { $flags += " --jobs=$Jobs" }
     $rc = Invoke-Tool "bazelisk --output_base=`"$OutputBase`" build $Targets $flags"
     if ($rc -ne 0) { Stop-Build "bazel build: exit $rc" }
     # The Bazel server stays up (and holds its memory) for hours after a build; the measurements come next.
@@ -127,9 +137,8 @@ function Stage-Tools {
     $staged = (Get-FileHash -Algorithm SHA256 (Join-Path $EngineDir $ExeName)).Hash
     if ($built -ne $staged) { Stop-Build "staged tool $staged is not the built one $built" }
     Copy-Item "$bin\runtime\engine\litert_lm_main.exe" $EngineDir
-    foreach ($dll in "libGemmaModelConstraintProvider.dll", "libLiteRt.dll", "libLiteRtWebGpuAccelerator.dll", "libwebgpu_dawn.dll", "webgpu_dawn.dll") {
-        Copy-Item "$Src\prebuilt\windows_x86_64\$dll" $EngineDir
-    }
+    # what the tag holds: five DLLs at v0.19.0, webgpu_dawn.dll alone at v0.21.0
+    Get-ChildItem "$Src\prebuilt\windows_x86_64" -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $EngineDir }
     $dispatch = Get-ChildItem "$bin\external\litert" -Recurse -Filter LiteRtDispatch.dll -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $dispatch) { Stop-Build "no LiteRtDispatch.dll under $bin\external\litert" }
     Copy-Item $dispatch.FullName $EngineDir
@@ -148,7 +157,7 @@ function Stage-Tools {
         commit                                = (& git rev-parse HEAD)
         engine_version                        = $Tag
         gpu_accelerator                       = "static-source"
-        built_with                            = "bazel --config=windows --copt=/utf-8 --host_copt=/utf-8"
+        built_with                            = "bazel --config=$(Get-Config) --copt=/utf-8 --host_copt=/utf-8"
         litert_lm_advanced_main_windows_sha256 = (Get-FileHash -Algorithm SHA256 (Join-Path $EngineDir $ExeName)).Hash.ToLower()
         dll_files                             = $files
     }

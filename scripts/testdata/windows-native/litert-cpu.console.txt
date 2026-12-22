@@ -1,0 +1,77 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798000001.000001   35744 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798000001.000002   35744 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+model_assets: model_path: C:\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+
+advanced_settings: prefill_batch_sizes: [1024]
+clear_kv_cache_before_prefill: true
+is_benchmark: true
+preferred_device_substr:
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 865 out of 900 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 24 partitions for subgraph 6 (decode).
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=0000018CA648E320, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1798000004.000001   35744 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798000004.000002   35744 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798000009.000001   35744 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 2173.63 ms
+    - Init Total: 2179.21 ms
+--------------------------------------------------
+  Time to first token: 2.75 s
+  Init to first token: 4.95 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 2.733582488s duration.
+      Prefill Speed: 374.60 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 5.120000000s duration.
+      Decode Speed: 50.00 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798000009.000002   35744 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798000009.000003   35744 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798000014.000001   35744 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.03 ms
+    - Init Executor: 2173.63 ms
+    - Init Total: 2179.21 ms
+--------------------------------------------------
+  Time to first token: 2.58 s
+  Init to first token: 12.61 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 1024 tokens in 2.560000000s duration.
+      Prefill Speed: 400.00 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 256 tokens in 4.923076923s duration.
+      Decode Speed: 52.00 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798000014.000002   35744 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 2 iterations):
+  Init Phases (7):
+    - Init Total: 2179.21 ms
+--------------------------------------------------
+  Time to first token: 2.67 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 387.30 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 51.00 tokens/sec.
+--------------------------------------------------

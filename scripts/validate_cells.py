@@ -83,7 +83,7 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             # a windows litert-lm backend=gpu row's GPU when it is not the one the engine takes by itself
             # (arm litert-lm-gpu-<adapter>; scripts/run_windows_matrix.py ADAPTERS)
             "adapter",
-            # regime=warm: an android litert-lm native-benchmark-<P>x<D> row on cpu / gpu measured after a
+            # regime=warm: an android / windows litert-lm native-benchmark-<P>x<D> row on cpu / gpu measured after a
             # warmup iteration in the same process (android/bench/run_cell.py --regime warm,
             # --num_iterations=2, the record from iteration 2); cold = the default, every row before it
             "regime"}
@@ -455,9 +455,15 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 if opts.get("adapter") and not (rt == "litert-lm" and opts.get("backend") == "gpu"):
                     errors.append(f"{where}: adapter= names the GPU of a windows litert-lm backend=gpu row only "
                                   "(the Vulkan and CUDA llama.cpp rows pick their device by their own means)")
-                if (NATIVE_TASK.match(task) or ENDURANCE_TASK.match(task) or ASR_TASK.match(task)
+                if (ENDURANCE_TASK.match(task) or ASR_TASK.match(task)
                         or VL_TASK.match(task) or TTS_TASK.match(task)):
-                    errors.append(f"{where}: windows v1 supports prompt tasks only")
+                    errors.append(f"{where}: windows v1 supports prompt tasks and native-benchmark-<P>x<D> only")
+                if NATIVE_TASK.match(task) and opts.get("backend") == "npu":
+                    errors.append(f"{where}: a windows native-benchmark row runs on the CPU or a GPU "
+                                  "(the NPU bundle has no such form in scripts/run_windows_matrix.py)")
+                if NATIVE_TASK.match(task) and rt == "llama.cpp" and opts.get("context-tokens"):
+                    errors.append(f"{where}: no context-tokens= on a windows llama.cpp native-benchmark row "
+                                  "(llama-bench sizes its own context: prompt + generated + depth)")
                 if rt == "litert-lm" and opts.get("backend") == "npu":
                     # a compiled NPU bundle's cache length is fixed at export, and the bundle is per SoC
                     if opts.get("context-tokens"):
@@ -466,7 +472,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     if not opts.get("file"):
                         errors.append(f"{where}: windows litert-lm backend=npu needs file=<the bundle of this SoC> "
                                       "(quant-per-arm-rule: the recipe travels with the row)")
-                elif not opts.get("exclude") and opts.get("manual") != "1" and not int(opts.get("context-tokens", "0")):
+                elif (not opts.get("exclude") and opts.get("manual") != "1" and not int(opts.get("context-tokens", "0"))
+                        and not (rt == "llama.cpp" and NATIVE_TASK.match(task))):
                     errors.append(f"{where}: windows rows need context-tokens=<allocation>")
             if opts.get("adapter") and plat != "windows":
                 errors.append(f"{where}: adapter= is a windows litert-lm backend=gpu row's word only "
@@ -520,16 +527,16 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                   "export), no endurance- task (not wired; android/bench/run_cell.py "
                                   "refuses them); a native-benchmark- task runs (the counts it forces "
                                   "are checked against the engine's BenchmarkInfo)")
-            # regime= is read by the Android runner only (run_campaign.py -> run_cell.py --regime); warm
-            # is the one in-process warmup form it has, run_cell.warm_capable's rows (run_cell.py refuses
-            # the others before a device call)
-            if opts.get("regime") and plat != "android":
-                errors.append(f"{where}: regime= is read by the Android runner only (android/bench/run_cell.py "
-                              "--regime)")
+            # regime= is read by the Android runner (run_campaign.py -> run_cell.py --regime) and the Windows one
+            # (run_windows_matrix.py, by run_cell.engine_command); warm is the one in-process warmup form they
+            # have, run_cell.warm_capable's rows (run_cell.py refuses the others before a device call)
+            if opts.get("regime") and plat not in ("android", "windows"):
+                errors.append(f"{where}: regime= is read by the Android runner (android/bench/run_cell.py "
+                              "--regime) and the Windows one (scripts/run_windows_matrix.py) only")
             elif opts.get("regime") == "warm" and not (
                     rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu") and NATIVE_TASK.match(task)):
-                errors.append(f"{where}: regime=warm is an android litert-lm native-benchmark-<P>x<D> row on "
-                              "backend=cpu|gpu only (advanced_main --num_iterations=2; llama-bench is warm by "
+                errors.append(f"{where}: regime=warm is an android litert-lm native-benchmark-<P>x<D> row, or a "
+                              "windows one, on backend=cpu|gpu only (advanced_main --num_iterations=2; llama-bench is warm by "
                               "itself, the NPU build has no such form)")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             if opts.get("engine-build") and not (

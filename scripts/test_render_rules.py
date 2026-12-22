@@ -959,8 +959,18 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                     "flags take only =1",
                 "windows litert-lm org/model short-chat backend=gpu\n":
                     "windows rows need context-tokens=",
-                "windows litert-lm org/model native-benchmark-1024x256 backend=gpu context-tokens=2048\n":
-                    "windows v1 supports prompt tasks only",
+                "windows litert-lm org/model endurance-chat-10m backend=gpu context-tokens=2048\n":
+                    "windows v1 supports prompt tasks and native-benchmark-<P>x<D> only",
+                "windows litert-lm org/model native-benchmark-1024x256 backend=npu file=m.litertlm\n":
+                    "a windows native-benchmark row runs on the CPU or a GPU",
+                "windows llama.cpp org/gguf native-benchmark-1024x256 context-tokens=2048\n":
+                    "no context-tokens= on a windows llama.cpp native-benchmark row",
+                "windows litert-lm org/model native-benchmark-1024x256 backend=gpu\n":
+                    "windows rows need context-tokens=",
+                "windows litert-lm org/model short-chat backend=gpu regime=warm context-tokens=2048\n":
+                    "regime=warm is an android litert-lm native-benchmark-<P>x<D> row, or a windows one",
+                "mac litert-lm org/model native-benchmark-1024x256 regime=warm\n":
+                    "and the Windows one (scripts/run_windows_matrix.py) only",
                 # adapter= names the GPU of a litert-lm GPU row, and only the integrated one so far
                 "windows litert-lm org/model short-chat backend=cpu adapter=igpu context-tokens=2048\n":
                     "adapter= names the GPU of a windows litert-lm backend=gpu row only",

@@ -1,5 +1,5 @@
 {
-  "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. windows_pins names the default llama.cpp release tag when multiple tags exist for a flavor (--llama-tag / BENCH_WIN_LLAMA_TAG overrides it). llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only).",
+  "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. windows_pins names the default llama.cpp release tag when multiple tags exist for a flavor (--llama-tag / BENCH_WIN_LLAMA_TAG overrides it). llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. llama_bench_files: the same archive's llama-bench.exe, a small launcher, and the DLL its code is in; a native-benchmark row needs them (its witness = these and dll_files). litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only).",
   "windows_pins": {
     "llama.cpp": "b13368"
   },
@@ -209,6 +209,10 @@
       "size": 27446602,
       "sha256": "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
       "llama_cli_sha256": "56a50c65c050fb02f264f119fe9cd4ed6657624136c68ba8da573efa58410d68",
+      "llama_bench_files": {
+        "llama-bench-impl.dll": "89d63eff051ffeab7096ce463caa8159d8f0e458648de0ce674744bd03d31786",
+        "llama-bench.exe": "e6c2565b4a9e207f1c61e9250c02e446ef1a77cf8981ad2b75f6e0ecde610ee1"
+      },
       "dll_files": {
         "ggml-base.dll": "71ece3f497486a5cd3c08893039b0ae44a8eae3833c157b7ef55e475ba3892c1",
         "ggml.dll": "7e929a23a5c800668d81862aad853286cf23c828651bf8adfef38567c85fd3d7",
@@ -225,6 +229,10 @@
       "size": 30696248,
       "sha256": "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07",
       "llama_cli_sha256": "56a50c65c050fb02f264f119fe9cd4ed6657624136c68ba8da573efa58410d68",
+      "llama_bench_files": {
+        "llama-bench-impl.dll": "89d63eff051ffeab7096ce463caa8159d8f0e458648de0ce674744bd03d31786",
+        "llama-bench.exe": "e6c2565b4a9e207f1c61e9250c02e446ef1a77cf8981ad2b75f6e0ecde610ee1"
+      },
       "dll_files": {
         "ggml-base.dll": "71ece3f497486a5cd3c08893039b0ae44a8eae3833c157b7ef55e475ba3892c1",
         "ggml-vulkan.dll": "9eed4cc83f20c1d04f8085b8a2fb0aa6f33ab3eec24de43b8a4f1efbacbdc3fd",
@@ -248,6 +256,10 @@
         "sha256": "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"
       },
       "llama_cli_sha256": "56a50c65c050fb02f264f119fe9cd4ed6657624136c68ba8da573efa58410d68",
+      "llama_bench_files": {
+        "llama-bench-impl.dll": "89d63eff051ffeab7096ce463caa8159d8f0e458648de0ce674744bd03d31786",
+        "llama-bench.exe": "e6c2565b4a9e207f1c61e9250c02e446ef1a77cf8981ad2b75f6e0ecde610ee1"
+      },
       "dll_files": {
         "cublas64_13.dll": "db5a1d5a0ed0ef126e005fc7449d3584353aaeb8739a18d716fe74be1254a3da",
         "cublasLt64_13.dll": "ca478e1ea932f883ef4fc284f8f33d910079df4e77f9a2ec38d9b4387795f96f",

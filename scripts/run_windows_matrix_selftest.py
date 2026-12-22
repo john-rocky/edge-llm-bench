@@ -1,0 +1,517 @@
+#!/usr/bin/env python3
+"""The Windows runner's native-benchmark-<P>x<D> rows without a Windows PC: the plan, each arm's command line, and the
+records written from saved engine logs (scripts/testdata/windows-native). Exit 1 when anything differs.
+
+  python3 scripts/run_windows_matrix_selftest.py
+
+The saved logs: litert-*.console.txt carry the lines of litert_lm_advanced_main v0.21.0 with round numbers;
+llama-*.console.txt are what llama-bench b13368, built from the tag's source, printed on a Linux CPU for the two command
+lines below (the decode one with -t 4 -r 2 added). host.json's llama.cpp hashes were read from the b13368 archives, not from windows/engine-pins.json,
+so a pin that changes no longer matches them.
+"""
+
+import argparse
+import contextlib
+import csv
+import datetime
+import io
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import build_summary  # noqa: E402
+import render_dashboard  # noqa: E402
+import run_windows_matrix as rwm  # noqa: E402
+import validate_cells  # noqa: E402
+import windows_ssh_executor as ex  # noqa: E402
+
+DATA = pathlib.Path(__file__).resolve().parent / "testdata" / "windows-native"
+LIST = rwm.REPO / "matrices" / "dashboard-windows-native-v1.cells"
+LITERT_LABEL = "v0.21.0"
+LITERT_PINS = {LITERT_LABEL: {
+    "engine_version": LITERT_LABEL,
+    "litert_lm_advanced_main_windows_sha256": "00000000000000000000000000000000000000000000000000000000000000a1",
+    "dll_files": {"webgpu_dawn.dll": "00000000000000000000000000000000000000000000000000000000000000a2"},
+}}
+TASK = "native-benchmark-1024x256"
+LITERT_FILE = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+GGUF = "Qwen3-0.6B-Q4_K_M.gguf"
+SIX = f"""
+windows litert-lm litert-community/Qwen3-0.6B {TASK} backend=cpu regime=warm runs=3 file={LITERT_FILE} context-tokens=2048
+windows litert-lm litert-community/Qwen3-0.6B {TASK} backend=gpu regime=warm runs=3 file={LITERT_FILE} context-tokens=2048
+windows litert-lm litert-community/Qwen3-0.6B {TASK} backend=gpu adapter=igpu regime=warm runs=3 file={LITERT_FILE} context-tokens=2048
+windows llama.cpp unsloth/Qwen3-0.6B-GGUF {TASK} runs=3 file={GGUF}
+windows llama.cpp unsloth/Qwen3-0.6B-GGUF {TASK} backend=cuda runs=3 file={GGUF}
+windows llama.cpp unsloth/Qwen3-0.6B-GGUF {TASK} backend=gpu runs=3 file={GGUF}
+"""
+SPECS = [f"litert-lm:litert-community/Qwen3-0.6B={LITERT_FILE}:343490560",
+         f"llama.cpp:unsloth/Qwen3-0.6B-GGUF={GGUF}:396705472"]
+
+# What the host starts, per arm (BENCH_WINDOWS_ROOT C:\b, BENCH_WINDOWS_MODEL_DIR C:\m).
+LITERT_HEAD = r"C:\b\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe"
+LITERT_TAIL = (rf"--model_path=C:\m\{LITERT_FILE} --benchmark --benchmark_prefill_tokens=1024 "
+               "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=2")
+COMMANDS = {
+    "litert-lm-cpu": [("r00", rf"{LITERT_HEAD} --backend=cpu {LITERT_TAIL}")],
+    "litert-lm-gpu": [("r01", rf"{LITERT_HEAD} --backend=gpu {LITERT_TAIL} --preferred_device_substr=NVIDIA")],
+    "litert-lm-gpu-igpu": [("r02", rf"{LITERT_HEAD} --backend=gpu {LITERT_TAIL} --preferred_device_substr=Intel")],
+    "llama.cpp": [
+        ("r03-1-prefill", rf"C:\b\engines\llama-cpu\llama-bench.exe -m C:\m\{GGUF} -p 1024 -n 0 -o json"),
+        ("r03-1-decode", rf"C:\b\engines\llama-cpu\llama-bench.exe -m C:\m\{GGUF} -p 0 -n 256 -d 1024 -o json")],
+    "llama.cpp-cuda": [
+        ("r04-1-prefill", rf"C:\b\engines\llama-cuda\llama-bench.exe -m C:\m\{GGUF} -p 1024 -n 0 -o json "
+                          "-ngl 99 --device CUDA0"),
+        ("r04-1-decode", rf"C:\b\engines\llama-cuda\llama-bench.exe -m C:\m\{GGUF} -p 0 -n 256 -d 1024 -o json "
+                         "-ngl 99 --device CUDA0")],
+    "llama.cpp-gpu": [
+        ("r05-1-prefill", rf"GGML_VK_VISIBLE_DEVICES=0 C:\b\engines\llama-gpu\llama-bench.exe -m C:\m\{GGUF} "
+                          "-p 1024 -n 0 -o json -ngl 99 --device Vulkan0"),
+        ("r05-1-decode", rf"GGML_VK_VISIBLE_DEVICES=0 C:\b\engines\llama-gpu\llama-bench.exe -m C:\m\{GGUF} "
+                         "-p 0 -n 256 -d 1024 -o json -ngl 99 --device Vulkan0")],
+}
+# The numbers the saved logs hold: (prefill tok/s, decode tok/s) of the measured iteration or launch, and for LiteRT-LM
+# the warmup iteration's.
+MEASURED = {"litert-lm-cpu": (400.0, 52.0), "litert-lm-gpu": (10000.0, 500.0), "litert-lm-gpu-igpu": (10000.0, 500.0),
+            "llama.cpp": (144.017321, 11.706098)}
+MEASURED["llama.cpp-cuda"] = MEASURED["llama.cpp-gpu"] = MEASURED["llama.cpp"]
+WARMUP = {"litert-lm-cpu": (374.6, 50.0), "litert-lm-gpu": (8000.0, 300.0), "litert-lm-gpu-igpu": (8000.0, 300.0)}
+VERSIONS = {"litert-lm-cpu": LITERT_LABEL, "litert-lm-gpu": LITERT_LABEL, "litert-lm-gpu-igpu": LITERT_LABEL,
+            "llama.cpp": "b13368-win-cpu-x64", "llama.cpp-cuda": "b13368-win-cuda-13.5-x64",
+            "llama.cpp-gpu": "b13368-win-vulkan-x64"}
+NVIDIA = "NVIDIA GeForce RTX 5080 Laptop GPU"
+HOST_ENV = {"BENCH_WINDOWS_ROOT": r"C:\b", "BENCH_WINDOWS_MODEL_DIR": r"C:\m",
+            "BENCH_WINDOWS_LITERT_DIR": "litert-v0.21.0", "BENCH_WINDOWS_VK_DEVICES": "0"}
+
+
+def saved(name: str) -> str:
+    return (DATA / f"{name}.console.txt").read_text(encoding="utf-8")
+
+
+def bench_on(text: str, device: str, backend: str, gpus: str) -> str:
+    """A saved CPU llama-bench JSON with the device fields a GPU asset prints."""
+    test = json.loads(text[text.index("[\n"):])
+    test[0].update(devices=device, backends=backend, gpu_info=gpus, n_gpu_layers=99)
+    return json.dumps(test, indent=2) + "\n"
+
+
+def console_of(launch: dict) -> str:
+    """The saved log of a launch of the six rows."""
+    if launch["tool"] != "litert":
+        phase = launch["id"].rsplit("-", 1)[1]
+        text = saved(f"llama-{phase}")
+        return {"llama-cpu": text, "llama-gpu": bench_on(text, "Vulkan0", "Vulkan", NVIDIA),
+                "llama-cuda": bench_on(text, "CUDA0", "CUDA", NVIDIA)}[launch["tool"]]
+    if "--backend=cpu" in launch["args"]:
+        return saved("litert-cpu")
+    text = saved("litert-gpu")
+    if launch.get("adapter") != "igpu":
+        return text
+    return text.replace(f"{NVIDIA}, arch=blackwell, vendor=nvidia, backend=Direct3D 12, adapterType=Discrete GPU",
+                        "Intel(R) Graphics, arch=xe-3lpg, vendor=intel, backend=Direct3D 12, "
+                        "adapterType=Integrated GPU")
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="windows-native-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("BENCH_", "CAMPAIGN"))}
+        env = patch.dict(os.environ, {**clean, **HOST_ENV}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        self.pins = rwm.load_pins()
+
+    def cells(self, text: str) -> pathlib.Path:
+        path = self.tmp / "rows.cells"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def plan(self, text: str = SIX, pins: dict | None = None):
+        # the tag the saved host.json was read from, whatever tag windows_pins names by now
+        return rwm.plan_job([self.cells(text)], "c", pins or self.pins, rwm.parse_model_specs(SPECS), llama_tag="b13368")
+
+    def host_run(self, plan, campaign: pathlib.Path, change=None) -> str:
+        """The logs the host leaves for a plan; change(launch, run, console, meta) -> (console, meta), or None for a
+        launch that did not run."""
+        logs = campaign / "host-logs" / "inv"
+        logs.mkdir(parents=True)
+        (logs / "host.json").write_text((DATA / "host.json").read_text(encoding="utf-8"), encoding="utf-8")
+        at = datetime.datetime(2026, 12, 23, 10, 15, 0)
+        caches = set()
+        for launch in plan.job["launches"]:
+            for run in range(1, launch["runs"] + 1):
+                meta = {
+                    "exitCode": 0, "timedOut": False, "start": at.strftime("%Y-%m-%dT%H:%M:%S") + ".5000000+09:00",
+                    "elapsedSeconds": 10.25, "peakWorkingSetBytes": 1000 * 2**20 + run * 2**20,
+                    "command": ex.dry_command(launch).rsplit("\\engines\\", 1)[-1],
+                    "before": {"quietGate": "quiet"}, "after": {"cpuBusyPercent": 1.0},
+                    "sshConnections": {"accepted": 0, "atSeconds": []}, "hostCpu": {"seconds": 10.25},
+                    "engineQos": {"mode": "on", "state": "high"},
+                    "gpuPreference": launch.get("gpuPreference"), "gpuCacheWrite": None, "gpuCachePurge": [],
+                }
+                if launch["tool"] == "litert" and "--backend=gpu" in launch["args"]:
+                    meta["gpuCacheWrite"] = launch["stem"] not in caches
+                    caches.add(launch["stem"])
+                out = (console_of(launch), meta)
+                if change:
+                    out = change(launch, run, *out)
+                at += datetime.timedelta(seconds=30)
+                if out is None:
+                    continue
+                (logs / f"{launch['id']}_run{run}.log").write_text(out[0], encoding="utf-8")
+                (logs / f"{launch['id']}_run{run}.json").write_text(json.dumps(out[1]), encoding="utf-8")
+        return "inv"
+
+    def records(self, text: str = SIX, change=None, pins: dict | None = None, name: str = "camp"):
+        """-> (clean, total, planned, {arm: its records}), from the host's logs of the rows."""
+        plan = self.plan(text)
+        campaign = self.tmp / "raw" / name
+        inv = self.host_run(plan, campaign, change)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            clean, total = rwm.write_records(plan, campaign, inv, litert_label=LITERT_LABEL, pins=pins or self.pins,
+                                             litert_pins=LITERT_PINS, harness=ex.HARNESS)
+        self.said = said.getvalue()
+        by_arm = {}
+        for path in sorted(campaign.glob("*.jsonl")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                rec = json.loads(line)
+                self.assertEqual(path.name, f"{rec['runtime']}_{rec['model']['id'].replace('/', '_')}_{TASK}"
+                                 + ("__warm" if rec["runtime"].startswith("litert") else "") + ".jsonl")
+                by_arm.setdefault(rec["runtime"], []).append(rec)
+        self.campaign = campaign
+        return clean, total, sum(row.runs for row in plan.rows), by_arm
+
+    def check_numbers(self, by_arm: dict) -> None:
+        """Every run of the six arms holds the saved logs' numbers and the pinned engine's label."""
+        self.assertEqual(set(by_arm), set(MEASURED))
+        for arm, recs in by_arm.items():
+            self.assertEqual(len(recs), 3, arm)
+            for rec in recs:
+                m = rec["metrics"]
+                self.assertEqual((m.get("promptTokensPerSecond"), m.get("decodeTokensPerSecond")), MEASURED[arm], arm)
+                self.assertEqual((m.get("promptTokenCount"), m.get("generatedTokenCount")), (1024, 256), arm)
+                self.assertEqual(rec["engineVersion"], VERSIONS[arm], arm)
+
+
+class Planning(Case):
+    def test_the_list(self):
+        self.assertEqual(validate_cells.validate_file(str(LIST))[0], [])
+        rows = rwm.load_rows([LIST])
+        self.assertEqual(len(rows), 30)
+        names = ["Qwen3-0.6B", "gemma-4-E2B", "Qwen3-1.7B", "Qwen3-4B", "gemma-4-E4B"]
+        arms = ["litert-lm-cpu", "litert-lm-gpu", "litert-lm-gpu-igpu", "llama.cpp", "llama.cpp-cuda", "llama.cpp-gpu"]
+        for i, row in enumerate(rows):
+            self.assertIn(names[i // 6], row.model_id)  # a sitting cut short leaves whole models
+            self.assertEqual((row.arm, row.runs, row.task), (arms[i % 6], 3, TASK))
+            self.assertEqual((row.regime, row.ctx), ("warm", 2048) if row.runtime == "litert-lm" else ("cold", 0))
+
+    def test_launches(self):
+        plan = self.plan()
+        ids = [launch["id"] for launch in plan.job["launches"]]
+        self.assertEqual(ids, ["r00", "r01", "r02"] + [
+            f"{row}-{run}-{phase}" for row in ("r03", "r04", "r05") for run in (1, 2, 3)
+            for phase in ("prefill", "decode")])
+        self.assertEqual([launch["runs"] for launch in plan.job["launches"]], [3] * 3 + [1] * 18)
+        self.assertEqual(plan.labels, {"llama-cpu": VERSIONS["llama.cpp"], "llama-cuda": VERSIONS["llama.cpp-cuda"],
+                                       "llama-gpu": VERSIONS["llama.cpp-gpu"]})
+        self.assertEqual(plan.job["launches"][2]["gpuPreference"], "GpuPreference=1;")
+        self.assertNotIn("gpuPreference", plan.job["launches"][1])
+
+    def test_command_lines(self):
+        plan = self.plan()
+        job = ex.job_for_host(plan, r"C:\b")
+        by_id = {launch["id"]: ex.dry_command(launch) for launch in job["launches"]}
+        for arm, lines in COMMANDS.items():
+            for launch_id, line in lines:
+                self.assertEqual(by_id[launch_id], line, arm)
+        # every run of a row starts the same two commands
+        for row in ("r03", "r04", "r05"):
+            for phase in ("prefill", "decode"):
+                self.assertEqual({by_id[f"{row}-{k}-{phase}"] for k in (1, 2, 3)}, {by_id[f"{row}-1-{phase}"]})
+
+    def test_rows_refused(self):
+        for text, want in (
+                (f"windows litert-lm o/m {TASK} backend=npu file=m.litertlm", "not on the NPU"),
+                (f"windows litert-lm o/m {TASK} backend=gpu regime=warm", "needs context-tokens="),
+                (f"windows llama.cpp o/m {TASK} context-tokens=2048", "llama-bench sizes its own context"),
+                (f"windows llama.cpp o/m {TASK} regime=warm", "regime=warm is a litert-lm"),
+                ("windows litert-lm o/m short-chat backend=gpu regime=warm context-tokens=2048", "regime=warm is a litert"),
+                ("windows litert-lm o/m endurance-chat-10m backend=gpu context-tokens=2048", "only prompt tasks and native"),
+        ):
+            with self.subTest(text), self.assertRaisesRegex(ValueError, want):
+                rwm.load_rows([self.cells(text + "\n")])
+
+    def test_label_without_llama_bench(self):
+        pins = {k: {f: v for f, v in pin.items() if f != "llama_bench_files"} for k, pin in self.pins.items()}
+        with self.assertRaisesRegex(ValueError, "lists no llama_bench_files"):
+            self.plan(pins=pins)
+
+
+class Host(Case):
+    """The executor's side, with no host to ask: any ssh here is an error."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("ssh", "scp_up", "scp_down"):
+            p = patch.object(ex, name, side_effect=AssertionError(f"{name} called"))
+            p.start()
+            self.addCleanup(p.stop)
+
+    def dry_run(self) -> str:
+        args = argparse.Namespace(dry_run=True, litert_label=LITERT_LABEL, extra_catalog=None, engines_dir=None)
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ex.run(self.plan(), self.tmp / "none", args), 0)
+        return out.getvalue()
+
+    def test_dry_run_prints_every_command_line(self):
+        out = self.dry_run().splitlines()
+        for lines in COMMANDS.values():
+            for launch_id, line in lines:
+                self.assertTrue([x for x in out if x.startswith(f"{launch_id} x") and line in x], launch_id)
+        for name in HOST_ENV:
+            del os.environ[name]
+        self.assertIn("%USERPROFILE%\\bench\\engines\\litert\\", self.dry_run())
+
+    def test_job_options(self):
+        self.assertEqual(ex.job_options(), [])
+        os.environ.update(BENCH_WINDOWS_BETWEEN_RUNS_SECONDS="5", BENCH_WINDOWS_QUIET_WAIT_MINUTES="3",
+                          BENCH_WINDOWS_STOP_AT="2099-01-02T11:50", BENCH_WINDOWS_RUN_TIMEOUT_SECONDS="600")
+        want = datetime.datetime(2099, 1, 2, 11, 50).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.assertEqual(ex.job_options(), ["-BetweenRunsSeconds", "5", "-QuietWaitMinutes", "3", "-StopAt", want])
+        command = ex.run_job_command(r"C:\b\jobs\i", r"C:\b\logs\i", purge=True)
+        self.assertIn(f" -BetweenRunsSeconds 5 -QuietWaitMinutes 3 -StopAt {want} -PurgeEngineCaches", command)
+        self.assertEqual(ex.job_for_host(self.plan(), r"C:\b")["runTimeoutSeconds"], 600)
+        for name, value in (("BENCH_WINDOWS_STOP_AT", "2026-01-01T09:00"), ("BENCH_WINDOWS_STOP_AT", "11:50"),
+                            ("BENCH_WINDOWS_BETWEEN_RUNS_SECONDS", "5s")):
+            with self.subTest(value), patch.dict(os.environ, {name: value}), self.assertRaisesRegex(RuntimeError, name):
+                ex.job_options()
+        with patch.dict(os.environ, {"BENCH_WINDOWS_RUN_TIMEOUT_SECONDS": "0"}), self.assertRaises(RuntimeError):
+            ex.job_for_host(self.plan(), r"C:\b")
+
+    def test_alternating_qos_is_refused(self):
+        with patch.dict(os.environ, {"BENCH_WINDOWS_ENGINE_QOS": "alt"}), self.assertRaisesRegex(RuntimeError, "alt"):
+            self.dry_run()
+
+    def test_a_whole_run_and_one_that_was_stopped(self):
+        def stopped(launch, run, console, meta):
+            return None if launch["id"].startswith(("r04-3", "r05")) else (console, meta)
+        os.environ["BENCH_WINDOWS_STOP_AT"] = "2099-01-02T11:50"
+        extra = self.tmp / "pins.json"
+        extra.write_text(json.dumps({"windows_litert-lm": LITERT_PINS}), encoding="utf-8")
+        os.environ["BENCH_EXTRA_PINS"] = str(extra)
+        args = argparse.Namespace(dry_run=False, litert_label=LITERT_LABEL, extra_catalog=None, engines_dir=None)
+        for name, change, done, want_rc, want_runs in (("whole", None, "OK", 0, 18),
+                                                       ("cut", stopped, "FAILED stopped before r04-3-prefill_run1", 1, 14)):
+            plan, campaign, started = self.plan(), self.tmp / name, []
+            os.environ["BENCH_WINDOWS_INVOCATION"] = "inv"
+            with (patch.object(ex, "ssh"), patch.object(ex, "scp_up"), patch.object(ex, "check_litert_build"),
+                  patch.object(ex, "stage_llama"), patch.object(ex, "wait_job", return_value=done),
+                  patch.object(ex, "start_detached", side_effect=lambda command, clear="": started.append(command)),
+                  patch.object(ex, "scp_down", side_effect=lambda remote, local: self.host_run(plan, campaign, change)),
+                  contextlib.redirect_stdout(io.StringIO()) as said):
+                self.assertEqual(ex.run(plan, campaign, args), want_rc, said.getvalue())
+            self.assertRegex(started[0], r" -StopAt 2099-01-0\dT\d\d:50:00Z$")
+            lines = [ln for path in campaign.glob("*.jsonl") for ln in path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(lines), want_runs)
+            self.assertIn(f"{want_runs}/{want_runs} runs clean", said.getvalue())
+            self.assertEqual("of 18 planned runs did not run" in said.getvalue(), name == "cut")
+
+    def test_job_files_and_staging(self):
+        plan = self.plan()
+        ex.write_job(plan, self.tmp)
+        job = json.loads((self.tmp / "job.json").read_text(encoding="utf-8"))
+        self.assertEqual({launch["exe"] for launch in job["launches"] if launch["tool"] != "litert"}, {"llama-bench.exe"})
+        self.assertEqual(list((self.tmp / "prompts").iterdir()), [])
+        asked = []
+        with (patch.object(rwm, "fetch_engines", return_value={}),
+              patch.object(ex, "host_mismatch", side_effect=lambda d, want: asked.append((d, set(want))) or []),
+              contextlib.redirect_stdout(io.StringIO())):
+            ex.stage_llama(plan, argparse.Namespace(engines_dir=None))
+        self.assertEqual(len(asked), 3)
+        for _, names in asked:
+            self.assertLessEqual({"llama-bench.exe", "llama-bench-impl.dll", "llama-cli.exe", "llama.dll"}, names)
+
+
+class Records(Case):
+    def test_every_arm(self):
+        clean, total, planned, by_arm = self.records()
+        self.assertEqual((clean, total, planned), (18, 18, 18), self.said)
+        self.check_numbers(by_arm)
+        for arm, recs in by_arm.items():
+            for run, rec in enumerate(recs, 1):
+                c, m = rec["conditions"], rec["metrics"]
+                self.assertEqual((m["coldRun"], m["firstEver"]), (False, False), arm)
+                self.assertNotIn("protocolFlags", c)
+                self.assertEqual((c["exitCode"], rec["task"], rec["schemaVersion"]), (0, TASK, 1))
+                self.assertEqual(rec["device"]["modelIdentifier"], "Test laptop")
+                self.assertEqual(m["memoryPeakResidentMB"], 1000 + (run if arm.startswith("litert") else 1))
+                self.assertTrue((self.campaign / rec["provenance"]["rawLog"]).is_file())
+                self.assertEqual(rec["provenance"]["harness"], ex.HARNESS)
+        self.assertEqual(len({r["id"] for recs in by_arm.values() for r in recs}), 18)
+
+        for arm in WARMUP:
+            for rec in by_arm[arm]:
+                c = rec["conditions"]
+                self.assertEqual((c["regime"], c["contextTokens"], c["elapsedSeconds"]), ("warm", 2048, 10.25))
+                self.assertEqual((c["warmupIteration"]["promptTokensPerSecond"],
+                                  c["warmupIteration"]["decodeTokensPerSecond"]), WARMUP[arm])
+                self.assertEqual((c["nativeBenchmark"]["measuredIteration"], c["nativeBenchmark"]["countsMatch"]), (2, True))
+                self.assertEqual(rec["metrics"]["harnessStamp"], rwm.HARNESS_STAMP)
+                self.assertEqual(rec["model"]["onDiskSizeBytes"], 343490560)
+                self.assertEqual(c["hostBefore"], {"quietGate": "quiet"})
+        self.assertEqual(by_arm["litert-lm-cpu"][0]["conditions"]["threads"], 4)
+        self.assertIn(NVIDIA, by_arm["litert-lm-gpu"][0]["conditions"]["gpuAdapter"])
+        self.assertIn("Integrated GPU", by_arm["litert-lm-gpu-igpu"][0]["conditions"]["gpuAdapter"])
+        self.assertEqual(by_arm["litert-lm-gpu-igpu"][0]["conditions"]["gpuPreference"], "GpuPreference=1;")
+
+        for arm, device in (("llama.cpp", None), ("llama.cpp-cuda", "CUDA0"), ("llama.cpp-gpu", "Vulkan0")):
+            for rec in by_arm[arm]:
+                c = rec["conditions"]
+                self.assertNotIn("regime", c)  # as the phones' llama.cpp records
+                self.assertEqual((c["contextTokens"], c.get("ggmlDevice")), (1280, device))
+                self.assertEqual(rec["metrics"]["harnessStamp"], rwm.HARNESS_STAMP + "+llama-bench-d1024")
+                self.assertTrue(rec["engineArtifact"].startswith("llama-bench.exe sha256:e6c2565b4a9e207f"))
+                self.assertEqual([x["phase"] for x in c["launches"]], ["prefill", "decode"])
+                self.assertEqual([[(t["n_prompt"], t["n_gen"], t["n_depth"]) for t in x["llamaBenchTests"]]
+                                  for x in c["launches"]], [[(1024, 0, 0)], [(0, 256, 1024)]])
+                # the launches start 30 s apart and take 10.25 s each
+                self.assertEqual((c["elapsedSeconds"], c["launches"][1]["cooldownBeforeSeconds"]), (40.25, 19.8))
+                joined = (self.campaign / rec["provenance"]["rawLog"]).read_text(encoding="utf-8")
+                self.assertRegex(joined, r"(?s)^===LAUNCH 1/2 prefill===\n.*\n===LAUNCH 2/2 decode===\n")
+        self.assertEqual(by_arm["llama.cpp"][0]["timestamp"], "2026-12-23T01:19:30Z")
+
+    def test_summary_and_dashboard_read_the_records(self):
+        def faster(launch, run, console, meta):  # three different runs, so the page's number has to be their median
+            if launch["id"] == "r00":
+                console = console.replace("Decode Speed: 52.00", f"Decode Speed: {51 + run}.00")
+            return console, meta
+
+        self.records(change=faster)
+        out, dash = self.tmp / "summary", self.tmp / "dash"
+        with patch.object(build_summary, "ROOT", str(self.tmp)), contextlib.redirect_stdout(io.StringIO()):
+            build_summary.main(["--raw-dir", str(self.tmp / "raw"), "--out-dir", str(out)])
+            rc = render_dashboard.main([
+                "--cells", str(self.cells(SIX)), "--summary-csv", str(out / "device-runs.csv"),
+                "--raw-dir", str(self.tmp / "raw"), "--schedule", str(self.tmp / "none.json"),
+                "--md", str(dash / "DASHBOARD.md"), "--out-dir", str(dash)])
+        self.assertEqual(rc, 0)
+        with open(out / "device-runs.csv", newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual(({r["platform"] for r in rows}, len(rows)), ({"windows"}, 18))
+        self.assertEqual({r["cold_run"] for r in rows}, {"False"})
+        cells = json.loads((dash / "dashboard-v1.json").read_text(encoding="utf-8"))["cells"]
+        got = {c["arm"]: (c["status"], c["decode_tps"], c["n"]) for c in cells}
+        want = {arm: ("measured", round(tps[1], 1), 3) for arm, tps in MEASURED.items()}
+        want["litert-lm-cpu"] = ("measured", 53.0, 3)
+        self.assertEqual({arm: (s, round(t, 1), n) for arm, (s, t, n) in got.items()}, want)
+
+    def flagged(self, change, arm: str, flags: list, clean: int, total: int = 18) -> list:
+        self.n = getattr(self, "n", 0) + 1
+        got_clean, got_total, _, by_arm = self.records(change=change, name=f"camp-{self.n}")
+        self.assertEqual((got_clean, got_total), (clean, total), self.said)
+        bad = [r for r in by_arm.get(arm, []) if r["conditions"].get("protocolFlags")]
+        self.assertEqual([r["conditions"]["protocolFlags"] for r in bad], [flags] * len(bad))
+        for other, recs in by_arm.items():
+            if other != arm:
+                self.assertFalse([r for r in recs if "protocolFlags" in r["conditions"]], other)
+        return bad
+
+    @staticmethod
+    def on(launch_id: str, run: int, edit):
+        """A change for host_run: edit(console, meta) on one launch."""
+        return lambda launch, k, console, meta: (
+            edit(console, meta) if (launch["id"], k) == (launch_id, run) else (console, meta))
+
+    def test_missing_number(self):
+        def one_iteration(console, meta):
+            return console[:console.index("I0000 00:00:1798000009.000002")], meta
+        rec, = self.flagged(self.on("r00", 2, one_iteration), "litert-lm-cpu",
+                            ["benchmark-iteration-count-1-expected-2"], 17)
+        self.assertNotIn("decodeTokensPerSecond", rec["metrics"])
+        self.assertEqual(rec["conditions"]["warmupIteration"]["decodeTokensPerSecond"], 50.0)
+
+        rec, = self.flagged(self.on("r03-2-decode", 1, lambda c, m: (c.replace('"n_gen": 256', '"n_gen": 128'), m)),
+                            "llama.cpp", ["decode-token-count-mismatch"], 17)
+        self.assertEqual((rec["metrics"]["promptTokensPerSecond"], rec["metrics"].get("decodeTokensPerSecond")),
+                         (MEASURED["llama.cpp"][0], None))
+
+        rec, = self.flagged(self.on("r03-2-decode", 1, lambda c, m: (c.replace('"n_depth": 1024', '"n_depth": 0'), m)),
+                            "llama.cpp", ["decode-depth-mismatch"], 17)
+        self.assertNotIn("decodeTokensPerSecond", rec["metrics"])
+
+        rec, = self.flagged(self.on("r01", 1, lambda c, m: (c.replace("max_tokens: 2048", "max_tokens: 4096"), m)),
+                            "litert-lm-gpu", ["allocation-witness-mismatch"], 17)
+
+    def test_run_that_ended_in_an_error(self):
+        def failed(console, meta):
+            return "error: failed to load model\n", {**meta, "exitCode": 1}
+        rec, = self.flagged(self.on("r04-1-prefill", 1, failed), "llama.cpp-cuda",
+                            ["prompt-token-count-mismatch", "engine-exit-1"], 17)
+        self.assertEqual(rec["conditions"]["exitCode"], 1)
+        self.assertNotIn("promptTokensPerSecond", rec["metrics"])
+
+        def crashed(console, meta):
+            return console[:console.index("INFO: Created")] + "E0000 INTERNAL: no memory\n", {**meta, "exitCode": 13}
+        rec, = self.flagged(self.on("r00", 3, crashed), "litert-lm-cpu",
+                            ["benchmark-iteration-count-0-expected-2", "native-count-line-missing", "prefill-turns-not-one",
+                             "prompt-token-count-mismatch", "decode-token-count-mismatch", "engine-exit-13"], 17)
+        self.assertEqual(rec["conditions"]["exitCode"], 13)
+        self.assertIsNone(rec["conditions"]["warmupIteration"])
+
+        rec, = self.flagged(self.on("r01", 2, lambda c, m: (c, {**m, "timedOut": True, "exitCode": None})),
+                            "litert-lm-gpu", ["engine-timeout"], 17)
+        self.assertIsNone(rec["conditions"]["exitCode"])
+
+    def test_launch_that_did_not_run(self):
+        def stopped(launch, run, console, meta):
+            return None if launch["id"] in ("r05-3-decode", "r05-2-prefill", "r05-2-decode") else (console, meta)
+        clean, total, planned, by_arm = self.records(change=stopped)
+        self.assertEqual((clean, total, planned, len(by_arm["llama.cpp-gpu"])), (16, 16, 18, 1))
+        self.assertIn("run 3: not run on the host (decode)", self.said)
+
+    def test_run_on_another_device(self):
+        intel = "Intel(R) Graphics"
+        gpu = self.on("r05-1-decode", 1, lambda c, m: (c.replace(NVIDIA, intel), m))
+        self.flagged(gpu, "llama.cpp-gpu", ["backend-not-registered"], 17)
+        other = self.on("r05-1-decode", 1, lambda c, m: (c.replace('"Vulkan0"', '"Vulkan1"'), m))
+        self.flagged(other, "llama.cpp-gpu", ["backend-not-registered"], 17)
+        self.flagged(self.on("r01", 1, lambda c, m: (c.replace(NVIDIA, intel), m)), "litert-lm-gpu",
+                     ["backend-not-registered"], 17)
+        self.flagged(self.on("r02", 1, lambda c, m: (c.replace("Integrated GPU", "Discrete GPU"), m)),
+                     "litert-lm-gpu-igpu", ["backend-not-registered"], 17)
+        self.flagged(self.on("r02", 1, lambda c, m: (c, {**m, "gpuPreference": None})), "litert-lm-gpu-igpu",
+                     ["gpu-preference-not-applied", "backend-not-registered"], 17)
+
+    def test_a_changed_number_or_pin_is_seen(self):
+        """What this selftest is for: the check of test_every_arm fails when one digit of a log or of a pin moves."""
+        edits = {
+            "r00": lambda c, m: (c.replace("Decode Speed: 52.00", "Decode Speed: 53.00"), m),
+            "r02": lambda c, m: (c.replace("Prefill Speed: 10000.00", "Prefill Speed: 10001.00"), m),
+            "r03-1-decode": lambda c, m: (c.replace(str(MEASURED["llama.cpp"][1]), "1.5"), m),
+            "r04-1-prefill": lambda c, m: (c.replace(str(MEASURED["llama.cpp"][0]), "1.5"), m),
+        }
+        for n, (launch_id, edit) in enumerate(edits.items()):
+            by_arm = self.records(change=self.on(launch_id, 1, edit), name=f"log-{n}")[3]
+            with self.subTest(launch_id), self.assertRaises(AssertionError):
+                self.check_numbers(by_arm)
+        n = 0
+        for label in (VERSIONS["llama.cpp"], VERSIONS["llama.cpp-cuda"], VERSIONS["llama.cpp-gpu"]):
+            for group in ("llama_bench_files", "dll_files"):
+                for name, sha in self.pins[label][group].items():
+                    moved = sha[:-1] + ("0" if sha[-1] != "0" else "1")
+                    pins = {**self.pins, label: {**self.pins[label], group: {**self.pins[label][group], name: moved}}}
+                    n += 1
+                    by_arm = self.records(pins=pins, name=f"pin-{n}")[3]
+                    with self.subTest(f"{label} {name}"), self.assertRaises(AssertionError):
+                        self.check_numbers(by_arm)
+        self.assertEqual(n, 26)
+
+
+if __name__ == "__main__":
+    unittest.main()

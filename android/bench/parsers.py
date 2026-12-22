@@ -493,8 +493,9 @@ BACKEND_LINE_PATTERNS = (
     re.compile(r"\w+: offloaded \d+/\d+ layers to GPU"),
     re.compile(r"\w+:\s+\S+ model buffer size =\s*[\d.]+ MiB"),
 )
-# the backend each device belongs to, as llama-bench's `backends` field names it
-DEVICE_BACKEND = {"HTP0": "HTP", "GPUOpenCL": "OpenCL"}
+# the backend each device belongs to, as llama-bench's `backends` field names it (Vulkan0 and CUDA0: the Windows
+# release assets, scripts/run_windows_matrix.py)
+DEVICE_BACKEND = {"HTP0": "HTP", "GPUOpenCL": "OpenCL", "Vulkan0": "Vulkan", "CUDA0": "CUDA"}
 
 
 def llama_backend_lines(text):

@@ -7,12 +7,16 @@ file, the host facts and the sha256 of every engine file in host.json. Windows P
       -ModelDir <dir> -EngineDir <dir> [-BusyFile <file> -BusyLabel <text>] [-DeviceModel <text>]
       [-LitertDirName <dir under EngineDir>] [-PurgeEngineCaches] [-QuietCpuPercent N] [-QuietGpuMiB N]
       [-QuietGpuEnginePercent N] [-QuietWaitMinutes N] [-GpuSampleSeconds N] [-AfterGpuReadSeconds N]
-      [-EngineQos on|off|alt]
+      [-EngineQos on|off|alt] [-BetweenRunsSeconds N] [-StopAt <UTC time, yyyy-MM-ddTHH:mm:ssZ>]
 
 EngineDir holds the tools by name: litert\litert_lm_advanced_main_windows.exe and its DLLs (another build of it
 in the dir -LitertDirName names), llama-cpu\llama-cli.exe, llama-gpu\llama-cli.exe (Vulkan),
 llama-cuda\llama-cli.exe (CUDA, with the CUDA runtime DLLs beside it) (scripts/windows_ssh_executor.py stages them).
+A launch's exe names another program of its llama.cpp dir: a native-benchmark row runs llama-bench.exe, and each of its
+runs is two launches, one entry each (<row>-<k>-prefill, <row>-<k>-decode).
 A run already on disk (<id>_run<k>.json) is kept and skipped, so a stopped job can be started again.
+With -StopAt the job starts no run at or after that time: it ends there, job.done says FAILED with the first run that
+did not start, and the finished runs stay. A run already going at that time goes on to its end.
 -PurgeEngineCaches removes the engines' caches beside the model files first (LiteRT-LM's program, weight and
 XNNPACK caches carry no engine version in their names): the first run of each row is then the one that writes them,
 which is what the record's firstEver says. Before each run the job waits (at most QuietWaitMinutes) until the host
@@ -93,6 +97,7 @@ param(
     [int]$GpuSampleSeconds = 0,
     [int]$AfterGpuReadSeconds = 2,
     [ValidateSet("on", "off", "alt")][string]$EngineQos = "on",
+    [string]$StopAt = "",
     [switch]$PurgeEngineCaches
 )
 
@@ -503,7 +508,14 @@ function Quote-Arg([string]$Arg) {
 
 function Get-Tool($Launch) {
     if ($Launch.tool -eq "litert") { return Join-Path (Join-Path $EngineDir $LitertDirName) $LitertExe }
-    return Join-Path (Join-Path $EngineDir $Launch.tool) "llama-cli.exe"
+    return Join-Path (Join-Path $EngineDir $Launch.tool) $(if ($Launch.exe) { [string]$Launch.exe } else { "llama-cli.exe" })
+}
+
+# -StopAt as a UTC time, $null when it was not given. A text of another form throws, and the job ends before its first run.
+function Get-StopTime {
+    if (-not $StopAt) { return $null }
+    return [DateTime]::ParseExact($StopAt, "yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture,
+        [Globalization.DateTimeStyles]"AssumeUniversal, AdjustToUniversal")
 }
 
 function Find-Engine([int]$ParentId, [string]$ExeName) {
@@ -767,8 +779,10 @@ Remove-Item $donePath -ErrorAction SilentlyContinue
 $failure = $null
 try {
     $job = Get-Content (Join-Path $JobDir "job.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    $stopTime = Get-StopTime
     Wait-Busy
     Say "job $($job.campaign): $(@($job.launches).Count) launches"
+    if ($null -ne $stopTime) { Say "no run starts at or after $StopAt (-StopAt)" }
     Say $(if ($GpuSampleSeconds -gt 0) { "GPU reads while a GPU run's engine runs: one every $GpuSampleSeconds s" } else { "GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)" })
     Initialize-EngineQos
     Say $(switch ($EngineQos) {
@@ -801,6 +815,9 @@ try {
     $row = 0
     foreach ($launch in @($job.launches)) {
         for ($r = 1; $r -le [int]$launch.runs; $r++) {
+            if ($null -ne $stopTime -and [DateTime]::UtcNow -ge $stopTime) {
+                throw "stopped before $($launch.id)_run${r}: the time of -StopAt ($StopAt) has passed"
+            }
             Wait-Busy
             Invoke-Run $launch $row $r ([int]$job.runTimeoutSeconds)
             Start-Sleep -Seconds $BetweenRunsSeconds

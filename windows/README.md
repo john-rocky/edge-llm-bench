@@ -190,6 +190,26 @@ neither the CPU nor the GPU. The executor does not rebuild `results/summary/`; t
 
 A stopped job picks up again with `BENCH_WINDOWS_INVOCATION=<invocation>` and keeps the runs it has.
 
+### 1,024 prompt tokens, 256 generated tokens
+
+`matrices/dashboard-windows-native-v1.cells` runs `native-benchmark-1024x256`, each engine's own benchmark with the token
+counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines and reads the numbers). The
+command is the one above with this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs two
+iterations in one process and the record holds the second one, with the first one in `conditions.warmupIteration`.
+llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode launch
+on a 1,024-token context. The record holds the mean `llama-bench` prints for its five repetitions after its own warmup
+run, and `conditions.launches` holds both launches. All three runs of a row count. A llama.cpp label needs its
+`llama_bench_files` in `windows/engine-pins.json`.
+
+`--dry-run` prints the job and each launch's command line as the host runs it, and asks the host for nothing.
+`python3 scripts/run_windows_matrix_selftest.py` checks the plan, the command lines and the records without a PC.
+
+Four settings bound the time a list takes. `BENCH_WINDOWS_BETWEEN_RUNS_SECONDS` is the pause after each launch (default 30).
+`BENCH_WINDOWS_QUIET_WAIT_MINUTES` is how long a launch waits for a quiet host (default 30).
+`BENCH_WINDOWS_RUN_TIMEOUT_SECONDS` ends a launch that hangs (default 1800). With
+`BENCH_WINDOWS_STOP_AT=<YYYY-MM-DDTHH:MM, this machine's clock>` the job starts no launch at or after that time; the
+records of what ran are written, and the executor exits 1 because the list is not complete.
+
 While the job runs, the executor waits for it through one SSH session: a PowerShell loop on the host reads `job.log` and
 `job.done` in the job's log dir every 5 s (two file reads, no WMI), sends `job.log`'s new lines, which the executor
 prints as `host: ...`, sends a keep-alive line (`ALIVE`) after 60 s without one, and ends when `job.done` appears. The

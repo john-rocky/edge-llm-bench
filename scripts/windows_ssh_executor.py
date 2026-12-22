@@ -31,7 +31,13 @@ windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads Ope
                               (run_job.ps1 -GpuSampleSeconds; default 0 = no read while it runs)
   BENCH_WINDOWS_ENGINE_QOS    on | off | alt: High QoS on each run's engine process, none, or every other run of a
                               row (run_job.ps1 -EngineQos; default on); each record's conditions.engineQos says what
-                              the job did
+                              the job did; alt is refused with llama.cpp native-benchmark rows
+  BENCH_WINDOWS_BETWEEN_RUNS_SECONDS  the pause after each engine launch (run_job.ps1 -BetweenRunsSeconds; default 30)
+  BENCH_WINDOWS_QUIET_WAIT_MINUTES  how long a run waits for a quiet host before it starts all the same, its record
+                              saying so (run_job.ps1 -QuietWaitMinutes; default 30)
+  BENCH_WINDOWS_RUN_TIMEOUT_SECONDS  the time after which a launch is ended (default 1800)
+  BENCH_WINDOWS_STOP_AT       YYYY-MM-DDTHH:MM on this machine's clock: the job starts no launch at or after it, and
+                              the records of what ran are written (run_job.ps1 -StopAt)
 
 Before anything runs on the host, a job with LiteRT-LM rows stops (exit 1) when --litert-label is in neither
 windows/engine-pins.json nor BENCH_EXTRA_PINS, or when the files in <root>\\engines\\<dir> are not that label's build:
@@ -44,6 +50,7 @@ import functools
 import json
 import os
 import pathlib
+import re
 import select
 import subprocess
 import sys
@@ -132,6 +139,8 @@ def stage_llama(plan: rwm.Plan, args) -> None:
     for tool, label in sorted(plan.labels.items()):
         remote_dir = f"{root()}\\engines\\{tool}"
         want = rwm.llama_files(pins[label])
+        if any(row.two_launch and row.tool == tool for row in plan.rows):
+            want = {**want, **rwm.llama_bench_files(pins[label])}
         if not host_mismatch(remote_dir, want):
             print(f"  {tool}: {label} already on the host")
             continue
@@ -173,30 +182,67 @@ def check_litert_build(plan: rwm.Plan, label: str, runner=subprocess.run) -> Non
                            "are missing): pass that build's own label and its pins.json (windows/README.md, Setup 2)")
 
 
-def write_job(plan: rwm.Plan, job_dir: pathlib.Path) -> None:
-    """job.json + prompts\\<task>.txt, what run_job.ps1 reads."""
+def job_for_host(plan: rwm.Plan, root_dir: str) -> dict:
+    """The plan's job with what the environment adds: the launches' own variables and the run timeout."""
     job = json.loads(json.dumps(plan.job))
     vk = env("BENCH_WINDOWS_VK_DEVICES")
+    if run_timeout():
+        job["runTimeoutSeconds"] = run_timeout()
     for launch in job["launches"]:
         if vk and launch["tool"] == "llama-gpu":
             launch["env"] = {"GGML_VK_VISIBLE_DEVICES": vk}
         if "--backend=npu" in launch["args"]:
             # the Intel dispatch loads OpenVINO from PATH (Google's page: setupvars.ps1)
-            launch["env"] = {"Path": f"{root()}\\engines\\openvino;%PATH%"}
-    (job_dir / "job.json").write_text(json.dumps(job, indent=1), encoding="utf-8")
+            launch["env"] = {"Path": f"{root_dir}\\engines\\openvino;%PATH%"}
+    return job
+
+
+def write_job(plan: rwm.Plan, job_dir: pathlib.Path) -> None:
+    """job.json + prompts\\<task>.txt, what run_job.ps1 reads (a native-benchmark row has no prompt)."""
+    (job_dir / "job.json").write_text(json.dumps(job_for_host(plan, root()), indent=1), encoding="utf-8")
     prompts = job_dir / "prompts"
     prompts.mkdir(parents=True, exist_ok=True)
     for row in plan.rows:
+        if row.native:
+            continue
         (prompts / f"{row.task}.txt").write_bytes(rwm.prompt_file(row.task).read_bytes())
+
+
+def whole_number(name: str) -> str:
+    """An environment variable that holds a count of seconds or minutes: "" when unset, else its digits."""
+    value = env(name).strip()
+    if value and not value.isdigit():
+        raise RuntimeError(f"{name}={value!r}: a whole number")
+    return str(int(value)) if value else ""
+
+
+def run_timeout() -> int | None:
+    """BENCH_WINDOWS_RUN_TIMEOUT_SECONDS, None when unset. 0 would end every launch at once, so it is refused."""
+    value = whole_number("BENCH_WINDOWS_RUN_TIMEOUT_SECONDS")
+    if value == "0":
+        raise RuntimeError("BENCH_WINDOWS_RUN_TIMEOUT_SECONDS=0 would end every launch at once")
+    return int(value) if value else None
 
 
 def gpu_sample_seconds() -> str:
     """BENCH_WINDOWS_GPU_SAMPLE_SECONDS as run_job.ps1 takes it: "" when unset (the job's default, no read while the
     engine runs), else a whole number of seconds, 0 for none."""
-    value = env("BENCH_WINDOWS_GPU_SAMPLE_SECONDS").strip()
-    if value and not value.isdigit():
-        raise RuntimeError(f"BENCH_WINDOWS_GPU_SAMPLE_SECONDS={value!r}: a whole number of seconds, 0 for none")
-    return str(int(value)) if value else ""
+    return whole_number("BENCH_WINDOWS_GPU_SAMPLE_SECONDS")
+
+
+def stop_at(now=None) -> str:
+    """BENCH_WINDOWS_STOP_AT, a time of this machine's clock, as run_job.ps1 takes it (UTC): "" when unset. A time that
+    has passed is refused: the job would start nothing."""
+    value = env("BENCH_WINDOWS_STOP_AT").strip()
+    if not value:
+        return ""
+    try:
+        at = datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M").astimezone(datetime.timezone.utc)
+    except ValueError:
+        raise RuntimeError(f"BENCH_WINDOWS_STOP_AT={value!r}: a local time, YYYY-MM-DDTHH:MM") from None
+    if at <= (now or datetime.datetime.now(datetime.timezone.utc)):
+        raise RuntimeError(f"BENCH_WINDOWS_STOP_AT={value!r} has passed already")
+    return at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 ENGINE_QOS = ("on", "off", "alt")
@@ -208,6 +254,19 @@ def engine_qos() -> str:
     if value and value not in ENGINE_QOS:
         raise RuntimeError(f"BENCH_WINDOWS_ENGINE_QOS={value!r}: one of {', '.join(ENGINE_QOS)}")
     return value
+
+
+def job_options() -> list:
+    """run_job.ps1's options the environment sets, as words of its command line; what is unset keeps the job's default."""
+    words = []
+    for option, value in (("-GpuSampleSeconds", gpu_sample_seconds()),
+                          ("-EngineQos", engine_qos()),
+                          ("-BetweenRunsSeconds", whole_number("BENCH_WINDOWS_BETWEEN_RUNS_SECONDS")),
+                          ("-QuietWaitMinutes", whole_number("BENCH_WINDOWS_QUIET_WAIT_MINUTES")),
+                          ("-StopAt", stop_at())):
+        if value:
+            words += [option, value]
+    return words
 
 
 def run_job_command(job_dir: str, log_dir: str, purge: bool = False) -> str:
@@ -224,10 +283,7 @@ def run_job_command(job_dir: str, log_dir: str, purge: bool = False) -> str:
                   "-BusyLabel", f'"{env("BENCH_WINDOWS_BUSY_LABEL", "windows-job")}"']
     if env("BENCH_WINDOWS_LITERT_DIR"):
         words += ["-LitertDirName", f'"{env("BENCH_WINDOWS_LITERT_DIR")}"']
-    if gpu_sample_seconds():
-        words += ["-GpuSampleSeconds", gpu_sample_seconds()]
-    if engine_qos():
-        words += ["-EngineQos", engine_qos()]
+    words += job_options()
     if purge:
         words.append("-PurgeEngineCaches")
     return " ".join(words)
@@ -403,9 +459,37 @@ def wait_job(log_dir: str, stream=None, sleep=time.sleep, clock=time.monotonic) 
         sleep(WAIT_RECONNECT_SECONDS)
 
 
+def dry_command(launch: dict) -> str:
+    """A launch as run_job.ps1 starts it (Get-Tool, Resolve-Arg, Quote-Arg), with its environment first. A folder no
+    environment variable names shows as %USERPROFILE%\\...: a dry run asks the host for nothing."""
+    engines = env("BENCH_WINDOWS_ROOT", "%USERPROFILE%\\bench") + "\\engines"
+    models = env("BENCH_WINDOWS_MODEL_DIR", "%USERPROFILE%\\models")
+    if launch["tool"] == "litert":
+        tool_dir, exe = f"{engines}\\{env('BENCH_WINDOWS_LITERT_DIR', 'litert')}", rwm.LITERT_EXE
+    else:
+        tool_dir, exe = f"{engines}\\{launch['tool']}", launch.get("exe") or "llama-cli.exe"
+    words = []
+    for arg in launch["args"]:
+        word = arg.replace("{job}", "<job dir>").replace("{tool_dir}", tool_dir)
+        word = re.sub(r"\{model:([^}]+)\}", lambda m: f"{models}\\{m.group(1)}", word)
+        words.append(word if not re.search(r"\s", word) or '"' in word else f'"{word}"')
+    before = "".join(f"{k}={v} " for k, v in (launch.get("env") or {}).items() if k != "Path")
+    return f"{before}{tool_dir}\\{exe} {' '.join(words)}"
+
+
 def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
+    if any(row.two_launch for row in plan.rows) and engine_qos() == "alt":
+        raise RuntimeError("BENCH_WINDOWS_ENGINE_QOS=alt switches by run_job.ps1's launch entry, and a llama-bench run "
+                           "is two of them (prefill, decode): on or off with these rows")
     if args.dry_run:
-        print(json.dumps(plan.job, indent=1))
+        job = job_for_host(plan, env("BENCH_WINDOWS_ROOT", "%USERPROFILE%\\bench"))
+        print(json.dumps(job, indent=1))
+        print("== each launch as the host runs it (runs x command line)")
+        for launch in job["launches"]:
+            print(f"{launch['id']} x{launch['runs']} {dry_command(launch)}"
+                  + (f"   [Windows graphics preference of the exe: {launch['gpuPreference']}]"
+                     if launch.get("gpuPreference") else ""))
+        print("== the job's own options: " + (" ".join(job_options()) or "none, run_job.ps1's defaults"))
         if any(row.runtime == "litert-lm" for row in plan.rows) and args.litert_label not in rwm.load_litert_pins():
             print(f"warning: --litert-label {args.litert_label!r} is in neither windows/engine-pins.json nor "
                   "BENCH_EXTRA_PINS; a real run refuses it", file=sys.stderr)
@@ -417,8 +501,8 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
     if marker.exists():
         print(f"{invocation}: its records are written already ({marker})", file=sys.stderr)
         return 2
-    gpu_sample_seconds()  # a bad value stops here, before anything reaches the host
-    engine_qos()
+    job_options()  # a bad value stops here, before anything reaches the host
+    run_timeout()
     check_litert_build(plan, args.litert_label)
     job_remote = f"{root()}\\jobs\\{invocation}"
     logs_remote = f"{root()}\\logs\\{invocation}"

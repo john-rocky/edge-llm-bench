@@ -954,9 +954,9 @@ def capture_stem(runtime, backend, model_id, task, file_hint=None,
 # repetition's timer starts — tools/llama-bench, b10015 source; the b11721 build carries the same
 # depth-run strings), so the decode it times runs on a P-token context: a decode after the row's
 # prefill. In one process (-p P -n D, engine_command's default) the decode test runs on an empty
-# context (n_depth 0). The default stays for the callers that run one command
+# context (n_depth 0). The default stays for the caller that runs one command
 # per run: run_campaign.planned_command for DDP (android/ddp/run_ddp.py skips these rows,
-# llama-bench-two-launch-not-wired-on-ddp) and the Windows lab (scripts/run_windows_matrix.py).
+# llama-bench-two-launch-not-wired-on-ddp). The Windows runner (scripts/run_windows_matrix.py) runs the two launches.
 LLAMA_BENCH_PHASES = ("prefill", "decode")
 # seconds between a run's two launches when the caller names none (--launch-cooldown): the
 # campaign runner's COOLDOWN, its env and its default (run_campaign.py passes the row's own)
@@ -1008,6 +1008,73 @@ def warm_capable(runtime, backend, task):
 
 
 WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the measured one
+
+
+def warm_launch(console, native):
+    """A --regime warm launch's console -> (metrics, flags, conditions). native = the cell's
+    (prefill, decode) counts. Read by main() and by scripts/run_windows_matrix.py.
+
+    advanced_main's iterations run in one process, one BenchmarkInfo each
+    (parsers.parse_litert_iterations; v0.18.0's Aggregated block after the last one is cut,
+    it is a median, not an iteration). Iteration 1 is the warmup: its rates and counts stay
+    in conditions.warmupIteration, never as this record's metrics. Iteration 2 is the
+    measured one, and with the Aggregated block cut it is the console's last BenchmarkInfo,
+    the block parsers.litert_native_counts reads for the count check (one prefill turn of P,
+    one decode turn of D). A launch with any other number of iterations keeps its record and
+    log (failed-runs-stay), flagged benchmark-iteration-count-<n>-expected-2, with no rate:
+    which iteration was measured is then unknown, and no pool may read one."""
+    iterations = parsers.parse_litert_iterations(console)
+    counts = parsers.litert_native_counts(console, *native)
+    flags = list(counts["flags"])
+    if len(iterations) != WARM_ITERATIONS:
+        flags.insert(0, f"benchmark-iteration-count-{len(iterations)}-expected-{WARM_ITERATIONS}")
+        metrics = {}
+    else:
+        metrics = dict(iterations[-1])
+    warmup = ({k: iterations[0][k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond",
+                                             "promptTokenCount", "generatedTokenCount",
+                                             "firstTokenLatencyMS") if k in iterations[0]}
+              if iterations else None)
+    return metrics, flags, {
+        "regime": "warm",
+        "warmupIteration": warmup,
+        "nativeBenchmark": {
+            "iterationsRequested": WARM_ITERATIONS, "iterationsParsed": len(iterations),
+            "measuredIteration": WARM_ITERATIONS if len(iterations) == WARM_ITERATIONS else None,
+            "requestedPrefillTokens": native[0], "requestedDecodeTokens": native[1],
+            # the measured iteration's BenchmarkInfo turns (the last block, Aggregated cut)
+            "prefillTurns": counts["prefillTurns"], "loggedPrefillTokens": counts["prefillTokens"],
+            "decodeTurns": counts["decodeTurns"], "loggedDecodeTokens": counts["decodeTokens"],
+            "countsMatch": not counts["flags"]},
+    }
+
+
+def llama_bench_rates(launches, native):
+    """A llama-bench run's launches ({"phase", "console"} each, LLAMA_BENCH_PHASES) -> (metrics, flags);
+    sets each launch's "tests". Read by main() and by scripts/run_windows_matrix.py.
+
+    The prefill rate comes from the prefill launch's own JSON, the decode rate from the decode
+    launch's; a launch whose JSON is not the one test it was started for (P prompt
+    tokens; D generated at depth P) gives no rate and flags the run
+    (parsers.llama_bench_launch_test)."""
+    metrics, run_flags = {}, []
+    for launch in launches:
+        launch["tests"] = parsers.parse_llama_bench_json(launch["console"])
+        test, flags = parsers.llama_bench_launch_test(launch["tests"], launch["phase"], *native)
+        run_flags += flags
+        if test and launch["phase"] == "prefill":
+            metrics["promptTokensPerSecond"] = test["avg_ts"]
+            metrics["promptTokenCount"] = test["n_prompt"]
+        elif test:
+            metrics["decodeTokensPerSecond"] = test["avg_ts"]
+            metrics["generatedTokenCount"] = test["n_gen"]
+    return metrics, run_flags
+
+
+def llama_bench_tests(launch):
+    """conditions.launches[].llamaBenchTests of one launch llama_bench_rates has read."""
+    return [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts")}
+            for t in launch["tests"]]
 
 
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
@@ -1985,22 +2052,8 @@ def main():
             cold = True
             metrics = iteration_metrics[0]
         elif two_launch:
-            # the prefill rate from the prefill launch's own JSON, the decode rate from the decode
-            # launch's; a launch whose JSON is not the one test it was started for (P prompt
-            # tokens; D generated at depth P) gives no rate and flags the run
-            # (parsers.llama_bench_launch_test)
-            metrics, tests = {}, []
-            for launch in launches:
-                launch["tests"] = parsers.parse_llama_bench_json(launch["console"])
-                tests += launch["tests"]
-                test, flags = parsers.llama_bench_launch_test(launch["tests"], launch["phase"], *native)
-                bench_flags += flags
-                if test and launch["phase"] == "prefill":
-                    metrics["promptTokensPerSecond"] = test["avg_ts"]
-                    metrics["promptTokenCount"] = test["n_prompt"]
-                elif test:
-                    metrics["decodeTokensPerSecond"] = test["avg_ts"]
-                    metrics["generatedTokenCount"] = test["n_gen"]
+            metrics, bench_flags = llama_bench_rates(launches, native)
+            tests = [t for launch in launches for t in launch["tests"]]
             bench_cond = {"launches": [{
                 "phase": launch["phase"],
                 "engineCommand": f"{env} {launch['command']}" if engine_dir else launch["command"],
@@ -2011,8 +2064,7 @@ def main():
                 "thermalRawStatus": launch["thermal"][0], "initialThermalState": launch["thermal"][1],
                 **launch["screen"], "batteryLevel": launch["battery"]["batteryLevel"],
                 "cpuCappedAtStart": launch["startCapped"], **launch["cpuCond"], "cpuCapped": launch["cpuCapped"],
-                "llamaBenchTests": [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts")}
-                                    for t in launch["tests"]],
+                "llamaBenchTests": llama_bench_tests(launch),
             } for n, launch in enumerate(launches)]}
             cold = False  # llama-bench repeats in-process (warm-ish regime)
         elif args.runtime == "llama.cpp":
@@ -2045,39 +2097,7 @@ def main():
                 launch_checks.setdefault("protocolFlags", []).extend(npu_counts["flags"])
             cold = True
         elif warm:
-            # --regime warm: advanced_main's iterations in one process, one BenchmarkInfo each
-            # (parsers.parse_litert_iterations; v0.18.0's Aggregated block after the last one is cut,
-            # it is a median, not an iteration). Iteration 1 is the warmup: its rates and counts stay
-            # in conditions.warmupIteration, never as this record's metrics. Iteration 2 is the
-            # measured one, and with the Aggregated block cut it is the console's last BenchmarkInfo,
-            # the block parsers.litert_native_counts reads for the count check (one prefill turn of P,
-            # one decode turn of D). A launch with any other number of iterations keeps its record and
-            # log (failed-runs-stay), flagged benchmark-iteration-count-<n>-expected-2, with no rate:
-            # which iteration was measured is then unknown, and no pool may read one.
-            iterations = parsers.parse_litert_iterations(console)
-            warm_counts = parsers.litert_native_counts(console, *native)
-            warm_flags = list(warm_counts["flags"])
-            if len(iterations) != WARM_ITERATIONS:
-                warm_flags.insert(0, f"benchmark-iteration-count-{len(iterations)}-expected-{WARM_ITERATIONS}")
-                metrics = {}
-            else:
-                metrics = dict(iterations[-1])
-            warmup = ({k: iterations[0][k] for k in ("promptTokensPerSecond", "decodeTokensPerSecond",
-                                                     "promptTokenCount", "generatedTokenCount",
-                                                     "firstTokenLatencyMS") if k in iterations[0]}
-                      if iterations else None)
-            warm_cond = {
-                "regime": "warm",
-                "warmupIteration": warmup,
-                "nativeBenchmark": {
-                    "iterationsRequested": WARM_ITERATIONS, "iterationsParsed": len(iterations),
-                    "measuredIteration": WARM_ITERATIONS if len(iterations) == WARM_ITERATIONS else None,
-                    "requestedPrefillTokens": native[0], "requestedDecodeTokens": native[1],
-                    # the measured iteration's BenchmarkInfo turns (the last block, Aggregated cut)
-                    "prefillTurns": warm_counts["prefillTurns"], "loggedPrefillTokens": warm_counts["prefillTokens"],
-                    "decodeTurns": warm_counts["decodeTurns"], "loggedDecodeTokens": warm_counts["decodeTokens"],
-                    "countsMatch": not warm_counts["flags"]},
-            }
+            metrics, warm_flags, warm_cond = warm_launch(console, native)
             cold = False
         else:
             metrics = parsers.parse_litert(console)
