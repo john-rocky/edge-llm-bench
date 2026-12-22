@@ -445,7 +445,7 @@ def generate():
         "number under a different recipe is a different deployment profile, not a win.",
         "",
         "† = quantization label carries the audited in-place correction "
-        "(Gemma-4 `.litertlm` is the wNa8o8 mobile schema; early rows recorded "
+        "(the Gemma 4 E2B / E4B `.litertlm` is the wNa8o8 mobile schema; early rows recorded "
         "\"INT4 (QAT)\" — quant-label-rule). mem MB = phys_footprint on Apple rows, "
         "RSS on Android rows (no footprint equivalent; methodology/android.md). "
         "bw util = the headline decode (warm on Apple, cold median on Android) × "

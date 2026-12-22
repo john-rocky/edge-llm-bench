@@ -1333,6 +1333,14 @@ class WindowsRunnerRows(unittest.TestCase):
         with open(camp / f"{plan.rows[0].stem}.jsonl") as fh:
             return clean, [json.loads(line) for line in fh]
 
+    def test_the_mobile_schema_label_is_for_e2b_and_e4b_only(self):
+        # Gemma 4 12B's .litertlm is 4 bits in every weight group (models/file-bits.json); its records say INT4 (QAT)
+        mobile = ("wNa8o8 (int2/int4/int8 + int8 activations, QAT)", True)
+        for arm in ("litert-lm", "litert-lm-cpu", "litert-lm-gpu"):
+            for size, want in (("E2B", mobile), ("E4B", mobile), ("12B", ("INT4 (QAT)", False))):
+                mid = f"litert-community/gemma-4-{size}-it-litert-lm"
+                self.assertEqual(bench_common.corrected_quant(arm, mid, "INT4 (QAT)"), want, (arm, size))
+
     def test_a_file_replaced_on_the_hub_carries_the_replacements_label(self):
         # litert-community/Qwen3-0.6B's dynamic INT4 file was replaced under the same name on 2026-10-31
         # (bench_common.REPLACED_FILE_LABELS): a Windows run of it from that UTC date on carries the new content's
