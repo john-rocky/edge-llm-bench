@@ -12517,7 +12517,14 @@
      "shards": 1,
      "bytes": 15974703760,
      "set": null,
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Qwen3.8-27B_Qwen3.8-27B_mixed_int4_gpu_composite_channels_last.litertlm__cpu__2026-12-22T001346.453624.json"
+      }
+     }
     },
     {
      "runtime": "litert-lm",
