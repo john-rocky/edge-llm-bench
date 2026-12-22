@@ -50,6 +50,8 @@ DEFAULT_RUN_SECONDS = {
     "llama.cpp": 30,
     "mlx-swift": 30,
 }
+TEXT_TASKS = ("short-chat", render_leaderboard.LONG_CONTEXT_TASK_PREFIX)
+NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
 HOLD_MARGIN = 1.25
 HOLD_SETUP_SECONDS = 180
 
@@ -341,7 +343,8 @@ def run_command(campaign, plan, raw, summary):
 
 def run_direct(body, hold, directory):
     """The comparison in the foreground, for a Mac without a timing queue: the runner's dry run, the run, then the
-    report. The first step that fails ends it -> that step's exit code."""
+    report. The first step that fails ends it -> that step's exit code. A run whose capture finished still gets its
+    report: the runner also fails when a file has no number, and the table gives the reason."""
     print(f"This takes up to {math.ceil(hold / 60)} minutes. Close heavy programs first: "
           "other work on the CPU, the GPU or in memory changes the numbers.", flush=True)
     for step, command in (("dry run", [*body, "--dry-run"]), ("run", body)):
@@ -349,6 +352,8 @@ def run_direct(body, hold, directory):
         rc = subprocess.run(command, cwd=ROOT).returncode
         if rc:
             print(f"compare: the {step} ended with exit code {rc}; its records, if any: {directory}", file=sys.stderr)
+            if step == "run" and (directory / "artifact_hashes.json").is_file():  # written once the replies are checked
+                report(directory, False)
             return rc if rc > 0 else 128 - rc
     report(directory, False)
     return 0
@@ -1056,14 +1061,62 @@ def comparison_rows(directory, manifest, hashes):
         yield row, record
 
 
-def unmeasured_cells(manifest, rows, cold=frozenset()):
-    """The requested cells without a usable run with both timing rates: a warm run, or a cold one for the cells of
-    `cold`, the phone cells whose regime that is."""
+def requested_cells(manifest):
     # Older plans requested both standard tasks for each selected arm.
     requested = manifest.get("requested_cells")
     if requested is None:
         requested = [(f["runtime"], f["model_id"], task) for f in manifest["files"] for task in TASKS]
-    requested = {tuple(cell) for cell in requested}
+    return list(dict.fromkeys(tuple(cell) for cell in requested))
+
+
+def refused_cells(requested, rows):
+    """{requested cell: why it has no number, however fast its runs were}.
+
+    A file with a requested text task and no passing reply to it has no number in any task: a fast wrong answer is not
+    a result. A native benchmark whose engine did not run exactly the token counts the task names has none either."""
+    runs = defaultdict(list)
+    for row, _ in rows:
+        runs[row["runtime"], row["model_id"], row["task"]].append(row)
+    refused = {}
+    for cell in requested:
+        counts = NATIVE_COUNTS.fullmatch(cell[2])
+        if counts:
+            seen = {(row["prompt_tokens"], row["gen_tokens"]) for row in runs[cell]}
+            wrong = sorted("x".join("?" if n is None else str(n) for n in pair)
+                           for pair in seen - {(int(counts[1]), int(counts[2]))})
+            if wrong:
+                refused[cell] = f"no number: ran {', '.join(wrong)} tokens, not {counts[1]}x{counts[2]}"
+    for cell in requested:
+        runtime, mid, task = cell
+        checks = [row["text_check"] or "" for row in runs[cell]]
+        if not task.startswith(TEXT_TASKS) or any(check.startswith("PASS") for check in checks):
+            continue
+        checked = [check for check in checks if check]
+        why = (f"{len(checked)} fail / {len(checked)} checked" if checked else
+               "no reply was checked" if checks else "no run that counts")
+        for other in requested:
+            if other[:2] == (runtime, mid):
+                refused[other] = f"no number: {task} has {why}"
+    return refused
+
+
+def text_label(arm, flags=False):
+    text = f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked" if arm["text_checked_n"] else "unchecked"
+    return text + (f" ({arm['text_fail_flags']})" if flags and arm["text_fail_flags"] else "")
+
+
+def print_failures(directory):
+    """The launches that ended without a record, under the tables: a ratio over the others is read with them."""
+    import dashboard_job
+    for line in dashboard_job.campaign_notes(str(directory)).get("failures", []):
+        print(f"Failed: {line}")
+
+
+def unmeasured_cells(manifest, rows, cold=frozenset()):
+    """The requested cells without a number: refused_cells', and those without a usable run with both timing rates: a
+    warm run, or a cold one for the cells of `cold`, the phone cells whose regime that is."""
+    rows = list(rows)
+    requested = set(requested_cells(manifest))
     measured = set()
     for row, _ in rows:
         text_check = row["text_check"] or ""
@@ -1076,7 +1129,7 @@ def unmeasured_cells(manifest, rows, cold=frozenset()):
         if all(not isinstance(row[key], bool) and valid_time(row[key]) and row[key] > 0
                for key in ("prefill_tps", "decode_tps")):
             measured.add(cell)
-    return sorted(requested - measured)
+    return sorted((requested - measured) | set(refused_cells(requested, rows)))
 
 
 def require_measured_cells(manifest, rows):
@@ -1115,7 +1168,8 @@ def report_phone(directory, manifest):
                     row["text_check"] = "FAIL:" + ",".join(off) if off else "PASS:screen"
             rows.append((row, record))
             cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
-    requested = [tuple(cell) for cell in manifest["requested_cells"]]
+    requested = requested_cells(manifest)
+    refused = refused_cells(requested, rows)
     arms = {cell: render_leaderboard.arm_row(cells[cell]) for cell in requested if cells[cell]}
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
@@ -1129,16 +1183,19 @@ def report_phone(directory, manifest):
         for cell in (cell for cell in requested if cell[2] == task):
             runtime, mid, _ = cell
             if cell not in arms:
-                print(f"| {runtime} | {mid} | — | — | — | 0 | — | — | — |")
+                print(f"| {runtime} | {mid} | — | — | — | 0 | — | {refused.get(cell, '—')} | — |")
                 continue
             arm, regime = arms[cell], regimes[cell]
+            if cell in refused:
+                own = task.startswith(TEXT_TASKS) and arm["text_checked_n"] == arm["text_fail_n"]
+                print(f"| {runtime} | {mid} | {regime} | — | — | 0 | — | "
+                      f"{text_label(arm) if own else refused[cell]} | — |")
+                continue
             prefill = arm["prefill"]
             decode, count, spread = ((arm["warm"], arm["warm_n"], arm["spread"]) if regime == "warm" else
                                      (arm["cold_median"], arm["cold_n"], arm["cold_spread"]))
-            text = (f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked"
-                    if arm["text_checked_n"] else "unchecked")
             print(f"| {runtime} | {mid} | {regime} | {number(prefill)} | {number(decode)} | {count} | "
-                  f"{number(spread if count else None)} | {text} | "
+                  f"{number(spread if count else None)} | {text_label(arm)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode))
@@ -1147,12 +1204,24 @@ def report_phone(directory, manifest):
                 if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
                         and regime == other_regime and None not in (prefill, decode, p, d)):
                     print(f"{runtime} / {other}: prefill {number(prefill / p)}x, decode {number(decode / d)}x")
+    print_failures(directory)
     if not state.get("admitted"):
         raise ValueError(f"the sitting was not admitted ({state.get('reason') or 'no SESSION.json'}): "
                          "its numbers are not a comparison")
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
     return True
+
+
+def print_linux_notes(requested, records):
+    """What a Linux table cannot show: whose replies nobody read, and the sampler each engine ran the benchmark with."""
+    for runtime in sorted({cell[0] for cell in requested} -
+                          {cell[0] for cell in requested if cell[2].startswith(TEXT_TASKS)}):
+        print(f"{runtime}: its replies are not checked on Linux, it runs the benchmark task only.")
+    samplers = {row["runtime"]: record["conditions"]["nativeSampler"] for row, record in records
+                if record["conditions"].get("nativeSampler")}
+    if samplers:
+        print("Sampler of the benchmark task: " + ", ".join(f"{rt} {name}" for rt, name in sorted(samplers.items())) + ".")
 
 
 def report_campaign(directory):
@@ -1167,6 +1236,7 @@ def report_campaign(directory):
     files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     target_set = manifest.get("set")
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
+    refused = refused_cells(requested_cells(manifest), records)
     groups = defaultdict(lambda: defaultdict(list))
     for row, record in records:
         identity = row["runtime"], row["model_id"]
@@ -1188,10 +1258,12 @@ def report_campaign(directory):
             file = files[runtime, mid]
             bits = bit_label(file["bits"])
             ref = file["ref"]
-            text = (f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked"
-                    if arm["text_checked_n"] else "unchecked")
-            if arm["text_fail_flags"]:
-                text += f" ({arm['text_fail_flags']})"
+            text = text_label(arm, flags=True)
+            why = refused.get((runtime, mid, task))
+            if why:
+                own = task.startswith(TEXT_TASKS) and arm["text_checked_n"] == arm["text_fail_n"]
+                print(f"| {runtime} | — | — | 0 | — | {text if own else why} | {ref} | {bits} |")
+                continue
             prefill = arm["prefill"] if arm["prefill_regime"] == "warm" else None
             if platform not in render_leaderboard.REGIME and not arm["prefill_regime"] and arm["warm_n"]:
                 # arm_row pools prefill over both regimes on a platform REGIME does not name (Linux CPU);
@@ -1209,6 +1281,9 @@ def report_campaign(directory):
                 print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
                       f"prefill {number(prefill / p if prefill is not None and p else None)}x, "
                       f"decode {number(decode / d if decode is not None and d else None)}x")
+    print_failures(directory)
+    if manifest.get("platform") == "linux-cpu":
+        print_linux_notes(requested_cells(manifest), records)
     require_measured_cells(manifest, records)
     return bool(groups)
 

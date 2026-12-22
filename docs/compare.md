@@ -77,7 +77,8 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
 | CPU-capped runs (phone) | Runs during which the phone lowered its CPU clock |
 
-The last lines are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime.
+The lines under a table are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A line that
+starts with `Failed:` is a run that ended without a record, so its file was measured with fewer runs.
 
 Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 to 1,650 tokens long, depending on the
 model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark
@@ -98,6 +99,8 @@ Before it measures:
 
 In the report:
 
-- A file with no run that passed its checks gets no ratio, and the command exits with 2. A fast wrong answer is not a
-  result.
+- A file whose answers all failed the text check gets no speed and no ratio, on the benchmark task too. The table gives
+  the reason. A fast wrong answer is not a result.
+- A benchmark run with other token counts than 1,024 and 256 gives its file no speed on that task.
+- When a file has no speed on a task, the command prints the table and exits with 2.
 - A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

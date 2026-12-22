@@ -728,12 +728,13 @@ class CompareTest(unittest.TestCase):
                                  [re.sub(r"-[0-9a-f]{8}-mac", "", part) for part in body])
         self.assertFalse(self.private.exists())
 
-    def direct(self, *args, codes=(0, 0)):
+    def direct(self, *args, codes=(0, 0), during=lambda: None):
         """compare.py with a stub runner that exits with `codes` -> rc, output, error, the steps in their order."""
         steps, codes = [], iter(codes)
 
         def run(command, **kwargs):
             self.assertEqual(kwargs, {"cwd": self.repo})
+            during()
             steps.append(command)
             return Mock(returncode=next(codes))
 
@@ -770,6 +771,21 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(len(steps), count)  # no later step, and no report
                 self.assertTrue(all(isinstance(command, list) for command in steps))
                 self.assertIn(f"the {step} ended with exit code {codes[-1]}", error)
+
+    def test_direct_form_prints_the_table_of_a_finished_capture(self):
+        """The runner fails when a file has no number; the person still gets the table with the reason."""
+        self.no_local_tools()
+        started = []
+
+        def finished():
+            if started:
+                (self.private_record_dir() / "artifact_hashes.json").write_text("{}")
+            started.append(True)
+
+        rc, _, error, steps = self.direct("--private", codes=(0, 2), during=finished)
+        self.assertEqual(rc, 2)
+        self.assertEqual(steps[2:], [self.private_record_dir()])
+        self.assertIn("the run ended with exit code 2", error)
 
     def test_direct_form_returns_two_when_the_report_refuses(self):
         self.no_local_tools()
@@ -1251,6 +1267,41 @@ class CompareTest(unittest.TestCase):
                 expected = (f"| {runtime} | {arm['prefill']:.2f} | {arm['warm']:.2f} | "
                             f"{arm['warm_n']} |")
                 self.assertIn(expected, task_block)
+
+        def tables():
+            rc, output, error = self.cli("--report", str(copied))
+            blocks = [block for block in output.strip().split("\n\n") if block.startswith("test/toy w8 | ")]
+            text, native = (next(b for b in blocks if f" | {task} | " in b) for task in compare.TASKS)
+            return rc, output, error, text, native
+
+        # Launches without a record stand under the tables, which still pair the others.
+        lost = "FAIL llama.cpp test/toy-gguf/toy long-context-1024-gen256 round=1"
+        (copied / "FAILURES.txt").write_text(lost + "\n")
+        rc, output, error, *_ = tables()
+        self.assertEqual(rc, 0, error)
+        self.assertEqual(output.count("LiteRT-LM /"), 4)
+        self.assertGreater(output.index(f"Failed: {lost}"), output.rindex("LiteRT-LM /"))
+        # A native run of other token counts than the task names has no number and no ratio.
+        path = copied / f"mlx-swift-{compare.TASKS[1]}.jsonl"
+        whole = path.read_text()
+        path.write_text(whole.replace('"generatedTokenCount": 256', '"generatedTokenCount": 64', 1))
+        rc, output, error, text, native = tables()
+        self.assertEqual(rc, 2)
+        self.assertRegex(error, r"incomplete comparison cells: mlx-swift \S+ native-benchmark-1024x256\n$")
+        self.assertIn("| mlx-swift | — | — | 0 | — | no number: ran 1024x64 tokens, not 1024x256 |", native)
+        self.assertNotIn("LiteRT-LM / mlx-swift", native)
+        self.assertIn("LiteRT-LM / llama.cpp", native)
+        self.assertIn("LiteRT-LM / mlx-swift", text)
+        path.write_text(whole)
+        # A file whose replies are all broken has no number and no ratio in any task, however fast it ran.
+        litert = {r["id"] for r in records if (r["runtime"], r["task"]) == ("litert-lm", compare.TASKS[0])}
+        self.write_screen(copied, [r for r in records if r["task"] == compare.TASKS[0]], failed | litert)
+        rc, output, error, text, native = tables()
+        self.assertEqual(rc, 2)
+        self.assertIn("| litert-lm | — | — | 0 | — | 4 fail / 4 checked", text)
+        self.assertIn("| litert-lm | — | — | 0 | — | no number: long-context-1024-gen256 has 4 fail / 4 checked |", native)
+        self.assertNotIn("LiteRT-LM /", output)
+        self.assertRegex(native, r"\| llama\.cpp \| \d+\.\d\d \| \d+\.\d\d \| 3 \|")
 
     def test_checker_crash_is_error(self):
         env, args = self.queued_capture()
@@ -1912,12 +1963,16 @@ class CompareTest(unittest.TestCase):
                 for file, task in zip(manifest["files"], compare.TASKS):
                     # Leave one good task for each runtime, even when the other is incomplete.
                     bad_task = compare.TASKS[0] if case.endswith("text") else task
-                    missing.append(f"{file['runtime']} {file['model_id']} {bad_task}")
+                    # Without a passing reply the file has no number in its other task either.
+                    no_reply = bad_task == compare.TASKS[0] and (case == "missing" or case.endswith("text"))
+                    missing.extend(f"{file['runtime']} {file['model_id']} {name}"
+                                   for name in (compare.TASKS if no_reply else (bad_task,)))
                     for requested_task in compare.TASKS:
                         bad = requested_task == bad_task
                         if bad and change is None:
                             continue
-                        metrics = {"coldRun": False, "promptTokensPerSecond": 100, "decodeTokensPerSecond": 20}
+                        metrics = {"coldRun": False, "promptTokensPerSecond": 100, "decodeTokensPerSecond": 20,
+                                   "promptTokenCount": 1024, "generatedTokenCount": 256}
                         if bad:
                             metrics.update(change)
                         record = {"id": f"{file['runtime']}-{requested_task}", "runtime": file["runtime"],
@@ -2099,6 +2154,21 @@ class CompareTest(unittest.TestCase):
         self.assertTrue(ratio.startswith("LiteRT-LM / llama.cpp "), ratio)
         self.assertTrue(ratio.endswith("prefill 2.00x, decode 2.00x"), ratio)
         self.assertFalse((self.repo / "results").exists())
+        # What the table cannot show stands under it.
+        self.assertTrue(output.endswith(
+            "litert-lm: its replies are not checked on Linux, it runs the benchmark task only.\n"
+            "Sampler of the benchmark task: litert-lm engine-default, llama.cpp greedy.\n"), output)
+        # llama.cpp's replies all broken: no number and no ratio on the benchmark task either.
+        path = directory / f"llama.cpp-{linux.TEXT}.jsonl"
+        runs = [json.loads(line) for line in path.read_text().splitlines()]
+        for run in runs:
+            run["conditions"]["textCheck"] = {"status": "FAIL", "flags": ["text-repetition-loop"]}
+        path.write_text("\n".join(map(json.dumps, runs)) + "\n")
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual(rc, 2)
+        self.assertIn("| llama.cpp | — | — | 0 | — | no number: long-context-1024-gen256 has 4 fail / 4 checked |", output)
+        self.assertIn("| litert-lm | 600.00 | 60.00 | 3 | 50.00 | unchecked", output)
+        self.assertNotIn("LiteRT-LM / ", output)
 
     def test_linux_local_file_and_staged_hashes(self):
         rc, output, error = self.cli("test/toy", "--device", "linux-cpu", "--private",
@@ -2427,6 +2497,7 @@ class PhoneCompareTest(unittest.TestCase):
                                                          "network. 2. It keeps private data on the device, not in a cloud."),
                     "metrics": {"decodeTokensPerSecond": speeds[runtime] + run, "coldRun": run == 0,
                                 "promptTokensPerSecond": 10 * speeds[runtime], "generatedTokenCount": 256,
+                                "promptTokenCount": 1024 if task.startswith("native-") else 1355,
                                 "initialThermalState": "nominal"}}))
         (folder / "SESSION.json").write_text(json.dumps(
             {"schema": "dashboard-job-session.v1", "admitted": True, "verdict": "COMPLETED", "reason": "anchor nominal"}))
@@ -2446,15 +2517,40 @@ class PhoneCompareTest(unittest.TestCase):
              "cells_with_records": 5, "cells_expected": 6, "flagged": ["GATE_FAIL a line only the session names"]}))
         rc, output, error = self.cli("--report", str(folder))
         self.assertEqual(rc, 2)
-        self.assertRegex(error, r"incomplete comparison cells: litert-lm \S+ long-context-1024-gen256\n$")
+        self.assertRegex(error, r"incomplete comparison cells: litert-lm \S+ long-context-1024-gen256, "
+                                r"litert-lm \S+ native-benchmark-1024x256\n$")
         tables = {re.search(r"\| (\S+-1024\S+) \|", table)[1]: table for table in output.split("\ntest/toy w8 | ")[1:]}
         text, protocol = tables["long-context-1024-gen256"], tables["native-benchmark-1024x256"]
         self.assertRegex(text, r"\| litert-lm \| \S+ \| warm \| — \| — \| 0 \| — \| 4 fail / 4 checked")
-        self.assertNotIn("litert-lm / ", text)
-        self.assertIn("litert-lm / llama.cpp", protocol)
+        # A file whose replies are all broken has no number on the benchmark task either, whatever its speed.
+        self.assertRegex(protocol, r"\| litert-lm \| \S+ \| warm \| — \| — \| 0 \| — \| "
+                                   r"no number: long-context-1024-gen256 has 4 fail / 4 checked \|")
+        self.assertRegex(protocol, r"\| llama\.cpp \| \S+ \| warm \| 400\.00 \| 42\.00 \| 3 \|")
+        self.assertNotIn("litert-lm / ", output)
         self.assertIn("Flagged: GATE_FAIL llama.cpp test/toy long-context-1024-gen256 retry='SPREAD 13.2'", output)
         self.assertIn("Flagged: GATE_FAIL a line only the session names", output)
         self.assertIn("Sitting verdict: DEVICE, 5 of 6 cells with records", output)
+
+    def test_iphone_report_refuses_wrong_token_counts_and_names_lost_launches(self):
+        folder = self.iphone_records({})
+        lost = "FAIL litert-lm test/toy-litert/compiled-int8 long-context-1024-gen256 round=1"
+        (folder / "FAILURES.txt").write_text(lost + "\n")
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 0, error)
+        self.assertGreater(output.index(f"Failed: {lost}"), output.rindex("litert-lm / "))
+        path = folder / "device-jsonl/llama.cpp_native-benchmark-1024x256_2.json"
+        record = json.loads(path.read_text())
+        record["metrics"]["promptTokenCount"] = 1000
+        path.write_text(json.dumps(record))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2)
+        self.assertRegex(error, r"incomplete comparison cells: llama\.cpp \S+ native-benchmark-1024x256\n$")
+        self.assertIn("no number: ran 1000x256 tokens, not 1024x256", output)
+        text, protocol = (next(t for t in output.split("\ntest/toy w8 | ")[1:] if f" | {task} | " in t)
+                          for task in compare.TASKS)
+        self.assertIn("litert-lm / llama.cpp", text)
+        self.assertNotIn("litert-lm / llama.cpp", protocol)
+        self.assertIn("litert-lm / mlx-swift", protocol)
 
     def test_iphone_report_of_a_committed_sitting(self):
         """The iPhone sitting of 2026-10-19 without its text_screen.json, read as a comparison: its Qwen3-0.6B

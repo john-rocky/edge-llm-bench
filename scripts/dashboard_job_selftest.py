@@ -2254,6 +2254,7 @@ def comparison_twice_case(tmp, dj):
                      "outputSample": "On-device AI keeps the phone's data private and works offline.",
                      "device": {"systemName": "iOS", "modelIdentifier": "iPhone0,0"},
                      "metrics": {"decodeTokensPerSecond": speed + (run > 0), "promptTokensPerSecond": 500,
+                                 "promptTokenCount": 1024, "generatedTokenCount": 256,
                                  "coldRun": run == 0, "initialThermalState": "nominal"}}))
         return 0
 
