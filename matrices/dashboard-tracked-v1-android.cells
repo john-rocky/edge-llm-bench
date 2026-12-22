@@ -71,9 +71,9 @@ android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu
 android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- Gemma 4 E2B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Gemma 4 E2B w8: no rows, no file that passed the answer check: litert-lm
 
-# --- Gemma 4 E4B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Gemma 4 E4B w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- Gemma 4 26B A4B w4: no rows, s26: the largest file is 16.9 GB, over this device's 4.5 GB; pixel8a: the largest file is 16.9 GB, over this device's 2.2 GB; pixel11pro: the largest file is 16.9 GB, over this device's 4.5 GB
 

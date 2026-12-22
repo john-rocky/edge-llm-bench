@@ -30,14 +30,16 @@ def eq(got, want, what: str) -> None:
     print(f"ok   {what}")
 
 
-def gguf(path: Path, tensors: list[tuple[str, list[int], int]], numbers: dict[str, int] | None = None) -> None:
+def gguf(path: Path, tensors: list[tuple[str, list[int], int]], numbers: dict[str, int] | None = None,
+         arch: str = "toy") -> None:
     def s(t: str) -> bytes:
         return struct.pack("<Q", len(t)) + t.encode()
 
-    kv = [s("general.architecture") + struct.pack("<I", 8) + s("toy"),
+    kv = [s("general.architecture") + struct.pack("<I", 8) + s(arch),
           s("tokenizer.ggml.tokens") + struct.pack("<IIQ", 9, 8, 2) + s("a") + s("b"),
           s("tokenizer.ggml.scores") + struct.pack("<IIQ", 9, 6, 2) + struct.pack("<2f", 0, 1)]
-    kv += [s(k) + struct.pack("<II", 4, v) for k, v in (numbers or {}).items()]
+    kv += [s(k) + (struct.pack("<If", 6, v) if isinstance(v, float) else struct.pack("<II", 4, v))
+           for k, v in (numbers or {}).items()]
     body = b"GGUF" + struct.pack("<IQQ", 3, len(tensors), len(kv)) + b"".join(kv)
     for name, shape, kind in tensors:
         body += s(name) + struct.pack("<I", len(shape)) + struct.pack(f"<{len(shape)}Q", *shape)
@@ -591,6 +593,31 @@ def main() -> int:
                    ("blk.1.ffn_up.weight", [512, 2048], 1), ("blk.1.nextn.eh_proj.weight", [512, 2048], 1)]
         gguf(tmp / "nextn.gguf", drafter, {"toy.block_count": 2, "toy.nextn_predict_layers": 1})
         eq(mf.set_of(mb.read_model(str(tmp / "nextn.gguf"))), "w8", "a next-token drafter's block is not the decoder")
+        blocks = [(f"blk.{i}.attn_{x}.weight", [512, 1024], q8) for i in range(3) for x in ("k", "v", "q")]
+        gguf(tmp / "sharedkv.gguf", [("token_embd.weight", [512, 1024], q8), *blocks],
+             {"gemma4.block_count": 3, "gemma4.attention.shared_kv_layers": 2}, "gemma4")
+        eq(mb.read_model(str(tmp / "sharedkv.gguf"))["groups"]["body"]["weights"], 5 * 512 * 1024,
+           "keys and values of blocks that reuse an earlier block's are not counted; their queries are")
+        gguf(tmp / "sharedtoy.gguf", [("token_embd.weight", [512, 1024], q8), *blocks],
+             {"toy.block_count": 3, "toy.attention.shared_kv_layers": 2})
+        eq(mb.read_model(str(tmp / "sharedtoy.gguf"))["groups"]["body"]["weights"], 9 * 512 * 1024,
+           "another architecture's are counted as they stand")
+        for what, numbers in (("no block count", {}), ("as many shared layers as blocks", {"gemma4.block_count": 3}),
+                              ("a count that is no whole number", {"gemma4.block_count": 9.5})):
+            gguf(tmp / "sharedbad.gguf", [("token_embd.weight", [512, 1024], q8), *blocks],
+                 {**numbers, "gemma4.attention.shared_kv_layers": 3}, "gemma4")
+            try:
+                got = mb.read_model(str(tmp / "sharedbad.gguf"))["groups"]
+            except ValueError as e:
+                got = "not read" in str(e)
+            eq(got, True, f"shared key and value layers with {what} stop the reading")
+        gguf(tmp / "sharedhalf.gguf", [("token_embd.weight", [512, 1024], q8), *blocks],
+             {"gemma4.block_count": 3, "gemma4.attention.shared_kv_layers": 1.5}, "gemma4")
+        try:
+            got = mb.read_model(str(tmp / "sharedhalf.gguf"))["groups"]
+        except ValueError as e:
+            got = "not read" in str(e)
+        eq(got, True, "one and a half shared layers stop the reading")
         before = ac.content_key(tmp / "m4")
         (tmp / "m4" / "chat_template.jinja").write_text("x")
         eq(ac.content_key(tmp / "m4") != before, True, "an MLX folder's content covers its template")
@@ -609,6 +636,18 @@ def main() -> int:
         ("unsloth/Qwen3.5-2B-GGUF", "bartowski/Qwen_Qwen3.5-2B-GGUF", "turintech/Qwen3.5-2B-Artemis-GGUF",
          "unsloth/Qwen3.5-2B-MTP-GGUF")], [True, True, False, False], "a derivative's repo is not the model's")
     eq(mf.same_model("x/Model-15B-GGUF", "y/Model-1.5B", r"[-_]gguf$"), False, "15B is not 1.5B")
+    eq([mf.same_model(r, "acme/ACME-Model-4B-BF16", r"[-_]gguf$") for r in
+        ("x/Model-4B-GGUF", "x/ACME-Model-4B-GGUF", "x/acme_Model-4B-GGUF", "x/Model-4B-FP8-GGUF", "x/Model-4B-Base-GGUF")],
+       [True, True, True, False, False], "a publisher's name in front and -BF16 name no other model")
+    hub, mb.hub_json = mb.hub_json, lambda path: [
+        {"id": "x/Model-4B-GGUF", "tags": ["base_model:acme/ACME-Model-4B-BF16", "base_model:quantized:acme/ACME-Model-4B-BF16"]},
+        {"id": "y/Model-4B-GGUF", "tags": ["base_model:other/Model-4B"]}, {"id": "z/Model-4B-GGUF", "tags": []}]
+    try:
+        eq([mf.search("", "Model-4B", "acme/ACME-Model-4B-BF16", declared=d) for d in (True, False)],
+           [["x/Model-4B-GGUF"], ["x/Model-4B-GGUF", "z/Model-4B-GGUF"]], "a shortened name needs a card that names the base")
+    finally:
+        mb.hub_json = hub
+    eq(mf.same_model("x/Model-4B-GGUF", "acme/Model-4B-FP8", r"[-_]gguf$"), False, "an FP8 source keeps its name")
     eq([bool(mf.TARGETED.search(x)) for x in ("M_input2048.litertlm", "M_npu.litertlm", "M_Google_Tensor_G6.litertlm",
                                               "M.qualcomm.sm8850.litertlm", "draft.litertlm")],
        [False, True, True, True, True], "files for one chip and drafters are left out, by whole words")
@@ -698,6 +737,9 @@ def main() -> int:
         r["files"][rt] == {k: ml.pick(by_id[r["id"]], r["set"], rt).get(k) for k in keys} and r["files"][rt]["set"] == r["set"]
         for rt in r["files"]) for r in rows), True, "each exported file is, field for field, the file a row of that set runs")
     eq(json.loads(json.dumps(rows)) == rows, True, "the export is plain JSON")
+    import unittest, model_bits_selftest  # noqa: E401 - run here, so the one CI step covers it
+    ran = unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.loadTestsFromModule(model_bits_selftest))
+    eq((ran.testsRun > 0, ran.wasSuccessful()), (True, True), "model_bits_selftest.py")
     rung_cases(d)
     with tempfile.TemporaryDirectory() as tmp:
         try:

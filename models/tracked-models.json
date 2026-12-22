@@ -7740,65 +7740,183 @@
     "tag": "other",
     "file": "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/LICENSE",
     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "read": null,
+    "read": "2026-12-22",
     "declared": null,
-    "note": "not a standard Apache-2.0 or MIT text: a person reads it first",
+    "note": "NVIDIA Nemotron Open Model License (last modified 2025-12-15), named under Governing Terms in the card at dfaf35de and read whole on 2026-12-22 on nvidia.com; the repo's own LICENSE file is empty. Use, derivatives and redistribution, commercial use included; a copy of the license goes with the work, its notices stay, and a Notice text where the work has one. It ends for who sues over the work.",
     "texts": {
      "LICENSE": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }
    },
    "thinking": null,
-   "files": [],
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Nemotron-3-Nano-4B",
+     "file": "Nemotron-3-Nano-4B_int8.litertlm",
+     "revision": "4359b2b7aba6629b9c4ed5cf63587dcc2873d048",
+     "sha256": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b",
+     "shards": 1,
+     "bytes": 4126734336,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/Nemotron-3-Nano-4B-GGUF",
+     "file": "Nemotron-3-Nano-4B-Q8_0.gguf",
+     "revision": "12f6af4d6fcafbfe54f29c4c7e26ccb6f4bea0c2",
+     "sha256": "ca243f216a23f91731ab2a9ba218fcd666db3dbb48c90cfbc16a87706b3e5a2f",
+     "shards": 1,
+     "bytes": 4233681088,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF",
+     "file": "NVIDIA-Nemotron-3-Nano-4B-Q4_0.gguf",
+     "revision": "8e81be55c5aa3d63bb82b6ceec62d50805d9e1bb",
+     "sha256": "422b882b4738ccdf32ed3862b956376ec442920cd2986655b336b8e3997269da",
+     "shards": 1,
+     "bytes": 2528598176,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF",
+     "file": "NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf",
+     "revision": "8e81be55c5aa3d63bb82b6ceec62d50805d9e1bb",
+     "sha256": "81d4c5931c42f34789267445139dbdb196073760b99e11fbc7067fa2d2d7d629",
+     "shards": 1,
+     "bytes": 4233679008,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF",
+     "file": "nvidia_Nemotron-3-Nano-4B-Q4_0.gguf",
+     "revision": "03837cae9951dc008acb7405ece2846e2510d2b1",
+     "sha256": "592acff23f60e19d7d6c2a820cc0801fd9d9ac590a6bf1744597f85f7c1d487b",
+     "shards": 1,
+     "bytes": 2601858240,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF",
+     "file": "nvidia_Nemotron-3-Nano-4B-Q8_0.gguf",
+     "revision": "03837cae9951dc008acb7405ece2846e2510d2b1",
+     "sha256": "4e023262fd2fd5298e28e4f9aee668f976fc383ec5f49536a7f2a97bdf8db5b8",
+     "shards": 1,
+     "bytes": 4233682112,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/NVIDIA-Nemotron-3-Nano-4B-GGUF",
+     "file": "NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf",
+     "revision": "f4732c3cd1c961777138b226030e6c17f6f7db84",
+     "sha256": "f872b1bec0aed30659d0b4c7ba312905a3f23f3cd9ca22696185dcf5db8000e1",
+     "shards": 1,
+     "bytes": 4233677952,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit",
+     "file": "",
+     "revision": "c4d79ba1901d99806ef757642a552acebb851a35",
+     "sha256": "07f01c099cabdbc07d9af944d5dd51e3e6169345ebd7dcddb3fc0be54a9235cc",
+     "shards": 1,
+     "bytes": 2237078664,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit",
+     "file": "",
+     "revision": "0f1404e03ad62eb769874559e8066c33db6455ce",
+     "sha256": "e6ea1c916e1ba4d20f974417b441519ef0aa855971ea6b52e0e4599a63fa0a13",
+     "shards": 1,
+     "bytes": 4223195521,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q4_0.gguf (body mixed, embedding 4, head 8)",
+       "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q4_0.gguf (body mixed, embedding 4, head 8)"
+      ]
      },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
+     "mlx-swift": [
+      "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit"
+     ]
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file"
-     },
-     "mlx-swift": {
-      "missing": "no public file"
-     }
+     "litert-lm": [
+      "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm"
+     ],
+     "llama.cpp": [
+      "ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0.gguf",
+      "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf",
+      "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q8_0.gguf",
+      "lmstudio-community/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit"
+     ]
     },
     "w4e8": {
      "litert-lm": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q4_0.gguf (body mixed, embedding 4, head 8)",
+       "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q4_0.gguf (body mixed, embedding 4, head 8)"
+      ]
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4h8": {
      "litert-lm": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      },
      "llama.cpp": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q4_0.gguf (body mixed, embedding 4, head 8)",
+       "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q4_0.gguf (body mixed, embedding 4, head 8)"
+      ]
      },
      "mlx-swift": {
-      "missing": "no public file"
+      "missing": "no public file at these bits in every group"
      }
     }
    },
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f"
+   "base_revision": "dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f",
+   "litert_repos": [
+    "litert-community/Nemotron-3-Nano-4B"
+   ]
   },
   {
    "id": "qwen3-4b",
@@ -9087,7 +9205,7 @@
    "name": "Gemma 4 E2B",
    "base": "google/gemma-4-E2B-it",
    "released": "2026-03-02",
-   "params_b": 5.1,
+   "params_b": 5.12,
    "why": [
     "aa-phone",
     "weekly-v1"
@@ -9107,6 +9225,17 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+     "file": "gemma-4-E2B-it-gpu.litertlm",
+     "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
+     "sha256": "3128b3d7ac7f261fce24d69fb25f1c6138be9abda54f54d6693c759564121396",
+     "shards": 1,
+     "bytes": 2386877044,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-E2B-it-litert-lm",
      "file": "gemma-4-E2B-it.litertlm",
      "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b",
      "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
@@ -9121,6 +9250,39 @@
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm__cpu__2026-12-22T062348.281100.json"
       }
      }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+     "file": "gemma-4-E2B-it-no-ropecomposite.litertlm",
+     "revision": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
+     "sha256": "b0d12ee6d1afdcabe0822b5315e707b2fa99625646d596ad7666630bdd2e57ee",
+     "shards": 1,
+     "bytes": 5082964624,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+     "file": "gemma-4-E2B-it-ropecomposite-32k.litertlm",
+     "revision": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
+     "sha256": "bd33140d429e67bd73ef50f642cc95256925ae8f6ab6b3c9613b20ee5740ef36",
+     "shards": 1,
+     "bytes": 5085930128,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+     "file": "gemma-4-E2B-it-ropecomposite.litertlm",
+     "revision": "e693ad3a105c8b4b57d4e321b0e27e416876c0ab",
+     "sha256": "7b1e36f01371b0ec4cd75e83290cc142e2ef3d01796e36b414ad0af162db0302",
+     "shards": 1,
+     "bytes": 5085831824,
+     "set": "w8",
+     "answers": {}
     },
     {
      "runtime": "llama.cpp",
@@ -9262,6 +9424,7 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
        "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
       ]
      },
@@ -9279,12 +9442,11 @@
      ]
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
-      ]
-     },
+     "litert-lm": [
+      "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite.litertlm",
+      "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k.litertlm",
+      "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm"
+     ],
      "llama.cpp": [
       "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
       "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q8_0.gguf",
@@ -9298,6 +9460,7 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
        "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
       ]
      },
@@ -9318,6 +9481,7 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
        "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
       ]
      },
@@ -9344,13 +9508,26 @@
    ],
    "unread": [
     {
-     "runtime": "litert-lm",
-     "ref": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm",
-     "error": "ValueError: ...ext_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_audio_adapter', 'tf_lite_end_of_audio']: this form is not read"
+     "runtime": "executorch",
+     "ref": "software-mansion/gemma-4-E2B-it-ExecuTorch/e2b/mlx/gemma_4_e2b_mlx_int4.pte",
+     "error": "ValueError: unverified PTE method audio_encoder"
+    },
+    {
+     "runtime": "executorch",
+     "ref": "software-mansion/gemma-4-E2B-it-ExecuTorch/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte",
+     "error": "ValueError: unverified PTE method audio_encoder"
+    },
+    {
+     "runtime": "executorch",
+     "ref": "software-mansion/gemma-4-E2B-it-ExecuTorch/e2b/xnnpack/gemma_4_e2b_xnnpack_8da4w.pte",
+     "error": "ValueError: unsupported PTE version or mutable storage"
     }
    ],
    "weekly_round": true,
-   "base_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37"
+   "base_revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
+   "litert_repos": [
+    "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite"
+   ]
   },
   {
    "id": "olmo-3-7b-think",
@@ -9871,7 +10048,7 @@
    "name": "Gemma 4 E4B",
    "base": "google/gemma-4-E4B-it",
    "released": "2026-03-02",
-   "params_b": 8,
+   "params_b": 8.0,
    "why": [
     "aa-phone",
     "weekly-v1"
@@ -9891,6 +10068,17 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+     "file": "gemma-4-E4B-it-gpu.litertlm",
+     "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+     "sha256": "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a",
+     "shards": 1,
+     "bytes": 3357796980,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-E4B-it-litert-lm",
      "file": "gemma-4-E4B-it.litertlm",
      "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
      "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
@@ -9905,6 +10093,17 @@
        "record": "results/answer-check/2026-12-22/litert-lm__litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm__cpu__2026-12-22T062456.468233.json"
       }
      }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite",
+     "file": "gemma-4-E4B-it-ropecomposite.litertlm",
+     "revision": "5dc81c001fb1ca71f0a96dab5e77f787737ed95d",
+     "sha256": "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0",
+     "shards": 1,
+     "bytes": 8207753872,
+     "set": "w8",
+     "answers": {}
     },
     {
      "runtime": "llama.cpp",
@@ -10023,7 +10222,7 @@
      "sha256": "9a5cf7b6e7da83910a4e4deba0aa53a1c7361f3e68321242d625860a00c54f04",
      "shards": 1,
      "bytes": 8880976964,
-     "set": null,
+     "set": "w8",
      "answers": {}
     }
    ],
@@ -10032,6 +10231,7 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm (body mixed, embedding 2, ple 2)",
        "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, head 2, ple 2)"
       ]
      },
@@ -10049,28 +10249,23 @@
      ]
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, head 2, ple 2)"
-      ]
-     },
+     "litert-lm": [
+      "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite.litertlm"
+     ],
      "llama.cpp": [
       "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
       "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q8_0.gguf",
       "lmstudio-community/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/gemma-4-e4b-it-8bit (body 8, embedding 8, ple 8)"
-      ]
-     }
+     "mlx-swift": [
+      "mlx-community/gemma-4-e4b-it-8bit"
+     ]
     },
     "w4e8": {
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm (body mixed, embedding 2, ple 2)",
        "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, head 2, ple 2)"
       ]
      },
@@ -10084,16 +10279,14 @@
       ]
      },
      "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/gemma-4-e4b-it-8bit (body 8, embedding 8, ple 8)"
-      ]
+      "missing": "no public file at these bits in every group"
      }
     },
     "w4h8": {
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
+       "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm (body mixed, embedding 2, ple 2)",
        "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm (body mixed, embedding 2, head 2, ple 2)"
       ]
      },
@@ -10107,10 +10300,7 @@
       ]
      },
      "mlx-swift": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "mlx-community/gemma-4-e4b-it-8bit (body 8, embedding 8, ple 8)"
-      ]
+      "missing": "no public file at these bits in every group"
      }
     }
    },
@@ -10121,15 +10311,12 @@
     "own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048",
     "own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048"
    ],
-   "unread": [
-    {
-     "runtime": "litert-lm",
-     "ref": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm",
-     "error": "ValueError: ...ext_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_audio_adapter', 'tf_lite_end_of_audio']: this form is not read"
-    }
-   ],
+   "unread": [],
    "weekly_round": true,
-   "base_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
+   "base_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+   "litert_repos": [
+    "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite"
+   ]
   },
   {
    "id": "nvidia-nemotron-3.5-bolt-e4b-4gb",
@@ -12135,7 +12322,7 @@
    "name": "Gemma 4 12B",
    "base": "google/gemma-4-12B-it",
    "released": "2026-05-23",
-   "params_b": 12,
+   "params_b": 11.96,
    "why": [
     "aa-phone"
    ],
@@ -12151,6 +12338,17 @@
    },
    "thinking": false,
    "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-12B-it-litert-lm",
+     "file": "gemma-4-12B-it-gpu.litertlm",
+     "revision": "605165c0f60f56592983fdf2a4a46af608ff37a0",
+     "sha256": "c5906aebced63602be5e2681b7df34a44eee222c9143fd7d296a6aa75967cf7d",
+     "shards": 1,
+     "bytes": 6410108448,
+     "set": "w4",
+     "answers": {}
+    },
     {
      "runtime": "litert-lm",
      "repo": "litert-community/gemma-4-12B-it-litert-lm",
@@ -12328,6 +12526,7 @@
    "sets": {
     "w4": {
      "litert-lm": [
+      "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu.litertlm",
       "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it.litertlm"
      ],
      "llama.cpp": [
@@ -12378,13 +12577,7 @@
     }
    },
    "skip": {},
-   "unread": [
-    {
-     "runtime": "litert-lm",
-     "ref": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu.litertlm",
-     "error": "ValueError: ...tions ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision', 'tf_lite_audio_encoder_hw', 'tf_lite_end_of_audio']: this form is not read"
-    }
-   ],
+   "unread": [],
    "weekly_round": false,
    "base_revision": "43c9d014b231474fa7212dbb48a762566c2b255d"
   },
@@ -12567,6 +12760,17 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/gemma-4-26B-A4B-it-litert-lm",
+     "file": "gemma-4-26B-A4B-it-gpu.litertlm",
+     "revision": "788bd329d7d49457da2750fc83897fb99abce641",
+     "sha256": "c0d6500d13c161da70fb6c2e3e98219172ef7d19a90577a7a33fb6d4579f9ba8",
+     "shards": 1,
+     "bytes": 16655429236,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-26B-A4B-it-litert-lm",
      "file": "gemma-4-26B-A4B-it.litertlm",
      "revision": "788bd329d7d49457da2750fc83897fb99abce641",
      "sha256": "458a7fef09df6f761e8319d6114db2993f0d858b5adc536b93bf8b51a597bc7e",
@@ -12687,7 +12891,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf",
-     "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
      "sha256": "fd92d3dd3b149f816dac246527ef8848cfd4bba286f8625509ea2344e505b137",
      "shards": 1,
      "bytes": 14249047136,
@@ -12741,6 +12945,7 @@
    "sets": {
     "w4": {
      "litert-lm": [
+      "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm",
       "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm"
      ],
      "llama.cpp": [
@@ -12791,13 +12996,7 @@
     }
    },
    "skip": {},
-   "unread": [
-    {
-     "runtime": "litert-lm",
-     "ref": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm",
-     "error": "ValueError: no decoder weight with a reader in sections ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision']: this form is not read"
-    }
-   ],
+   "unread": [],
    "weekly_round": true,
    "base_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52"
   },
@@ -13774,233 +13973,6 @@
    "base_revision": "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
   },
   {
-   "id": "gemma-4-31b-it",
-   "name": "Gemma 4 31B",
-   "base": "google/gemma-4-31B-it",
-   "released": "2026-03-11",
-   "params_b": 30.7,
-   "why": [
-    "aa-desktop",
-    "aa-phone"
-   ],
-   "added": "2026-12-18",
-   "licence": {
-    "tag": "apache-2.0",
-    "file": null,
-    "sha256": null,
-    "read": null,
-    "declared": "2026-12-18",
-    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
-    "texts": {}
-   },
-   "thinking": false,
-   "files": [
-    {
-     "runtime": "llama.cpp",
-     "repo": "ggml-org/gemma-4-31B-it-GGUF",
-     "file": "gemma-4-31B-it-Q4_0.gguf",
-     "revision": "f39d380138390ea246513ff0f087352f3cfc3a1b",
-     "sha256": "031dc1c5fa9c5a0abbf3c39c5173fb2af65f5ac2dc2a090268561d3c72dcd834",
-     "shards": 1,
-     "bytes": 17992313088,
-     "set": "w4h8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q4_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "ggml-org/gemma-4-31B-it-GGUF",
-     "file": "gemma-4-31B-it-Q8_0.gguf",
-     "revision": "f39d380138390ea246513ff0f087352f3cfc3a1b",
-     "sha256": "fcd52cebacb165a98df5abe6fb70dbf076835f4a06e064ffb33dd739b8835c9c",
-     "shards": 1,
-     "bytes": 32635676896,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "unsloth/gemma-4-31B-it-GGUF",
-     "file": "gemma-4-31B-it-Q4_0.gguf",
-     "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
-     "sha256": "5c558b9b009e3ee69bde43e2b98a45d1f5afd316b9fbf447edd2ad4945a187bc",
-     "shards": 1,
-     "bytes": 17338248128,
-     "set": "w4",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q4_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "unsloth/gemma-4-31B-it-GGUF",
-     "file": "gemma-4-31B-it-Q8_0.gguf",
-     "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
-     "sha256": "d5808e5874e660a85ab45b2da00c9e3b4a003621249a333772232d1a703e4d67",
-     "shards": 1,
-     "bytes": 32635677632,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/google_gemma-4-31B-it-GGUF",
-     "file": "google_gemma-4-31B-it-Q4_0.gguf",
-     "revision": "619aca7589c72be65dd968de8602ad23d68b5c14",
-     "sha256": "4591e5ee10527739514d6db436b51169c882949e3858d30285aa997b0b253554",
-     "shards": 1,
-     "bytes": 18076264800,
-     "set": null,
-     "answers": {}
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "bartowski/google_gemma-4-31B-it-GGUF",
-     "file": "google_gemma-4-31B-it-Q8_0.gguf",
-     "revision": "619aca7589c72be65dd968de8602ad23d68b5c14",
-     "sha256": "b2021742dad920260eea1a2fe3f7ebacc6f4963b4242ea3211f6bdb46e494a8e",
-     "shards": 1,
-     "bytes": 32635677024,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_google_gemma-4-31B-it-GGUF_google_gemma-4-31B-it-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "llama.cpp",
-     "repo": "lmstudio-community/gemma-4-31B-it-GGUF",
-     "file": "gemma-4-31B-it-Q8_0.gguf",
-     "revision": "67a72ce462184ca84e9531dfe657ee73b4ecc89d",
-     "sha256": "b2c838c7128f7b61858986333d4d8283104102b0cca13acdc2e6422e93292f67",
-     "shards": 1,
-     "bytes": 32635674272,
-     "set": "w8",
-     "answers": {
-      "cpu": {
-       "result": "pass",
-       "on": "Linux x86_64",
-       "date": "2026-12-21",
-       "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
-      }
-     }
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/gemma-4-31b-it-8bit",
-     "file": "",
-     "revision": "f5f3dc92ab4af76724c36c21eb6bedadb3a851be",
-     "sha256": "9deb7f3744d3a78b967548c61e52708e652a3cecbf840be0e0119e83503a72ee",
-     "shards": 1,
-     "bytes": 33763120415,
-     "set": "w8",
-     "answers": {}
-    },
-    {
-     "runtime": "mlx-swift",
-     "repo": "mlx-community/gemma-4-31b-it-4bit",
-     "file": "",
-     "revision": "696d436c404745a59f30e4939a658162b0a9e57f",
-     "sha256": "d40654a5fa01f5767cad349c3dc42921192475d66ad7fc42d2d3fa970bfedf10",
-     "shards": 1,
-     "bytes": 18412016676,
-     "set": "w4",
-     "answers": {}
-    }
-   ],
-   "sets": {
-    "w4": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": [
-      "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/gemma-4-31b-it-4bit"
-     ]
-    },
-    "w8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": [
-      "ggml-org/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf",
-      "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf",
-      "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q8_0.gguf",
-      "lmstudio-community/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/gemma-4-31b-it-8bit"
-     ]
-    },
-    "w4e8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q4_0.gguf (body mixed, embedding 6)"
-      ]
-     },
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    },
-    "w4h8": {
-     "litert-lm": {
-      "missing": "no public file"
-     },
-     "llama.cpp": [
-      "ggml-org/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0.gguf"
-     ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
-    }
-   },
-   "skip": {},
-   "unread": [
-    {
-     "runtime": "litert-lm",
-     "ref": "litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu.litertlm",
-     "error": "ValueError: no decoder weight with a reader in sections ['tf_lite_artisan_text_decoder', 'tf_lite_vision_encoder', 'tf_lite_vision_adapter', 'tf_lite_end_of_vision']: this form is not read"
-    }
-   ],
-   "weekly_round": false,
-   "base_revision": "842da3794eaa0b77d5f08bae87a17459d91ff475"
-  },
-  {
    "id": "glm-4.7-flash",
    "name": "GLM-4.7-Flash",
    "base": "zai-org/GLM-4.7-Flash",
@@ -14203,6 +14175,238 @@
    "unread": [],
    "weekly_round": false,
    "base_revision": "7dd20894a642a0aa287e9827cb1a1f7f91386b67"
+  },
+  {
+   "id": "gemma-4-31b-it",
+   "name": "Gemma 4 31B",
+   "base": "google/gemma-4-31B-it",
+   "released": "2026-03-11",
+   "params_b": 31.27,
+   "why": [
+    "aa-desktop",
+    "aa-phone"
+   ],
+   "added": "2026-12-18",
+   "licence": {
+    "tag": "apache-2.0",
+    "file": null,
+    "sha256": null,
+    "read": null,
+    "declared": "2026-12-18",
+    "note": "apache-2.0 on the publisher's own card; no licence file in the repo",
+    "texts": {}
+   },
+   "thinking": false,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/gemma-4-31B-it-litert-lm",
+     "file": "gemma-4-31B-it-gpu.litertlm",
+     "revision": "186f98b1433bff6a2e53acc57cd76a6531821d23",
+     "sha256": "637f04f465ed1d3210cedeabce124b8e12fb660c76e2755f53793430700e31d2",
+     "shards": 1,
+     "bytes": 20129961588,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/gemma-4-31B-it-GGUF",
+     "file": "gemma-4-31B-it-Q4_0.gguf",
+     "revision": "f39d380138390ea246513ff0f087352f3cfc3a1b",
+     "sha256": "031dc1c5fa9c5a0abbf3c39c5173fb2af65f5ac2dc2a090268561d3c72dcd834",
+     "shards": 1,
+     "bytes": 17992313088,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q4_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/gemma-4-31B-it-GGUF",
+     "file": "gemma-4-31B-it-Q8_0.gguf",
+     "revision": "f39d380138390ea246513ff0f087352f3cfc3a1b",
+     "sha256": "fcd52cebacb165a98df5abe6fb70dbf076835f4a06e064ffb33dd739b8835c9c",
+     "shards": 1,
+     "bytes": 32635676896,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-31B-it-GGUF",
+     "file": "gemma-4-31B-it-Q4_0.gguf",
+     "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+     "sha256": "5c558b9b009e3ee69bde43e2b98a45d1f5afd316b9fbf447edd2ad4945a187bc",
+     "shards": 1,
+     "bytes": 17338248128,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q4_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "unsloth/gemma-4-31B-it-GGUF",
+     "file": "gemma-4-31B-it-Q8_0.gguf",
+     "revision": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+     "sha256": "d5808e5874e660a85ab45b2da00c9e3b4a003621249a333772232d1a703e4d67",
+     "shards": 1,
+     "bytes": 32635677632,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-22/llama.cpp__unsloth_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/google_gemma-4-31B-it-GGUF",
+     "file": "google_gemma-4-31B-it-Q4_0.gguf",
+     "revision": "619aca7589c72be65dd968de8602ad23d68b5c14",
+     "sha256": "4591e5ee10527739514d6db436b51169c882949e3858d30285aa997b0b253554",
+     "shards": 1,
+     "bytes": 18076264800,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/google_gemma-4-31B-it-GGUF",
+     "file": "google_gemma-4-31B-it-Q8_0.gguf",
+     "revision": "619aca7589c72be65dd968de8602ad23d68b5c14",
+     "sha256": "b2021742dad920260eea1a2fe3f7ebacc6f4963b4242ea3211f6bdb46e494a8e",
+     "shards": 1,
+     "bytes": 32635677024,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-22/llama.cpp__bartowski_google_gemma-4-31B-it-GGUF_google_gemma-4-31B-it-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/gemma-4-31B-it-GGUF",
+     "file": "gemma-4-31B-it-Q8_0.gguf",
+     "revision": "67a72ce462184ca84e9531dfe657ee73b4ecc89d",
+     "sha256": "b2c838c7128f7b61858986333d4d8283104102b0cca13acdc2e6422e93292f67",
+     "shards": 1,
+     "bytes": 32635674272,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-22/llama.cpp__lmstudio-community_gemma-4-31B-it-GGUF_gemma-4-31B-it-Q8_0.gguf__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/gemma-4-31b-it-8bit",
+     "file": "",
+     "revision": "f5f3dc92ab4af76724c36c21eb6bedadb3a851be",
+     "sha256": "9deb7f3744d3a78b967548c61e52708e652a3cecbf840be0e0119e83503a72ee",
+     "shards": 1,
+     "bytes": 33763120415,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlx-community/gemma-4-31b-it-4bit",
+     "file": "",
+     "revision": "696d436c404745a59f30e4939a658162b0a9e57f",
+     "sha256": "d40654a5fa01f5767cad349c3dc42921192475d66ad7fc42d2d3fa970bfedf10",
+     "shards": 1,
+     "bytes": 18412016676,
+     "set": "w4",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu.litertlm"
+     ],
+     "llama.cpp": [
+      "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/gemma-4-31b-it-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": [
+      "ggml-org/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf",
+      "unsloth/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf",
+      "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q8_0.gguf",
+      "lmstudio-community/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/gemma-4-31b-it-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group",
+      "other_files": [
+       "bartowski/google_gemma-4-31B-it-GGUF/google_gemma-4-31B-it-Q4_0.gguf (body mixed, embedding 6)"
+      ]
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": [
+      "ggml-org/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q4_0.gguf"
+     ],
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    }
+   },
+   "skip": {},
+   "unread": [],
+   "weekly_round": false,
+   "base_revision": "842da3794eaa0b77d5f08bae87a17459d91ff475"
   },
   {
    "id": "qwen4-35b-a3b",

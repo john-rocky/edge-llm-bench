@@ -918,7 +918,7 @@
    ],
    "primaryFile": "gemma-4-12b-it-Q4_0.gguf",
    "onDiskSizeMB": 6738,
-   "parameterCountB": 12,
+   "parameterCountB": 11.96,
    "chatTemplateThinking": false
   },
   {
@@ -1402,7 +1402,7 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 6741,
-   "parameterCountB": 12
+   "parameterCountB": 11.96
   },
   {
    "id": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",

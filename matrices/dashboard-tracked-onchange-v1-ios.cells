@@ -273,7 +273,7 @@ ios litert-lm litert-community/granite-4.2-3b native-benchmark-1024x256 runs=4 c
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift mlboydaisuke/granite-4.2-3b-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- NVIDIA Nemotron 3 Nano 4B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- NVIDIA Nemotron 3 Nano 4B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
 
 # --- Spark-X2.6-4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift. No file is made for it: its publisher is not yet checked
 
@@ -339,8 +339,8 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 
 
 # --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: mlx-swift
 
-# --- Gemma 4 31B: no complete set. w4 no file: litert-lm; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, mlx-swift
-
 # --- GLM-4.7-Flash: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+
+# --- Gemma 4 31B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- Qwen3.6 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift

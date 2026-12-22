@@ -672,6 +672,90 @@
    }
   }
  },
+ "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a": {
+  "read_from": "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it-gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 3.163,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 4.094,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9792,
+     "8": 0.0208
+    },
+    "forms": {
+     "INT4 per channel": 0.9792,
+     "INT8 per channel": 0.0208
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 2.013,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "INT2 per channel": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 2.125,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "INT2 per channel": 1.0
+    }
+   }
+  }
+ },
+ "07f01c099cabdbc07d9af944d5dd51e3e6169345ebd7dcddb3fc0be54a9235cc": {
+  "read_from": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
  "091d8deba394f428b67aa42c100ee145fcbecac5a79621935d3655016ca737e5": {
   "read_from": "lmstudio-community/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0.gguf",
   "format": "gguf",
@@ -1553,8 +1637,8 @@
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 1895694336,
-    "bpw": 8.554,
+    "weights": 1876819968,
+    "bpw": 8.555,
     "width": "8",
     "widths": {
      "8": 0.9927,
@@ -3089,22 +3173,22 @@
  "2d9a803a627ee94230dc23681008ae340d9785a2374e2a6a0c8d69c7ee7ea47e": {
   "read_from": "bartowski/google_gemma-4-E2B-it-GGUF/google_gemma-4-E2B-it-Q4_0.gguf",
   "format": "gguf",
-  "bpw": 5.787,
+  "bpw": 5.792,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 1895694336,
-    "bpw": 4.662,
+    "weights": 1876819968,
+    "bpw": 4.664,
     "width": "mixed",
     "widths": {
-     "4": 0.9596,
-     "6": 0.0332,
+     "4": 0.9591,
+     "6": 0.0335,
      "16": 0.0073
     },
     "forms": {
-     "Q4_0": 0.9396,
-     "Q6_K": 0.0332,
-     "Q4_1": 0.0199,
+     "Q4_0": 0.939,
+     "Q6_K": 0.0335,
+     "Q4_1": 0.0201,
      "BF16": 0.0073
     }
    },
@@ -3469,25 +3553,70 @@
    }
   }
  },
- "31d3a3c630d4e71a7416498c42660dd3805066948acaec76a47e1ffac7010132": {
-  "read_from": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf",
-  "format": "gguf",
-  "bpw": 5.206,
+ "3128b3d7ac7f261fce24d69fb25f1c6138be9abda54f54d6693c759564121396": {
+  "read_from": "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 3.444,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 1895694336,
-    "bpw": 4.993,
+    "weights": 1876819968,
+    "bpw": 2.897,
     "width": "mixed",
     "widths": {
-     "4": 0.9782,
-     "32": 0.0145,
+     "2": 0.6034,
+     "4": 0.3746,
+     "8": 0.022
+    },
+    "forms": {
+     "INT2 per channel": 0.6034,
+     "INT4 per channel": 0.3746,
+     "INT8 per channel": 0.022
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 2.021,
+    "width": "2",
+    "widths": {
+     "2": 1.0
+    },
+    "forms": {
+     "INT2 per channel": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2348810240,
+    "bpw": 4.125,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
+    }
+   }
+  }
+ },
+ "31d3a3c630d4e71a7416498c42660dd3805066948acaec76a47e1ffac7010132": {
+  "read_from": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 5.209,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1876819968,
+    "bpw": 4.998,
+    "width": "mixed",
+    "widths": {
+     "4": 0.978,
+     "32": 0.0147,
      "16": 0.0073
     },
     "forms": {
-     "Q4_0": 0.9583,
-     "Q4_1": 0.0199,
-     "F32": 0.0145,
+     "Q4_0": 0.9579,
+     "Q4_1": 0.0201,
+     "F32": 0.0147,
      "BF16": 0.0073
     }
    },
@@ -4967,6 +5096,50 @@
    }
   }
  },
+ "422b882b4738ccdf32ed3862b956376ec442920cd2986655b336b8e3997269da": {
+  "read_from": "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 5.066,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 4.692,
+    "width": "mixed",
+    "widths": {
+     "4": 0.8394,
+     "5": 0.1606
+    },
+    "forms": {
+     "Q4_0": 0.777,
+     "Q5_K": 0.1606,
+     "Q4_1": 0.0624
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "4276ba7d3936355f2e856baee1e44d00ff456acc5b18a37c32624b5d72f6fb53": {
   "read_from": "litert-community/MiniTranslator-2B/MiniTranslator-2B_int8.litertlm",
   "format": "litertlm",
@@ -5583,20 +5756,20 @@
  "49008e7cc7edadf154c8748904a89ee86eb6905d220aac568f6b7b92ca6aa0c6": {
   "read_from": "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
   "format": "gguf",
-  "bpw": 8.527,
+  "bpw": 8.528,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 4027842560,
-    "bpw": 8.551,
+    "weights": 3972792320,
+    "bpw": 8.552,
     "width": "8",
     "widths": {
-     "8": 0.9932,
-     "16": 0.0068
+     "8": 0.9931,
+     "16": 0.0069
     },
     "forms": {
-     "Q8_0": 0.9932,
-     "BF16": 0.0068
+     "Q8_0": 0.9931,
+     "BF16": 0.0069
     }
    },
    "embedding": {
@@ -5656,23 +5829,23 @@
  "4a403d2e4d80281063e4f517b1c061ded8476b4011a4fc2ba7dbff707075547e": {
   "read_from": "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q4_0.gguf",
   "format": "gguf",
-  "bpw": 5.127,
+  "bpw": 5.132,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 4027842560,
-    "bpw": 4.971,
+    "weights": 3972792320,
+    "bpw": 4.977,
     "width": "mixed",
     "widths": {
-     "4": 0.9795,
-     "32": 0.0137,
-     "16": 0.0068
+     "4": 0.9792,
+     "32": 0.0139,
+     "16": 0.0069
     },
     "forms": {
-     "Q4_0": 0.947,
-     "Q4_1": 0.0325,
-     "F32": 0.0137,
-     "BF16": 0.0068
+     "Q4_0": 0.9462,
+     "Q4_1": 0.033,
+     "F32": 0.0139,
+     "BF16": 0.0069
     }
    },
    "embedding": {
@@ -5982,6 +6155,47 @@
     },
     "forms": {
      "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "4e023262fd2fd5298e28e4f9aee668f976fc383ec5f49536a7f2a97bdf8db5b8": {
+  "read_from": "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
     }
    }
   }
@@ -6740,6 +6954,50 @@
    }
   }
  },
+ "592acff23f60e19d7d6c2a820cc0801fd9d9ac590a6bf1744597f85f7c1d487b": {
+  "read_from": "bartowski/nvidia_Nemotron-3-Nano-4B-GGUF/nvidia_Nemotron-3-Nano-4B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 5.214,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 4.878,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9134,
+     "8": 0.0866
+    },
+    "forms": {
+     "Q4_0": 0.8509,
+     "Q8_0": 0.0866,
+     "Q4_1": 0.0624
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "59943d0f1e40212a1ffac9c172eb5eedff0f2bfcb02410389ddae3382ad66760": {
   "read_from": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int8_ekv2048.litertlm",
   "format": "litertlm",
@@ -7190,6 +7448,49 @@
    }
   }
  },
+ "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b": {
+  "read_from": "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm",
+  "format": "litertlm",
+  "bpw": 8.09,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3163807744,
+    "bpw": 8.111,
+    "width": "8",
+    "widths": {
+     "8": 0.9957,
+     "32": 0.0043
+    },
+    "forms": {
+     "INT8 per channel": 0.9957,
+     "FLOAT32": 0.0043
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.01,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "5e11353aa0d491b399c67f6a27faec40574f33d85c8c6359a3fe1951c541f196": {
   "read_from": "bartowski/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_0.gguf",
   "format": "gguf",
@@ -7548,23 +7849,23 @@
  "604e903d29d2e0bbcee3dad449adc3e022299bf8a2d1dc7bc0166470e88d2203": {
   "read_from": "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q4_0.gguf",
   "format": "gguf",
-  "bpw": 5.54,
+  "bpw": 5.548,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 4027842560,
-    "bpw": 4.654,
+    "weights": 3972792320,
+    "bpw": 4.656,
     "width": "mixed",
     "widths": {
-     "4": 0.9645,
-     "6": 0.0286,
-     "16": 0.0068
+     "4": 0.964,
+     "6": 0.029,
+     "16": 0.0069
     },
     "forms": {
-     "Q4_0": 0.932,
-     "Q4_1": 0.0325,
-     "Q6_K": 0.0286,
-     "BF16": 0.0068
+     "Q4_0": 0.931,
+     "Q4_1": 0.033,
+     "Q6_K": 0.029,
+     "BF16": 0.0069
     }
    },
    "embedding": {
@@ -7624,21 +7925,21 @@
  "605d3c2647d7c58c1e4b5375ccb5702acf94c2611b4c8d4877812f8fdd32d053": {
   "read_from": "unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0.gguf",
   "format": "gguf",
-  "bpw": 8.661,
+  "bpw": 8.662,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 1895694336,
-    "bpw": 8.896,
+    "weights": 1876819968,
+    "bpw": 8.9,
     "width": "mixed",
     "widths": {
-     "8": 0.9782,
-     "32": 0.0145,
+     "8": 0.978,
+     "32": 0.0147,
      "16": 0.0073
     },
     "forms": {
-     "Q8_0": 0.9782,
-     "F32": 0.0145,
+     "Q8_0": 0.978,
+     "F32": 0.0147,
      "BF16": 0.0073
     }
    },
@@ -7987,6 +8288,36 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "637f04f465ed1d3210cedeabce124b8e12fb660c76e2755f53793430700e31d2": {
+  "read_from": "litert-community/gemma-4-31B-it-litert-lm/gemma-4-31B-it-gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 5.0,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 29286727680,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1409286144,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
     }
    }
   }
@@ -8438,20 +8769,20 @@
  "6a6eba0d36a051b5d924211a889c1436717006e7c5d413830c47caa1d46cb598": {
   "read_from": "bartowski/google_gemma-4-E4B-it-GGUF/google_gemma-4-E4B-it-Q8_0.gguf",
   "format": "gguf",
-  "bpw": 8.527,
+  "bpw": 8.528,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 4027842560,
-    "bpw": 8.551,
+    "weights": 3972792320,
+    "bpw": 8.552,
     "width": "8",
     "widths": {
-     "8": 0.9932,
-     "16": 0.0068
+     "8": 0.9931,
+     "16": 0.0069
     },
     "forms": {
-     "Q8_0": 0.9932,
-     "BF16": 0.0068
+     "Q8_0": 0.9931,
+     "BF16": 0.0069
     }
    },
    "embedding": {
@@ -8599,20 +8930,20 @@
  "6f6904e2925d5389ed51390d6c731f752914025fd2d7ad7df9d45f9c24164397": {
   "read_from": "lmstudio-community/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
   "format": "gguf",
-  "bpw": 8.527,
+  "bpw": 8.528,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 4027842560,
-    "bpw": 8.551,
+    "weights": 3972792320,
+    "bpw": 8.552,
     "width": "8",
     "widths": {
-     "8": 0.9932,
-     "16": 0.0068
+     "8": 0.9931,
+     "16": 0.0069
     },
     "forms": {
-     "Q8_0": 0.9932,
-     "BF16": 0.0068
+     "Q8_0": 0.9931,
+     "BF16": 0.0069
     }
    },
    "embedding": {
@@ -9409,6 +9740,60 @@
    }
   }
  },
+ "7b1e36f01371b0ec4cd75e83290cc142e2ef3d01796e36b414ad0af162db0302": {
+  "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite.litertlm",
+  "format": "litertlm",
+  "bpw": 8.013,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1877213184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 0.9998,
+     "32": 0.0002
+    },
+    "forms": {
+     "INT8 per channel": 0.9998,
+     "FLOAT32": 0.0002
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 402653184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2348810240,
+    "bpw": 8.004,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "7bbc363613e2c47a7c33ca001dd9190009417d9bebadd07b98bdcf4aa0f5553b": {
   "read_from": "bartowski/LiquidAI_LFM2.5-1.2B-Instruct-GGUF/LiquidAI_LFM2.5-1.2B-Instruct-Q4_0.gguf",
   "format": "gguf",
@@ -9914,6 +10299,47 @@
    },
    "head": {
     "weights": 1017118720,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "81d4c5931c42f34789267445139dbdb196073760b99e11fbc7067fa2d2d7d629": {
+  "read_from": "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
     "bpw": 8.5,
     "width": "8",
     "widths": {
@@ -14049,6 +14475,58 @@
    }
   }
  },
+ "b0d12ee6d1afdcabe0822b5315e707b2fa99625646d596ad7666630bdd2e57ee": {
+  "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-no-ropecomposite.litertlm",
+  "format": "litertlm",
+  "bpw": 8.011,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1876819968,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 402653184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2348810240,
+    "bpw": 8.004,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "b102231dccafca7f183b90f8a5350dc43ef660b6786def4f1a48e2a1477d52c5": {
   "read_from": "LiquidAI/LFM2-2.6B-Exp-GGUF/LFM2-2.6B-Exp-Q4_0.gguf",
   "format": "gguf",
@@ -14533,8 +15011,8 @@
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 1895694336,
-    "bpw": 8.554,
+    "weights": 1876819968,
+    "bpw": 8.555,
     "width": "8",
     "widths": {
      "8": 0.9927,
@@ -14712,6 +15190,60 @@
     },
     "forms": {
      "Q6_K": 1.0
+    }
+   }
+  }
+ },
+ "bd33140d429e67bd73ef50f642cc95256925ae8f6ab6b3c9613b20ee5740ef36": {
+  "read_from": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite-32k.litertlm",
+  "format": "litertlm",
+  "bpw": 8.013,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1877213184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 0.9998,
+     "32": 0.0002
+    },
+    "forms": {
+     "INT8 per channel": 0.9998,
+     "FLOAT32": 0.0002
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 402653184,
+    "bpw": 8.021,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2348810240,
+    "bpw": 8.004,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }
@@ -14920,6 +15452,36 @@
    }
   }
  },
+ "c0d6500d13c161da70fb6c2e3e98219172ef7d19a90577a7a33fb6d4579f9ba8": {
+  "read_from": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 5.0,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 24494243840,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 738197504,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "c159d1518f16bc42533d9a09f034eb598b670341adc2b08b9a9751614aea71eb": {
   "read_from": "bartowski/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q8_0.gguf",
   "format": "gguf",
@@ -15104,8 +15666,8 @@
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 1895694336,
-    "bpw": 8.554,
+    "weights": 1876819968,
+    "bpw": 8.555,
     "width": "8",
     "widths": {
      "8": 0.9927,
@@ -15426,6 +15988,36 @@
     },
     "forms": {
      "Q8_0": 1.0
+    }
+   }
+  }
+ },
+ "c5906aebced63602be5e2681b7df34a44eee222c9143fd7d296a6aa75967cf7d": {
+  "read_from": "litert-community/gemma-4-12B-it-litert-lm/gemma-4-12B-it-gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 4.007,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 10899947520,
+    "bpw": 4.007,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1006632960,
+    "bpw": 4.008,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
     }
    }
   }
@@ -15797,6 +16389,47 @@
     },
     "forms": {
      "8-bit group 32": 1.0
+    }
+   }
+  }
+ },
+ "ca243f216a23f91731ab2a9ba218fcd666db3dbb48c90cfbc16a87706b3e5a2f": {
+  "read_from": "ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
     }
    }
   }
@@ -17720,6 +18353,47 @@
    }
   }
  },
+ "e6ea1c916e1ba4d20f974417b441519ef0aa855971ea6b52e0e4599a63fa0a13": {
+  "read_from": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   }
+  }
+ },
  "e7208d86ba060e2c6f325e146ad6b42d15f303c8bc029b5bd4025933a3dc0247": {
   "read_from": "mlx-community/LFM2-2.6B-4bit",
   "format": "mlx",
@@ -19155,25 +19829,66 @@
    }
   }
  },
+ "f872b1bec0aed30659d0b4c7ba312905a3f23f3cd9ca22696185dcf5db8000e1": {
+  "read_from": "lmstudio-community/NVIDIA-Nemotron-3-Nano-4B-GGUF/NVIDIA-Nemotron-3-Nano-4B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3150149632,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 411041792,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "f8854aa4480df62585a279e7ca0a881554fc18a41c59c4f62642d16a2ae47012": {
   "read_from": "unsloth/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf",
   "format": "gguf",
-  "bpw": 8.7,
+  "bpw": 8.701,
   "tied_head": true,
   "groups": {
    "body": {
-    "weights": 4027842560,
-    "bpw": 8.872,
+    "weights": 3972792320,
+    "bpw": 8.878,
     "width": "mixed",
     "widths": {
-     "8": 0.9795,
-     "32": 0.0137,
-     "16": 0.0068
+     "8": 0.9792,
+     "32": 0.0139,
+     "16": 0.0069
     },
     "forms": {
-     "Q8_0": 0.9795,
-     "F32": 0.0137,
-     "BF16": 0.0068
+     "Q8_0": 0.9792,
+     "F32": 0.0139,
+     "BF16": 0.0069
     }
    },
    "embedding": {
@@ -19579,6 +20294,60 @@
     },
     "forms": {
      "4-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "ff402935f1117a06c7cf87dbb28c1fca775c2e341b00cce428cd1fd6921086b0": {
+  "read_from": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite.litertlm",
+  "format": "litertlm",
+  "bpw": 8.009,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3973185536,
+    "bpw": 8.013,
+    "width": "8",
+    "widths": {
+     "8": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT8 per channel": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 671088640,
+    "bpw": 8.012,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 8.003,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
     }
    }
   }

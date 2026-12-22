@@ -57,14 +57,15 @@ def norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", re.sub(r"(?<=\d)\.(?=\d)", "p", name.lower()))
 
 
-def search(author: str, text: str, base: str = "") -> list[str]:
-    """Repos found by name, optionally within one account. With `base`, skip cards naming other bases only."""
+def search(author: str, text: str, base: str = "", declared: bool = False) -> list[str]:
+    """Repos found by name, optionally within one account. With `base`, skip cards naming other bases only; with
+    `declared` too, skip cards that name no base."""
     q = urllib.parse.urlencode({**({"author": author} if author else {}), "search": text, "limit": 100})
     out = []
     for m in model_bits.hub_json(f"models?{q}"):
         named = {t.split(":")[-2] + "/" + t.split(":")[-1] if t.count(":") > 1 and "/" not in t.split(":")[-1] else
                  t.split(":")[-1] for t in m.get("tags", []) if t.startswith("base_model:")}
-        if base and named and base.lower() not in {n.lower() for n in named}:
+        if base and (named or declared) and base.lower() not in {n.lower() for n in named}:
             continue  # its card names another model: a fine-tune of the same name, or another base
         out.append(m["id"])
     return out
@@ -87,11 +88,19 @@ def listing(repo: str) -> dict[str, dict]:
         raise
 
 
+def short_name(base: str) -> str:
+    """The model's name without its publisher in front and without -BF16, the number format of the source weights:
+    nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 is published as Nemotron-3-Nano-4B by others. -FP8 stays: another file."""
+    org, name = base.split("/")
+    return re.sub(r"-BF16$", "", re.sub(rf"^{re.escape(org)}[-_]", "", name, flags=re.I), flags=re.I)
+
+
 def same_model(repo: str, base: str, suffix: str) -> bool:
     """True when the repo's name is the base model's name plus a suffix that says format or bits only."""
     org, name = base.split("/")
     own = re.sub(suffix, "", repo.split("/")[1], flags=re.I)
-    return norm(own) in {norm(name), norm(f"{org}_{name}")}
+    short = short_name(base)
+    return norm(own) in {norm(x) for n in (name, short) for x in (n, f"{org}_{n}")}
 
 
 def write_text(path: Path, text: str) -> None:
@@ -152,12 +161,16 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     under another name."""
     org, name = base.split("/")
     found: dict[str, list[tuple[str, str]]] = {r: [] for r in RUNTIMES + EXTRA_RUNTIMES}
-    named = [r for a in LITERT_ORGS for r in repos_of(a) if own_name("litert-lm", r, base)]
+    short = short_name(base)
+    # a shortened name could be another publisher's model too: then the card has to name this base
+    by_name = functools.partial(search, text=short, **({"base": base, "declared": True} if short != name else {}))
+    named = [r for a in LITERT_ORGS for r in repos_of(a) if own_name("litert-lm", r, base)
+             and (short == name or r in by_name(a))]
     for repo in dict.fromkeys((*named, *litert_repos)):
         files = listing(repo)
         found["litert-lm"] += [(repo, f) for f in sorted(files) if f.endswith(".litertlm") and not TARGETED.search(f)]
     for author in dict.fromkeys((org, *GGUF_ORGS)):
-        for repo in search(author, name):
+        for repo in by_name(author):
             if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():
                 continue
             found["llama.cpp"] += [(repo, f) for f in sorted(listing(repo)) if gguf_name(f, base)]
@@ -165,7 +178,7 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     # as the base's own name
     found["llama.cpp"] += [(MADE_REPO, f) for f in sorted(listing(MADE_REPO)) if made_file(f, base)]
     for author in dict.fromkeys((org, "mlx-community")):
-        for repo in search(author, name):
+        for repo in by_name(author):
             if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
     made = search(MADE_MLX_OWNER, name)

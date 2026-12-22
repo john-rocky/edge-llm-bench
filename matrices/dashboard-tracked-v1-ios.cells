@@ -66,9 +66,9 @@ ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldow
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 ios mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- Gemma 4 E2B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Gemma 4 E2B w8: no rows, no file that passed the answer check: litert-lm
 
-# --- Gemma 4 E4B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Gemma 4 E4B w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
 
 # --- Gemma 4 26B A4B w4: no rows, iphone18pro: the largest file is 16.9 GB, over this device's 5.0 GB
 

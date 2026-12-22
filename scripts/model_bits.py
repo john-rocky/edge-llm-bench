@@ -308,9 +308,20 @@ def read_gguf(sources: list) -> dict:
     # the last `nextn` blocks are a next-token drafter, not the decoder
     drafts = kv.get(f"{arch}.nextn_predict_layers") or 0
     first_draft = (kv.get(f"{arch}.block_count") or 0) - drafts
+    # the last `shared` blocks use an earlier block's keys and values; the file still holds their own projections, which
+    # no engine reads and the other formats leave out
+    # (checked on Gemma 4 only: another architecture's are counted as they stand)
+    shared, first_shared = 0, 0
+    if arch == "gemma4":
+        shared, blocks = kv.get("gemma4.attention.shared_kv_layers") or 0, kv.get("gemma4.block_count")
+        if shared and (drafts or type(shared) is not int or type(blocks) is not int or not 0 < shared < blocks):
+            raise ValueError(f"{shared} shared key and value layers of {blocks} blocks, {drafts} drafting: not read")
+        first_shared = (blocks or 0) - shared
     for name, shape, kind in entries:
         n = numel(shape)
         blk = re.match(r"blk\.(\d+)\.", name)
+        if shared and blk and int(blk[1]) >= first_shared and re.fullmatch(r"blk\.\d+\.attn_[kv]\.weight", name):
+            continue
         if len(shape) < 2 or n < MIN_WEIGHTS or other_modality(name) or ".nextn." in name:
             continue
         if drafts and blk and int(blk[1]) >= first_draft:
@@ -522,6 +533,103 @@ def tflite_weights(src, begin: int, end: int) -> list[dict]:
     return list(found.values())
 
 
+ARTISAN_SECTION = "tf_lite_artisan_text_decoder"
+# what stands beside the weights there, each FLOAT32 or, for the row sums, INT32
+ARTISAN_ASIDE = re.compile(r"\.(scale|(input|output)_activation_static_scale|[kv]_cache_static_quantized_scale|"
+                           r"w_quantized_scale\.f16_rescale_inv)$")
+
+
+def artisan_shape(name: str, size: dict[str, int]) -> tuple[str, int, int]:
+    """(group, outputs, weights) of one weight of a decoder stored without its graph, from the tensors around it:
+    a row sum per output, a norm scale per hidden unit. A name with no rule here is refused, not guessed at."""
+    def rows(x: str) -> int:
+        if x + ".w.sum_i" not in size:
+            raise ValueError(f"{x}: no row sums, so its shape is not known: this form is not read")
+        return size[x + ".w.sum_i"] // 4
+
+    root = "transformer."
+    hidden = size.get(root + "final_norm.scale", 0) // 4
+    per_layer = size.get(root + "embedder.per_layer_projection_norm.scale", 0) // 4
+    parent, _, role = name.rpartition(".")
+    module = parent.rpartition(".")[2]
+    if name == root + "embedder.input_embedding":
+        return "embedding", rows(name), rows(name) * hidden
+    if role == "per_layer_embeddings":
+        vocab = rows(root + "embedder.input_embedding")
+        return "ple", vocab, vocab * per_layer
+    if role == "per_layer_embedding_projection":
+        return "body", rows(name), rows(name) * per_layer
+    if role in ("per_layer_model_projection", "per_layer_embedding_gate", "router_logits") or \
+            module == "attn" and role in ("q", "k", "v"):
+        return "body", rows(name), rows(name) * hidden
+    if module == "attn" and role == "attn_vec_einsum":
+        return "body", rows(name), rows(name) * rows(parent + ".q")
+    if module.startswith("mlp") and role in ("ff_gate", "ff1", "linear"):
+        router = parent + ".router_logits"
+        experts = rows(router) if router + ".w" in size else 1
+        inputs = rows(parent + ".ff_gate") if role == "linear" else hidden
+        return "body", rows(name), rows(name) * inputs * experts
+    raise ValueError(f"{name}: a weight with no known role: this form is not read")
+
+
+def artisan_weights(tensors: dict[str, tuple[int, int]]) -> list[tuple[str, dict]]:
+    """The weights of {name: (TFLite type, stored bytes)}. Every tensor is a flat byte array there, and the type does
+    not prove the width (a 2-bit token table is typed INT8): each width comes from the bytes and the shape, has to be
+    2, 4 or 8, and has to agree with a 4-bit type. The drafter's own weights ("eevee.") are left out, as the
+    drafter sections of the other files are."""
+    size = {n: b for n, (_, b) in tensors.items()}
+    hidden = size.get("transformer.final_norm.scale", 0)
+    out = []
+    for full, (kind, stored) in tensors.items():
+        if full.startswith("eevee."):
+            continue
+        if not full.startswith("transformer."):
+            raise ValueError(f"{full}: a tensor outside the decoder: this form is not read")
+        if not full.endswith(".w"):
+            # the shapes are worked out from these, so a type or a name not seen before stops the reading
+            if full.endswith(".w.sum_i"):
+                known = (2,)  # INT32
+            elif full.endswith(".per_layer_embeddings.w_quantized_scale"):
+                known = (0, 3)  # FLOAT32, typed as its bytes in the files read
+            elif full.endswith(".w_quantized_scale") or ARTISAN_ASIDE.search(full):
+                known = (0,)
+            else:
+                raise ValueError(f"{full}: a tensor with no known role: this form is not read")
+            if kind not in known or stored % 4 or ARTISAN_ASIDE.search(full) and stored > hidden:
+                raise ValueError(f"{full}: type {kind}, {stored} bytes: this form is not read")
+            continue
+        if kind not in (3, 9, 17):  # UINT8, INT8 and INT4 hold packed weights
+            raise ValueError(f"{full}: a weight of type {kind}: this form is not read")
+        name = full[:-2]
+        group, outputs, n = artisan_shape(name, size)
+        width = stored * 8 / n if n else 0
+        if width not in (2, 4, 8):
+            raise ValueError(f"{full}: {stored} bytes for {n} weights is no 2, 4 or 8 bits: this form is not read")
+        width = int(width)
+        if kind == 17 and width != 4:
+            raise ValueError(f"{full}: typed INT4, stored at {width} bits")
+        scales = size.get(full + "_quantized_scale", 0)
+        # FLOAT32, one per row or one per 32 weights; those typed as their bytes, one per row only
+        fits = (outputs * 4,) if tensors.get(full + "_quantized_scale", (0, 0))[0] == 3 else (outputs * 4, n // 32 * 4)
+        if not scales or scales not in fits:
+            raise ValueError(f"{full}: {scales} bytes of scales for {outputs} rows of {n} weights: this form is not read")
+        form = f"INT{width} " + ("per channel" if scales == outputs * 4 else "block 32")
+        out.append((group, {"name": full, "n": n, "width": width, "bits": n * width + scales * 8, "form": form}))
+    if not {"body", "embedding"} <= {g for g, _ in out}:
+        raise ValueError("no decoder weight or no token embedding in the section: this form is not read")
+    return out
+
+
+def artisan_tensors(src, begin: int, end: int) -> dict[str, tuple[int, int]]:
+    fb = FlatBuffer(src, begin, end)
+    model = fb.root()
+    graphs = fb.tables(model, 2)
+    if len(graphs) != 1 or fb.count(graphs[0], 3):
+        raise ValueError(f"section {ARTISAN_SECTION} with a graph: this form is not read")
+    buffers = [max(fb.count(b, 0), fb.scalar(b, 2, "Q")) for b in fb.tables(model, 4)]
+    return {fb.string(t, 3): (fb.scalar(t, 1, "b"), buffers[fb.scalar(t, 2)]) for t in fb.tables(graphs[0], 0)}
+
+
 def read_litertlm(src) -> dict:
     tally, lookups, others, sections = Tally(), [], [], []
     for s in litertlm_sections(src):
@@ -530,6 +638,10 @@ def read_litertlm(src) -> dict:
         kind = s["items"].get("model_type", "").lower()
         sections.append(kind or "unnamed")
         if any(w in kind for w in SKIP_SECTIONS):
+            continue
+        if kind == ARTISAN_SECTION:
+            for group, w in artisan_weights(artisan_tensors(src, s["begin"], s["end"])):
+                tally.add(group, w["n"], w["width"], w["bits"], w["form"])
             continue
         weights = tflite_weights(src, s["begin"], s["end"])
         if weights and kind not in DECODER_SECTIONS:
@@ -544,6 +656,10 @@ def read_litertlm(src) -> dict:
                 lookups.append(w)
             else:
                 others.append(w)
+    if ARTISAN_SECTION in sections:
+        if others or lookups:
+            raise ValueError(f"two decoders in sections {sections}: this form is not read")
+        return tally.result("litertlm", sections=sections)
     if not others:
         raise ValueError(f"no decoder weight with a reader in sections {sections}: this form is not read")
     if not lookups:
