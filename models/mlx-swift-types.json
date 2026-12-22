@@ -7,26 +7,6 @@
     "Libraries/MLXVLM/VLMModelFactory.swift"
   ],
   "model_types": [
-    "DiffusionGemma4Processor",
-    "FastVLMProcessor",
-    "Gemma3Processor",
-    "Gemma4Processor",
-    "Gemma4UnifiedProcessor",
-    "Glm46VProcessor",
-    "Idefics3Processor",
-    "Lfm2VlProcessor",
-    "Mistral3Processor",
-    "MuseGlimmerProcessor",
-    "PaliGemmaProcessor",
-    "PixtralProcessor",
-    "Qwen2VLProcessor",
-    "Qwen2_5_VLProcessor",
-    "Qwen3VLProcessor",
-    "Qwen3_5VLProcessor",
-    "Qwen3_5_VLProcessor",
-    "Qwen3_8VLProcessor",
-    "Qwen3_8_VLProcessor",
-    "SmolVLMProcessor",
     "acereason",
     "afmoe",
     "apertus",
@@ -112,5 +92,5 @@
     "smolvlm",
     "starcoder2"
   ],
-  "note": "Every model_type key of the two pinned factory registries, read from the checkout at this revision with the same pattern mlx_types() uses. Used when no pinned checkout is present."
+  "note": "Model-type keys extracted from the two pinned factory registries at this revision; processor class names excluded. Used when no revision-verified checkout is present."
 }

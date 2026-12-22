@@ -97,13 +97,14 @@ def matches_artifact(record, file):
             and (not digest or digest == file["sha256"]))
 
 
-def campaign_records(directory):
+def campaign_records(directory, *, exclude_comparisons=False):
     """Read the existing device record shapes using literal directory traversal."""
-    from build_summary import keyed_jsonl
+    from build_summary import comparison_campaign_of, keyed_jsonl
 
     seen = set()
     json_files = []
     jsonl_files = []
+    comparisons = {}
     for parent, _, names in os.walk(directory):
         folder = Path(parent)
         for name in sorted(names):
@@ -113,9 +114,11 @@ def campaign_records(directory):
             elif name.endswith(".jsonl") and (folder == directory or folder.parent == directory):
                 jsonl_files.append(path)
     for path in sorted(json_files) + sorted(jsonl_files):
+        if exclude_comparisons and comparison_campaign_of(path, comparisons) is not None:
+            continue
         try:
             records = {"": json.loads(path.read_text())} if path.suffix == ".json" else keyed_jsonl(path)
-        except (OSError, ValueError):
+        except (OSError, ValueError, AttributeError, TypeError):
             continue
         for key, record in records.items():
             if not isinstance(record, dict):
@@ -145,6 +148,39 @@ def capture_files(manifest):
     return files + [anchor] if anchor else files
 
 
+def mlx_capture_revision(file):
+    return file["sha256"][:40] if "local" in file else file["revision"]
+
+
+def validate_capture_manifest(manifest, cells):
+    """Validate the selected arms and the cells that will actually be launched."""
+    import model_files
+
+    files = manifest.get("files")
+    anchor = manifest.get("anchor")
+    if (not isinstance(files, list) or len(files) < 2
+            or any(not isinstance(file, dict) for file in files)
+            or (anchor is not None and not isinstance(anchor, dict))
+            or manifest.get("set") not in model_files.SETS
+            or not manifest.get("base")):
+        raise ValueError("invalid comparison manifest")
+    for file in files:
+        if (file["runtime"] not in model_files.RUNTIMES
+                or model_files.set_of(file["bits"]) != manifest["set"]):
+            raise ValueError("invalid comparison manifest: selected runtime or bits")
+    identities = {(file["runtime"], file["model_id"]) for file in capture_files(manifest)}
+    if len(identities) != len(capture_files(manifest)):
+        raise ValueError("invalid comparison manifest: duplicate arms")
+    requested = set()
+    for path in cells:
+        for line in mac_rows(path):
+            _, runtime, model_id, *_ = line.split()
+            requested.add((runtime, model_id))
+    if requested != identities:
+        raise ValueError("comparison cells do not match the manifest: " +
+                         ", ".join(f"{rt} {mid}" for rt, mid in sorted(requested ^ identities)))
+
+
 def verify_artifacts(manifest):
     """Hash staged files and the actual Hub snapshots used by MLX launches."""
     from answer_check import content_key, sha256
@@ -154,14 +190,15 @@ def verify_artifacts(manifest):
     if sha256(catalog_path) != manifest["catalog_sha256"]:
         raise ValueError("comparison catalog changed")
     catalog = json.loads(catalog_path.read_text())
-    home = Path(os.environ["BENCH_MODEL_HOME"]) if os.environ.get("BENCH_MODEL_HOME") else None
-    if home is not None:
-        cache = Path(os.environ["HF_HUB_CACHE"]).resolve()
-        if ((home / "Documents/models").resolve() != models.resolve()
-                or any(path.resolve() != cache for path in (
-                    home / ".cache/huggingface/hub", home / "Library/Caches/huggingface/hub",
-                    Path(os.environ["HF_HOME"]) / "hub"))):
-            raise ValueError("comparison model home or Hub cache changed")
+    if not os.environ.get("BENCH_MODEL_HOME"):
+        raise ValueError("comparison capture requires BENCH_MODEL_HOME")
+    home = Path(os.environ["BENCH_MODEL_HOME"])
+    cache = Path(os.environ["HF_HUB_CACHE"]).resolve()
+    if ((home / "Documents/models").resolve() != models.resolve()
+            or any(path.resolve() != cache for path in (
+                home / ".cache/huggingface/hub", home / "Library/Caches/huggingface/hub",
+                Path(os.environ["HF_HOME"]) / "hub"))):
+        raise ValueError("comparison model home or Hub cache changed")
     verified = {}
     for file in manifest["files"]:
         entries = [entry for entry in catalog[file["runtime"]] if entry["id"] == file["model_id"]]
@@ -172,18 +209,14 @@ def verify_artifacts(manifest):
         digest = content_key(path)
         if digest != file["capture_sha256"] or digest != file["sha256"]:
             raise ValueError(f"comparison artifact changed: {path}")
-        if file["runtime"] == "mlx-swift" and "source_directory" in file:
-            repo = Path(os.environ["HF_HUB_CACHE"]) / ("models--" + file["model_id"].replace("/", "--"))
-            snapshot = repo / "snapshots" / file["revision"]
-            if ((repo / "refs/main").read_text().strip() != file["revision"]
-                    or snapshot.resolve() != Path(file["source_directory"])
+        if file["runtime"] == "mlx-swift":
+            repo = cache / ("models--" + file["model_id"].replace("/", "--"))
+            revision = mlx_capture_revision(file)
+            snapshot = repo / "snapshots" / revision
+            if ((repo / "refs/main").read_text().strip() != revision
+                    or snapshot.resolve() != path.resolve()
                     or content_key(snapshot) != digest):
                 raise ValueError(f"comparison MLX cache changed: {snapshot}")
-        if home is not None and file["runtime"] == "mlx-swift" and "local" in file:
-            repo = models / ".local-home/.cache/huggingface/hub" / ("models--" + file["model_id"].replace("/", "--"))
-            revision = (repo / "refs/main").read_text().strip()
-            if (repo / "snapshots" / revision).resolve() != path.resolve():
-                raise ValueError(f"comparison local MLX cache changed: {repo}")
         verified[file["runtime"], file["model_id"]] = digest
     return verified
 
@@ -207,7 +240,7 @@ def screen_campaign(directory):
         if sidecar is not None and sidecar.get("schema") != TEXT_SCREEN_SCHEMA:
             raise ValueError("text checker wrote an invalid screen")
         for _, record, _ in campaign_records(directory):
-            task = record.get("task", "")
+            task = record.get("task") or ""
             if (record.get("metrics") and task.startswith(("short-chat", "long-context-"))
                     and not text_check_of(record, sidecar)):
                 raise ValueError(f"text checker did not screen record {record.get('id')}")
@@ -250,16 +283,15 @@ def register_executor(name, fn):
 
 def build_records_summary(directory, summary_dir, root, raw_dirs):
     """Use the standard summary row and text-screen readers with literal record paths."""
-    from build_summary import DEVICE_FIELDS, atomic_write, campaign_dir_of, device_row
+    from build_summary import DEVICE_FIELDS, atomic_write, comparison_campaign_of, device_row
 
     screens, rows = {}, []
-    captures = {}
-    for source, record, key in campaign_records(directory):
+    captures, comparisons = {}, {}
+    for source, record, key in campaign_records(directory, exclude_comparisons=root is None):
+        campaign = comparison_campaign_of(source, comparisons)
         row = device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is not None:
-            # A public summary also reads earlier campaigns, including interrupted
-            # comparisons. Admit their measurements only with completed sidecars.
-            campaign = campaign_dir_of(source, raw_dirs=raw_dirs)
+            # Private summaries admit comparison measurements with completed sidecars.
             if campaign and campaign not in captures:
                 path = Path(campaign) / "compare.json"
                 captures[campaign] = None
@@ -275,7 +307,7 @@ def build_records_summary(directory, summary_dir, root, raw_dirs):
                         or file["capture_sha256"] != file["sha256"]
                         or hashes.get(record.get("id")) != file["capture_sha256"]
                         or not matches_artifact(record, file)
-                        or (row["task"].startswith(("short-chat", "long-context-")) and not row["text_check"])):
+                        or ((row["task"] or "").startswith(("short-chat", "long-context-")) and not row["text_check"])):
                     continue
             row["source_record"] = key
             rows.append(row)
@@ -290,6 +322,7 @@ def build_records_summary(directory, summary_dir, root, raw_dirs):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     ap.add_argument("cells", nargs="+", type=Path, help="cells files; their mac rows run")
@@ -297,11 +330,12 @@ def main(argv=None):
     ap.add_argument("--executor", default="local", choices=sorted(EXECUTORS),
                     help="where the runner runs (default: %(default)s)")
     ap.add_argument("--dry-run", action="store_true", help="the runner's --dry-run: print, write nothing")
-    ap.add_argument("--cleanup-staged", action="store_true", help="remove this comparison's staged models after capture")
+    if os.environ.get("BENCH_RAW_ROOT") or any(arg in argv for arg in ("--cleanup-staged", "--help", "-h")):
+        ap.add_argument("--cleanup-staged", action="store_true", help="remove this comparison's staged models after capture")
     if os.environ.get("BENCH_RAW_ROOT"):
         ap.add_argument("--summary-dir", type=Path,
                         help="screen the captured text and build device-runs.csv in this directory")
-    ap.set_defaults(summary_dir=None)
+    ap.set_defaults(summary_dir=None, cleanup_staged=False)
     args = ap.parse_args(argv)
     for c in args.cells:
         if not c.is_file():
@@ -311,7 +345,8 @@ def main(argv=None):
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-mac-matrix"
     campaign_dir = raw_root() / campaign
     if not os.environ.get("BENCH_RAW_ROOT"):
-        if not args.dry_run and (args.cleanup_staged or (campaign_dir / "compare.json").is_file()):
+        if not args.dry_run and (args.cleanup_staged or os.environ.get("BENCH_MODEL_HOME") or
+                ((campaign_dir / "compare.json").is_file() and any(campaign_records(campaign_dir)))):
             print("run_mac_matrix: comparison capture requires BENCH_RAW_ROOT and --summary-dir", file=sys.stderr)
             return 2
         return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
@@ -321,34 +356,48 @@ def main(argv=None):
         if args.dry_run:
             return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         campaign_dir = write_target(campaign_dir, root)
+        models = None
         if args.cleanup_staged:
             plan = comparison_root(campaign) / ("plans" if root else "")
             models = plan / "models"
             if (Path(os.environ["BENCH_MODELS_DIR"]) != models or models.resolve() != models
                     or Path(os.environ["BENCH_EXTRA_CATALOG"]) != plan / "catalog.json"):
                 raise ValueError("cleanup requires this campaign's own staged model directory")
-            cleanup = models
         manifest_path = campaign_dir / "compare.json"
         manifest = None
         if manifest_path.is_file():
             manifest = json.loads(manifest_path.read_text())
             if not isinstance(manifest, dict):
                 raise ValueError(f"{manifest_path}: invalid comparison manifest")
-        if args.cleanup_staged and manifest is None:
-            raise ValueError("staged cleanup requires a comparison manifest")
+        if (args.cleanup_staged or os.environ.get("BENCH_MODEL_HOME")) and manifest is None:
+            raise ValueError("comparison capture requires a comparison manifest")
         hashes = {}
         if manifest is not None:
+            validate_capture_manifest(manifest, args.cells)
             if any(campaign_records(campaign_dir)):
                 raise ValueError(f"{campaign_dir}: cannot resume a comparison with existing records; start a new campaign")
             if args.summary_dir is None:
                 raise ValueError("comparison capture requires a text screen and summary")
-            if cleanup is not None and not cleanup.exists():
+            if not os.environ.get("BENCH_MODEL_HOME"):
+                raise ValueError("comparison capture requires BENCH_MODEL_HOME")
+            summary_target = write_target(args.summary_dir, root)
+            for parent in (summary_target, *summary_target.parents):
+                if parent.exists() and not parent.is_dir():
+                    raise ValueError(f"summary directory is not a directory: {parent}")
+            for path in (args.summary_dir / "device-runs.csv", campaign_dir / "text_screen.json",
+                         campaign_dir / "text_screen.json.tmp", campaign_dir / "artifact_hashes.json"):
+                target = write_target(path, root)
+                if target.exists() and not target.is_file():
+                    raise ValueError(f"comparison output is not a file: {target}")
+            if models is not None and not models.exists():
                 # The queue can retry a launch that produced no records. Use the
                 # original sources recorded by the planner, outside the staging dir.
                 from compare import stage_models
-                stage_models(cleanup, capture_files(manifest))
+                stage_models(models, capture_files(manifest))
             verified = verify_artifacts(manifest)
         rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
+        # A rejected preflight or a launch exception leaves prepared inputs intact.
+        cleanup = models
         if rc:
             return rc
         if manifest is not None:
@@ -378,8 +427,11 @@ def main(argv=None):
                 directory = campaign_dir
             path, count = build_records_summary(directory, args.summary_dir, root, roots)
             print(f"Summary: {path} ({count} rows)")
+        if manifest is not None:
+            from compare import comparison_rows, require_measured_runtimes
+            require_measured_runtimes(manifest, comparison_rows(campaign_dir, manifest, hashes))
         return 0
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"run_mac_matrix: {exc}", file=sys.stderr)
         return 2
     finally:

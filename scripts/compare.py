@@ -314,9 +314,9 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
     import dashboard_job  # this machine's queue tool lives outside the repo (BENCH_QUIET_TOOLS / LOCAL_PATHS)
     queue = Path(dashboard_job.quiet_tools_dir() or ".") / "band_queue.py"
     lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
-    cache = hub_cache()
     home = plan / "models/.home"
-    hf_home = cache.parent if cache.name == "hub" else home / ".cache/huggingface"
+    hf_home = home / ".cache/huggingface"
+    cache = hf_home / "hub"
     return [sys.executable, str(queue), "add", "--lane", lane, "--kind", "bench",
             "--label", label, "--hold-max", str(hold), "--mem-need", "24",
             # The queue's status board shows this note as the entry's owner; COMPARE_OWNER names the caller.
@@ -394,9 +394,25 @@ def mlx_types():
                                       capture_output=True, text=True, check=False)
                 if head.returncode != 0 or head.stdout.strip() != revision:
                     continue
-            types = {name for path in factories for name in re.findall(
-                r'"([\w.-]+)"\s*:\s*(?:create|\{)', path.read_text())}
+            else:
+                # Vendored exports can carry the source revision without Git metadata.
+                witness = checkout / "REVISION"
+                try:
+                    vendored_revision = witness.read_text().strip()
+                except OSError:
+                    continue
+                if vendored_revision != revision:
+                    continue
+            types = set()
+            for path in factories:
+                source = path.read_text()
+                # Match literal model-type keys regardless of the factory expression,
+                # including aliases assigned through a dictionary subscript.
+                types.update(re.findall(r'"([a-z0-9][\w.-]*)"\s*:', source))
+                types.update(re.findall(r'\[\s*"([a-z0-9][\w.-]*)"\s*\]\s*=', source))
             if types:
+                if fallback["revision"] == revision:
+                    types.update(fallback["model_types"])
                 return types
     if fallback["revision"] != revision:
         raise ValueError(f"MLX Swift model type list needs updating for {revision}")
@@ -409,19 +425,14 @@ def unsupported_mlx(files, args):
     for file in files:
         if file["runtime"] != "mlx-swift":
             continue
-        path = (Path(file["local"]) if "local" in file else snapshot(file)) / "config.json"
-        if present(path):
-            config = json.loads(path.read_text())
-        elif args.fetch and "local" not in file:
-            url = f"{model_bits.HUB}/{file['repo']}/resolve/{file['revision']}/config.json"
-            with model_bits.open_hub(url) as stream:
-                config = json.load(stream)
-        else:
+        directory = Path(file["local"]) if "local" in file else snapshot(file)
+        if not verified_source(file, directory):
             # Missing inputs are handled by the completeness preflight. A dry run
             # can still show the prospective cells without downloading anything.
             if args.dry_run:
-                print(f"mlx-swift: model type check pending (missing {path})")
+                print(f"mlx-swift: model type check pending (unverified {directory})")
             continue
+        config = json.loads((directory / "config.json").read_text())
         model_type = config.get("model_type") if isinstance(config, dict) else None
         if not isinstance(model_type, str) or model_type not in mlx_types():
             reason = f"unsupported model type: {model_type!r} (pinned mlx-swift-lm)"
@@ -484,12 +495,7 @@ def verified_source(file, directory):
 def published_source(file):
     cached = snapshot(file)
     if file["runtime"] == "mlx-swift":
-        # A detached snapshot alone cannot satisfy a repo-ID lookup of main.
-        try:
-            if (hub_repo(file) / "refs/main").read_text().strip() != file["revision"]:
-                return None
-        except OSError:
-            return None
+        # The comparison home supplies its own main ref for this detached revision.
         return cached if verified_source(file, cached) else None
     return next((directory for directory in (model_directory(file), cached)
                  if verified_source(file, directory)), None)
@@ -512,8 +518,8 @@ def stage_published(file, root):
 
 
 def fetch_published(file):
-    """Populate persistent local storage from the selected immutable revision."""
-    dest = snapshot(file) if not file["file"] else model_directory(file)
+    """Populate a revision-addressed snapshot without changing ordinary model selection."""
+    dest = snapshot(file)
     if not verified_source(file, dest):
         # Reuse a complete ordinary MLX directory if the repo cache was lost.
         local = model_directory(file)
@@ -552,11 +558,6 @@ def fetch_published(file):
                         raise ValueError(f"{file['ref']}: incomplete download of {name}")
     if not verified_source(file, dest):
         raise ValueError(f"{file['ref']}: fetched model is incomplete or does not match selected content")
-    if not file["file"]:
-        ref = hub_repo(file) / "refs/main"
-        ref.parent.mkdir(parents=True, exist_ok=True)
-        with atomic_write(ref) as stream:
-            stream.write(file["revision"])
 
 
 def anchor_file(selected):
@@ -603,19 +604,19 @@ def stage_models(root, files):
     # The binary's Foundation Documents lookup and HubClient's default cache
     # lookup both derive from its home directory. Only the child process gets
     # this home; the Python runner keeps the real home and raw/summary paths.
-    make_model_home(root / ".home", root, hub_cache())
-    local_mlx = next((f for f in files if f["runtime"] == "mlx-swift" and "local" in f), None)
-    if local_mlx:
-        home = root / ".local-home"
-        cache = home / ".cache/huggingface/hub"
-        repo = cache / ("models--" + local_mlx["model_id"].replace("/", "--"))
-        revision = local_mlx["sha256"][:40]
+    home = root / ".home"
+    cache = home / ".cache/huggingface/hub"
+    for file in files:
+        if file["runtime"] != "mlx-swift":
+            continue
+        repo = cache / ("models--" + file["model_id"].replace("/", "--"))
+        revision = run_mac_matrix.mlx_capture_revision(file)
         (repo / "refs").mkdir(parents=True)
         (repo / "refs/main").write_text(revision)
         (repo / "snapshots").mkdir()
-        (repo / "snapshots" / revision).symlink_to(run_mac_matrix.artifact_path(root, local_mlx),
+        (repo / "snapshots" / revision).symlink_to(run_mac_matrix.artifact_path(root, file),
                                                    target_is_directory=True)
-        make_model_home(home, root, cache)
+    make_model_home(home, root, cache)
 
 
 def make_model_home(home, models, cache):
@@ -627,6 +628,19 @@ def make_model_home(home, models, cache):
         hub = parent / "hub"
         if hub != cache:
             hub.symlink_to(cache, target_is_directory=True)
+    # Keep existing runtime caches available through both home-relative cache
+    # layouts. Hugging Face is the exception: it must see only pinned inputs.
+    real_home = Path.home()
+    real_xdg = Path(os.environ.get("XDG_CACHE_HOME") or real_home / ".cache").expanduser().absolute()
+    for source, target in ((real_xdg, home / ".cache"),
+                           (real_home / "Library/Caches", home / "Library/Caches")):
+        if source.is_dir():
+            for entry in source.iterdir():
+                if entry.name.casefold() not in ("huggingface", "edge-llm-bench"):
+                    (target / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+    logs = real_home / "Library/Logs"
+    if logs.is_dir():
+        (home / "Library/Logs").symlink_to(logs.resolve(), target_is_directory=True)
 
 
 def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set, private, dropped=()):
@@ -677,6 +691,11 @@ def prepare(args):
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-mac"
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
+    if args.fetch:
+        anchor = anchor_file(files)
+        for file in missing_models(files, anchor):
+            print(f"Fetching {file['ref']}")
+            fetch_published(file)
     dropped = unsupported_mlx(files, args)
     if dropped:
         files = [file for file in files if file["runtime"] != "mlx-swift"]
@@ -690,10 +709,7 @@ def prepare(args):
         anchor = anchor_file(files)
         missing = missing_models(files, anchor)
         if args.fetch:
-            for file in missing:
-                print(f"Fetching {file['ref']}")
-                fetch_published(file)
-            if missing_models(files, anchor):
+            if missing:
                 raise ValueError("model inputs remain incomplete after fetching")
             print("All model inputs are local.")
             return
@@ -755,21 +771,14 @@ def recipe_key(record, manifest):
     return parameters, thinking, template, conditions.get("sampler")
 
 
-def report_campaign(directory):
-    manifest_path = directory / "compare.json"
-    if not directory.is_dir() or not manifest_path.is_file():
-        raise ValueError(f"{directory}: expected a single campaign directory containing compare.json (raw/<campaign>)")
-    manifest = json.loads(manifest_path.read_text())
-    if not isinstance(manifest, dict):
-        raise ValueError(f"{manifest_path}: invalid comparison manifest")
+def comparison_rows(directory, manifest, hashes):
+    """Records that can be attributed to a selected comparison arm."""
     files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     target_set = manifest.get("set")
     if target_set not in model_files.SETS:
         raise ValueError(f"{directory}: comparison manifest has no valid set")
-    groups = defaultdict(lambda: defaultdict(list))
     screens = {}
     raw_dirs = [str(directory.parent)]
-    hashes = run_mac_matrix.captured_hashes(directory)
     for source, record, _ in run_mac_matrix.campaign_records(directory):
         if (record.get("conditions") or {}).get("chatTemplate") == "bare":
             continue
@@ -793,6 +802,39 @@ def report_campaign(directory):
                 or (observed_set is not None and observed_set != target_set)
                 or (record.get("model", {}).get("bits") is not None and observed_set is None)):
             continue
+        yield row, record
+
+
+def require_measured_runtimes(manifest, rows):
+    """Fail if a selected arm has no usable timing record (the anchor is separate)."""
+    measured = set()
+    for row, _ in rows:
+        if (row["first_ever"] or (row["text_check"] or "").startswith("FAIL")
+                or row["backend_registered"] == "false"
+                or (row["cpu_capped"] == "true" and not render_leaderboard.shallow_cap(build_summary.as_csv_row(row)))):
+            continue
+        if any(not isinstance(row[key], bool) and valid_time(row[key]) and row[key] > 0
+               for key in ("prefill_tps", "decode_tps")):
+            measured.add((row["runtime"], row["model_id"]))
+    missing = sorted({f["runtime"] for f in manifest["files"]
+                      if (f["runtime"], f["model_id"]) not in measured})
+    if missing:
+        raise ValueError("no comparison records found with valid measurements for runtime(s): " + ", ".join(missing))
+
+
+def report_campaign(directory):
+    manifest_path = directory / "compare.json"
+    if not directory.is_dir() or not manifest_path.is_file():
+        raise ValueError(f"{directory}: expected a single campaign directory containing compare.json (raw/<campaign>)")
+    manifest = json.loads(manifest_path.read_text())
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{manifest_path}: invalid comparison manifest")
+    files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
+    target_set = manifest.get("set")
+    records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
+    groups = defaultdict(lambda: defaultdict(list))
+    for row, record in records:
+        identity = row["runtime"], row["model_id"]
         group = (row["campaign"], row["platform"], row["device"], row["task"],
                  row["context_tokens"], row["prompt_version"], manifest["base"], target_set,
                  recipe_key(record, manifest))
@@ -828,6 +870,7 @@ def report_campaign(directory):
                 print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
                       f"prefill {number(prefill / p if prefill is not None and p else None)}x, "
                       f"decode {number(decode / d if decode is not None and d else None)}x")
+    require_measured_runtimes(manifest, records)
     return bool(groups)
 
 
@@ -843,8 +886,14 @@ def report(path, private):
     else:
         paths = [path.expanduser().resolve()]
     measured = False
+    failures = []
     for directory in paths:
-        measured |= report_campaign(directory)
+        try:
+            measured |= report_campaign(directory)
+        except ValueError as exc:
+            failures.append(f"{directory.name}: {exc}")
+    if failures:
+        raise ValueError("\n".join(failures))
     if not measured:
         raise ValueError("no comparison records found")
 

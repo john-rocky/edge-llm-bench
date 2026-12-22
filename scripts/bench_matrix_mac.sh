@@ -237,13 +237,10 @@ model_launch_env(){
   launch_env=()
   [ -n "${BENCH_MODEL_HOME:-}" ] || return 0
   local home="$BENCH_MODEL_HOME" hf_home="$HF_HOME" hub="$HF_HUB_CACHE"
-  if [ "$rt" = "mlx-swift" ] && [ "$is_local" = 1 ]; then
-    home="$BENCH_MODELS_DIR/.local-home"
-    hf_home="$home/.cache/huggingface"
-    hub="$hf_home/hub"
-  fi
+  # The staged cache layout links existing non-Hub caches to the real home.
+  # All MLX arms (including local overrides and the anchor) share its pinned Hub view.
   launch_env=(env "HOME=$home" "CFFIXED_USER_HOME=$home" "XDG_CACHE_HOME=$home/.cache"
-              "HF_HOME=$hf_home" "HF_HUB_CACHE=$hub" "HF_HUB_OFFLINE=1")
+              "HF_HOME=$hf_home" "HF_HUB_CACHE=$hub" "HUGGINGFACE_HUB_CACHE=$hub" "HF_HUB_OFFLINE=1")
 }
 
 run_ys_cell(){

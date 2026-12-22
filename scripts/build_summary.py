@@ -159,6 +159,26 @@ def campaign_dir_of(f, raw_dirs=None):
     return None
 
 
+def comparison_campaign_of(f, cache):
+    """Find a comparison manifest even when a caller supplies its raw dir directly."""
+    directory = os.path.dirname(os.path.abspath(f))
+    parents = []
+    while directory not in cache:
+        if os.path.isfile(os.path.join(directory, "compare.json")):
+            cache[directory] = directory
+            break
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            cache[directory] = None
+            break
+        parents.append(directory)
+        directory = parent
+    campaign = cache[directory]
+    for parent in parents:
+        cache[parent] = campaign
+    return campaign
+
+
 def text_screen_of(f, cache, raw_dirs=None):
     """The text_screen.json of the campaign dir a record file lies in, or None (a flat file, no
     sidecar, one that does not parse or names another schema); read once per dir."""
@@ -355,10 +375,12 @@ def keyed_jsonl(path):
     return {f"line:{n}": record for n, record in entries}
 
 
-def iter_device_records(raw_dirs=None, *, with_source_key=False):
+def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_comparisons=False):
     """Yield (path, record) across the three raw shapes, campaign shapes first
-    so UUID dedup drops the flat re-imports, not the campaign originals."""
+    so UUID dedup drops the flat re-imports, not the campaign originals.
+    Public summaries exclude comparison campaigns before reading their records."""
     seen_ids = set()
+    comparisons = {}
     roots = [os.path.join(ROOT, "results", "raw")] if raw_dirs is None else list(raw_dirs)
     campaign_files = []
     for rdir in roots:
@@ -368,6 +390,8 @@ def iter_device_records(raw_dirs=None, *, with_source_key=False):
             campaign_files.extend(glob.glob(os.path.join(rdir, "**", "app-path*", "*.json"), recursive=True))
             campaign_files.extend(glob.glob(os.path.join(rdir, "**", "device-jsonl", "*.json"), recursive=True))
     for f in sorted(set(campaign_files)):
+        if exclude_comparisons and comparison_campaign_of(f, comparisons) is not None:
+            continue
         try:
             d = json.load(open(f))
         except Exception:
@@ -390,6 +414,8 @@ def iter_device_records(raw_dirs=None, *, with_source_key=False):
     if raw_dirs is not None:
         jsonl_files = list(dict.fromkeys(jsonl_files))
     for f in jsonl_files:
+        if exclude_comparisons and comparison_campaign_of(f, comparisons) is not None:
+            continue
         try:
             records = keyed_jsonl(f)
         except json.JSONDecodeError:
@@ -552,13 +578,13 @@ def as_csv_row(row):
 
 
 def build_device(raw_dirs=None, out_dir=None):
-    """device-runs.csv: device_row of every record (iter_device_records) under this tree's
-    results/raw or the --raw-dir dirs, written into results/summary or --out-dir."""
+    """Public device-runs.csv: ordinary device rows under this tree's results/raw
+    or the --raw-dir dirs, written into results/summary or --out-dir."""
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
     rows = []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
-    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True):
+    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=True):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
             row["source_record"] = key

@@ -306,19 +306,21 @@ class CompareTest(unittest.TestCase):
                 path.unlink()
                 path.write_bytes(data)
 
-    def test_fetch_restores_cached_main_reference_without_downloading(self):
+    def test_fetch_keeps_main_reference_and_stages_selected_revision(self):
         ref = self.anchor_repo_dir / "refs/main"
         ref.write_text("a" * 40)
         with patch.object(compare, "submit_queue") as submit:
-            rc, _, error = self.cli("test/toy")
-            self.assertEqual(rc, 2)
-            self.assertIn(model_list.MAC_ANCHOR.split()[2], error)
-            rc, _, error = self.cli("test/toy", "--fetch")
-            self.assertEqual(rc, 0, error)
             rc, _, error = self.cli("test/toy", "--fetch")
             self.assertEqual(rc, 0, error)
             submit.assert_not_called()
-        self.assertEqual(ref.read_text(), "b" * 40)
+        self.assertEqual(ref.read_text(), "a" * 40)
+        env, _ = self.queued_capture()
+        repo = Path(env["HF_HUB_CACHE"]) / self.anchor_repo_dir.name
+        self.assertEqual((repo / "refs/main").read_text().strip(), "b" * 40)
+        self.assertEqual((repo / "snapshots" / ("b" * 40)).resolve(),
+                         run_mac_matrix.artifact_path(Path(env["BENCH_MODELS_DIR"]),
+                             json.loads((self.private_record_dir() / "compare.json").read_text())["anchor"]))
+        self.assertEqual(ref.read_text(), "a" * 40)
 
     def test_anchor_alone_prevents_queue_and_fetches_missing_tokenizer(self):
         path = self.anchor_dir / "tokenizer.json"
@@ -604,8 +606,8 @@ class CompareTest(unittest.TestCase):
         self.assertIn(str(plan / "compare.cells"), cmd)
         self.assertEqual(cmd[cmd.index("--") + 1:], [
             "env", f"BENCH_RAW_ROOT={campaign.parent}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
-            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={compare.hub_cache()}",
-            f"HF_HOME={compare.hub_cache().parent}", f"BENCH_MODEL_HOME={plan / 'models/.home'}",
+            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={plan / 'models/.home/.cache/huggingface/hub'}",
+            f"HF_HOME={plan / 'models/.home/.cache/huggingface'}", f"BENCH_MODEL_HOME={plan / 'models/.home'}",
             "HF_HUB_OFFLINE=1", "ROUNDS=1", sys.executable,
             str(self.repo / "scripts/run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign.name, "--summary-dir", str(self.private_campaign() / "summary"), "--cleanup-staged"])
@@ -613,7 +615,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--hold-max") + 1], "1608")
 
     def test_file_and_mlx_cache_reach_mac_launch(self):
-        folder, _ = self.published_mlx()
+        self.published_mlx()
         local = self.work / "local-int8.litertlm"
         local.write_bytes(b"fixture model")
         real_read = model_bits.read_model
@@ -629,7 +631,8 @@ class CompareTest(unittest.TestCase):
         models = Path(env["BENCH_MODELS_DIR"])
         files = {f["model_id"]: f for f in run_mac_matrix.capture_files(manifest)}
         result = subprocess.run(["bash", str(run_mac_matrix.RUNNER), "run", args[0], "--dry-run"],
-                                env={**os.environ, **env, "YS_BIN": str(self.stand_in)},
+                                env={**os.environ, **env, "YS_BIN": str(self.stand_in),
+                                     "CAMPAIGN": self.private_record_dir().name},
                                 capture_output=True, text=True, check=True)
         launches = [shlex.split(line)[1:] for line in result.stdout.splitlines()
                     if line.startswith("DRY-RUN env ")]
@@ -638,16 +641,20 @@ class CompareTest(unittest.TestCase):
             child_env = dict(item.split("=", 1) for item in launch[1:launch.index(str(self.stand_in))])
             file = files[launch[launch.index("--model-id") + 1]]
             home = Path(child_env["CFFIXED_USER_HOME"])
+            self.assertEqual(Path(launch[launch.index("--output") + 1]).parent,
+                             self.private_record_dir())
             if file["runtime"] == "mlx-swift":
                 cache = Path(child_env["HF_HUB_CACHE"])
-                self.assertEqual(cache, compare.hub_cache())
+                self.assertEqual(cache, models / ".home/.cache/huggingface/hub")
                 for path in (home / ".cache/huggingface/hub", home / "Library/Caches/huggingface/hub",
                              Path(child_env["HF_HOME"]) / "hub"):
                     self.assertEqual(path.resolve(), cache)
                 repo = cache / ("models--" + file["model_id"].replace("/", "--"))
                 snapshot = repo / "snapshots" / (repo / "refs/main").read_text().strip()
-                self.assertIn(snapshot, (folder, self.anchor_dir))
-                self.assertEqual(snapshot.resolve(), Path(file["source_directory"]))
+                self.assertEqual(snapshot.name, file["revision"])
+                staged = run_mac_matrix.artifact_path(models, file)
+                self.assertEqual(snapshot.resolve(), staged)
+                self.assertEqual(compare.answer_check.content_key(snapshot), file["capture_sha256"])
             else:
                 self.assertEqual(run_mac_matrix.artifact_path(home / "Documents/models", file).resolve(),
                                  run_mac_matrix.artifact_path(models, file))
@@ -666,14 +673,38 @@ class CompareTest(unittest.TestCase):
         self.assertNotIn("mlx-swift", json.loads((plan / "catalog.json").read_text()))
         self.assertEqual(json.loads((self.private_record_dir() / "compare.json").read_text())["dropped"][0]["runtime"], "mlx-swift")
 
-    def test_vendored_mlx_registry_takes_precedence(self):
+    def test_vendored_mlx_registry_requires_pinned_revision(self):
         checkout = self.repo / "ios/BenchmarkApp/Vendored/mlx-swift-lm"
         for library, factory, model_type in (("MLXLLM", "LLMModelFactory", "fixture_llm"),
                                              ("MLXVLM", "VLMModelFactory", "fixture_vlm")):
             path = checkout / "Libraries" / library / (factory + ".swift")
             path.parent.mkdir(parents=True)
             path.write_text(f'let registry = ["{model_type}": create(Fixture.self)]')
-        self.assertEqual(compare.mlx_types(), {"fixture_llm", "fixture_vlm"})
+        fallback = compare.mlx_types()
+        self.assertIn("qwen3_8_moe", fallback)
+        self.assertNotIn("fixture_llm", fallback)
+        self.assertNotIn("Qwen3_8_VLProcessor", fallback)
+        revision = json.loads((Path(compare.__file__).resolve().parents[1] /
+                               "environment.lock.json").read_text())["arms"]["mlx-swift-lm"]["mac"]["revision"]
+        (checkout / "REVISION").write_text("wrong")
+        self.assertEqual(compare.mlx_types(), fallback)
+        (checkout / "REVISION").write_text(revision)
+        self.assertIn("fixture_llm", compare.mlx_types())
+        self.assertIn("fixture_vlm", compare.mlx_types())
+
+    def test_mlx_registry_accepts_other_factory_expressions(self):
+        checkout = self.repo / "ios/BenchmarkApp/Vendored/mlx-swift-lm"
+        for library, factory in (("MLXLLM", "LLMModelFactory"), ("MLXVLM", "VLMModelFactory")):
+            path = checkout / "Libraries" / library / (factory + ".swift")
+            path.parent.mkdir(parents=True)
+            path.write_text('var registry = ["fixture_model": otherFactory, "fixture_create": create(Fixture.self)]\n'
+                            'registry["fixture_alias"] = otherFactory')
+        revision = json.loads((Path(compare.__file__).resolve().parents[1] /
+                               "environment.lock.json").read_text())["arms"]["mlx-swift-lm"]["mac"]["revision"]
+        (checkout / "REVISION").write_text(revision)
+        self.assertIn("fixture_create", compare.mlx_types())
+        self.assertIn("fixture_model", compare.mlx_types())
+        self.assertIn("fixture_alias", compare.mlx_types())
 
     def test_hardlink_and_copy_fallback(self):
         linked, copied = self.work / "linked", self.work / "copied"
@@ -818,6 +849,7 @@ class CompareTest(unittest.TestCase):
         campaign = self.repo / "results/raw/one"
         campaign.mkdir(parents=True)
         (campaign / "compare.json").write_text("{}")
+        (campaign / "capture.jsonl").write_text(json.dumps({"id": "existing"}))
         env = dict(os.environ)
         env.pop("BENCH_RAW_ROOT", None)
         with patch.dict(os.environ, env, clear=True), patch.object(run_mac_matrix, "REPO", self.repo), \
@@ -1267,7 +1299,8 @@ class CompareTest(unittest.TestCase):
             record["model"]["bits"] = {"body": 4, "head": 4, "embedding": 4}
         path.write_text("\n".join(map(json.dumps, records)) + "\n")
         rc, output, error = self.cli("--report", str(campaign))
-        self.assertEqual(rc, 0, error)
+        self.assertEqual(rc, 2, error)
+        self.assertIn("llama.cpp", error)
         self.assertIn("| litert-lm |", output)
         self.assertNotIn("| llama.cpp |", output)
         self.assertNotIn("LiteRT-LM /", output)
@@ -1281,7 +1314,8 @@ class CompareTest(unittest.TestCase):
                 path.write_text(json.dumps({rid: digest if rid.startswith("llama.cpp") else value
                                             for rid, value in original.items()}))
                 rc, output, error = self.cli("--report", str(campaign))
-                self.assertEqual(rc, 0, error)
+                self.assertEqual(rc, 2, error)
+                self.assertIn("llama.cpp", error)
                 self.assertIn("| litert-lm |", output)
                 self.assertNotIn("| llama.cpp |", output)
         path.write_text(json.dumps(original))
@@ -1303,7 +1337,8 @@ class CompareTest(unittest.TestCase):
                 records = [{**r, "model": {**r["model"], field: value}} for r in original]
                 path.write_text("\n".join(map(json.dumps, records)) + "\n")
                 rc, output, error = self.cli("--report", str(campaign))
-                self.assertEqual(rc, 0, error)
+                self.assertEqual(rc, 2, error)
+                self.assertIn("llama.cpp", error)
                 self.assertIn("| litert-lm |", output)
                 self.assertNotIn("| llama.cpp |", output)
 
@@ -1332,9 +1367,34 @@ class CompareTest(unittest.TestCase):
         (ordinary / "ordinary.jsonl").write_text(json.dumps({**records[0], "id": "ordinary"}))
         for roots in (None, [str(raw)]):
             path, count = run_mac_matrix.build_records_summary(raw, self.repo / "results/summary", None, roots)
-            self.assertEqual(count, 9)
+            self.assertEqual(count, 1)
             with path.open() as stream:
-                self.assertEqual({Path(r["campaign"]).name for r in csv.DictReader(stream)}, {"completed", "ordinary"})
+                self.assertEqual({Path(r["campaign"]).name for r in csv.DictReader(stream)}, {"ordinary"})
+
+    def test_dashboard_summary_builder_omits_all_comparison_campaigns(self):
+        campaign = self.report_fixture()
+        raw = self.repo / "results/raw"
+        completed = raw / "completed"
+        shutil.copytree(campaign, completed)
+        interrupted = raw / "interrupted"
+        shutil.copytree(campaign, interrupted)
+        (interrupted / "artifact_hashes.json").unlink()
+        ordinary = raw / "ordinary"
+        ordinary.mkdir()
+        record = json.loads((campaign / "litert-lm.jsonl").read_text().splitlines()[0])
+        (ordinary / "ordinary.jsonl").write_text(json.dumps({**record, "id": "ordinary"}))
+        summary = self.repo / "results/summary"
+        with patch.object(build_summary, "ROOT", str(self.repo)), patch.object(build_summary, "OUT", str(summary)):
+            path, count = build_summary.build_device()
+            self.assertEqual(count, 1)
+            with Path(path).open() as stream:
+                self.assertEqual({r["campaign"] for r in csv.DictReader(stream)}, {"results/raw/ordinary"})
+            # Neither builder needs to parse a comparison's interrupted record or manifest.
+            (interrupted / "corrupt.jsonl").write_text("null")
+            (interrupted / "compare.json").write_text("invalid json")
+            self.assertEqual(build_summary.build_device()[1], 1)
+            self.assertEqual(run_mac_matrix.build_records_summary(raw, summary, None, None)[1], 1)
+            self.assertEqual(build_summary.build_device(raw_dirs=[str(completed)])[1], 0)
 
     def test_report_pairs_only_matching_task_fields(self):
         campaign = self.report_fixture()
@@ -1397,7 +1457,8 @@ class CompareTest(unittest.TestCase):
         records = [{**r, "conditions": {**r["conditions"], "chatTemplate": "bare"}} for r in original]
         path.write_text("\n".join(map(json.dumps, records)) + "\n")
         rc, output, error = self.cli("--report", str(campaign))
-        self.assertEqual(rc, 0, error)
+        self.assertEqual(rc, 2, error)
+        self.assertIn("llama.cpp", error)
         self.assertNotIn("| llama.cpp |", output)
         self.assertNotIn("LiteRT-LM /", output)
 
@@ -1408,6 +1469,192 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("campaign directory containing compare.json", error)
         self.assertNotIn("LiteRT-LM /", output)
+
+    def test_ordinary_empty_comparison_folder_can_run(self):
+        cells = self.work / "matrix.cells"
+        cells.write_text(model_list.MAC_ANCHOR + "\n")
+        directory = self.repo / "results/raw/one"
+        directory.mkdir(parents=True)
+        (directory / "compare.json").write_text("{}")
+        env = dict(os.environ)
+        for key in ("BENCH_RAW_ROOT", "BENCH_MODEL_HOME"):
+            env.pop(key, None)
+        calls = []
+        with patch.dict(os.environ, env, clear=True), patch.object(run_mac_matrix, "REPO", self.repo), \
+                patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: calls.append(a) or 0}):
+            self.assertEqual(run_mac_matrix.main([str(cells), "--campaign", "one", "--executor", "fixture"]), 0)
+        self.assertEqual(len(calls), 1)
+
+    def test_ordinary_usage_error_has_no_cleanup_option(self):
+        env = dict(os.environ)
+        env.pop("BENCH_RAW_ROOT", None)
+        result = subprocess.run([sys.executable, str(Path(run_mac_matrix.__file__))], env=env,
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("--cleanup-staged", result.stderr)
+
+    def test_rejected_capture_keeps_staging(self):
+        env, args = self.queued_capture()
+        directory = self.private_record_dir()
+        models = Path(env["BENCH_MODELS_DIR"])
+        manifest = directory / "compare.json"
+        original = manifest.read_text()
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 0}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            manifest.unlink()
+            self.assertEqual(run_mac_matrix.main(args), 2)
+            self.assertTrue(models.is_dir())
+            manifest.write_text("null")
+            self.assertEqual(run_mac_matrix.main(args), 2)
+            self.assertTrue(models.is_dir())
+            manifest.write_text(json.dumps({**json.loads(original), "files": []}))
+            self.assertEqual(run_mac_matrix.main(args), 2)
+            self.assertTrue(models.is_dir())
+            manifest.write_text(original)
+            no_summary = args[:args.index("--summary-dir")] + args[args.index("--summary-dir") + 2:]
+            self.assertEqual(run_mac_matrix.main(no_summary), 2)
+            self.assertTrue(models.is_dir())
+            summary_file = self.private_campaign() / "not-a-directory"
+            summary_file.write_text("file")
+            invalid_summary = args.copy()
+            invalid_summary[args.index("--summary-dir") + 1] = str(summary_file)
+            self.assertEqual(run_mac_matrix.main(invalid_summary), 2)
+            self.assertTrue(models.is_dir())
+            with Path(env["BENCH_EXTRA_CATALOG"]).open("a") as stream:
+                stream.write(" ")
+            self.assertEqual(run_mac_matrix.main(args), 2)
+            self.assertTrue(models.is_dir())
+
+    def test_capture_launch_exception_keeps_staging(self):
+        env, args = self.queued_capture()
+
+        def executor(*unused):
+            raise OSError("could not launch")
+
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("could not launch", error.getvalue())
+        self.assertTrue(Path(env["BENCH_MODELS_DIR"]).is_dir())
+
+    def test_capture_requires_pinned_home(self):
+        env, args = self.queued_capture()
+        env["BENCH_MODEL_HOME"] = ""
+        calls = []
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: calls.append(a) or 7}), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("BENCH_MODEL_HOME", error.getvalue())
+        self.assertEqual(calls, [])
+        self.assertTrue(Path(env["BENCH_MODELS_DIR"]).is_dir())
+
+    def test_fetch_preserves_ordinary_file(self):
+        file = {**self.model["files"][0], "model_id": "test/toy-litert", "ref": "fixture"}
+        ordinary = compare.model_directory(file) / file["file"]
+        pinned = ordinary.read_bytes()
+        ordinary.write_bytes(b"ordinary dashboard bytes")
+        available = {file["file"]: {"size": len(pinned), "sha256": hashlib.sha256(pinned).hexdigest()}}
+        with patch.object(model_bits, "hub_files", return_value=(file["revision"], available)), \
+                patch.object(model_bits, "open_hub", return_value=io.BytesIO(pinned)):
+            compare.fetch_published(file)
+        self.assertEqual(ordinary.read_bytes(), b"ordinary dashboard bytes")
+        self.assertEqual(compare.published_source(file), compare.snapshot(file))
+        self.assertEqual((compare.snapshot(file) / file["file"]).read_bytes(), pinned)
+
+    def test_corrupt_mlx_config_is_repaired_before_type_check(self):
+        folder, file = self.published_mlx()
+        ref = folder.parent.parent / "refs/main"
+        ref.write_text("d" * 40)
+        config = folder / "config.json"
+        original = config.read_bytes()
+        config.write_text(json.dumps({**json.loads(original), "model_type": "corrupt_type"}))
+        available = {p.name: {"size": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                     for p in folder.iterdir()}
+        available["config.json"] = {"size": len(original), "sha256": hashlib.sha256(original).hexdigest()}
+        with patch.object(model_bits, "hub_files", return_value=(file["revision"], available)), \
+                patch.object(model_bits, "open_hub", return_value=io.BytesIO(original)):
+            rc, output, error = self.cli("test/toy", "--fetch")
+        self.assertEqual(rc, 0, error)
+        self.assertNotIn("Dropped mlx-swift", output)
+        self.assertEqual(config.read_bytes(), original)
+        self.assertEqual(ref.read_text(), "d" * 40)
+        with patch.object(compare, "submit_queue", return_value="queued"):
+            rc, _, error = self.cli("test/toy", "--private")
+        self.assertEqual(rc, 0, error)
+        self.assertIn("mlx-swift", {f["runtime"] for f in json.loads(
+            (self.private_record_dir() / "compare.json").read_text())["files"]})
+
+    def test_staged_home_preserves_existing_non_model_caches(self):
+        for relative in (".cache/runtime-shaders", "Library/Caches/Metal"):
+            cache = self.home / relative
+            cache.mkdir(parents=True)
+            (cache / "compiled").write_text("cached")
+        env, _ = self.queued_capture()
+        home = Path(env["BENCH_MODEL_HOME"])
+        for relative in (".cache/runtime-shaders", "Library/Caches/Metal"):
+            self.assertEqual((home / relative / "compiled").resolve(), self.home / relative / "compiled")
+
+    def test_staged_home_uses_existing_xdg_cache(self):
+        cache = self.home / "other-cache"
+        (cache / "runtime-shaders").mkdir(parents=True)
+        (cache / "runtime-shaders/compiled").write_text("cached")
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(cache)}):
+            env, args = self.queued_capture()
+        home = Path(env["BENCH_MODEL_HOME"])
+        self.assertEqual((home / ".cache/runtime-shaders/compiled").resolve(),
+                         cache / "runtime-shaders/compiled")
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 7}):
+            self.assertEqual(run_mac_matrix.main(args), 7)
+        self.assertEqual((cache / "runtime-shaders/compiled").read_text(), "cached")
+
+    def test_capture_and_report_fail_for_missing_runtime(self):
+        env, args = self.queued_capture()
+        directory = self.private_record_dir()
+        manifest = json.loads((directory / "compare.json").read_text())
+        file = next(f for f in manifest["files"] if f["runtime"] == "litert-lm")
+        record = {"id": "valid", "runtime": file["runtime"], "task": compare.TASKS[0],
+                  "model": {"id": file["model_id"], "hfRepoId": file["repo"], "primaryFile": file["file"]},
+                  "metrics": {"decodeTokensPerSecond": 20, "coldRun": False}}
+
+        def executor(*unused):
+            (directory / "record.jsonl").write_text(json.dumps(record))
+            self.write_screen(directory, [record], set())
+            return 0
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
+                patch.object(run_mac_matrix, "screen_campaign"), contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("llama.cpp", error.getvalue())
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual(rc, 2)
+        self.assertIn("llama.cpp", error)
+        self.assertIn("| litert-lm |", output)
+
+    def test_capture_and_report_name_all_runtimes_without_timings(self):
+        for metrics in (None, {"loadTimeSeconds": 1}, {"decodeTokensPerSecond": 0}):
+            with self.subTest(metrics=metrics):
+                env, args = self.queued_capture()
+                directory = self.private_record_dir()
+                manifest = json.loads((directory / "compare.json").read_text())
+
+                def executor(*unused):
+                    if metrics is not None:
+                        records = [{"id": f["runtime"], "runtime": f["runtime"],
+                                    "task": compare.TASKS[1], "model": {"id": f["model_id"]},
+                                    "metrics": metrics} for f in manifest["files"]]
+                        (directory / "records.jsonl").write_text("\n".join(map(json.dumps, records)))
+                    return 0
+                try:
+                    with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
+                            patch.object(run_mac_matrix, "screen_campaign"), contextlib.redirect_stderr(io.StringIO()) as error:
+                        self.assertEqual(run_mac_matrix.main(args), 2)
+                    self.assertIn("litert-lm", error.getvalue())
+                    self.assertIn("llama.cpp", error.getvalue())
+                    rc, _, error = self.cli("--report", str(directory))
+                    self.assertEqual(rc, 2)
+                    self.assertIn("litert-lm", error)
+                    self.assertIn("llama.cpp", error)
+                finally:
+                    shutil.rmtree(self.private_campaign())
 
     def test_linux_cpu(self):
         rc, _, error = self.cli("test/toy", "--device", "linux-cpu")
