@@ -12,7 +12,7 @@ import tempfile
 import subprocess
 import sys
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import compare
 import build_summary
@@ -741,6 +741,34 @@ class CompareTest(unittest.TestCase):
         self.assertTrue((directory / "compare.json").is_file())
         self.assertTrue(Path(args[args.index("--summary-dir") + 1]).is_dir())
 
+    def test_failed_restaging_can_be_retried(self):
+        env, args = self.queued_capture()
+        models = Path(env["BENCH_MODELS_DIR"])
+        stage = compare.stage_published
+        staged = []
+
+        def fail_second(file, root):
+            stage(file, root)
+            staged.append(file["runtime"])
+            if len(staged) == 2:
+                raise OSError("disk full")
+
+        execute = Mock(return_value=7)
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 7)
+            execute.reset_mock()
+            before = set(models.parent.iterdir())
+            with patch.object(compare, "stage_published", side_effect=fail_second):
+                self.assertEqual(run_mac_matrix.main(args), 2)
+            self.assertIn("disk full", error.getvalue())
+            execute.assert_not_called()
+            self.assertFalse(models.exists())
+            self.assertEqual(set(models.parent.iterdir()), before)
+            self.assertEqual(run_mac_matrix.main(args), 7)
+            execute.assert_called_once()
+            self.assertFalse(models.exists())
+
     def test_private_root(self):
         with patch.object(compare, "submit_queue", return_value="queued"):
             rc, _, error = self.cli("test/toy", "--private")
@@ -860,7 +888,7 @@ class CompareTest(unittest.TestCase):
                 patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: 0}), \
                 contextlib.redirect_stderr(io.StringIO()) as error:
             self.assertEqual(run_mac_matrix.main([str(cells), "--campaign", "one", "--executor", "fixture"]), 2)
-        self.assertIn("comparison capture requires BENCH_RAW_ROOT and --summary-dir", error.getvalue())
+        self.assertIn("ordinary runs cannot target a comparison campaign", error.getvalue())
 
     def test_private_shell_paths(self):
         cells = self.work / "matrix.cells"
@@ -1193,7 +1221,9 @@ class CompareTest(unittest.TestCase):
         (campaign / "text_screen.json").write_text(json.dumps({"schema": "text-screen.v1", "cells": cells}))
 
     def report_fixture(self):
-        with patch.object(compare, "submit_queue", return_value="queued"):
+        # These report tests exercise one task's aggregates and pairing rules.
+        with patch.object(compare, "submit_queue", return_value="queued"), \
+                patch.object(compare, "TASKS", compare.TASKS[:1]):
             rc, _, err = self.cli("test/toy", "--private")
         self.assertEqual(rc, 0, err)
         campaign = self.private_record_dir()
@@ -1247,7 +1277,7 @@ class CompareTest(unittest.TestCase):
         (campaign / "text_screen.json").unlink()
         rc, _, error = self.cli("--report", str(campaign))
         self.assertEqual(rc, 2)
-        self.assertIn("no comparison records found", error)
+        self.assertIn("incomplete comparison cells", error)
 
     def test_report_uses_returned_aggregates(self):
         campaign = self.report_fixture()
@@ -1329,7 +1359,7 @@ class CompareTest(unittest.TestCase):
         path.unlink()
         rc, _, error = self.cli("--report", str(campaign))
         self.assertEqual(rc, 2)
-        self.assertIn("no comparison records found", error)
+        self.assertIn("incomplete comparison cells", error)
 
     def test_report_requires_matching_record_artifact(self):
         campaign = self.report_fixture()
@@ -1427,7 +1457,7 @@ class CompareTest(unittest.TestCase):
                 records = [{**record, **change} for record in original]
                 path.write_text("\n".join(map(json.dumps, records)) + "\n")
                 rc, output, error = self.cli("--report", str(campaign))
-                self.assertEqual(rc, 0, error)
+                self.assertEqual(rc, 2 if "task" in change else 0, error)
                 self.assertIn("| litert-lm |", output)
                 self.assertIn("| llama.cpp |", output)
                 self.assertNotIn("LiteRT-LM /", output)
@@ -1474,7 +1504,7 @@ class CompareTest(unittest.TestCase):
         self.assertIn("campaign directory containing compare.json", error)
         self.assertNotIn("LiteRT-LM /", output)
 
-    def test_ordinary_empty_comparison_folder_can_run(self):
+    def test_ordinary_empty_comparison_folder_is_refused(self):
         cells = self.work / "matrix.cells"
         cells.write_text(model_list.MAC_ANCHOR + "\n")
         directory = self.repo / "results/raw/one"
@@ -1484,10 +1514,19 @@ class CompareTest(unittest.TestCase):
         for key in ("BENCH_RAW_ROOT", "BENCH_MODEL_HOME"):
             env.pop(key, None)
         calls = []
-        with patch.dict(os.environ, env, clear=True), patch.object(run_mac_matrix, "REPO", self.repo), \
-                patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: calls.append(a) or 0}):
-            self.assertEqual(run_mac_matrix.main([str(cells), "--campaign", "one", "--executor", "fixture"]), 0)
-        self.assertEqual(len(calls), 1)
+        for root in (None, str(directory.parent)):
+            for dry_run in (False, True):
+                with self.subTest(root=root, dry_run=dry_run):
+                    if root:
+                        env["BENCH_RAW_ROOT"] = root
+                    with patch.dict(os.environ, env, clear=True), patch.object(run_mac_matrix, "REPO", self.repo), \
+                            patch.dict(run_mac_matrix.EXECUTORS, {"fixture": lambda *a: calls.append(a) or 0}), \
+                            contextlib.redirect_stderr(io.StringIO()) as error:
+                        args = [str(cells), "--campaign", "one", "--executor", "fixture"]
+                        self.assertEqual(run_mac_matrix.main(args + (["--dry-run"] if dry_run else [])), 2)
+                    self.assertIn("comparison campaign", error.getvalue())
+                    self.assertEqual(len(error.getvalue().splitlines()), 1)
+        self.assertEqual(calls, [])
 
     def test_ordinary_usage_error_has_no_cleanup_option(self):
         env = dict(os.environ)
@@ -1632,6 +1671,65 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("llama.cpp", error)
         self.assertIn("| litert-lm |", output)
+
+    def test_capture_and_report_require_warm_measurements_in_each_requested_cell(self):
+        cases = {
+            "missing": None,
+            "cold": {"coldRun": True},
+            "first-ever": {"firstEver": True},
+            "unknown-regime": {"coldRun": None},
+            "missing-prefill": {"promptTokensPerSecond": None},
+            "zero-decode": {"decodeTokensPerSecond": 0},
+            "negative-prefill": {"promptTokensPerSecond": -1},
+            "infinite-decode": {"decodeTokensPerSecond": float("inf")},
+            "nan-prefill": {"promptTokensPerSecond": float("nan")},
+            "failed-text": {},
+            "unchecked-text": {},
+        }
+        for case, change in cases.items():
+            with self.subTest(case=case):
+                env, args = self.queued_capture()
+                directory = self.private_record_dir()
+                manifest = json.loads((directory / "compare.json").read_text())
+                missing, records, screened, failed = [], [], [], set()
+                for file, task in zip(manifest["files"], compare.TASKS):
+                    # Leave one good task for each runtime, even when the other is incomplete.
+                    bad_task = compare.TASKS[0] if case.endswith("text") else task
+                    missing.append(f"{file['runtime']} {file['model_id']} {bad_task}")
+                    for requested_task in compare.TASKS:
+                        bad = requested_task == bad_task
+                        if bad and change is None:
+                            continue
+                        metrics = {"coldRun": False, "promptTokensPerSecond": 100, "decodeTokensPerSecond": 20}
+                        if bad:
+                            metrics.update(change)
+                        record = {"id": f"{file['runtime']}-{requested_task}", "runtime": file["runtime"],
+                                  "task": requested_task, "model": {"id": file["model_id"]},
+                                  "device": {"systemName": "macOS", "modelIdentifier": "MacFixture"},
+                                  "metrics": metrics}
+                        records.append(record)
+                        if not (bad and case == "unchecked-text"):
+                            screened.append(record)
+                        if bad and case == "failed-text":
+                            failed.add(record["id"])
+
+                def executor(*unused):
+                    (directory / "records.jsonl").write_text("\n".join(map(json.dumps, records)))
+                    self.write_screen(directory, screened, failed)
+                    return 0
+
+                try:
+                    with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": executor}), \
+                            patch.object(run_mac_matrix, "screen_campaign"), contextlib.redirect_stderr(io.StringIO()) as error, \
+                            contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(run_mac_matrix.main(args), 2)
+                    expected = "incomplete comparison cells: " + ", ".join(sorted(missing))
+                    self.assertEqual(error.getvalue().strip(), "run_mac_matrix: " + expected)
+                    rc, _, error = self.cli("--report", str(directory))
+                    self.assertEqual(rc, 2)
+                    self.assertTrue(error.strip().endswith(expected), error)
+                finally:
+                    shutil.rmtree(self.private_campaign())
 
     def test_capture_and_report_name_all_runtimes_without_timings(self):
         for metrics in (None, {"loadTimeSeconds": 1}, {"decodeTokensPerSecond": 0}):

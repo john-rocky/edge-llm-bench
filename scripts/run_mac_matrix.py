@@ -153,7 +153,7 @@ def mlx_capture_revision(file):
 
 
 def validate_capture_manifest(manifest, cells):
-    """Validate the selected arms and the cells that will actually be launched."""
+    """Validate the selected arms and return the requested comparison cells."""
     import model_files
 
     files = manifest.get("files")
@@ -171,14 +171,19 @@ def validate_capture_manifest(manifest, cells):
     identities = {(file["runtime"], file["model_id"]) for file in capture_files(manifest)}
     if len(identities) != len(capture_files(manifest)):
         raise ValueError("invalid comparison manifest: duplicate arms")
+    selected = {(file["runtime"], file["model_id"]) for file in files}
     requested = set()
+    requested_cells = set()
     for path in cells:
         for line in mac_rows(path):
-            _, runtime, model_id, *_ = line.split()
+            _, runtime, model_id, task, *options = line.split()
             requested.add((runtime, model_id))
+            if (runtime, model_id) in selected and "anchor=1" not in options:
+                requested_cells.add((runtime, model_id, task))
     if requested != identities:
         raise ValueError("comparison cells do not match the manifest: " +
                          ", ".join(f"{rt} {mid}" for rt, mid in sorted(requested ^ identities)))
+    return [list(cell) for cell in sorted(requested_cells)]
 
 
 def verify_artifacts(manifest):
@@ -344,9 +349,12 @@ def main(argv=None):
         ap.error("no mac rows in " + ", ".join(map(str, args.cells)))
     campaign = args.campaign or os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-mac-matrix"
     campaign_dir = raw_root() / campaign
+    comparison = args.cleanup_staged or os.environ.get("BENCH_MODEL_HOME")
+    if not comparison and (campaign_dir / "compare.json").is_file():
+        print("run_mac_matrix: ordinary runs cannot target a comparison campaign", file=sys.stderr)
+        return 2
     if not os.environ.get("BENCH_RAW_ROOT"):
-        if not args.dry_run and (args.cleanup_staged or os.environ.get("BENCH_MODEL_HOME") or
-                ((campaign_dir / "compare.json").is_file() and any(campaign_records(campaign_dir)))):
+        if not args.dry_run and comparison:
             print("run_mac_matrix: comparison capture requires BENCH_RAW_ROOT and --summary-dir", file=sys.stderr)
             return 2
         return EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
@@ -369,11 +377,11 @@ def main(argv=None):
             manifest = json.loads(manifest_path.read_text())
             if not isinstance(manifest, dict):
                 raise ValueError(f"{manifest_path}: invalid comparison manifest")
-        if (args.cleanup_staged or os.environ.get("BENCH_MODEL_HOME")) and manifest is None:
+        if comparison and manifest is None:
             raise ValueError("comparison capture requires a comparison manifest")
         hashes = {}
         if manifest is not None:
-            validate_capture_manifest(manifest, args.cells)
+            requested_cells = validate_capture_manifest(manifest, args.cells)
             if any(campaign_records(campaign_dir)):
                 raise ValueError(f"{campaign_dir}: cannot resume a comparison with existing records; start a new campaign")
             if args.summary_dir is None:
@@ -395,6 +403,13 @@ def main(argv=None):
                 from compare import stage_models
                 stage_models(models, capture_files(manifest))
             verified = verify_artifacts(manifest)
+            if manifest.get("requested_cells") != requested_cells:
+                # Preserve the cells actually launched, including on an incomplete capture.
+                from bench_common import atomic_write
+                manifest["requested_cells"] = requested_cells
+                with atomic_write(manifest_path, "w") as stream:
+                    json.dump(manifest, stream, indent=2)
+                    stream.write("\n")
         rc = EXECUTORS[args.executor](args.cells, campaign, campaign_dir, args)
         # A rejected preflight or a launch exception leaves prepared inputs intact.
         cleanup = models
@@ -428,8 +443,8 @@ def main(argv=None):
             path, count = build_records_summary(directory, args.summary_dir, root, roots)
             print(f"Summary: {path} ({count} rows)")
         if manifest is not None:
-            from compare import comparison_rows, require_measured_runtimes
-            require_measured_runtimes(manifest, comparison_rows(campaign_dir, manifest, hashes))
+            from compare import comparison_rows, require_measured_cells
+            require_measured_cells(manifest, comparison_rows(campaign_dir, manifest, hashes))
         return 0
     except (OSError, ValueError, KeyError, TypeError) as exc:
         print(f"run_mac_matrix: {exc}", file=sys.stderr)

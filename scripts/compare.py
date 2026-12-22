@@ -18,6 +18,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import uuid
 from urllib.parse import quote
 
@@ -591,8 +592,19 @@ def fetch_command(args):
 
 
 def stage_models(root, files):
+    """Publish the complete, verified staging directory in one rename."""
+    if root.exists() or root.is_symlink():
+        raise FileExistsError(root)
+    with tempfile.TemporaryDirectory(prefix=f".{root.name}-", dir=root.parent) as temp:
+        staged_root = Path(temp)
+        populate_models(staged_root, files)
+        staged_root.rename(root)
+    for file in files:
+        file["capture_sha256"] = file["sha256"]
+
+
+def populate_models(root, files):
     """Populate only campaign-owned models, including the CLI's default home layouts."""
-    root.mkdir()
     for file in files:
         if "local" in file:
             stage_local(file, root)
@@ -602,7 +614,6 @@ def stage_models(root, files):
         digest = answer_check.content_key(staged)
         if digest != file["sha256"]:
             raise ValueError(f"{file['ref']}: staged artifact does not match selected content")
-        file["capture_sha256"] = digest
 
     # The binary's Foundation Documents lookup and HubClient's default cache
     # lookup both derive from its home directory. Only the child process gets
@@ -617,20 +628,21 @@ def stage_models(root, files):
         (repo / "refs").mkdir(parents=True)
         (repo / "refs/main").write_text(revision)
         (repo / "snapshots").mkdir()
-        (repo / "snapshots" / revision).symlink_to(run_mac_matrix.artifact_path(root, file),
-                                                   target_is_directory=True)
+        snapshot = repo / "snapshots" / revision
+        snapshot.symlink_to(os.path.relpath(run_mac_matrix.artifact_path(root, file), snapshot.parent),
+                            target_is_directory=True)
     make_model_home(home, root, cache)
 
 
 def make_model_home(home, models, cache):
     documents = home / "Documents"
     documents.mkdir(parents=True)
-    (documents / "models").symlink_to(models, target_is_directory=True)
+    (documents / "models").symlink_to(os.path.relpath(models, documents), target_is_directory=True)
     for parent in (home / ".cache/huggingface", home / "Library/Caches/huggingface"):
         parent.mkdir(parents=True, exist_ok=True)
         hub = parent / "hub"
         if hub != cache:
-            hub.symlink_to(cache, target_is_directory=True)
+            hub.symlink_to(os.path.relpath(cache, hub.parent), target_is_directory=True)
     # Keep existing runtime caches available through both home-relative cache
     # layouts. Hugging Face is the exception: it must see only pinned inputs.
     real_home = Path.home()
@@ -663,18 +675,13 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
             if source is None:
                 raise ValueError(f"{file['ref']}: local model missing or incomplete; run compare --fetch")
             file["source_directory"] = str(source.resolve())
-    try:
-        stage_models(plan / "models", files)
-    except (OSError, ValueError):
-        if (plan / "models").is_dir():
-            shutil.rmtree(plan / "models")
-        raise
+    stage_models(plan / "models", files)
     campaign_dir = raw / campaign
     campaign_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
-    (campaign_dir / "compare.json").write_text(json.dumps(
-        {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
-         "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped},
-        indent=2) + "\n")
+    manifest = {"base": model["base"], "set": target_set, "thinking": model.get("thinking"), "files": selected,
+                "catalog_sha256": answer_check.sha256(plan / "catalog.json"), "anchor": anchor, "dropped": dropped}
+    manifest["requested_cells"] = run_mac_matrix.validate_capture_manifest(manifest, [plan / "compare.cells"])
+    (campaign_dir / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 def prepare(args):
@@ -808,21 +815,27 @@ def comparison_rows(directory, manifest, hashes):
         yield row, record
 
 
-def require_measured_runtimes(manifest, rows):
-    """Fail if a selected arm has no usable timing record (the anchor is separate)."""
+def require_measured_cells(manifest, rows):
+    """Require a usable warm run with both timing rates in every requested cell."""
+    # Older plans requested both standard tasks for each selected arm.
+    requested = manifest.get("requested_cells")
+    if requested is None:
+        requested = [(f["runtime"], f["model_id"], task) for f in manifest["files"] for task in TASKS]
+    requested = {tuple(cell) for cell in requested}
     measured = set()
     for row, _ in rows:
-        if (row["first_ever"] or (row["text_check"] or "").startswith("FAIL")
+        text_check = row["text_check"] or ""
+        if (row["cold_run"] is not False or row["first_ever"] or text_check.startswith("FAIL")
+                or (row["task"].startswith(("short-chat", "long-context-")) and not text_check.startswith("PASS"))
                 or row["backend_registered"] == "false"
                 or (row["cpu_capped"] == "true" and not render_leaderboard.shallow_cap(build_summary.as_csv_row(row)))):
             continue
-        if any(not isinstance(row[key], bool) and valid_time(row[key]) and row[key] > 0
+        if all(not isinstance(row[key], bool) and valid_time(row[key]) and row[key] > 0
                for key in ("prefill_tps", "decode_tps")):
-            measured.add((row["runtime"], row["model_id"]))
-    missing = sorted({f["runtime"] for f in manifest["files"]
-                      if (f["runtime"], f["model_id"]) not in measured})
+            measured.add((row["runtime"], row["model_id"], row["task"]))
+    missing = sorted(requested - measured)
     if missing:
-        raise ValueError("no comparison records found with valid measurements for runtime(s): " + ", ".join(missing))
+        raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
 
 
 def report_campaign(directory):
@@ -873,7 +886,7 @@ def report_campaign(directory):
                 print(f"LiteRT-LM / {other} ({ref} / {other_ref}): "
                       f"prefill {number(prefill / p if prefill is not None and p else None)}x, "
                       f"decode {number(decode / d if decode is not None and d else None)}x")
-    require_measured_runtimes(manifest, records)
+    require_measured_cells(manifest, records)
     return bool(groups)
 
 
