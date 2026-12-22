@@ -77,11 +77,12 @@ def write_target(path, root):
     return target
 
 
-def comparison_summary_target(path, root):
-    """A comparison never rewrites the repository's summaries (CLAUDE.md: those are rebuilt from the git index)."""
+def comparison_summary_target(path, root, campaign):
+    """A comparison writes its summary only in its own folder, never the repository's summaries
+    (CLAUDE.md: those are rebuilt from the git index) or another campaign's."""
     target = write_target(path, root)
-    if target.is_relative_to(REPO.resolve()):
-        raise ValueError(f"comparison summary must be outside the repository: {path}")
+    if not target.is_relative_to(comparison_root(campaign)):
+        raise ValueError(f"comparison summary must be in the campaign's own folder: {path}")
     return target
 
 
@@ -182,15 +183,19 @@ def validate_capture_manifest(manifest, cells):
     selected = {(file["runtime"], file["model_id"]) for file in files}
     requested = set()
     requested_cells = set()
+    selected_cells = set()
     for path in cells:
         for line in mac_rows(path):
             _, runtime, model_id, task, *options = line.split()
             requested.add((runtime, model_id))
-            if (runtime, model_id) in selected and "anchor=1" not in options:
-                # Completion and the report key cells by runtime, model and task only.
-                if (runtime, model_id, task) in requested_cells:
+            if (runtime, model_id) in selected:
+                # Completion and the report key a selected arm's records by runtime, model and task
+                # only, so its rows (an anchor-marked one too) name each task once.
+                if (runtime, model_id, task) in selected_cells:
                     raise ValueError(f"comparison cells repeat {runtime} {model_id} {task}")
-                requested_cells.add((runtime, model_id, task))
+                selected_cells.add((runtime, model_id, task))
+                if "anchor=1" not in options:
+                    requested_cells.add((runtime, model_id, task))
     if requested != identities:
         raise ValueError("comparison cells do not match the manifest: " +
                          ", ".join(f"{rt} {mid}" for rt, mid in sorted(requested ^ identities)))
@@ -401,7 +406,7 @@ def main(argv=None):
                 raise ValueError("comparison capture requires a text screen and summary")
             if not os.environ.get("BENCH_MODEL_HOME"):
                 raise ValueError("comparison capture requires BENCH_MODEL_HOME")
-            summary_target = comparison_summary_target(args.summary_dir, root)
+            summary_target = comparison_summary_target(args.summary_dir, root, campaign)
             for parent in (summary_target, *summary_target.parents):
                 if parent.exists() and not parent.is_dir():
                     raise ValueError(f"summary directory is not a directory: {parent}")
@@ -455,7 +460,7 @@ def main(argv=None):
                 roots = [str(campaign_dir.parent)]
                 directory = campaign_dir
             if manifest is not None:
-                comparison_summary_target(args.summary_dir / "device-runs.csv", root)
+                comparison_summary_target(args.summary_dir / "device-runs.csv", root, campaign)
             path, count = build_records_summary(directory, args.summary_dir, root, roots,
                                                 comparison=manifest is not None)
             print(f"Summary: {path} ({count} rows)")

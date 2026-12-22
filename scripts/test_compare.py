@@ -231,11 +231,16 @@ class CompareTest(unittest.TestCase):
                 patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
                 patch.object(run_mac_matrix, "screen_campaign"), \
                 contextlib.redirect_stderr(io.StringIO()) as error, contextlib.redirect_stdout(io.StringIO()):
-            inside = list(args)
-            inside[inside.index("--summary-dir") + 1] = str(public)
-            self.assertEqual(run_mac_matrix.main(inside), 2)
-            self.assertIn("comparison summary must be outside the repository", error.getvalue())
-            execute.assert_not_called()
+            other = self.private / "2026-12-01-compare-other-mac/summary"
+            other.mkdir(parents=True)
+            (other / "device-runs.csv").write_text("other\n")
+            for target in (public, other):
+                elsewhere = list(args)
+                elsewhere[elsewhere.index("--summary-dir") + 1] = str(target)
+                self.assertEqual(run_mac_matrix.main(elsewhere), 2)
+                execute.assert_not_called()
+            self.assertEqual(error.getvalue().count("comparison summary must be in the campaign's own folder"), 2)
+            self.assertEqual((other / "device-runs.csv").read_text(), "other\n")
             # No records: the capture is incomplete, and its summary covers only its own campaign.
             self.assertEqual(run_mac_matrix.main(args), 2)
             execute.assert_called_once()
@@ -247,15 +252,19 @@ class CompareTest(unittest.TestCase):
     def test_comparison_cells_repeating_a_cell_are_refused(self):
         env, args = self.queued_capture()
         cells = Path(args[0])
-        row = next(line for line in cells.read_text().splitlines()
+        original = cells.read_text()
+        row = next(line for line in original.splitlines()
                    if line.startswith("mac ") and "anchor=1" not in line)
-        cells.write_text(cells.read_text() + row.replace("context-tokens=2048", "context-tokens=4096") + "\n")
         execute = Mock(return_value=0)
-        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
-                contextlib.redirect_stderr(io.StringIO()) as error:
-            self.assertEqual(run_mac_matrix.main(args), 2)
-        self.assertIn("comparison cells repeat " + " ".join(row.split()[1:4]), error.getvalue())
-        execute.assert_not_called()
+        # A second row of a selected arm's task, plain or marked as an anchor, at another allocation.
+        for extra in ("", " anchor=1"):
+            with self.subTest(extra=extra):
+                cells.write_text(original + row.replace("context-tokens=2048", "context-tokens=4096") + extra + "\n")
+                with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                        contextlib.redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(run_mac_matrix.main(args), 2)
+                self.assertIn("comparison cells repeat " + " ".join(row.split()[1:4]), error.getvalue())
+                execute.assert_not_called()
 
     def published_mlx(self, model_type="qwen3"):
         repo = "test/toy-mlx"
