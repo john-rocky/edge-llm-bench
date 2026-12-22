@@ -320,6 +320,8 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 
 
 # --- Nemotron 3.5 Bolt E4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
+# --- Nemotron 3.5 Bolt E4B w4: no rows, no file that passed the answer check: mlx-swift
+
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Granite 4.2 8B w4e8: no rows, iphone18pro: the largest file is 5.7 GB, over this device's 5.0 GB

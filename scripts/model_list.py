@@ -226,7 +226,7 @@ def merge_files(old: list[dict], found: list[dict]) -> list[dict]:
 
 
 def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert_repos=None, quiet=False,
-        exclude=frozenset(), known: dict | None = None) -> dict:
+        exclude=frozenset(), known: dict | None = None, mlx_repos=()) -> dict:
     """`litert_repos`: the LiteRT-LM repos that hold this model under another name; None keeps the ones listed before
     (the add command), a list replaces them (intake, which knows what is published now)."""
     save_bits = known is None
@@ -239,9 +239,10 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     if entry is not None and params_now:
         entry["params_b"] = round(params_now / 1e9, 2)
     litert = sorted((entry or {}).get("litert_repos", []) if litert_repos is None else set(litert_repos))
+    mlx = sorted({*(entry or {}).get("mlx_repos", []), *mlx_repos})
     keep = {ref_of(f) for f in (entry or {}).get("files", [])}
     found = model_files.line_up(base, known, (lambda s: None) if quiet else lambda s: print(s, file=sys.stderr, flush=True),
-                                litert, keep, exclude)
+                                litert, keep, exclude, mlx)
     if save_bits:
         write_if_changed(model_files.BITS_FILE, json.dumps(dict(sorted(known.items())), indent=1) + "\n")
     now = read_licence(base, today, hub_info)
@@ -271,6 +272,8 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     entry["unread"] = found["unread"]
     if litert or litert_repos is not None:
         entry["litert_repos"] = litert
+    if mlx:
+        entry["mlx_repos"] = mlx
     return entry
 
 
@@ -972,6 +975,9 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
         for x in m.get("litert_repos", []):
             if model_files.made_repo(x):
                 errors.append(f"{where}: litert_repos names {x}, a repo made for the bench, which holds no LiteRT-LM file")
+        errors += [f"{where}: mlx_repos names {x}, not an MLX repo of this model by its name" for x in m.get("mlx_repos", [])
+                   if not model_files.named_mlx(x, m["base"])]
+        errors += [f"{where}: mlx_repos names {x} twice" for x in twice(x.lower() for x in m.get("mlx_repos", []))]
         own = {x for x in {f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))
                if not model_files.made_repo(x)}
         for x in m.get("follow", []):
@@ -1180,6 +1186,7 @@ def main() -> int:
     p.add_argument("base")
     p.add_argument("--why", action="append", required=True, choices=sorted(WHY))
     p.add_argument("--name")
+    p.add_argument("--mlx-repo", action="append", default=[], help="an MLX repo of another account that a person read")
     p = sub.add_parser("answer")
     p.add_argument("records", nargs="+", type=Path, help="records of scripts/answer_check.py, inside this repo")
     p = sub.add_parser("intake", help="propose: what the Hub would add to or change in the list; writes nothing")
@@ -1206,7 +1213,11 @@ def main() -> int:
     known = None
     if a.cmd == "add":
         known = json.loads(model_files.BITS_FILE.read_text()) if model_files.BITS_FILE.exists() else {}
-        m = add(d, a.base, a.why, a.name, today, known=known)
+        if bad := [x for x in a.mlx_repo if not model_files.named_mlx(x, a.base)]:
+            ap.error(f"--mlx-repo {bad[0]}: not ORG/NAME of an MLX repo named as {a.base}")
+        # the Hub's own spelling; a repo that is not there stops here, before anything is written
+        named = [model_bits.hub_json(f"models/{x}")["id"] for x in a.mlx_repo]
+        m = add(d, a.base, a.why, a.name, today, known=known, mlx_repos=named)
         say(m)
     if a.cmd == "intake":  # a proposal only: a person adds a model with the add command
         if a.out and a.out.resolve().is_relative_to(ROOT.resolve()):

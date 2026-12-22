@@ -10383,6 +10383,154 @@
    "base_revision": "f42033d1f1cbbb6c01610ee05d33644e7a611f49"
   },
   {
+   "id": "nvidia-nemotron-3.5-bolt-e4b-bf16",
+   "name": "Nemotron 3.5 Bolt E4B",
+   "base": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16",
+   "base_revision": "45cdd367821cb229f1484dfa665954f738f710dc",
+   "released": "2026-10-05",
+   "params_b": 8.0,
+   "why": [
+    "aa-desktop",
+    "aa-phone"
+   ],
+   "added": "2026-12-22",
+   "licence": {
+    "tag": "other",
+    "file": null,
+    "sha256": null,
+    "texts": {},
+    "read": "2026-12-22",
+    "declared": null,
+    "note": "no licence file; the README at revision 45cdd367 says \"Use of this model is governed by the OpenMDW License Agreement, version 1.1\", linking github.com/OpenMDW/OpenMDW 1.1/LICENSE.OpenMDW-1.1 (sha256 2ab44b68365473c112f5092211a38f231cb23e50de68b75a13369adbd76a74df, whole text read): dealing in the model is permitted without restriction; a distribution keeps a copy of the agreement and the notices of origin; the rights end for whoever files a patent or copyright suit over the model materials, unless in answer to one brought first. The README also says the model is post-trained on Gemma 4, whose use it puts under the Apache License 2.0",
+    "history": []
+   },
+   "thinking": null,
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B",
+     "file": "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm",
+     "revision": "f6dc96112135577cf8e37b039b061da9dbe0a4bb",
+     "sha256": "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8",
+     "shards": 1,
+     "bytes": 4404805632,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/litert-lm__litert-community_NVIDIA-Nemotron-3.5-Bolt-E4B_NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm__cpu__2026-12-22T170717.917854.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "ggml-org/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF",
+     "file": "NVIDIA-Nemotron-3.5-Bolt-E4B-Q8_0.gguf",
+     "revision": "7d73a6d3071674a4600b03ba49cfb975e13bd820",
+     "sha256": "0c0a29a1660ce33bb26e41c7967448682776121c6ab149bfc64398a6cb7a972e",
+     "shards": 1,
+     "bytes": 8003720576,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "mlboydaisuke/edge-llm-bench-files",
+     "file": "NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf",
+     "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
+     "sha256": "67806e5f77ccd051a6405ff78d780d1a4dffa3768f8148870c7a603573bc978d",
+     "shards": 1,
+     "bytes": 4286256544,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/llama.cpp__mlboydaisuke_edge-llm-bench-files_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16_NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf__cpu__2026-12-22T180624.246133.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit",
+     "file": "",
+     "revision": "4274caa99dbacb12cbbca9bd9595a5063a33880f",
+     "sha256": "eac885489a0ac97739efa14b0563b698d152382ad12db1f727f64510cf02d4a6",
+     "shards": 1,
+     "bytes": 4198925877,
+     "set": "w4",
+     "answers": {}
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-8bit",
+     "file": "",
+     "revision": "210cb1bbd2107dc871cb3a4a23155d914077be94",
+     "sha256": "d4ef58fcc9f8f7f6b828ccdf0b048934f1e83d8a2ea855a921635d042efa39b1",
+     "shards": 1,
+     "bytes": 7930152848,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
+   "sets": {
+    "w4": {
+     "litert-lm": [
+      "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm"
+     ],
+     "llama.cpp": [
+      "mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf"
+     ],
+     "mlx-swift": [
+      "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit"
+     ]
+    },
+    "w8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": [
+      "ggml-org/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/NVIDIA-Nemotron-3.5-Bolt-E4B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-8bit"
+     ]
+    },
+    "w4e8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group"
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    },
+    "w4h8": {
+     "litert-lm": {
+      "missing": "no public file at these bits in every group"
+     },
+     "llama.cpp": {
+      "missing": "no public file at these bits in every group"
+     },
+     "mlx-swift": {
+      "missing": "no public file at these bits in every group"
+     }
+    }
+   },
+   "skip": {},
+   "weekly_round": false,
+   "unread": [],
+   "mlx_repos": [
+    "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit",
+    "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-8bit"
+   ]
+  },
+  {
    "id": "lfm2.5-8b-a1b",
    "name": "LFM2.5-8B-A1B",
    "base": "LiquidAI/LFM2.5-8B-A1B",

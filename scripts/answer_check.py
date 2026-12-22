@@ -143,10 +143,15 @@ LATEX_WATER = {f"{w}" for h, o in (("H", "O"), ("\\text{H}", "\\text{O}"), ("\\m
     | {f"{c}{{{w}}}" for c in ("\\text", "\\mathrm", "\\rm") for w in ("H_2O", "H_{2}O", "H2O")}
 
 
+def unmarked(text: str) -> str:
+    """The text without Inkling's message marks; a text that holds any other mark stays as written."""
+    bare = MARKS.sub(" ", text)
+    return text if bare == text or re.search(r"<\|\w+\|>", bare) else bare.strip()
+
+
 def judge(text: str, want: str) -> bool:
     """The text after the last thought holds the expected word; a thought that never closed is no answer."""
-    bare = MARKS.sub(" ", text)
-    text = text if re.search(r"<\|\w+\|>", bare) else bare.strip()
+    text = unmarked(text)
     # a thought ends with </think>, or with a model's own form of it such as </ifm|think> (K2-Horizon)
     answer = re.split(r"</(?:[A-Za-z0-9_]+\|)?think>", text)[-1]
     if re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer):
@@ -208,7 +213,7 @@ def main() -> int:
     try:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
-                              "right": judge(r["text"], want), **({"marks_removed": True} if MARKS.search(r["text"]) else {})}
+                              "right": judge(r["text"], want), **({"marks_removed": True} if unmarked(r["text"]) != r["text"] else {})}
                              for (q, want), r in zip(QUESTIONS, answers)]
     except Exception as e:  # a file that does not load is a result, kept like any other
         record["error"] = f"{type(e).__name__}: {e}"[:2000]

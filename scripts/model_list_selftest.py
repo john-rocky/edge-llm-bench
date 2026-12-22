@@ -697,6 +697,8 @@ def main() -> int:
          ("<|message_model|><|content_thinking|>", "<|end_message|>"))],
        ["pass", "fail", "pass", "fail"], "the message marks a card tells an app to remove do not spoil an answer; other marks do")
     eq(ac.judge("4<|end_message|>2", "42"), False, "a mark between two digits does not join them")
+    eq([ac.unmarked(x) != x for x in ("<|content_text|>42<|end_message|>", "<|content_thinking|>42<|end_message|>", " 42 ")],
+       [True, False, False], "a record says marks_removed only when they were")
     eq([ac.verdict({"runtime": rt, "error": e, "answers": a}) for rt, e, a in (
         ("mlx-swift", "ValueError: Model type lfm3 not supported.", None),
         ("mlx-swift", "ValueError: Received 600 parameters not in model: \nlanguage_model.model.x", None),
@@ -788,6 +790,12 @@ def main() -> int:
        "a set the bits do not support is an error")
     eq(broken(lambda m: m["files"][0].update(sha256="0" * 64)), True, "a file whose bits were never read is an error")
     eq(broken(lambda m: m.update(why=[])), True, "a model with no reason is an error")
+    own = "other/" + d["models"][i]["base"].split("/")[1]
+    eq(broken(lambda m: m.update(mlx_repos=[own + "-MLX-4bit", own.upper() + "-MLX-4bit"])), True, "one repo in two spellings is refused")
+    for repo, bad in ((own + "-MLX-4bit", False), ("other/Another-Model-MLX-4bit", True), (own + "-MLX-4bit/", True), (own, True),
+                      (own + "-MLX-4bit/tree/main", True), (own.split("/")[1] + "-MLX-4bit", True), (d["models"][i]["base"], True),
+                      (mf.made_name(d["models"][i]["base"], "mlx-swift", "w4"), True)):
+        eq(broken(lambda m: m.update(mlx_repos=[repo])), bad, f"mlx_repos {repo} is {'refused' if bad else 'taken'}")
     for table, held in (("matrices/dashboard-samebits-v1-*.cells", ["minicpm5-2b"]), ("matrices/no-such-table.cells", [])):
         c = copy.deepcopy(d)
         for m in c["models"]:

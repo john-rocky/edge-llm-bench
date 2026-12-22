@@ -156,9 +156,19 @@ def made_repo(repo: str) -> bool:
                                  name.endswith(tuple(f"-{fmt}-{s}" for fmt in MADE_FORMATS.values() for s in SETS)))
 
 
-def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
+MLX_NAME = re.compile(r"[-_](mlx|[48]-?bit)$", re.I)
+
+
+def named_mlx(repo: str, base: str) -> bool:
+    """True for ORG/NAME of an MLX repo that a person may name for the base: the model's name plus a format or bit suffix,
+    and not a repo made for this bench."""
+    return bool(re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and MLX_NAME.search(repo)) and not made_repo(repo) \
+        and own_name("mlx-swift", repo, base)
+
+
+def candidates(base: str, litert_repos=(), mlx_repos=()) -> dict[str, list[tuple[str, str]]]:
     """{runtime: [(repo, file)]}; the file is '' for an MLX folder. `litert_repos`: repos known to hold this model
-    under another name."""
+    under another name. `mlx_repos`: MLX repos of other accounts a person read; the name rule holds for them too."""
     org, name = base.split("/")
     found: dict[str, list[tuple[str, str]]] = {r: [] for r in RUNTIMES + EXTRA_RUNTIMES}
     short = short_name(base)
@@ -179,8 +189,10 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     found["llama.cpp"] += [(MADE_REPO, f) for f in sorted(listing(MADE_REPO)) if made_file(f, base)]
     for author in dict.fromkeys((org, "mlx-community")):
         for repo in by_name(author):
-            if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
+            if MLX_NAME.search(repo) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
+    have = {r.lower() for r, _ in found["mlx-swift"]}
+    found["mlx-swift"] += [(r, "") for r in mlx_repos if named_mlx(r, base) and r.lower() not in have]
     made = search(MADE_MLX_OWNER, name)
     found["mlx-swift"] += [(r, "") for r in made if made_mlx(r, base)]
     for repo in dict.fromkeys([*made, *search("", f"{name}-ExecuTorch", base)]):
@@ -385,10 +397,10 @@ def sets_of(files: list[dict], known: dict) -> dict:
     return sets
 
 
-def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=(), exclude=frozenset()) -> dict:
+def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=(), exclude=frozenset(), mlx_repos=()) -> dict:
     """`exclude`: refs left out by a rule. Of two LiteRT-LM files with one content the smaller name stays."""
     files, unread = [], []
-    for runtime, found in candidates(base, litert_repos).items():
+    for runtime, found in candidates(base, litert_repos, mlx_repos).items():
         for repo, name in found:
             ref = f"{repo}/{name}".rstrip("/")
             if ref in exclude:

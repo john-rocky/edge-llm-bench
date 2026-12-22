@@ -947,6 +947,49 @@
    }
   }
  },
+ "0c0a29a1660ce33bb26e41c7967448682776121c6ab149bfc64398a6cb7a972e": {
+  "read_from": "ggml-org/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF/NVIDIA-Nemotron-3.5-Bolt-E4B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.528,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 8.552,
+    "width": "8",
+    "widths": {
+     "8": 0.9931,
+     "16": 0.0069
+    },
+    "forms": {
+     "Q8_0": 0.9931,
+     "BF16": 0.0069
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e": {
   "read_from": "litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4.litertlm",
   "format": "litertlm",
@@ -8602,6 +8645,49 @@
    }
   }
  },
+ "67806e5f77ccd051a6405ff78d780d1a4dffa3768f8148870c7a603573bc978d": {
+  "read_from": "mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf",
+  "format": "gguf",
+  "bpw": 4.542,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 4.58,
+    "width": "4",
+    "widths": {
+     "4": 0.9931,
+     "16": 0.0069
+    },
+    "forms": {
+     "Q4_0": 0.9931,
+     "BF16": 0.0069
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  }
+ },
  "679317a593cb043b18926ebaca0b94ca5eb3bf53351e4015267aca05f801abf0": {
   "read_from": "LiquidAI/LFM3-1.7B-MLX-8bit",
   "format": "mlx",
@@ -13968,6 +14054,60 @@
    }
   }
  },
+ "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8": {
+  "read_from": "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 4.29,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 3973382144,
+    "bpw": 4.504,
+    "width": "4",
+    "widths": {
+     "4": 0.9999,
+     "32": 0.0001
+    },
+    "forms": {
+     "INT4 block 32": 0.9999,
+     "FLOAT32": 0.0001
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 4.013,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 671088640,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 4.003,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 per channel": 1.0
+    }
+   }
+  }
+ },
  "ab211334af7a90d48f72c7e9b13dcc52a491f5236352797662e675433b19e079": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Thinking-MLX-8bit",
   "format": "mlx",
@@ -17256,6 +17396,47 @@
    }
   }
  },
+ "d4ef58fcc9f8f7f6b828ccdf0b048934f1e83d8a2ea855a921635d042efa39b1": {
+  "read_from": "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   }
+  }
+ },
  "d57542f8aea5d7639beba5fc4ae7f584754916f63ac5d5a69328c27f652f45da": {
   "read_from": "ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0.gguf",
   "format": "gguf",
@@ -18763,6 +18944,47 @@
     },
     "forms": {
      "8-bit group 64": 1.0
+    }
+   }
+  }
+ },
+ "eac885489a0ac97739efa14b0563b698d152382ad12db1f727f64510cf02d4a6": {
+  "read_from": "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit",
+  "format": "mlx",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
     }
    }
   }

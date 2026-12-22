@@ -225,6 +225,8 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- Nemotron 3.5 Bolt E4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
+# --- Nemotron 3.5 Bolt E4B w4: no rows, no file that passed the answer check: mlx-swift
+
 # --- LFM2.5-8B-A1B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- Granite 4.2 8B w4e8: no rows, s26: the largest file is 5.2 GB, over this device's 4.5 GB; pixel8a: the largest file is 5.2 GB, over this device's 2.2 GB; pixel11pro: the largest file is 5.2 GB, over this device's 4.5 GB
