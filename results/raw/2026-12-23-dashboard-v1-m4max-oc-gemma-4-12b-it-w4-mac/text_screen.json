@@ -1,0 +1,68 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-23T04:28:32+09:00",
+ "written_by": "scripts/session_check.py 3cead8ed5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm litert-community/gemma-4-12B-it-litert-lm long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Voice Interaction.** On-device AI processes audio signals instantly without the round-trip delay of a server. This allows for fluid,…",
+   "run_rules": {
+    "4AD2952E-A855-46DE-9F31-47FA1A87EC4B": [],
+    "7D982FB5-BF96-4132-8F9D-47E6C8B11B89": [],
+    "A290BE98-6A89-4A5C-A5E8-B9756646276B": [],
+    "C546F1F5-F7D5-4D6F-A081-478754D4E2A5": []
+   }
+  },
+  "llama.cpp unsloth/gemma-4-12b-it-GGUF/gemma-4-12b-it-Q4_0 long-context-1024-gen256 (b13368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency for Motion Control.** On-device AI can process sensor data and provide immediate feedback for tasks like AR overlays or gaming. Because …",
+   "run_rules": {
+    "1B10B2F9-9D90-4E68-8C5D-D146A224764D": [],
+    "23753313-9C84-46D6-902B-1CB00F2319E9": [],
+    "3A9A29B7-C8D0-494D-9FE0-C7E11B6A5929": [],
+    "83480275-FB21-4396-B157-598D2FEDAC21": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "8D178386-3969-4B47-B59D-012B09271CD5": [],
+    "AAB0EF0C-2B6B-4B93-817D-650D4344913C": [],
+    "CE370A29-2E41-46F7-B2CD-75D567068B99": []
+   }
+  },
+  "mlx-swift mlx-community/gemma-4-12B-it-4bit long-context-1024-gen256 (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Latency Response.** On-device AI can process inputs and provide immediate feedback without the delay of sending data to a server. This is critic…",
+   "run_rules": {
+    "12A847CE-AE55-4891-940E-A48E2F7288CC": [],
+    "4C8495E3-1021-41D5-BDEB-F83CD33DC88A": [],
+    "6C1FAFA5-8293-468B-8124-5160DFED1DCB": [],
+    "DB07CDE8-A227-4ACA-8942-898383450720": []
+   }
+  }
+ }
+}
