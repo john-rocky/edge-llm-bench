@@ -316,7 +316,7 @@ def yardstick():
 
 def queue_command(label, campaign, plan, raw, summary, hold, released=True):
     import dashboard_job  # this machine's queue tool lives outside the repo (BENCH_QUIET_TOOLS / LOCAL_PATHS)
-    queue = Path(dashboard_job.quiet_tools_dir() or ".") / "band_queue.py"
+    queue = Path(dashboard_job.quiet_tools_dir() or ".").expanduser() / "band_queue.py"
     lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
     home = plan / "models/.home"
     hf_home = home / ".cache/huggingface"
