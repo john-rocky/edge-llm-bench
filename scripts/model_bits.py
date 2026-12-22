@@ -340,7 +340,7 @@ ST_BITS = {"F32": 32, "F16": 16, "BF16": 16, "U32": 32, "I8": 8, "U8": 8, "I32":
 
 
 def mlx_group(name: str) -> str:
-    if "per_layer" in name and "embed" in name:
+    if "per_layer" in name and "embed" in name or ".ple.ple_embedding.ngram_embedding." in name:  # Gemma 4; Qwen4
         return "ple"
     if ("embed_tokens" in name or name.endswith("word_embeddings") or name.endswith(".wte")
             or name.endswith("backbone.embeddings")):  # nemotron_h names its embedding backbone.embeddings

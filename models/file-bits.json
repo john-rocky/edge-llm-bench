@@ -14821,6 +14821,64 @@
    }
   }
  },
+ "b61cc1a2d529281934ce80cedbf7a3133baeb42953609e8e157ceb5800157c21": {
+  "read_from": "ggml-org/Qwen4-35B-A3B-GGUF/Qwen4-35B-A3B-Q4_K-00001-of-00003.gguf",
+  "format": "gguf",
+  "bpw": 4.738,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 34018689024,
+    "bpw": 4.769,
+    "width": "mixed",
+    "widths": {
+     "4": 0.9469,
+     "8": 0.0469,
+     "16": 0.0056,
+     "32": 0.0006
+    },
+    "forms": {
+     "Q4_K": 0.9469,
+     "Q8_0": 0.0469,
+     "BF16": 0.0056,
+     "F32": 0.0006
+    }
+   },
+   "embedding": {
+    "weights": 508559360,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "head": {
+    "weights": 508559360,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 20480458752,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "IQ4_NL": 1.0
+    }
+   }
+  }
+ },
  "b7739ac36c81bb412f93127e5c3ec3af636bd52ef656ea8c4a88289bf9df5608": {
   "read_from": "LiquidAI/LFM2.5-1.2B-Thinking-GGUF/LFM2.5-1.2B-Thinking-Q4_0.gguf",
   "format": "gguf",
@@ -16029,16 +16087,16 @@
   "tied_head": false,
   "groups": {
    "body": {
-    "weights": 54499084032,
-    "bpw": 4.504,
+    "weights": 34018689024,
+    "bpw": 4.507,
     "width": "4",
     "widths": {
-     "4": 0.9996,
-     "16": 0.0004
+     "4": 0.9994,
+     "16": 0.0006
     },
     "forms": {
-     "4-bit group 64": 0.9996,
-     "BF16": 0.0004
+     "4-bit group 64": 0.9994,
+     "BF16": 0.0006
     }
    },
    "embedding": {
@@ -16054,6 +16112,17 @@
    },
    "head": {
     "weights": 508559360,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 64": 1.0
+    }
+   },
+   "ple": {
+    "weights": 20480395008,
     "bpw": 4.5,
     "width": "4",
     "widths": {
@@ -16860,7 +16929,7 @@
   "tied_head": false,
   "groups": {
    "body": {
-    "weights": 54496526336,
+    "weights": 34016067584,
     "bpw": 8.5,
     "width": "8",
     "widths": {
@@ -16883,6 +16952,17 @@
    },
    "head": {
     "weights": 508559360,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "ple": {
+    "weights": 20480458752,
     "bpw": 8.5,
     "width": "8",
     "widths": {

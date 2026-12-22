@@ -618,6 +618,8 @@ def main() -> int:
         except ValueError as e:
             got = "not read" in str(e)
         eq(got, True, "one and a half shared layers stop the reading")
+        eq([mb.mlx_group("model.layers.3.ple." + x) for x in ("ple_embedding.ngram_embedding.7", "key_proj", "value_proj")],
+           ["ple", "body", "body"], "Qwen4's n-gram tables are per-layer tables; the projections beside them are not")
         before = ac.content_key(tmp / "m4")
         (tmp / "m4" / "chat_template.jinja").write_text("x")
         eq(ac.content_key(tmp / "m4") != before, True, "an MLX folder's content covers its template")

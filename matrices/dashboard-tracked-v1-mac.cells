@@ -102,7 +102,7 @@ mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int
 
 # --- Gemma 4 E2B w8: no rows, no file that passed the answer check: litert-lm
 
-# --- Gemma 4 E4B w8: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Gemma 4 E4B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- Gemma 4 26B A4B w4 ---
 #   litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm revision 788bd329d7d4 content 458a7fef09df
@@ -137,4 +137,4 @@ mac litert-lm litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4 native-benchma
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.8-27B-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Qwen4 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Qwen4 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
