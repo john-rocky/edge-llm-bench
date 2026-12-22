@@ -330,6 +330,19 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite/gemma-4-E2B-it-ropecomposite",
+   "displayName": "Gemma 4 E2B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
+   "hfRepoId": "mlboydaisuke/gemma-4-E2B-it-litert-lm-rope-composite",
+   "hfFilePatterns": [
+    "gemma-4-E2B-it-ropecomposite.litertlm"
+   ],
+   "primaryFile": "gemma-4-E2B-it-ropecomposite.litertlm",
+   "onDiskSizeMB": 5086,
+   "parameterCountB": 5.12,
+   "chatTemplateThinking": false
+  },
+  {
    "id": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite",
    "displayName": "Gemma 4 E4B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
@@ -1077,6 +1090,19 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "ggml-org/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q8_0",
+   "displayName": "Gemma 4 E2B (w8)",
+   "quantization": "body Q8_0, BF16; embedding Q8_0; ple Q8_0",
+   "hfRepoId": "ggml-org/gemma-4-E2B-it-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E2B-it-Q8_0.gguf"
+   ],
+   "primaryFile": "gemma-4-E2B-it-Q8_0.gguf",
+   "onDiskSizeMB": 4967,
+   "parameterCountB": 5.12,
+   "chatTemplateThinking": false
+  },
+  {
    "id": "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0",
    "displayName": "Gemma 4 E4B (w8)",
    "quantization": "body Q8_0, BF16; embedding Q8_0; ple Q8_0",
@@ -1646,6 +1672,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 2948,
    "parameterCountB": 4.66
+  },
+  {
+   "id": "mlx-community/gemma-4-e2b-it-8bit",
+   "displayName": "Gemma 4 E2B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64; ple 8-bit group 64",
+   "hfRepoId": "mlx-community/gemma-4-e2b-it-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 5867,
+   "parameterCountB": 5.12
   },
   {
    "id": "mlx-community/gemma-4-e4b-it-8bit",

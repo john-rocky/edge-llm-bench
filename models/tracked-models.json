@@ -9294,7 +9294,14 @@
      "shards": 1,
      "bytes": 5085831824,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/litert-lm__mlboydaisuke_gemma-4-E2B-it-litert-lm-rope-composite_gemma-4-E2B-it-ropecomposite.litertlm__cpu__2026-12-22T215258.176046.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -9437,7 +9444,7 @@
       "missing": "no public file at these bits in every group",
       "other_files": [
        "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
-       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, ple 4)"
       ]
      },
      "llama.cpp": {
@@ -9473,7 +9480,7 @@
       "missing": "no public file at these bits in every group",
       "other_files": [
        "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
-       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, ple 4)"
       ]
      },
      "llama.cpp": {
@@ -9494,7 +9501,7 @@
       "missing": "no public file at these bits in every group",
       "other_files": [
        "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it-gpu.litertlm (body mixed, embedding 2, ple 4)",
-       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, head 2, ple 4)"
+       "litert-community/gemma-4-E2B-it-litert-lm/gemma-4-E2B-it.litertlm (body mixed, embedding 2, ple 4)"
       ]
      },
      "llama.cpp": {
@@ -9522,17 +9529,17 @@
     {
      "runtime": "executorch",
      "ref": "software-mansion/gemma-4-E2B-it-ExecuTorch/e2b/mlx/gemma_4_e2b_mlx_int4.pte",
-     "error": "ValueError: unverified PTE method audio_encoder"
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
     },
     {
      "runtime": "executorch",
      "ref": "software-mansion/gemma-4-E2B-it-ExecuTorch/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte",
-     "error": "ValueError: unverified PTE method audio_encoder"
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
     },
     {
      "runtime": "executorch",
      "ref": "software-mansion/gemma-4-E2B-it-ExecuTorch/e2b/xnnpack/gemma_4_e2b_xnnpack_8da4w.pte",
-     "error": "ValueError: unsupported PTE version or mutable storage"
+     "error": "ValueError: no .recipe.json beside the .pte: its exporter, version and base model are not named"
     }
    ],
    "weekly_round": true,
