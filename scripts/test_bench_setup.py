@@ -3,11 +3,13 @@
 No network, no Mac program and no phone: a stand-in release index with archives made here, a stand-in yardstick (a shell
 script), a stand-in adb (a folder is the phone) and local git repositories.
 """
+import argparse
 import contextlib
 import csv
 import email.message
 import fcntl
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -27,6 +29,7 @@ from urllib.error import HTTPError, URLError
 
 import bench_setup
 import build_summary
+import compare
 import doctor
 import mac_program
 import pin_bump
@@ -343,6 +346,38 @@ class MacTest(SetupCase):
         self.assertEqual(mac_program.engines_line({"litert-lm": "v2.1.0", "llama.cpp": "b100", "mlx-swift": None}, self.root),
                          "LiteRT-LM v2.1.0, llama.cpp b100. This checkout pins llama.cpp b200.")
         self.assertEqual(mac_program.engines_line({}, self.root), "not named.")
+
+    def test_compare_runs_the_same_program(self):
+        paths = [self.work / name for name in ("plan", "raw", "summary")]
+        with patch.object(compare, "ROOT", self.root):
+            with self.assertRaisesRegex(ValueError, "run ./bench setup mac, then this command again"):
+                compare.yardstick()
+            self.assertFalse([word for word in compare.run_command("c", *paths) if word.startswith("YS_BIN=")])
+            self.setup_mac()
+            self.assertEqual(compare.yardstick().path, self.folder / "yardstick")
+            command = compare.run_command("c", *paths)
+            self.assertEqual(command[:3], ["env", f"YS_BIN={self.folder / 'yardstick'}",
+                                           f"BENCH_ENGINE_PINS_FILE={self.folder / 'engine-pins.json'}"])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                compare.print_mac_engines([({"runtime": "llama.cpp", "engine_version": "b100"}, {}),
+                                           ({"runtime": "mlx-swift", "engine_version": ""}, {})])
+                compare.print_mac_engines([])
+        self.assertEqual(out.getvalue(), "Engines: llama.cpp b100. This checkout pins llama.cpp b200.\n")
+
+    def test_a_model_download_that_stops(self):
+        file = {"ref": "org/model/m.gguf", "bytes": 5_000_000}
+        args = argparse.Namespace(model="org/model", set="w4", device="m4max", private=False, file=[])
+        again = r"\./bench compare org/model --set w4 --device m4max --fetch again"
+        for error, words in ((URLError(OSError(8, "nodename nor servname provided")), "nodename.*check the network"),
+                             (http.client.IncompleteRead(b""), "IncompleteRead.*check the network"),
+                             (HTTPError("u", 503, "Unavailable", None, io.BytesIO()), "answered 503"),
+                             (OSError(28, "No space left on device"), "The disk is full")):
+            with self.subTest(error=error), patch.object(compare, "missing_models", return_value=[file]), \
+                    patch.object(compare, "anchor_file"), patch.object(compare, "fetch_published", side_effect=error), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(ValueError, f"{words}.*{again}"):
+                    compare.fetch_missing([file], args)
 
     def test_the_shell_runner_takes_the_same_program_and_its_versions(self):
         for name in ("lib/matrix_common.sh", "lib/stand-in/gtimeout", "mac_program.py"):

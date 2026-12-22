@@ -17,6 +17,7 @@ import argparse
 from collections import defaultdict
 import contextlib
 import datetime
+from http.client import HTTPException
 import json
 import math
 import os
@@ -34,6 +35,7 @@ from urllib.parse import quote
 
 import answer_check
 from bench_common import atomic_write
+import bench_setup
 import build_summary
 import cell_gate
 import dashboard_plan
@@ -683,6 +685,21 @@ def fetch_command(args):
     return shlex.join(command)
 
 
+def fetch_missing(files, args):
+    """Download the model files that are not here. What stops a download is one line that says what to do; the files
+    that are complete stay."""
+    again = "./bench compare " + shlex.join(shlex.split(fetch_command(args))[2:])
+    for file in missing_models(files, anchor_file(files)):
+        size = f" ({bench_setup.megabytes(file['bytes'])})" if file.get("bytes") else ""
+        print(f"Fetching {file['ref']}{size}", flush=True)
+        try:
+            fetch_published(file)
+        except (OSError, HTTPException) as exc:
+            if getattr(exc, "errno", None) in bench_setup.FULL:
+                raise ValueError(f"The disk is full: free some space, then run {again} again.") from exc
+            raise ValueError(bench_setup.network_reason(exc, file["ref"], again)) from exc
+
+
 def stage_models(root, files):
     """Publish the complete, verified staging directory in one rename."""
     if root.exists() or root.is_symlink():
@@ -998,10 +1015,7 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
     if args.fetch:
-        anchor = anchor_file(files)
-        for file in missing_models(files, anchor):
-            print(f"Fetching {file['ref']}")
-            fetch_published(file)
+        fetch_missing(files, args)
     dropped = unsupported_mlx(files, args)
     if dropped:
         files = [file for file in files if file["runtime"] != "mlx-swift"]

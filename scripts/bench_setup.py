@@ -71,7 +71,7 @@ def output(command):
 def network_reason(exc, name, again):
     """The one line for a download that failed on the way."""
     if isinstance(exc, HTTPError):
-        what = (f"run `git pull` for the newest list of releases, then {again} again" if exc.code in (404, 410) else
+        what = (f"run `git pull` for the newest list of files, then {again} again" if exc.code in (404, 410) else
                 f"run {again} again in a few minutes")
         return f"The server answered {exc.code} for {name}: {what}."
     reason = exc.reason if isinstance(exc, URLError) else exc
