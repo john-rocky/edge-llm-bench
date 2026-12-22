@@ -41,7 +41,7 @@ You can read the records without any setup. To measure, set up the device once. 
 
 | Device | Setup | First time | Guide |
 |---|---|---|---|
-| Mac | `./bench setup mac` | `<measured>` | [docs/setup.md](docs/setup.md) |
+| Mac | `./bench setup mac` | under a minute | [docs/setup.md](docs/setup.md) |
 | Android phone on a USB cable | `./bench setup android` | `<measured>` | [docs/setup.md](docs/setup.md#android) |
 | iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 | Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
