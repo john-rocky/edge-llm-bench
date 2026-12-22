@@ -6,15 +6,16 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-import coreai_bytecode as cb
 import model_bits as mb
 import model_files as mf
 
-
-FIXTURES = Path(os.environ.get("COREAI_FIXTURES", Path(__file__).resolve().parents[2] / "fixtures"))
-W4H8 = FIXTURES / "Qwen3-0.6B-CoreAI-macOS-w4h8-ctx2048"
-W8 = FIXTURES / "Qwen3-0.6B-CoreAI-macOS-w8-ctx2048"
+# One layer, 256 wide: two query heads and one key and value head of 128.
+TINY = {"model_type": "qwen3", "hidden_size": 256, "intermediate_size": 256, "num_attention_heads": 2, "num_key_value_heads": 1,
+        "head_dim": 128, "num_hidden_layers": 1, "vocab_size": 256, "tie_word_embeddings": True}
+PRODUCER = {"producer": "coreai-core 1.0.0b3"}
+CONST, QUANT, MATMUL = "primitive.constant_v1", "primitive.blockwise_shift_scale_v2", "broadcasting_batch_matmul_v1"
 
 
 def var(value):
@@ -33,28 +34,22 @@ def section(tag, data):
 
 
 class Fixture:
-    """One fused-QKV layer, 256-wide hidden state and a shared vocabulary table."""
-    def __init__(self, embedding=8, width=4, group=32):
+    """One fused-QKV layer, 256-wide hidden state and a shared vocabulary table. `change` alters one thing in it."""
+    def __init__(self, embedding=8, width=4, group=32, change=""):
         self.strings = ["aicode"]
         self.names, self.attrs, self.types, self.properties, self.resources = [], [b"\x5d"], [], [], []
         self.perm = self.inline(struct.pack("<II", 1, 0), False)
         self.zero = self.inline(b"\0", True)
         self.bias = self.inline(b"\0\0", True)
-        self.group = group
-        self.weights = []
-        for i, shape in enumerate([(256, 256), (512, 256), (256, 256), (256, 256), (256, 256), (256, 256)]):
-            bits = embedding if i == 0 else width
-            codes = self.resource(mb.numel(shape) * bits // 8)
-            scales = self.resource(shape[0] * shape[1] // group * 2)
-            self.weights.append((shape, bits, codes, scales))
-        self.prefill_weights = self.weights[:2]
-        self.prefill_zero = self.zero
-        self.cache_layers = 1
-        self.disconnect = False
-        self.wrong_head = False
-        self.bad_perm = False
-        self.extra_constant = False
-        self.extra_projection = False
+        self.group, self.change = group, change
+        self.weights = [self.weight(shape, embedding if i == 0 else 8 if i == 5 and change == "thrown away" else width) for i, shape in enumerate(
+            [(256, 256), (512, 256), (256, 256), (256, 256), (256, 256), (256, 256)])]
+        self.norms = [(shape, self.resource(2 * mb.numel(shape))) for shape in ((256,), (3, 1, 128), (256,), (256,))]
+        self.halves = [self.resource(256 * 128 * 2) for _ in range(2)] if change == "pieces" else []
+        self.extra = self.weight((256, 256), 4) if change in ("one more", "own prefill weights") else None
+
+    def weight(self, shape, bits):
+        return shape, bits, self.resource(mb.numel(shape) * bits // 8), self.resource(mb.numel(shape) // self.group * 2)
 
     @staticmethod
     def intern(items, value):
@@ -93,11 +88,9 @@ class Fixture:
         return data
 
     def graph(self, main):
-        token = self.typ((1, 1), 18)
-        cache_type = self.typ((self.cache_layers, 1, 1, 16, 128), 7)
-        handle = self.intern(self.types, vector([31, cache_type]))
+        token, activation = self.typ((1, 1), 18), self.typ((1, 1, 256), 7)
+        handle = self.intern(self.types, vector([31, self.typ((1, 1, 1, 16, 128), 7)]))
         args = [token, token, handle, handle]
-        activation = self.typ((1, 1, 256), 7)
         ops, values = [], len(args)
 
         def add(name, args=(), typ=None, props=None):
@@ -108,48 +101,52 @@ class Fixture:
                 return values - 1
 
         def constant(shape, dtype, attr):
-            return add(cb.CONST, typ=self.typ(shape, dtype), props=[attr])
+            return add(CONST, typ=self.typ(shape, dtype), props=[attr])
+
+        def matrix(weight):
+            shape, bits, codes, scales = weight
+            dtype, blocks = 20 if bits == 8 else 21, (shape[0], shape[1] // self.group)
+            scale = constant(blocks, 7, scales)
+            if self.change == "computed scales":
+                scale = add("primitive.reshape_v2", [scale], self.typ(blocks, 7))
+            return add(QUANT, [constant(shape, dtype, codes), scale, constant(blocks, dtype, self.zero),
+                               constant(blocks, 7, self.bias)], self.typ(shape, 7)), shape
 
         def projection(weight, source):
             value, shape = weight
             transposed = add("primitive.transpose_v1", [value, perm], self.typ(shape[::-1], 7))
-            return add(cb.MATMUL, [source, transposed], self.typ((1, 1, shape[0]), 7))
+            return add(MATMUL, [source, transposed], self.typ((1, 1, shape[0]), 7))
 
-        perm = constant((2,), 24, self.inline(bytes(8), False) if self.bad_perm else self.perm)
-        for i, (shape, bits, codes, scales) in enumerate(self.weights if main else self.prefill_weights):
-            dtype, group_shape = (20 if bits == 8 else 21), (shape[0], shape[1] // self.group)
-            operands = [constant(shape, dtype, codes), constant(group_shape, 7, scales),
-                        constant(group_shape, dtype, self.zero if main else self.prefill_zero), constant(group_shape, 7, self.bias)]
-            weight = add(cb.QUANT, operands, self.typ(shape, 7))
-            if i == 0:
-                table = (weight, shape)
-                ids = add("primitive.expand_dims_v1", [1 if self.disconnect else 0], self.typ((1, 1, 1), 18))
-                lookup = add("primitive.gather_nd_v1", [weight, ids], activation)
-                current = add("dataflow.invoke_v1", [lookup], activation)
-            else:
-                current = projection((weight, shape), current)
-                # The short synthetic graph uses a typed activation between projections.
-                if shape[0] != 256:
-                    current = add("primitive.reshape_v2", [current], activation)
-                if i == 1:
-                    current = add("primitive.reshape_v2", [current], activation)
-        if self.extra_constant and main:
-            constant((256, 256), 21, self.zero)
-        state = [add("dataflow.write_handle_v1", [h], handle) for h in (2, 3)]
+        perm = constant((2,), 24, self.perm)
+        table = matrix(self.weights[0])
+        current = add("primitive.gather_nd_v1", [table[0], add("primitive.expand_dims_v1", [0], self.typ((1, 1, 1), 18))], activation)
+        for shape, attr in self.norms:
+            current = add("dataflow.invoke_v1", [current, constant(shape, 7, attr)], activation)
+        weights = self.weights[1:] if main else [self.extra if self.change == "own prefill weights" else self.weights[1]]
+        for i, weight in enumerate(weights[:-1] if self.change == "shape only" else weights):
+            product = projection(matrix(weight), current)
+            if self.change != "thrown away" or i < 4:
+                current = product
         if main:
-            if self.extra_projection:
-                flat = constant((65536,), 7, self.resource(65536 * 2))
-                matrix = add("primitive.reshape_v2", [flat], self.typ((256, 256), 7))
-                current = projection((matrix, (256, 256)), current)
-            logits = projection(table, current)
-            state.append(current if self.wrong_head else logits)
-        add(cb.OUTPUT, state)
+            if self.change == "pieces":  # a further 256x256 projection, put together from two stored halves
+                halves = [constant((256, 128), 7, attr) for attr in self.halves]
+                current = projection((add("primitive.concat_v1", halves, self.typ((256, 256), 7)), (256, 256)), current)
+            elif self.change == "one more":
+                current = projection(matrix(self.extra), current)
+            elif self.change == "shape only":
+                shape = add("primitive.get_shape_v2", [projection(matrix(self.weights[-1]), current)], self.typ((3,), 24))
+                current = add("primitive.reshape_v2", [current, shape], activation)
+            elif self.change == "splat":
+                current = projection((constant((256, 256), 7, self.bias), (256, 256)), current)
+        logits = projection(table, current) if main else current
+        state = [add("dataflow.write_handle_v1", [h], handle) for h in (2, 3)]
+        add("dataflow.output_v1", [*state, *([current if self.change == "no head" else logits] if main else [])])
         region = vector([1, values, len(ops) * 2 + 1, len(args)])
         region += b"".join(vector([t * 2 + 1, 0]) for t in args) + b"\0" + b"".join(ops)
         name = self.intern(self.strings, "main" if main else "prefill")
         props = [0] * 9
         props[5] = self.attr(vector([1, name]))
-        return self.op(cb.GRAPH, props=props, region=region)
+        return self.op("dataflow.graph_v1", props=props, region=region)
 
     def bytes(self):
         graphs = self.graph(True) + self.graph(False)
@@ -175,175 +172,114 @@ class Fixture:
         ])
 
 
-class Synthetic(unittest.TestCase):
-    def test_group_widths_and_tied_head(self):
-        for width, embedding, group in [(4, 4, 32), (4, 8, 32), (8, 8, 32), (4, 8, 64), (8, 8, 16)]:
-            with self.subTest(width=width, embedding=embedding, group=group), tempfile.TemporaryDirectory(suffix=".aimodel") as tmp:
-                path = Path(tmp) / "main.mlirb"
-                path.write_bytes(Fixture(embedding, width, group).bytes())
-                result = mb.read_model(tmp)
-                self.assertTrue(result["tied_head"])
-                self.assertEqual(result["groups"]["embedding"]["bpw"], embedding + 16 / group)
-                self.assertEqual(result["groups"]["body"]["bpw"], width + 16 / group)
-                self.assertEqual(result["groups"]["body"]["weights"], 6 * 256 * 256)
+class ClosedCount(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.asset = self.root / "tiny.aimodel"
+        self.asset.mkdir()
+        (self.asset / "metadata.json").write_text(json.dumps(PRODUCER))
+        self.manifest = {"assets": {"main": "tiny.aimodel"}, "source": {"hf_model_id": "org/base"}}
+        (self.root / "metadata.json").write_text(json.dumps(self.manifest))
 
-    def test_invalid_resources_and_graphs(self):
+    def read(self, fixture, config=TINY):
+        (self.asset / "main.mlirb").write_bytes(fixture.bytes())
+        return mb.read_coreai(self.root, config)
+
+    def test_group_widths_and_tied_head(self):
+        for width, embedding, group, s in [(4, 4, 32, "w4"), (4, 8, 32, "w4h8"), (8, 8, 32, "w8"), (4, 8, 64, "w4h8"), (8, 8, 16, "w8")]:
+            with self.subTest(width=width, embedding=embedding, group=group):
+                r = self.read(Fixture(embedding, width, group))
+                self.assertEqual({g: (x["weights"], x["width"], x["bpw"]) for g, x in r["groups"].items()}, {
+                    "body": (6 * 256 * 256, str(width), width + 16 / group), "embedding": (256 * 256, str(embedding), embedding + 16 / group)})
+                self.assertTrue(r["tied_head"])
+                self.assertEqual(mf.set_of(r), s)
+
+    def test_changed_graphs_are_refused(self):
+        for change, reason in {
+            "pieces": "Core AI: stored constants that are no weight of config.json: 2 of 256x128",
+            "thrown away": "Core AI: the matrices in use are not those of config.json: 1 body 256x256 missing",
+            "shape only": "1 body 256x256 missing",
+            "one more": "1 body 256x256 too many",
+            "own prefill weights": "no weight of config.json: 1 of 256x256",
+            "splat": "no weight of config.json: 1 of 256x256",
+            "computed scales": "Core AI: missing or invalid field or operand",
+            "no head": "1 embedding and head 256x256 missing, 1 embedding 256x256 too many",
+        }.items():
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
+                self.read(Fixture(change=change))
+
+    def test_constants_that_do_not_fit(self):
         for change, reason in [
             (lambda f: f.resources.__setitem__(0, f.resources[0] - 1), "resource .* bytes"),
-            (lambda f: f.resources.__setitem__(2, f.resources[2] + 1), "resource .* bytes"),
-            (lambda f: f.resources.__setitem__(1, f.resources[1] - 2), "resource .* bytes"),
-            (lambda f: setattr(f, "zero", f.inline(b"\x01", True)), "nonzero or nonuniform"),
-            (lambda f: setattr(f, "bad_perm", True), "projection transpose"),
-            (lambda f: setattr(f, "disconnect", True), "token lookup"),
-            (lambda f: setattr(f, "wrong_head", True), "tied logits head"),
-            (lambda f: setattr(f, "extra_constant", True), "unattributed decoder constant"),
-            (lambda f: setattr(f, "cache_layers", 2), "cache inventory"),
-            (lambda f: f.resources.append(1), "unreferenced AICode resources"),
-            (lambda f: f.prefill_weights.__setitem__(0, f.weights[2]), "prefill weights differ"),
+            (lambda f: f.resources.append(5000), "no weight of config.json: 1 of 5000"),
+            (lambda f: f.norms.pop(), "missing vectors of config.json"),
+            (lambda f: f.weights.__setitem__(4, f.weights[3]), "share one stored constant"),
         ]:
-            with self.subTest(reason=reason):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
                 fixture = Fixture()
                 change(fixture)
-                with self.assertRaisesRegex(ValueError, reason):
-                    cb.Bytecode(fixture.bytes()).inventory()
+                self.read(fixture)
 
-    def test_flattened_fp16_projection(self):
-        fixture = Fixture()
-        fixture.extra_projection = True
-        with tempfile.TemporaryDirectory(suffix=".aimodel") as tmp:
-            (Path(tmp) / "main.mlirb").write_bytes(fixture.bytes())
-            with self.assertRaisesRegex(ValueError, "unattributed decoder constant"):
-                mb.read_model(tmp)
+    def test_another_config_or_exporter(self):
+        for config, reason in (({**TINY, "num_hidden_layers": 2}, "missing"), ({**TINY, "tie_word_embeddings": False}, "1 head 256x256 missing"),
+                               ({**TINY, "vocab_size": 257}, "257x256 missing"), ({**TINY, "model_type": "gemma4"}, "no known export")):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                self.read(Fixture(), config)
+        (self.asset / "metadata.json").write_text(json.dumps({"producer": "coreai-core 2.0"}))
+        with self.assertRaisesRegex(ValueError, "exported by coreai-core 2.0: only exports of"):
+            self.read(Fixture())
 
-    def test_shared_inline_payload(self):
-        _, census = cb.Bytecode(Fixture(8, 4).bytes()).inventory()
-        self.assertEqual(census["Int4"], 6 * 256 * 256)
-        self.assertEqual(census["Int8"], 256 * 256 + 1)
-
-    def test_distinct_prefill_offset_payload(self):
-        fixture = Fixture()
-        rows, _ = cb.Bytecode(fixture.bytes()).inventory()
-        before = sum(r["metadata_bits"] for r in rows)
-        fixture = Fixture()
-        fixture.prefill_zero = len(fixture.attrs)
-        fixture.attrs.append(fixture.attrs[fixture.zero])
-        rows, census = cb.Bytecode(fixture.bytes()).inventory()
-        self.assertEqual(sum(r["metadata_bits"] for r in rows), before + 8)
-        self.assertEqual(census["Int8"], 256 * 256 + 2)
-
-    def test_aliased_projections(self):
-        fixture = Fixture()
-        fixture.weights[4] = fixture.weights[3]
-        with self.assertRaisesRegex(ValueError, "aliased decoder resources|unreferenced AICode resources"):
-            cb.Bytecode(fixture.bytes()).inventory()
+    def test_base_model_of_the_manifest(self):
+        with patch.object(mb, "repo_json", return_value=TINY) as config:
+            self.read(Fixture())
+            config.assert_not_called()
+            self.assertEqual(mb.read_model(str(self.root))["groups"]["body"]["bpw"], 4.5)
+        config.assert_called_once_with("org/base")
+        with self.assertRaisesRegex(ValueError, "names no base model"):
+            mb.read_model(str(self.asset))
 
     def test_manifest_controls_dispatch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "unused.aimodel").mkdir()
-            meta = {"assets": {"main": "chosen.aimodelc"}, "language": {"vocab_size": 256}}
-            manifest = root / "metadata.json"
-            manifest.write_text(json.dumps(meta))
-            with self.assertRaisesRegex(ValueError, "compiled-opaque"):
-                mb.read_model(tmp)
-            meta["assets"]["main"] = "missing.aimodel"
-            manifest.write_text(json.dumps(meta))
-            with self.assertRaisesRegex(ValueError, "missing source"):
-                mb.read_model(tmp)
-            meta["auxiliary_assets"] = {"per_layer_embeddings": "extra.safetensors"}
-            manifest.write_text(json.dumps(meta))
-            with self.assertRaisesRegex(ValueError, "per-layer"):
-                mb.read_model(tmp)
+        for changes, reason in (({"assets": {"main": "chosen.aimodelc"}}, "compiled-opaque"), ({"assets": {"main": "gone.aimodel"}}, "missing source"),
+                                ({"auxiliary_assets": {"per_layer_embeddings": "extra.safetensors"}}, "per-layer")):
+            (self.root / "metadata.json").write_text(json.dumps({**self.manifest, **changes}))
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                mb.read_model(str(self.root))
 
     def test_hash_and_truncation(self):
-        with tempfile.TemporaryDirectory(suffix=".aimodel") as tmp:
-            root = Path(tmp)
-            path = root / "main.mlirb"
-            data = Fixture().bytes()
-            path.write_bytes(data)
-            (root / "main.hash").write_bytes(hashlib.sha256(data).digest())
-            mb.read_model(tmp)
-            path.write_bytes(data[:-1])
-            with self.assertRaisesRegex(ValueError, "main.hash mismatch"):
-                mb.read_model(tmp)
-            (root / "main.hash").write_bytes(hashlib.sha256(data[:-1]).digest())
-            with self.assertRaisesRegex(ValueError, "truncated"):
-                mb.read_model(tmp)
+        data = Fixture().bytes()
+        (self.asset / "main.hash").write_bytes(hashlib.sha256(data).digest())
+        self.read(Fixture())
+        (self.asset / "main.mlirb").write_bytes(data[:-1])
+        with self.assertRaisesRegex(ValueError, "main.hash mismatch"):
+            mb.read_coreai(self.root, TINY)
+        (self.asset / "main.hash").write_bytes(hashlib.sha256(data[:-1]).digest())
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            mb.read_coreai(self.root, TINY)
 
-    def test_manifest_vocabulary_and_misleading_labels(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            asset = root / "w8.aimodel"
-            asset.mkdir()
-            (asset / "main.mlirb").write_bytes(Fixture().bytes())
-            manifest = root / "metadata.json"
-            meta = {"assets": {"main": asset.name}, "compression": "w8", "language": {"vocab_size": 256}}
-            manifest.write_text(json.dumps(meta))
-            self.assertEqual(mb.read_model(tmp)["set"], "w4h8")
-            meta["language"]["vocab_size"] = 257
-            manifest.write_text(json.dumps(meta))
-            with self.assertRaisesRegex(ValueError, "vocabulary"):
-                mb.read_model(tmp)
+
+# Real bundles are large: COREAI_FIXTURES names a folder that holds some of them, as NAME-CoreAI-macOS-SET-ctx2048/.
+FIXTURES = Path(os.environ.get("COREAI_FIXTURES", Path(__file__).resolve().parents[2] / "fixtures"))
 
 
 class RealBundles(unittest.TestCase):
-    def check_bundle(self, path, width, expected_set, bpw):
-        result = mb.read_model(str(path))
-        self.assertEqual(result["format"], "coreai")
-        self.assertEqual(result["set"], expected_set)
-        self.assertEqual(mf.set_of(result), expected_set)
-        self.assertEqual(result["bpw"], bpw)
-        self.assertTrue(result["tied_head"])
-        self.assertEqual(set(result["groups"]), {"body", "embedding"})
-        self.assertEqual(mb.group_width(result, "head"), "8")
-        self.assertIsNone(mb.group_width(result, "ple"))
-        for role, n, bits in [("body", 440401920, width), ("embedding", 155582464, 8)]:
-            g = result["groups"][role]
-            self.assertEqual((g["weights"], g["width"], g["bpw"]), (n, str(bits), bits + 0.5))
-            self.assertEqual(g["widths"], {str(bits): 1.0})
-        self.assertEqual(len(result["audit"]), 141)
-        self.assertEqual(len({r["storage"] for r in result["audit"]}), 141)
-        # The bytecode census counts the physically stored splat once, rather than
-        # the logical expanded shape reported by coreai-core's old storage census.
-        counts = result["storage_types"]
-        self.assertEqual(counts[f"Int{width}"], 440401920 if width == 4 else 595984385)
+    # The numbers of weights of the base models' body and table, from their own safetensors.
+    WEIGHTS = {"Qwen3-0.6B": (440401920, 155582464), "Qwen3-1.7B": (1409286144, 311164928), "Qwen3-4B": (3633315840, 388956160)}
 
-    @unittest.skipUnless(W4H8.is_dir(), "missing w4h8 export")
-    def test_w4h8(self):
-        self.check_bundle(W4H8, 4, "w4h8", 5.544)
-
-    @unittest.skipUnless(W8.is_dir(), "missing w8 export")
-    def test_w8(self):
-        self.check_bundle(W8, 8, "w8", 8.5)
-
-    def test_other_pilot_bundles(self):
-        # Complement the two 0.6B formats above with the newly admitted
-        # all-INT4 and larger mixed-width layouts. The real-file checker covers all ten bundles.
-        for model, variant, body, table, table_width in (
-                ("Qwen3-1.7B", "w4", 1409286144, 311164928, 4),
-                ("Qwen3-4B", "w4h8", 3633315840, 388956160, 8)):
-            with self.subTest(model=model, variant=variant):
-                path = FIXTURES / f"{model}-CoreAI-macOS-{variant}-ctx2048"
-                if not path.is_dir():
-                    self.skipTest(f"missing pilot bundle {path.name}")
-                result = mb.read_model(str(path))
-                for role, count, bits in (("body", body, 4), ("embedding", table, table_width)):
-                    g = result["groups"][role]
-                    self.assertEqual((g["weights"], g["width"], g["bpw"]),
-                                     (count, str(bits), bits + 0.5))
-                expected = round((body * 4.5 + table * (table_width + 0.5)) / (body + table), 3)
-                self.assertEqual(result["bpw"], expected)
-                self.assertTrue(result["tied_head"])
-
-    @unittest.skipUnless(W4H8.is_dir(), "missing w4h8 export")
-    def test_misleading_labels(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "w8"
-            path.mkdir()
-            (path / "w8.aimodel").symlink_to(next(W4H8.glob("*/*.aimodel")), target_is_directory=True)
-            meta = {"assets": {"main": "w8.aimodel"}, "compression": "w8", "language": {"vocab_size": 151936}}
-            (path / "metadata.json").write_text(json.dumps(meta))
-            self.check_bundle(path, 4, "w4h8", 5.544)
+    def test_real_bundles(self):
+        from test_model_bits_pte import CONFIGS
+        found = [(FIXTURES / f"{m}-CoreAI-macOS-{s}-ctx2048", m, s) for m in self.WEIGHTS for s in ("w4", "w4h8", "w8")]
+        found = [x for x in found if x[0].is_dir()]
+        if not found:
+            self.skipTest("no real Core AI bundle here")
+        for path, model, s in found:
+            with self.subTest(bundle=path.name):
+                r = mb.read_coreai(path, CONFIGS[model])
+                self.assertEqual((mf.set_of(r), r["tied_head"]), (s, True))
+                for group, n, width in zip(("body", "embedding"), self.WEIGHTS[model], {"w4": (4, 4), "w4h8": (4, 8), "w8": (8, 8)}[s]):
+                    g = r["groups"][group]
+                    self.assertEqual((g["weights"], g["bpw"]), (n, width + 0.5))  # blocks of 32 with an FP16 scale
 
 
 if __name__ == "__main__":

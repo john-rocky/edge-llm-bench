@@ -1,7 +1,11 @@
 """PTE reader checks. No network, runtime package or fixture copies required."""
+import contextlib
+import io
+import json
 import os
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -10,13 +14,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import model_bits as mb
 import model_files as mf
 
-
-# The two real exports are large. PTE_FIXTURES can override the local fixture folder;
-# tests are skipped when their export is absent.
-FIXTURES = Path(os.environ.get("PTE_FIXTURES", Path(__file__).resolve().parents[2] / "fixtures"))
 TESTDATA = Path(__file__).resolve().parent / "testdata"
-XNN = FIXTURES / "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte"
-MLX = FIXTURES / "Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte"
+
+
+def qwen3(hidden, ff, heads, kv, layers, vocab=151936):
+    return {"model_type": "qwen3", "hidden_size": hidden, "intermediate_size": ff, "num_attention_heads": heads,
+            "num_key_value_heads": kv, "head_dim": 128, "num_hidden_layers": layers, "vocab_size": vocab, "tie_word_embeddings": True}
+
+
+def qwen35(hidden, ff, heads, layers, value_heads):
+    return {"model_type": "qwen3_5", "tie_word_embeddings": True, "text_config": {
+        "model_type": "qwen3_5_text", "hidden_size": hidden, "intermediate_size": ff, "num_attention_heads": heads,
+        "num_key_value_heads": heads // 4, "head_dim": 256, "num_hidden_layers": layers, "vocab_size": 248320,
+        "layer_types": (["linear_attention"] * 3 + ["full_attention"]) * (layers // 4), "attn_output_gate": True,
+        "linear_conv_kernel_dim": 4, "linear_num_key_heads": 16, "linear_key_head_dim": 128, "linear_num_value_heads": value_heads,
+        "linear_value_head_dim": 128, "rope_parameters": {"partial_rotary_factor": 0.25}}}
+
+
+# The base models' config.json, the keys the count reads.
+CONFIGS = {"Qwen3-0.6B": qwen3(1024, 3072, 16, 8, 28), "Qwen3-1.7B": qwen3(2048, 6144, 16, 8, 28),
+           "Qwen3-4B": qwen3(2560, 9728, 32, 8, 36),
+           "Qwen3.5-0.8B": qwen35(1024, 3584, 8, 24, 16), "Qwen3.5-2B": qwen35(2048, 6144, 8, 24, 16),
+           "Qwen3.5-4B": qwen35(2560, 9216, 16, 32, 32)}
+TINY = qwen3(256, 512, 2, 2, 1, vocab=320)
 
 
 class Memory:
@@ -30,48 +50,14 @@ class Memory:
         pass
 
 
-def overlay_read(src, changes):
-    read = src.read
-
-    def edited(pos, size):
-        data = read(pos, size)
-        for offset, replacement in changes:
-            left, right = max(pos, offset), min(pos + size, offset + len(replacement))
-            if left < right:
-                data = data[:left-pos] + replacement[left-offset:right-offset] + data[right-pos:]
-        return data
-
-    return edited
+def recipe(size, version="1.5.1"):
+    return {"executorch": version, "pte_bytes": size, "checkpoint": {"hf_repo": "org/base", "revision": "0" * 40}}
 
 
-class DelegateProgram(mb._Pte):
-    """Supply just the storage map normally resolved from the outer Program."""
-    def __init__(self, data, named=None):
-        self.src = Memory(data)
-        self.named = named or {}
-        self.used = set()
-        self.audit = []
-
-
-class ProgramFixture:
-    """Small ET12 Program with inline constants and serialized kernel operands."""
-
-    def __init__(self):
-        self.data = bytearray(b"\0\0\0\0ET12")
-        self.values = []
-        self.buffers = [b""]
-        self.ops = []
-        self.calls = []
-        self.tokens = self.tensor([1, 1], 4)
-        self.position = self.tensor([1], 4)
-        self.logits = self.tensor([1, 1, 320], 6)
-        self.codes = self.tensor([320, 256], 1, self.storage(320 * 256))
-        self.scales = self.tensor([320], 6, self.storage(320 * 4))
-        self.activation = self.tensor([1, 1, 256], 6)
-        self.kernel("quantized_decomposed::embedding_byte", "dtype_out",
-                    [self.codes, self.scales, self.value(1), self.integer(-128),
-                     self.integer(127), self.tokens, self.integer(6),
-                     self.activation, self.activation])
+class Flat:
+    """A FlatBuffer writer: every field takes eight bytes."""
+    def __init__(self, identifier):
+        self.data = bytearray(b"\0\0\0\0" + identifier)
 
     def append(self, data):
         pos = len(self.data)
@@ -109,7 +95,9 @@ class ProgramFixture:
         def create():
             self.align()
             pos = self.append(struct.pack("<I", len(values)))
-            if fmt:
+            if fmt == "raw":
+                self.append(values)
+            elif fmt:
                 self.append(struct.pack("<" + fmt * len(values), *values))
             else:
                 self.append(bytes(4 * len(values)))
@@ -119,138 +107,196 @@ class ProgramFixture:
         return create
 
     def string(self, value):
-        return self.vector(value.encode(), "B")
+        return self.vector(value.encode(), "raw")
 
-    def storage(self, n):
-        self.buffers.append(bytes(n))
-        return len(self.buffers) - 1
+    def finish(self, fields):
+        struct.pack_into("<I", self.data, 0, self.table(fields)())
+        return bytes(self.data)
+
+
+def u32(n):
+    return struct.pack("<I", n)
+
+
+def linear_delegate(rows, cols, width):
+    """One XNNPACK fully connected node: INT4 in blocks of 32 with FP16 scales, or INT8 with an FP32 scale a row."""
+    f = Flat(b"XN01")
+    codes, scales = rows * cols * width // 8, rows * cols // 32 * 2 if width == 4 else rows * 4
+    tensor = lambda dtype, dims, i, idx=0, arg=0, flags=0: f.table({
+        0: struct.pack("<h", dtype), 1: u32(len(dims)), 2: f.vector(dims, "i"), 3: u32(idx), 4: u32(arg), 5: u32(flags), 6: u32(i)})
+    q = {2: struct.pack("<i", 32), 4: u32(2), 5: u32(rows * cols // 32)} if width == 4 else {2: u32(2), 3: u32(rows)}
+    values = [f.table({0: b"\1", 1: tensor(1, [1, cols], 0, arg=0, flags=1)}),
+              f.table({0: b"\2", 1: f.table({0: tensor(10 if width == 4 else 6, [rows, cols], 1, idx=1),
+                                             1: b"\4" if width == 4 else b"\1", 2: f.table(q)})}),
+              f.table({0: b"\1", 1: tensor(1, [1, rows], 2, arg=1, flags=2)})]
+    node = f.table({0: b"\2", 1: f.table({0: u32(0), 1: u32(1), 2: u32(0xffffffff), 3: u32(2)})})
+    graph = f.finish({0: f.string("0"), 1: f.vector([node]), 2: f.vector(values), 3: u32(2), 4: f.vector([0], "i"), 5: f.vector([2], "i"),
+                      8: f.vector([f.table({0: struct.pack("<Q", at), 1: struct.pack("<Q", n)})
+                                   for at, n in ((0, 0), (0, codes), (codes, scales))])})
+    return struct.pack("<4x4sHIIIQ", b"XH00", 30, 32, len(graph), 32 + len(graph), codes + scales) + bytes(2) + graph + bytes(codes + scales)
+
+
+class Decoder(Flat):
+    """An ET12 Program of one Qwen3 layer: 256 wide, two heads of 128, a table of 320 rows. A test changes one thing in it."""
+    def __init__(self, width=4, change=""):
+        super().__init__(b"ET12")
+        self.values, self.buffers, self.ops, self.calls, self.blobs = [], [bytes(9000) if change == "first buffer" else b""], [], [], []
+        self.tokens, self.position = self.tensor([1, 1], 4), self.tensor([1], 4)
+        x = self.kernel("quantized_decomposed::embedding_byte",
+                        [self.tensor([320, 256], 1, bytes(320 * 256)), self.tensor([320], 6, bytes(1280)), self.tokens])
+        for value in (1, 0) if change != "rotary" else (1, 1):
+            self.kernel("aten::index", [self.tensor([8, 128], 6, struct.pack("<f", value) * 128 + bytes(7 * 512)), self.position])
+        x = self.kernel("aten::mean", [x, self.tensor([256], 6, bytes(8192))]) if change == "long norm" else self.norm(x)
+        q, k = (self.norm(self.linear(x, 256, 256, width), 128) for _ in range(2))
+        v, cache = self.linear(x, 256, 256, width), self.tensor([1, 256], 6)
+        self.kernel("llama::update_cache", [k, cache])
+        x = self.norm(self.linear(self.kernel("llama::custom_sdpa", [q, cache, v]), 256, 256, width))
+        gate, up = self.linear(x, 512, 256, width), self.linear(x, 512, 256, width)
+        product = self.kernel("aten::where", [gate, up])
+        last = self.linear(product, 256, 512, 8 if change else width)
+        if change == "pieces":  # a further 256x256 projection, put together from two stored halves
+            halves = [self.tensor([256, 128], 6, bytes(256 * 128 * 4)) for _ in range(2)]
+            whole = self.kernel("aten::cat", [self.value(10, {0: self.vector(halves, "i")})])
+            last = self.kernel("aten::where", [last, whole])
+        elif change == "thrown away":  # the last projection is computed, and what came before it goes on
+            last = product
+        elif change == "id used twice":  # its value is overwritten before the only step that reads its id
+            self.kernel("aten::copy_", [last, product], out=last)
+        elif change == "shape only":
+            last = self.kernel("aten::where", [product, self.kernel("aten::sym_size", [last, self.value(2)])])
+        elif change == "one more":
+            last = self.linear(last, 256, 256, width)
+        elif change == "unknown kernel":
+            last = self.kernel("aten::mystery", [last])
+        self.logits = self.linear(self.norm(last), 320, 256, width)
 
     def value(self, tag, fields=None):
         self.values.append(self.table({0: bytes([tag]), 1: self.table(fields or {})}))
         return len(self.values) - 1
 
-    def integer(self, n):
-        return self.value(2, {0: struct.pack("<q", n)})
+    def tensor(self, shape, dtype, data=None):
+        if data is not None:
+            self.buffers.append(data)
+        return self.value(5, {0: bytes([dtype]), 2: self.vector(shape, "i"), 5: u32(len(self.buffers) - 1 if data is not None else 0)})
 
-    def tensor(self, shape, dtype, idx=0):
-        return self.value(5, {0: bytes([dtype]), 2: self.vector(shape, "i"),
-                              3: self.vector(list(range(len(shape))), "B"),
-                              5: struct.pack("<I", idx)})
+    def call(self, kind, index, args):
+        self.calls.append(self.table({0: bytes([kind]), 1: self.table({0: struct.pack("<i", index), 1: self.vector(args, "i")})}))
 
-    def kernel(self, name, overload, args):
-        self.ops.append(self.table({0: self.string(name), 1: self.string(overload)}))
-        self.calls.append(self.table({0: b"\x01", 1: self.table({
-            0: struct.pack("<i", len(self.ops) - 1), 1: self.vector(args, "i")})}))
+    def kernel(self, name, args, out=None):
+        """An .out kernel: its last two arguments are the tensor it writes and what it returns, one id."""
+        out = self.tensor([1, 256], 6) if out is None else out
+        self.ops.append(self.table({0: self.string(name), 1: self.string("")}))
+        self.call(1, len(self.ops) - 1, [*args, out, out])
+        return out
+
+    def norm(self, x, width=256):
+        return self.kernel("aten::mean", [x, self.tensor([width], 6, bytes(4 * width))])
+
+    def linear(self, x, rows, cols, width):
+        out = self.tensor([1, rows], 6)
+        self.blobs.append(linear_delegate(rows, cols, width))
+        self.call(2, len(self.blobs) - 1, [x, out])
+        return out
 
     def source(self):
-        plan = self.table({0: self.string("forward"), 2: self.vector(self.values),
-                           3: self.vector([self.tokens, self.position], "i"),
-                           4: self.vector([self.logits], "i"),
-                           5: self.vector([self.table({2: self.vector(self.calls)})]),
-                           6: self.vector(self.ops),
-                           7: self.vector([self.table({0: self.string("XnnpackBackend")})])})
-        root = self.table({1: self.vector([plan]), 2: self.vector([
-            self.table({0: self.vector(data, "B")}) for data in self.buffers])})
-        struct.pack_into("<I", self.data, 0, root())
-        return Memory(self.data)
+        plan = self.table({0: self.string("forward"), 2: self.vector(self.values), 3: self.vector([self.tokens, self.position], "i"),
+                           4: self.vector([self.logits], "i"), 5: self.vector([self.table({2: self.vector(self.calls)})]),
+                           6: self.vector(self.ops), 7: self.vector([self.table({
+                               0: self.string("XnnpackBackend"), 1: self.table({1: u32(i)})}) for i in range(len(self.blobs))])})
+        held = lambda some: self.vector([self.table({0: self.vector(data, "raw")}) for data in some])
+        return Memory(self.finish({1: self.vector([plan]), 2: held(self.buffers), 3: held(self.blobs)}))
 
 
-class Synthetic(unittest.TestCase):
-    def test_embedding_scale_buffer_alias(self):
-        f = ProgramFixture()
-        alias = f.tensor([320], 6, 2)
-        out = f.tensor([], 6)
-        f.kernel("aten::mean", "out", [alias, f.value(1), f.value(3), f.value(1), out, out])
-        with self.assertRaisesRegex(ValueError, "ambiguous PTE embedding or rotary constant consumers"):
-            mb.read_pte(f.source())
+class ClosedCount(unittest.TestCase):
+    def read(self, config=TINY, version="1.5.1", **decoder):
+        src = Decoder(**decoder).source()
+        return mb.read_pte(src, recipe(src.size, version), config)
 
-    def test_extra_flat_packed_projection(self):
-        f = ProgramFixture()
-        packed = f.tensor([32768], 0, f.storage(32768))
-        reshaped = f.tensor([256, 128], 0)
-        matrix = f.tensor([256, 256], 6)
-        out = f.tensor([1, 1, 256], 6)
-        f.kernel("executorch_prim::et_view", "default",
-                 [packed, f.value(7, {0: f.vector([256, 128], "i")}), reshaped])
-        f.kernel("quantized_decomposed::unpack", "out", [reshaped, matrix, matrix])
-        f.kernel("aten::matmul", "out", [f.activation, matrix, out, out])
-        with self.assertRaisesRegex(ValueError, "unclassified PTE constant matrix"):
-            mb.read_pte(f.source())
+    def test_tiny_decoder(self):
+        for width, bpw, head in ((4, 4.5, 4.5), (8, round((4 * 8.125 * 2 ** 16 + 2 * 8.125 * 2 ** 17 + 8.0625 * 2 ** 17) / (10 * 2 ** 16), 3), 8.125)):
+            with self.subTest(width=width):
+                r = self.read(width=width)
+                self.assertEqual({g: (x["weights"], x["width"], x["bpw"]) for g, x in r["groups"].items()}, {
+                    "body": (4 * 256 * 256 + 3 * 512 * 256, str(width), bpw), "embedding": (320 * 256, "8", 8.125),
+                    "head": (320 * 256, str(width), head)})
+                self.assertFalse(r["tied_head"])
 
-    def test_rotary_shaped_constant_used_elsewhere(self):
-        f = ProgramFixture()
-        table = f.tensor([2048, 32], 6, f.storage(2048 * 32 * 4))
-        indices = f.value(11, {0: f.vector([f.position], "i")})
-        indexed = f.tensor([1, 32], 6)
-        f.kernel("aten::index", "Tensor_out", [table, indices, indexed, indexed])
-        out = f.tensor([], 6)
-        f.kernel("aten::mean", "out",
-                 [indexed, f.value(1), f.value(3), f.value(1), out, out])
-        with self.assertRaisesRegex(ValueError, "unclassified rotary table path"):
-            mb.read_pte(f.source())
+    def test_changed_graphs_are_refused(self):
+        for change, reason in {
+            "pieces": "PTE: stored constants that are no weight of config.json: 2 of 256x128",
+            "thrown away": "PTE: the matrices in use are not those of config.json: 1 body 256x512 missing",
+            "id used twice": "PTE: the matrices in use are not those of config.json: 1 body 256x512 missing",
+            "shape only": "1 body 256x512 missing",
+            "one more": "1 body 256x256 too many",
+            "unknown kernel": "aten::mystery is not a kernel of the known exports",
+            "rotary": "no pair of rotary tables",
+            "long norm": "8192 bytes stored for .256. at 32 bits",
+            "first buffer": "no weight of config.json: 1 of 9000",
+        }.items():
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
+                self.read(change=change)
 
-    def test_packed_embedding_shapes_and_bpw(self):
-        for packed, scales, width, expected, form in (
-                ([256, 128], [256, 8], 4, [256, 256], "INT4 group 32"),
-                ([256, 128], [256, 4], 4, [256, 256], "INT4 group 64"),
-                ([256, 256], [256], 8, [256, 256], "INT8 per row")):
-            with self.subTest(width=width, scales=scales):
-                shape, actual_form = mb._pte_embedding_shape(packed, scales, width)
-                self.assertEqual((shape, actual_form), (expected, form))
-                codes = mb.numel(packed)
-                metadata = mb.numel(scales) * 4
-                pte = DelegateProgram(bytes(codes + metadata))
-                pte.add("embedding", shape, width, form, (0, codes), [(codes, metadata)], "lookup", 0)
-                row, = pte.audit
-                self.assertEqual((row["code_bits"] + row["metadata_bits"]) / mb.numel(shape),
-                                 width + 32 * mb.numel(scales) / mb.numel(shape))
-        for packed, scales, width in (([256, 128], [256, 7], 4), ([256, 128], [255, 8], 4),
-                                      ([256, 128], [256], 4), ([256, 256], [256, 1], 8)):
-            with self.subTest(packed=packed, scales=scales), self.assertRaisesRegex(ValueError, "embedding"):
-                mb._pte_embedding_shape(packed, scales, width)
+    def test_another_config_or_exporter(self):
+        for config, reason in (({**TINY, "num_hidden_layers": 2}, "missing"), ({**TINY, "vocab_size": 321}, "1 embedding 321x256 missing"),
+                               ({**TINY, "head_dim": 64}, "no pair of rotary tables"), ({**TINY, "model_type": "lfm2"}, "no known export of a lfm2 model")):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                self.read(config)
+        with self.assertRaisesRegex(ValueError, "exported by ExecuTorch 1.4.0: only exports of"):
+            self.read(version="1.4.0")
+        src = Decoder().source()
+        with self.assertRaisesRegex(ValueError, "describes another"):
+            mb.read_pte(src, recipe(src.size + 1), TINY)
+        with self.assertRaisesRegex(ValueError, "'executorch'"):
+            mb.read_pte(src, {}, TINY)
 
-    def test_scalar_alignment(self):
-        pte = DelegateProgram(struct.pack("<f", 0.000001) + bytes(12))
-        pte.constants = [(0, 0), (0, 16)]
-        self.assertEqual(mb._pte_constant_extent(pte, 1, [], 6), (0, 16))
-        with self.assertRaisesRegex(ValueError, "size mismatch"):
-            mb._pte_constant_extent(pte, 1, [1], 6)
-        pte.src = Memory(pte.src.data[:-1] + b"\x01")
-        with self.assertRaisesRegex(ValueError, "size mismatch"):
-            mb._pte_constant_extent(pte, 1, [], 6)
+    def test_small_table_stays_in_the_tally(self):
+        shapes = [("embedding", (256, 128)), ("head", (256, 128)), ("body", (512, 256)), ("body", (128, 256))]
+        rows = [dict(role=r, shape=s, width=8, form="INT8", storage=[i], bits=8 * mb.numel(s)) for i, (r, s) in enumerate(shapes)]
+        r = mb.close_count(rows, {}, (mb.collections.Counter(shapes), mb.collections.Counter()), "pte")
+        self.assertFalse(r["tied_head"])
+        self.assertEqual({g: x["weights"] for g, x in r["groups"].items()}, {"body": 131072, "embedding": 32768, "head": 32768})
 
-    def inventory(self, body, layers, vocab=320, hidden=256, hybrid=0):
-        pte = DelegateProgram(b"")
-        pte.hybrid_layers = hybrid
-        pte.full_attention_layers = layers - hybrid
-        pte.depthwise_filters = [768] * hybrid
-        pos = 0
-        for role, shape in [("embedding", [vocab, hidden])] + [("body", s) for s in body] + [("head", [vocab, hidden])]:
-            size = mb.numel(shape) // 2
-            pte.add(role, shape, 4, "group 32", (pos, size), [], "projection", pos)
-            pos += size
-        return pte.result("XnnpackBackend", layers, vocab)
+    def test_shapes_of_the_base_models(self):
+        # The numbers of large weights in the models' own safetensors.
+        for model, body in {"Qwen3-0.6B": 440401920, "Qwen3-1.7B": 1409286144, "Qwen3-4B": 3633315840, "Qwen3.5-0.8B": 497025024,
+                            "Qwen3.5-2B": 1371537408, "Qwen3.5-4B": 3569090560}.items():
+            with self.subTest(model=model):
+                matrices, _ = mb.decoder_shapes(CONFIGS[model], fused=False, head=True)
+                self.assertEqual(sum(mb.numel(s) * n for (role, s), n in matrices.items()
+                                     if role == "body" and mb.numel(s) >= mb.MIN_WEIGHTS), body)
 
-    def test_dense_inventory_from_shapes(self):
-        layer = [[128, 256], [128, 256], [512, 256], [256, 512], [768, 256], [768, 256], [256, 768]]
-        model = self.inventory(layer * 2, 2)
-        self.assertEqual(model["groups"]["embedding"]["weights"], 320 * 256)
-        with self.assertRaisesRegex(ValueError, "inventory"):
-            self.inventory(layer, 2)
-        with self.assertRaisesRegex(ValueError, "inventory"):
-            self.inventory(layer + [[256, 512]] + layer[1:], 2)
+    def test_model_reference(self):
+        data = Decoder().source().data
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tiny.pte"
+            path.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "no .recipe.json beside the .pte"):
+                mb.read_model(str(path))
+            with patch.object(sys, "argv", ["model_bits.py", str(path)]), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(mb.main(), 2)
+            self.assertEqual(err.getvalue(), f"{path}: not read: {mb.NO_RECIPE}\n")
+            path.with_name("tiny.recipe.json").write_text(json.dumps(recipe(len(data))))
+            with patch.object(mb, "repo_json", return_value=TINY) as config:
+                self.assertEqual(mb.read_model(str(path))["groups"]["body"]["bpw"], 4.5)
+            config.assert_called_once_with("org/base", revision="0" * 40)
 
-    def test_hybrid_inventory_from_shapes(self):
-        tail = [[512, 256], [512, 256], [256, 512]]
-        delta = [[768, 256], [256, 256], [4, 256], [4, 256], [256, 256]] + tail
-        attention = [[512, 256], [128, 256], [128, 256], [256, 256]] + tail
-        model = self.inventory(delta + attention, 2, hybrid=1)
-        self.assertEqual(len(model["audit"]), 17)
-        # The two tiny gate projections participate in inventory verification but not bpw.
-        self.assertEqual(model["groups"]["body"]["weights"], sum(mb.numel(s) for s in delta + attention if mb.numel(s) >= mb.MIN_WEIGHTS))
-        with self.assertRaisesRegex(ValueError, "inventory|full-attention"):
-            self.inventory(delta + attention[:-1], 2, hybrid=1)
+    def test_hub_reference(self):
+        blobs = {"a/tiny.pte": Decoder().source().data}
+        blobs["a/tiny.recipe.json"] = json.dumps(recipe(len(blobs["a/tiny.pte"]))).encode()
+        files = {n: {"size": len(b), "sha256": None} for n, b in blobs.items()}
+        served = {f"{mb.HUB}/org/repo/resolve/pinned/a/tiny.recipe.json": blobs["a/tiny.recipe.json"],
+                  mb.HUB + "/org/base/resolve/" + "0" * 40 + "/config.json": json.dumps(TINY).encode()}
+        with patch.object(mb, "open_hub", side_effect=lambda url: io.BytesIO(served[url])), \
+                patch.object(mb, "hub_files", return_value=("pinned", files)), \
+                patch.object(mb, "HubFile", side_effect=lambda repo, name, commit, size: Memory(blobs[name])):
+            r = mb.read_model("org/repo/a/tiny.pte")
+            self.assertEqual((r["groups"]["body"]["bpw"], list(r["files"])), (4.5, ["a/tiny.pte"]))
+            del files["a/tiny.recipe.json"]
+            with self.assertRaisesRegex(ValueError, "no .recipe.json"):
+                mb.read_model("org/repo/a/tiny.pte")
 
+
+class Bytes(unittest.TestCase):
     def test_bad_headers(self):
         for data, reason in [
             (b"\x00" * 8, "identifier"),
@@ -258,291 +304,78 @@ class Synthetic(unittest.TestCase):
             (struct.pack("<I4s4sIQQQ", 64, b"ET12", b"eh00", 32, 128, 128, 1), "truncated"),
             (struct.pack("<I4sI", 4096, b"ET12", 0), "outside"),
             (struct.pack("<I4sHHi", 12, b"ET12", 3, 4, 4), "vtable"),
+            # ET12 Program with only a constant_buffer vector and its empty index 0.
+            (struct.pack("<I4s6H", 20, b"ET12", 10, 8, 0, 0, 4, 0) + struct.pack("<4I", 12, 4, 1, 12)
+             + struct.pack("<4H3I", 6, 8, 4, 0, 8, 4, 0), "no decoder method"),
         ]:
             with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
-                mb.read_pte(Memory(data))
+                mb.read_pte(Memory(data), recipe(len(data)), TINY)
 
-    def test_empty_program(self):
-        # ET12 Program with only a constant_buffer vector and its empty index 0.
-        data = (struct.pack("<I4s6H", 20, b"ET12", 10, 8, 0, 0, 4, 0)
-                + struct.pack("<4I", 12, 4, 1, 12)
-                + struct.pack("<4H3I", 6, 8, 4, 0, 8, 4, 0))
-        with self.assertRaisesRegex(ValueError, "missing PTE decoder"):
-            mb.read_pte(Memory(data))
-
-    def test_invalid_delegate_regions(self):
-        for reader, data, reason in [
-            (mb._pte_xnn, struct.pack("<4x4sHIIIQ", b"XH00", 30, 32, 16, 40, 0), "wrapper offsets"),
-            (mb._pte_mlx, struct.pack("<4x4sQQ", b"MLX0", 24, 64), "format-unverified"),
-        ]:
-            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
-                reader(DelegateProgram(data), (0, len(data)), [], {}, 0)
+    def delegate(self, data, named=()):
+        """Supply just the storage map normally resolved from the outer Program."""
+        pte = mb._Pte.__new__(mb._Pte)
+        pte.src, pte.named, pte.stored, pte.steps, pte.rows = Memory(data), dict(named), {}, [], {}
+        return pte
 
     def test_xnn_channel_filter(self):
         # v1.5.1 XN01 graph and XH00 header. Append the two constant ranges.
         data = bytearray((TESTDATA / "et151_xnn_channel_header.bin").read_bytes()) + bytes(65536 + 1024)
-        program = DelegateProgram(data)
-        args = (program, (0, len(data)), [0, 1], [[1, 256], [1, 256]], 1)
-        mb._pte_xnn(*args)
-        row, = program.audit
-        self.assertEqual((row["role"], row["width"], row["shape"]), ("head", 8, [256, 256]))
-        self.assertEqual(row["metadata"], [(544 + 65536, 1024)])
+        pte = self.delegate(data)
+        mb._pte_xnn(pte, (0, len(data)), [7, 8])
+        self.assertEqual(mb.reaching(pte.steps, [8]) & pte.rows.keys(), pte.rows.keys())
+        row, = pte.rows.values()
+        self.assertEqual((row["width"], row["shape"], row["bits"]), (8, [256, 256], 8 * (65536 + 1024)))
+        self.assertEqual(row["storage"], [(544, 65536), (544 + 65536, 1024)])
         struct.pack_into("<Q", data, 136, 65537)  # scales extend one byte past the constant region
         with self.assertRaisesRegex(ValueError, "outside data region"):
-            mb._pte_xnn(*args)
+            mb._pte_xnn(self.delegate(data), (0, len(data)), [7, 8])
 
     def test_mlx_linear(self):
         # v1.5.1 serialize_mlx_graph output. Constant slots 0..3 are stored separately.
         data = bytearray((TESTDATA / "et151_mlx_linear.bin").read_bytes())
         named = {}
-        for name, blob in [("w", bytes(32768)), ("scale", bytes(8192)),
-                           ("offset", struct.pack("<f", -8)), ("bias", bytes(4))]:
+        for name, blob in [("w", bytes(32768)), ("scale", bytes(8192)), ("offset", struct.pack("<f", -8)), ("bias", bytes(4))]:
             named[name] = len(data), len(blob)
             data.extend(blob)
-        program = DelegateProgram(data, named)
-        args = (program, (0, 864), [0, 1], [[1, 256], [1, 256]], 1)
-        mb._pte_mlx(*args)
-        row, = program.audit
-        self.assertEqual((row["role"], row["width"], row["shape"]), ("head", 4, [256, 256]))
-        self.assertIn("group 32", row["form"])
-        self.assertEqual(row["metadata_bits"], (8192 + 4) * 8)
+        pte = self.delegate(data, named)
+        mb._pte_mlx(pte, (0, 864), [7, 8])
+        row, = pte.rows.values()
+        self.assertEqual((row["width"], row["shape"], row["form"]), (4, [256, 256], "affine uint32 4-bit group 32"))
+        self.assertEqual((row["storage"], row["bits"]), ([named["w"], named["scale"]], (32768 + 8192) * 8))
+        self.assertEqual(mb.reaching(pte.steps, [8]) & pte.rows.keys(), pte.rows.keys())
         struct.pack_into("<i", data, 820, 8)
         with self.assertRaisesRegex(ValueError, "packed shape"):
-            mb._pte_mlx(*args)
-        del named["scale"]
-        with self.assertRaisesRegex(ValueError, "pte-external-data-unresolved"):
-            mb._pte_mlx(*args)
+            mb._pte_mlx(self.delegate(data, named), (0, 864), [7, 8])
 
-    def test_overlapping_storage(self):
-        for ranges in ([(0, 32), (0, 32)], [(0, 32), (31, 16)]):
-            with self.assertRaisesRegex(ValueError, "overlapping"):
-                mb._disjoint(ranges)
 
-    def test_hub_dispatch(self):
-        name = "subdir/unrelated-name.pte"
-        files = {name: {"size": 16, "sha256": None}}
-        with patch.object(mb, "hub_files", return_value=("pinned", files)), \
-                patch.object(mb, "HubFile", return_value=Memory(bytes(16))) as hub, \
-                self.assertRaisesRegex(ValueError, "PTE identifier"):
-            mb.read_model("org/repo/" + name)
-        hub.assert_called_once_with("org/repo", name, "pinned", 16)
+# Real exports are large: PTE_FIXTURES names a folder that holds some of them (at any depth), each with its recipe file.
+FIXTURES = Path(os.environ.get("PTE_FIXTURES", Path(__file__).resolve().parents[2] / "fixtures"))
 
 
 class RealExports(unittest.TestCase):
-    def fixture(self, path):
-        if not path.is_file():
-            self.skipTest(f"missing ExecuTorch fixture {path.name}")
-        return str(path)
+    # Bits per weight from the recipe: INT4 in blocks of N is 4 + 16/N (+ 32/N in MLX), an INT4 table in blocks of 32 is 5,
+    # INT8 is 8 + 32 / columns.
+    BPW = {"xnnpack-8da4w-emb8": (4.125, None), "mlx-4w-emb8": (4.25, None), "xnnpack-8da4w-g32-emb8": (4.5, None),
+           "xnnpack-8da4w-g32-emb4g32": (4.5, 5), "xnnpack-dyn8-emb8": (None, None)}
 
-    def check_model(self, path, backend, projection_bpw, bpw, embedding, head):
-        model = mb.read_model(self.fixture(path))
-        self.assertEqual((model["format"], model["backend"]), ("pte", backend))
-        self.assertEqual(model["bpw"], bpw)
-        self.assertFalse(model["tied_head"])
-        self.assertEqual(mf.set_of(model), "w4e8")
-        self.assertEqual(set(model["groups"]), {"body", "embedding", "head"})
-        for role, count, width, effective in (
-            ("body", 440401920, "4", projection_bpw),
-            ("embedding", 155582464, "8", 8.031),
-            ("head", 155582464, "4", projection_bpw),
-        ):
-            group = model["groups"][role]
-            self.assertEqual((group["weights"], group["bpw"], group["width"]), (count, effective, width))
-            self.assertEqual(group["widths"], {width: 1.0})
-            if role != "embedding":
-                self.assertIn("group 128", next(iter(group["forms"])))
-        audit = model["audit"]
-        self.assertEqual(len(audit), 198)
-        self.assertEqual(audit[0]["storage"], (embedding, 155582464))
-        self.assertEqual(audit[-1]["storage"], (head, 77791232))
-        self.assertEqual(len({r["storage"] for r in audit}), len(audit))
-        self.assertEqual(sum(r["metadata_bits"] for r in audit), 151936 * 32 +
-                         (440401920 + 155582464) // 128 * (16 if path == XNN else 32) + (32 if path == MLX else 0))
-        return model
-
-    def test_xnnpack(self):
-        self.check_model(XNN, "XnnpackBackend", 4.125, 4.934, 558336, 388411264)
-
-    def test_mlx(self):
-        self.check_model(MLX, "MLXBackend", 4.250, 5.033, 80128, 395530112)
-
-    def test_comparison(self):
-        a, b = [mb.read_model(self.fixture(path)) for path in (XNN, MLX)]
-        self.assertTrue(mf.same_shape(a, b))
-        self.assertEqual(mb.differences(a, b), [])
-
-    def check_edit(self, path, changes, reason):
-        # Apply all changes together, overlaying bytes on reads from the original file.
-        src = mb.LocalFile(self.fixture(path))
-        with src.fh, patch.object(src, "read", overlay_read(src, changes)), self.assertRaisesRegex(ValueError, reason):
-            mb.read_pte(src)
-
-    def check_edits(self, path, edits):
-        self.fixture(path)
-        for offset, replacement, reason in edits:
-            with self.subTest(offset=offset):
-                self.check_edit(path, [(offset, replacement)], reason)
-
-    def test_xnnpack_unread(self):
-        self.check_edits(XNN, [
-            (57080, bytes(8), "overlapping"),                   # delegate aliases the constant segment
-            (285663, b"\x06", "size mismatch"),                  # embedding scalar type
-            (160944260, b"XH99", "wrapper offsets"),
-            (160945558, b"\x63", "unknown-packing"),             # first filter datatype
-            (160945516, b"\x20", "scale count"),                 # group 128 -> 32
-            (160945520, b"\x01", "buffer size"),                 # scale index points at codes
-            (160946096, b"\x00", "fully connected operands"),    # filter ID points at input
-        ])
-
-    def test_mlx_unread(self):
-        self.check_edits(MLX, [
-            (78756, b"?", "unsupported PTE delegate"),
-            (78808, b"?", "unclassified PTE constant"),          # embedding consumer
-            (156270340, b"MLX9", "format-unverified"),
-            (156291395, b"\x06", "packed shape"),               # packed dtype is no longer UINT32
-            (156442056, b"\x08", "packed shape"),               # inconsistent bits
-            (156442060, b"\x20", "packed shape"),               # inconsistent group size
-            (156390716, struct.pack("<I", 765), "separate logits head"),
-        ])
-
-    def test_mlx_bias_overwrites_offset(self):
-        self.check_edit(MLX, [(156385028, struct.pack("<I", 311)),
-                              (156442064, struct.pack("<I", 311))],
-                        "bias destination overlaps offset factor")
-
-    def test_mlx_incompatible_temporary_input(self):
-        self.check_edit(MLX, [(156442012, struct.pack("<I", 766))],
-                        "temporary input feature dimension mismatch")
-
-    def test_xnnpack_aliased_outputs(self):
-        self.check_edit(XNN, [(125148, struct.pack("<i", 650))], "aliased PTE delegate output bindings")
-
-    def test_xnnpack_repeated_output_binding(self):
-        # This tensor is already the output of a different delegate call.
-        self.check_edit(XNN, [(125148, struct.pack("<i", 466))], "aliased PTE delegate output bindings")
-
-    def test_xnnpack_indirect_constant_consumer(self):
-        self.check_edit(XNN, [(266208, struct.pack("<i", 169))],
-                        "unclassified PTE constant matrix in tensor list")
-
-    def test_xnnpack_invalid_tensor_list_member(self):
-        self.check_edit(XNN, [(266208, struct.pack("<i", -2))], "invalid PTE tensor list member")
-
-    def test_mlx_bias_offset(self):
-        self.check_edit(MLX, [(176377472, struct.pack("<f", -7))], "MLX bias offset mismatch")
-
-    def test_mlx_bias_pairing(self):
-        # Swap two biases, so both are still consumed once and only their pairing is wrong.
-        self.check_edit(MLX, [(156442064, struct.pack("<I", 314)),
-                              (156441996, struct.pack("<I", 312))], "MLX bias does not match scales")
-
-    def test_xnnpack_named_buffer_size(self):
-        self.check_edit(XNN, [(160944920, struct.pack("<Q", 1048577))],
-                        "XNNPACK named buffer offset or size mismatch")
-
-    def test_embedding_quantization_bounds(self):
-        self.check_edits(XNN, [
-            (280648, struct.pack("<q", -127), "invalid PTE embedding_byte operands"),
-            (280616, struct.pack("<q", 126), "invalid PTE embedding_byte operands"),
-        ])
-
-
-PILOT = Path(os.environ.get("PTE_PILOT_FIXTURES", Path.home() / "runs/et-pilot-from-102/out"))
-
-
-class PilotExports(unittest.TestCase):
-    # Independent logical matrix counts from the serialized export recipes.
-    COUNTS = {
-        "Qwen3-0.6B": (440401920, 155582464, 1024),
-        "Qwen3-1.7B": (1409286144, 311164928, 2048),
-        "Qwen3-4B": (3633315840, 388956160, 2560),
-        "Qwen3.5-0.8B": (497025024, 254279680, 1024),
-        "Qwen3.5-2B": (1371537408, 508559360, 2048),
-    }
-
-    def check_export(self, model, variant, overall, body_bpw):
-        path = (PILOT if model.startswith("Qwen3-") else PILOT / model) / (
-            f"{model}-ET1.5.1-xnnpack-{variant}-ctx2048.pte")
-        if not path.is_file():
-            self.skipTest(f"missing pilot export {path.name}")
-        r = mb.read_model(str(path))
-        body, table, hidden = self.COUNTS[model]
-        width = 8 if variant.startswith("dyn8") else 4
-        emb = 4 if variant.endswith("emb4g32") else 8
-        embedding_bpw = 5 if emb == 4 else round(8 + 32 / hidden, 3)
-        head_bpw = 4.5 if width == 4 else round(8 + 32 / hidden, 3)
-        for role, count, bits, bpw in (
-                ("body", body, width, body_bpw), ("embedding", table, emb, embedding_bpw),
-                ("head", table, width, head_bpw)):
-            g = r["groups"][role]
-            self.assertEqual((g["weights"], g["width"], g["bpw"]), (count, str(bits), bpw))
-        self.assertEqual(r["bpw"], overall)
-        self.assertFalse(r["tied_head"])
-
-    def test_pilot_exports(self):
-        # Totals and dynamic body BPW from the grouped/channelwise recipe arithmetic.
-        cases = {
-            "Qwen3-0.6B": (4.604, 5.231, 8.028, 8.025),
-            "Qwen3-1.7B": (4.577, 5.038, 8.014, 8.013),
-            "Qwen3-4B": (4.544, 4.810, 8.010, 8.010),
-            "Qwen3.5-0.8B": (4.626, 5.393, 8.029, 8.026),
-            "Qwen3.5-2B": (4.606, 5.248, 8.014, 8.013),
-        }
-        for model, (packed, embedding8, dynamic, dynamic_body) in cases.items():
-            for variant, overall, body in (
-                    ("8da4w-g32-emb4g32", packed, 4.5),
-                    ("8da4w-g32-emb8", embedding8, 4.5),
-                    ("dyn8-emb8", dynamic, dynamic_body)):
-                with self.subTest(model=model, variant=variant):
-                    self.check_export(model, variant, overall, body)
-
-    def test_unverified_expanded_keys(self):
-        for variant in ("8da4w-g32-emb4g32", "8da4w-g32-emb8", "dyn8-emb8"):
-            path = PILOT / "Qwen3.5-4B" / f"Qwen3.5-4B-ET1.5.1-xnnpack-{variant}-ctx2048.pte"
-            with self.subTest(variant=variant):
-                if not path.is_file():
-                    self.skipTest(f"missing pilot export {path.name}")
-                with self.assertRaisesRegex(ValueError, "expand_copy|gated-delta projection features"):
-                    mb.read_model(str(path))
-
-    def test_depthwise_filter_disconnected(self):
-        path = PILOT / "Qwen3.5-0.8B" / "Qwen3.5-0.8B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte"
-        if not path.is_file():
-            self.skipTest(f"missing pilot export {path.name}")
-        src = mb.LocalFile(path)
-        with src.fh:
-            pte = mb._Pte(src)
-            f = pte.fb
-            plan = next(t for t in f.tables(pte.program, 1) if f.string(t, 0) == "forward")
-            operators = f.tables(plan, 6)
-            delta = next(i for i, t in enumerate(operators) if f.string(t, 0) == "llama::gated_delta_rule")
-            calls = [f.table(ins, 1) for ins in f.tables(f.tables(plan, 5)[0], 2)
-                     if f.scalar(ins, 0, "B") == 1 and f.scalar(f.table(ins, 1), 0, "i") == delta]
-            self.assertGreater(len(calls), 1)
-            offset, _ = f.vector(calls[0], 1, 4)
-            # Replace Q with an equally shaped tensor from a later layer.
-            later_q = f.ints(calls[1], 1)[0]
-            edit = [(offset, struct.pack("<i", later_q))]
-            with patch.object(src, "read", overlay_read(src, edit)), self.assertRaisesRegex(
-                    ValueError, "depthwise filter does not feed gated-delta Q/K/V"):
-                mb.read_pte(src)
-
-    def test_legacy_context_method_optional(self):
-        path = PILOT / "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb8-ctx2048.pte"
-        if not path.is_file():
-            self.skipTest(f"missing pilot export {path.name}")
-        src = mb.LocalFile(path)
-        try:
-            pte = mb._Pte(src)
-            f = pte.fb
-            plan = next(t for t in f.tables(pte.program, 1)
-                        if f.string(t, 0) == "get_max_context_len")
-            offset = f.deref(plan[0]) + 4
-            with patch.object(src, "read", overlay_read(src, [(offset, b"x")])):
-                r = mb.read_pte(src)
-            self.assertEqual(r["bpw"], 5.231)
-        finally:
-            src.fh.close()
+    def test_real_exports(self):
+        paths = sorted(FIXTURES.rglob("*.pte")) if FIXTURES.is_dir() else []
+        known = [(p, m, v) for p in paths for m in CONFIGS for v in self.BPW if p.name == f"{m}-ET1.5.1-{v}-ctx2048.pte"]
+        if not known:
+            self.skipTest("no real ExecuTorch export here")
+        for path, model, variant in known:
+            with self.subTest(file=path.name):
+                src = mb.LocalFile(path)
+                with src.fh:
+                    r = mb.read_pte(src, json.loads(path.with_name(mb.pte_recipe(path.name)).read_text()), CONFIGS[model])
+                body, table = self.BPW[variant]
+                c = CONFIGS[model].get("text_config") or CONFIGS[model]
+                self.assertEqual(r["groups"]["embedding"]["weights"], c["vocab_size"] * c["hidden_size"])
+                self.assertEqual(r["groups"]["embedding"]["bpw"], table or round(8 + 32 / c["hidden_size"], 3))
+                self.assertEqual(r["groups"]["head"]["bpw"], body or round(8 + 32 / c["hidden_size"], 3))
+                if body:
+                    self.assertEqual(r["groups"]["body"]["bpw"], body)
+                self.assertEqual(mf.set_of(r), "w8" if not body else "w4" if table else "w4e8")
 
 
 if __name__ == "__main__":
