@@ -7,6 +7,8 @@ name rule and the list's checks are run on cases made to fail. Exit 1 on the fir
 from __future__ import annotations
 
 import copy
+import hashlib
+import io
 import json
 import struct
 import sys
@@ -235,6 +237,160 @@ def conversion_cases() -> None:
 def real_mit_terms() -> str:
     text = (Path(__file__).resolve().parents[1] / "LICENSE").read_text()
     return text[text.index("Permission is hereby granted"):]
+
+
+def extra_runtime_cases(d: dict, root: Path) -> None:
+    """Use a real checked set, a small Hub and the usual answer-record loader and cell validator."""
+    m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-0.6B"))
+    d = {**d, "models": [m]}
+    lit, gguf_file, mlx_file = [ml.pick(m, "w8", r) for r in mf.RUNTIMES]
+    known = json.loads(mf.BITS_FILE.read_text())
+    shape = known[gguf_file["sha256"]]
+    et = "mlboydaisuke/Qwen3-0.6B-ExecuTorch-w8"
+    core = "mlboydaisuke/Qwen3-0.6B-CoreAI-w8"
+    stem = "Qwen3-0.6B-ET1.5.1-xnnpack-8da8w-g32-emb8-ctx2048"
+    pte, folder = stem + ".pte", "Qwen3-0.6B-CoreAI-macOS-w8-ctx2048"
+    revision = "a" * 40
+    et_sha = hashlib.sha256(b"pte").hexdigest()
+    recipe = {"pte_sha256": et_sha, "executorch": "1.5.1",
+              "export_args": {"quantization.qmode": "8da8w", "quantization.group_size": 32}}
+    bundle = {"metadata.json": b"{}", "main.aimodel/main.mlirb": b"asset", "tokenizer/metadata.json": b"tok"}
+    blobs = {et: {pte: b"pte", stem + ".recipe.json": json.dumps(recipe).encode()},
+             core: {**{folder + "/" + n: v for n, v in bundle.items()}, "README.md": b"outside"}}
+    hub = {repo: {n: {"size": len(v), "sha256": None if n.endswith(".json") else hashlib.sha256(v).hexdigest()}
+                  for n, v in files.items()} for repo, files in blobs.items()}
+    hub[mf.MADE_REPO] = {}
+    for f in (lit, gguf_file):
+        hub[f["repo"]] = {f["file"]: {"size": f["bytes"], "sha256": f["sha256"]}}
+    local = root / folder
+    for n, v in bundle.items():
+        (local / n).parent.mkdir(parents=True, exist_ok=True)
+        (local / n).write_bytes(v)
+    core_sha = ac.content_key(local, "core-ai")
+    eq(core_sha, mb.content_key({n: hashlib.sha256(v).hexdigest() for n, v in bundle.items()}),
+       "Core AI keys include every bundle-relative path, even repeated basenames")
+    with_config = root / "with-config" / folder
+    for n, v in {**bundle, "config.json": b"{}"}.items():
+        (with_config / n).parent.mkdir(parents=True, exist_ok=True)
+        (with_config / n).write_bytes(v)
+    eq(ac.content_key(with_config, "core-ai"), mb.content_key({n: hashlib.sha256(v).hexdigest()
+                                                    for n, v in {**bundle, "config.json": b"{}"}.items()}),
+       "a Core AI bundle with a config.json is still keyed by every file, as on the Hub")
+    eq(mf.own_name("executorch", "Qwen3-0.6B-ExecuTorch", m["base"]), False, "a Hub id without an owner is no file")
+    generic = [{"runtime": "executorch", "repo": f"someone{i}/Qwen3-0.6B-ExecuTorch", "file": "model.pte"} for i in (1, 2)]
+    ids = [ml.catalog_id(f, {}) for f in generic]
+    eq(len(set(ids)), 2, "two repos' model.pte files get two ids")
+    by_set = [{"runtime": "executorch", "repo": f"{mf.MADE_MLX_OWNER}/Qwen3-0.6B-ExecuTorch-{s}",
+               "file": "Qwen3-0.6B-ctx2048.pte"} for s in ("w4", "w8")]
+    eq(len({ml.catalog_id(f, {}) for f in by_set}), 2, "one file name in two sets' repos gets two ids")
+    in_folders = [{"runtime": "executorch", "repo": "someone/Qwen3-0.6B-ExecuTorch", "file": f"{s}/model.pte"}
+                  for s in ("w4", "w8")]
+    eq(len({ml.catalog_id(f, {}) for f in in_folders}), 2, "one file name in two folders of a repo gets two ids")
+    plain = {"runtime": "executorch", "repo": "someone/Qwen3-0.6B-ExecuTorch",
+             "file": "Qwen3-0.6B-ET1.5.1-xnnpack-default-ctx2048.pte"}
+    eq(ml.catalog_id(plain, {}).startswith("own-export/someone-"), True, "a recipe name without bits gets the repo id")
+    eq(ac.content_key(with_config, "mlx-swift") != ac.content_key(with_config, "core-ai"), True,
+       "only the core-ai runtime keys a folder as a Core AI bundle")
+
+    def open_hub(url):
+        repo, name = url.removeprefix(mb.HUB + "/").split(f"/resolve/{revision}/")
+        return io.BytesIO(blobs[repo][name])
+
+    def read_coreai(path):
+        eq(ac.content_key(Path(path), "core-ai"), core_sha, "the source reader sees exactly the bundle at the pinned revision")
+        return {**shape, "format": "coreai"}
+
+    read = mf.read_candidate
+
+    def read_candidate(repo, name, cache):
+        if repo == mlx_file["repo"]:
+            return dict(mlx_file)
+        return read(repo, name, cache)
+
+    def search(author, text, base=""):
+        return {mf.MADE_MLX_OWNER: [et, core, et.replace("0.6B", "0.6B-Base")],
+                "Qwen": [mlx_file["repo"], gguf_file["repo"]], "": [et]}.get(author, [])
+
+    today = "2026-12-21"
+    checks = root / "results" / "answer-check" / today
+    checks.mkdir(parents=True)
+
+    def record(runtime, ref, sha, fail=False):
+        answers = [{"question": q, "text": t, "hit_the_limit": False}
+                   for (q, _), t in zip(ac.QUESTIONS, ("Paris", "42", "Tuesday", "H₂O"))]
+        if fail:
+            answers[0]["text"] = "London"  # a claimed pass must be judged again
+        (checks / (runtime + ".json")).write_text(json.dumps(
+            dict(runtime=runtime, ref=ref, sha256=sha, backend="cpu", date=today, on="Linux",
+                 answers=answers, result="pass")))
+        ml.records.cache_clear()
+
+    for f in (lit, gguf_file, mlx_file):
+        record(f["runtime"], ml.ref_of(f), f["sha256"])
+    record("executorch", "local/" + pte, et_sha)
+    record("core-ai", folder, core_sha)
+
+    def refresh():
+        ml.add(d, m["base"], [], None, today, quiet=True, known=known)
+        eq(ml.validate(d, known), [], "freshly tracked files, sets, bits and answer records agree")
+        return [f["runtime"] for f in m["files"] if f["runtime"] in mf.EXTRA_RUNTIMES]
+
+    def extras(text):
+        return [line.split()[1] for line in text.splitlines() if line.startswith(("mac ", "android ", "ios "))
+                and line.split()[1] in mf.EXTRA_RUNTIMES]
+
+    with patch.object(ml, "ROOT", root), patch.object(ml, "read_licence", return_value=m["licence"]), \
+            patch.object(mf, "repos_of", return_value=[lit["repo"]]), patch.object(mf, "search", side_effect=search), \
+            patch.object(mf, "read_candidate", side_effect=read_candidate), \
+            patch.object(mb, "hub_json", return_value={"id": m["base"], "sha": revision}), \
+            patch.object(mb, "hub_files", side_effect=lambda repo, rev="main": (revision, hub[repo])), \
+            patch.object(mb, "open_hub", side_effect=open_hub), patch.object(mb, "read_coreai", side_effect=read_coreai), \
+            patch.object(mb, "read_pte", return_value={**shape, "format": "pte", "backend": "XnnpackBackend"}):
+        eq(refresh(), list(mf.EXTRA_RUNTIMES), "both extras join the checked w8 set")
+        eq(m["sets"]["w8"]["core-ai"], [core + "/" + folder], "the Core AI ref names the Hub folder")
+        files = ml.export(d)[0]["files"]
+        eq(list(files), list(mf.RUNTIMES + mf.EXTRA_RUNTIMES), "export includes the checked optional files")
+        eq((files["executorch"]["file"], files["executorch"]["sha256"], files["core-ai"]["sha256"]),
+           (pte, et_sha, core_sha), "the recipe is separate from the PTE hash and the bundle has its own hash")
+        expected = {"mac": ["executorch", "core-ai"], "ios": ["core-ai"], "android": ["executorch"]}
+        for weekly in (True, False):
+            m["weekly_round"] = weekly
+            for p in ml.PLATFORMS:
+                text = ml.table(d, p, weekly)
+                eq(extras(text), expected[p], f"{p} runs only supported extras (weekly={weekly})")
+                eq(extras(ml.table(d, p, not weekly)), [], "no duplicate in the other round")
+                path = root / f"{p}.cells"
+                path.write_text(text)
+                eq(vc.validate_file(path, require_anchor=True)[0], [], f"valid {p} cells including extra arms")
+                if p != "ios":
+                    eq(all(x in text for x in ("own-export/" + stem, "file=" + pte, "backend=xnnpack",
+                                               "recipe=et1.5.1-xnnpack-8da8w-g32-emb8")), True, "ExecuTorch arm and recipe")
+                if p != "android":
+                    eq("core-ai core-ai/qwen3-0.6b-gpu" in text, True, "the own-export Core AI arm")
+            rungs = ml.k_rungs(d)
+            eq(extras("".join(rungs.values())), expected["mac"] if weekly else [], "only weekly Mac rows enter rungs")
+        m["weekly_round"] = True
+        cat = json.loads(ml.catalog(d, known))
+        eq(cat["core-ai"][0]["hfFilePatterns"], [folder + "/**"], "catalog includes the whole bundle")
+        eq(cat["executorch"][0]["hfFilePatterns"], [pte, stem + ".recipe.json"], "catalog includes the sidecar")
+        et_file = ml.pick(m, "w8", "executorch")
+        with patch.dict(et_file, backend="mlx"):
+            eq(extras(ml.table(d, "android", True)), [], "no Apple delegate on Android")
+        with patch.dict(et_file, bytes=100_000_000_000):
+            eq([f["runtime"] for f in ml.platform_rows(d, "mac")[1]].count("mlx-swift"), 2,
+               "an oversized extra cannot suppress required rows")
+        record("executorch", et + "/" + pte, et_sha, fail=True)
+        eq(refresh(), ["core-ai"], "a wrong answer keeps just that extra out of the tracked set")
+        eq(extras(ml.table(d, "mac", True)), ["core-ai"], "the other extra still runs")
+        eq(set(ml.export(d)[0]["files"]), {*mf.RUNTIMES, "core-ai"}, "a failed extra leaves the set exportable")
+        record("executorch", et + "/" + pte, et_sha)
+        record("mlx-swift", ml.ref_of(mlx_file), mlx_file["sha256"], fail=True)
+        eq(refresh(), [], "a failing required runtime keeps both extras out")
+        record("mlx-swift", ml.ref_of(mlx_file), mlx_file["sha256"])
+        hub[lit["repo"]] = {}
+        eq(refresh(), [], "two passing extras cannot complete a set missing LiteRT-LM")
+        eq((ml.export(d), ml.k_rungs(d), [extras(ml.table(d, p, True)) for p in ml.PLATFORMS]),
+           ([], {}, [[], [], []]), "no export, rungs or extra rows for an incomplete set")
 
 
 def rung_cases(d: dict) -> None:
@@ -522,11 +678,16 @@ def main() -> int:
     eq(sorted((r["id"], r["set"]) for r in rows), want,
        "export gives exactly the complete sets whose files all passed, one row each")
     keys = ("repo", "file", "revision", "sha256", "bytes", "set")
-    eq(all(set(r["files"]) == set(mf.RUNTIMES) and all(
+    eq(all(set(r["files"]) == {rt for rt in mf.RUNTIMES + mf.EXTRA_RUNTIMES if ml.pick(by_id[r["id"]], r["set"], rt)} and all(
         r["files"][rt] == {k: ml.pick(by_id[r["id"]], r["set"], rt).get(k) for k in keys} and r["files"][rt]["set"] == r["set"]
-        for rt in mf.RUNTIMES) for r in rows), True, "each exported file is, field for field, the file a row of that set runs")
+        for rt in r["files"]) for r in rows), True, "each exported file is, field for field, the file a row of that set runs")
     eq(json.loads(json.dumps(rows)) == rows, True, "the export is plain JSON")
     rung_cases(d)
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            extra_runtime_cases(d, Path(tmp))
+        finally:
+            ml.records.cache_clear()
     intake_cases()
     conversion_cases()
     failed = {sha for (_, sha, _), got in ml.records().items() if any(a["result"] == "fail" for a in got.values())}

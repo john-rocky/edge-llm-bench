@@ -265,6 +265,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     entry["why"] = sorted(set(entry["why"]) | set(why))
     entry["files"] = merge_files(entry["files"], found["files"])
     entry["sets"] = found["sets"]
+    prune_extras(entry)
     entry["unread"] = found["unread"]
     if litert or litert_repos is not None:
         entry["litert_repos"] = litert
@@ -420,19 +421,44 @@ def licence_ok(m: dict) -> bool:
 
 def passed(f: dict) -> bool:
     """At least one pass, and no fail on any backend."""
-    got = [a["result"] for a in (f.get("answers") or {}).values()]
-    return bool(got) and set(got) == {"pass"}
+    answers = f.get("answers") or {}
+    if f["runtime"] in model_files.EXTRA_RUNTIMES and "cpu" not in answers:
+        return False
+    return {a["result"] for a in answers.values()} == {"pass"}
 
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu") -> dict | None:
     """The file a row runs: one that passed the answer check. For LiteRT-LM a plain file first, as the weekly tables run:
     a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19)."""
+    candidates = members(m, s, runtime)
+    if not candidates:
+        return None
     failed = {f["sha256"] for f in m["files"] if any(a["result"] == "fail" for a in f["answers"].values())} \
         | {sha for (_, sha, _), got in records().items() if any(a["result"] == "fail" for a in got.values())}
-    files = [f for f in members(m, s, runtime) if passed(f) and f["sha256"] not in failed]  # also under another name
+    files = [f for f in candidates if passed(f) and f["sha256"] not in failed]  # also under another name
     if runtime == "litert-lm":
         files.sort(key=lambda f: ("gpu" in f["file"].lower(), f["file"]))
+    if runtime == "executorch":
+        files.sort(key=lambda f: f["backend"] != "xnnpack")  # one pick for both Mac and Android when available
     return files[0] if files else None
+
+
+def extra_ready(m: dict, f: dict) -> bool:
+    return f["set"] in model_files.SETS and passed(f) and all(pick(m, f["set"], r) for r in model_files.RUNTIMES)
+
+
+def prune_extras(m: dict) -> None:
+    """Discovery sees unchecked candidates. Only passing extras of checked sets persist, even after a recheck."""
+    for f in list(m["files"]):
+        if f["runtime"] not in model_files.EXTRA_RUNTIMES or extra_ready(m, f):
+            continue
+        m["files"].remove(f)
+        slots = m["sets"].get(f["set"], {})
+        refs = slots.get(f["runtime"], [])
+        if ref_of(f) in refs:
+            refs.remove(ref_of(f))
+            if not refs:
+                del slots[f["runtime"]]
 
 
 def holds(d: dict, m: dict, device: str, files: list[dict]) -> str | None:
@@ -461,6 +487,20 @@ def compiled_ids() -> dict[tuple[str, str], str]:
 
 def catalog_id(f: dict, compiled: dict) -> str:
     """The compiled id of exactly this file, else a new one: never an id that already means another file."""
+    if f["runtime"] == "executorch":
+        stem = Path(f["file"]).stem.removesuffix("-ctx2048")
+        name = f["repo"].split("/")[1].rsplit("-ExecuTorch", 1)[0]
+        # Our exports are named <model>-ET<version>-<delegate>-<recipe>: the weekly job's id, and the recipe part
+        # names the bits, so one name never stands for two sets. Any other name gets its repo's id in front.
+        if "/" in f["file"] or not re.fullmatch(
+                re.escape(name) + r"-ET\d+(\.\d+)*-[a-z]+-(\d+da\d+w|dyn\d+|\d+w)\b.*", stem, re.I):
+            stem = f"{f['repo']}/{f['file'].removesuffix('.pte')}".replace("/", "-").removesuffix("-ctx2048")
+        return "own-export/" + stem + "-ctx2048"
+    if f["runtime"] == "core-ai":
+        model = f["repo"].split("/")[1].rsplit("-CoreAI-", 1)[0].lower()
+        # Match the two Qwen3 source bundle ids in bench_matrix_mac.sh, keeping other sets distinct.
+        suffix = {"w8": "", "w4h8": "-4bit"}.get(f["set"], "-" + f["set"])
+        return f"core-ai/{model}{suffix}-gpu"
     if (f["repo"], f["file"]) in compiled:
         return compiled[f["repo"], f["file"]]
     own = f["repo"] if f["runtime"] == "mlx-swift" else f"{f['repo']}/{Path(f['file']).stem}"
@@ -475,6 +515,15 @@ def gpu_build() -> str:
     if len(builds) != 1:
         raise ValueError(f"{WEEKLY.name} names {len(builds)} Android GPU builds: {sorted(builds)}")
     return builds.pop()
+
+
+def extra_arms(m: dict, s: str, platform: str):
+    """Own exports use the staged-file runners and the text task. The MLX delegate is Apple-only."""
+    if platform in ("mac", "android") and (f := pick(m, s, "executorch")):
+        if platform == "mac" or f["backend"] == "xnnpack":
+            yield "executorch", f, [f"backend={f['backend']}", "local=1", f"file={f['file']}", f"recipe={f['recipe']}"]
+    if platform in ("mac", "ios") and (f := pick(m, s, "core-ai")):
+        yield "core-ai", f, ["local=1"]
 
 
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
@@ -528,22 +577,33 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
             if len(out) == len(devices) or (out and platform != "android"):  # only Android rows take exclude-on
                 lines += ["", f"# --- {m['name']} {s}: no rows, " + "; ".join(f"{k}: {v}" for k, v in out.items())]
                 continue
+            # A larger optional file must never remove a required arm or exclude a device from one.
+            exclusions = {}
+            for r, f, opts in extra_arms(m, s, platform):
+                omitted = set(out) | {dev for dev in devices if holds(d, m, dev, [f])}
+                if len(omitted) == len(devices) or (omitted and platform != "android"):
+                    continue
+                exclusions[r] = omitted
+                arms.append((r, f, opts))
+                files.append(f)
             lines += ["", f"# --- {m['name']} {s} ---"]
             lines += [f"#   {ref_of(f)} revision {f['revision'][:12]} content {f['sha256'][:12]}"
                       for f in {ref_of(f): f for f in files}.values()]
             for task in TASKS[platform]:
                 for r, f, opts in arms:
+                    if r in model_files.EXTRA_RUNTIMES and task.startswith("native-benchmark-"):
+                        continue
                     o = list(opts)
                     if f["bytes"] > HEAVY_BYTES:
                         o.append("cooldown=60" if platform == "mac" else "cooldown=300")
-                    if platform == "android":
+                    if platform == "android" and r != "executorch":
                         o.append(f"file={f['file']}")
                     if platform != "android":
                         o.insert(0, "runs=4")
                     o.append("context-tokens=2048")
-                    if out:
-                        o.append(f"exclude-on={','.join(sorted(out))}:file-over-this-device-limit-models-tracked-models-json")
-                    model = f["repo"] if platform == "android" else catalog_id(f, compiled)
+                    if excluded := exclusions.get(r, out):
+                        o.append(f"exclude-on={','.join(sorted(excluded))}:file-over-this-device-limit-models-tracked-models-json")
+                    model = f["repo"] if platform == "android" and r != "executorch" else catalog_id(f, compiled)
                     lines.append(" ".join([platform, r, model, task, *o]))
                     used.append(f)
         if weekly is not False:
@@ -611,7 +671,7 @@ def catalog(d: dict, known: dict | None = None) -> str:
             seen.add(i)
             m = next(x for x in names.values() if any(ref_of(y) == ref_of(f) for y in x["files"]))
             e = {"id": i, "displayName": f"{m['name']} ({f['set']})", "quantization": quant_label(f, known),
-                 "hfRepoId": f["repo"], "hfFilePatterns": shards(f) if f["file"] else ["*"],
+                 "hfRepoId": f["repo"], "hfFilePatterns": catalog_patterns(f),
                  "primaryFile": f["file"], "onDiskSizeMB": round(f["bytes"] / 1e6)}
             if m["params_b"]:
                 e["parameterCountB"] = m["params_b"]
@@ -633,6 +693,14 @@ def catalog(d: dict, known: dict | None = None) -> str:
                 e["chatTemplateThinking"] = m["thinking"]
             out.setdefault("litert-lm", []).append(e)
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
+
+
+def catalog_patterns(f: dict) -> list[str]:
+    if f["runtime"] == "core-ai":
+        return [f["file"] + "/**"]
+    if f["runtime"] == "executorch":
+        return [f["file"], f["file"].removesuffix(".pte") + ".recipe.json"]
+    return shards(f) if f["file"] else ["*"]
 
 
 def shards(f: dict) -> list[str]:
@@ -911,7 +979,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
         for f in m["files"]:
             r = ref_of(f)
-            if f["runtime"] not in model_files.RUNTIMES or re.search(r"[\s,#]", r):
+            if f["runtime"] not in model_files.RUNTIMES + model_files.EXTRA_RUNTIMES or re.search(r"[\s,#]", r):
                 errors.append(f"{where}: {r}: runtime {f['runtime']}, or a name a table line cannot hold")
                 continue
             split = re.search(r"-of-(\d{5})\.gguf$", f["file"])
@@ -928,22 +996,35 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
                 errors.append(f"{where}: {r}: needs a 40-digit revision, bytes and shards")
             if f.get("answers", {}) != stored_answers(f):
                 errors.append(f"{where}: {r}: its answers are not what results/answer-check holds: run write")
+            if f["runtime"] in model_files.EXTRA_RUNTIMES and not extra_ready(m, f):
+                errors.append(f"{where}: {r}: an extra file needs a passing CPU answer and a complete checked set")
+            if f["runtime"] == "executorch":
+                backend = model_files.PTE_BACKENDS.get(known[f["sha256"]].get("backend"))
+                if (not f["file"].endswith(".pte") or not backend or f.get("backend") != backend
+                        or not re.fullmatch(r"[\w.-]+", f.get("recipe", ""))):
+                    errors.append(f"{where}: {r}: invalid ExecuTorch file, delegate or recipe")
+            if f["runtime"] == "core-ai" and not re.fullmatch(r"[^/]+", f["file"]):
+                errors.append(f"{where}: {r}: expected a Core AI bundle folder")
             others = [x["base"] for x in d["models"] if x is not m and model_files.own_name(f["runtime"], f["repo"], x["base"])]
             named = model_files.own_name(f["runtime"], f["repo"], m["base"])
             if f["repo"] == model_files.MADE_REPO:  # made for this bench: the folder carries the model's name
                 if not (f["runtime"] == "llama.cpp" and model_files.made_file(f["file"], m["base"])):
                     errors.append(f"{where}: {r}: a file of {model_files.MADE_REPO} must be a GGUF in the folder "
                                   f"{m['base'].split('/')[1]}/")
-            elif model_files.made_repo(f["repo"]):  # an MLX folder made for this bench
-                want = f"{model_files.MADE_MLX_OWNER}/{m['base'].split('/')[1]}-MLX-{f['set']}"
-                if f["runtime"] != "mlx-swift" or f["repo"] != want:
-                    errors.append(f"{where}: {r}: an MLX repo made for the bench must be {want}, as named by its set")
-            elif others or not (named or f["repo"] in m.get("litert_repos", [])):
+            elif model_files.made_repo(f["repo"]):
+                if f["runtime"] not in model_files.MADE_FORMATS or f["repo"] != model_files.made_name(
+                        m["base"], f["runtime"], f["set"]):
+                    errors.append(f"{where}: {r}: a repo made for the bench must name its model, runtime and set")
+            elif others or not (named or (f["runtime"] not in model_files.EXTRA_RUNTIMES and f["repo"] in m.get("litert_repos", []))):
                 errors.append(f"{where}: {r}: the repo's name is {'that of ' + others[0] if others else 'not this model'}")
         for s in model_files.SETS:
-            for r in model_files.RUNTIMES:
+            for r in model_files.RUNTIMES + model_files.EXTRA_RUNTIMES:
                 slot = (m["sets"].get(s) or {}).get(r)
                 have = [ref_of(f) for f in members(m, s, r)]
+                if r in model_files.EXTRA_RUNTIMES and not have:
+                    if slot is not None:
+                        errors.append(f"{where}: set {s} {r}: no such extra file")
+                    continue
                 if have and (not isinstance(slot, list) or sorted(slot) != sorted(have)):
                     errors.append(f"{where}: set {s} {r} does not name exactly the files that are in it")
                 if not have and not (isinstance(slot, dict) and slot.get("missing")):
@@ -962,8 +1043,7 @@ def coverage(d: dict) -> list[str]:
     for path in weekly_tables():
         for n, line in enumerate(path.read_text().splitlines(), 1):
             parts = line.split()
-            # the list follows the three runtimes of the same-bits sets; a row of another runtime (core-ai, uzu, ...) is
-            # another table's matter
+            # Standalone runtime campaigns outside the required three need not be tracked.
             if len(parts) > 3 and not line.startswith("#") and parts[1] in model_files.RUNTIMES \
                     and not any(covers(m, parts[2]) for m in d["models"]):
                 errors.append(f"{path.name}:{n}: {parts[2]} is measured weekly and is in no model of the list")
@@ -1001,8 +1081,7 @@ def counts(d: dict) -> dict:
 
 
 def export(d: dict) -> list[dict]:
-    """The rows another tool reads from this list: one per model and set whose files of every runtime passed the
-    answer check, each file the one a row runs (`pick`), with the base model's Hub commit as the list read it."""
+    """One row per checked set of the required three, plus any passing extras, with the base model's Hub commit."""
     rows = []
     for m in d["models"]:
         if m.get("retired"):
@@ -1010,6 +1089,9 @@ def export(d: dict) -> list[dict]:
         for s in model_files.SETS:
             files = {r: pick(m, s, r) for r in model_files.RUNTIMES}
             if all(files.values()):
+                for r in model_files.EXTRA_RUNTIMES:
+                    if f := pick(m, s, r):
+                        files[r] = f
                 # no display name: some carry a quantization of their own ("(Q4_K_M)") that a row of another set would contradict
                 rows.append({"id": m["id"], "base": m["base"], "base_revision": m.get("base_revision"),
                              "set": s, "files": {r: {k: f.get(k) for k in ("repo", "file", "revision", "sha256", "bytes", "set")}
@@ -1053,7 +1135,7 @@ def gaps(d: dict, runtime: str | None = None) -> list[dict]:
                                 "against_checked": checked, "why": m["why"]})
             continue
         # tied when a GGUF or MLX file of the model, of any set, was read with a tied head
-        tied = any(known.get(f["sha256"], {}).get("tied_head") for f in m["files"] if f["runtime"] != "litert-lm")
+        tied = any(known.get(f["sha256"], {}).get("tied_head") for f in m["files"] if f["runtime"] in ("llama.cpp", "mlx-swift"))
         for s in model_files.SETS:
             lit = members(m, s, "litert-lm")
             if not lit:
@@ -1139,8 +1221,10 @@ def main() -> int:
                 print(f"{path}: {r['ref']} with content {r['sha256'][:12]}: not a listed file, or not under "
                       f"results/answer-check", file=sys.stderr)
                 return 2
-    for f in (f for x in d["models"] for f in x["files"]):
-        f["answers"] = stored_answers(f)
+    for m in d["models"]:
+        for f in m["files"]:
+            f["answers"] = stored_answers(f)
+        prune_extras(m)
     errors = validate(d, known)
     if errors:
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)

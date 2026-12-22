@@ -50,8 +50,11 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def content_key(path: Path) -> str:
-    """The key models/file-bits.json uses (model_bits.content_key; an MLX folder with its config and tokenizer)."""
+def content_key(path: Path, runtime: str = "") -> str:
+    """The key models/file-bits.json uses; a Core AI source bundle (runtime "core-ai") is keyed by every file in it,
+    by its path inside the bundle."""
+    if runtime == "core-ai":
+        return model_bits.content_key({f.relative_to(path).as_posix(): sha256(f) for f in path.rglob("*") if f.is_file()})
     if path.is_dir():
         files = sorted(path.glob("*.safetensors")) + [path / n for n in model_bits.MLX_SIDE_FILES if (path / n).exists()]
     else:
@@ -181,7 +184,7 @@ def main() -> int:
     ap.add_argument("--llama-server", default="llama-server")
     a = ap.parse_args()
     ask = {"litert-lm": ask_litert, "llama.cpp": ask_llama, "mlx-swift": ask_mlx}[a.runtime]
-    record = {"ref": a.ref, "runtime": a.runtime, "sha256": content_key(a.path), "on": a.on, "backend": a.backend,
+    record = {"ref": a.ref, "runtime": a.runtime, "sha256": content_key(a.path, a.runtime), "on": a.on, "backend": a.backend,
               "date": datetime.date.today().isoformat(), "time": datetime.datetime.now().strftime("%H%M%S.%f"), "token_limit": LIMIT}
     try:
         record["engine"], answers = ask(a.path, a)

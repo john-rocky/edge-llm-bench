@@ -6,7 +6,8 @@ same bits in every group.
     python3 scripts/model_files.py Qwen/Qwen3.5-2B --json out.json
 
 Looks in: litert-community and mlboydaisuke (LiteRT-LM), the model's own publisher, ggml-org, unsloth, bartowski and
-lmstudio-community (GGUF), the model's own publisher and mlx-community (MLX). Only a repo whose name is the model's name plus a format or
+lmstudio-community (GGUF), the model's own publisher and mlx-community (MLX), mlboydaisuke (made MLX, ExecuTorch and
+Core AI) and public ExecuTorch repos. Only a repo whose name is the model's name plus a format or
 bit suffix counts, so a fine-tune or a merge that lists the model as its base is not taken for it.
 
 Four sets, by the width of the decoder's body, its output head and its token embedding (groups as in
@@ -26,6 +27,7 @@ import json
 import re
 import struct
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 from pathlib import Path
@@ -36,15 +38,18 @@ import model_bits  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 BITS_FILE = ROOT / "models" / "file-bits.json"
 RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift")
+EXTRA_RUNTIMES = ("executorch", "core-ai")
 LITERT_ORGS = ("litert-community", "mlboydaisuke")
 GGUF_ORGS = ("ggml-org", "unsloth", "bartowski", "lmstudio-community")
 MADE_REPO = "mlboydaisuke/edge-llm-bench-files"  # GGUF files made for this bench, a folder per model
-MADE_MLX_OWNER = "mlboydaisuke"  # MLX folders made for this bench: one repo each, named <model>-MLX-<set>
+MADE_MLX_OWNER = "mlboydaisuke"
+MADE_FORMATS = {"mlx-swift": "MLX", "executorch": "ExecuTorch", "core-ai": "CoreAI"}
 SETS = {"w4": ("4", "4", "4"), "w8": ("8", "8", "8"), "w4e8": ("4", "4", "8"), "w4h8": ("4", "8", "8")}
 # .litertlm files built for one chip or for the browser: not files a CPU or GPU row can run
 TARGETED = re.compile(r"(?<![a-z])(qualcomm|sm\d{4}|tensor_g\d|google_tensor|mediatek|mt\d{4}|intel|npu|web|coreai|vl"
                       r"|draft|drafter|dflash|mtp|mmproj)(?![a-z])", re.I)
-FORMATS = {"litert-lm": "litertlm", "llama.cpp": "gguf", "mlx-swift": "mlx"}
+FORMATS = {"litert-lm": "litertlm", "llama.cpp": "gguf", "mlx-swift": "mlx", "executorch": "pte", "core-ai": "coreai"}
+PTE_BACKENDS = {"XnnpackBackend": "xnnpack", "MLXBackend": "mlx"}
 
 
 def norm(name: str) -> str:
@@ -53,8 +58,8 @@ def norm(name: str) -> str:
 
 
 def search(author: str, text: str, base: str = "") -> list[str]:
-    """Repos of an account found by a name; with `base`, not those whose card names other base models only."""
-    q = urllib.parse.urlencode({"author": author, "search": text, "limit": 100})
+    """Repos found by name, optionally within one account. With `base`, skip cards naming other bases only."""
+    q = urllib.parse.urlencode({**({"author": author} if author else {}), "search": text, "limit": 100})
     out = []
     for m in model_bits.hub_json(f"models?{q}"):
         named = {t.split(":")[-2] + "/" + t.split(":")[-1] if t.count(":") > 1 and "/" not in t.split(":")[-1] else
@@ -98,6 +103,11 @@ def write_text(path: Path, text: str) -> None:
 
 def own_name(runtime: str, repo: str, base: str) -> bool:
     """True when the repo's name is the model's name plus this runtime's format or bit suffix."""
+    if runtime in EXTRA_RUNTIMES:
+        if repo.startswith(MADE_MLX_OWNER + "/"):
+            return repo in {made_name(base, runtime, s) for s in SETS}
+        return runtime == "executorch" and repo.count("/") == 1 and bool(re.fullmatch(
+            re.escape(base.split("/")[1]) + r"-ExecuTorch(?:-(" + "|".join(SETS) + r"))?", repo.split("/")[1], re.I))
     return same_model(repo, base, {"litert-lm": r"(-litert(-lm)?)+$", "llama.cpp": r"[-_]gguf$",
                                    "mlx-swift": r"([-_](mlx|[48]-?bit))+$"}[runtime])
 
@@ -121,23 +131,27 @@ def made_file(path: str, base: str) -> bool:
     return folder == base.split("/")[1] and file.endswith(".gguf") and "/" not in file and file != ".gguf"
 
 
+def made_name(base: str, runtime: str, s: str) -> str:
+    return f"{MADE_MLX_OWNER}/{base.split('/')[1]}-{MADE_FORMATS[runtime]}-{s}"
+
+
 def made_mlx(repo: str, base: str) -> bool:
     """True for an MLX repo made for this bench for the base model: MADE_MLX_OWNER/<the base's own name>-MLX-<a set>."""
-    owner, _, name = repo.partition("/")
-    return owner == MADE_MLX_OWNER and name in {f"{base.split('/')[1]}-MLX-{s}" for s in SETS}
+    return repo in {made_name(base, "mlx-swift", s) for s in SETS}
 
 
 def made_repo(repo: str) -> bool:
-    """True for a repo made for this bench (the GGUF folders' repo, or an MLX one): it holds no LiteRT-LM file."""
+    """A repo made for this bench that holds no LiteRT-LM file."""
     owner, _, name = repo.partition("/")
-    return repo == MADE_REPO or (owner == MADE_MLX_OWNER and name.endswith(tuple(f"-MLX-{s}" for s in SETS)))
+    return repo == MADE_REPO or (owner == MADE_MLX_OWNER and
+                                 name.endswith(tuple(f"-{fmt}-{s}" for fmt in MADE_FORMATS.values() for s in SETS)))
 
 
 def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
     """{runtime: [(repo, file)]}; the file is '' for an MLX folder. `litert_repos`: repos known to hold this model
     under another name."""
     org, name = base.split("/")
-    found: dict[str, list[tuple[str, str]]] = {r: [] for r in RUNTIMES}
+    found: dict[str, list[tuple[str, str]]] = {r: [] for r in RUNTIMES + EXTRA_RUNTIMES}
     named = [r for a in LITERT_ORGS for r in repos_of(a) if own_name("litert-lm", r, base)]
     for repo in dict.fromkeys((*named, *litert_repos)):
         files = listing(repo)
@@ -154,7 +168,17 @@ def candidates(base: str, litert_repos=()) -> dict[str, list[tuple[str, str]]]:
         for repo in search(author, name):
             if re.search(r"[-_](mlx|[48]-?bit)$", repo, re.I) and own_name("mlx-swift", repo, base):
                 found["mlx-swift"].append((repo, ""))
-    found["mlx-swift"] += [(r, "") for r in search(MADE_MLX_OWNER, name) if made_mlx(r, base)]
+    made = search(MADE_MLX_OWNER, name)
+    found["mlx-swift"] += [(r, "") for r in made if made_mlx(r, base)]
+    for repo in dict.fromkeys([*made, *search("", f"{name}-ExecuTorch", base)]):
+        if own_name("executorch", repo, base):
+            found["executorch"] += [(repo, f) for f in sorted(listing(repo)) if f.endswith(".pte")]
+    for repo in made:
+        if own_name("core-ai", repo, base):
+            # The tracked file is the bundle folder, not the asset or its manifest.
+            folders = [n.split("/")[0] for n in listing(repo) if re.fullmatch(r"[^/]+/metadata\.json", n)]
+            if len(folders) == 1:
+                found["core-ai"].append((repo, folders[0]))
     return found
 
 
@@ -176,7 +200,9 @@ def identity(repo: str, commit: str, files: dict[str, dict]) -> str:
 
 
 def published_key(f: dict) -> str:
-    """The content key a listed GGUF or MLX file has on the Hub now; HTTPError when its repo or file is gone."""
+    """The content key a listed file has on the Hub now."""
+    if f.get("runtime") == "core-ai":
+        return coreai_bundle(f["repo"], f["file"], None)["sha256"]
     try:
         commit, files = weight_files(f["repo"], f["file"])
     except KeyError:
@@ -195,15 +221,81 @@ def weight_files(repo: str, name: str) -> tuple[str, dict[str, dict]]:
     return commit, {f: files[f] for f in sorted(wanted)}
 
 
+def remember(known: dict, key: str, ref: str, bits: dict) -> None:
+    fields = ("format", "bpw", "tied_head", "groups")
+    if bits["format"] == "pte":
+        fields += ("backend",)
+    known[key] = {"read_from": ref, **{k: bits[k] for k in fields}}
+
+
+def coreai_bundle(repo: str, folder: str, known: dict | None) -> dict:
+    """Hash all files relative to the bundle. The source reader needs a local directory only on a cache miss."""
+    commit, files = model_bits.hub_files(repo)
+    bundle = {n[len(folder) + 1:]: f for n, f in files.items() if n.startswith(folder + "/")}
+    if "metadata.json" not in bundle or any(part in ("", ".", "..") for n in bundle for part in n.split("/")):
+        raise ValueError("invalid Core AI bundle paths or missing metadata.json")
+    with tempfile.TemporaryDirectory() as tmp:
+        def fetch(name: str) -> str:
+            path = Path(tmp) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            url = f"{model_bits.HUB}/{repo}/resolve/{commit}/{urllib.parse.quote(folder + '/' + name)}"
+            digest = hashlib.sha256()
+            with model_bits.open_hub(url) as src, path.open("wb") as dst:
+                while chunk := src.read(1 << 22):
+                    digest.update(chunk)
+                    dst.write(chunk)
+            return digest.hexdigest()
+
+        # Small files (metadata, tokenizer, etc.) often have no LFS hash.
+        shas = {n: f["sha256"] or fetch(n) for n, f in bundle.items()}
+        key = model_bits.content_key(shas)
+        if known is not None and key not in known:
+            for n, f in bundle.items():
+                if f["sha256"] and fetch(n) != f["sha256"]:
+                    raise ValueError(f"Core AI: {n} differs from its Hub hash")
+            remember(known, key, f"{repo}/{folder}", model_bits.read_coreai(tmp))
+    return {"repo": repo, "file": folder, "revision": commit, "sha256": key, "shards": 1,
+            "bytes": sum(f["size"] for f in bundle.values())}
+
+
+def executorch_options(repo: str, name: str, commit: str, key: str, bits: dict) -> dict:
+    """The delegate comes from the PTE. The runner also needs the matching export recipe's alias."""
+    sidecar = name.removesuffix(".pte") + ".recipe.json"
+    if sidecar not in model_bits.hub_files(repo, commit)[1]:
+        raise ValueError("no ExecuTorch recipe sidecar")
+    with model_bits.open_hub(f"{model_bits.HUB}/{repo}/resolve/{commit}/{urllib.parse.quote(sidecar)}") as src:
+        recipe = json.load(src)
+    if recipe["pte_sha256"] != key:
+        raise ValueError("ExecuTorch recipe does not describe this .pte")
+    backend = PTE_BACKENDS[bits["backend"]]
+    args = recipe.get("export_args", {})
+    body = model_bits.group_width(bits, "body")
+    emb = model_bits.group_width(bits, "embedding")
+    mode = args.get("quantization.qmode", ("8da" if backend == "xnnpack" else "") + body + "w")
+    group = args.get("quantization.group_size")
+    if not group:
+        group = next((m[1] for form in bits["groups"]["body"]["forms"] if (m := re.search(r"group (\d+)", form))), None)
+    family = "gemma4-" if "gemma4" in recipe.get("model_class", "") else ""
+    alias = f"et{recipe['executorch']}-{family}{backend}-{mode}-g{group}-emb{emb}"
+    if not group or not re.fullmatch(r"[\w.-]+", alias):
+        raise ValueError("unsupported ExecuTorch recipe")
+    # The runner needs the export's fixed allocation in the cell id, even if the file was renamed.
+    context = re.search(r"(?m)^\s*max_context_length:\s*(\d+)", recipe.get("resolved_config_yaml", ""))
+    suffix = re.search(r"-ctx(\d+)\.pte$", name)
+    if {x[1] for x in (context, suffix) if x} != {"2048"}:
+        raise ValueError("the tracked rows need an ExecuTorch export with context 2048")
+    return {"backend": backend, "recipe": alias}
+
+
 def read_candidate(repo: str, name: str, known: dict) -> dict:
     commit, files = weight_files(repo, name)
     key = identity(repo, commit, files)
     if key not in known:
-        m = model_bits.read_model(f"{repo}/{name}" if name else repo, commit)
-        known[key] = {"read_from": f"{repo}/{name}".rstrip("/"), "format": m["format"], "bpw": m["bpw"],
-                      "tied_head": m["tied_head"], "groups": m["groups"]}
+        ref = f"{repo}/{name}".rstrip("/")
+        remember(known, key, ref, model_bits.read_model(ref, commit))
+    opts = executorch_options(repo, name, commit, key, known[key]) if name.endswith(".pte") else {}
     return {"repo": repo, "file": name, "revision": commit, "sha256": key, "shards": len(files) if name else 1,
-            "bytes": sum(f["size"] for f in files.values())}
+            "bytes": sum(f["size"] for f in files.values()), **opts}
 
 
 def set_of(bits: dict) -> str | None:
@@ -229,17 +321,23 @@ def same_shape(a: dict, b: dict) -> bool:
 
 def agreed(files: list[dict], known: dict) -> dict[str, dict[str, list[dict]]]:
     """{set: {runtime: files}}. The files of a set all have the shape of one of them; of the possible choices the one
-    that covers the most runtimes, then the most files, whatever the order they were found in."""
+    that covers the most required runtimes, then the most of their files. Extras can match the winning shape
+    but never change it."""
     out = {}
     for s in SETS:
         mine = [f for f in files if f["sha256"] in known and set_of(known[f["sha256"]]) == s]
+        required = [f for f in mine if f["runtime"] in RUNTIMES]
         best, best_rank = [], (0, 0, "")
-        for lead in mine:
-            like = [f for f in mine if same_shape(known[f["sha256"]], known[lead["sha256"]])]
+        for lead in required:
+            like = [f for f in required if same_shape(known[f["sha256"]], known[lead["sha256"]])]
             rank = (len({f["runtime"] for f in like}), len(like), lead["sha256"])
             if rank > best_rank:
-                best, best_rank = like, rank
+                best, best_rank, shape = like, rank, known[lead["sha256"]]
         out[s] = {r: [f for f in best if f["runtime"] == r] for r in RUNTIMES}
+        if best:
+            for f in mine:
+                if f["runtime"] in EXTRA_RUNTIMES and same_shape(known[f["sha256"]], shape):
+                    out[s].setdefault(f["runtime"], []).append(f)
     return out
 
 
@@ -261,7 +359,7 @@ def sets_of(files: list[dict], known: dict) -> dict:
     sets = {}
     for s in SETS:
         sets[s] = {}
-        for r in RUNTIMES:
+        for r in in_set[s]:
             mine = [f for f in files if f["runtime"] == r]
             hits = [f"{f['repo']}/{f['file']}".rstrip("/") for f in mine if f["set"] == s]
             if hits:
@@ -287,7 +385,13 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
                 continue
             log(f"reading {ref}")
             try:
-                f = read_candidate(repo, name, known)
+                f = coreai_bundle(repo, name, known) if runtime == "core-ai" else read_candidate(repo, name, known)
+                if runtime in EXTRA_RUNTIMES:
+                    bits = known[f["sha256"]]
+                    if bits["format"] != FORMATS[runtime]:
+                        raise ValueError("unexpected file format")
+                    if made_repo(repo) and repo != made_name(base, runtime, set_of(bits)):
+                        raise ValueError("the made repo's set differs from the file's bits")
             except (*UNREADABLE, urllib.error.HTTPError) as e:
                 if isinstance(e, urllib.error.HTTPError) and e.code not in (401, 403, 404):
                     raise  # the Hub is down, not the file
@@ -303,7 +407,7 @@ def line_up(base: str, known: dict, log=lambda s: None, litert_repos=(), keep=()
             files.append({"runtime": runtime, **f, "set": None})
     sets = sets_of(files, known)
     return {"base": base, "files": files, "unread": unread, "sets": sets,
-            "complete": [s for s in SETS if all(isinstance(v, list) for v in sets[s].values())]}
+            "complete": [s for s in SETS if all(isinstance(sets[s][r], list) for r in RUNTIMES)]}
 
 
 def main() -> int:
