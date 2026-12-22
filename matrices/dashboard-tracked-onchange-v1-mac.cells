@@ -337,7 +337,7 @@ mac mlx-swift mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 native-benchmark-10
 
 # --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
 
-# --- K2 Horizon 7B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- K2 Horizon 7B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

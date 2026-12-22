@@ -10695,17 +10695,43 @@
    "base": "IFM/K2-Horizon-7B",
    "files": [
     {
-     "answers": {},
-     "bytes": 6659506176,
-     "file": "K2-Horizon-7B.litertlm",
-     "repo": "litert-community/K2-Horizon-7B",
-     "revision": "9a8291f8976158bc3a86a1f8cecc11696bbaf201",
      "runtime": "litert-lm",
-     "set": null,
+     "repo": "litert-community/K2-Horizon-7B",
+     "file": "K2-Horizon-7B.litertlm",
+     "revision": "9a8291f8976158bc3a86a1f8cecc11696bbaf201",
      "sha256": "5f3d424d79a2f8f7107a1646aa6f911ab530d3f1aba4e42733765b4548e46d6a",
-     "shards": 1
+     "shards": 1,
+     "bytes": 6659506176,
+     "set": null,
+     "answers": {}
     },
     {
+     "runtime": "litert-lm",
+     "repo": "mlboydaisuke/K2-Horizon-7B-LiteRT",
+     "file": "K2-Horizon-7B_int8.litertlm",
+     "revision": "a0b16b0380e0a970638ae39a74b80ac09240656f",
+     "sha256": "f09a238b612ad58a69eff00ac498ab97bf10f9b28eab61a760ce127c7dbab2d1",
+     "shards": 1,
+     "bytes": 9074130944,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-21",
+       "record": "results/answer-check/2026-12-21/litert-lm__mlboydaisuke_K2-Horizon-7B-LiteRT_K2-Horizon-7B_int8.litertlm__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "IFM/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q8_0.gguf",
+     "revision": "e8af51bf1a8cd34d52cd3c824301cfcb8565324b",
+     "sha256": "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf",
+     "shards": 1,
+     "bytes": 9573964160,
+     "set": "w8",
      "answers": {
       "cpu": {
        "result": "pass",
@@ -10713,28 +10739,28 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__IFM_K2-Horizon-7B-GGUF_K2-Horizon-7B-Q8_0.gguf__cpu.json"
       }
-     },
-     "bytes": 9573964160,
-     "file": "K2-Horizon-7B-Q8_0.gguf",
-     "repo": "IFM/K2-Horizon-7B-GGUF",
-     "revision": "e8af51bf1a8cd34d52cd3c824301cfcb8565324b",
-     "runtime": "llama.cpp",
-     "set": "w8",
-     "sha256": "5a98a289aba5c8c99ef05c9261287f19e8f586fd679bab45b632eb86b47809bf",
-     "shards": 1
+     }
     },
     {
-     "answers": {},
-     "bytes": 5429632288,
-     "file": "K2-Horizon-7B-Q4_0.gguf",
+     "runtime": "llama.cpp",
      "repo": "bartowski/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q4_0.gguf",
      "revision": "0367e1981a5c01c45904b881c5a229694f626085",
-     "runtime": "llama.cpp",
-     "set": null,
      "sha256": "01db6be9544924e3c949ad5389e45ba3ef24a76a78a7cc04f0d66c71fa3a6fa6",
-     "shards": 1
+     "shards": 1,
+     "bytes": 5429632288,
+     "set": null,
+     "answers": {}
     },
     {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/K2-Horizon-7B-GGUF",
+     "file": "K2-Horizon-7B-Q8_0.gguf",
+     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
+     "sha256": "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b",
+     "shards": 1,
+     "bytes": 9573973280,
+     "set": "w8",
      "answers": {
       "cpu": {
        "result": "pass",
@@ -10742,37 +10768,29 @@
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/llama.cpp__bartowski_K2-Horizon-7B-GGUF_K2-Horizon-7B-Q8_0.gguf__cpu.json"
       }
-     },
-     "bytes": 9573973280,
-     "file": "K2-Horizon-7B-Q8_0.gguf",
-     "repo": "bartowski/K2-Horizon-7B-GGUF",
-     "revision": "0367e1981a5c01c45904b881c5a229694f626085",
-     "runtime": "llama.cpp",
-     "set": "w8",
-     "sha256": "0df3f39c97bb40ec0a8388f5b30d087581dd1198c1628b790f4dbd3b1a309e7b",
-     "shards": 1
+     }
     },
     {
-     "answers": {},
-     "bytes": 7183832504,
-     "file": "",
+     "runtime": "mlx-swift",
      "repo": "mlx-community/K2-Horizon-7B-4bit",
+     "file": "",
      "revision": "c8698376a102bc5e7ad49089b21b62c096a2506c",
-     "runtime": "mlx-swift",
-     "set": null,
      "sha256": "535845d71ecc228aaf0b97c35163915a62bba9b7b82b0d516a06e54e573cac5a",
-     "shards": 1
+     "shards": 1,
+     "bytes": 7183832504,
+     "set": null,
+     "answers": {}
     },
     {
-     "answers": {},
-     "bytes": 9562002650,
-     "file": "",
-     "repo": "mlx-community/K2-Horizon-7B-8bit",
-     "revision": "713b027d9416161ef6d03e50691b523aed66acea",
      "runtime": "mlx-swift",
-     "set": "w8",
+     "repo": "mlx-community/K2-Horizon-7B-8bit",
+     "file": "",
+     "revision": "713b027d9416161ef6d03e50691b523aed66acea",
      "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
-     "shards": 1
+     "shards": 1,
+     "bytes": 9562002650,
+     "set": "w8",
+     "answers": {}
     }
    ],
    "id": "k2-horizon-7b",
@@ -10810,6 +10828,18 @@
        "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
       ]
      }
+    },
+    "w8": {
+     "litert-lm": [
+      "mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm"
+     ],
+     "llama.cpp": [
+      "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
+      "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf"
+     ],
+     "mlx-swift": [
+      "mlx-community/K2-Horizon-7B-8bit"
+     ]
     },
     "w4e8": {
      "litert-lm": {
@@ -10850,21 +10880,6 @@
        "mlx-community/K2-Horizon-7B-4bit (body mixed, embedding 8, head 8)"
       ]
      }
-    },
-    "w8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/K2-Horizon-7B/K2-Horizon-7B.litertlm (body mixed, embedding 8, head 8)"
-      ]
-     },
-     "llama.cpp": [
-      "IFM/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf",
-      "bartowski/K2-Horizon-7B-GGUF/K2-Horizon-7B-Q8_0.gguf"
-     ],
-     "mlx-swift": [
-      "mlx-community/K2-Horizon-7B-8bit"
-     ]
     }
    },
    "skip": {},

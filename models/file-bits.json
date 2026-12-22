@@ -18401,6 +18401,47 @@
    }
   }
  },
+ "f09a238b612ad58a69eff00ac498ab97bf10f9b28eab61a760ce127c7dbab2d1": {
+  "read_from": "mlboydaisuke/K2-Horizon-7B-LiteRT/K2-Horizon-7B_int8.litertlm",
+  "format": "litertlm",
+  "bpw": 8.007,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 6945767424,
+    "bpw": 8.006,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1026555904,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1026555904,
+    "bpw": 8.008,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "f0fc43cfd802bd87bc7b95f2120553a6407848e3229126b623cc397427857e8a": {
   "read_from": "lmstudio-community/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q8_0.gguf",
   "format": "gguf",
