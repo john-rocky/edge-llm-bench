@@ -1,0 +1,42 @@
+{
+ "ref": "Qwen/Qwen3-1.7B-MLX-4bit",
+ "runtime": "mlx-swift",
+ "sha256": "0ccf0cc583c845e9fd985757770f800d1b045edabd6403f8bdf28bcf5837fd40",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "025103.442890",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "<think>\nOkay, the user is asking for the capital of France. I need to make sure I get this right. From what I remember, France's capital is Paris. Let me think if there's any chance I'm mixing it up with another country. Germany's capital is Berlin, Italy's is Rome, and so on. Yeah, Paris is definitely the capital. I should confirm that there's no confusion with other cities. The user wants a short sentence, so I'll just state it clearly. No need for extra details. Make sure it's correct and concise.\n</think>\n\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "<think>\nOkay, let's see. The user is asking for the sum of 12 and 30. Hmm, 12 plus 30. Well, 12 plus 30 is straightforward. Let me add them step by step. 12 plus 30... 10 plus 30 is 40, and then plus 2 more is 42. So the total should be 42. Wait, is there a trick here? Maybe the user wants it in a different format? But the question says to answer with the number only. So I just need to write 42. Let me double-check. 12 + 30 equals 42. Yep, that's right. No need for any extra steps here. The answer is 42.\n</think>\n\n42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "<think>\nOkay, the user is asking, \"What day comes after Monday?\" and they want the answer in one word. Let me think.\n\nFirst, I need to recall the order of the days of the week. The standard order is Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday. So after Monday would be Tuesday. But wait, sometimes people might mix up the order. Let me double-check.\n\nIf today is Monday, the next day is Tuesday. So the answer should be Tuesday. But the user wants it in one word. So the answer is \"Tuesday\". I should make sure there's no confusion with other days. For example, if someone says \"after Sunday,\" it's Monday. But here it's specifically after Monday. So yes, Tuesday is correct. I think that's the right answer.\n</think>\n\nTuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "<think>\n</think>\n\nH₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

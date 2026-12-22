@@ -198,7 +198,12 @@ android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 
 android litert-lm litert-community/Qwen3.5-4B-3D-Coder long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
-# --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3.5 4B w8 ---
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm revision fa0e0f255647 content f04cff86142c
+#   ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf revision 8d43d974efc4 content 1b19cef95f45
+android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Qwen3.5-4B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/Qwen3.5-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Qwen3.5-4B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp ggml-org/Qwen3.5-4B-GGUF long-context-1024-gen256 cooldown=300 file=Qwen3.5-4B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Qwen3.5 4B w4h8 ---
 #   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision fa0e0f255647 content 878e5d1926ec
@@ -221,7 +226,7 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- NVIDIA Nemotron Nano 9B V2 w8: no rows, s26: the largest file is 9.5 GB, over this device's 4.5 GB; pixel8a: the largest file is 9.5 GB, over this device's 2.2 GB; pixel11pro: the largest file is 9.5 GB, over this device's 4.5 GB
 
-# --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Ministral 3 8B w8: no rows, s26: the largest file is 9.0 GB, over this device's 4.5 GB; pixel8a: the largest file is 9.0 GB, over this device's 2.2 GB; pixel11pro: the largest file is 9.0 GB, over this device's 4.5 GB
 
 # --- K2 Horizon 7B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -229,7 +234,7 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 coo
 
 # --- Ornith-1.5-9B (Q4_K_M) w8: no rows, s26: the largest file is 9.8 GB, over this device's 4.5 GB; pixel8a: the largest file is 9.8 GB, over this device's 2.2 GB; pixel11pro: the largest file is 9.8 GB, over this device's 4.5 GB
 
-# --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3.5 9B w8: no rows, s26: the largest file is 9.5 GB, over this device's 4.5 GB; pixel8a: the largest file is 9.5 GB, over this device's 2.2 GB; pixel11pro: the largest file is 9.5 GB, over this device's 4.5 GB
 
 # --- Qwen3.5 9B w4h8: no rows, s26: the largest file is 6.2 GB, over this device's 4.5 GB; pixel8a: the largest file is 6.2 GB, over this device's 2.2 GB; pixel11pro: the largest file is 6.2 GB, over this device's 4.5 GB
 

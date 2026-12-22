@@ -1,0 +1,12 @@
+{
+ "ref": "mlx-community/K2-Horizon-7B-8bit",
+ "runtime": "mlx-swift",
+ "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "051952.453332",
+ "token_limit": 1024,
+ "error": "ValueError: The model at ~/runs/lit-answer/dl/mlx-community/K2-Horizon-7B-8bit requires importing and running a custom module ('k2_horizon.py') to build its architecture. This is disabled by default. Pass trust_remote_code=True if you trust this model.",
+ "result": "fail"
+}

@@ -1,0 +1,12 @@
+{
+ "ref": "mlx-community/LFM2.5-2.6B-4bit",
+ "runtime": "mlx-swift",
+ "sha256": "02a9799c379982a6a8fccda31009cd0874e4129447f46cf41b53836605c3bd7c",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "041334.833595",
+ "token_limit": 1024,
+ "error": "ValueError: Received 600 parameters not in model: \nlanguage_model.model.embed_tokens.biases,\nlanguage_model.model.embed_tokens.scales,\nlanguage_model.model.embed_tokens.weight,\nlanguage_model.model.embedding_norm.weight,\nlanguage_model.model.layers.0.conv.conv.weight,\nlanguage_model.model.layers.0.conv.in_proj.biases,\nlanguage_model.model.layers.0.conv.in_proj.scales,\nlanguage_model.model.layers.0.conv.in_proj.weight,\nlanguage_model.model.layers.0.conv.out_proj.biases,\nlanguage_model.model.layers.0.conv.out_proj.scales,\nlanguage_model.model.layers.0.conv.out_proj.weight,\nlanguage_model.model.layers.0.feed_forward.w1.biases,\nlanguage_model.model.layers.0.feed_forward.w1.scales,\nlanguage_model.model.layers.0.feed_forward.w1.weight,\nlanguage_model.model.layers.0.feed_forward.w2.biases,\nlanguage_model.model.layers.0.feed_forward.w2.scales,\nlanguage_model.model.layers.0.feed_forward.w2.weight,\nlanguage_model.model.layers.0.feed_forward.w3.biases,\nlanguage_model.model.layers.0.feed_forward.w3.scales,\nlanguage_model.model.layers.0.feed_forward.w3.weight,\nlanguage_model.model.layers.0.ffn_norm.weight,\nlanguage_model.model.layers.0.operator_norm.weight,\nlanguage_model.model.layers.1.conv.conv.weight,\nlanguage_model.model.layers.1.conv.in_proj.biases,\nlanguage_model.model.layers.1.conv.in_proj.scales,\nlanguage_model.model.layers.1.conv.in_proj.weight,\nlanguage_model.model.layers.1.conv.out_proj.biases,\nlanguage_model.model.layers.1.conv.out_proj.scales,\nlanguage_model.model.layers.1.conv.out_proj.weight,\nlanguage_model.model.layers.1.feed_forward.w1.biases,\nlanguage_model.model.layers.1.feed_forward.w1.scales,\nlanguage_model.model.layers.1.feed_forward.w1.weight,\nlanguage_model.model.layers.1.feed_forward.w2.biases,\nlanguage_model.model.layers.1.feed_forward.w2.scales,\nlanguage_model.model.layers.1.feed_forward.w2.weight,\nlanguage_model.model.layers.1.feed_forward.w3.biases,\nlanguage_model.model.layers.1.feed_forward.w3.scales,\nlanguage_model.model.layers.1.feed_forward.w3.we",
+ "result": "fail"
+}

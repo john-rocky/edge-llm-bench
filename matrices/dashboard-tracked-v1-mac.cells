@@ -53,7 +53,16 @@ mac litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200 
 mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 long-context-1024-gen256 runs=4 context-tokens=2048
 mac litert-lm litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210 native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- Qwen3-1.7B w4: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3-1.7B w4 ---
+#   litert-community/Qwen3-1.7B/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm revision 3e71fdc616e5 content 2a72330b504a
+#   mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf revision 94846b851b4a content a713fb11a774
+#   Qwen/Qwen3-1.7B-MLX-4bit revision 21457c6f51ed content 0ccf0cc583c8
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 context-tokens=2048
 
 # --- Qwen3-1.7B w8 ---
 #   litert-community/Qwen3-1.7B/Qwen3_1.7B.litertlm revision 3e71fdc616e5 content e40599625f3e
@@ -74,7 +83,16 @@ mac litert-lm litert-community/LFM3-Omni-2B-LiteRT/LFM3-Omni-2B_int8_gpu native-
 mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac litert-lm litert-community/MiniTranslator-2B/MiniTranslator-2B_int8_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- Qwen3-4B w4: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3-4B w4 ---
+#   litert-community/Qwen3-4B/qwen3_4b_mixed_int4.litertlm revision 69b011704fdc content 4877b236f09c
+#   mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf revision cb4d5877f7cf content 30c0bdbc1ccb
+#   Qwen/Qwen3-4B-MLX-4bit revision 52a5ab34fa60 content 8b9a9182ee3c
+mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift Qwen/Qwen3-4B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5-4B-3D-Coder: followed LiteRT-LM files, GPU, every engine version ---
 mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=300 context-tokens=2048
@@ -86,9 +104,27 @@ mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int
 
 # --- Gemma 4 E4B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Gemma 4 26B A4B w4: no rows, no file that passed the answer check: mlx-swift
+# --- Gemma 4 26B A4B w4 ---
+#   litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm revision 788bd329d7d4 content 458a7fef09df
+#   mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf revision 9eddac9d55e9 content fd92d3dd3b14
+#   mlx-community/gemma-4-26b-a4b-it-4bit revision 0d77464eeb23 content a0dac12b3c2d
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-26B-A4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/gemma-4-26B-A4B-it/gemma-4-26B-A4B-it-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-26b-a4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Qwen3.8 27B w4: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3.8 27B w4 ---
+#   litert-community/Qwen3.8-27B/Qwen3.8-27B_wi4b32_32k.litertlm revision 0fa1c11295ea content 94867fc29ccf
+#   mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf revision cb4d5877f7cf content b52506a168e2
+#   mlx-community/Qwen3.8-27B-4bit revision b935172e4bb5 content 34e53093d6a2
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.8-27B/wi4b32_32k native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.8-27B-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.8 27B w4h8 ---
 #   litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4.litertlm revision 0fa1c11295ea content c3a33a2c17b5

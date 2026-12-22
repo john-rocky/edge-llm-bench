@@ -1,0 +1,12 @@
+{
+ "ref": "LiquidAI/LFM3-1.7B-MLX-4bit",
+ "runtime": "mlx-swift",
+ "sha256": "f69ad02ee21c1087b50aa7de457630072f67f39d035bcd1414a4627868e1a6bb",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "024942.475387",
+ "token_limit": 1024,
+ "error": "ValueError: Model type lfm3 not supported.",
+ "result": "fail"
+}

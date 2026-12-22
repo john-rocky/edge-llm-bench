@@ -290,7 +290,16 @@ mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/Qwen3.5-4B-3D-Coder-MLX-w4h8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Qwen3.5 4B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3.5 4B w8 ---
+#   litert-community/Qwen3.5-4B/Qwen3.5-4B_int8.litertlm revision fa0e0f255647 content f04cff86142c
+#   ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0.gguf revision 8d43d974efc4 content 1b19cef95f45
+#   mlx-community/Qwen3.5-4B-MLX-8bit revision 5319bbbe4f1c content cebd6478a614
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-4B/Qwen3.5-4B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-4B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 4B w4h8 ---
 #   litert-community/Qwen3.5-4B/Qwen3.5-4B_mixed_int4.litertlm revision fa0e0f255647 content 878e5d1926ec
@@ -335,7 +344,16 @@ mac litert-lm litert-community/NVIDIA-Nemotron-Nano-9B-v2/NVIDIA-Nemotron-Nano-9
 mac llama.cpp bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Ministral 3 8B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Ministral 3 8B w8 ---
+#   litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int8.litertlm revision 13172844abc7 content 9f2b18d2caa4
+#   mistralai/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q8_0.gguf revision 0102285ad796 content bd0ca58473b6
+#   mlx-community/Ministral-3-8B-Instruct-2512-8bit revision f333d6bcb3df content dff5f406d865
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mistralai/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Ministral-3-8B-Instruct-2512-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mistralai/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Ministral-3-8B-Instruct-2512-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- K2 Horizon 7B w8: no rows, no file that passed the answer check: mlx-swift
 
@@ -352,7 +370,16 @@ mac litert-lm litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8 native-benchmark
 mac llama.cpp ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac mlx-swift ornith-ai/Ornith-1.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
-# --- Qwen3.5 9B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Qwen3.5 9B w8 ---
+#   litert-community/Qwen3.5-9B/Qwen3.5-9B_int8.litertlm revision 025ba70a2989 content 93b43cc888ab
+#   unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0.gguf revision 3885219b6810 content 809626574d0c
+#   mlx-community/Qwen3.5-9B-MLX-8bit revision 84f7c2deea24 content 3288a4280db4
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/Qwen3.5-9B/Qwen3.5-9B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-9B-MLX-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3.5 9B w4h8 ---
 #   litert-community/Qwen3.5-9B/Qwen3.5-9B_mixed_int4.litertlm revision 025ba70a2989 content 52261a4bf8bf
