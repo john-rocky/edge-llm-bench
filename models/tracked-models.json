@@ -10462,7 +10462,14 @@
      "shards": 1,
      "bytes": 4198925877,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__lmstudio-community_NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit__cpu__2026-12-22T193102.339951.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",

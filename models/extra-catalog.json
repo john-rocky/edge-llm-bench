@@ -319,6 +319,18 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4",
+   "displayName": "Nemotron 3.5 Bolt E4B (w4)",
+   "quantization": "body INT4 block 32; embedding INT4 per channel; head INT4 block 32; ple INT4 per channel",
+   "hfRepoId": "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B",
+   "hfFilePatterns": [
+    "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm"
+   ],
+   "primaryFile": "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm",
+   "onDiskSizeMB": 4405,
+   "parameterCountB": 8.0
+  },
+  {
    "id": "litert-community/granite-4.2-8b/granite-4.2-8b_int4",
    "displayName": "Granite 4.2 8B (w4e8)",
    "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
@@ -1018,6 +1030,18 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf",
+   "displayName": "Nemotron 3.5 Bolt E4B (w4)",
+   "quantization": "body Q4_0, BF16; embedding Q4_0; ple Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf"
+   ],
+   "primaryFile": "NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf",
+   "onDiskSizeMB": 4286,
+   "parameterCountB": 8.0
+  },
+  {
    "id": "mlboydaisuke/edge-llm-bench-files/granite-4.2-8b/granite-4.2-8b-Q4_0-emb-Q8_0.gguf",
    "displayName": "Granite 4.2 8B (w4e8)",
    "quantization": "body Q4_0; embedding Q8_0; head Q4_0",
@@ -1537,6 +1561,18 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 8881,
+   "parameterCountB": 8.0
+  },
+  {
+   "id": "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit",
+   "displayName": "Nemotron 3.5 Bolt E4B (w4)",
+   "quantization": "body 4-bit group 64; embedding 4-bit group 64; ple 4-bit group 64",
+   "hfRepoId": "lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 4199,
    "parameterCountB": 8.0
   },
   {
