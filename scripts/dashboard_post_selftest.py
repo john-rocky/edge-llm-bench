@@ -39,6 +39,15 @@ tools/publish_gcs.sh writing a marker; a local bare remote). Pins:
          only the page step; verify the named bench SHA before page push and publication
   (xiii) roll back a partial checkout update and a failed recovery rebuild; retry exhausted
          bench pushes with either the same sitting or a new sitting, replaying the local chain
+  (xiv)  every check of the page repo runs before the publish (each tools/check_*.py and
+         render_check): a check the page repo adds that fails stops the page commit, the page push
+         and the publish while the bench commit is pushed; once it passes the page is published; a
+         check named in tools/nightly-skip.json is not run and the ledger says so; a skip list that
+         names one of the four required checks fails the page step
+  (xv)   with a page host the post commits and pushes its sitting, answers its red points and ends: it
+         builds no page and does not wait for the page checkout, also when the keys cannot be used
+  (xvi)  origin/main moved and two posts at once, each under its job: the job whose post waits is no
+         running sitting, so both are fast-forwarded, committed and pushed
   and: a page check FAIL (the bench commit stands, the page repo untouched), --allow-subset,
   --dry-run (nothing written), the lock, a post over dirs already committed; the red segment (a
   stub scripts/regression_watch.py in the commit's tree: run over the sitting's dirs and the page
@@ -48,6 +57,7 @@ tools/publish_gcs.sh writing a marker; a local bare remote). Pins:
 
   python3 scripts/dashboard_post_selftest.py     # exit 0 = pass
 """
+import contextlib
 import fcntl
 import getpass
 import hashlib
@@ -121,6 +131,17 @@ else:
         report = []
     with open(out, "w") as fh:
         json.dump(report, fh)
+'''
+# The page repo's second count (tools/check_independent.py) by its contract alone: --dist, the bench in the environment, FAIL lines.
+STUB_INDEPENDENT = '''import os, sys
+assert sys.argv[1] == "--dist" and len(sys.argv) == 3 and os.path.isdir(os.environ["EDGE_LLM_BENCH"])
+wrong = os.environ.get("FAKE_PAGE_FAIL") == "check_independent"
+if wrong:
+    print("FAIL cells: Pixel 8a, Gemma3 1B, decode: the page 12.3, the record 12.9 (results/raw/a/rec.jsonl:4)")
+    print("FAIL cells: Galaxy S26, Qwen3 0.6B, decode: the page 40.1, the record 41.0 (results/raw/b/rec.jsonl:9)")
+print("section | checked | wrong | unverified")
+print(f"cells | 900 | {2 * wrong} | 0")
+sys.exit(int(wrong))
 '''
 STUB_CHECK = '''#!/usr/bin/env python3
 import os, sys
@@ -379,11 +400,12 @@ def ff_cases(tmp):
     def windows_results(w):
         return win_commit(w, "results/raw: a Windows sitting", {windows_dir + "/rec.jsonl": "{}\n"}, summary=True)
 
-    def post_in(b, dirs, switch, *extra):
+    def post_in(b, dirs, switch, *extra, env=None):
         # LC_ALL=C: the notes quote git's own refusal, which a translated git words otherwise
         p = subprocess.run([sys.executable, POST] + [os.path.join(b, d) for d in dirs] + ["--switch", switch] + list(extra),
                            cwd=b, capture_output=True, text=True,
-                           env=dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, LC_ALL="C"))
+                           env=dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, LC_ALL="C",
+                                    **(env or {})))
         return p.returncode, p.stdout + p.stderr
 
     def last_row(b):
@@ -866,8 +888,8 @@ def ff_cases(tmp):
                                  "--switch", sw, "--page-lock-timeout", "15"],
                                 cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    def wait_for(condition):
-        deadline = time.monotonic() + 10
+    def wait_for(condition, seconds=10):
+        deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if condition():
                 return True
@@ -925,6 +947,126 @@ def ff_cases(tmp):
        and at(page) == held_page and remote_main(pr) != held_page and not os.path.exists(marker)
        and held_bench[:8] in row["push_page"] and held_bench[:8] in row["publish"],
        "a successful replayed bench push cannot release an unchanged held page naming the discarded SHA")
+
+    print("--- (xiv) every page check runs before the publish: a failing one stops the page commit, push and publish")
+    b, r, _, raw = repo("page-gate-bench")
+    write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+    commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py")
+    page, pr, sw, marker = page_fixture("page-gate-page")
+    write(os.path.join(page, "tools", "check_page_rule.py"), STUB_CHECK)
+    write(os.path.join(page, "tools", "check_needs_input.py"), "import sys\nprint('usage: --post required')\nsys.exit(2)\n")
+    needs_input = {"check_needs_input.py": "reads a post's text given by --post, which the page does not hold"}
+    write(os.path.join(page, "tools", "nightly-skip.json"), json.dumps(needs_input))
+    commit_paths(page, "a page rule check, a check that needs input, the skip list", "tools")
+    page_base, bench_base = at(page), remote_main(r)
+    rc, out = post_in(b, sitting(raw, 30), sw, env={"FAKE_PAGE_FAIL": "check_page_rule"})
+    row = last_row(b)
+    names = [part.split()[0] for part in row["page"].split(" — ")[0].split("; ") if part and not part.startswith("skipped")]
+    ok(names == ["build", "check_against_bench_dashboard", "check_regression", "check_aa", "check_page_rule", "render_check"],
+       f"the checks run: the four first, then the page repo's other check_*.py, render_check last ({names})")
+    ok(rc == 1 and "FAIL check_page_rule" in row["page"] and not row["page_commit"] and at(page) == page_base
+       and remote_main(pr) == page_base and not os.path.exists(marker)
+       and row["publish"] == "nothing to publish (no page committed by this step)"
+       and remote_main(r) == row["bench_commit"] == at(b) != bench_base,
+       f"a failing page check: the bench commit pushed, no page commit, no page push, nothing published "
+       f"(exit {rc}; {row['page'][-60:]}; {row['publish']})")
+    ok("skipped check_needs_input (reads a post's text" in row["page"] and "check_needs_input 2" not in row["page"],
+       "the check the page repo's skip list names is not run, and the ledger says so with its reason")
+    ok("check_independent (the page repo does not have it yet)" in row["page"], "nor is the independent count, which the page repo does not have yet: said too")
+    rc, out = post_in(b, sitting(raw, 31), sw)
+    row = last_row(b)
+    ok(rc == 0 and "check_page_rule 0" in row["page"] and "FAIL" not in row["page"] and row["page_commit"] == at(page)
+       and remote_main(pr) == at(page) and row["publish"].startswith("published") and os.path.exists(marker)
+       and len(open(marker).read().splitlines()) == 1,
+       f"the same check passing: the page committed, pushed and published once (exit {rc}; {row['publish'][:40]})")
+    write(os.path.join(page, "tools", "nightly-skip.json"), json.dumps({"check_aa.py": "never"}))
+    commit_paths(page, "a skip list naming a required check", "tools/nightly-skip.json")
+    page_base = at(page)
+    rc, out = post_in(b, sitting(raw, 32), sw)
+    row = last_row(b)
+    ok(rc == 1 and "names a required check: check_aa.py" in row["page"] and at(page) == page_base
+       and len(open(marker).read().splitlines()) == 1,
+       f"a skip list naming a required check: the page is not built, nothing published ({row['page'][:90]})")
+    write(os.path.join(page, "tools", "nightly-skip.json"), json.dumps(needs_input))
+    write(os.path.join(page, "tools", "check_independent.py"), STUB_INDEPENDENT)
+    commit_paths(page, "a second count of the page", "tools/nightly-skip.json", "tools/check_independent.py")
+    rc, out = post_in(b, sitting(raw, 33), sw)
+    row = last_row(b)
+    ok(rc == 0 and "check_independent 0 " in row["page"] and "check_independent (" not in row["page"] and row["page_commit"] == at(page) == remote_main(pr)
+       and len(open(marker).read().splitlines()) == 2, f"the independent count finds nothing wrong: the page goes out (exit {rc}; {row['page'][-90:]})")
+    page_base = at(page)
+    rc, out = post_in(b, sitting(raw, 34), sw, env={"FAKE_PAGE_FAIL": "check_independent"})
+    row = last_row(b)
+    ok(rc == 1 and at(page) == page_base == remote_main(pr) and not row["page_commit"] and len(open(marker).read().splitlines()) == 2
+       and remote_main(r) == at(b) == row["bench_commit"] and "check_independent: FAIL cells: Pixel 8a, " in row["note"]
+       and "rec.jsonl:4)" in row["note"] and "Galaxy" not in row["note"],
+       f"it finds two wrong values: the old page stays, the note names the first (exit {rc}; {row['note'][:260]})")
+    write(os.path.join(page, "tools", "nightly-skip.json"), json.dumps(dict(needs_input, **{"check_independent.py": "too slow"})))
+    commit_paths(page, "a skip list naming the independent count", "tools/nightly-skip.json")
+    rc, out = post_in(b, sitting(raw, 35), sw)
+    ok(rc == 1 and "names a required check: check_independent.py" in last_row(b)["page"] and len(open(marker).read().splitlines()) == 2,
+       "no skip list leaves it out")
+
+    print("--- (xv) with a page host the post ends after the bench push: the page is the page job's")
+    b, r, w, raw = repo("page-host-bench")
+    write(os.path.join(b, "scripts", "regression_watch.py"), STUB_RED)
+    write(os.path.join(b, "scripts", "dashboard_job.py"), "import subprocess, sys\nsys.exit(subprocess.run(sys.argv[1:]).returncode)\n")
+    write(os.path.join(b, ".gitignore"), "/logs/\n/ops/local-paths.json\n")
+    commit_paths(b, "add regression comparison fixture", "scripts/regression_watch.py", "scripts/dashboard_job.py", ".gitignore")
+    page, pr, sw, marker = page_fixture("page-host-page")
+    page_base, keys = at(page), os.path.join(b, "ops", "local-paths.json")
+    good_keys = json.dumps({"quiet_tools": "/x", "page_host": "fakehost", "page_host_dir": "~/runs/page", "page_clone": "~/x/clone"})
+    write(keys, good_keys)
+    with contextlib.closing(dp.take_page_lock(page, 0)[0]):         # somebody works in the page checkout: not waited for
+        dirs = sitting(raw, 1)
+        rc, out = post_in(b, dirs, sw, "--page-lock-timeout", "1", env={"FAKE_RED": "respond"})
+    row, retakes = last_row(b), []
+    if os.path.exists(os.path.join(b, "logs", "dashboard-job", "retakes.json")):
+        with open(os.path.join(b, "logs", "dashboard-job", "retakes.json")) as fh:
+            retakes = [t["campaign"] for t in json.load(fh)["retakes"]]
+    ok(rc == 0 and row["bench_commit"] == at(b) == remote_main(r) and row["push_bench"].startswith("pushed bench")
+       and row["page"] == "left to the page job (scripts/page_job.py)" and row["push_page"] == row["publish"] == "left to the page job"
+       and not row["page_commit"] and at(page) == remote_main(pr) == page_base and not os.path.exists(marker)
+       and not os.path.exists(os.path.join(b, dp.PAGE_OUT_DEFAULT)),
+       f"the sitting is committed and pushed, no page is built, committed or published (exit {rc}; {row['page']})")
+    ok(retakes == [os.path.basename(dirs[-1])] and "red: stub red over" in row["note"] and "--compare" not in row["note"],
+       f"the sitting's red points are answered as before ({row['note'][-90:]})")
+    write(keys, json.dumps({"page_host": "fakehost"}))
+    rc, out = post_in(b, sitting(raw, 2), sw)
+    ok(rc == 0 and remote_main(r) == at(b) and "which cannot start: page_host_dir in" in last_row(b)["page"] and at(page) == page_base,
+       f"keys that cannot be used: the sitting goes out, no page is built here either ({last_row(b)['page']})")
+    write(keys, good_keys)
+    rc, out = post_in(b, sitting(raw, 3), sw, "--dry-run")
+    ok(rc == 0 and "page: left to the page job" in out, "--dry-run says so")
+    head = at(b)
+    rc, out = post_in(b, sitting(raw, 8), sw, "--page-again")
+    ok(rc == 2 and at(b) == head and "run python3 scripts/page_job.py --again" in out, f"--page-again points to the page job, nothing is done (exit {rc})")
+
+    print("--- (xvi) a job whose post waits is no running sitting: origin/main moved, two posts at once")
+    sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+    for with_keys, days in ((True, (4, 5)), (False, (6, 7))):
+        if not with_keys:
+            os.remove(keys)
+        two = [sitting(raw, day) for day in days]
+        write(os.path.join(w, "matrices", "x.txt"), f"{days}\n")
+        sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+        commit_paths(w, "Model list: a row", "matrices/x.txt")
+        lock, _ = dp.take_lock(b, 0)
+        jobs = []
+        for n, dirs in enumerate(two):
+            with open(os.path.join(tmp, f"job-{n}.log"), "w") as fh:
+                jobs.append(subprocess.Popen([sys.executable, os.path.join(b, "scripts", "dashboard_job.py"), sys.executable, POST,
+                                              *[os.path.join(b, d) for d in dirs], "--switch", sw], cwd=b, stdout=fh, stderr=fh))
+        waiting = wait_for(lambda: all(" dirs in " in open(os.path.join(tmp, f"job-{n}.log")).read() for n in (0, 1)))
+        lock.close()
+        codes = [wait_for(lambda: j.poll() is not None, 200) and j.returncode for j in jobs]
+        for j in jobs:
+            j.kill()
+        with open(os.path.join(b, "logs", "dashboard-job", "autopilot-ledger.tsv")) as fh:
+            notes = "".join(fh.read().splitlines(True)[-2:])
+        summary = sh(b, "git", "show", "origin/main:" + summary_rel)
+        ok(waiting and codes == [0, 0] and remote_main(r) == at(b) and all(d in summary for dirs in two for d in dirs)
+           and "campaign driver" not in notes, f"{'with' if with_keys else 'without'} a page host: both sittings are on origin/main (exits {codes})")
 
 
 # ---------------------------------------------------------------- main

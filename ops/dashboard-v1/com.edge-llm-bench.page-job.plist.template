@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd LaunchAgent for the page job (scripts/page_job.py; docs/dashboard-autopilot-v1.md, "The page job").
+  NOT installed by anything in this repo: enabling it is an owner decision, after the page host's keys are in
+  ops/local-paths.json. Load it:
+
+    sed "s#__REPO__#$PWD#g; s#__HOME__#$HOME#g; s#__PYTHON__#$(command -v python3)#g" \
+        ops/dashboard-v1/com.edge-llm-bench.page-job.plist.template \
+        > ~/Library/LaunchAgents/com.edge-llm-bench.page-job.plist &&
+      launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.edge-llm-bench.page-job.plist
+
+  and unload it (the page then stays as it is until the job runs again, or until the keys are taken out and a post
+  builds the page here):
+
+    launchctl bootout gui/$(id -u)/com.edge-llm-bench.page-job
+
+  A start every ten minutes, day and night. launchd starts no second one while one runs.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.edge-llm-bench.page-job</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__PYTHON__</string>
+		<string>__REPO__/scripts/page_job.py</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>__REPO__</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>__HOME__/google-cloud-sdk/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>StartInterval</key>
+	<integer>600</integer>
+	<key>ProcessType</key>
+	<string>Background</string>
+	<key>StandardOutPath</key>
+	<string>__REPO__/logs/dashboard-job/page-job.log</string>
+	<key>StandardErrorPath</key>
+	<string>__REPO__/logs/dashboard-job/page-job.log</string>
+	<key>RunAtLoad</key>
+	<false/>
+</dict>
+</plist>

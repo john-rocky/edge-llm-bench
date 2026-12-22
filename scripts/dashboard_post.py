@@ -50,8 +50,14 @@ repo it commits to. In this order:
   page     wait up to 20 minutes for the shared page checkout's Git-directory lock, held from the
            build through publish. On timeout the page is held, with the bench push already attempted.
            The private page (switch page_repo) is built from the final bench commit's tree into --page-out,
-           its four checks; the cells that had a number before and have none now (and the reverse)
-           go into the page message and the ledger note
+           then every check of the page repo runs on that build with --dist: each tools/check_*.py and
+           tools/render_check.py (page_checks: the four people ran before 2026-12-22 first and required,
+           render_check last; one the page repo names in tools/nightly-skip.json with its reason is not
+           run and the ledger says so). Any exit but 0: no page commit, so no page push and no publish.
+           With a page host named in ops/local-paths.json (page_host) the post stops before this step: the
+           page job (scripts/page_job.py) builds, commits and publishes the page, outside every sitting.
+           The cells that had a number before and have none now (and the reverse) go into the page
+           message and the ledger note
   red      the commit's own scripts/regression_watch.py over its summary, the page's rule
            (docs/dashboard-autopilot-v1.md §8): drops past 5% can queue retakes unless the build is the same, a retake
            sitting's verdict a bisect request (logs/dashboard-job/retakes.json,
@@ -111,9 +117,26 @@ SWITCH_KEYS = ("push_bench", "push_page", "publish")
 PUSH_BRANCH = "main"
 LEDGER_COLS = ("started", "ended", "dirs", "check", "bench_commit", "summary_lines", "page",
                "page_commit", "push_bench", "push_page", "publish", "note")
-# the page repo's four checks (its README "Build"), in the order people ran them
+# the page repo's checks run on every build: every tools/check_*.py and tools/render_check.py (page_checks).
+# These four, the ones people ran before 2026-12-22 (its README "Build"), must be there and run first, in
+# their order; every other check_*.py of the page repo follows by name, render_check last
 PAGE_CHECKS = ("tools/check_against_bench_dashboard.py", "tools/check_regression.py",
                "tools/check_aa.py", "tools/render_check.py")
+# {"check_x.py": "why the nightly cannot run it"}: a check that needs an input the page does not hold
+# (check_e2b_post.py reads a post's text given by --post); never one of PAGE_CHECKS
+PAGE_CHECK_SKIP = "tools/nightly-skip.json"
+# a second count of the page, by code that shares nothing with the builder. When the page repo has it, it runs with the other
+# checks and no skip list can leave it out; until then its absence is said and the page goes on without it. Each value it finds
+# wrong is a line that starts with FAIL (a part of it that did not run: ERROR); the first one is named in the note
+PAGE_INDEPENDENT = "tools/check_independent.py"
+# this machine's own paths and names, untracked. The page host's keys (page_host): "page_host", the ssh name of a Linux
+# machine that builds and checks the page; "page_host_dir", a folder there; "page_clone", where the page job keeps its
+# own clone of the page repo here; optional "page_host_min_gap_minutes" between two builds (PAGE_HOST_GAP_MIN without it),
+# "page_host_limit_minutes" for one build (PAGE_HOST_LIMIT_MIN without it), "page_host_quiet", a file there that keeps a build
+# from starting, and "mac_timing_lock", the file that holds a line while a timing run uses this computer
+PAGE_HOST_GAP_MIN = 170         # no day has more than 8 builds
+PAGE_HOST_LIMIT_MIN = 15
+LOCAL_PATHS_REL = "ops/local-paths.json"
 PAGE_DATA = ("index.html", "cells.csv", "cells.json", "regression.json", "regression.csv",
              "aa.json", "aa.csv")
 # the red segment: the commit's tree's own copy of the page's regression rule
@@ -880,16 +903,103 @@ def csv_rows(text):
     return set(text.splitlines()[1:]) if text else set()
 
 
+def page_checks(repo):
+    """The page repo's checks for this build -> ([paths relative to the repo, in the order run],
+    [(skipped check, why)], None) or ([], [], why the set cannot be made). Every tools/check_*.py and
+    tools/render_check.py; PAGE_CHECKS first (required: a page repo without one of them, or a skip
+    list naming one or PAGE_INDEPENDENT, fails the page step), then the other checks by name, render_check last."""
+    tools = os.path.join(repo, "tools")
+    found = sorted(f"tools/{n}" for n in (os.listdir(tools) if os.path.isdir(tools) else [])
+                   if n.startswith("check_") and n.endswith(".py") and os.path.isfile(os.path.join(tools, n)))
+    missing = [c for c in PAGE_CHECKS if not os.path.isfile(os.path.join(repo, c))]
+    if missing:
+        return [], [], "the page repo lacks " + ", ".join(missing)
+    skip = {}
+    path = os.path.join(repo, PAGE_CHECK_SKIP)
+    if os.path.lexists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                skip = json.load(fh)
+        except (OSError, ValueError) as e:
+            return [], [], f"{PAGE_CHECK_SKIP} is unreadable ({e})"
+        if (not isinstance(skip, dict)
+                or not all(isinstance(k, str) and isinstance(v, str) and v.strip() for k, v in skip.items())):
+            return [], [], f"{PAGE_CHECK_SKIP} is not an object of check file names and reasons"
+        required = sorted(set(skip) & {os.path.basename(c) for c in (*PAGE_CHECKS, PAGE_INDEPENDENT)})
+        if required:
+            return [], [], f"{PAGE_CHECK_SKIP} names a required check: {', '.join(required)}"
+    head = [c for c in PAGE_CHECKS if c != "tools/render_check.py"]
+    rest = [c for c in found if c not in PAGE_CHECKS and os.path.basename(c) not in skip]
+    skipped = [(c, skip[os.path.basename(c)]) for c in found if os.path.basename(c) in skip]
+    if PAGE_INDEPENDENT not in found:
+        skipped.append((PAGE_INDEPENDENT, "the page repo does not have it yet"))
+    return head + rest + ["tools/render_check.py"], skipped, None
+
+
+def page_host(top):
+    """The page host of this checkout, from its LOCAL_PATHS_REL -> (its settings, None); (None, None) without its keys: a post
+    builds the page here; (None, why) when the file or the keys cannot be used: no page is built, here or there."""
+    path = os.path.join(top, LOCAL_PATHS_REL)
+    if not os.path.lexists(path):
+        return None, None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError) as e:
+        return None, f"{LOCAL_PATHS_REL} is unreadable ({type(e).__name__}), so whether it names a page host is unknown"
+    if not isinstance(doc, dict):
+        return None, f"{LOCAL_PATHS_REL} is not an object"
+    if not any(k.startswith("page_") for k in doc):
+        return None, None
+    folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
+    host = {}
+    for name, key, form in (("name", "page_host", r"[A-Za-z0-9][A-Za-z0-9._@-]*"), ("folder", "page_host_dir", folder),
+                            ("clone", "page_clone", folder), ("quiet", "page_host_quiet", r"(?:/[A-Za-z0-9._-]+)+"),
+                            ("timing", "mac_timing_lock", r"(?s).+")):
+        value = doc.get(key)
+        if value is None and name in ("quiet", "timing"):
+            host[name] = None
+        elif not isinstance(value, str) or not re.fullmatch(form, value) or ".." in value:
+            return None, f"{key} in {LOCAL_PATHS_REL} " + ("is missing" if value is None else "cannot be used")
+        else:
+            host[name] = os.path.expanduser(value) if name in ("clone", "timing") else value
+    for name, key, default, least, most in (("gap", "page_host_min_gap_minutes", PAGE_HOST_GAP_MIN, 0, 1440),
+                                            ("limit", "page_host_limit_minutes", PAGE_HOST_LIMIT_MIN, 1, 120)):
+        value = doc.get(key, default)
+        if type(value) is not int or not least <= value <= most:
+            return None, f"{key} in {LOCAL_PATHS_REL} is not a number of minutes from {least} to {most}"
+        host[name] = value * 60     # seconds
+    return host, None
+
+
+def skip_text(skipped):
+    return ("; skipped " + ", ".join(f"{os.path.splitext(os.path.basename(c))[0]} ({why})"
+                                     for c, why in skipped)) if skipped else ""
+
+
+def first_wrong(lines):
+    """What a check says first: its first FAIL or ERROR line, else its last line."""
+    lines = [ln.strip() for ln in lines if ln.strip()]
+    return short(next((ln for ln in lines if re.match(r"(FAIL|ERROR)\b", ln)), lines[-1] if lines else "it said nothing"), 300)
+
+
 def page_step(sw, tree, page_out, row, dry):
-    """Build the page from the commit's own tree into page_out and run its four checks ->
-    (every check PASS, [(check, exit, seconds)], the page repo or None)."""
+    """Build the page from the commit's own tree into page_out and run every check of the page repo
+    (page_checks) -> (every check exit 0, [(check, exit, seconds)], the page repo or None)."""
     repo = sw["page_repo"]
     if not repo or not os.path.isfile(os.path.join(repo, "build.py")):
         row["page"] = "skipped: no page repo (switch page_repo)" if not repo else f"skipped: no build.py in {repo}"
         log(row["page"])
         return False, [], None
+    checks, skipped, problem = page_checks(repo)
+    if problem:
+        row["page"] = f"not built — FAIL page checks: {problem}"
+        log(row["page"])
+        return False, [], repo
+    skip_note = skip_text(skipped)
     if dry:
-        row["page"] = f"would build {repo}/build.py into {page_out} and run its four checks"
+        row["page"] = (f"would build {repo}/build.py into {page_out} and run its {len(checks)} checks: "
+                       + ", ".join(os.path.splitext(os.path.basename(c))[0] for c in checks) + skip_note)
         log(row["page"])
         return False, [], repo
     env = dict(os.environ, EDGE_LLM_BENCH=tree, PYTHONDONTWRITEBYTECODE="1")
@@ -908,7 +1018,7 @@ def page_step(sw, tree, page_out, row, dry):
             log(f"  build | {ln}")
     if rc == 0:
         os.makedirs(os.path.join(page_out, "checks"), exist_ok=True)
-        for c in PAGE_CHECKS:
+        for c in checks:
             name = os.path.splitext(os.path.basename(c))[0]
             t0 = time.time()
             try:
@@ -926,9 +1036,12 @@ def page_step(sw, tree, page_out, row, dry):
             if rc != 0:
                 for ln in out.strip().splitlines()[-20:]:
                     log(f"  {name} | {ln}")
-    passed = all(rc == 0 for _, rc, _ in results) and len(results) == 1 + len(PAGE_CHECKS)
-    row["page"] = "; ".join(f"{n} {rc} {s}s" for n, rc, s in results) + (
-        "" if passed else f" — FAIL {next(n for n, rc, _ in results if rc != 0)}")
+    passed = all(rc == 0 for _, rc, _ in results) and len(results) == 1 + len(checks)
+    failed = [n for n, rc, _ in results if rc != 0]
+    row["page"] = "; ".join(f"{n} {rc} {s}s" for n, rc, s in results) + skip_note + (
+        "" if passed else " — FAIL " + ", ".join(failed))
+    for c, why in skipped:
+        log(f"page check {os.path.splitext(os.path.basename(c))[0]} not run: {why}")
     return passed, results, repo
 
 
@@ -1445,6 +1558,12 @@ def driver_script(args):
     return None
 
 
+def is_post(args):
+    """Whether a process (its argv text) is a post: `python3 …/dashboard_post.py …`."""
+    toks = args.split()
+    return len(toks) > 1 and bool(INTERPRETER.match(os.path.basename(toks[0]))) and os.path.basename(toks[1]) == "dashboard_post.py"
+
+
 def process_cwd(pid):
     """A live process's working directory (/proc on Linux, lsof on macOS), or None."""
     try:
@@ -1462,8 +1581,9 @@ def process_cwd(pid):
 def running_drivers(top):
     """[(pid, its script relative to `top` and the arguments after it)] of the sittings and campaign
     drivers running from this checkout: driver_script inside `top` (a relative one joined to the
-    process's working directory; one whose directory cannot be read counts, as it reads), this post's
-    own ancestors aside (the sitting that handed it over is done measuring). None when the process
+    process's working directory; one whose directory cannot be read counts, as it reads), the
+    ancestors of every live post aside, this one's too (the sitting that handed its dirs over is done
+    measuring, also while its post waits for another one). None when the process
     table cannot be read. `ps -Ao pid=,ppid=,args=` prints one line per process (a newline inside an
     argument comes out escaped)."""
     try:
@@ -1478,10 +1598,11 @@ def running_drivers(top):
         m = re.match(r"\s*(\d+)\s+(\d+)\s+(.*)$", ln)
         if m:
             procs[int(m.group(1))] = (int(m.group(2)), m.group(3))
-    mine, pid = set(), os.getpid()
-    while pid > 1 and pid not in mine:
-        mine.add(pid)
-        pid = procs.get(pid, (0, ""))[0]
+    mine = set()
+    for pid in [os.getpid()] + [p for p, (_, args) in procs.items() if is_post(args)]:
+        while pid > 1 and pid not in mine:
+            mine.add(pid)
+            pid = procs.get(pid, (0, ""))[0]
     root = os.path.realpath(top)
     found = []
     for pid, (_, args) in sorted(procs.items()):
@@ -1732,6 +1853,10 @@ def build_page_commit(top, dirs, sw, args, row, tmp, sha, tree, facts, page_out,
     if repo and not passed:
         code = 1
         notes.append("page: not committed (a check failed; the bench commit stands)")
+        name = os.path.splitext(os.path.basename(PAGE_INDEPENDENT))[0]
+        if any(n == name and rc != 0 for n, rc, _ in checks):
+            with open(os.path.join(page_out, "checks", name + ".out"), encoding="utf-8", errors="replace") as fh:
+                notes.append(f"{name}: {first_wrong(fh)}")
     elif page_hold:
         notes.append(f"page: {page_hold}")
     elif passed and args.no_page_commit:
@@ -1842,6 +1967,14 @@ def finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes):
             notes.append(row[key])
             code = 1
     return code
+
+
+def leave_page(top, row):
+    """With a page host the page is scripts/page_job.py's: the post ends with the bench push and the red step."""
+    _, why = page_host(top)
+    row["page"] = "left to the page job (scripts/page_job.py)" + (f", which cannot start: {why}" if why else "")
+    row["push_page"] = row["publish"] = "left to the page job"
+    log("page: " + row["page"])
 
 
 def post(top, dirs, sw, args, row, tmp):
@@ -1959,7 +2092,10 @@ def post(top, dirs, sw, args, row, tmp):
                 "outperforms): OK")
             if args.dry_run:
                 row["summary_lines"] = f"{lines_a} -> {lines_b}"
-                page_step(sw, tree, args.page_out or os.path.join(top, PAGE_OUT_DEFAULT), row, True)
+                if any(page_host(top)):
+                    leave_page(top, row)
+                else:
+                    page_step(sw, tree, args.page_out or os.path.join(top, PAGE_OUT_DEFAULT), row, True)
                 red_note, _ = red_step(top, tree, None, dirs, True, work)
                 notes.append(red_note)
                 log(red_note)
@@ -1992,7 +2128,8 @@ def post(top, dirs, sw, args, row, tmp):
 
     code = 0
     page_lock = None
-    repo = sw["page_repo"]
+    left = any(page_host(top))
+    repo = None if left else sw["page_repo"]
     if repo and (os.path.isfile(os.path.join(repo, "build.py"))
                  or os.path.lexists(os.path.join(repo, ".git"))):
         page_lock, holder = take_page_lock(repo, args.page_lock_timeout)
@@ -2003,7 +2140,13 @@ def post(top, dirs, sw, args, row, tmp):
             return 1
         log("page checkout lock acquired")
     try:
-        code = finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes)
+        if left:
+            leave_page(top, row)
+            red_note, _ = red_step(top, tree, None, dirs, False, tmp)
+            notes.append(red_note)
+            log(red_note)
+        else:
+            code = finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes)
     finally:
         if page_lock:
             page_lock.close()
@@ -2029,7 +2172,7 @@ def main(argv=None):
                          "the message names them")
     ap.add_argument("--page-again", action="store_true",
                     help="by hand, after a page check failed and was fixed: with nothing to commit, build, check, push and "
-                         "publish the page from HEAD (no retake is queued)")
+                         "publish the page from HEAD (no retake is queued); with a page host: scripts/page_job.py --again")
     ap.add_argument("--user", default=getpass.getuser(),
                     help="the account name the scrub replaces and the checker looks for (default: this account)")
     ap.add_argument("--page-lock-timeout", type=float, default=PAGE_LOCK_TIMEOUT,
@@ -2043,6 +2186,8 @@ def main(argv=None):
     try:
         top, dirs = resolve(args.dirs)
         sw = load_switch(args.switch or os.path.join(top, SWITCH_REL))
+        if args.page_again and any(page_host(top)):
+            raise Usage("--page-again builds no page where a page host is named: run python3 scripts/page_job.py --again")
         if args.page_out:
             args.page_out = os.path.realpath(args.page_out)
             if os.path.exists(args.page_out) and (not os.path.isdir(args.page_out) or os.listdir(args.page_out)):

@@ -4,9 +4,11 @@ Status: written 2026-10-18 (stage 2 of the bench-autopilot lane; stage 3a, the r
 response, the same day: §8; stage 4, the Developer Device Platform weekly slot, the same day: §9;
 the protocol rules in the checker and the message guard, 2026-10-19: §11; the text screen for
 the Mac and iPhone, the same day: §12; the fast-forward of `main` before the commit, 2026-11-07: §2);
-`push_bench` is on since 2026-10-19 and `push_page` since 2026-11-06, `publish` is off (§3). Code:
-`scripts/dashboard_post.py`, `scripts/regression_watch.py`; selftests
-`scripts/dashboard_post_selftest.py`, `scripts/regression_watch_selftest.py` (CI, data
+`push_bench` is on since 2026-10-19, `push_page` since 2026-11-06 and `publish` since 2026-12-20 (§3); since
+2026-12-22 every check of the page repo runs before a page commit, so before a publish (§2); since
+2026-12-23 a page job can take the page out of the posts (§2, "The page job"). Code:
+`scripts/dashboard_post.py`, `scripts/page_job.py`, `scripts/regression_watch.py`; selftests
+`scripts/dashboard_post_selftest.py`, `scripts/page_job_selftest.py`, `scripts/regression_watch_selftest.py` (CI, data
 pipeline); switch `ops/autopilot/switch.json`; the page's regression rule as copied
 `ops/autopilot/regression-watch.json`; ledger `logs/dashboard-job/autopilot-ledger.tsv`.
 The checker it runs: `docs/session-check-v1.md`. The job it
@@ -53,11 +55,14 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     the checkout's index takes the new HEAD's entries for those paths only
   push_bench()      push the bench; on divergence replay the local results commits onto origin/main
                     with one final summary rebuild (at most three push attempts)
+  -- with a page host's keys in ops/local-paths.json: red_step(), the ledger line, the end; the page is the
+     page job's (§2, "The page job") --
   page lock         exclusive lock in the page checkout's Git directory (20-minute wait)
                     held through build, checks, page commit, page push and publication
   page_step()       <page repo>/build.py with EDGE_LLM_BENCH = the exported tree, into
-                    --page-out; then its four checks with --dist  -- a check FAIL -->
-                    the bench commit stands, no page commit, exit 1
+                    --page-out; then every check of the page repo with --dist (page_checks:
+                    each tools/check_*.py and tools/render_check.py)  -- any exit but 0 -->
+                    the bench commit stands, no page commit (so no page push, no publish), exit 1
   number_changes()  the page committed before vs this build's cells.csv: the cells that had a
                     number and have none now (and the reverse) -> the ledger note, the page message
   red_step()        the tree's own scripts/regression_watch.py --respond <dirs> (§8): the
@@ -90,7 +95,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   says. Without it a post with nothing to commit ends before the page, unless `push_bench` is on and
   HEAD is a results commit still to be pushed.
   HEAD must be origin/main or an unpushed results commit: a fix made in this repo is pushed first. The flag makes no
-  bench commit and queues no retake; the next sitting's post builds the page anyway.
+  bench commit and queues no retake; the next sitting's post builds the page anyway. With a page host's keys set the
+  flag is refused: `scripts/page_job.py --again` is the same step there.
 - **The summary is the commit's own.** `results/summary` is rebuilt by the tree's own
   `scripts/build_summary.py` in an export of HEAD + the dirs (a temp index): never from the
   checkout's disk (other sittings' uncommitted dirs) and never from the checkout's index (another
@@ -136,11 +142,72 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   so the page names a bench commit and reads that commit's summary, matrices and scripts — not
   the checkout's disk (the page repo's README describes a build from the disk copy, which carries
   sittings not yet committed; a HOLD sitting is not on the autopilot's page until a person
-  commits it). Its four checks run on that build (`--dist`). The page repo is written only to
+  commits it). Every check of the page repo runs on that build (`--dist`): each `tools/check_*.py`
+  and `tools/render_check.py` (`page_checks`; the four people ran before 2026-12-22 —
+  check_against_bench_dashboard, check_regression, check_aa, render_check — must be there and run
+  first, render_check last). A check the page repo names in `tools/nightly-skip.json` (an object of
+  file name → reason: a check that needs an input the page does not hold, such as
+  `check_e2b_post.py --post`) is not run, and the ledger's page column says so with the reason; a
+  skip list naming one of the four fails the page step. A check the page repo adds is run from the
+  next post on, with no change here. `tools/check_independent.py` is the page's second count, by code
+  that shares nothing with its builder: while the page repo does not have it, the page column says so and
+  the page goes on; once it is there, no skip list leaves it out, and a value it finds wrong keeps the old
+  page up. It is called like the others (`--dist`, the bench tree in `EDGE_LLM_BENCH`), starts one process
+  unless told otherwise, and prints each wrong value on a line that starts with `FAIL` (a part of it that did
+  not run: `ERROR`); the note names the first one. The page repo is written only to
   commit `dist/`, only when every check passes, only when it has no uncommitted change to a
   tracked file (else the page would be its working tree's, not its HEAD's), and a commit that
   does not go through puts `dist/` back. The page repo is optional: no `page_repo` in the switch,
   or no `build.py` there, and the page step is skipped (the bench commit is unchanged).
+- **The page job** (optional). With the keys below in the checkout's untracked `ops/local-paths.json` no post
+  builds a page: a post ends with its bench push, so a sitting's window closes and the next sitting starts without
+  waiting for a page. `scripts/page_job.py`, a LaunchAgent of its own
+  (`ops/dashboard-v1/com.edge-llm-bench.page-job.plist.template` holds the commands to load and unload it), starts every
+  ten minutes, one at a time. Without the keys everything is as described here for a post.
+
+  | key | |
+  |---|---|
+  | `page_host` | the ssh name of a Linux machine that builds and checks the page (never in the repo, the log or the ledger) |
+  | `page_host_dir` | a folder there, `~/…` or absolute |
+  | `page_clone` | where the job keeps its own clone of the page repo on this machine; it makes it from the origin of the switch's `page_repo` |
+  | `page_host_min_gap_minutes` | optional: minutes between two builds, 170 without the key, so that no day has more than 8; 0 for none |
+  | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key |
+  | `page_host_quiet` | optional: a file on the host that says somebody needs the machine to themselves; no build starts while it exists |
+  | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
+
+  - **When it builds.** For the newest commit of the bench's `origin/main`, when a path the page reads (`READS` in the
+    script) changed since the bench commit the published page names, or when the page repo changed outside `dist/` since
+    the published build. One build covers every sitting since the last one. Two builds lie `page_host_min_gap_minutes`
+    apart; the first one after a build that failed does not wait for that, and `--again` (by hand) does not either. When
+    the published page names a bench commit that is not on the bench's `origin/main`, the newest one there is built, and
+    the page commit's message and the ledger say so.
+  - **On the host.** The page repo's commit goes there as a `git archive`. Its own `tools/host_build.sh` (its header holds
+    the contract) checks out the bench commit from the public repository, builds the page and runs every check of
+    `page_checks`, the regression comparison (§8) and every unit test: four jobs at a time, a test's own ones included,
+    niced, with the CPU time of four cores and `page_host_limit_minutes` at most. One build runs there at a time. It never starts at a
+    load of 40 or more, below 95 GiB of free disk or while the file of `page_host_quiet` is there: it looks again every
+    10 minutes, three times, and then the ledger says `waits for the host` and the job's next start tries again. That
+    wait is not a build: the gap does not count it.
+  - **On this machine.** Only the archive, the copy back, the commit, the push and the publication, and none of them
+    begins while a timing run uses this computer (`mac_timing_lock`).
+  - **What was compared is what goes out.** Every file that comes back is compared with the host's sha256 list. The page
+    commit is made of the listed files, then read back out of the repository and compared again before the push, and the
+    publication uploads those files after one more comparison. Right before the upload, after every wait, the page repo's
+    `origin/main` is read again: when a newer page is there, this one is not published, on the first try and on a later one.
+  - **What holds a page.** Any step there that exits with anything but 0 (no list excuses a known failure), a step that did
+    not run, no end mark, a file that differs, a push that is refused. The ledger says it once and again when it changes
+    (`dirs` = `page job`). After a build that failed the job waits for a new commit or an hour (`--again` does not); when
+    no build came about, the next start tries again. `logs/dashboard-job/page-job.json` has it for a watcher: `at`, when
+    the job last wrote, and `trouble`, what holds the page (`why`) and since when (`since`), null when nothing does; both
+    times are seconds since 1970.
+  - **Killed.** The clone has no working tree and no branch of its own, so there is nothing to clean: the next start
+    begins from `origin/main`, publishes a page commit that was pushed and not published yet, and the ledger says at which
+    step the run before was cut off.
+
+  The order: first the page repo's `main` holds a version on which every one of its own checks passes, with
+  `tools/host_build.sh` and `tools/nightly-skip.json` in it (a check that fails there holds every page, and without either
+  file the job holds the page too); then this repo's `main` holds the job; then the keys go into every checkout that
+  posts, and last the LaunchAgent is loaded from one of them.
 - **A push carries only this step's commits.** With a push switch on, `origin/main` is fetched
   and the commit is pushed as `<sha>:main` only when `origin/main` is its ancestor and every
   commit between is one this step made, one the ledger records, or a member of a recognized linear
@@ -157,7 +224,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   fast-forward of main <old>..<new> (<n> commits): <why>`), when `main` holds a commit `origin/main`
   lacks (a lane's local commit, or an earlier post's whose push was refused),
   when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
-  and its runners, by the process table; this post's own sitting aside — a fast-forward would
+  and its runners, by the process table; the sittings whose posts are running aside — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
   path it changes holds a change, staged or not; an untracked or ignored file sits where it writes
   one: another session's work is never overwritten). `results/summary/` is the one exception: the
@@ -221,8 +288,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 
 Off is the default. Turning a key on is a person's decision (the owner's), one key at a time;
 the ledger's `would …` lines are what each key would have done on the nights before. `push_bench`
-is on since 2026-10-19 (b70e4f6f) and `push_page` since 2026-11-06
-(b94541d3); `publish` is off. `ddp_weekly`
+is on since 2026-10-19 (b70e4f6f), `push_page` since 2026-11-06
+(b94541d3) and `publish` since 2026-12-20 (78265aee2). `ddp_weekly`
 is on since 2026-10-18; it goes
 off when another host runs the weekly DDP set (§9).
 

@@ -268,7 +268,9 @@ def page_plan(sw):
         return "skipped: no page repo (switch page_repo)"
     if not os.path.isfile(os.path.join(repo, "build.py")):
         return f"skipped: no build.py in {repo}"
-    return f"would build {repo}/build.py and run its four checks"
+    if any(dp.page_host(ROOT)):
+        return "left to the page job (scripts/page_job.py)"
+    return f"would build {repo}/build.py and run its checks"
 
 
 def post_step(dirs, dry_run, out_dir):
