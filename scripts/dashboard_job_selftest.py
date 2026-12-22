@@ -456,8 +456,13 @@ def android_prune_cases(tmp, dj):
                     ps.write_text(f"shell 123 1 0 0 0 0 S {engine}\n")
                 return rc
 
+            real_sleep = dj.time.sleep
+
             def poll(seconds):
                 nonlocal elapsed
+                if seconds != dj.ANDROID_PRUNE_POLL_S:
+                    # subprocess polls a child it waits for with time.sleep too (0.5 ms and up, on a busy machine)
+                    return real_sleep(seconds)
                 if read_files() != set(initial) or dj.read_hold(str(hold_path))["pid"] != os.getpid():
                     raise AssertionError("models or hold lost before the wait finished")
                 elapsed += seconds
