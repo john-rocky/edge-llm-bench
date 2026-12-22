@@ -3644,6 +3644,47 @@
    }
   }
  },
+ "326f483bb5cdc1099c2764dffc958d27cda2bd1b490e165d02155b0b91e1d6c3": {
+  "read_from": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
+  "format": "mlx",
+  "bpw": 5.253,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 7415529472,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 536870912,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   },
+   "head": {
+    "weights": 536870912,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   }
+  }
+ },
  "3288a4280db4e097ab577687582b7956eff08c5aa7bc38fe71ce5ee3436181dc": {
   "read_from": "mlx-community/Qwen3.5-9B-MLX-8bit",
   "format": "mlx",

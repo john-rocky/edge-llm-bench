@@ -318,6 +318,18 @@
    "parameterCountB": 8.92
   },
   {
+   "id": "litert-community/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512_int4",
+   "displayName": "Ministral 3 8B (w4e8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel; head INT4 block 32",
+   "hfRepoId": "litert-community/Ministral-3-8B-Instruct-2512",
+   "hfFilePatterns": [
+    "Ministral-3-8B-Instruct-2512_int4.litertlm"
+   ],
+   "primaryFile": "Ministral-3-8B-Instruct-2512_int4.litertlm",
+   "onDiskSizeMB": 5039,
+   "parameterCountB": 8.92
+  },
+  {
    "id": "litert-community/Ornith-1.5-9B/Ornith-1.5-9B_int8_gpu_composite_v0200",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
@@ -871,6 +883,18 @@
    "parameterCountB": 8.92
   },
   {
+   "id": "mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf",
+   "displayName": "Ministral 3 8B (w4e8)",
+   "quantization": "body Q4_0; embedding Q8_0; head Q4_0",
+   "hfRepoId": "mlboydaisuke/edge-llm-bench-files",
+   "hfFilePatterns": [
+    "Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf"
+   ],
+   "primaryFile": "Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf",
+   "onDiskSizeMB": 5053,
+   "parameterCountB": 8.92
+  },
+  {
    "id": "ornith-ai/Ornith-1.5-9B-GGUF/Ornith-1.5-9B-Q8_0",
    "displayName": "Ornith-1.5-9B (Q4_K_M) (w8)",
    "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
@@ -1354,6 +1378,18 @@
    ],
    "primaryFile": "",
    "onDiskSizeMB": 9854,
+   "parameterCountB": 8.92
+  },
+  {
+   "id": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
+   "displayName": "Ministral 3 8B (w4e8)",
+   "quantization": "body 4-bit group 32; embedding 8-bit group 32; head 4-bit group 32",
+   "hfRepoId": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 5575,
    "parameterCountB": 8.92
   },
   {

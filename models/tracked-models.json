@@ -11194,7 +11194,7 @@
      "runtime": "llama.cpp",
      "repo": "mlboydaisuke/edge-llm-bench-files",
      "file": "Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf",
-     "revision": "94846b851b4ae1dd619f387cc07026d781a17f1c",
+     "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294",
      "sha256": "e72ae52ccdf84408836c36daef68e1b32c6fefa577d30352708bd1354664f7f6",
      "shards": 1,
      "bytes": 5052674560,
@@ -11234,6 +11234,24 @@
        "on": "Linux x86_64",
        "date": "2026-12-22",
        "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_Ministral-3-8B-Instruct-2512-8bit__cpu.json"
+      }
+     }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8",
+     "file": "",
+     "revision": "7df4777c4c0249cfc8ceaccf058f5c51979fe59e",
+     "sha256": "326f483bb5cdc1099c2764dffc958d27cda2bd1b490e165d02155b0b91e1d6c3",
+     "shards": 1,
+     "bytes": 5574897904,
+     "set": "w4e8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-23/mlx-swift__mlboydaisuke_Ministral-3-8B-Instruct-2512-MLX-w4e8__cpu.json"
       }
      }
     }
@@ -11276,9 +11294,9 @@
      "llama.cpp": [
       "mlboydaisuke/edge-llm-bench-files/Ministral-3-8B-Instruct-2512/Ministral-3-8B-Instruct-2512-Q4_0-emb-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/Ministral-3-8B-Instruct-2512-MLX-w4e8"
+     ]
     },
     "w4h8": {
      "litert-lm": {

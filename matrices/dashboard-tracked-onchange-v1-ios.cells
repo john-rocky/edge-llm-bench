@@ -319,6 +319,8 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 
 
 # --- Ministral 3 8B w8: no rows, iphone18pro: the largest file is 9.9 GB, over this device's 5.0 GB
 
+# --- Ministral 3 8B w4e8: no rows, iphone18pro: the largest file is 5.6 GB, over this device's 5.0 GB
+
 # --- K2 Horizon 7B w8: no rows, no file that passed the answer check: mlx-swift
 
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
