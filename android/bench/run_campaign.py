@@ -75,6 +75,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 sys.path.append(os.path.join(ROOT, "scripts"))
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
+from bench_common import tilde  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
 THERMAL_WAIT = int(os.environ.get("THERMAL_WAIT", "600"))
 GATE_COOLDOWN = int(os.environ.get("GATE_COOLDOWN", "180"))
@@ -595,7 +596,7 @@ def main():
         return 0
 
     with open(os.path.join(out_dir, "session_provenance.txt"), "a") as fh:
-        fh.write(f"session start {time.strftime('%F %T')} cells={cells_file} "
+        fh.write(f"session start {time.strftime('%F %T')} cells={tilde(cells_file)} "
                  f"cooldown={COOLDOWN}s\n")
     kept = keep_ortgenai_folders(anchors + payload, SERIAL)
     if kept:

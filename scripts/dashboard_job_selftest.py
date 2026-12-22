@@ -1785,6 +1785,8 @@ def main():
     beside_count_cases(tmp, dj)
 
     parts_cases(tmp, dj)
+    comparison_sitting_cases(tmp, dj)
+    comparison_twice_case(tmp, dj)
     hold_estimate_cases(tmp, dj)
     release_by_cases(tmp, dj)
     gate_deadline_cases(tmp, dj)
@@ -2199,6 +2201,142 @@ def rung_sitting_cases(tmp, dj, now):
                            task="long-context-1024-gen256", source="llama_cpp_m_A_long-context-1024-gen256_ctx2048.jsonl")]
         ok(not dj.mac_rung_records("ambiguous", dj.mac_rung_cells(rung), "FakeM"),
            "rungs: a shared capture cannot certify distinct runs= options")
+
+
+@contextlib.contextmanager
+def comparison_host(dj, root, run_matrix, load_rows):
+    """dashboard_job in a stand-in repository with a stand-in phone: `run_matrix` is its runner."""
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(mock.patch.dict(dj.PREFLIGHT, {"iphone": lambda *a: {}}))
+        for name, value in {"ROOT": str(root), "HOLD_KEEPER": None, "hold_acquire": lambda *a: None,
+                            "hold_release": lambda *a: None, "phone_gate_env": lambda *a, **kw: {},
+                            "release_estimate": lambda *a: None, "load_admission": lambda *a: {},
+                            "tracked_campaign_dirs": lambda *a: None, "sh": lambda *a, **kw: (0, ""),
+                            "load_rows": load_rows, "run_matrix": run_matrix}.items():
+            stack.enter_context(mock.patch.object(dj, name, value))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        yield
+
+
+def comparison_twice_case(tmp, dj):
+    """The printed queue command run twice on one day: the first sitting timed out (its llama.cpp cell at 51 tok/s),
+    the phone is slower at the second (31 tok/s). The second is refused, so no table holds both."""
+    print("--- a comparison's command run twice: the second sitting is refused")
+    import compare
+    root = Path(tmp) / "comparison-twice"
+    (root / "matrices").mkdir(parents=True)
+    anchor, task = "ios mlx-swift m/anchor short-chat anchor=1 runs=3", "native-benchmark-1024x256"
+    (root / "matrices/anchors.cells").write_text(anchor + "\n")
+    home = root / "home"
+    plan = home / "plan"
+    plan.mkdir(parents=True)
+    cells, manifest = plan / "compare.cells", plan / "compare.json"
+    cells.write_text(f"{anchor}\nios llama.cpp m/A {task} runs=3\nios litert-lm m/A {task} runs=3\n")
+    manifest.write_text(json.dumps({"base": "m/A", "set": "w8", "device": "phone", "platform": "ios", "files": [],
+                                    "requested_cells": [["llama.cpp", "m/A", task], ["litert-lm", "m/A", task]]}))
+    schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/none.cells"}
+    dev = {"platform": "iphone", "display": "Fake iPhone", "identifier": "iPhone0,0", "udid": "FAKE", "app": "x.y"}
+    launches = []
+
+    def run_matrix(cells_file, platform, camp, *args, **kwargs):
+        launches.append(camp)
+        out = root / dj.campaign_rel(camp, platform) / "device-jsonl"
+        out.mkdir(parents=True, exist_ok=True)
+        for line in (root / cells_file).read_text().splitlines():
+            _, runtime, model, line_task, *_ = line.split()
+            if sitting == 1 and runtime == "litert-lm":
+                return 124
+            speed = 30 if sitting == 2 and runtime == "llama.cpp" else 50
+            for run in range(3):
+                (out / f"{sitting}-{runtime}-{run}.json").write_text(json.dumps(
+                    {"id": f"{sitting}-{camp}-{runtime}-{run}", "runtime": runtime, "engineVersion": "v1",
+                     "task": line_task, "timestamp": f"2026-12-23T0{sitting}:00:0{run}Z", "model": {"id": model},
+                     "outputSample": "On-device AI keeps the phone's data private and works offline.",
+                     "device": {"systemName": "iOS", "modelIdentifier": "iPhone0,0"},
+                     "metrics": {"decodeTokensPerSecond": speed + (run > 0), "promptTokensPerSecond": 500,
+                                 "coldRun": run == 0, "initialThermalState": "nominal"}}))
+        return 0
+
+    args = argparse.Namespace(suffix="compare-a", dry_run=False, cells=str(cells), comparison=str(manifest))
+    refused, codes, dirs = [], [], []
+    with mock.patch.dict(os.environ, {"HOME": str(home)}):
+        for sitting in (1, 2):
+            with comparison_host(dj, root, run_matrix, lambda: []):
+                try:
+                    code, _, _, dirs = dj.attempt(schedule, "phone", dev, 1, args)
+                    codes.append(code)
+                except dj.ConfigError as e:
+                    refused.append(str(e))
+    session = json.loads((root / dirs[-1] / "SESSION.json").read_text())
+    table = io.StringIO()
+    with contextlib.redirect_stdout(table):
+        try:
+            result = compare.report_campaign(root / dirs[-1])
+        except ValueError as e:
+            result = str(e)
+    row = next((line for line in table.getvalue().splitlines() if line.startswith("| llama.cpp")), "")
+    ok(codes == [dj.EXIT_TIMEOUT] and len(launches) == 2 and len(refused) == 1
+       and refused[0].endswith("-anchor-ios: cannot resume a comparison with existing records; start a new campaign"),
+       f"comparison twice: the second sitting is refused before a launch ({codes}, {len(launches)} runs, {refused})")
+    ok("| 51.00 | 2 |" in row and "incomplete comparison cells: litert-lm m/A" in str(result)
+       and "Sitting verdict: TIMEOUT" in table.getvalue(),
+       f"comparison twice: the report reads the first sitting alone and is incomplete ({row}; {result})")
+    ok(session["cells"] == "~/plan/compare.cells",
+       f"comparison: SESSION.json names the plan's cells file without the home directory ({session['cells']})")
+
+
+def comparison_sitting_cases(tmp, dj):
+    """A sitting with --comparison (scripts/compare.py on a phone): compare.json is in each campaign dir before
+    its first record, so the real summary builder leaves both dirs out, and the sitting is still admitted and
+    counted from its own records."""
+    print("--- a comparison's sitting: left out of the public summary, admitted on its own records")
+    root = Path(tmp) / "comparison-sitting"
+    raw, summary = root / "results/raw", root / "results/summary"
+    (root / "matrices").mkdir(parents=True)
+    anchor = "ios mlx-swift m/anchor short-chat anchor=1 runs=3"
+    (root / "matrices/anchors.cells").write_text(anchor + "\n")
+    cells = root / "plan/compare.cells"
+    cells.parent.mkdir()
+    cells.write_text(f"{anchor}\nios llama.cpp m/A long-context-1024-gen256 runs=3\n")
+    manifest = root / "plan/compare.json"
+    manifest.write_text(json.dumps({"base": "m/A", "platform": "ios"}))
+    schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/none.cells"}
+    dev = {"platform": "iphone", "display": "Fake iPhone", "identifier": "iPhone0,0", "udid": "FAKE", "app": "x.y"}
+    marked, real_rows = [], dj.load_rows
+
+    def run_matrix(cells_file, platform, camp, *args, **kwargs):
+        out = root / dj.campaign_rel(camp, platform)
+        marked.append((out / "compare.json").is_file())
+        (out / "device-jsonl").mkdir(parents=True)
+        for line in (root / cells_file).read_text().splitlines():
+            _, runtime, model, task, *_ = line.split()
+            for run in range(3):
+                (out / "device-jsonl" / f"{runtime}-{run}.json").write_text(json.dumps(
+                    {"id": f"{camp}-{runtime}-{run}", "runtime": runtime, "engineVersion": "v1", "task": task,
+                     "model": {"id": model}, "device": {"systemName": "iOS", "modelIdentifier": "iPhone0,0"},
+                     "metrics": {"decodeTokensPerSecond": 50 + run, "promptTokensPerSecond": 500,
+                                 "coldRun": run == 0, "initialThermalState": "nominal"}}))
+        dj.build_summary.build_device(raw_dirs=[str(raw)], out_dir=str(summary))
+        return 0
+
+    with comparison_host(dj, root, run_matrix, lambda: real_rows(str(summary / "device-runs.csv"))):
+        args = argparse.Namespace(suffix="compare-a", dry_run=False, cells=str(cells), comparison=str(manifest))
+        code, _, _, dirs = dj.attempt(schedule, "phone", dev, 1, args)
+        docs = [dj.read_session_json(d) for d in dirs]
+    public = real_rows(str(summary / "device-runs.csv"))
+    ok(marked == [True, True] and len(dirs) == 2 and public == []
+       and all((root / d / "compare.json").read_text() == manifest.read_text() for d in dirs),
+       f"comparison: compare.json in both dirs before their first record, no row in the public summary "
+       f"({marked}, {len(public)} rows)")
+    ok(code == dj.EXIT_OK and [d.get("admitted") for d in docs] == [True, True]
+       and (docs[1].get("cells_expected"), docs[1].get("cells_with_records")) == (2, 2)
+       and docs[1]["anchor"]["anchors"][0]["reference"]["campaign"] == dirs[0],
+       f"comparison: both dirs admitted on their own records, 2 of 2 cells counted "
+       f"({code}, {[d.get('reason') for d in docs]})")
+    for d in dirs:
+        (root / d / "compare.json").unlink()
+    _, count = dj.build_summary.build_device(raw_dirs=[str(raw)], out_dir=str(summary))
+    ok(count == 9, f"comparison: the same dirs without compare.json would enter the public summary ({count} rows)")
 
 
 def parts_cases(tmp, dj):

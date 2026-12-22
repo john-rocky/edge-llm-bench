@@ -90,6 +90,12 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
 ]
 
 
+def tilde(path: str) -> str:
+    """A path as a published record may carry it: this account's home directory as ~."""
+    home = _os.path.expanduser("~") + _os.sep
+    return "~/" + path[len(home):] if path.startswith(home) else path
+
+
 def logical_model(model_id: str) -> str:
     """Canonical display name for a model, collapsing per-runtime HF IDs."""
     needle = model_id.lower()

@@ -1137,7 +1137,7 @@ class Check:
         cells_error = "cells file was missing (none named in SESSION.json)"
         if isinstance(cells_path, str) and cells_path:
             try:
-                cells = [c for c in load_cells(os.path.join(base, cells_path))
+                cells = [c for c in load_cells(os.path.join(base, os.path.expanduser(cells_path)))
                          if c.get("base_arm") and not c["exclude"] and key not in c["exclude_on"]]
                 cells_error = None
             except FileNotFoundError:

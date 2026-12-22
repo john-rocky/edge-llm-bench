@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Compare a model's same-bits files in one Mac matrix sitting.
+"""Compare a model's same-bits files in one session on one device.
+
+The Mac (--device m4max) runs the selected files through its timing queue. A phone (--device s26, pixel8a,
+pixel11pro, iphone18pro) runs the model list's own rows for that device, byte for byte, as one ordinary
+dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
+Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
+leaves them out; --report prints one folder's numbers.
 
 Scope: honest operator mistakes and the record shapes written by the Mac runners.
 Out of scope: deliberately setting TMPDIR under results/, redirecting links or
@@ -26,11 +32,14 @@ import answer_check
 from bench_common import atomic_write
 import build_summary
 import cell_gate
+import dashboard_plan
 import model_bits
 import model_files
 import model_list
+import render_dashboard
 import render_leaderboard
 import run_mac_matrix
+import validate_cells
 
 ROOT = model_list.ROOT
 TASKS = model_list.TASKS["mac"]
@@ -687,13 +696,201 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
     (campaign_dir / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
+PHONE_PLATFORMS = ("android", "ios")
+
+
+def size_line_path():
+    """The Android phones' size line: a table of `<device><TAB><bytes>` lines, the largest model file each phone has
+    run. BENCH_PHONE_SIZE_LINE, else "phone_size_line" in this machine's ops/local-paths.json (untracked)."""
+    import dashboard_job
+    path = os.environ.get("BENCH_PHONE_SIZE_LINE") or dashboard_job.local_path("phone_size_line")
+    if not path:
+        raise ValueError("no size line for the Android phones, nothing is queued: name the table of the largest model "
+                         "file each phone has run (<device><TAB><bytes> lines) in BENCH_PHONE_SIZE_LINE or as "
+                         "\"phone_size_line\" in ops/local-paths.json")
+    return Path(path).expanduser()
+
+
+def size_line(device):
+    """The bytes of `device`'s size line, or None when the table has no readable line for it."""
+    try:
+        text = size_line_path().read_text(encoding="utf-8")
+    except OSError:
+        return None
+    for row in text.splitlines():
+        fields = row.split("\t")
+        if len(fields) >= 2 and fields[0] == device and fields[1].isdecimal():
+            return int(fields[1])
+    return None
+
+
+def device_rows(data, model, target_set, platform):
+    """(the platform's session anchor row, [(row, file)], the list's reasons for no rows): the rows model_list writes for
+    this model and set (scripts/model_list.py platform_rows, the tables' generator), each with the file it runs."""
+    lines, used = model_list.platform_rows({**data, "models": [model]}, platform)
+    anchor = next(line for line in model_list.table({**data, "models": []}, platform, True).splitlines()
+                  if line.startswith(platform + " "))
+    blocks = {f"# --- {model['name']} {s} ---": s for s in model_files.SETS}
+    files = iter(used)  # one file per row of a set block, in the rows' order; followed-file rows take none
+    current, rows, reasons = None, [], []
+    for line in lines:
+        if line.startswith("# --- "):
+            current = blocks.get(line)
+            if line.startswith((f"# --- {model['name']} {target_set}: ", f"# --- {model['name']}: no complete set")):
+                reasons.append(line[len("# --- "):])
+        elif current is not None and line.startswith(platform + " "):
+            file = next(files)
+            if current == target_set:
+                rows.append((line, file))
+    if next(files, None) is not None:
+        raise ValueError(f"{model['base']}: the model list's {platform} rows and files do not line up")
+    return anchor, rows, reasons
+
+
+def tracked_catalog(device, platform, weekly):
+    """The extra_catalog that the device's entry for the model's own table names (the weekly round's table or the
+    on-change one; schedule.json parts, split or extra_cells), or None. The job gives an entry's catalog to that file
+    only, so the sitting passes it on itself."""
+    schedule = ROOT / "ops" / "dashboard-v1" / "schedule.json"
+    if not schedule.is_file():
+        return None
+    dev = json.loads(schedule.read_text())["devices"].get(device, {})
+    table = f"matrices/dashboard-tracked-{'' if weekly else 'onchange-'}v1-{platform}.cells"
+    # The job's own lookup of a file's entry (dashboard_plan: normalised paths, rungs).
+    entry = dashboard_plan.scheduled_entry(dev, table, str(ROOT))
+    return entry.get("extra_catalog") or None if entry else None
+
+
+def app_ids(catalog=None):
+    """{runtime: ids} the iPhone app resolves: its compiled catalog (under None, by id alone), and per runtime one
+    extra catalog (the app adds extra entries per runtime, from one file): the weekly entry's own when it names one,
+    else the list's generated models/extra-catalog.json."""
+    ids = defaultdict(set)
+    ids[None] = set(model_list.compiled_ids().values())
+    for path in ([ROOT / catalog] if catalog else [model_list.CATALOG]):
+        if path.is_file():
+            for runtime, entries in json.loads(path.read_text()).items():
+                if not runtime.startswith("_"):
+                    ids[runtime].update(entry["id"] for entry in entries)
+    return ids
+
+
+def screen_rows(data, rows, device, catalog=None):
+    """(rows the device runs, [reason]): a row the list excludes on this device (exclude-on) is not run; on an
+    Android phone a file above the phone's size line, and on the iPhone a model id the app cannot resolve for the
+    row's runtime, is held with its reason before anything is queued."""
+    platform = data["devices"][device]["platform"]
+    line = size_line(device) if platform == "android" else None
+    if platform == "android" and line is None:
+        raise ValueError(f"{device}: no readable size line in {size_line_path()}; nothing is queued")
+    ids = app_ids(catalog) if platform == "ios" else None
+    kept, notes = [], []
+    for row, file in rows:
+        _, runtime, mid, *_ = row.split()
+        options = dict(opt.split("=", 1) for opt in row.split()[4:] if "=" in opt)
+        excluded = validate_cells.parse_exclude_on(options["exclude-on"]) if "exclude-on" in options else {}
+        if device in excluded:
+            notes.append(f"not run on {device} (model list: {excluded[device]}): {row}")
+        elif line is not None and file["bytes"] > line:
+            notes.append(f"held on {device}: {model_list.ref_of(file)} is {file['bytes']} bytes, above the phone's "
+                         f"size line of {line} bytes (the largest file that passed there): {row}")
+        elif ids is not None and mid not in ids[None] and mid not in ids[runtime]:
+            notes.append(f"held on {device}: the app's catalogs (compiled, {catalog or model_list.CATALOG.name}) "
+                         f"have no {runtime} id {mid}: {row}")
+        else:
+            kept.append((row, file))
+    return kept, notes
+
+
+def phone_command(device, plan, suffix, catalog=None):
+    """One ordinary dashboard-job sitting of the cells file: it takes the phone's hold, runs the session anchor and
+    admission, then the rows; --comparison puts the plan's compare.json into each campaign folder before its first
+    record, and the job refuses a folder that exists; --no-post leaves the commit to a person. The rows are the weekly tracked entry's
+    rows, so the sitting carries that entry's catalog, if it names one."""
+    return [*(["env", f"BENCH_EXTRA_CATALOG={catalog}"] if catalog else []),
+            sys.executable, str(ROOT / "scripts" / "dashboard_job.py"), device,
+            "--cells", str(plan / "compare.cells"), "--suffix", suffix,
+            "--comparison", str(plan / "compare.json"), "--no-post"]
+
+
+def submit_phone(command, plan):
+    """Check the sitting with the job's own --dry-run, which ends here when the phone is busy or absent, then start
+    it on its own; it logs to the plan folder."""
+    if sys.platform != "darwin":
+        raise ValueError("phone sittings start on the Mac the phones are attached to; use --dry-run here")
+    subprocess.run([*command, "--dry-run"], cwd=ROOT, check=True)
+    with (plan / "sitting.log").open("ab") as log:
+        return subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                start_new_session=True).pid
+
+
+def prepare_phone(args, data, model):
+    device = data["devices"][args.device]
+    platform = device["platform"]
+    for given, why in ((args.file, "--file: a phone sitting runs the model list's files only"),
+                       (args.private, "--private: a phone sitting writes its records as every dashboard-job sitting"),
+                       (args.fetch, "--fetch: stages Mac inputs only")):
+        if given:
+            raise ValueError(why)
+    anchor, rows, reasons = device_rows(data, model, args.set, platform)
+    print(f"Device: {args.device} ({platform}); the model list's {platform} rows of {model['name']} {args.set}: "
+          f"{len(rows)}")
+    for reason in reasons:
+        print(f"  {reason}")
+    if not rows:
+        raise ValueError(f"{args.device}: the model list writes no {args.set} row of {model['base']}")
+    for row, file in rows:
+        print(f"  {row}\n    file: {model_list.ref_of(file)} ({file['bytes']} bytes)")
+    catalog = tracked_catalog(args.device, platform, bool(model.get("weekly_round")))
+    kept, notes = screen_rows(data, rows, args.device, catalog)
+    if platform == "android":
+        print(f"Size line {args.device}: {size_line(args.device)} bytes ({size_line_path()})")
+    else:
+        print(f"Size line {args.device}: the model list's {device['max_file_bytes']} bytes (its rows)")
+    for note in notes:
+        print(f"  {note}")
+    runtimes = {row.split()[1] for row, _ in kept}
+    if len(runtimes) < 2:
+        raise ValueError(f"{args.device}: {len(runtimes)} runtime left after the screen above; "
+                         "at least two are needed for a comparison")
+    slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
+    suffix = f"compare-{slug}-{args.set}-{uuid.uuid4().hex[:8]}"
+    plan = run_mac_matrix.comparison_root(f"{datetime.date.today()}-{suffix}-{args.device}")
+    head = [f"# compare.py: {model['name']} ({model['base']}) {args.set} on {args.device}, one dashboard-job sitting.",
+            "# The session anchor row and the model list's rows for this device, each byte for byte.",
+            *(f"# {note}" for note in notes)]
+    cells = "\n".join([*head, "", anchor, *(row for row, _ in kept)]) + "\n"
+    command = phone_command(args.device, plan, suffix, catalog)
+    print(f"Thinking: {model.get('thinking') if model.get('thinking') is not None else 'model default'}")
+    print(f"Cells ({plan / 'compare.cells'}):\n{cells}", end="")
+    print(f"Queue: {shlex.join(command)}")
+    if args.dry_run:
+        return
+    plan.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (plan / "compare.cells").write_text(cells)
+    files = {model_list.ref_of(f): f for _, f in kept}
+    requested = [[cell["arm"], cell["model_id"], cell["task"]]
+                 for cell in render_dashboard.load_cells(plan / "compare.cells") if not cell["anchor"]]
+    manifest = {"base": model["base"], "set": args.set, "thinking": model.get("thinking"), "device": args.device,
+                "platform": platform, "suffix": suffix, "catalog": catalog, "anchor": anchor,
+                "rows": [row for row, _ in kept], "requested_cells": requested,
+                "not_run": notes, "files": [{key: f[key] for key in ("runtime", "repo", "file", "revision", "sha256",
+                                                                       "bytes")} for f in files.values()]}
+    (plan / "compare.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"Sitting pid: {submit_phone(command, plan)} (log {plan / 'sitting.log'})")
+    print(f"Report after it ends: compare.py --report results/raw/<date>-dashboard-v1-{args.device}-{suffix}-{platform} "
+          f"(after the job's retry: ...-r2-{platform})")
+
+
 def prepare(args):
     if args.device == "linux-cpu":
         raise ValueError("linux-cpu is not supported by the bench's runners today")
     data, model, known = resolve_model(args.model)
     device = data["devices"].get(args.device)
+    if device and device["platform"] in PHONE_PLATFORMS:
+        return prepare_phone(args, data, model)
     if not device or device["platform"] != "mac":
-        raise ValueError(f"{args.device}: comparison queue currently supports Mac devices only")
+        raise ValueError(f"{args.device}: not a Mac or phone of the model list ({', '.join(data['devices'])})")
     files = select_files(model, known, args.set, overrides(args.file, args.set), device["platform"])
     for file in files:
         print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
@@ -821,8 +1018,9 @@ def comparison_rows(directory, manifest, hashes):
         yield row, record
 
 
-def require_measured_cells(manifest, rows):
-    """Require a usable warm run with both timing rates in every requested cell."""
+def unmeasured_cells(manifest, rows, cold=frozenset()):
+    """The requested cells without a usable run with both timing rates: a warm run, or a cold one for the cells of
+    `cold`, the phone cells whose regime that is."""
     # Older plans requested both standard tasks for each selected arm.
     requested = manifest.get("requested_cells")
     if requested is None:
@@ -831,17 +1029,92 @@ def require_measured_cells(manifest, rows):
     measured = set()
     for row, _ in rows:
         text_check = row["text_check"] or ""
-        if (row["cold_run"] is not False or row["first_ever"] or text_check.startswith("FAIL")
+        cell = (row["runtime"], row["model_id"], row["task"])
+        if (row["cold_run"] is not (cell in cold) or row["first_ever"] or text_check.startswith("FAIL")
                 or (row["task"].startswith(("short-chat", "long-context-")) and not text_check.startswith("PASS"))
                 or row["backend_registered"] == "false"
                 or (row["cpu_capped"] == "true" and not render_leaderboard.shallow_cap(build_summary.as_csv_row(row)))):
             continue
         if all(not isinstance(row[key], bool) and valid_time(row[key]) and row[key] > 0
                for key in ("prefill_tps", "decode_tps")):
-            measured.add((row["runtime"], row["model_id"], row["task"]))
-    missing = sorted(requested - measured)
+            measured.add(cell)
+    return sorted(requested - measured)
+
+
+def require_measured_cells(manifest, rows):
+    missing = unmeasured_cells(manifest, rows)
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
+
+
+def report_phone(directory, manifest):
+    """One phone sitting's table: each arm's numbers from render_leaderboard.arm_row in the regime its platform
+    headlines (Android cold launches, iPhone warm runs), LiteRT-LM paired only with an arm in the same regime.
+    Replies that no runner checked are screened here, as the sitting ran without its post step: every iPhone run's,
+    by the session checker (text_screen.json), and an Android llama.cpp run's, by the same rules over its log."""
+    import dashboard_job
+    import session_check
+    if manifest["platform"] == "ios":
+        print("Reply screen (the verdict in its lines is the commit check's, not this table's):", flush=True)
+        run_mac_matrix.screen_campaign(directory)
+    session = directory / "SESSION.json"
+    state = json.loads(session.read_text()) if session.is_file() else {}
+    if state.get("verdict") not in (None, "COMPLETED"):
+        print(f"Sitting verdict: {state['verdict']}, {state.get('cells_with_records')} of "
+              f"{state.get('cells_expected')} cells with records")
+    notes = dashboard_job.campaign_notes(str(directory)).get("flagged", []) + (state.get("flagged") or [])
+    for line in dict.fromkeys(notes):
+        print(f"Flagged: {line}")
+    screens, logs, rows, cells = {}, {}, [], defaultdict(list)
+    for source, record, _ in run_mac_matrix.campaign_records(directory):
+        row = build_summary.device_row(source, record, screens, raw_dirs=[str(directory.parent)])
+        if row is not None:
+            if (row["platform"] == "android" and not row["text_check"]
+                    and (row["task"] or "").startswith(session_check.TEXT_TASKS)):
+                _, reply = session_check.reply_text(source, record, logs)
+                if reply is not None:
+                    off = session_check.reply_rules(reply)
+                    row["text_check"] = "FAIL:" + ",".join(off) if off else "PASS:screen"
+            rows.append((row, record))
+            cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
+    requested = [tuple(cell) for cell in manifest["requested_cells"]]
+    arms = {cell: render_leaderboard.arm_row(cells[cell]) for cell in requested if cells[cell]}
+    regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
+    missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
+    for task in dict.fromkeys(task for *_, task in requested):
+        print(f"\n{manifest['base']} {manifest['set']} | {manifest['platform']} {manifest['device']} | {task} | "
+              f"{directory.name}")
+        print("| Runtime | Model | Regime | Prefill tok/s | Decode tok/s | n | Decode spread % | Text check | "
+              "CPU-capped runs |")
+        print("|---|---|---|---:|---:|---:|---:|---|---|")
+        results = []
+        for cell in (cell for cell in requested if cell[2] == task):
+            runtime, mid, _ = cell
+            if cell not in arms:
+                print(f"| {runtime} | {mid} | — | — | — | 0 | — | — | — |")
+                continue
+            arm, regime = arms[cell], regimes[cell]
+            prefill = arm["prefill"]
+            decode, count, spread = ((arm["warm"], arm["warm_n"], arm["spread"]) if regime == "warm" else
+                                     (arm["cold_median"], arm["cold_n"], arm["cold_spread"]))
+            text = (f"{arm['text_fail_n']} fail / {arm['text_checked_n']} checked"
+                    if arm["text_checked_n"] else "unchecked")
+            print(f"| {runtime} | {mid} | {regime} | {number(prefill)} | {number(decode)} | {count} | "
+                  f"{number(spread if count else None)} | {text} | "
+                  f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
+            if cell not in missing:
+                results.append((runtime, regime, prefill, decode))
+        for runtime, regime, prefill, decode in results:
+            for other, other_regime, p, d in results:
+                if (runtime.startswith("litert-lm") and not other.startswith("litert-lm")
+                        and regime == other_regime and None not in (prefill, decode, p, d)):
+                    print(f"{runtime} / {other}: prefill {number(prefill / p)}x, decode {number(decode / d)}x")
+    if not state.get("admitted"):
+        raise ValueError(f"the sitting was not admitted ({state.get('reason') or 'no SESSION.json'}): "
+                         "its numbers are not a comparison")
+    if missing:
+        raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
+    return True
 
 
 def report_campaign(directory):
@@ -851,6 +1124,8 @@ def report_campaign(directory):
     manifest = json.loads(manifest_path.read_text())
     if not isinstance(manifest, dict):
         raise ValueError(f"{manifest_path}: invalid comparison manifest")
+    if manifest.get("platform") in PHONE_PLATFORMS:
+        return report_phone(directory, manifest)
     files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     target_set = manifest.get("set")
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))

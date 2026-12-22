@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import tempfile
@@ -16,6 +17,7 @@ from unittest.mock import Mock, patch
 
 import compare
 import build_summary
+import dashboard_job
 import model_bits
 import model_files
 import model_list
@@ -1853,6 +1855,397 @@ class CompareTest(unittest.TestCase):
         rc, _, error = self.cli("test/toy", "--device", "linux-cpu")
         self.assertEqual(rc, 2)
         self.assertIn("linux-cpu is not supported", error)
+
+
+class PhoneCompareTest(unittest.TestCase):
+    """Phones run the model list's own rows for the device, with the Android size line checked first."""
+    cli = CompareTest.cli
+
+    def setUp(self):
+        CompareTest.setUp(self)
+        known = json.loads(self.bits_file.read_text())
+        litert, gguf_file = self.model["files"]
+        mlx_file = {"runtime": "mlx-swift", "repo": "test/toy-mlx-8bit", "file": "", "sha256": "c" * 64,
+                    "revision": "a" * 40, "bytes": 1500, "shards": 1, "answers": {"cpu": {"result": "pass"}},
+                    "set": "w8"}
+        known[mlx_file["sha256"]] = {**known[litert["sha256"]], "format": "mlx"}
+        self.model["files"].append(mlx_file)
+        self.model["sets"]["w8"] = {f["runtime"]: [model_list.ref_of(f)] for f in self.model["files"]}
+        self.model.update(licence={"read": "2026-12-22", "tag": "apache-2.0", "file": None, "declared": None},
+                          weekly_round=False)
+        data = json.loads(self.list_file.read_text())
+        data["models"][0] = self.model
+        data["models"][1]["weekly_round"] = True  # the session anchor's model: not in the table of this model
+        # The litert-lm file (2.1 GB) is over the Pixel 8a's list limit, so its rows carry exclude-on=pixel8a.
+        data["devices"].update({"s26": {"platform": "android", "max_file_bytes": 4_535_463_776},
+                                "pixel8a": {"platform": "android", "max_file_bytes": 2_000_000_000},
+                                "pixel11pro": {"platform": "android", "max_file_bytes": 4_535_463_776},
+                                "iphone18pro": {"platform": "ios", "max_file_bytes": 5_000_000_000}})
+        self.list_file.write_text(json.dumps(data))
+        self.bits_file.write_text(json.dumps(known))
+        self.size_line = self.work / "phone-size-line.tsv"
+        self.write_size_line(pixel11pro=2_754_166_784)
+        env = patch.dict(os.environ, {"BENCH_PHONE_SIZE_LINE": str(self.size_line)})
+        env.start()
+        self.addCleanup(env.stop)
+        # The list's generated extra catalog (models/extra-catalog.json), as `model_list.py write` makes it.
+        self.catalog = self.repo / "models/extra-catalog.json"
+        self.catalog.parent.mkdir()
+        self.catalog.write_text(model_list.catalog({**data, "models": [self.model]}, known))
+        catalog = patch.object(model_list, "CATALOG", self.catalog)
+        catalog.start()
+        self.addCleanup(catalog.stop)
+
+    def write_size_line(self, **lines):
+        lines = {"s26": 4_535_463_776, "pixel8a": 2_150_790_720, **lines}
+        self.size_line.write_text("".join(f"{k}\t{v}\tthe largest file that passed\n" for k, v in lines.items()))
+
+    def list_block(self, platform):
+        """The model's w8 rows as the generated table writes them (matrices/dashboard-tracked-*-<platform>.cells)."""
+        table = model_list.table(model_list.load(), platform, False).splitlines()
+        start = table.index("# --- Toy w8 ---")
+        block = []
+        for line in table[start + 1:]:
+            if not line:
+                break
+            if not line.startswith("#"):
+                block.append(line)
+        return table[table.index("") + 1], block
+
+    def dry(self, device):
+        with patch.object(compare, "submit_phone") as submit, patch.object(compare, "submit_queue") as queue:
+            rc, output, error = self.cli("test/toy", "--set", "w8", "--device", device, "--dry-run")
+        submit.assert_not_called()
+        queue.assert_not_called()
+        return rc, output, error
+
+    def test_android_rows_are_the_model_lists_rows_for_the_device(self):
+        anchor, block = self.list_block("android")
+        self.assertEqual(len(block), 3)  # LiteRT-LM CPU and GPU, llama.cpp; no MLX on Android
+        self.assertTrue(all("exclude-on=pixel8a:" in row for row in block))
+        rc, output, error = self.dry("s26")
+        self.assertEqual(rc, 0, error)
+        listed = [line[2:] for line in output.splitlines() if line.startswith("  android ")]
+        cells = [line for line in output.splitlines() if line.startswith("android ")]
+        self.assertEqual(listed, block)
+        self.assertEqual(cells, [anchor, *block])
+        self.assertIn("scripts/dashboard_job.py s26 --cells", output)
+        self.assertIn("--suffix compare-toy-w8-", output)
+        self.assertIn("--no-post", output)
+        self.assertFalse(self.private.exists())
+        matrix = self.work / "s26.cells"
+        matrix.write_text("\n".join(cells) + "\n")
+        self.assertEqual(validate_cells.validate_file(matrix, require_anchor=True)[0], [])
+
+    def test_rows_excluded_on_the_device_are_reasons_not_cells(self):
+        _, block = self.list_block("android")
+        rc, output, error = self.dry("pixel8a")
+        self.assertEqual(rc, 2)
+        # A device that cannot hold every file of the set is excluded from all its rows (model_list.platform_rows).
+        self.assertIn("0 runtime left", error)
+        for row in block:
+            self.assertIn(f"not run on pixel8a (model list: file-over-this-device-limit-models-tracked-models-json): "
+                          f"{row}", output)
+
+    def test_size_line_holds_a_file_before_queueing(self):
+        self.write_size_line(pixel11pro=2_000_000_000)
+        rc, output, error = self.dry("pixel11pro")
+        self.assertEqual(rc, 2)
+        self.assertIn("held on pixel11pro: test/toy-litert/toy.litertlm is 2100000000 bytes, above the phone's size "
+                      "line of 2000000000 bytes", output)
+        self.assertIn("1 runtime left", error)
+        self.write_size_line(pixel11pro=2_754_166_784)
+        rc, output, error = self.dry("pixel11pro")
+        self.assertEqual(rc, 0, error)
+        self.assertNotIn("held on", output)
+
+    def test_android_without_a_size_line_queues_nothing(self):
+        self.size_line.write_text("s26\t4535463776\tx\n")
+        rc, _, error = self.dry("pixel8a")
+        self.assertEqual(rc, 2)
+        self.assertIn("pixel8a: no readable size line", error)
+
+    def test_android_size_line_is_named_by_this_machine(self):
+        paths = self.work / "local-paths.json"
+        with patch.dict(os.environ), patch.object(dashboard_job, "LOCAL_PATHS", str(paths)):
+            del os.environ["BENCH_PHONE_SIZE_LINE"]
+            rc, _, error = self.dry("s26")
+            self.assertEqual(rc, 2)
+            self.assertEqual(len(error.splitlines()), 1)
+            for words in ("nothing is queued", "BENCH_PHONE_SIZE_LINE", '"phone_size_line" in ops/local-paths.json'):
+                self.assertIn(words, error)
+            # The iPhone's limit is the model list's: it needs no table.
+            self.assertEqual(self.dry("iphone18pro")[0], 0)
+            paths.write_text(json.dumps({"phone_size_line": str(self.size_line)}))
+            rc, output, error = self.dry("s26")
+            self.assertEqual(rc, 0, error)
+            self.assertIn(f"Size line s26: 4535463776 bytes ({self.size_line})", output)
+
+    def test_iphone_rows_and_catalog(self):
+        anchor, block = self.list_block("ios")
+        self.assertEqual(len(block), 6)  # three runtimes, two tasks
+        rc, output, error = self.dry("iphone18pro")
+        self.assertEqual(rc, 0, error)
+        self.assertEqual([line[2:] for line in output.splitlines() if line.startswith("  ios ")], block)
+        self.assertEqual([line for line in output.splitlines() if line.startswith("ios ")], [anchor, *block])
+        self.assertIn("ios litert-lm test/toy-litert/compiled-int8 long-context-1024-gen256 runs=4", output)
+        self.assertIn("ios llama.cpp test/toy-gguf/toy long-context-1024-gen256 runs=4", output)
+        queue = next(line for line in output.splitlines() if line.startswith("Queue: "))
+        self.assertNotIn("BENCH_EXTRA_CATALOG", queue)
+        self.assertIn("dashboard_job.py iphone18pro --cells", queue)
+
+    def test_iphone_row_whose_id_the_app_cannot_resolve_is_held(self):
+        catalog = json.loads(self.catalog.read_text())
+        catalog["llama.cpp"] = [entry for entry in catalog["llama.cpp"] if entry["id"] != "test/toy-gguf/toy"]
+        self.catalog.write_text(json.dumps(catalog))
+        _, block = self.list_block("ios")
+        rc, output, error = self.dry("iphone18pro")
+        self.assertEqual(rc, 0, error)
+        cells = [line for line in output.splitlines() if line.startswith("ios ")]
+        self.assertEqual(cells[1:], [row for row in block if " llama.cpp " not in row])
+        self.assertIn("held on iphone18pro: the app's catalogs (compiled, extra-catalog.json) have no llama.cpp id "
+                      "test/toy-gguf/toy", output)
+
+    def test_iphone_ids_resolve_per_runtime(self):
+        # The app adds extra entries per runtime: a llama.cpp id under litert-lm does not resolve a llama.cpp row.
+        catalog = json.loads(self.catalog.read_text())
+        moved = [entry for entry in catalog["llama.cpp"] if entry["id"] == "test/toy-gguf/toy"]
+        catalog["llama.cpp"] = [entry for entry in catalog["llama.cpp"] if entry not in moved]
+        catalog.setdefault("litert-lm", []).extend(moved)
+        self.catalog.write_text(json.dumps(catalog))
+        rc, output, error = self.dry("iphone18pro")
+        self.assertEqual(rc, 0, error)
+        self.assertFalse([line for line in output.splitlines() if line.startswith("ios llama.cpp ")])
+        self.assertIn("have no llama.cpp id test/toy-gguf/toy", output)
+
+    def test_weekly_entry_catalog_goes_with_the_sitting(self):
+        # The entry's catalog replaces the list's for the app (one extra file): ids only in the list's do not count.
+        catalog = json.loads(self.catalog.read_text())
+        own = {"llama.cpp": [entry for entry in catalog["llama.cpp"] if entry["id"] == "test/toy-gguf/toy"]}
+        (self.repo / "models/own-catalog.json").write_text(json.dumps(own))
+        schedule = self.repo / "ops/dashboard-v1/schedule.json"
+        schedule.parent.mkdir(parents=True)
+        _, block = self.list_block("ios")
+        # Toy is not in the weekly round: its rows are the on-change table's, and the weekly table's entry is not its.
+        schedule.write_text(json.dumps({"devices": {"iphone18pro": {"parts": [
+            {"tag": "k", "cells": "matrices/dashboard-tracked-v1-ios.cells", "extra_catalog": "models/own-catalog.json"}]}}}))
+        rc, output, error = self.dry("iphone18pro")
+        self.assertEqual(rc, 0, error)
+        self.assertEqual([line for line in output.splitlines() if line.startswith("ios ")][1:], block)
+        self.assertNotIn("BENCH_EXTRA_CATALOG", next(line for line in output.splitlines() if line.startswith("Queue: ")))
+        for cells in ("matrices/dashboard-tracked-onchange-v1-ios.cells",
+                      "./matrices/dashboard-tracked-onchange-v1-ios.cells"):
+            schedule.write_text(json.dumps({"devices": {"iphone18pro": {"parts": [
+                {"tag": "k", "cells": cells, "extra_catalog": "models/own-catalog.json"}]}}}))
+            rc, output, error = self.dry("iphone18pro")
+            self.assertEqual(rc, 0, error)
+            self.assertEqual([line for line in output.splitlines() if line.startswith("ios ")][1:],
+                             [row for row in block if " mlx-swift " not in row])
+            self.assertIn("held on iphone18pro: the app's catalogs (compiled, models/own-catalog.json) have no "
+                          "mlx-swift id test/toy-mlx-8bit", output)
+            queue = next(line for line in output.splitlines() if line.startswith("Queue: "))
+            self.assertTrue(queue.startswith("Queue: env BENCH_EXTRA_CATALOG=models/own-catalog.json "), queue)
+
+    def test_phone_sitting_writes_its_plan_and_starts_the_job(self):
+        with patch.object(compare, "submit_phone", return_value=4242) as submit:
+            rc, output, error = self.cli("test/toy", "--set", "w8", "--device", "iphone18pro")
+        self.assertEqual(rc, 0, error)
+        command, plan = submit.call_args.args
+        self.assertEqual(command[command.index("--cells") + 1], str(plan / "compare.cells"))
+        _, block = self.list_block("ios")
+        self.assertEqual([line for line in (plan / "compare.cells").read_text().splitlines()
+                          if line.startswith("ios ") and "anchor=1" not in line], block)
+        manifest = json.loads((plan / "compare.json").read_text())
+        self.assertEqual((manifest["device"], manifest["rows"]), ("iphone18pro", block))
+        self.assertIn("Sitting pid: 4242", output)
+        self.assertFalse((self.repo / "results").exists())
+
+    def phone_folder(self, device, platform):
+        """A started sitting's payload folder: compare's manifest put there by the job."""
+        with patch.object(compare, "submit_phone", return_value=1) as submit:
+            rc, _, error = self.cli("test/toy", "--set", "w8", "--device", device)
+        self.assertEqual(rc, 0, error)
+        command, plan = submit.call_args.args
+        self.assertEqual(command[command.index("--comparison") + 1], str(plan / "compare.json"))
+        campaign = f"results/raw/2026-12-23-dashboard-v1-{device}-{command[command.index('--suffix') + 1]}-{platform}"
+        with patch.object(dashboard_job, "ROOT", str(self.repo)):
+            dashboard_job.mark_comparison(campaign, plan / "compare.json")
+        return self.repo / campaign
+
+    def llama_log(self, path, reply):
+        path.write_text("===ENGINE_OUTPUT===\n\n> [0] Lorem ipsum dolor sit amet ... (truncated)\n\n"
+                        f"{reply}\n\n[ Prompt: 108.5 t/s | Generation: 28.4 t/s ]\n\nExiting...\nEXIT_CODE=0\n")
+
+    def phone_records(self):
+        """A finished S26 sitting's payload folder: three launches a cell. As from the Android runner, LiteRT-LM's
+        runs carry the text check, llama.cpp's carry none but name their log."""
+        folder = self.phone_folder("s26", "android")
+        (folder / "app-path-android").mkdir()
+        speeds = {"litert-lm-cpu": 20, "litert-lm-gpu": 40, "llama.cpp": 10}
+        requested = json.loads((folder / "compare.json").read_text())["requested_cells"]
+        self.assertEqual({runtime for runtime, *_ in requested}, set(speeds))
+        for runtime, model_id, task in requested:
+            for run in range(3):
+                log = f"{runtime}-{task}-{run}.log"
+                if runtime == "llama.cpp":
+                    self.llama_log(folder / "app-path-android" / log, "1. On-device AI works offline on the phone.\n"
+                                                                      "2. It keeps private data off the cloud.")
+                (folder / f"app-path-android/{runtime}-{task}-{run}.json").write_text(json.dumps({
+                    "provenance": {"rawLog": log},
+                    "id": f"{runtime}-{task}-{run}", "runtime": runtime, "engineVersion": "v1", "task": task,
+                    "model": {"id": model_id}, "device": {"systemName": "Android", "modelIdentifier": "Example"},
+                    "conditions": {"textCheck": {"status": "PASS", "flags": []}} if runtime != "llama.cpp" else {},
+                    "metrics": {"decodeTokensPerSecond": speeds[runtime] + run, "coldRun": True,
+                                "promptTokensPerSecond": 10 * speeds[runtime]}}))
+        (folder / "SESSION.json").write_text(json.dumps({"admitted": True, "reason": "anchor nominal"}))
+        return folder
+
+    def test_phone_sitting_is_left_out_of_the_public_summary(self):
+        folder = self.phone_records()
+        out = self.work / "summary"
+        _, count = build_summary.build_device(raw_dirs=[str(folder.parent)], out_dir=str(out))
+        self.assertEqual(count, 0)
+        manifest = (folder / "compare.json").read_text()
+        self.assertNotIn(str(self.home), manifest)
+        (folder / "compare.json").unlink()
+        _, count = build_summary.build_device(raw_dirs=[str(folder.parent)], out_dir=str(out))
+        self.assertEqual(count, 9)
+
+    def test_phone_report(self):
+        folder = self.phone_records()
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 0, error)
+        # Android numbers are cold launches: the median of the three, never pooled with another folder.
+        self.assertRegex(output, r"\| litert-lm-gpu \| \S+ \| cold \| 400\.00 \| 41\.00 \| 3 \| 4\.88 \| 0 fail / 3 checked")
+        self.assertIn("litert-lm-gpu / llama.cpp: prefill 4.00x, decode 3.73x", output)
+        self.assertIn("litert-lm-cpu / llama.cpp: prefill 2.00x, decode 1.91x", output)
+        self.assertNotIn("litert-lm-cpu / litert-lm-gpu", output)
+        self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| 100\.00 \| 11\.00 \| 3 \| 18\.18 \| 0 fail / 3 checked")
+        # The Android runner stores a llama.cpp reply without checking it: a reply off the task is no measurement,
+        # and neither is a run whose reply cannot be read.
+        logs = sorted((folder / "app-path-android").glob("llama.cpp-long-context-*.log"))
+        for log in logs:
+            self.llama_log(log, "Okay, the user wants a story about a man who is a doctor and a scientist.")
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2)
+        self.assertRegex(error, r"incomplete comparison cells: llama\.cpp \S+ long-context-1024-gen256\n$")
+        self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| — \| — \| 0 \| — \| 3 fail / 3 checked")
+        self.assertNotIn(" / llama.cpp", output)
+        for log in logs:
+            log.unlink()
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2)
+        self.assertRegex(error, r"incomplete comparison cells: llama\.cpp \S+ long-context-1024-gen256\n$")
+        self.assertNotIn(" / llama.cpp", output)
+        for path in (folder / "app-path-android").glob("llama.cpp-*"):
+            path.unlink()
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2)
+        self.assertIn("incomplete comparison cells: llama.cpp ", error)
+        self.assertNotIn(" / llama.cpp", output)
+        (folder / "SESSION.json").write_text(json.dumps({"admitted": False, "reason": "anchor-collapse"}))
+        rc, _, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2)
+        self.assertIn("not admitted (anchor-collapse)", error)
+
+    def iphone_records(self, replies):
+        """A finished iPhone sitting's payload folder as its runner leaves it: one app report a run in device-jsonl,
+        the reply in outputSample, no text check in any file. replies: {runtime: its long-context reply}."""
+        folder = self.phone_folder("iphone18pro", "ios")
+        (folder / "device-jsonl").mkdir()
+        speeds = {"litert-lm": 60, "llama.cpp": 40, "mlx-swift": 50}
+        for runtime, model_id, task in json.loads((folder / "compare.json").read_text())["requested_cells"]:
+            for run in range(4):
+                (folder / f"device-jsonl/{runtime}_{task}_{run}.json").write_text(json.dumps({
+                    "id": f"{runtime}-{task}-{run}", "runtime": runtime, "engineVersion": "v1", "task": task,
+                    "schemaVersion": 1, "timestamp": f"2026-12-23T00:00:0{run}Z", "model": {"id": model_id},
+                    "device": {"systemName": "iOS", "modelIdentifier": "iPhone0,0"},
+                    "outputSample": replies.get(runtime, "1. On-device AI answers offline, so the phone works with no "
+                                                         "network. 2. It keeps private data on the device, not in a cloud."),
+                    "metrics": {"decodeTokensPerSecond": speeds[runtime] + run, "coldRun": run == 0,
+                                "promptTokensPerSecond": 10 * speeds[runtime], "generatedTokenCount": 256,
+                                "initialThermalState": "nominal"}}))
+        (folder / "SESSION.json").write_text(json.dumps(
+            {"schema": "dashboard-job-session.v1", "admitted": True, "verdict": "COMPLETED", "reason": "anchor nominal"}))
+        return folder
+
+    def test_iphone_report_screens_the_replies(self):
+        """The iPhone's runner checks no text and --no-post leaves the checker out: the report screens the folder."""
+        rc, output, error = self.cli("--report", str(self.iphone_records({})))
+        self.assertEqual(rc, 0, error)
+        self.assertRegex(output, r"\| litert-lm \| \S+ \| warm \| 600\.00 \| 62\.00 \| 3 \| 3\.23 \| 0 fail / 4 checked")
+        self.assertIn("litert-lm / llama.cpp: prefill 1.50x, decode 1.48x", output)
+        folder = self.iphone_records({"litert-lm": '<think>\nOkay, the user mentioned "I need to write a story about a '
+                                                   'man who is a doctor and a scientist, and he has a dream."'})
+        (folder / "FLAGGED.txt").write_text("GATE_FAIL llama.cpp test/toy long-context-1024-gen256 retry='SPREAD 13.2'\n")
+        (folder / "SESSION.json").write_text(json.dumps(
+            {"schema": "dashboard-job-session.v1", "admitted": True, "verdict": "DEVICE", "reason": "anchor nominal",
+             "cells_with_records": 5, "cells_expected": 6, "flagged": ["GATE_FAIL a line only the session names"]}))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2)
+        self.assertRegex(error, r"incomplete comparison cells: litert-lm \S+ long-context-1024-gen256\n$")
+        tables = {re.search(r"\| (\S+-1024\S+) \|", table)[1]: table for table in output.split("\ntest/toy w8 | ")[1:]}
+        text, protocol = tables["long-context-1024-gen256"], tables["native-benchmark-1024x256"]
+        self.assertRegex(text, r"\| litert-lm \| \S+ \| warm \| — \| — \| 0 \| — \| 4 fail / 4 checked")
+        self.assertNotIn("litert-lm / ", text)
+        self.assertIn("litert-lm / llama.cpp", protocol)
+        self.assertIn("Flagged: GATE_FAIL llama.cpp test/toy long-context-1024-gen256 retry='SPREAD 13.2'", output)
+        self.assertIn("Flagged: GATE_FAIL a line only the session names", output)
+        self.assertIn("Sitting verdict: DEVICE, 5 of 6 cells with records", output)
+
+    def test_iphone_report_of_a_committed_sitting(self):
+        """The iPhone sitting of 2026-10-19 without its text_screen.json, read as a comparison: its Qwen3-0.6B
+        LiteRT-LM file answered off the task in 4 of 4 long-context runs."""
+        name = "2026-10-19-dashboard-v1-iphone18pro-ios"
+        source = Path(__file__).resolve().parents[1] / "results/raw" / name
+        if not source.is_dir():
+            self.skipTest(f"{source} is not in this checkout")
+        folder = self.repo / "results/raw" / name
+        shutil.copytree(source, folder)
+        (folder / "text_screen.json").unlink()
+        records = [json.loads(path.read_text()) for path in sorted((folder / "device-jsonl").glob("*Qwen3-0.6B*.json"))]
+        cells = {(r["runtime"], r["model"]["id"], r["task"]) for r in records if r["task"] == "long-context-1024-gen256"}
+        (folder / "compare.json").write_text(json.dumps({
+            "base": "Qwen/Qwen3-0.6B", "set": "w4", "device": "iphone18pro", "platform": "ios", "files": [],
+            "requested_cells": sorted(map(list, cells))}))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual(rc, 2, output)
+        self.assertRegex(output, r"\| litert-lm \| litert-community/Qwen3-0\.6B \| warm \| — \| — \| 0 \| — \| 4 fail / 4 checked")
+        self.assertNotIn("litert-lm / ", output)
+        self.assertIn("litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256", error)
+        self.assertEqual(output.count("Flagged: GATE_FAIL"), 9)
+
+    def test_phone_refuses_local_files_and_private(self):
+        for extra, word in ((["--file", f"llama.cpp={self.path}"], "--file"), (["--private"], "--private")):
+            rc, _, error = self.cli("test/toy", "--set", "w8", "--device", "s26", "--dry-run", *extra)
+            self.assertEqual(rc, 2)
+            self.assertIn(word, error)
+
+    def test_submit_phone_checks_the_job_dry_run_first(self):
+        plan = self.work / "plan"
+        plan.mkdir()
+        calls = Mock()
+        calls.Popen.return_value = Mock(pid=7)
+        with patch.object(compare.sys, "platform", "darwin"), \
+                patch.object(compare.subprocess, "run", calls.run), \
+                patch.object(compare.subprocess, "Popen", calls.Popen):
+            self.assertEqual(compare.submit_phone(["job", "s26"], plan), 7)
+        # The job's dry run comes first, and the sitting starts only after it.
+        self.assertEqual([name for name, *_ in calls.mock_calls], ["run", "Popen"])
+        self.assertEqual(calls.run.call_args.args[0], ["job", "s26", "--dry-run"])
+        self.assertTrue(calls.run.call_args.kwargs["check"])
+        self.assertEqual(calls.Popen.call_args.args[0], ["job", "s26"])
+        self.assertTrue(calls.Popen.call_args.kwargs["start_new_session"])
+        failing = subprocess.CalledProcessError(3, ["job", "s26", "--dry-run"])
+        with patch.object(compare.sys, "platform", "darwin"), \
+                patch.object(compare.subprocess, "run", side_effect=failing), \
+                patch.object(compare.subprocess, "Popen") as popen:
+            with self.assertRaises(subprocess.CalledProcessError):
+                compare.submit_phone(["job", "s26"], plan)
+        popen.assert_not_called()
+        with patch.object(compare.sys, "platform", "linux"):
+            with self.assertRaises(ValueError):
+                compare.submit_phone(["job"], plan)
 
 
 if __name__ == "__main__":

@@ -67,6 +67,10 @@ pid (a keeper script that queued for the phone through the sibling lane's queue)
 checks that the hold file names it, neither acquires nor releases the hold, and stops with
 exit 2 when the pid is dead or the hold names another pid.
 
+--comparison <manifest> (a phone and --cells; scripts/compare.py passes it): the manifest goes into each
+campaign dir of the sitting as compare.json before its first record, so scripts/build_summary.py leaves
+the sitting out of the public summary; it is admitted and counted by the same rules as any other.
+
 After the ledger line, outside the hold, a sitting that exits 0 is handed to
 scripts/dashboard_post.py (docs/dashboard-autopilot-v1.md): it commits the sitting's
 campaign dirs locally when every one passes scripts/session_check.py, rebuilds
@@ -118,14 +122,19 @@ import json
 import os
 import re
 import shlex
+import shutil
 import statistics
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from render_dashboard import CSV_PLATFORM, REGIME, load_admission, load_cells  # noqa: E402
+import build_summary  # noqa: E402
+import run_mac_matrix  # noqa: E402
+from bench_common import tilde  # noqa: E402
 import hold_eta  # noqa: E402
 import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
@@ -1791,6 +1800,29 @@ def load_rows(path=SUMMARY_CSV):
     return list(csv.DictReader(open(path)))
 
 
+def mark_comparison(rel_path, manifest):
+    """Copy a comparison's manifest into a campaign dir as compare.json, before the dir's first record: an
+    interrupted sitting is left out of the public summary too."""
+    directory = os.path.join(ROOT, rel_path)
+    os.makedirs(directory, exist_ok=True)
+    shutil.copyfile(manifest, os.path.join(directory, "compare.json"))
+
+
+def sitting_rows(dirs):
+    """The summary's rows, plus those of the campaign dirs in `dirs` that hold compare.json: the summary leaves
+    a comparison out, and the sitting that wrote it still reads its own anchor and cells."""
+    rows = load_rows()
+    for rel_path in dirs:
+        directory = os.path.join(ROOT, rel_path)
+        if os.path.isfile(os.path.join(directory, "compare.json")):
+            screens = {}
+            for source, record, _ in run_mac_matrix.campaign_records(Path(directory)):
+                row = build_summary.device_row(source, record, screens, campaign=rel_path)
+                if row is not None:
+                    rows.append(build_summary.as_csv_row(row))
+    return rows
+
+
 def session_stats(rows, regime):
     """(median, n, thermal states) of one cell's rows in one session, on the
     same basis as arm_row: firstEver out, zero decode out, warm = coldRun
@@ -1866,7 +1898,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     min_runs = int(adm.get("min_anchor_runs", 2))
     collapse = float(adm.get("collapse_ratio", 0.5))
     tol = float(adm.get("thermal_tolerance_pct", 5.0)) / 100.0
-    rows = load_rows()
+    rows = sitting_rows(sorted({campaign_rel_path, *sitting}))
     admitted_map = load_admission()
     tracked = tracked_campaign_dirs()
     page_only = set(schedule.get("page_only_campaigns", []))
@@ -2291,7 +2323,7 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
             and not (plat == "android" and key and key in c["exclude_on"])
             and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
     have = set()
-    for r in load_rows():
+    for r in sitting_rows([rel_path]):
         if r["campaign"] == rel_path and r["device"] == ident:
             c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
             if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
@@ -2444,6 +2476,11 @@ def attempt(schedule, key, dev, attempt_no, args):
     started = time.strftime("%F %T")
     log(f"=== slot {key} ({dev['display']}, {platform}) attempt {attempt_no} campaign base {base}"
         + (" [dry-run]" if dry else ""))
+    if getattr(args, "comparison", None):
+        # a comparison reads one sitting: the same command run again adds nothing to an earlier sitting's dirs
+        for rel in (campaign_rel(f"{base}-anchor", platform), campaign_rel(base, platform)):
+            if os.path.lexists(os.path.join(ROOT, rel)):
+                raise ConfigError(f"{rel}: cannot resume a comparison with existing records; start a new campaign")
     if n != attempt_no:
         log(f"campaign base {base}: {campaign_rel(stem + (f'-r{attempt_no}' if attempt_no > 1 else '') + '-anchor', platform)}"
             " is on disk from an earlier sitting today")
@@ -2518,6 +2555,9 @@ def attempt(schedule, key, dev, attempt_no, args):
         # --- phase A: the session anchor as its own short campaign
         anchor_camp = f"{base}-anchor"
         anchor_rel = campaign_rel(anchor_camp, platform)
+        comparison = None if dry else getattr(args, "comparison", None)
+        if comparison:
+            mark_comparison(anchor_rel, comparison)
         rc = run_matrix(schedule["anchors"], platform, anchor_camp, env, 45 * 60, dry, watch=eta)
         if dry:
             planned.append(anchor_rel)
@@ -2688,6 +2728,8 @@ def attempt(schedule, key, dev, attempt_no, args):
                     rung_cells = mac_rung_cells(cells_file)
                 except (OSError, ValueError) as e:
                     log(f"rung {cells_file}: cannot read before launch ({e}); no rung_rows will be recorded")
+            if comparison:
+                mark_comparison(rel_path, comparison)
             rc = run_matrix(cells_file, platform, camp, run_env, session_timeout, dry, watch=eta)
             prof_rc = None
             if getattr(args, "profile", False) and platform == "android" and rc != 124:
@@ -2744,7 +2786,8 @@ def attempt(schedule, key, dev, attempt_no, args):
                 verdict = "DEVICE"
                 log(f"device lost mid-session: {lost[-1]}")
             write_session(rel_path, {"campaign": rel_path, "phase": "payload",
-                                     "cells": cells_file, "device_key": key,
+                                     "cells": tilde(cells_file) if comparison else cells_file,
+                                     "device_key": key,
                                      "device_display": dev["display"],
                                      "device_identifier": dev["identifier"],
                                      "platform": platform, "attempt": attempt_no,
@@ -3856,6 +3899,9 @@ def main():
     ap.add_argument("--cells", help="override the cells file (single-file mode)")
     ap.add_argument("--suffix", help="campaign-name suffix (e.g. -retake) so a second run on the "
                                      "same day does not land in that day's campaign dir")
+    ap.add_argument("--comparison", metavar="MANIFEST",
+                    help="with --cells on a phone: a comparison's manifest (scripts/compare.py), copied into each "
+                         "campaign dir as compare.json so the public summary leaves the sitting out")
     ap.add_argument("--part", metavar="TAG",
                     help="on a device whose weekly set is in parts (schedule.json \"parts\"): run this "
                          "part (default: the first part with no admitted session this week). Not with "
@@ -3912,6 +3958,16 @@ def main():
     if args.part is not None and (auto or args.cells):
         ap.error("--part names a part of one device's weekly set: not with auto or --cells")
     key, dev, _ = resolve_device(schedule, args.device)
+    if args.comparison is not None:
+        if auto or not args.cells or dev.get("platform") not in ("android", "iphone"):
+            ap.error("--comparison goes with one phone and --cells")
+        try:
+            with open(args.comparison, encoding="utf-8") as fh:
+                manifest = json.load(fh)
+        except (OSError, ValueError) as e:
+            ap.error(f"--comparison {args.comparison}: {e}")
+        if not isinstance(manifest, dict):
+            ap.error(f"--comparison {args.comparison}: not a comparison manifest")
     if not auto and dev.get("platform") == "ddp" and HOLD_KEEPER is not None:
         ap.error("--hold-held-by: a lab unit (platform ddp) has no hold")
     if args.retake_only and dev.get("platform") == "ddp":
