@@ -531,6 +531,12 @@ part. The gate re-runs a cell once at most: with a re-run on every cell, part b 
 
 ### The iPhone 18 Pro set in two parts (2026-11-04)
 
+Since 2026-12-23 part b is two parts, `matrices/dashboard-text-v1-ios-b1.cells` (Gemma 4 E2B on every arm) and
+`matrices/dashboard-text-v1-ios-b2.cells` (Qwen3 4B on every arm). Part b took 3.2 h on 2026-12-18, longer than
+the 2.5 h from 05:30 to 08:00, so no night could start it and the parts behind it waited. In that run Gemma
+4 E2B took 2.0 h and Qwen3 4B 1.6 h, each with an anchor phase. The week's order is t, b1, b2, a, then the
+tracked models. The text below is the plan of 2026-11-04.
+
 Since 2026-11-04 the iPhone 18 Pro gives its hold back by 08:00 (`release_by`, §11): the sibling
 lanes queue for it in the morning. That morning a lane's ticket waited in its queue
 (`~/code/coreai/ondevice/.device_hold.queue`) from 09:04, and a lane took the hold at 09:38:58, when

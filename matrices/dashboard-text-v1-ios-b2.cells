@@ -1,0 +1,24 @@
+# iPhone 18 Pro part b2 of the weekly set, matrices/dashboard-text-v1.cells: the session anchor row, then Qwen3 4B on every arm, the ONNX Runtime GenAI rows last.
+# Until 2026-12-23 this and part b1 were one part, b. The iPhone gives its hold back by 08:00 (ops/dashboard-v1/schedule.json
+# iphone18pro release_by) and starts at 05:30; part b took 3.2 h on 2026-12-18 and so could not start on any night. This part's rows
+# took 1.6 h of it, the anchor phase included. Every arm of a model stays in one part, so a model's cross-arm
+# comparison stays in one session. Rows are byte-identical to the parent file and in its order (its notes on these rows stay
+# there); an iOS row added to the parent goes into its model's part at the same place
+# (scripts/dashboard_job_selftest.py holds the parts to the parent).
+# docs/dashboard-recurring-job-v1.md section 3, "The iPhone 18 Pro set in two parts".
+#   ./bench matrix matrices/dashboard-text-v1-ios-b2.cells --platform iphone
+
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+
+# --- Qwen3-4B ---
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300
+ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300
+ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300
+ios mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=300
+ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
+
+# --- ONNX Runtime GenAI ---
+ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048
+ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048

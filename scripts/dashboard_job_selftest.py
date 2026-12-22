@@ -2225,7 +2225,8 @@ def parts_cases(tmp, dj):
         # a part of another table (own_set) is not the set's order
         entries = [p for p in dj.device_parts(device) if not p.get("own_set")] or device["split"]
         tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
-        expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"]}.get(platform, ["t", "b", "a"])
+        expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"],
+                    "ios": ["t", "b1", "b2", "a"]}[platform]
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
@@ -3202,8 +3203,8 @@ def ios_gate_cases(tmp, dj):
     monday = dj.week_start(now)
     t1 = max(now - datetime.timedelta(hours=3), monday + datetime.timedelta(minutes=1))
     t2 = max(now - datetime.timedelta(hours=1), t1 + datetime.timedelta(minutes=1))
-    # the cases below are written for the parts t, b and a; a part added later (k) is left out of them
-    dev = dict(dev, parts=[p for p in dev["parts"] if p["tag"] in ("t", "b", "a")])
+    # the cases below are written for three parts (t, b1 and a); the others (b2, k) are left out of them
+    dev = dict(dev, parts=[p for p in dev["parts"] if p["tag"] in ("t", "b1", "a")])
     pt, pb, pa = (p["cells"] for p in dev["parts"])
     ct = "results/raw/2026-01-05-dashboard-v1-iphone18pro-t-ios"
     cb, ca = "results/raw/2026-01-05-dashboard-v1-iphone18pro-b-ios", "results/raw/2026-01-06-dashboard-v1-iphone18pro-a-ios"
@@ -3238,7 +3239,7 @@ def ios_gate_cases(tmp, dj):
         dj.check_holds, dj.device_lock_holder = holds
     ok(s_b[1].endswith("; rerun, part a pending this week") and s_ba[0] == "candidate"
        and s_ba[1].endswith("; rerun pending this week") and s_done[0] == "done",
-       f"resolve_device, a device in parts: a row part b's gate deferred keeps the week open after all three parts "
+       f"resolve_device, a device in parts: a row part b1's gate deferred keeps the week open after all three parts "
        f"until a session carries it ({s_b[1][-40:]}; {s_ba[0]} {s_ba[1][-30:]}; {s_done[0]})")
 
     def part_left(recs, g, **kw):
@@ -3249,8 +3250,8 @@ def ios_gate_cases(tmp, dj):
                                session_cells=names, session_gate=g)
         a.part_entry, a.week_left = part, left
         return (part or {}).get("tag"), why, left, dj.phase_b_plan(real_s, dev, a, None)[0]
-    ok(part_left([], {})[0] == "t" and part_left([rec(ct, t1)], {})[0] == "b",
-       "iPhone starts with t and advances to b after t is admitted")
+    ok(part_left([], {})[0] == "t" and part_left([rec(ct, t1)], {})[0] == "b1",
+       "iPhone starts with t and advances to b1 after t is admitted")
     after_b = part_left(through_b, gate)
     after_ba = part_left(through_a, gate)
     ok(after_b[0] == "a" and after_b[2] == {"set": None, "extras": [], "rerun": [row_b]}

@@ -1,0 +1,22 @@
+# iPhone 18 Pro part b1 of the weekly set, matrices/dashboard-text-v1.cells: the session anchor row, then Gemma 4 E2B on every arm.
+# Until 2026-12-23 this and part b2 were one part, b. The iPhone gives its hold back by 08:00 (ops/dashboard-v1/schedule.json
+# iphone18pro release_by) and starts at 05:30; part b took 3.2 h on 2026-12-18 and so could not start on any night. This part's rows
+# took 2.0 h of it, the anchor phase included. Every arm of a model stays in one part, so a model's cross-arm
+# comparison stays in one session. Rows are byte-identical to the parent file and in its order (its notes on these rows stay
+# there); an iOS row added to the parent goes into its model's part at the same place
+# (scripts/dashboard_job_selftest.py holds the parts to the parent).
+# docs/dashboard-recurring-job-v1.md section 3, "The iPhone 18 Pro set in two parts".
+#   ./bench matrix matrices/dashboard-text-v1-ios-b1.cells --platform iphone
+
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
+
+# --- Gemma 4 E2B ---
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=300
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=300
+ios core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-unpublished-engine-patch
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
+ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=300
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
