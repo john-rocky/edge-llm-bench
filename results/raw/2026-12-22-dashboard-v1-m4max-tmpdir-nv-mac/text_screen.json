@@ -1,0 +1,54 @@
+{
+ "schema": "text-screen.v1",
+ "written_at": "2026-12-22T09:00:51+09:00",
+ "written_by": "scripts/session_check.py 3cead8ed5",
+ "about": "scripts/session_check.py's text screen of this dir's Mac / iPhone text cells without a runner text check: the reply proxies per run (run_rules, by record id; [] = passed), read by scripts/build_summary.py into results/summary text_check (docs/session-check-v1.md)",
+ "rules": [
+  "reply-empty",
+  "reply-loop",
+  "reply-off-task"
+ ],
+ "cells": {
+  "litert-lm-cpu litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "1. **Real-time Neural Network Inference**: A cloud-based model processes data in batches, meaning it cannot instantly calculate the exact probability of a spec…",
+   "run_rules": {
+    "09EEFD0E-3001-4091-AF7C-862B13608CDA": [],
+    "7223B31B-4F20-460C-9104-95A365173CB7": [],
+    "D628FFCF-A1ED-44C5-912C-355FBD271EED": [],
+    "F0A73E51-8D9C-439C-AB64-7DFB78DE06B9": []
+   }
+  },
+  "litert-lm-cpu litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat (v0.21.0)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 4,
+   "runs_off": 0,
+   "detail": "4 of 4 replies pass the screen",
+   "sample": "In simple terms, **on-device AI** means using your phone, tablet, or computer to run AI models **without sending your data to the internet**. Here is a breakdo…",
+   "run_rules": {
+    "2BEA8DF3-1BFF-4497-9180-D5A5C705909E": [],
+    "2FF208F4-0F68-4020-A968-A358F2FEA35C": [],
+    "A6833F3D-ABC4-4B85-B0D2-3DD5D4F1D2BA": [],
+    "F5611377-1974-4408-ADDA-1BE938EFA8A4": []
+   }
+  },
+  "mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat (ca661dc6885f8603e911746838b60d312439a368)": {
+   "verdict": "PASS",
+   "rules": [],
+   "runs": 3,
+   "runs_off": 0,
+   "detail": "3 of 3 replies pass the screen",
+   "sample": "<think> Okay, so I need to explain on-device AI in simple terms. Let me start by recalling what I know. On-device AI is a concept where AI models are trained o…",
+   "run_rules": {
+    "26628887-CEF1-49B5-A330-27AF3BD79318": [],
+    "730D6446-F88F-40AA-90DB-5EB7CA4A5A9D": [],
+    "B96A7CA0-751C-4959-B69A-E6E18BAA523F": []
+   }
+  }
+ }
+}
