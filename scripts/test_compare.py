@@ -1,6 +1,7 @@
 """Offline comparison CLI tests, using real model-bit and leaderboard readers."""
 import contextlib
 import csv
+import fcntl
 import hashlib
 import io
 import json
@@ -56,13 +57,16 @@ class CompareTest(unittest.TestCase):
         self.queue = self.work / "tools/band_queue.py"
         self.queue.parent.mkdir()
         self.queue.write_text("")
-        env_patch = patch.dict(os.environ, {"BENCH_QUIET_TOOLS": str(self.queue.parent),
+        env_patch = patch.dict(os.environ, {"BENCH_QUIET_TOOLS": str(self.queue.parent), "HOME": str(self.home),
                                            "HF_HOME": str(self.home / ".cache/huggingface"),
                                            "HF_HUB_CACHE": str(self.home / ".cache/huggingface/hub"),
                                            "BENCH_MODELS_DIR": str(self.home / "Documents/models"),
                                            "BASE_COOLDOWN": "30"})
         env_patch.start()
         self.addCleanup(env_patch.stop)
+        memory_patch = patch.object(compare, "memory_bytes", return_value=64_000_000_000)
+        memory_patch.start()
+        self.addCleanup(memory_patch.stop)
         # A missing input must never accidentally reach the network in this suite.
         for name in ("hub_files", "open_hub"):
             network_patch = patch.object(model_bits, name, side_effect=AssertionError("unexpected Hub access"))
@@ -730,9 +734,11 @@ class CompareTest(unittest.TestCase):
 
     def direct(self, *args, codes=(0, 0), during=lambda: None):
         """compare.py with a stub runner that exits with `codes` -> rc, output, error, the steps in their order."""
-        steps, codes = [], iter(codes)
+        steps, codes, real_run = [], iter(codes), subprocess.run
 
         def run(command, **kwargs):
+            if command[0] != "env":
+                return real_run(command, **kwargs)  # the lock's own look at the machine's processes
             self.assertEqual(kwargs, {"cwd": self.repo})
             during()
             steps.append(command)
@@ -804,6 +810,83 @@ class CompareTest(unittest.TestCase):
         body = self.printed_command(output, "Run")
         self.assertEqual(steps[:2], [[*body, "--dry-run"], body])
         self.assertEqual(len(steps), 3)
+
+    def timing_lock(self):
+        """The file schedule.json names as the Mac's lock, under this test's own home."""
+        schedule = json.loads(Path(dashboard_job.SCHEDULE).read_text())
+        path = Path(dashboard_job.expand(schedule["devices"]["m4max"]["quiet_lock"]))
+        self.assertTrue(path.is_relative_to(self.home))
+        return path
+
+    def test_direct_form_stops_while_another_run_holds_the_timing_lock(self):
+        path = self.timing_lock()
+        path.parent.mkdir(parents=True)
+        holder = "another-run timing pid 999999999 since 2026-12-23T09:00:00+0900"
+        path.write_text(holder)
+        with path.open("r+") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            for form, flags in (("no queue", ()), ("--now beside a queue", ("--now",))):
+                with self.subTest(form=form):
+                    if not flags:
+                        self.no_local_tools()
+                    rc, _, error, steps = self.direct("--private", *flags)
+                    self.assertEqual(rc, 2)
+                    self.assertIn(holder, error)
+                    self.assertEqual(steps, [])
+                    self.assertFalse(self.private.exists())  # nothing was staged either
+                    self.assertEqual(path.read_text(), holder)
+
+    def test_direct_form_holds_the_timing_lock_to_its_end(self):
+        path = self.timing_lock()
+        path.parent.mkdir(parents=True)
+        path.write_text("")
+        seen = []
+
+        def during():
+            with path.open() as other, self.assertRaises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            seen.append(path.read_text())
+
+        self.no_local_tools()
+        for codes, expected in (((0, 0), 0), ((3,), 3)):
+            seen.clear()
+            rc, _, error, _ = self.direct(codes=codes, during=during)
+            self.assertEqual(rc, expected, error)
+            self.assertEqual(len(seen), len(codes))
+            self.assertRegex(seen[0], rf"compare-toy-w8 timing pid {os.getpid()} since ")
+            with path.open() as other:  # free again, also after a step that failed
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertEqual(path.read_text(), "")
+
+    def test_machine_without_the_timing_lock_goes_on(self):
+        self.no_local_tools()
+        rc, _, error, steps = self.direct()
+        self.assertEqual(rc, 0, error)
+        self.assertEqual(len(steps), 3)
+        self.assertFalse(self.timing_lock().parent.exists())  # and none is made
+
+    def test_mac_size_limit_follows_the_machine_in_the_direct_form(self):
+        data = json.loads(self.list_file.read_text())
+        data["devices"]["m4max"]["max_file_bytes"] = 1_000_000_000  # the list's own limit: the queue's runs only
+        self.list_file.write_text(json.dumps(data))
+        with patch.object(compare, "submit_queue") as submit, \
+                patch.object(compare, "memory_bytes", side_effect=AssertionError):
+            rc, _, error = self.cli("test/toy")
+            self.assertEqual(rc, 2)
+            self.assertIn("1.0 GB", error)
+            submit.assert_not_called()
+        self.no_local_tools()
+        rc, _, error, steps = self.direct()
+        self.assertEqual(rc, 0, error)
+        # The fixture's LiteRT-LM file is 2.1 GB: 60 % of 3.4 GB is under it.
+        with patch.object(compare, "memory_bytes", return_value=3_400_000_000):
+            for flags in ((), ("--dry-run",), ("--fetch",)):
+                with self.subTest(flags=flags):
+                    rc, _, error, steps = self.direct(*flags)
+                    self.assertEqual((rc, steps), (2, []))
+                    self.assertEqual(error, "compare: test/toy-litert/toy.litertlm is 2.1 GB, more than 60% of this "
+                                            "Mac's memory (3.4 GB)\n")
+
 
     def test_direct_form_starts_nothing_off_macos(self):
         self.no_local_tools()

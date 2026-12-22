@@ -15,6 +15,7 @@ swapping files during a sitting (review findings 1 and 3).
 """
 import argparse
 from collections import defaultdict
+import contextlib
 import datetime
 import json
 import math
@@ -52,6 +53,7 @@ DEFAULT_RUN_SECONDS = {
 }
 TEXT_TASKS = ("short-chat", render_leaderboard.LONG_CONTEXT_TASK_PREFIX)
 NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
+MEMORY_SHARE = 0.6  # of the Mac's memory, the largest file the direct form starts
 HOLD_MARGIN = 1.25
 HOLD_SETUP_SECONDS = 180
 
@@ -339,6 +341,43 @@ def run_command(campaign, plan, raw, summary):
             "HF_HUB_OFFLINE=1", "ROUNDS=1",
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
+
+
+def memory_bytes():
+    """This Mac's memory."""
+    return int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True))
+
+
+def require_memory(files):
+    """Refuse a file that takes more than MEMORY_SHARE of this Mac's memory. The model list's own limit for the Mac is
+    set for one machine and stays for the queue's runs."""
+    memory = memory_bytes()
+    for file in files:
+        if file["bytes"] > MEMORY_SHARE * memory:
+            raise ValueError(f"{file['ref']} is {file['bytes'] / 1e9:.1f} GB, more than {MEMORY_SHARE:.0%} of this "
+                             f"Mac's memory ({memory / 1e9:.1f} GB)")
+
+
+@contextlib.contextmanager
+def timing_window(device, label):
+    """The machine's timing lock for a run in the foreground: the file ops/dashboard-v1/schedule.json names as the
+    device's quiet_lock, taken as the dashboard job takes it. A lock another run holds ends the command with the
+    holder's line. A machine without that file has nothing to hold."""
+    import dashboard_job
+    with open(dashboard_job.SCHEDULE, encoding="utf-8") as stream:
+        entry = json.load(stream)["devices"].get(device) or {}
+    path = dashboard_job.expand(entry.get("quiet_lock"))
+    if not path or not os.path.exists(path):
+        yield
+        return
+    try:
+        lock = dashboard_job.quiet_lock_take(entry, label)
+    except dashboard_job.Busy as exc:
+        raise ValueError(str(exc)) from None
+    try:
+        yield
+    finally:
+        dashboard_job.quiet_lock_release(lock)
 
 
 def run_direct(body, hold, directory):
@@ -917,6 +956,7 @@ def prepare_phone(args, data, model):
 
 
 def prepare(args):
+    """Plan the comparison, then fetch, queue or run it -> the exit code (None: 0)."""
     if args.device == "linux-cpu":
         import run_linux_cpu  # imports this module; the Linux arm plans and runs its own cells
         return run_linux_cpu.prepare(args)
@@ -932,9 +972,19 @@ def prepare(args):
         print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
     if len(files) < 2:
         raise ValueError(f"{args.set}: at least two runtime files are needed for a comparison")
+    queue = None if args.now else queue_tool()
+    if not queue and sys.platform == "darwin":
+        require_memory(files)
     slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
     label = f"compare-{slug}-{args.set}"
     campaign = f"{datetime.date.today()}-{label}-{uuid.uuid4().hex[:8]}-mac"
+    # A run in the foreground holds the timing lock from the first check that reads whole model files to the report.
+    direct = not queue and not args.dry_run and not args.fetch and sys.platform == "darwin"
+    with timing_window(args.device, label) if direct else contextlib.nullcontext():
+        return prepare_mac(args, data, device, model, files, queue, label, campaign)
+
+
+def prepare_mac(args, data, device, model, files, queue, label, campaign):
     plan, raw, summary = locations(campaign, args.private)
     cells, catalog = make_cells(model, files, campaign)
     if args.fetch:
@@ -964,13 +1014,12 @@ def prepare(args):
             raise ValueError(f"missing or incomplete model inputs:\n{names}\nRun {fetch_command(args)} first.")
     hold = hold_seconds(cells)
     body = run_command(campaign, plan, raw, summary)
-    queue = None if args.now else queue_tool()
     command = queue_command(queue, body, label, hold,
                             released=not any(file.get("local") for file in files)) if queue else body
     print(f"{'Queue' if queue else 'Run'}: {shlex.join(command)}")
     if args.dry_run:
         return
-    if args.device in model.get("skip", {}) or any(f["bytes"] > device["max_file_bytes"] for f in files):
+    if args.device in model.get("skip", {}) or (queue and any(f["bytes"] > device["max_file_bytes"] for f in files)):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
     if not queue and sys.platform != "darwin":
         raise ValueError("a Mac comparison runs on macOS; use --dry-run here")

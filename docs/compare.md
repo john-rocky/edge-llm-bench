@@ -5,8 +5,9 @@ bits, in one session on one Mac or phone.
 
 ## On a Mac
 
-You need an Apple silicon Mac with about 24 GB of memory, and the `yardstick` build ([setup.md](setup.md), the Mac part).
-`./bench doctor` says whether the build is there.
+You need an Apple silicon Mac with about 24 GB of memory, and the `yardstick` build ([setup.md](setup.md), the Mac
+part). `./bench doctor` says whether the build is there. A model file may take up to 60 % of the Mac's memory; a larger
+one is refused with both sizes.
 
 ```bash
 ./bench compare Qwen/Qwen3-0.6B --set w4 --dry-run   # the files, the runs and the command; measures nothing
@@ -94,7 +95,7 @@ Before it measures:
 - Fewer than two runtimes have a file at these bits. There is nothing to compare.
 - A `--file` stores other bits than `--set` names. The bits are read from the file, not from its name.
 - A model file is missing. The message has the `--fetch` command to run.
-- The model is larger than the device can hold, or an Android phone has no line in the size table.
+- A file is larger than 60 % of the Mac's memory, or an Android phone has no line in the size table.
 - The phone is busy, or an engine is not on it. The message or the log file names what is missing.
 
 In the report:
