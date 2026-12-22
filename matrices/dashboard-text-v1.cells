@@ -62,8 +62,8 @@
 # Pixel 8a's 8 GB (zram full, the engines swap-thrash), so a rate there is the memory, not the engine.
 # The Pixel 8a skips them and the dashboards show the reason; every other device runs them as before
 # (docs/dashboard-cells-v1.md "Per-device exclusion").
-# Android LiteRT-LM GPU rows require the v0.21.0-pregpu side build with the prebuilt GPU accelerator
-# (android/engine-pins.json). The job skips a file if /data/local/tmp/llmbench/engines/v0.21.0-pregpu/
+# Android LiteRT-LM GPU rows require the pinned release's side build with the prebuilt GPU accelerator
+# (android/engine-pins.json). The job skips a file if /data/local/tmp/llmbench/engines/<engine-build>/
 # is missing. CPU rows use the flat build.
 
 # --- Qwen3-0.6B ---

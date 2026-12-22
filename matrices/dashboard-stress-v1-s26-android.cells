@@ -3,17 +3,17 @@
 # Qwen3.5-0.8B_mixed48_h1024.litertlm since 2026-12-19 (the model card's file for LiteRT-LM 0.20.0 and later, and the
 # weekly rows' file); Qwen3.5-0.8B_int8.litertlm before. A change of file starts new series.
 #   - the protocol row, native-benchmark-1024x256 (methodology/protocol-gemma4.md "The spec"), LiteRT-LM GPU on the
-#     side build v0.21.0-pregpu and CPU on the flat pinned build: the two payload rows of
+#     pinned release's GPU side build and CPU on the flat pinned build: the two payload rows of
 #     matrices/qwen35-protocol-s26-android.cells with the current GPU build and file (the file the dashboard page defines this phone's Qwen3.5-0.8B
 #     protocol cells from), so each weekly session measures those cells again (the CPU row's six records of 2026-11-04 all
 #     fell past the 15 % line of cpu-cap-rule, 43.7-53.0 %, and pool into no number);
-#   - the CPU protocol row again on the side build v0.21.0 (the release binary, pushed as a side build) with YNNPACK
+#   - the CPU protocol row again on the pinned release's own binary, pushed as a side build, with YNNPACK
 #     forced on (ynnpack=1, --enable_ynnpack=true, arm litert-lm-cpu-ynnpack) and off (ynnpack=0,
 #     --enable_ynnpack=false, arm litert-lm-cpu-xnnpack), since 2026-12-20: LiteRT-LM's CPU default is
 #     --enable_ynnpack=auto (the binary's help: on for non-Gemma models that have SDPA ops and no
 #     odml.fused_sdpa_cache_update op, only in builds with YNNPACK; off on iOS), so the row above is the default and
 #     this pair shows both choices in the same session; which one the default took is in each record's YNNPACK lines.
-#     The default row runs the flat pinned build, the pair the side build v0.21.0: the same release only while both
+#     The default row runs the flat pinned build, the pair that side build: the same release only while both
 #     binaries hash to the release's SHA256SUMS;
 #   - three prefill stress counts, chosen around the int8 file's prefill signatures (prefill_1024, ... prefill_1):
 #     17 = 16 + 1, 1023 = 1024 - 1, 1025 = 1024 + 1, LiteRT-LM GPU on the same side build: the rows of
@@ -22,7 +22,7 @@
 # The session anchor first, as in every Android half and extra file (the job re-judges each payload session by its own
 # anchor records). No runs= (the runner's default of 3 runs per row, round by round), no cooldown= (the runner's 120 s,
 # the 0.6B / 1.7B class: docs/dashboard-cells-v1.md).
-# The job skips this session if /data/local/tmp/llmbench/engines/v0.21.0-pregpu or .../v0.21.0 is missing.
+# The job skips this session if /data/local/tmp/llmbench/engines/ lacks a build that a row's engine-build= names.
 # The previous side build, v0.19.0-pregpu, was staged on 2026-11-03.
 # Estimate: about 1 h 15 min = the anchor row 5 min + three rounds of four GPU launches (120 s cooldown + up to 112 s of GPU
 # engine creation + about 15 s each) and three CPU launches (120 + about 25 s each; the YNNPACK pair adds about

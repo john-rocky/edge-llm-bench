@@ -721,7 +721,8 @@ def main():
     rw.save_state(dj.LOG_DIR, rw.RETAKES, [cpu_entry])
     code, lines = job("s26", "--dry-run", "--once", "--no-retake")
     ok(index(lines, "-retake-") is None, "--no-retake: the weekly set only")
-    rw.save_state(dj.LOG_DIR, rw.RETAKES, [dict(cpu_entry, row=ANCHORS.splitlines()[3])])
+    litert_anchor = next(ln for ln in real_anchors if ln.split()[1] == "litert-lm")
+    rw.save_state(dj.LOG_DIR, rw.RETAKES, [dict(cpu_entry, row=litert_anchor)])
     text, rows_written = rw.retake_cells_text(ROOT, "matrices/anchors.cells", "android", rw.load_state(dj.LOG_DIR, rw.RETAKES))
     ok(rows_written == real_anchors, "a retake row identical to an anchor row is written once")
     twice = [cpu_entry, dict(cpu_entry, id="again", row=cpu_entry["row"].replace("cooldown=300", "cooldown=60"))]

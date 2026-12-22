@@ -1,4 +1,4 @@
-# Android split t of dashboard-text-v1.cells. LiteRT-LM GPU uses v0.21.0-pregpu.
+# Android split t of dashboard-text-v1.cells. LiteRT-LM GPU uses the pinned release's GPU side build.
 # The anchor phase already pushed the shared GGUF. Count each new file once across both tasks.
 # Qwen3.5 (one .litertlm for CPU and GPU + GGUF) and LFM3 (CPU + GPU + GGUF) pushes, in bytes from the 2026-12-19 Hub listing
 # (486,539,264 + 579,615,840) + (1,441,677,312 + 1,443,627,008 + 1,099,627,808)

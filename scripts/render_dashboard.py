@@ -79,6 +79,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CELLS = os.path.join("matrices", "dashboard-text-v1.cells")
 DEFAULT_SCHEDULE = os.path.join("ops", "dashboard-v1", "schedule.json")
 SUMMARY_CSV = os.path.join(ROOT, "results", "summary", "device-runs.csv")
+ANDROID_PINS = os.path.join(ROOT, "android", "engine-pins.json")
 # cells-file platform token -> device-runs.csv platform value
 CSV_PLATFORM = {"ios": "ios", "mac": "mac", "android": "android", "windows": "windows"}
 
@@ -603,13 +604,12 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "derivation or an estimate, not a vendor figure; n/a where no ceiling is "
              "citable or the artifact is unregistered. An estimate, not a bus counter.")
     L.append("")
-    L.append("Engine builds: from 2026-12-19 every Android LiteRT-LM GPU cell is measured on the side build "
-             "`v0.21.0-pregpu` (`android/engine-pins.json`): LiteRT-LM v0.21.0, the Android pin's commit, with Google's "
-             "prebuilt GPU accelerator (`libLiteRtClGlAccelerator.so` of `com.google.ai.edge.litert:litert-gpu:2.5.0`), "
-             "loaded at run time. Its rows stamp engine v0.21.0 and name the build in `conditions.engineBuild`; CPU cells "
-             "run the flat v0.21.0 build. A cell shows its newest session's build, so a cell not yet re-measured stays on "
-             "its earlier engine: the Galaxy S26's v0.19.0 GPU cells on `v0.19.0-pregpu`, the other phones' on the flat "
-             "v0.19.0 build.")
+    with open(ANDROID_PINS) as fh:
+        pin = json.load(fh)["android_pins"]["litert-lm"]
+    L.append(f"Engine builds: every Android LiteRT-LM GPU cell is measured on the side build `{pin}-pregpu` "
+             f"(`android/engine-pins.json`): LiteRT-LM {pin} with Google's prebuilt GPU accelerator, loaded at run time. "
+             f"Its rows stamp engine {pin} and name the build in `conditions.engineBuild`; CPU cells run the {pin} build. "
+             "A cell shows its newest session's build, so a cell not yet re-measured stays on its earlier engine.")
     L.append("")
 
     by_dev = {}

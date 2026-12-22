@@ -34,6 +34,8 @@ HALVES = {h: ROOT / f"matrices/dashboard-text-v1-android-{h}.cells" for h in ("t
 ONLY_1024 = [ROOT / "matrices/dashboard-longctx1024-v1.cells"] + [
     ROOT / f"matrices/dashboard-longctx1024-v1-android-{h}.cells" for h in ("a", "b1", "b2")]
 GATE = ROOT / "scripts/cell_gate.py"
+# the build the weekly GPU rows name (android/engine-pins.json), so that a pin move changes no line here
+GPU_BUILD = cell.load_pins()["android_pins"]["litert-lm"] + "-pregpu"
 
 
 def load_module(name, path):
@@ -158,7 +160,7 @@ class CellsContract(unittest.TestCase):
         weekly = {r[0] for r in pinned_rows(WEEKLY) if r[4] == TASK}
         # The standalone 1024 files retain their original Android GPU build and the Mac's 300 s rest.
         def now(row):
-            row = row.replace("engine-build=v0.19.0-pregpu", "engine-build=v0.21.0-pregpu")
+            row = re.sub(r"(?<=engine-build=)v[0-9.]+-pregpu", GPU_BUILD, row)
             return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
         defined = {now(r[0])
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
@@ -199,7 +201,7 @@ class AndroidLaunchContract(unittest.TestCase):
         self.assertEqual(len(cells), 14)
         for c in cells:
             o = c["opts"]
-            self.assertEqual(o.get("engine-build"), "v0.21.0-pregpu" if o["backend"] == "gpu" else None)
+            self.assertEqual(o.get("engine-build"), GPU_BUILD if o["backend"] == "gpu" else None)
             model = f"{cell.DEV_DIR}/models/{c['model_id'].replace('/', '_')}_{o['file']}"
             prompt = f"{cell.DEV_DIR}/prompts/{TASK}.txt"
             # a GPU row on a side build (engine-build=) runs that build's tool and reads the

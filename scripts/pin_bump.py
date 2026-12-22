@@ -36,6 +36,8 @@ LOCK = Path(litert_weekly_pin.LOCK)
 PINS = Path(litert_weekly_pin.ANDROID_PINS)
 BOOTSTRAP = Path(litert_weekly_pin.BOOTSTRAP)
 SCHEDULE = Path("ops/dashboard-v1/schedule.json")
+# model_list.py writes this list with the build the weekly one names, and its check compares the two: they move together.
+ONCHANGE = Path("matrices/dashboard-tracked-onchange-v1-android.cells")
 REPORT = Path("pin-bump-report.md")
 BIN = Path("android/bin")
 WEEKLY = {"macos": ("standard",), "ios": ("standard",), "android": ("standard", "pregpu")}
@@ -144,7 +146,9 @@ def weekly_matrix_files(root):
 
 
 def matrix_edits(root, files, old, target):
-    pattern = re.compile(rf"(?<!\S)engine-build={re.escape(old)}-pregpu(?!\S)")
+    # Both builds of the old release a row can name: the GPU one, and the release's own (a CPU row that sets YNNPACK
+    # on or off). session_check.py's pin-drift holds a session with any row left on the old release.
+    pattern = re.compile(rf"(?<!\S)engine-build={re.escape(old)}(-pregpu)?(?!\S)")
     edits, counts = {}, {}
     for path in files:
         source = checkout_path(root, path).read_bytes().decode("utf-8")
@@ -154,7 +158,7 @@ def matrix_edits(root, files, old, target):
             if row.split(maxsplit=2)[:2] == ["android", "litert-lm"] and pattern.search(row):
                 _, _, _, _, opts = parse_line(row)
                 if not (opts.get("manual") or opts.get("exclude")):
-                    row = pattern.sub(f"engine-build={target}-pregpu", row)
+                    row = pattern.sub(rf"engine-build={target}\1", row)
                     count += 1
             lines.append(row + mark + comment)
         if count:
@@ -281,7 +285,7 @@ def review_report(root, old, target, since, archives):
             lines.append(f"- {platform} {variant}: `{row['name']}` (SHA-256 `{row['sha256']}`)")
     lines.extend([
         "", "## Review before rollout", "",
-        "The rollout seat runs these checks before accepting the move. This script runs none of them.", "",
+        "Run these checks before accepting the move. This script runs none of them.", "",
         "- Compare the command built by `android/bench/run_cell.py` with the new release's CLI on CPU and GPU. "
         "Check the executable, prompt arguments, output budget and native benchmark flags. "
         "Capture the new release's output and verify that `android/bench/parsers.py` reads the reply, "
@@ -307,9 +311,7 @@ def review_report(root, old, target, since, archives):
     lines.extend([
         "- Run the Mac yardstick's small and large answer sets and the iPhone 18 Pro app's 12 answer rows "
         "using builds from the candidate checkout. Run the Android answer matrix on each phone "
-        "(Galaxy S26, Pixel 8a and Pixel 11 Pro). Use the timing queue and device holds as applicable. "
-        "The v0.21.0 checklist used `w0210_mac.sh`, `w0210_ios.sh`, `answers/ios_install.sh`, "
-        "`answers/phone.sh`, and `answers/android.cells`.",
+        "(Galaxy S26, Pixel 8a and Pixel 11 Pro).",
         "- Read each device's replies, confirm that each answers its task and carries the new engine stamp, "
         "and investigate failed rows. Record the verified deployed builds and Apple framework ZIP hashes "
         "in `environment.lock.json`.", "",
@@ -382,7 +384,8 @@ def move(root, args, archives):
     files = sorted(set(weekly_files) | {
         path.relative_to(root) for path in checkout_path(root, Path("matrices")).glob("*.cells")
     })
-    edits, counts = matrix_edits(root, weekly_files, old, args.target)
+    generated = [ONCHANGE] if checkout_path(root, ONCHANGE).exists() else []
+    edits, counts = matrix_edits(root, [*weekly_files, *generated], old, args.target)
     report_path = checkout_path(root, REPORT)
     if report_path.exists():
         require(report_path.read_bytes().startswith(REPORT_HEADER.encode()),

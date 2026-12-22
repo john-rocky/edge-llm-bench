@@ -248,6 +248,8 @@ def twin_suffix(platform, runtime, model, task, opts, version, android, beside, 
             if runtime == "litert-lm" and opts.get("backend") == "gpu" and label.endswith("-pregpu"):
                 return None, (f"GPU line on the {label} side build: beside= needs engine-build equal to its release tag, "
                               "so this line gets the new release with the pin move")
+            if runtime == "litert-lm" and label == android.get("android_pins", {}).get(runtime):
+                return None, f"names the pinned release ({label}): this line gets the new release with the pin move"
             return None, f"runs a side build ({label})"
         builds = android.get(runtime, {})
         pin = android.get("android_pins", {}).get(runtime)

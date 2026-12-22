@@ -54,7 +54,9 @@ class PinWatchTest(unittest.TestCase):
         self.save(pin_watch.ANDROID_PINS, {"android_pins": {"litert-lm": PIN}, "litert-lm": {}})
         self.save(pin_watch.SCHEDULE, dict(anchors="anchors.cells", cells="weekly.cells", devices={}))
         (self.root / "anchors.cells").write_text("")
-        (self.root / "weekly.cells").write_text(f"android litert-lm model short-chat engine-build={PIN}-pregpu\n")
+        (self.root / "weekly.cells").write_text(
+            f"android litert-lm model short-chat engine-build={PIN}-pregpu\n"
+            f"android litert-lm model short-chat backend=cpu engine-build={PIN} ynnpack=0\n")
         bootstrap = self.root / pin_watch.BOOTSTRAP
         bootstrap.parent.mkdir(parents=True)
         self.write_bootstrap(PIN)
@@ -109,6 +111,9 @@ class PinWatchTest(unittest.TestCase):
         gpu = edits["weekly.cells", "engine-build at lines 1"]
         self.assertEqual((gpu["old_value"], gpu["new_value"]), (f"{PIN}-pregpu", "v0.100.0-pregpu"))
         self.assertEqual(gpu["archives"][0]["name"], "android-arm64-v0.100.0-pregpu.tar.gz")
+        own = edits["weekly.cells", "engine-build at lines 2"]
+        self.assertEqual((own["old_value"], own["new_value"]), (PIN, "v0.100.0"))
+        self.assertEqual(own["archives"][0]["name"], "android-arm64-v0.100.0-standard.tar.gz")
 
     def test_prerelease_is_ineligible_even_with_a_stable_library_version(self):
         index = index_for(PIN)

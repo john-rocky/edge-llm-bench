@@ -82,8 +82,9 @@ class PinBumpTest(unittest.TestCase):
         self.comment = f"# historical reference engine-build={OLD}-pregpu\n"
         self.other = f"android litert-lm org/other short-chat backend=gpu engine-build={OLD}-pregpu-special\n"
         active = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu file=fixture.litertlm\n"
+        own_build = f"android litert-lm org/cpu short-chat backend=cpu engine-build={OLD} ynnpack=0 file=fixture.litertlm\n"
         with source.open("a", encoding="utf-8") as stream:
-            stream.write(self.comment + self.other + active)
+            stream.write(self.comment + self.other + active + own_build)
 
         self.downloads, self.payloads = {}, {}
         self.index = {"schema": 1, "latest": {}, "releases": []}
@@ -186,6 +187,18 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual((self.root / manual).read_text(), row)
         self.assertEqual((self.root / REGRESSION).read_bytes(), regression)
 
+    def test_the_generated_onchange_list_moves_with_the_weekly_one(self):
+        self.write_index()
+        path = self.root / pin_bump.ONCHANGE
+        row = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu\n"
+        path.write_text("# a generated list\n" + row)
+
+        status, plan, error = self.run_bump(allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        self.assertEqual(path.read_text(), "# a generated list\n" + row.replace(OLD, TARGET))
+        self.assertIn(str(pin_bump.ONCHANGE), plan)
+
     def test_schedule_refuses_paths_outside_checkout(self):
         self.write_index()
         self.schedule["cells"] = "../outside.cells"
@@ -243,6 +256,7 @@ class PinBumpTest(unittest.TestCase):
         self.assertIn(f'LITERTLM_TAG:-{TARGET}', (self.root / pin_bump.BOOTSTRAP).read_text())
         changed = (self.root / ROWS).read_text()
         self.assertIn(f"engine-build={TARGET}-pregpu ", changed)
+        self.assertIn(f"engine-build={TARGET} ynnpack=0 ", changed)
         self.assertIn(self.comment, changed)
         self.assertIn(self.other, changed)
         report = (self.root / pin_bump.REPORT).read_text()

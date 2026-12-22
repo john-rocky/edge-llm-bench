@@ -111,10 +111,11 @@ def pin_edits(root, pinned, target, litert, android, bundles):
             platform, runtime, _, _, opts = parse_line(line)
             label = opts.get("engine-build", "")
             if (platform == "android" and runtime == "litert-lm" and not opts.get("manual")
-                    and not opts.get("exclude") and re.fullmatch(rf"{VERSION}-pregpu", label)):
+                    and not opts.get("exclude") and (label == pinned or re.fullmatch(rf"{VERSION}-pregpu", label))):
                 matches.setdefault(label, []).append(str(lineno))
         for label, lines in matches.items():
-            add(file, f"engine-build at lines {', '.join(lines)}", label, f"{target}-pregpu", pregpu)
+            new, archives = (target, standard) if label == pinned else (f"{target}-pregpu", pregpu)
+            add(file, f"engine-build at lines {', '.join(lines)}", label, new, archives)
     return edits
 
 
