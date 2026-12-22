@@ -352,6 +352,6 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 
 
 # --- GLM-4.7-Flash: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Gemma 4 31B w4: no rows, no file that passed the answer check: litert-lm, mlx-swift
+# --- Gemma 4 31B w4: no rows, no file that passed the answer check: litert-lm
 
 # --- Qwen3.6 35B A3B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift

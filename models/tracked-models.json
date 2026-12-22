@@ -14351,7 +14351,14 @@
      "shards": 1,
      "bytes": 18412016676,
      "set": "w4",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-31b-it-4bit__cpu__2026-12-22T161501.964437.json"
+      }
+     }
     }
    ],
    "sets": {
