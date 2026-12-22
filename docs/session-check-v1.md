@@ -148,6 +148,10 @@ CPU short chat from 12-20 to 12-23, a prompt of 21 tokens, read 34 to 46 tok/s e
 Both speeds occurred within one night on the same file, prompt and build, and the decode speed stayed at 35 to 38 tok/s.
 What sets a launch's speed is not known. Its allow-list line matches `*-dashboard-v1-s26-*-android`.
 
+A release can move the speed itself. On the lab Galaxy S26 of 2026-12-23 the 1K-prompt prefill of the CPU arm read 366, 435
+and 426 tok/s on Gemma 4 E2B and 104, 136 and 162 on E4B with v0.21.0; the same files read 475, 615 and 610, and 208, 204 and
+206, with v0.19.0 on 2026-12-17 (each launch's first pass). Its allow-list line covers that one dir.
+
 ## The text screen (`text_screen.json`, 2026-10-19)
 
 The Mac and iPhone runners store each run's reply (`outputSample`) and write no text check; the
