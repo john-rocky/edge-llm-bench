@@ -1,0 +1,9 @@
+Here are 25 distinct things on-device AI allows a phone to do that a cloud model cannot:
+
+1. **Real-time Natural Language Processing (NLP) for Typing:** On-device AI can process your incoming text in real-time, offering context-aware autocorrect and predictive text suggestions instantaneously. This ensures that the writing assistant functions even when the phone has zero connectivity to the internet.
+
+2. **Local Voice Command Processing (Always Listening):** Certain high-priority voice commands, such as simple alarms or quick notes, can be processed entirely on the device to ensure immediate response and privacy. This allows the phone to be "always on" for listening without sending continuous audio streams to a remote server.
+
+3. **Instantaneous Facial Recognition for Face Unlock:** By running a deep learning model locally, the phone can verify a user's identity against stored biometric data instantly. This is significantly faster and more private than waiting for a cloud service to confirm a face match.
+
+4. **Low-Latency Image Enhancements:** When you take a photo, on-device AI can apply filters, adjust exposure, and perform object segmentation immediately after capture. This "point-and-shoot" optimization is possible without waiting for a network request to process the

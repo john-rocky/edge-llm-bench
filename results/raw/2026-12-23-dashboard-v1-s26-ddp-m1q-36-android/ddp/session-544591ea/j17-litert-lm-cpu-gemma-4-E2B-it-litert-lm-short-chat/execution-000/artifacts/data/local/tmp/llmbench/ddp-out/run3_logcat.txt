@@ -1,0 +1,765 @@
+--------- beginning of main
+12-22 14:57:32.994 18768 18768 I native  : I0000 00:00:1797980252.994792   18768 litert_lm_lib.cc:917] Choose backend: cpu
+12-22 14:57:32.994 18768 18768 I native  : I0000 00:00:1797980252.994889   18768 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+12-22 14:57:32.994 18768 18768 I native  : backend_config:
+12-22 14:57:32.994 18768 18768 I native  : kv_increment_size: 16
+12-22 14:57:32.994 18768 18768 I native  : prefill_chunk_size: -1
+12-22 14:57:32.994 18768 18768 I native  : number_of_threads: 4
+12-22 14:57:32.994 18768 18768 I native  : enable_ynnpack: auto
+12-22 14:57:32.994 18768 18768 I native  : 
+12-22 14:57:32.994 18768 18768 I native  : max_tokens: 0
+12-22 14:57:32.994 18768 18768 I native  : activation_data_type: Not set
+12-22 14:57:32.994 18768 18768 I native  : max_num_images: 4
+12-22 14:57:32.994 18768 18768 I native  : lora_rank: 0
+12-22 14:57:32.994 18768 18768 I native  : pad_token_id: -1
+12-22 14:57:32.994 18768 18768 I native  : cache_dir: 
+12-22 14:57:32.994 18768 18768 I native  : cache_file: Not set
+12-22 14:57:32.994 18768 18768 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:57:32.994 18768 18768 I native  : litert_compiler_lib_dir: Not set
+12-22 14:57:32.994 18768 18768 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm
+12-22 14:57:32.994 18768 18768 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:57:32.994 18768 18768 I native  : 
+12-22 14:57:32.994 18768 18768 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:57:32.994 18768 18768 I native  : num_output_candidates: 1
+12-22 14:57:32.994 18768 18768 I native  : configure_magic_numbers: true
+12-22 14:57:32.994 18768 18768 I native  : allow_context_length_expansion: false
+12-22 14:57:32.994 18768 18768 I native  : verify_magic_numbers: false
+12-22 14:57:32.994 18768 18768 I native  : clear_kv_cache_before_prefill: true
+12-22 14:57:32.994 18768 18768 I native  : num_logits_to_print_after_decode: 0
+12-22 14:57:32.994 18768 18768 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:57:32.994 18768 18768 I native  : gpu_enable_metal_residency_set: false
+12-22 14:57:32.994 18768 18768 I native  : is_benchmark: true
+12-22 14:57:32.994 18768 18768 I native  : enable_profiling: false
+12-22 14:57:32.994 18768 18768 I native  : preferred_device_substr: 
+12-22 14:57:32.994 18768 18768 I native  : num_threads_to_upload: -1
+12-22 14:57:32.994 18768 18768 I native  : num_threads_to_compile: -1
+12-22 14:57:32.994 18768 18768 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:57:32.994 18768 18768 I native  : convert_weights_on_gpu: true
+12-22 14:57:32.994 18768 18768 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:57:32.994 18768 18768 I native  : optimize_shader_compilation: true
+12-22 14:57:32.994 18768 18768 I native  : cache_compiled_shaders_only: false
+12-22 14:57:32.994 18768 18768 I native  : share_constant_tensors: true
+12-22 14:57:32.994 18768 18768 I native  : sampler_handles_input: true
+12-22 14:57:32.994 18768 18768 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:57:32.994 18768 18768 I native  : hint_waiting_for_completion: Not set
+12-22 14:57:32.994 18768 18768 I native  : gpu_context_low_priority: Not set
+12-22 14:57:32.994 18768 18768 I native  : enable_speculative_decoding: false
+12-22 14:57:32.994 18768 18768 I native  : disable_delegate_clustering: false
+12-22 14:57:32.994 18768 18768 I native  : hint_kernel_batch_size: Not set
+12-22 14:57:32.994 18768 18768 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:57:32.994 18768 18768 I native  : mtp_gating_config: Not set
+12-22 14:57:32.994 18768 18768 I native  : 
+12-22 14:57:32.994 18768 18768 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:57:32.994 18768 18768 I native  : 
+12-22 14:57:32.994 18768 18768 I native  : I0000 00:00:1797980252.994918   18768 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:57:32.994 18768 18768 I native  : I0000 00:00:1797980252.994922   18768 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:57:32.994 18768 18768 I native  : I0000 00:00:1797980252.994926   18768 litert_lm_lib.cc:1281] Creating engine
+12-22 14:57:32.995 18768 18769 W native  : W0000 00:00:1797980252.995734   18769 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:57:33.003 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:33.005  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:57:33.009  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:33.010  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: Normal
+--------- beginning of system
+12-22 14:57:33.011  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:33.011  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:57:33.018 18768 18768 W native  : W0000 00:00:1797980253.018225   18768 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:57:33.018 18768 18768 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:57:33.018 18768 18768 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000741160aa60, name=YNNPackAccelerator
+12-22 14:57:33.018 18768 18768 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:57:33.018 18768 18768 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000741160a910, name=CpuAccelerator
+12-22 14:57:33.018 18768 18768 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:57:33.018 18768 18768 W native  : W0000 00:00:1797980253.018330   18768 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=1134, num_signatures=4
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=0, num_tensors=2363, num_inputs=35, num_outputs=32, num_ops=1731
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=verify, subgraph_index=1, num_tensors=2475, num_inputs=35, num_outputs=32, num_ops=1836
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=2, num_tensors=1209, num_inputs=35, num_outputs=30, num_ops=867
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=3, num_tensors=1209, num_inputs=35, num_outputs=30, num_ops=867
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:57:33.018 18768 18768 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-22 14:57:33.019 18768 18768 I litert  : [magic_number_utils.cc:850] 439 tensors of signature decode have been updated for magic numbers
+12-22 14:57:33.020 18768 18768 I litert  : [magic_number_utils.cc:850] 444 tensors of signature verify have been updated for magic numbers
+12-22 14:57:33.021 18768 18768 I litert  : [magic_number_utils.cc:850] 283 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:57:33.022 18768 18768 I litert  : [magic_number_utils.cc:850] 270 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:57:33.022 18768 18768 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:57:33.022 18768 18768 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:57:33.038 18768 18768 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:57:33.038 18768 18768 W libc    : Access denied finding property "ro.chipname"
+12-22 14:57:33.057 18768 18768 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-22 14:57:33.057 18768 18768 I tflite  : XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_gemma-4-E2B-it-litert-lm_gemma-4-E2B-it.litertlm_1797979636_2481831936.xnnpack_cache'.
+12-22 14:57:33.059 18768 18768 I tflite  : Replacing 1506 out of 1731 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 222 partitions for subgraph 0 (decode).
+12-22 14:57:33.070 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.070 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.070 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.070 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.070 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.070 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.071 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.072 18768 18768 I tflite  : Replacing 1 out of 336 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.073 18768 18768 I tflite  : Replacing 1607 out of 1836 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 322 partitions for subgraph 1 (verify).
+12-22 14:57:33.082  2119  2344 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:57:33.086 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.086 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.087  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:33.088 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.088 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.088 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.088 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.088 18768 18768 I tflite  : Replacing 1 out of 390 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1 (verify).
+12-22 14:57:33.089 18768 18768 I tflite  : Replacing 743 out of 867 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 155 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.092 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.093 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 2 (prefill_1024).
+12-22 14:57:33.094 18768 18768 I tflite  : Replacing 743 out of 867 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 155 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.098 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 1 out of 201 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 9 (decode_odml.rope.impl).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 10 (decode_odml.rope.impl_7).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 12 (decode_odml.runtime_bmm.impl).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 13 (decode_odml.runtime_bmm.impl_14).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 22 (decode_odml.rope.impl_27).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 23 (decode_odml.rope.impl_28).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 25 (decode_odml.runtime_bmm.impl_30).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 26 (decode_odml.runtime_bmm.impl_32).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 35 (decode_odml.rope.impl_45).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 36 (decode_odml.rope.impl_46).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 38 (decode_odml.runtime_bmm.impl_48).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 39 (decode_odml.runtime_bmm.impl_50).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 48 (decode_odml.rope.impl_63).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 49 (decode_odml.rope.impl_64).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 51 (decode_odml.runtime_bmm.impl_66).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 52 (decode_odml.runtime_bmm.impl_68).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 61 (decode_odml.rope.impl_83).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 62 (decode_odml.rope.impl_84).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 64 (decode_odml.runtime_bmm.impl_94).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 65 (decode_odml.runtime_bmm.impl_95).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 74 (decode_odml.rope.impl_107).
+12-22 14:57:33.099 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 75 (decode_odml.rope.impl_108).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 77 (decode_odml.runtime_bmm.impl_110).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 78 (decode_odml.runtime_bmm.impl_112).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 87 (decode_odml.rope.impl_125).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 88 (decode_odml.rope.impl_126).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 90 (decode_odml.runtime_bmm.impl_128).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 91 (decode_odml.runtime_bmm.impl_130).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 100 (decode_odml.rope.impl_143).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 101 (decode_odml.rope.impl_144).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 103 (decode_odml.runtime_bmm.impl_146).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 104 (decode_odml.runtime_bmm.impl_148).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 113 (decode_odml.rope.impl_161).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 114 (decode_odml.rope.impl_162).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 116 (decode_odml.runtime_bmm.impl_164).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 117 (decode_odml.runtime_bmm.impl_166).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 126 (decode_odml.rope.impl_179).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 127 (decode_odml.rope.impl_180).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 129 (decode_odml.runtime_bmm.impl_182).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 130 (decode_odml.runtime_bmm.impl_183).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 139 (decode_odml.rope.impl_194).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 140 (decode_odml.rope.impl_195).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 142 (decode_odml.runtime_bmm.impl_197).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 143 (decode_odml.runtime_bmm.impl_199).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 152 (decode_odml.rope.impl_212).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 153 (decode_odml.rope.impl_213).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 155 (decode_odml.runtime_bmm.impl_215).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 156 (decode_odml.runtime_bmm.impl_217).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 165 (decode_odml.rope.impl_230).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 166 (decode_odml.rope.impl_231).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 168 (decode_odml.runtime_bmm.impl_233).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 169 (decode_odml.runtime_bmm.impl_235).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 178 (decode_odml.rope.impl_248).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 179 (decode_odml.rope.impl_249).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 181 (decode_odml.runtime_bmm.impl_251).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 182 (decode_odml.runtime_bmm.impl_253).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 191 (decode_odml.rope.impl_266).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 13 out of 15 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 192 (decode_odml.rope.impl_267).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 194 (decode_odml.runtime_bmm.impl_269).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 195 (decode_odml.runtime_bmm.impl_270).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 202 (decode_odml.rope.impl_279).
+12-22 14:57:33.100 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 203 (decode_odml.runtime_bmm.impl_280).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 204 (decode_odml.runtime_bmm.impl_282).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 211 (decode_odml.rope.impl_293).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 212 (decode_odml.runtime_bmm.impl_294).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 213 (decode_odml.runtime_bmm.impl_296).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 220 (decode_odml.rope.impl_307).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 221 (decode_odml.runtime_bmm.impl_308).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 222 (decode_odml.runtime_bmm.impl_310).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 229 (decode_odml.rope.impl_321).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 230 (decode_odml.runtime_bmm.impl_322).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 231 (decode_odml.runtime_bmm.impl_324).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 238 (decode_odml.rope.impl_335).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 239 (decode_odml.runtime_bmm.impl_336).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 240 (decode_odml.runtime_bmm.impl_337).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 247 (decode_odml.rope.impl_346).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 248 (decode_odml.runtime_bmm.impl_347).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 249 (decode_odml.runtime_bmm.impl_349).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 256 (decode_odml.rope.impl_360).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 257 (decode_odml.runtime_bmm.impl_361).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 258 (decode_odml.runtime_bmm.impl_363).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 265 (decode_odml.rope.impl_374).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 266 (decode_odml.runtime_bmm.impl_375).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 267 (decode_odml.runtime_bmm.impl_377).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 274 (decode_odml.rope.impl_388).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 275 (decode_odml.runtime_bmm.impl_389).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 276 (decode_odml.runtime_bmm.impl_391).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 283 (decode_odml.rope.impl_402).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 284 (decode_odml.runtime_bmm.impl_403).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 285 (decode_odml.runtime_bmm.impl_404).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 292 (decode_odml.rope.impl_413).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 293 (decode_odml.runtime_bmm.impl_414).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 294 (decode_odml.runtime_bmm.impl_416).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 301 (decode_odml.rope.impl_427).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 302 (decode_odml.runtime_bmm.impl_428).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 303 (decode_odml.runtime_bmm.impl_430).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 310 (decode_odml.rope.impl_441).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 311 (decode_odml.runtime_bmm.impl_442).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 312 (decode_odml.runtime_bmm.impl_444).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 319 (decode_odml.rope.impl_455).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 320 (decode_odml.runtime_bmm.impl_456).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 321 (decode_odml.runtime_bmm.impl_458).
+12-22 14:57:33.101 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 328 (decode_odml.rope.impl_469).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 329 (decode_odml.runtime_bmm.impl_470).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 330 (decode_odml.runtime_bmm.impl_471).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 337 (decode_odml.rope.impl_480).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 338 (decode_odml.runtime_bmm.impl_481).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 339 (decode_odml.runtime_bmm.impl_483).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 346 (decode_odml.rope.impl_494).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 347 (decode_odml.runtime_bmm.impl_495).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 348 (decode_odml.runtime_bmm.impl_497).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 355 (decode_odml.rope.impl_508).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 356 (decode_odml.runtime_bmm.impl_509).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 357 (decode_odml.runtime_bmm.impl_511).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 364 (decode_odml.rope.impl_522).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 365 (decode_odml.runtime_bmm.impl_523).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 366 (decode_odml.runtime_bmm.impl_525).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 373 (decode_odml.rope.impl_536).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 374 (decode_odml.runtime_bmm.impl_537).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 375 (decode_odml.runtime_bmm.impl_538).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 386 (verify_odml.rope.impl).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 387 (verify_odml.rope.impl_7).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 389 (verify_odml.runtime_bmm.impl).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 390 (verify_odml.runtime_bmm.impl_14).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 399 (verify_odml.rope.impl_27).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 400 (verify_odml.rope.impl_28).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 402 (verify_odml.runtime_bmm.impl_30).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 403 (verify_odml.runtime_bmm.impl_32).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 412 (verify_odml.rope.impl_45).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 413 (verify_odml.rope.impl_46).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 415 (verify_odml.runtime_bmm.impl_48).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 416 (verify_odml.runtime_bmm.impl_50).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 425 (verify_odml.rope.impl_63).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 426 (verify_odml.rope.impl_64).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 428 (verify_odml.runtime_bmm.impl_66).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 429 (verify_odml.runtime_bmm.impl_68).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 438 (verify_odml.rope.impl_83).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 439 (verify_odml.rope.impl_84).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 441 (verify_odml.runtime_bmm.impl_94).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 442 (verify_odml.runtime_bmm.impl_95).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 451 (verify_odml.rope.impl_107).
+12-22 14:57:33.102 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 452 (verify_odml.rope.impl_108).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 454 (verify_odml.runtime_bmm.impl_110).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 455 (verify_odml.runtime_bmm.impl_112).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 464 (verify_odml.rope.impl_125).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 465 (verify_odml.rope.impl_126).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 467 (verify_odml.runtime_bmm.impl_128).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 468 (verify_odml.runtime_bmm.impl_130).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 477 (verify_odml.rope.impl_143).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 478 (verify_odml.rope.impl_144).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 480 (verify_odml.runtime_bmm.impl_146).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 481 (verify_odml.runtime_bmm.impl_148).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 490 (verify_odml.rope.impl_161).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 491 (verify_odml.rope.impl_162).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 493 (verify_odml.runtime_bmm.impl_164).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 494 (verify_odml.runtime_bmm.impl_166).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 503 (verify_odml.rope.impl_179).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 504 (verify_odml.rope.impl_180).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 506 (verify_odml.runtime_bmm.impl_182).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 507 (verify_odml.runtime_bmm.impl_183).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 516 (verify_odml.rope.impl_194).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 517 (verify_odml.rope.impl_195).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 519 (verify_odml.runtime_bmm.impl_197).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 520 (verify_odml.runtime_bmm.impl_199).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 529 (verify_odml.rope.impl_212).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 530 (verify_odml.rope.impl_213).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 532 (verify_odml.runtime_bmm.impl_215).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 533 (verify_odml.runtime_bmm.impl_217).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 542 (verify_odml.rope.impl_230).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 543 (verify_odml.rope.impl_231).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 545 (verify_odml.runtime_bmm.impl_233).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 546 (verify_odml.runtime_bmm.impl_235).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 555 (verify_odml.rope.impl_248).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 556 (verify_odml.rope.impl_249).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 558 (verify_odml.runtime_bmm.impl_251).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 559 (verify_odml.runtime_bmm.impl_253).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 568 (verify_odml.rope.impl_266).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 569 (verify_odml.rope.impl_267).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 571 (verify_odml.runtime_bmm.impl_269).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 572 (verify_odml.runtime_bmm.impl_270).
+12-22 14:57:33.103 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 579 (verify_odml.rope.impl_279).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 580 (verify_odml.runtime_bmm.impl_280).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 581 (verify_odml.runtime_bmm.impl_282).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 588 (verify_odml.rope.impl_293).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 589 (verify_odml.runtime_bmm.impl_294).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 590 (verify_odml.runtime_bmm.impl_296).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 597 (verify_odml.rope.impl_307).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 598 (verify_odml.runtime_bmm.impl_308).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 599 (verify_odml.runtime_bmm.impl_310).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 606 (verify_odml.rope.impl_321).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 607 (verify_odml.runtime_bmm.impl_322).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 608 (verify_odml.runtime_bmm.impl_324).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 615 (verify_odml.rope.impl_335).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 616 (verify_odml.runtime_bmm.impl_336).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 617 (verify_odml.runtime_bmm.impl_337).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 624 (verify_odml.rope.impl_346).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 625 (verify_odml.runtime_bmm.impl_347).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 626 (verify_odml.runtime_bmm.impl_349).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 633 (verify_odml.rope.impl_360).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 634 (verify_odml.runtime_bmm.impl_361).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 635 (verify_odml.runtime_bmm.impl_363).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 642 (verify_odml.rope.impl_374).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 643 (verify_odml.runtime_bmm.impl_375).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 644 (verify_odml.runtime_bmm.impl_377).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 651 (verify_odml.rope.impl_388).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 652 (verify_odml.runtime_bmm.impl_389).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 653 (verify_odml.runtime_bmm.impl_391).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 660 (verify_odml.rope.impl_402).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 661 (verify_odml.runtime_bmm.impl_403).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 662 (verify_odml.runtime_bmm.impl_404).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 669 (verify_odml.rope.impl_413).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 670 (verify_odml.runtime_bmm.impl_414).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 671 (verify_odml.runtime_bmm.impl_416).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 678 (verify_odml.rope.impl_427).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 679 (verify_odml.runtime_bmm.impl_428).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 680 (verify_odml.runtime_bmm.impl_430).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 687 (verify_odml.rope.impl_441).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 688 (verify_odml.runtime_bmm.impl_442).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 689 (verify_odml.runtime_bmm.impl_444).
+12-22 14:57:33.104 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 696 (verify_odml.rope.impl_455).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 697 (verify_odml.runtime_bmm.impl_456).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 698 (verify_odml.runtime_bmm.impl_458).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 705 (verify_odml.rope.impl_469).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 706 (verify_odml.runtime_bmm.impl_470).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 707 (verify_odml.runtime_bmm.impl_471).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 714 (verify_odml.rope.impl_480).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 715 (verify_odml.runtime_bmm.impl_481).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 716 (verify_odml.runtime_bmm.impl_483).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 723 (verify_odml.rope.impl_494).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 724 (verify_odml.runtime_bmm.impl_495).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 725 (verify_odml.runtime_bmm.impl_497).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 732 (verify_odml.rope.impl_508).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 733 (verify_odml.runtime_bmm.impl_509).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 734 (verify_odml.runtime_bmm.impl_511).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 741 (verify_odml.rope.impl_522).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 742 (verify_odml.runtime_bmm.impl_523).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 743 (verify_odml.runtime_bmm.impl_525).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 750 (verify_odml.rope.impl_536).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 751 (verify_odml.runtime_bmm.impl_537).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 752 (verify_odml.runtime_bmm.impl_538).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 763 (prefill_1024_odml.rope.impl).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 764 (prefill_1024_odml.rope.impl_7).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 766 (prefill_1024_odml.runtime_bmm.impl).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 767 (prefill_1024_odml.runtime_bmm.impl_14).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 776 (prefill_1024_odml.rope.impl_27).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 777 (prefill_1024_odml.rope.impl_28).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 779 (prefill_1024_odml.runtime_bmm.impl_30).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 780 (prefill_1024_odml.runtime_bmm.impl_32).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 789 (prefill_1024_odml.rope.impl_45).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 790 (prefill_1024_odml.rope.impl_46).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 792 (prefill_1024_odml.runtime_bmm.impl_48).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 793 (prefill_1024_odml.runtime_bmm.impl_50).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 802 (prefill_1024_odml.rope.impl_63).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 803 (prefill_1024_odml.rope.impl_64).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 805 (prefill_1024_odml.runtime_bmm.impl_66).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 806 (prefill_1024_odml.runtime_bmm.impl_68).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 815 (prefill_1024_odml.rope.impl_83).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 816 (prefill_1024_odml.rope.impl_84).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 818 (prefill_1024_odml.runtime_bmm.impl_94).
+12-22 14:57:33.105 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 819 (prefill_1024_odml.runtime_bmm.impl_95).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 828 (prefill_1024_odml.rope.impl_107).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 829 (prefill_1024_odml.rope.impl_108).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 831 (prefill_1024_odml.runtime_bmm.impl_110).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 832 (prefill_1024_odml.runtime_bmm.impl_112).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 841 (prefill_1024_odml.rope.impl_125).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 842 (prefill_1024_odml.rope.impl_126).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 844 (prefill_1024_odml.runtime_bmm.impl_128).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 845 (prefill_1024_odml.runtime_bmm.impl_130).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 854 (prefill_1024_odml.rope.impl_143).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 855 (prefill_1024_odml.rope.impl_144).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 857 (prefill_1024_odml.runtime_bmm.impl_146).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 858 (prefill_1024_odml.runtime_bmm.impl_148).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 867 (prefill_1024_odml.rope.impl_161).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 868 (prefill_1024_odml.rope.impl_162).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 870 (prefill_1024_odml.runtime_bmm.impl_164).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 871 (prefill_1024_odml.runtime_bmm.impl_166).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 880 (prefill_1024_odml.rope.impl_179).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 881 (prefill_1024_odml.rope.impl_180).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 883 (prefill_1024_odml.runtime_bmm.impl_182).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 884 (prefill_1024_odml.runtime_bmm.impl_183).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 893 (prefill_1024_odml.rope.impl_194).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 894 (prefill_1024_odml.rope.impl_195).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 896 (prefill_1024_odml.runtime_bmm.impl_197).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 897 (prefill_1024_odml.runtime_bmm.impl_199).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 906 (prefill_1024_odml.rope.impl_212).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 907 (prefill_1024_odml.rope.impl_213).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 909 (prefill_1024_odml.runtime_bmm.impl_215).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 910 (prefill_1024_odml.runtime_bmm.impl_217).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 919 (prefill_1024_odml.rope.impl_230).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 920 (prefill_1024_odml.rope.impl_231).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 922 (prefill_1024_odml.runtime_bmm.impl_233).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 923 (prefill_1024_odml.runtime_bmm.impl_235).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 932 (prefill_1024_odml.rope.impl_248).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 933 (prefill_1024_odml.rope.impl_249).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 3 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 935 (prefill_1024_odml.runtime_bmm.impl_251).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 936 (prefill_1024_odml.runtime_bmm.impl_253).
+12-22 14:57:33.106 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 944 (prefill_1024_odml.rope.impl_265).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 951 (prefill_128_odml.rope.impl).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 952 (prefill_128_odml.rope.impl_7).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 954 (prefill_128_odml.runtime_bmm.impl).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 955 (prefill_128_odml.runtime_bmm.impl_14).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 964 (prefill_128_odml.rope.impl_27).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 965 (prefill_128_odml.rope.impl_28).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 967 (prefill_128_odml.runtime_bmm.impl_30).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 968 (prefill_128_odml.runtime_bmm.impl_32).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 977 (prefill_128_odml.rope.impl_45).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 978 (prefill_128_odml.rope.impl_46).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 980 (prefill_128_odml.runtime_bmm.impl_48).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 981 (prefill_128_odml.runtime_bmm.impl_50).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 990 (prefill_128_odml.rope.impl_63).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 991 (prefill_128_odml.rope.impl_64).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 993 (prefill_128_odml.runtime_bmm.impl_66).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 994 (prefill_128_odml.runtime_bmm.impl_68).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1003 (prefill_128_odml.rope.impl_83).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1004 (prefill_128_odml.rope.impl_84).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1006 (prefill_128_odml.runtime_bmm.impl_94).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1007 (prefill_128_odml.runtime_bmm.impl_95).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1016 (prefill_128_odml.rope.impl_107).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1017 (prefill_128_odml.rope.impl_108).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1019 (prefill_128_odml.runtime_bmm.impl_110).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1020 (prefill_128_odml.runtime_bmm.impl_112).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1029 (prefill_128_odml.rope.impl_125).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1030 (prefill_128_odml.rope.impl_126).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1032 (prefill_128_odml.runtime_bmm.impl_128).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1033 (prefill_128_odml.runtime_bmm.impl_130).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1042 (prefill_128_odml.rope.impl_143).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1043 (prefill_128_odml.rope.impl_144).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1045 (prefill_128_odml.runtime_bmm.impl_146).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1046 (prefill_128_odml.runtime_bmm.impl_148).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1055 (prefill_128_odml.rope.impl_161).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1056 (prefill_128_odml.rope.impl_162).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1058 (prefill_128_odml.runtime_bmm.impl_164).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1059 (prefill_128_odml.runtime_bmm.impl_166).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1068 (prefill_128_odml.rope.impl_179).
+12-22 14:57:33.107 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1069 (prefill_128_odml.rope.impl_180).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1071 (prefill_128_odml.runtime_bmm.impl_182).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1072 (prefill_128_odml.runtime_bmm.impl_183).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1081 (prefill_128_odml.rope.impl_194).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1082 (prefill_128_odml.rope.impl_195).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1084 (prefill_128_odml.runtime_bmm.impl_197).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1085 (prefill_128_odml.runtime_bmm.impl_199).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1094 (prefill_128_odml.rope.impl_212).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1095 (prefill_128_odml.rope.impl_213).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1097 (prefill_128_odml.runtime_bmm.impl_215).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1098 (prefill_128_odml.runtime_bmm.impl_217).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1107 (prefill_128_odml.rope.impl_230).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1108 (prefill_128_odml.rope.impl_231).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1110 (prefill_128_odml.runtime_bmm.impl_233).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1111 (prefill_128_odml.runtime_bmm.impl_235).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1120 (prefill_128_odml.rope.impl_248).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1121 (prefill_128_odml.rope.impl_249).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 13 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1123 (prefill_128_odml.runtime_bmm.impl_251).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 2 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1124 (prefill_128_odml.runtime_bmm.impl_253).
+12-22 14:57:33.108 18768 18768 I tflite  : Replacing 15 out of 17 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1132 (prefill_128_odml.rope.impl_265).
+12-22 14:57:33.124 18768 18768 W native  : W0000 00:00:1797980253.124467   18768 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+12-22 14:57:33.124 18768 18768 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+12-22 14:57:33.124 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=embedder, subgraph_index=0, num_tensors=16, num_inputs=1, num_outputs=1, num_ops=8
+12-22 14:57:33.124 18768 18768 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:57:33.124 18768 18768 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-22 14:57:33.124 18768 18768 I litert  : [compiled_model.cc:994] External weight loader: 1 external constants mapped for compilation
+12-22 14:57:33.124 18768 18768 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:57:33.126 18768 18768 I tflite  : Replacing 2 out of 8 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=eoa, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-22 14:57:33.126 18768 18768 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:57:33.126 18768 18768 I litert  : [compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=eoi, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-22 14:57:33.126 18768 18768 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:57:33.126 18768 18768 I litert  : [compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:113]   signature=per_layer_embedder, subgraph_index=0, num_tensors=83, num_inputs=1, num_outputs=1, num_ops=42
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:57:33.126 18768 18768 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=4096, signature_prefix=null
+12-22 14:57:33.126 18768 18768 I litert  : [compiled_model.cc:994] External weight loader: 35 external constants mapped for compilation
+12-22 14:57:33.126 18768 18768 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:57:33.170 18768 18768 I tflite  : Replacing 1 out of 42 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+12-22 14:57:33.178 18768 18768 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:57:33.178 18768 18768 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:57:33.178 18768 18768 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000074116d45d0, name=LiteRT GPU
+12-22 14:57:33.178 18768 18768 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-22 14:57:33.178 18768 18768 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000074116d4170, name=YNNPackAccelerator
+12-22 14:57:33.178 18768 18768 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:57:33.178 18768 18768 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000074116d4e20, name=CpuAccelerator
+12-22 14:57:33.178 18768 18768 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:57:33.178 18768 18768 I native  : I0000 00:00:1797980253.178821   18768 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:57:33.179 18768 18768 W native  : W0000 00:00:1797980253.179397   18768 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+12-22 14:57:33.179 18768 18768 I native  : I0000 00:00:1797980253.179419   18768 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:57:33.189 18768 18768 I tflite  : Replacing 1234 out of 1587 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 179 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.194 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.195 18768 18768 I tflite  : Replacing 1 out of 442 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 3 (prefill_128).
+12-22 14:57:33.539  2136  2917 I thermal_core: pivot(AP) : 291, skin : 300
+12-22 14:57:33.539  2136  2917 I vendor.samsung.hardware.thermal-service: index = -12.200000
+12-22 14:57:33.539  2136  2917 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-22 14:57:33.588  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:33.608 18768 18768 I tflite  : Replacing 2366 out of 3103 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 366 partitions for subgraph 0 (decode).
+12-22 14:57:33.623 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.623 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.623 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.623 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.623 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.623 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.624 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.625 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.625 18768 18768 I tflite  : Replacing 1 out of 920 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 (decode).
+12-22 14:57:33.672  1155  1158 D io_stats: !@ cpu-boost: status(ON), traffic_level(2), io_cpus(0xfb), boosted_cpus(0xfb), set_freq(2000000)
+12-22 14:57:33.704 18768 18768 I native  : I0000 00:00:1797980253.704756   18768 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:57:33.753 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:33.756  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:57:33.760  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:33.761  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: NoPreference
+12-22 14:57:33.761  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:33.762  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:57:33.781  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:57:33.785  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:34.002 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:34.006  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:57:34.010  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:34.011  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: Normal
+12-22 14:57:34.011  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:34.012  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:57:34.082  2119  2344 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:57:34.090  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:34.540  2136  2917 I thermal_core: pivot(AP) : 310, skin : 300
+12-22 14:57:34.540  2136  2917 I vendor.samsung.hardware.thermal-service: index = -7.600000
+12-22 14:57:34.540  2136  2917 I vendor.samsung.hardware.thermal-service: 7 / 10
+12-22 14:57:34.590  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:34.711  2891 20936 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 3178, isSameBssidAndFreq true
+12-22 14:57:34.753 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:34.758  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:57:34.762  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:34.762  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: NoPreference
+12-22 14:57:34.762  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:34.762  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:57:34.783  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:57:34.787  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:34.802  1155  1155 D io_stats: !@   8,0 r 434895 29859548 w 240602 26317412 d 23055 17884604 f 7352 34535 iot 55916 0 th 0 0 0 pt 0 inp 0 0 9744.299
+12-22 14:57:34.802  1155  1155 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(18768) 102832 litert_lm_advan:normal(18768) 32 rkstack.process:normal(6029) 12
+12-22 14:57:34.802  1155  1155 D io_stats: !@ Write_top(KB): f2fs_ckpt-254:6:/(1444) 40 kworker/u33:4:/(15954) 28 kworker/5:1:/(18727) 24
+12-22 14:57:34.986  2891  8263 D PowerManagerService: [api] setMasterBrightnessLimit : lowerLimit : -1  upperLimit : 1275  mMasterBrightnessLimitPeriod : 200 (uid: 1000 pid: 7894)
+12-22 14:57:34.986  2891  3415 D PowerManagerService: [api] BrightnessLimitRunnable done
+12-22 14:57:35.004 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:35.008  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:57:35.012  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:35.012  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: Normal
+12-22 14:57:35.012  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:35.013  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:57:35.083  2119  2344 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:57:35.091  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:35.541  2136  2917 I thermal_core: pivot(AP) : 327, skin : 300
+12-22 14:57:35.541  2136  2917 I vendor.samsung.hardware.thermal-service: index = 0.400000
+12-22 14:57:35.541  2136  2917 I vendor.samsung.hardware.thermal-service: 8 / 10
+12-22 14:57:35.592  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:35.700  2073  5806 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):116,u(bl):100,if:116,sm:0,si:0,ps:0(N:8)
+12-22 14:57:35.754 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:35.759  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:57:35.763  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:35.763  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: NoPreference
+12-22 14:57:35.764  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:35.764  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:57:35.784  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:57:35.788  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:36.002 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:36.005  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:57:36.009  2181  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:36.009  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: Normal
+12-22 14:57:36.010  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:36.010  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:57:36.081  2119  2344 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:57:36.093  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:36.542  2136  2917 I thermal_core: pivot(AP) : 341, skin : 300
+12-22 14:57:36.542  2136  2917 I vendor.samsung.hardware.thermal-service: index = 11.200000
+12-22 14:57:36.542  2136  2917 I vendor.samsung.hardware.thermal-service: 9 / 10
+12-22 14:57:36.594  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:36.739  1155  1158 D io_stats: !@ cpu-boost: status(OFF), traffic_level(0), io_cpus(0x0), boosted_cpus(0x0), set_freq(0)
+12-22 14:57:36.754 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:36.756  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:57:36.760  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:36.760  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: NoPreference
+12-22 14:57:36.761  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:36.761  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:57:36.781  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:57:36.785  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:37.002 15949 15949 I VRI[BackdropActivity]@573c178: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@573c178
+12-22 14:57:37.006  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:57:37.010  2181  2816 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:57:37.011  2181  2181 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_15949#240] setFrameRateCategory: Normal
+12-22 14:57:37.012  2891  3087 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:57:37.013  2891  3087 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:57:37.065 20713 20713 I wpa_supplicant: nl80211: Vendor event: wiphy=0 vendor_id=0x1374 subcmd=182
+12-22 14:57:37.066  2710 20710 D LOWI-9.0.1.132: [LOWI-Scan] wait_event:Wait done with Cmd 103
+12-22 14:57:37.066  2710 20710 D LOWI-9.0.1.132: [LOWI-Scan] do_listen_events: Rcvd valid Netlink Cmd 0 Err 0
+12-22 14:57:37.066  2075 20709 I WifiHAL : event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xb6
+12-22 14:57:37.067  2573  2573 I cnss-daemon: nl80211 response handler invoked
+12-22 14:57:37.067  2573  2573 I cnss-daemon: nl80211_response_handler: cmd 103, vendorID 4980, subcmd 182  received
+12-22 14:57:37.068  2891  5552 D ConnectivityService: reportNetworkActive, notify 3 listeners
+12-22 14:57:37.070 31229 17305 D ConnectivityManager: StackLog: [android.net.ConnectivityManager.reportNetworkConnectivity(ConnectivityManager.java:3685)] [cqlh.a(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):15)] [cqoc.m(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):6)] [cqmk.b(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):501)] [cqnp.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):13)] [cqon.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):6)] [ifrj.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):23)] [buba.d(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):50)] [buba.c(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):5)] [buba.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):32)] [java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1154)] [java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:652)] [buhe.run(:com.google.android.gms@264633035@26.46.33 (260400-1025939565):8)] [java.lang.Thread.run(Thread.java:1563)]
+12-22 14:57:37.072  2891  8263 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:57:37.072  2891  8263 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:57:37.082  2119  2344 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:57:37.085 18768 18768 I native  : I0000 00:00:1797980257.085944   18768 litert_lm_lib.cc:261] Captured model output: Imagine a computer or a device (like your phone, smart watch, or a specialized chip) that has the ability to **learn and make smart decisions right on its own, without needing to constantly send that information to a big, faraway server (like Google or Amazon's main data center).**
+12-22 14:57:37.085 18768 18768 I native  : 
+12-22 14:57:37.085 18768 18768 I native  : That's essentially what **On-Device AI** means.
+12-22 14:57:37.085 18768 18768 I native  : 
+12-22 14:57:37.085 18768 18768 I native  : Here's a breakdown using simple analogies:
+12-22 14:57:37.085 18768 18768 I native  : 
+12-22 14:57:37.085 18768 18768 I native  : ---
+12-22 14:57:37.085 18768 18768 I native  : 
+12-22 14:57:37.085 18768 18768 I native  : ### 🧠 Traditional AI vs. On-Device AI
+12-22 14:57:37.085 18768 18768 I native  : 
+12-22 14:57:37.085 18768 18768 I native  : **1. Traditional AI (The Big Cloud):**
+12-22 14:57:37.085 18768 18768 I native  : * **How it works:** You take a picture, send that picture over the internet
+12-22 14:57:37.085 18768 18768 I native  : 
+12-22 14:57:37.086 18768 18768 I native  : I0000 00:00:1797980257.086033   18768 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:57:37.086 18768 18768 I native  :   Init Phases (7):
+12-22 14:57:37.086 18768 18768 I native  :     - Init Conversation: 0.05 ms
+12-22 14:57:37.086 18768 18768 I native  :     - Init Executor: 183.15 ms
+12-22 14:57:37.086 18768 18768 I native  :     - Init LLM metadata: 0.02 ms
+12-22 14:57:37.086 18768 18768 I native  :     - Init Model assets: 0.59 ms
+12-22 14:57:37.086 18768 18768 I native  :     - Init Tokenizer: 74.10 ms
+12-22 14:57:37.086 18768 18768 I native  :     - Init Total: 183.87 ms
+12-22 14:57:37.086 18768 18768 I native  : --------------------------------------------------
+12-22 14:57:37.086 18768 18768 I native  :   Time to first token: 0.44 s
+12-22 14:57:37.086 18768 18768 I native  :   Init to first token: 0.71 s
+12-22 14:57:37.086 18768 18768 I native  : --------------------------------------------------
+12-22 14:57:37.086 18768 18768 I native  :   Prefill Turns (Total 1 turns):
+12-22 14:57:37.086 18768 18768 I native  :     Prefill Turn 1: Processed 20 tokens in 409.063594ms duration.
+12-22 14:57:37.086 18768 18768 I native  :       Prefill Speed: 48.89 tokens/sec.
+12-22 14:57:37.086 18768 18768 I native  : --------------------------------------------------
+12-22 14:57:37.086 18768 18768 I native  :   Decode Turns (Total 1 turns):
+12-22 14:57:37.086 18768 18768 I native  :     Decode Turn 1: Processed 128 tokens in 3.496979218s duration.
+12-22 14:57:37.086 18768 18768 I native  :       Decode Speed: 36.60 tokens/sec.
+12-22 14:57:37.086 18768 18768 I native  : --------------------------------------------------
+12-22 14:57:37.086 18768 18768 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:57:37.086 18768 18768 I native  :     No text to token ids turns recorded.
+12-22 14:57:37.086 18768 18768 I native  : --------------------------------------------------
+12-22 14:57:37.096  2891  5656 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:57:37.132 18768 18768 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000741160a910, name=CpuAccelerator
+12-22 14:57:37.132 18768 18768 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000741160aa60, name=YNNPackAccelerator
+12-22 14:57:37.155 18768 18768 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000074116d4e20, name=CpuAccelerator
+12-22 14:57:37.155 18768 18768 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000074116d4170, name=YNNPackAccelerator
+12-22 14:57:37.155 18768 18768 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000074116d45d0, name=LiteRT GPU
+12-22 14:57:37.407  2891 18806 D WifiConnectivityMonitor.DnsThread:  [|205] [] [] []
+12-22 14:57:37.407  2891  5712 D WifiConnectivityMonitor.NetworkStatsAnalyzer: DNS resultType : 0, responseTime : 205
+12-22 14:57:37.408  2891  5710 D OpenNetworkQos[4.00]: updateBssidLatestDnsResultType - result: 0
+12-22 14:57:37.408  2891  5710 D OpenNetworkQos[4.00]: updateBssidNoInternet: mBssidNoInternet = false
+12-22 14:57:37.408  2891  5710 D OpenNetworkQos[4.00]: getOpenNetworkQosNoInternetStatus: false
+12-22 14:57:37.408  2891  5710 D OpenNetworkQos[4.00]: getOpenNetworkQosScores: 30 0 0 
+12-22 14:57:37.408  2891  5710 I WifiProfileShare: network QoS data was changed (internet), updateQoSData networkType: true, qosData: false
+12-22 14:57:37.408  2891  7171 V WifiProfileShare.Caster: update wips network, size: 0
+12-22 14:57:37.408  2891  7171 D WifiProfileShare: nearby scanning settings run
+12-22 14:57:37.409  2891  7171 D WifiProfileShare: network score provider settings enabled
+12-22 14:57:37.409  2891  7171 D OpenNetworkQos[4.00]: getOpenNetworkQosScores: 30 0 0 
+12-22 14:57:37.409  2891  7171 D OpenNetworkQos[4.00]: getOpenNetworkQosNoInternetStatus: false
+12-22 14:57:37.409  2891  7171 I WifiProfileShare.Caster: current network type: 0, score: [30, 0, 0]
+12-22 14:57:37.409  2891  7171 V WifiProfileShare.Cache: update network score <mac>
+12-22 14:57:37.409  2891  7171 D WifiProfileShare.ScanMatcher: getMcfDataList size:3
+12-22 14:57:37.409  2891  7171 I WifiProfileShare.Caster: qos data was updated , before:type:QOS, pBssid:<mac-part>, qosData:64 after:type:QOS, pBssid:<mac-part>, qosData:64
+12-22 14:57:37.410  2891  7171 I [MCFSDK_android_1.3.7026]_4_McfCasterImpl: isNetworkEnabled - type : 1 ret : true
+12-22 14:57:37.410  2891  7171 D WifiProfileShare.McfCast: -ME--- mIsNetworkEnabled :true
+12-22 14:57:37.410  2891  7171 D WifiProfileShare.McfCast: updateQoSData ignored, same contents
+12-22 14:57:37.410  2891  7171 D WifiProfileShare.MCF: success update QosData !
+12-22 14:57:37.410  2891  7171 I [MCFSDK_android_1.3.7026]_4_McfCasterImpl: isNetworkEnabled - type : 1 ret : true
+12-22 14:57:37.410  2891  7171 D WifiProfileShare.McfCast: -ME--- mIsNetworkEnabled :true
+12-22 14:57:37.410  2891  7171 D WifiProfileShare.McfCast: -ME--- updatePasswordDate pwdData size:3
+12-22 14:57:37.528  2073  5806 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.667,0.565,0.134, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:57:37.544  2136  2917 I thermal_core: pivot(AP) : 348, skin : 300
+12-22 14:57:37.544  2136  2917 I vendor.samsung.hardware.thermal-service: index = 23.400000
+12-22 14:57:37.544  2136  2917 I vendor.samsung.hardware.thermal-service: 10 / 10
+12-22 14:57:37.563  7894  8746 I SDHMS:x : SIOP:: AP:348 BAT:286 USB:281 CHG:311 PA:351 WIFI:300 CF:295 BLK:0 SUBBAT:0 LRPTHM:306 SKIN:308 SKINF:308 SKINB:301 LRP:308 LRF:308 LRB:301 APT:306 APR:300 RCV:295 SPK:281 CHGF:306 CHGR:292 MEMF:308 MEMR:301 WIFIF:300 WIFIR:298 VAP:296 VWIFI:292 AMB2:262 NNP:301 OOD:50 AVGCUR:1 AVGSYS:60 POWER:4
+12-22 14:57:37.564  7894  8746 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:57:37.564  2152 16846 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:57:37.564  2076  2081 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:57:37.565  2076  2081 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:57:37.565  2076  2081 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:57:37.565  2076  2081 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:57:37.565  2076  2081 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:57:37.565  2152 16846 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:57:37.565  2152 16846 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:57:37.565  7894  8746 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=30
+12-22 14:57:37.565  2152 16846 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=30
+12-22 14:57:37.565  2076  2081 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:57:37.565  2076  2081 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:57:37.565  2076  2081 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 30
+12-22 14:57:37.565  2076  2081 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:57:37.565  2076  2081 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:57:37.566  2152 16846 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:57:37.566  2152 16846 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 

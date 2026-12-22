@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "id": "56d4b90b-01fa-563a-936e-14afcb91c573",
+  "runtime": "litert-lm-gpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+  "model": {
+    "id": "litert-community/LFM3-1.7B-LiteRT",
+    "quantization": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
+    "file": "litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+    "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+    "bytes": 1443627008
+  },
+  "task": "short-chat",
+  "timestamp": "2026-12-22T22:42:50Z",
+  "device": {
+    "modelIdentifier": "SM-S942U1",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-01-01",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 1.0,
+    "batteryState": "charging",
+    "serialSha256": "1f0e24411bd54fc777dfb0e2807af442949266e155e7eb447b41041d3c767a99",
+    "ddp": {
+      "deviceId": "m1q-36",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serial": "RFGL319PEWA"
+    }
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3187.2,
+        "start": 3187.2,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 3398.4,
+        "start": 3398.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": "bundle-default",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 7.0,
+    "exitCode": 0,
+    "engineCache": {
+      "xnnpackWeightCache": "absent",
+      "gpuCache": "loaded"
+    },
+    "backendRegistered": [
+      "Choose backend: gpu",
+      "max_tokens: 0",
+      "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
+      "Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.",
+      "RegisterAccelerator: ptr=<addr>, name=YNNPackAccelerator",
+      "YNNPACK CPU accelerator registered.",
+      "RegisterAccelerator: ptr=<addr>, name=CpuAccelerator",
+      "XNNPACK CPU accelerator registered.",
+      "Replacing 432 out of 432 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_1024).",
+      "Replacing 432 out of 432 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_256).",
+      "Replacing 432 out of 432 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (prefill_64).",
+      "Replacing 432 out of 432 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 3 (prefill_16).",
+      "Replacing 432 out of 432 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 4 (prefill_4).",
+      "Replacing 406 out of 406 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 5 (prefill_1).",
+      "Replacing 406 out of 406 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 6 (decode)."
+    ],
+    "engineBuild": "v0.21.0-pregpu",
+    "gpuAccelerator": "prebuilt-dynamic",
+    "gpuAcceleratorLine": "INFO: [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.",
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "6512dc58-a242-5d2f-a7cb-17a49029d743",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 28.0,
+    "batteryTemperatureFinalC": 28.0,
+    "batteryLevelFinal": 1.0,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 128,
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+    "allocationWitnessTokens": [
+      0
+    ],
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped",
+      "cpu-capped-at-start"
+    ],
+    "ddp": {
+      "sessionId": "session-7eaf444d",
+      "jobId": "9c32eeb9-9cfe-4e8d-b323-5f10a5fbb977",
+      "executionId": "728ce361-7e08-3b7e-aaa4-71ad7d8487f1",
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serial": "RFGL319PEWA",
+      "product": "m1q",
+      "jobStartTime": "2026-12-22T22:37:29.671Z",
+      "jobEndTime": "2026-12-22T22:43:13.191Z",
+      "executionStartTime": "2026-12-22T22:38:10.382Z",
+      "executionEndTime": "2026-12-22T22:43:09.703Z",
+      "executionTimeout": "3600s",
+      "resultType": "PASSED",
+      "runIndex": 3
+    },
+    "iterationIndex": 1,
+    "regime": "cold-process",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 472,
+      "distinctWords": 71,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "c70febc4e5b56121965db7c090caf26b183605a0a7b4b004b64b22dae8f0250a"
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 160.0,
+    "promptTokensPerSecond": 164.14,
+    "decodeTokensPerSecond": 36.83,
+    "promptTokenCount": 21,
+    "generatedTokenCount": 128,
+    "coldRun": true,
+    "harnessStamp": "2026-08-android-cli-v1+ddp-route-c",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 530.12109375,
+    "memoryPeakResidentMB": 1074.5625
+  },
+  "provenance": {
+    "rawLog": "litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_short-chat_2026-12-22T22-42-50_run3.log",
+    "harness": "android/ddp/run_ddp.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024; the host process only: the device's buffers (HTP0 / OpenCL: weights, KV cache, compute) are not in VmRSS / VmHWM",
+    "modelShaSource": "device",
+    "ddpSessionDir": "ddp/session-7eaf444d/j14-litert-lm-gpu-LFM3-1-7B-LiteRT-short-chat/execution-000",
+    "wrapper": "android/ddp/ddp_cell.sh",
+    "wrapperSha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+    "decodedText": "litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_short-chat_2026-12-22T22-42-50_run3_iter1.decoded.txt"
+  }
+}

@@ -1,0 +1,53 @@
+date: Tue Dec 22 14:19:43 PST 2026
+epoch: 1797977983
+ro.product.model: SM-S942U1
+ro.product.device: m1q
+ro.build.fingerprint: samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys
+ro.serialno: RFGL319N3SE
+ro.build.version.release: 16
+ro.build.version.security_patch: 2026-01-01
+ro.soc.model: SM8850
+kernel: Linux localhost 6.12.30-android16-5-p595aaaa-abogkiS942USQU1AZAD-4k #1 SMP PREEMPT Tue Jan 13 09:51:35 UTC 2026 aarch64 Toybox
+taskset: /system/bin/taskset
+timeout: /system/bin/timeout
+cell: litert-lm-gpu_litert-community_Qwen3.5-0.8B_short-chat
+argc: 24
+arg: --runs=3
+arg: --cooldown=120
+arg: --mask=none
+arg: --env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu
+arg: --binname=litert_lm_advanced_main
+arg: --dir=/data/local/tmp/llmbench
+arg: --output_dir=/data/local/tmp/llmbench/ddp-out
+arg: --timeout=1080
+arg: --thermal_wait=600
+arg: --cpucap_wait=0
+arg: --budget=3480
+arg: --cell=litert-lm-gpu_litert-community_Qwen3.5-0.8B_short-chat
+arg: --command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main
+arg: --backend=gpu
+arg: --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+arg: --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt
+arg: --max_output_tokens=128
+arg: --num_iterations=1
+arg: --async=false
+arg: --benchmark
+arg: --benchmark_prefill_tokens=0
+arg: --benchmark_decode_tokens=0
+arg: --use_session=false
+arg: --enable_thinking=false
+sha256:
+sha256sum: /data/local/tmp/llmbench/litert_lm_main: No such file or directory
+sha256sum: /data/local/tmp/llmbench/litert_lm_advanced_main: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama-cli: No such file or directory
+sha256sum: /data/local/tmp/llmbench/llama-bench: No such file or directory
+sha256sum: /data/local/tmp/llmbench/*.so: No such file or directory
+sha256sum: /data/local/tmp/llmbench/engines/*/bin/*: No such file or directory
+sha256sum: /data/local/tmp/llmbench/engines/*/lib/*.so: No such file or directory
+sha256sum: /data/local/tmp/llmbench/executorch-*/*: No such file or directory
+2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main
+bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main
+3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so
+6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9  /data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so
+61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35  /data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50  /data/local/tmp/llmbench/prompts/short-chat.txt

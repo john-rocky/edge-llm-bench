@@ -1,0 +1,32 @@
+1797979657 ddp_cell.sh start cell=litert-lm-cpu_litert-community_Qwen3-4B_long-context-1024-gen256__ctx2048_file603f2522a496602ec0d73d9fe7963848e8e66616addc2f5e982ec91b4be07010 runs=3 cooldown=300 mask=none timeout=960 budget=3480
+1797979659 provenance written
+1797979659 run 1 start
+1797979730 run 1 end exit=0
+1797979730 cooldown 300 s
+1797980030 run 2 start
+1797980098 run 2 end exit=0
+1797980098 cooldown 300 s
+1797980398 run 3 start
+1797980463 run 3 end exit=0
+1797980463 all runs finished
+total 2184
+-rw-rw-rw- 1 shell shell   2849 2026-12-22 14:47 provenance.txt
+-rw-rw-rw- 1 shell shell  80880 2026-12-22 14:48 run1.engine.txt
+-rw-rw-rw- 1 shell shell      0 2026-12-22 14:47 run1.err
+-rw-rw-rw- 1 shell shell      2 2026-12-22 14:48 run1.exit
+-rw-rw-rw- 1 shell shell  89391 2026-12-22 14:48 run1.log
+-rw-rw-rw- 1 shell shell  23314 2026-12-22 14:48 run1.state
+-rw-rw-rw- 1 shell shell 652423 2026-12-22 14:48 run1_logcat.txt
+-rw-rw-rw- 1 shell shell  56346 2026-12-22 14:54 run2.engine.txt
+-rw-rw-rw- 1 shell shell      0 2026-12-22 14:53 run2.err
+-rw-rw-rw- 1 shell shell      2 2026-12-22 14:54 run2.exit
+-rw-rw-rw- 1 shell shell  64453 2026-12-22 14:54 run2.log
+-rw-rw-rw- 1 shell shell  23304 2026-12-22 14:54 run2.state
+-rw-rw-rw- 1 shell shell 498134 2026-12-22 14:54 run2_logcat.txt
+-rw-rw-rw- 1 shell shell  56344 2026-12-22 15:01 run3.engine.txt
+-rw-rw-rw- 1 shell shell      0 2026-12-22 14:59 run3.err
+-rw-rw-rw- 1 shell shell      2 2026-12-22 15:01 run3.exit
+-rw-rw-rw- 1 shell shell  64276 2026-12-22 15:01 run3.log
+-rw-rw-rw- 1 shell shell  23299 2026-12-22 15:01 run3.state
+-rw-rw-rw- 1 shell shell 567877 2026-12-22 15:01 run3_logcat.txt
+-rw-rw-rw- 1 shell shell    495 2026-12-22 15:01 wrapper.log

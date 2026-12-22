@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "id": "7cb7f877-3af0-5b12-9f7a-aab8d6cb446e",
+  "runtime": "litert-lm-cpu",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/Qwen3-4B",
+    "quantization": "INT4 (mixed, blockwise gs32)",
+    "file": "litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm",
+    "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+    "bytes": 2272935936
+  },
+  "task": "short-chat",
+  "timestamp": "2026-12-22T22:52:45Z",
+  "device": {
+    "modelIdentifier": "SM-S942U1",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-01-01",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 1.0,
+    "batteryState": "charging",
+    "serialSha256": "72daf7e142822a39ba11e41ae51c15d56c09f54d2f9bc6887ca9b0ba4fdd3358",
+    "ddp": {
+      "deviceId": "m1q-36",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serial": "RFGL319PN8R"
+    }
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3187.2,
+        "start": 3187.2,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 3398.4,
+        "start": 3398.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": "bundle-default",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "15",
+    "elapsedSeconds": 14.2,
+    "exitCode": 0,
+    "engineCache": {
+      "xnnpackWeightCache": "loaded",
+      "gpuCache": "absent"
+    },
+    "ynnpackMode": "auto",
+    "ynnpackLines": {
+      "ops": 435,
+      "partitions": 3
+    },
+    "cpuKernels": "ynnpack",
+    "ynnpackRequested": "default",
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "cc178fff-faff-5b12-82b3-1767ad1d72d3",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 26.4,
+    "batteryTemperatureFinalC": 26.4,
+    "batteryLevelFinal": 1.0,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 128,
+    "engineCommand": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+    "allocationWitnessTokens": [
+      0
+    ],
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped",
+      "cpu-capped-at-start"
+    ],
+    "ddp": {
+      "sessionId": "session-544591ea",
+      "jobId": "a77bbaf1-c4d0-4f6d-a62b-893e9be60571",
+      "executionId": "783d3162-9da6-346d-a680-e4e07ad408fa",
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
+      "serial": "RFGL319PN8R",
+      "product": "m1q",
+      "jobStartTime": "2026-12-22T22:46:21.277Z",
+      "jobEndTime": "2026-12-22T22:58:20.900Z",
+      "executionStartTime": "2026-12-22T22:47:06.143Z",
+      "executionEndTime": "2026-12-22T22:58:17.605Z",
+      "executionTimeout": "3600s",
+      "resultType": "PASSED",
+      "runIndex": 2
+    },
+    "iterationIndex": 1,
+    "regime": "cold-process",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 432,
+      "distinctWords": 72,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "3400b22684eeeb6913a297daf535f56ad7f46eae61acd679097f2ffc6605f92c"
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 1250.0,
+    "promptTokensPerSecond": 15.82,
+    "decodeTokensPerSecond": 21.04,
+    "promptTokenCount": 19,
+    "generatedTokenCount": 128,
+    "coldRun": true,
+    "harnessStamp": "2026-08-android-cli-v1+ddp-route-c",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 3791.76953125,
+    "memoryPeakResidentMB": 3797.87109375
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu_litert-community_Qwen3-4B_short-chat_2026-12-22T22-52-45_run2.log",
+    "harness": "android/ddp/run_ddp.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "ddpSessionDir": "ddp/session-544591ea/j21-litert-lm-cpu-Qwen3-4B-short-chat/execution-000",
+    "wrapper": "android/ddp/ddp_cell.sh",
+    "wrapperSha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+    "decodedText": "litert-lm-cpu_litert-community_Qwen3-4B_short-chat_2026-12-22T22-52-45_run2_iter1.decoded.txt"
+  }
+}

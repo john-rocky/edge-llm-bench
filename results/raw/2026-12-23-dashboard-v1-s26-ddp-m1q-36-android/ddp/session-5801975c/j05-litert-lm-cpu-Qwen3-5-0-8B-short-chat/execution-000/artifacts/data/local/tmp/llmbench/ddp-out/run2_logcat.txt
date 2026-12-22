@@ -1,0 +1,443 @@
+--------- beginning of main
+12-22 14:21:35.005  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:35.012  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:21:35.012  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: Normal
+--------- beginning of system
+12-22 14:21:35.016  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:35.016  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 239
+12-22 14:21:35.016  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:35.087  2086  2370 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:35.159  7184  7184 I native  : I0000 00:00:1797978095.158952    7184 litert_lm_lib.cc:917] Choose backend: cpu
+12-22 14:21:35.159  7184  7184 I native  : I0000 00:00:1797978095.159045    7184 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+12-22 14:21:35.159  7184  7184 I native  : backend_config:
+12-22 14:21:35.159  7184  7184 I native  : kv_increment_size: 16
+12-22 14:21:35.159  7184  7184 I native  : prefill_chunk_size: -1
+12-22 14:21:35.159  7184  7184 I native  : number_of_threads: 4
+12-22 14:21:35.159  7184  7184 I native  : enable_ynnpack: auto
+12-22 14:21:35.159  7184  7184 I native  : 
+12-22 14:21:35.159  7184  7184 I native  : max_tokens: 0
+12-22 14:21:35.159  7184  7184 I native  : activation_data_type: Not set
+12-22 14:21:35.159  7184  7184 I native  : max_num_images: 4
+12-22 14:21:35.159  7184  7184 I native  : lora_rank: 0
+12-22 14:21:35.159  7184  7184 I native  : pad_token_id: -1
+12-22 14:21:35.159  7184  7184 I native  : cache_dir: 
+12-22 14:21:35.159  7184  7184 I native  : cache_file: Not set
+12-22 14:21:35.159  7184  7184 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:21:35.159  7184  7184 I native  : litert_compiler_lib_dir: Not set
+12-22 14:21:35.159  7184  7184 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+12-22 14:21:35.159  7184  7184 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:21:35.159  7184  7184 I native  : 
+12-22 14:21:35.159  7184  7184 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:21:35.159  7184  7184 I native  : num_output_candidates: 1
+12-22 14:21:35.159  7184  7184 I native  : configure_magic_numbers: true
+12-22 14:21:35.159  7184  7184 I native  : allow_context_length_expansion: false
+12-22 14:21:35.159  7184  7184 I native  : verify_magic_numbers: false
+12-22 14:21:35.159  7184  7184 I native  : clear_kv_cache_before_prefill: true
+12-22 14:21:35.159  7184  7184 I native  : num_logits_to_print_after_decode: 0
+12-22 14:21:35.159  7184  7184 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:21:35.159  7184  7184 I native  : gpu_enable_metal_residency_set: false
+12-22 14:21:35.159  7184  7184 I native  : is_benchmark: true
+12-22 14:21:35.159  7184  7184 I native  : enable_profiling: false
+12-22 14:21:35.159  7184  7184 I native  : preferred_device_substr: 
+12-22 14:21:35.159  7184  7184 I native  : num_threads_to_upload: -1
+12-22 14:21:35.159  7184  7184 I native  : num_threads_to_compile: -1
+12-22 14:21:35.159  7184  7184 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:21:35.159  7184  7184 I native  : convert_weights_on_gpu: true
+12-22 14:21:35.159  7184  7184 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:21:35.159  7184  7184 I native  : optimize_shader_compilation: true
+12-22 14:21:35.159  7184  7184 I native  : cache_compiled_shaders_only: false
+12-22 14:21:35.159  7184  7184 I native  : share_constant_tensors: true
+12-22 14:21:35.159  7184  7184 I native  : sampler_handles_input: true
+12-22 14:21:35.159  7184  7184 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:21:35.159  7184  7184 I native  : hint_waiting_for_completion: Not set
+12-22 14:21:35.159  7184  7184 I native  : gpu_context_low_priority: Not set
+12-22 14:21:35.159  7184  7184 I native  : enable_speculative_decoding: false
+12-22 14:21:35.159  7184  7184 I native  : disable_delegate_clustering: false
+12-22 14:21:35.159  7184  7184 I native  : hint_kernel_batch_size: Not set
+12-22 14:21:35.159  7184  7184 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:21:35.159  7184  7184 I native  : mtp_gating_config: Not set
+12-22 14:21:35.159  7184  7184 I native  : 
+12-22 14:21:35.159  7184  7184 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:21:35.159  7184  7184 I native  : 
+12-22 14:21:35.159  7184  7184 I native  : I0000 00:00:1797978095.159072    7184 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:21:35.159  7184  7184 I native  : I0000 00:00:1797978095.159076    7184 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:21:35.159  7184  7184 I native  : I0000 00:00:1797978095.159080    7184 litert_lm_lib.cc:1281] Creating engine
+12-22 14:21:35.159  7184  7184 W native  : W0000 00:00:1797978095.159928    7184 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:21:35.159  7184  7184 W native  : W0000 00:00:1797978095.159939    7184 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:21:35.159  7184  7184 W native  : W0000 00:00:1797978095.159943    7184 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:35.159  7184  7184 W native  : W0000 00:00:1797978095.159948    7184 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:35.160  7184  7185 W native  : W0000 00:00:1797978095.160162    7185 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:21:35.160  7184  7185 W native  : W0000 00:00:1797978095.160270    7185 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-22 14:21:35.160  7184  7185 W native  : W0000 00:00:1797978095.160299    7185 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-22 14:21:35.162  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:35.174  7184  7184 W native  : W0000 00:00:1797978095.174331    7184 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:21:35.174  7184  7184 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:21:35.174  7184  7184 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b52127c0, name=YNNPackAccelerator
+12-22 14:21:35.174  7184  7184 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:21:35.174  7184  7184 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b5212a60, name=CpuAccelerator
+12-22 14:21:35.174  7184  7184 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=981, num_inputs=52, num_outputs=49, num_ops=509
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-22 14:21:35.175  7184  7184 I litert  : [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:21:35.176  7184  7184 I litert  : [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:21:35.176  7184  7184 I litert  : [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+12-22 14:21:35.176  7184  7184 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:21:35.176  7184  7184 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:21:35.183  7184  7184 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:21:35.183  7184  7184 W libc    : Access denied finding property "ro.chipname"
+12-22 14:21:35.200  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+12-22 14:21:35.200  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+12-22 14:21:35.200  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+12-22 14:21:35.200  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+12-22 14:21:35.201  7184  7184 I tflite  : Replacing 1499 out of 1535 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.212  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.212  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.213  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.213  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.214  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.214  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.214  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.215  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.215  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.215  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.216  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.216  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.216  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.217  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.217  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.218  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.218  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.219  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 0 (prefill_128).
+12-22 14:21:35.228  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+12-22 14:21:35.228  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+12-22 14:21:35.228  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+12-22 14:21:35.228  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+12-22 14:21:35.230  7184  7184 I tflite  : Replacing 1499 out of 1535 node(s) with delegate (YNNPackDelegate) node, yielding 52 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.245  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.245  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.246  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.246  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.246  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.247  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.248  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.248  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.249  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.250  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.250  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.251  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.251  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.252  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.253  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.253  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.254  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.254  7184  7184 I tflite  : Replacing 1 out of 62 node(s) with delegate (YNNPackDelegate) node, yielding 3 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:35.264  7184  7184 E tflite  : external/litert/tflite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+12-22 14:21:35.264  7184  7184 I tflite  : Replacing 1441 out of 1456 node(s) with delegate (YNNPackDelegate) node, yielding 16 partitions for subgraph 2 (decode).
+12-22 14:21:35.282  7184  7184 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-22 14:21:35.282  7184  7184 I tflite  : XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm_1797977966_486539264.xnnpack_cache'.
+12-22 14:21:35.324  7184  7184 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:21:35.324  7184  7184 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:21:35.324  7184  7184 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b524d7e0, name=LiteRT GPU
+12-22 14:21:35.324  7184  7184 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-22 14:21:35.324  7184  7184 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b524e730, name=YNNPackAccelerator
+12-22 14:21:35.324  7184  7184 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:21:35.324  7184  7184 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000070b524eb90, name=CpuAccelerator
+12-22 14:21:35.324  7184  7184 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:21:35.406  3099 19988 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 794, isSameBssidAndFreq true
+12-22 14:21:35.662  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:35.753  2099  3069 I thermal_core: pivot(AP) : 338, skin : 337
+12-22 14:21:35.753  2099  3069 I vendor.samsung.hardware.thermal-service: index = -5.400000
+12-22 14:21:35.753  2099  3069 I vendor.samsung.hardware.thermal-service: 5 / 10
+12-22 14:21:35.755  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:35.758  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:35.763  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:35.763  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: NoPreference
+12-22 14:21:35.763  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:35.764  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:35.774  7184  7184 W native  : W0000 00:00:1797978095.774214    7184 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:21:35.774  7184  7184 W native  : W0000 00:00:1797978095.774313    7184 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:21:35.774  7184  7184 W native  : W0000 00:00:1797978095.774338    7184 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:35.774  7184  7184 W native  : W0000 00:00:1797978095.774368    7184 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:35.774  7184  7184 I native  : I0000 00:00:1797978095.774687    7184 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:21:35.775  7184  7184 I native  : I0000 00:00:1797978095.775579    7184 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:21:35.783  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:35.788  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:35.925 19781 19781 I wpa_supplicant: Heartbeat 240
+12-22 14:21:36.005  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:36.008  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:21:36.013  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:36.013  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: Normal
+12-22 14:21:36.013  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:36.014  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:36.040  1168  1168 D io_stats: !@   8,64 r 701 179204 w 1273 327424 d 0 0 f 0 0 iot 352 0 th 0 0 0 pt 0 inp 0 0 2475.727
+12-22 14:21:36.040  1168  1168 D io_stats: !@   8,0 r 363767 22942180 w 224951 23641436 d 19818 18041296 f 6357 31468 iot 49808 0 th 0 0 0 pt 0 inp 0 0 2475.727
+12-22 14:21:36.084  2086  2370 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:36.163  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:36.664  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:36.754  2099  3069 I thermal_core: pivot(AP) : 356, skin : 337
+12-22 14:21:36.754  2099  3069 I vendor.samsung.hardware.thermal-service: index = -0.200000
+12-22 14:21:36.754  2099  3069 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-22 14:21:36.755  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:36.760  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:36.764  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: NoPreference
+12-22 14:21:36.764  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:36.765  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:36.765  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:36.785  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:36.789  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:36.802  8013  8013 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:0:1285632:3398400:883200:1153536:3187200:787200:222:222:222
+12-22 14:21:37.002  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:37.006  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:21:37.010  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:37.010  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: Normal
+12-22 14:21:37.011  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:37.011  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:37.066  7184  7184 I native  : I0000 00:00:1797978097.066353    7184 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:21:37.082  2086  2370 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:37.164  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:37.664  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:37.753  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:37.755  2099  3069 I thermal_core: pivot(AP) : 370, skin : 337
+12-22 14:21:37.755  2099  3069 I vendor.samsung.hardware.thermal-service: index = 7.800000
+12-22 14:21:37.755  2099  3069 I vendor.samsung.hardware.thermal-service: 7 / 10
+12-22 14:21:37.757  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:37.761  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: NoPreference
+12-22 14:21:37.761  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:37.762  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:37.762  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:37.782  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:37.785  2018  6818 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.543,0.359,2.460, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:21:37.786  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:38.004  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:38.007  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:21:38.011  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:38.011  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: Normal
+12-22 14:21:38.012  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:38.012  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:38.041  1168  1168 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(7184) 1556 kworker/0:2H:/(991) 12 kworker/6:1H:/(229) 4
+12-22 14:21:38.041  1168  1168 D io_stats: !@ Write_top(KB): kworker/u33:5:/(1072) 80
+12-22 14:21:38.083  2086  2370 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:38.164  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:38.436  3099 19988 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 795, isSameBssidAndFreq true
+12-22 14:21:38.665  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:38.754  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:38.757  2099  3069 I thermal_core: pivot(AP) : 382, skin : 337
+12-22 14:21:38.757  2099  3069 I vendor.samsung.hardware.thermal-service: index = 18.200000
+12-22 14:21:38.757  2099  3069 I vendor.samsung.hardware.thermal-service: 8 / 10
+12-22 14:21:38.759  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:38.763  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:38.763  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: NoPreference
+12-22 14:21:38.763  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:38.764  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:38.784  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:38.788  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:39.003  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:39.005  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:21:39.009  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:39.011  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: Normal
+12-22 14:21:39.012  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:39.012  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:39.082  2086  2370 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:39.166  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:39.668  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:39.754  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:39.758  2099  3069 I thermal_core: pivot(AP) : 391, skin : 337
+12-22 14:21:39.758  2099  3069 I vendor.samsung.hardware.thermal-service: index = 30.400000
+12-22 14:21:39.758  2099  3069 I vendor.samsung.hardware.thermal-service: 9 / 2
+12-22 14:21:39.760  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:39.764  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 238
+12-22 14:21:39.764  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: NoPreference
+12-22 14:21:39.765  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:39.765  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:39.775  8013  9652 I SDHMS:x : SIOP:: AP:392 BAT:329 USB:330 CHG:346 PA:385 WIFI:342 CF:336 BLK:0 SUBBAT:0 LRPTHM:347 SKIN:342 SKINF:342 SKINB:335 LRP:342 LRF:342 LRB:335 APT:341 APR:334 RCV:329 SPK:314 CHGF:340 CHGR:332 MEMF:342 MEMR:335 WIFIF:335 WIFIR:332 VAP:339 VWIFI:332 AMB2:311 NNP:339 OOD:30 AVGCUR:0 AVGSYS:94 POWER:0
+12-22 14:21:39.777  8013  9652 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=31
+12-22 14:21:39.777  3099  3099 D SemWifiP2pGoPowerSave: GopsReceiver : received : com.samsung.intent.action.CHECK_SIOP_LEVEL
+12-22 14:21:39.777  3099  3099 I SemWifiP2pGoPowerSave: siop_level = -1
+12-22 14:21:39.777  2124  5986 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=31
+12-22 14:21:39.777  2031  2059 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:21:39.777  2031  2059 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:21:39.777  2031  2059 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 31
+12-22 14:21:39.777  2031  2059 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:21:39.777  2031  2059 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:21:39.778  2018  2018 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
+12-22 14:21:39.778  2124  5986 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:21:39.778  2124  5986 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:21:39.778  2018  2018 I sensors-hal: send_sensor_config_request:661, dt=ambient_light: convert sample_period=200000000 to batch_period=200000
+12-22 14:21:39.778  8013  9652 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=33
+12-22 14:21:39.778  2018  2018 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:21:39.778  2124  5986 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=33
+12-22 14:21:39.778  2031 24409 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:21:39.778  2031 24409 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:21:39.778  2031 24409 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 33
+12-22 14:21:39.778  2031 24409 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:21:39.778  2031 24409 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:21:39.778  2018  2018 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:21:39.778  2124  5986 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:21:39.778  2124  5986 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:21:39.779  2018  6818 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for ambient_light 
+12-22 14:21:39.779  2018  2018 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
+12-22 14:21:39.779  2018  2018 I sensors-hal: batch:376, android.sensor.light/51, period=200000000, max_latency=0 request completed
+12-22 14:21:39.779  2018  2018 D SensorsFlicker: Als_common::setDelay, handle : 1 time : 10000000ns
+12-22 14:21:39.779  2018  2018 D SensorsFlicker: Als_common::enable, handle : 1, mode : 1, en : 1
+12-22 14:21:39.780  2018  7227 D SensorsFlicker: Als_common::sendCommand, send enable command
+12-22 14:21:39.780  3099  8139 D SemContextService: lock : registerCallback
+12-22 14:21:39.780  3099  8139 W CAE     : registerCallback(ContextAwareService.java:188) - [regi 01] Mutex is locked for TEST_FLAT_MOTION
+12-22 14:21:39.780  3099  8139 W CAE     : registerCallback(ContextAwareService.java:195) - [regi 04]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@b7f8292
+12-22 14:21:39.780  3099  8139 W CAE     : getListener(ListenerListManager.java:127) - [getListener1]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@b7f8292
+12-22 14:21:39.780  3099  8139 W CAE     : getListener(ListenerListManager.java:128) - [getListener2]  com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d
+12-22 14:21:39.780  3099  8139 V CAE     : start(ContextProvider.java:128)
+12-22 14:21:39.780  3099  8139 V CAE     : clear(TestFlatMotionRunner.java:126)
+12-22 14:21:39.780  3099  8139 V CAE     : enable(TestFlatMotionRunner.java:102)
+12-22 14:21:39.780  3099  5449 D SensorService: setSContextDataLocked ints length 2 , byte length 4
+12-22 14:21:39.780  3099  5449 D SensorService: setSContextDataLocked 17b1
+12-22 14:21:39.780  2018  2018 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
+12-22 14:21:39.780  2018  2018 I sensors-hal: sendContextData:343, sensor hal 4, (0xb1, 0x17, 0x0, 0x0)
+12-22 14:21:39.780  2018  2018 I sensors-hal: updateActiveSensors:434, enable:177, handle:8, algo:25231360
+12-22 14:21:39.781  2018  2018 I sensors-hal: is_restrict_mode:163, mode:normal
+12-22 14:21:39.781  2018  2018 I sensors-hal: sendContextData:108, device_position 4
+12-22 14:21:39.781  2018  2018 I sensors-hal: acquire_session_interface:169, acquire_session_interface with sensor_id 47 , conn_type 2 
+12-22 14:21:39.781  2018  2018 I sensors-hal: acquire_session_interface:179, returning _shared_instance[SHARED_SENSORHUBS].session
+12-22 14:21:39.781  2018  2018 I sensors-hal: acquire_shared_instance:209, re-use existing connection for type 2 
+12-22 14:21:39.781  2018  2018 I sensors-hal: setCallBacks:349, suid(low=11077485164857655296,high=1320970896291267344) is new. register callbacks
+12-22 14:21:39.781  2018  2018 I sensors-hal: create_sensor_config_request:48, device_position create_sensor_config_request
+12-22 14:21:39.781  2018  2018 I sensors-hal: send_sensor_config_request:661, dt=device_position: convert sample_period=0 to batch_period=0
+12-22 14:21:39.781  2018  2018 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:21:39.781  2018  2018 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:21:39.782  2018  5447 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for device_position 
+12-22 14:21:39.782  2018  2018 I sensors-hal: send_sync_sensor_request:556, takes 1 ms to receive the response with 0
+12-22 14:21:39.783  3099  8139 D CAE     : getFaultDetectionResult(TestFlatMotionRunner.java:139) - true
+12-22 14:21:39.783  3099  8139 I CAE     : notifyCmdProcessResultObserver(ContextProvider.java:627) - CheckResult = 0, Cause = Success
+12-22 14:21:39.785  3099  8139 D CAE     : doCommendProcess(ContextAwareService.java:396) - complete notify the operation result.
+12-22 14:21:39.785  3099  8139 I CAE     : displayUsedCountForService(ContextAwareService.java:460) - totalCnt = 1, serviceCount = 1, subCollectionCount = 0
+12-22 14:21:39.785  3099  8139 D CAE     : showListenerList(ContextAwareService.java:325) - ===== Context Aware Service List =====
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : ACTIVITY_TRACKER_INTERRUPT(1)
+12-22 14:21:39.785  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : ACTIVITY_TRACKER_CURRENT_INFO(1)
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : ACTIVITY_TRACKER_BATCH(1)
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : PEDOMETER(1)
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : SLOCATION_RUNNER(1)
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : CH_LOC_TRIGGER(1)
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : FREE_FALL_DETECTION(1)
+12-22 14:21:39.785  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : TEST_FLAT_MOTION(1)
+12-22 14:21:39.785  3099  8139 W CAE     : registerCallback(ContextAwareService.java:209) - [regi 02] Mutex is unlocked for TEST_FLAT_MOTION
+12-22 14:21:39.785  3099  8139 E SemContext.CaeProvider: setAttribute() : attribute is null!
+12-22 14:21:39.785  3099  8139 D SemContextService: 	.registerCallback : 7, client= com.sec.android.sdhms
+12-22 14:21:39.785  3099  8139 D SemContextService: unlock : registerCallback
+12-22 14:21:39.786  3099  8139 E SensorService: BigData:Pakage) 5 already enabled. 
+12-22 14:21:39.786  8013  8216 I n2      : limitCPUFreq:: freq = 3129600
+12-22 14:21:39.787  8013  8216 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/8013@3, type = 301993986
+12-22 14:21:39.787  2056  2178 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 32132139 [8013 / 3]  HINT :     list : [CPUMaxFreq / 3129600] 
+12-22 14:21:39.789  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:39.835  2018  6818 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):106,u(bl):100,if:106,sm:15,si:0,ps:0(N:8)
+12-22 14:21:39.835  2018  2018 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
+12-22 14:21:39.836  2018  2018 I sensors-hal: batch:376, android.sensor.light/51, period=200000000, max_latency=0 request completed
+12-22 14:21:39.836  3099  8139 E SensorService: BigData:Pakage) 5 already disabled. 
+12-22 14:21:39.836  2018  2018 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
+12-22 14:21:39.836  2018  2018 I sensors-hal: send_sensor_config_request:661, dt=ambient_light: convert sample_period=250000000 to batch_period=250000
+12-22 14:21:39.836  2018  2018 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:21:39.836  2018  2018 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:21:39.837  2018  6818 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for ambient_light 
+12-22 14:21:39.837  2018  2018 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
+12-22 14:21:39.837  2018  2018 I sensors-hal: batch:376, android.sensor.light/51, period=250000000, max_latency=0 request completed
+12-22 14:21:39.857  2018  3491 D SensorsFlicker: Als_common::readEvents, enabled : 1, data : 0.738000, 0.000000, 0.000000, 4.000000, 0.000000, 0.000000, 16384.000000
+12-22 14:21:39.858  2018  2018 D SensorsFlicker: Als_common::setDelay, handle : 1 time : 10000000ns
+12-22 14:21:39.858  2018  2018 D SensorsFlicker: Als_common::enable, handle : 1, mode : 1, en : 0
+12-22 14:21:39.858  2018  7228 D SensorsFlicker: Als_common::sendCommand, send disable command
+12-22 14:21:39.919  2018  5447 I sensors-hal: qsh_conn_event_cb:897, SCHED_FIFO(10) for qmi_cbk
+12-22 14:21:39.919  2018  5447 I sensors-hal: qsh_conn_event_cb:930, event[0] sensor:device_position  Wakeup, msg_id=1025, ts=47721252787
+12-22 14:21:39.919  2018  5447 I sensors-hal: handle_sns_client_event:78, device_position_event: msgid:1025
+12-22 14:21:39.919  2018  5447 I sensors-hal: handle_sns_client_event:97, device_position_event: 3
+12-22 14:21:39.919  2018  5447 I sensors-hal: insert_awaking_events:876, smp2p_event, 12.device_position, msgid:1025
+12-22 14:21:39.920  3099  5445 D CAE     : onGetSensorHubData(SensorHubParserProvider.java:92) - onGetSensorHubData Event [event buffer len :4], AP_WAKEUP
+12-22 14:21:39.920  3099  5445 I CAE     : parse(SensorHubParserProvider.java:188) - buffer size = 4
+12-22 14:21:39.920  3099  5445 I CAE     : parse(SensorHubParserProvider.java:199) - 1, 1, 23, 3,
+12-22 14:21:39.921  3099  5445 D CAE     : display(ContextProvider.java:375) - ================= TEST_FLAT_MOTION =================
+12-22 14:21:39.921  3099  5445 I CAE     : display(ContextProvider.java:391) - Action=[3]
+12-22 14:21:39.921  3099  5442 D SemContextService: Service.updateContext() : service = Device Position
+12-22 14:21:39.921  3099  8139 D SemContextService: lock : unregisterCallback
+12-22 14:21:39.921  3099  8139 D SemContextService: Service.removeListenerLocked() : listener = com.samsung.android.hardware.context.SemContextService$Listener@3b7fcf2, service = Device Position, used = 0
+12-22 14:21:39.921  3099  8139 W CAE     : unregisterCallback(ContextAwareService.java:230) - [unregi 01] Mutex is locked for TEST_FLAT_MOTION
+12-22 14:21:39.921  3099  8139 W CAE     : getListener(ListenerListManager.java:127) - [getListener1]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@b7f8292
+12-22 14:21:39.921  3099  8139 W CAE     : getListener(ListenerListManager.java:128) - [getListener2]  com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d
+12-22 14:21:39.921  3099  8139 V CAE     : stop(ContextProvider.java:155)
+12-22 14:21:39.921  3099  8139 V CAE     : clear(TestFlatMotionRunner.java:126)
+12-22 14:21:39.921  3099  8139 V CAE     : disable(TestFlatMotionRunner.java:115)
+12-22 14:21:39.921  3099  5449 D SensorService: setSContextDataLocked ints length 2 , byte length 4
+12-22 14:21:39.921  3099  5449 D SensorService: setSContextDataLocked 17b2
+12-22 14:21:39.922  2018  2018 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
+12-22 14:21:39.922  2018  2018 I sensors-hal: sendContextData:343, sensor hal 4, (0xb2, 0x17, 0x0, 0x0)
+12-22 14:21:39.922  2018  2018 I sensors-hal: updateActiveSensors:434, enable:178, handle:8, algo:25231616
+12-22 14:21:39.922  2018  2018 I sensors-hal: sendContextData:108, device_position 4
+12-22 14:21:39.922  2018  2018 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:21:39.922  2018  2018 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:21:39.923  2018  5447 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for device_position 
+12-22 14:21:39.923  2018  2018 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
+12-22 14:21:39.923  3099  8139 D CAE     : getFaultDetectionResult(TestFlatMotionRunner.java:139) - true
+12-22 14:21:39.923  3099  8139 I CAE     : notifyCmdProcessResultObserver(ContextProvider.java:627) - CheckResult = 0, Cause = Success
+12-22 14:21:39.925  3099  8139 D CAE     : doCommendProcess(ContextAwareService.java:396) - complete notify the operation result.
+12-22 14:21:39.925  3099  8139 I CAE     : displayUsedCountForService(ContextAwareService.java:460) - totalCnt = 0, serviceCount = 0, subCollectionCount = 0
+12-22 14:21:39.925  3099  8139 D CAE     : showListenerList(ContextAwareService.java:325) - ===== Context Aware Service List =====
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : ACTIVITY_TRACKER_INTERRUPT(1)
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : ACTIVITY_TRACKER_CURRENT_INFO(1)
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : ACTIVITY_TRACKER_BATCH(1)
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : PEDOMETER(1)
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : SLOCATION_RUNNER(1)
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : CH_LOC_TRIGGER(1)
+12-22 14:21:39.925  3099  8139 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@a24301d, Service : FREE_FALL_DETECTION(1)
+12-22 14:21:39.925  3099  8139 W CAE     : unregisterCallback(ContextAwareService.java:251) - [unregi 02] Mutex is unlocked for TEST_FLAT_MOTION
+12-22 14:21:39.925  3099  8139 D SemContextService: 	.unregisterCallback : 7, client= com.sec.android.sdhms
+12-22 14:21:39.925  3099  8139 D SemContextService: unlock : unregisterCallback
+12-22 14:21:40.003  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:40.006  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:21:40.010  2141  2249 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:40.011  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: Normal
+12-22 14:21:40.011  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:40.012  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:40.082  2086  2370 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:40.169  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:40.410  7184  7184 I native  : I0000 00:00:1797978100.410177    7184 litert_lm_lib.cc:261] Captured model output: In simple terms, **on-device AI** (often called "Local AI" or "Edge AI") is about **doing the heavy lifting right before you use your phone or computer.**
+12-22 14:21:40.410  7184  7184 I native  : 
+12-22 14:21:40.410  7184  7184 I native  : Here is the breakdown:
+12-22 14:21:40.410  7184  7184 I native  : 
+12-22 14:21:40.410  7184  7184 I native  : *   **The Problem:** When a big model (like a smartphone's camera or a computer's AI engine) sends your data to a cloud server, it usually waits for the internet to be ready. If the internet is slow or has an outage, the model will fail, and you lose your picture, voice, or calculations.
+12-22 14:21:40.410  7184  7184 I native  : *   **The Solution:** Instead of sending the data over the internet, the
+12-22 14:21:40.410  7184  7184 I native  : 
+12-22 14:21:40.410  7184  7184 I native  : I0000 00:00:1797978100.410330    7184 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:21:40.410  7184  7184 I native  :   Init Phases (7):
+12-22 14:21:40.410  7184  7184 I native  :     - Init Conversation: 0.09 ms
+12-22 14:21:40.410  7184  7184 I native  :     - Init Executor: 165.20 ms
+12-22 14:21:40.410  7184  7184 I native  :     - Init LLM metadata: 0.01 ms
+12-22 14:21:40.410  7184  7184 I native  :     - Init Model assets: 0.77 ms
+12-22 14:21:40.410  7184  7184 I native  :     - Init Tokenizer: 614.15 ms
+12-22 14:21:40.410  7184  7184 I native  :     - Init Total: 615.57 ms
+12-22 14:21:40.410  7184  7184 I native  : --------------------------------------------------
+12-22 14:21:40.410  7184  7184 I native  :   Time to first token: 0.59 s
+12-22 14:21:40.410  7184  7184 I native  :   Init to first token: 1.91 s
+12-22 14:21:40.410  7184  7184 I native  : --------------------------------------------------
+12-22 14:21:40.410  7184  7184 I native  :   Prefill Turns (Total 1 turns):
+12-22 14:21:40.410  7184  7184 I native  :     Prefill Turn 1: Processed 23 tokens in 562.754583ms duration.
+12-22 14:21:40.410  7184  7184 I native  :       Prefill Speed: 40.87 tokens/sec.
+12-22 14:21:40.410  7184  7184 I native  : --------------------------------------------------
+12-22 14:21:40.410  7184  7184 I native  :   Decode Turns (Total 1 turns):
+12-22 14:21:40.410  7184  7184 I native  :     Decode Turn 1: Processed 128 tokens in 4.064819426s duration.
+12-22 14:21:40.410  7184  7184 I native  :       Decode Speed: 31.49 tokens/sec.
+12-22 14:21:40.410  7184  7184 I native  : --------------------------------------------------
+12-22 14:21:40.410  7184  7184 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:21:40.410  7184  7184 I native  :     No text to token ids turns recorded.
+12-22 14:21:40.410  7184  7184 I native  : --------------------------------------------------
+12-22 14:21:40.490  7184  7184 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b5212a60, name=CpuAccelerator
+12-22 14:21:40.490  7184  7184 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b52127c0, name=YNNPackAccelerator
+12-22 14:21:40.527  7184  7184 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b524eb90, name=CpuAccelerator
+12-22 14:21:40.527  7184  7184 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b524e730, name=YNNPackAccelerator
+12-22 14:21:40.527  7184  7184 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000070b524d7e0, name=LiteRT GPU
+12-22 14:21:40.670  3099  5598 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:40.755  5411  5411 I VRI[BackdropActivity]@991e8c5: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@991e8c5
+12-22 14:21:40.757  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:40.761  2141  3017 I SurfaceFlinger: Current= 240, Period= 240, Distance= 238
+12-22 14:21:40.761  2141  2141 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_5411#227] setFrameRateCategory: NoPreference
+12-22 14:21:40.762  3099  3322 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:40.762  3099  3322 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]

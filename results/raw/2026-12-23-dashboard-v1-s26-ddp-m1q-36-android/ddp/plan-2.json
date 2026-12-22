@@ -1,0 +1,1078 @@
+{
+  "index": 2,
+  "displayName": "elb-2026-12-23-dashboard-v1-s26-ddp-m1q-36-android-s2",
+  "jobs": [
+    {
+      "index": 9,
+      "displayName": "j09-litert-lm-cpu-Qwen3-1-7B-short-chat",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/Qwen3-1.7B",
+        "task": "short-chat",
+        "opts": {
+          "backend": "cpu",
+          "file": "Qwen3_1.7B.litertlm"
+        },
+        "row": "android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm"
+      },
+      "cellId": "litert-lm-cpu litert-community/Qwen3-1.7B short-chat context-tokens=default file=Qwen3_1.7B.litertlm",
+      "stem": "litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat",
+      "arm": "litert-lm-cpu",
+      "runtime": "litert-lm",
+      "backend": "cpu",
+      "engineBuild": null,
+      "recipe": null,
+      "modelId": "litert-community/Qwen3-1.7B",
+      "file": "Qwen3_1.7B.litertlm",
+      "task": "short-chat",
+      "contextTokens": null,
+      "ctxNote": "bundle-default",
+      "budget": 128,
+      "maxTokens": null,
+      "promptVersion": null,
+      "paired": false,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=.",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=.",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-cpu_litert-community_Qwen3-1.7B_short-chat",
+        "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-cpu_litert-community_qwen3-1-7b_short-chat",
+        "runtime": "litert-lm-cpu",
+        "model": "litert-community--qwen3-1-7b",
+        "task": "short-chat",
+        "backend": "cpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 55511896,
+          "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+          "device": "/data/local/tmp/llmbench/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 55881376,
+          "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+          "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "Qwen3_1.7B.litertlm",
+          "bytes": 1754890240,
+          "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461",
+          "device": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461/Qwen3_1.7B.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "short-chat.txt",
+          "bytes": 48,
+          "sha256": "870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50",
+          "device": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50/short-chat.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+      "estimate": {
+        "elapsedSeconds": 6.8,
+        "basis": "max of 3 local SM-S942Q runs at v0.21.0",
+        "jobSeconds": 571,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 10,
+      "displayName": "j10-litert-lm-gpu-Qwen3-1-7B-short-chat",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/Qwen3-1.7B",
+        "task": "short-chat",
+        "opts": {
+          "backend": "gpu",
+          "engine-build": "v0.21.0-pregpu",
+          "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+        },
+        "row": "android litert-lm litert-community/Qwen3-1.7B short-chat backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+      },
+      "cellId": "litert-lm-gpu litert-community/Qwen3-1.7B short-chat context-tokens=default file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "stem": "litert-lm-gpu_litert-community_Qwen3-1.7B_short-chat",
+      "arm": "litert-lm-gpu",
+      "runtime": "litert-lm",
+      "backend": "gpu",
+      "engineBuild": "v0.21.0-pregpu",
+      "recipe": null,
+      "modelId": "litert-community/Qwen3-1.7B",
+      "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "task": "short-chat",
+      "contextTokens": null,
+      "ctxNote": "bundle-default",
+      "budget": 128,
+      "maxTokens": null,
+      "promptVersion": null,
+      "paired": false,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0-pregpu",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-gpu_litert-community_Qwen3-1.7B_short-chat",
+        "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-gpu_litert-community_qwen3-1-7b_short-chat",
+        "runtime": "litert-lm-gpu",
+        "model": "litert-community--qwen3-1-7b",
+        "task": "short-chat",
+        "backend": "gpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0-pregpu"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 49010896,
+          "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 49381120,
+          "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libLiteRtClGlAccelerator.so",
+          "bytes": 4218336,
+          "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+          "bytes": 977184032,
+          "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+          "device": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "short-chat.txt",
+          "bytes": 48,
+          "sha256": "870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50",
+          "device": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50/short-chat.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+      "estimate": {
+        "elapsedSeconds": 600,
+        "basis": "no local run at v0.21.0-pregpu: default 600 s",
+        "jobSeconds": 3240,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 11,
+      "displayName": "j11-litert-lm-cpu-Qwen3-1-7B-long-context-1024-gen256",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/Qwen3-1.7B",
+        "task": "long-context-1024-gen256",
+        "opts": {
+          "backend": "cpu",
+          "file": "Qwen3_1.7B.litertlm",
+          "context-tokens": "2048"
+        },
+        "row": "android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu file=Qwen3_1.7B.litertlm context-tokens=2048"
+      },
+      "cellId": "litert-lm-cpu litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 file=Qwen3_1.7B.litertlm",
+      "stem": "litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b",
+      "arm": "litert-lm-cpu",
+      "runtime": "litert-lm",
+      "backend": "cpu",
+      "engineBuild": null,
+      "recipe": null,
+      "modelId": "litert-community/Qwen3-1.7B",
+      "file": "Qwen3_1.7B.litertlm",
+      "task": "long-context-1024-gen256",
+      "contextTokens": 2048,
+      "ctxNote": 2048,
+      "budget": 256,
+      "maxTokens": null,
+      "promptVersion": "noref-2026-10-19",
+      "paired": true,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=.",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=.",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-cpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec128bea946399ad698213089593c1c92bf6cc3aa936aded4a6c06a5d959e959b",
+        "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-cpu_litert-community_qwen3-1-7b_long-context-1024-gen",
+        "runtime": "litert-lm-cpu",
+        "model": "litert-community--qwen3-1-7b",
+        "task": "long-context-1024-gen256",
+        "backend": "cpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 55511896,
+          "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+          "device": "/data/local/tmp/llmbench/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 55881376,
+          "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+          "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "Qwen3_1.7B.litertlm",
+          "bytes": 1754890240,
+          "sha256": "e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461",
+          "device": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461/Qwen3_1.7B.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "long-context-1024-gen256.txt",
+          "bytes": 5311,
+          "sha256": "740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe",
+          "device": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+      "estimate": {
+        "elapsedSeconds": 31.4,
+        "basis": "max of 6 local SM-S942Q runs at v0.21.0",
+        "jobSeconds": 681,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 12,
+      "displayName": "j12-litert-lm-gpu-Qwen3-1-7B-long-context-1024-gen256",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/Qwen3-1.7B",
+        "task": "long-context-1024-gen256",
+        "opts": {
+          "backend": "gpu",
+          "engine-build": "v0.21.0-pregpu",
+          "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+          "context-tokens": "2048"
+        },
+        "row": "android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048"
+      },
+      "cellId": "litert-lm-gpu litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "stem": "litert-lm-gpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec4fbc20c4d1b3b32da3fcccb25074d0781318564a574030ed2e64d9cc7e2bb7f",
+      "arm": "litert-lm-gpu",
+      "runtime": "litert-lm",
+      "backend": "gpu",
+      "engineBuild": "v0.21.0-pregpu",
+      "recipe": null,
+      "modelId": "litert-community/Qwen3-1.7B",
+      "file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "task": "long-context-1024-gen256",
+      "contextTokens": 2048,
+      "ctxNote": 2048,
+      "budget": 256,
+      "maxTokens": null,
+      "promptVersion": "noref-2026-10-19",
+      "paired": true,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0-pregpu",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-gpu_litert-community_Qwen3-1.7B_long-context-1024-gen256__ctx2048_filec4fbc20c4d1b3b32da3fcccb25074d0781318564a574030ed2e64d9cc7e2bb7f",
+        "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-gpu_litert-community_qwen3-1-7b_long-context-1024-gen",
+        "runtime": "litert-lm-gpu",
+        "model": "litert-community--qwen3-1-7b",
+        "task": "long-context-1024-gen256",
+        "backend": "gpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0-pregpu"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 49010896,
+          "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 49381120,
+          "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libLiteRtClGlAccelerator.so",
+          "bytes": 4218336,
+          "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+          "bytes": 977184032,
+          "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+          "device": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "long-context-1024-gen256.txt",
+          "bytes": 5311,
+          "sha256": "740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe",
+          "device": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+      "estimate": {
+        "elapsedSeconds": 600,
+        "basis": "no local run at v0.21.0-pregpu: default 600 s",
+        "jobSeconds": 3240,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 13,
+      "displayName": "j13-litert-lm-cpu-LFM3-1-7B-LiteRT-short-chat",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/LFM3-1.7B-LiteRT",
+        "task": "short-chat",
+        "opts": {
+          "backend": "cpu",
+          "file": "LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+        },
+        "row": "android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+      },
+      "cellId": "litert-lm-cpu litert-community/LFM3-1.7B-LiteRT short-chat context-tokens=default file=LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "stem": "litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_short-chat",
+      "arm": "litert-lm-cpu",
+      "runtime": "litert-lm",
+      "backend": "cpu",
+      "engineBuild": null,
+      "recipe": null,
+      "modelId": "litert-community/LFM3-1.7B-LiteRT",
+      "file": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "task": "short-chat",
+      "contextTokens": null,
+      "ctxNote": "bundle-default",
+      "budget": 128,
+      "maxTokens": null,
+      "promptVersion": null,
+      "paired": false,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=.",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=.",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_short-chat",
+        "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-cpu_litert-community_lfm3-1-7b-litert_short-chat",
+        "runtime": "litert-lm-cpu",
+        "model": "litert-community--lfm3-1-7b-litert",
+        "task": "short-chat",
+        "backend": "cpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 55511896,
+          "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+          "device": "/data/local/tmp/llmbench/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 55881376,
+          "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+          "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+          "bytes": 1441677312,
+          "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
+          "device": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3/LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "short-chat.txt",
+          "bytes": 48,
+          "sha256": "870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50",
+          "device": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50/short-chat.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+      "estimate": {
+        "elapsedSeconds": 8.8,
+        "basis": "max of 18 local SM-S942Q runs at v0.21.0",
+        "jobSeconds": 580,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 14,
+      "displayName": "j14-litert-lm-gpu-LFM3-1-7B-LiteRT-short-chat",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/LFM3-1.7B-LiteRT",
+        "task": "short-chat",
+        "opts": {
+          "backend": "gpu",
+          "engine-build": "v0.21.0-pregpu",
+          "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+        },
+        "row": "android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+      },
+      "cellId": "litert-lm-gpu litert-community/LFM3-1.7B-LiteRT short-chat context-tokens=default file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "stem": "litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_short-chat",
+      "arm": "litert-lm-gpu",
+      "runtime": "litert-lm",
+      "backend": "gpu",
+      "engineBuild": "v0.21.0-pregpu",
+      "recipe": null,
+      "modelId": "litert-community/LFM3-1.7B-LiteRT",
+      "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "task": "short-chat",
+      "contextTokens": null,
+      "ctxNote": "bundle-default",
+      "budget": 128,
+      "maxTokens": null,
+      "promptVersion": null,
+      "paired": false,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0-pregpu",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_short-chat",
+        "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-gpu_litert-community_lfm3-1-7b-litert_short-chat",
+        "runtime": "litert-lm-gpu",
+        "model": "litert-community--lfm3-1-7b-litert",
+        "task": "short-chat",
+        "backend": "gpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0-pregpu"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 49010896,
+          "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 49381120,
+          "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libLiteRtClGlAccelerator.so",
+          "bytes": 4218336,
+          "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+          "bytes": 1443627008,
+          "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+          "device": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "short-chat.txt",
+          "bytes": 48,
+          "sha256": "870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50",
+          "device": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50/short-chat.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/short-chat.txt",
+      "estimate": {
+        "elapsedSeconds": 600,
+        "basis": "no local run at v0.21.0-pregpu: default 600 s",
+        "jobSeconds": 3240,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 15,
+      "displayName": "j15-litert-lm-cpu-LFM3-1-7B-LiteRT-long-context-1024-gen256",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/LFM3-1.7B-LiteRT",
+        "task": "long-context-1024-gen256",
+        "opts": {
+          "backend": "cpu",
+          "file": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+          "context-tokens": "2048"
+        },
+        "row": "android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm context-tokens=2048"
+      },
+      "cellId": "litert-lm-cpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "stem": "litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_file4d70e5b1c6921aba36565d1ebf5258a42a4473f60bc0f26963b0909e5cee066f",
+      "arm": "litert-lm-cpu",
+      "runtime": "litert-lm",
+      "backend": "cpu",
+      "engineBuild": null,
+      "recipe": null,
+      "modelId": "litert-community/LFM3-1.7B-LiteRT",
+      "file": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "task": "long-context-1024-gen256",
+      "contextTokens": 2048,
+      "ctxNote": 2048,
+      "budget": 256,
+      "maxTokens": null,
+      "promptVersion": "noref-2026-10-19",
+      "paired": true,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=.",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=.",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_file4d70e5b1c6921aba36565d1ebf5258a42a4473f60bc0f26963b0909e5cee066f",
+        "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-cpu_litert-community_lfm3-1-7b-litert_long-context-10",
+        "runtime": "litert-lm-cpu",
+        "model": "litert-community--lfm3-1-7b-litert",
+        "task": "long-context-1024-gen256",
+        "backend": "cpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 55511896,
+          "sha256": "a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434",
+          "device": "/data/local/tmp/llmbench/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 55881376,
+          "sha256": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+          "device": "/data/local/tmp/llmbench/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+          "bytes": 1441677312,
+          "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
+          "device": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3/LFM3-1.7B_mixed_int4_ekv2048.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "long-context-1024-gen256.txt",
+          "bytes": 5311,
+          "sha256": "740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe",
+          "device": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+      "estimate": {
+        "elapsedSeconds": 35.6,
+        "basis": "max of 18 local SM-S942Q runs at v0.21.0",
+        "jobSeconds": 700,
+        "overTimeout": false
+      },
+      "session": 2
+    },
+    {
+      "index": 16,
+      "displayName": "j16-litert-lm-gpu-LFM3-1-7B-LiteRT-long-context-1024-gen256",
+      "cell": {
+        "runtime": "litert-lm",
+        "model_id": "litert-community/LFM3-1.7B-LiteRT",
+        "task": "long-context-1024-gen256",
+        "opts": {
+          "backend": "gpu",
+          "engine-build": "v0.21.0-pregpu",
+          "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+          "context-tokens": "2048"
+        },
+        "row": "android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm context-tokens=2048"
+      },
+      "cellId": "litert-lm-gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 context-tokens=2048 file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "stem": "litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577",
+      "arm": "litert-lm-gpu",
+      "runtime": "litert-lm",
+      "backend": "gpu",
+      "engineBuild": "v0.21.0-pregpu",
+      "recipe": null,
+      "modelId": "litert-community/LFM3-1.7B-LiteRT",
+      "file": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "task": "long-context-1024-gen256",
+      "contextTokens": 2048,
+      "ctxNote": 2048,
+      "budget": 256,
+      "maxTokens": null,
+      "promptVersion": "noref-2026-10-19",
+      "paired": true,
+      "twoLaunch": false,
+      "binname": "litert_lm_advanced_main",
+      "sampler": "engine-default",
+      "command": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false",
+      "env": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+      "mask": "",
+      "runs": 3,
+      "cooldown": 120,
+      "perRunTimeout": 1080,
+      "cpucapWait": 0,
+      "executionTimeout": 3600,
+      "deviceId": "m1q-36",
+      "deviceKey": "s26",
+      "engineTag": "v0.21.0-pregpu",
+      "args": [
+        "--runs=3",
+        "--cooldown=120",
+        "--mask=none",
+        "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+        "--binname=litert_lm_advanced_main",
+        "--dir=/data/local/tmp/llmbench",
+        "--output_dir=/data/local/tmp/llmbench/ddp-out",
+        "--timeout=1080",
+        "--thermal_wait=600",
+        "--cpucap_wait=0",
+        "--budget=3480",
+        "--cell=litert-lm-gpu_litert-community_LFM3-1.7B-LiteRT_long-context-1024-gen256__ctx2048_filee2a771435f195d7e10ccd4047ab1923a99fa8ad0d7b03e45d3983797bb0c7577",
+        "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+      ],
+      "labels": {
+        "harness": "edge-llm-bench",
+        "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+        "cell": "litert-lm-gpu_litert-community_lfm3-1-7b-litert_long-context-10",
+        "runtime": "litert-lm-gpu",
+        "model": "litert-community--lfm3-1-7b-litert",
+        "task": "long-context-1024-gen256",
+        "backend": "gpu",
+        "devicekey": "s26",
+        "deviceid": "m1q-36",
+        "engine": "v0-21-0-pregpu"
+      },
+      "push": [
+        {
+          "kind": "engine",
+          "name": "litert_lm_main",
+          "bytes": 49010896,
+          "sha256": "2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+        },
+        {
+          "kind": "engine",
+          "name": "litert_lm_advanced_main",
+          "bytes": 49381120,
+          "sha256": "bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+        },
+        {
+          "kind": "engine",
+          "name": "libLiteRtClGlAccelerator.so",
+          "bytes": 4218336,
+          "sha256": "3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+        },
+        {
+          "kind": "engine",
+          "name": "libwebgpu_dawn.so",
+          "bytes": 19809720,
+          "sha256": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9",
+          "device": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so",
+          "object": "automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+        },
+        {
+          "kind": "model",
+          "name": "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+          "bytes": 1443627008,
+          "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+          "device": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+          "object": "automation/inputs/edge-llm-bench/models/e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+        },
+        {
+          "kind": "prompt",
+          "name": "long-context-1024-gen256.txt",
+          "bytes": 5311,
+          "sha256": "740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe",
+          "device": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+          "object": "automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+        }
+      ],
+      "wrapper": {
+        "kind": "wrapper",
+        "name": "ddp_cell.sh",
+        "bytes": 16091,
+        "sha256": "254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd",
+        "object": "automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+      },
+      "modelDevice": "/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "promptDevice": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt",
+      "estimate": {
+        "elapsedSeconds": 600,
+        "basis": "no local run at v0.21.0-pregpu: default 600 s",
+        "jobSeconds": 3240,
+        "overTimeout": false
+      },
+      "session": 2
+    }
+  ]
+}

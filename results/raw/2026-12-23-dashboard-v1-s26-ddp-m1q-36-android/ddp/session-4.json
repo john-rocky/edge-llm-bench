@@ -1,0 +1,1087 @@
+{
+  "name": "projects/litert-edge-portal/locations/global/sessions/session-e10c01d2",
+  "sessionConfig": {
+    "displayName": "elb-2026-12-23-dashboard-v1-s26-ddp-m1q-36-android-s4",
+    "jobConfigs": [
+      {
+        "displayName": "j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat",
+        "action": {
+          "androidNativeBinary": {
+            "androidNativeBinary": {
+              "gcsInputFile": {
+                "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+              }
+            },
+            "executionTimeout": "3600s",
+            "args": [
+              "--runs=3",
+              "--cooldown=300",
+              "--mask=none",
+              "--env=LD_LIBRARY_PATH=.",
+              "--binname=litert_lm_advanced_main",
+              "--dir=/data/local/tmp/llmbench",
+              "--output_dir=/data/local/tmp/llmbench/ddp-out",
+              "--timeout=960",
+              "--thermal_wait=600",
+              "--cpucap_wait=0",
+              "--budget=3480",
+              "--cell=litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat",
+              "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+            ]
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "m1q-36"
+              },
+              "actions": [
+                {
+                  "androidPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/litert_lm_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/litert_lm_advanced_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/libwebgpu_dawn.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/prompts/870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50/short-chat.txt"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/prompts/short-chat.txt"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "androidPullFiles": {
+                    "paths": [
+                      "/data/local/tmp/llmbench/ddp-out"
+                    ]
+                  }
+                },
+                {
+                  "androidLogcat": {}
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "cell": "litert-lm-cpu_litert-community_gemma-4-e4b-it-litert-lm_short-c",
+          "runtime": "litert-lm-cpu",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "task": "short-chat",
+          "backend": "cpu",
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "engine": "v0-21-0"
+        }
+      },
+      {
+        "displayName": "j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat",
+        "action": {
+          "androidNativeBinary": {
+            "androidNativeBinary": {
+              "gcsInputFile": {
+                "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+              }
+            },
+            "executionTimeout": "3600s",
+            "args": [
+              "--runs=3",
+              "--cooldown=300",
+              "--mask=none",
+              "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+              "--binname=litert_lm_advanced_main",
+              "--dir=/data/local/tmp/llmbench",
+              "--output_dir=/data/local/tmp/llmbench/ddp-out",
+              "--timeout=960",
+              "--thermal_wait=600",
+              "--cpucap_wait=0",
+              "--budget=3480",
+              "--cell=litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat",
+              "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/short-chat.txt --max_output_tokens=128 --num_iterations=1 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+            ]
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "m1q-36"
+              },
+              "actions": [
+                {
+                  "androidPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/prompts/870aafb98e570e8fa1343ec051180237f4587233f49c0cc1391724e086d42d50/short-chat.txt"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/prompts/short-chat.txt"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "androidPullFiles": {
+                    "paths": [
+                      "/data/local/tmp/llmbench/ddp-out"
+                    ]
+                  }
+                },
+                {
+                  "androidLogcat": {}
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "cell": "litert-lm-gpu_litert-community_gemma-4-e4b-it-litert-lm_short-c",
+          "runtime": "litert-lm-gpu",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "task": "short-chat",
+          "backend": "gpu",
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "engine": "v0-21-0-pregpu"
+        }
+      },
+      {
+        "displayName": "j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge",
+        "action": {
+          "androidNativeBinary": {
+            "androidNativeBinary": {
+              "gcsInputFile": {
+                "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+              }
+            },
+            "executionTimeout": "3600s",
+            "args": [
+              "--runs=3",
+              "--cooldown=300",
+              "--mask=none",
+              "--env=LD_LIBRARY_PATH=.",
+              "--binname=litert_lm_advanced_main",
+              "--dir=/data/local/tmp/llmbench",
+              "--output_dir=/data/local/tmp/llmbench/ddp-out",
+              "--timeout=960",
+              "--thermal_wait=600",
+              "--cpucap_wait=0",
+              "--budget=3480",
+              "--cell=litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_long-context-1024-gen256__ctx2048_filecb88dbeb35e5074022aa826f5cd4906132bbce8f214cb274028f52b699ca9c37",
+              "--command=./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+            ]
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "m1q-36"
+              },
+              "actions": [
+                {
+                  "androidPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/a2fbfdecd47a621f4148d5dc4c5cd3c158b5b2494c7648a3e8b9879124ba5434/litert_lm_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/litert_lm_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d/litert_lm_advanced_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/litert_lm_advanced_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/libwebgpu_dawn.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "androidPullFiles": {
+                    "paths": [
+                      "/data/local/tmp/llmbench/ddp-out"
+                    ]
+                  }
+                },
+                {
+                  "androidLogcat": {}
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "cell": "litert-lm-cpu_litert-community_gemma-4-e4b-it-litert-lm_long-co",
+          "runtime": "litert-lm-cpu",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "task": "long-context-1024-gen256",
+          "backend": "cpu",
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "engine": "v0-21-0"
+        }
+      },
+      {
+        "displayName": "j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge",
+        "action": {
+          "androidNativeBinary": {
+            "androidNativeBinary": {
+              "gcsInputFile": {
+                "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/wrapper/254b9ad3817874f91e60805f935e2a74244a1e112cd1f9067e26b8337f8d5acd/ddp_cell.sh"
+              }
+            },
+            "executionTimeout": "3600s",
+            "args": [
+              "--runs=3",
+              "--cooldown=300",
+              "--mask=none",
+              "--env=LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0-pregpu",
+              "--binname=litert_lm_advanced_main",
+              "--dir=/data/local/tmp/llmbench",
+              "--output_dir=/data/local/tmp/llmbench/ddp-out",
+              "--timeout=960",
+              "--thermal_wait=600",
+              "--cpucap_wait=0",
+              "--budget=3480",
+              "--cell=litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_long-context-1024-gen256__ctx2048_filecb88dbeb35e5074022aa826f5cd4906132bbce8f214cb274028f52b699ca9c37",
+              "--command=/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main --backend=gpu --model_path=/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm --input_prompt_file=/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt --max_num_tokens=2048 --max_output_tokens=256 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false"
+            ]
+          }
+        },
+        "allocationConfig": {
+          "deviceConfigs": [
+            {
+              "requirement": {
+                "deviceId": "m1q-36"
+              },
+              "actions": [
+                {
+                  "androidPushFiles": {
+                    "fileConfigs": [
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/2d7599c0e1e250249b7ece155b5969c982d2c9e17d612a960cd14f26e0dda0b0/litert_lm_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/bb0c83b2c0d6988123f8cb6bd87f096825107324e98362244a06443338a9076b/litert_lm_advanced_main"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/litert_lm_advanced_main"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/3e16a192adf3388686c116f2923e2122d872ca118693e1bab47f52df067d7b4b/libLiteRtClGlAccelerator.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libLiteRtClGlAccelerator.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/engines/litert-lm/v0.21.0-pregpu/6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9/libwebgpu_dawn.so"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/engines/v0.21.0-pregpu/libwebgpu_dawn.so"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/models/5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d/gemma-4-E4B-it.litertlm"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/models/litert-community_gemma-4-E4B-it-litert-lm_gemma-4-E4B-it.litertlm"
+                      },
+                      {
+                        "sourceFile": {
+                          "gcsInputFile": {
+                            "path": "gs://litert-edge-portal-devicerun/automation/inputs/edge-llm-bench/prompts/740112dbbb11f873ec6c905fab30be30b431acff09d78d38c815b02a83f753fe/long-context-1024-gen256.txt"
+                          }
+                        },
+                        "destinationPath": "/data/local/tmp/llmbench/prompts/long-context-1024-gen256.txt"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "androidPullFiles": {
+                    "paths": [
+                      "/data/local/tmp/llmbench/ddp-out"
+                    ]
+                  }
+                },
+                {
+                  "androidLogcat": {}
+                }
+              ]
+            }
+          ]
+        },
+        "labels": {
+          "harness": "edge-llm-bench",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "cell": "litert-lm-gpu_litert-community_gemma-4-e4b-it-litert-lm_long-co",
+          "runtime": "litert-lm-gpu",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "task": "long-context-1024-gen256",
+          "backend": "gpu",
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "engine": "v0-21-0-pregpu"
+        }
+      }
+    ],
+    "outputDirectoryConfig": {
+      "gcsOutputDirectory": {
+        "path": "gs://litert-edge-portal-devicerun/automation/sessions"
+      }
+    }
+  },
+  "sessionReport": {
+    "id": "ffd53a8c-6edc-4c3f-bb53-817c4cab5706",
+    "jobReports": [
+      {
+        "id": "68945a7e-3317-46b8-a232-1fea8a224d1d",
+        "displayName": "j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat",
+        "executionReports": [
+          {
+            "id": "7b24aeb5-d069-33c5-8739-386a920f7059",
+            "displayName": "execution-000",
+            "startTime": "2026-12-22T23:02:56.695Z",
+            "endTime": "2026-12-22T23:14:20.988Z",
+            "status": {
+              "statusType": "DONE"
+            },
+            "result": {
+              "resultType": "PASSED"
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/wrapper.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/provenance.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j26-litert-lm-gpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.err"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "665s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-22T23:02:20.394Z",
+        "endTime": "2026-12-22T23:14:27.384Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "PASSED"
+        },
+        "labels": {
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "harness": "edge-llm-bench",
+          "cell": "litert-lm-gpu_litert-community_gemma-4-e4b-it-litert-lm_short-c",
+          "task": "short-chat",
+          "runtime": "litert-lm-gpu",
+          "backend": "gpu",
+          "engine": "v0-21-0-pregpu"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "665s",
+          "virtualDeviceDuration": "0s"
+        }
+      },
+      {
+        "id": "8e6acf4d-4269-4c49-ba17-6f5101f9dab3",
+        "displayName": "j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat",
+        "executionReports": [
+          {
+            "id": "dd745971-89c1-3679-bccd-737c17eb4545",
+            "displayName": "execution-000",
+            "startTime": "2026-12-22T23:03:11.533Z",
+            "endTime": "2026-12-22T23:14:20.796Z",
+            "status": {
+              "statusType": "DONE"
+            },
+            "result": {
+              "resultType": "PASSED"
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/provenance.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/wrapper.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j25-litert-lm-cpu-gemma-4-E4B-it-litert-lm-short-chat/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.exit"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "655s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-22T23:02:20.394Z",
+        "endTime": "2026-12-22T23:14:23.758Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "PASSED"
+        },
+        "labels": {
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "harness": "edge-llm-bench",
+          "cell": "litert-lm-cpu_litert-community_gemma-4-e4b-it-litert-lm_short-c",
+          "task": "short-chat",
+          "runtime": "litert-lm-cpu",
+          "backend": "cpu",
+          "engine": "v0-21-0"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "655s",
+          "virtualDeviceDuration": "0s"
+        }
+      },
+      {
+        "id": "be3d8cfa-643e-420a-a5a0-33f874f89e6d",
+        "displayName": "j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge",
+        "executionReports": [
+          {
+            "id": "2eefa65f-d697-337d-aa0f-ae81e987bdcc",
+            "displayName": "execution-000",
+            "startTime": "2026-12-22T23:03:12.555Z",
+            "endTime": "2026-12-22T23:16:23.533Z",
+            "status": {
+              "statusType": "DONE"
+            },
+            "result": {
+              "resultType": "PASSED"
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/wrapper.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/provenance.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j27-litert-lm-cpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.err"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "773s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-22T23:02:20.394Z",
+        "endTime": "2026-12-22T23:16:27.325Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "PASSED"
+        },
+        "labels": {
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "harness": "edge-llm-bench",
+          "cell": "litert-lm-cpu_litert-community_gemma-4-e4b-it-litert-lm_long-co",
+          "task": "long-context-1024-gen256",
+          "runtime": "litert-lm-cpu",
+          "backend": "cpu",
+          "engine": "v0-21-0"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "773s",
+          "virtualDeviceDuration": "0s"
+        }
+      },
+      {
+        "id": "ee628582-f162-41cd-85dc-a7f2b7a86422",
+        "displayName": "j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge",
+        "executionReports": [
+          {
+            "id": "293f5f1f-8eb4-34de-aa54-6af5d29ac077",
+            "displayName": "execution-000",
+            "startTime": "2026-12-22T23:03:08.384Z",
+            "endTime": "2026-12-22T23:15:34.613Z",
+            "status": {
+              "statusType": "DONE"
+            },
+            "result": {
+              "resultType": "PASSED"
+            },
+            "outputFiles": [
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/wrapper.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/provenance.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.state"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.exit"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3_logcat.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run3.err"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.log"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run1.engine.txt"
+                }
+              },
+              {
+                "gcsOutputFile": {
+                  "path": "gs://litert-edge-portal-devicerun/automation/sessions/session-e10c01d2/j28-litert-lm-gpu-gemma-4-E4B-it-litert-lm-long-context-1024-ge/execution-000/artifacts/data/local/tmp/llmbench/ddp-out/run2.state"
+                }
+              }
+            ],
+            "billingReport": {
+              "physicalDeviceDuration": "727s",
+              "virtualDeviceDuration": "0s"
+            }
+          }
+        ],
+        "startTime": "2026-12-22T23:02:20.394Z",
+        "endTime": "2026-12-22T23:15:39.828Z",
+        "status": {
+          "statusType": "DONE"
+        },
+        "result": {
+          "resultType": "PASSED"
+        },
+        "labels": {
+          "devicekey": "s26",
+          "deviceid": "m1q-36",
+          "model": "litert-community--gemma-4-e4b-it-litert-lm",
+          "campaign": "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android",
+          "harness": "edge-llm-bench",
+          "cell": "litert-lm-gpu_litert-community_gemma-4-e4b-it-litert-lm_long-co",
+          "task": "long-context-1024-gen256",
+          "runtime": "litert-lm-gpu",
+          "backend": "gpu",
+          "engine": "v0-21-0-pregpu"
+        },
+        "billingReport": {
+          "physicalDeviceDuration": "727s",
+          "virtualDeviceDuration": "0s"
+        }
+      }
+    ],
+    "startTime": "2026-12-22T23:02:20.311Z",
+    "endTime": "2026-12-22T23:16:29.233Z",
+    "status": {
+      "statusType": "DONE"
+    },
+    "result": {
+      "resultType": "PASSED"
+    },
+    "billingReport": {
+      "physicalDeviceDuration": "2820s",
+      "virtualDeviceDuration": "0s"
+    }
+  },
+  "createTime": "2026-12-22T23:02:17.398248823Z"
+}

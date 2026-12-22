@@ -1,0 +1,611 @@
+--------- beginning of main
+12-22 14:36:16.520 14953 14953 I native  : I0000 00:00:1797978976.520386   14953 litert_lm_lib.cc:917] Choose backend: cpu
+12-22 14:36:16.520 14953 14953 I native  : I0000 00:00:1797978976.520495   14953 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+12-22 14:36:16.520 14953 14953 I native  : backend_config:
+12-22 14:36:16.520 14953 14953 I native  : kv_increment_size: 16
+12-22 14:36:16.520 14953 14953 I native  : prefill_chunk_size: -1
+12-22 14:36:16.520 14953 14953 I native  : number_of_threads: 4
+12-22 14:36:16.520 14953 14953 I native  : enable_ynnpack: auto
+12-22 14:36:16.520 14953 14953 I native  : 
+12-22 14:36:16.520 14953 14953 I native  : max_tokens: 0
+12-22 14:36:16.520 14953 14953 I native  : activation_data_type: Not set
+12-22 14:36:16.520 14953 14953 I native  : max_num_images: 4
+12-22 14:36:16.520 14953 14953 I native  : lora_rank: 0
+12-22 14:36:16.520 14953 14953 I native  : pad_token_id: -1
+12-22 14:36:16.520 14953 14953 I native  : cache_dir: 
+12-22 14:36:16.520 14953 14953 I native  : cache_file: Not set
+12-22 14:36:16.520 14953 14953 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:36:16.520 14953 14953 I native  : litert_compiler_lib_dir: Not set
+12-22 14:36:16.520 14953 14953 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm
+12-22 14:36:16.520 14953 14953 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:36:16.520 14953 14953 I native  : 
+12-22 14:36:16.520 14953 14953 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:36:16.520 14953 14953 I native  : num_output_candidates: 1
+12-22 14:36:16.520 14953 14953 I native  : configure_magic_numbers: true
+12-22 14:36:16.520 14953 14953 I native  : allow_context_length_expansion: false
+12-22 14:36:16.520 14953 14953 I native  : verify_magic_numbers: false
+12-22 14:36:16.520 14953 14953 I native  : clear_kv_cache_before_prefill: true
+12-22 14:36:16.520 14953 14953 I native  : num_logits_to_print_after_decode: 0
+12-22 14:36:16.520 14953 14953 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:36:16.520 14953 14953 I native  : gpu_enable_metal_residency_set: false
+12-22 14:36:16.520 14953 14953 I native  : is_benchmark: true
+12-22 14:36:16.520 14953 14953 I native  : enable_profiling: false
+12-22 14:36:16.520 14953 14953 I native  : preferred_device_substr: 
+12-22 14:36:16.520 14953 14953 I native  : num_threads_to_upload: -1
+12-22 14:36:16.520 14953 14953 I native  : num_threads_to_compile: -1
+12-22 14:36:16.520 14953 14953 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:36:16.520 14953 14953 I native  : convert_weights_on_gpu: true
+12-22 14:36:16.520 14953 14953 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:36:16.520 14953 14953 I native  : optimize_shader_compilation: true
+12-22 14:36:16.520 14953 14953 I native  : cache_compiled_shaders_only: false
+12-22 14:36:16.520 14953 14953 I native  : share_constant_tensors: true
+12-22 14:36:16.520 14953 14953 I native  : sampler_handles_input: true
+12-22 14:36:16.520 14953 14953 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:36:16.520 14953 14953 I native  : hint_waiting_for_completion: Not set
+12-22 14:36:16.520 14953 14953 I native  : gpu_context_low_priority: Not set
+12-22 14:36:16.520 14953 14953 I native  : enable_speculative_decoding: false
+12-22 14:36:16.520 14953 14953 I native  : disable_delegate_clustering: false
+12-22 14:36:16.520 14953 14953 I native  : hint_kernel_batch_size: Not set
+12-22 14:36:16.520 14953 14953 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:36:16.520 14953 14953 I native  : mtp_gating_config: Not set
+12-22 14:36:16.520 14953 14953 I native  : 
+12-22 14:36:16.520 14953 14953 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:36:16.520 14953 14953 I native  : 
+12-22 14:36:16.520 14953 14953 I native  : I0000 00:00:1797978976.520523   14953 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:36:16.520 14953 14953 I native  : I0000 00:00:1797978976.520527   14953 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:36:16.520 14953 14953 I native  : I0000 00:00:1797978976.520531   14953 litert_lm_lib.cc:1281] Creating engine
+12-22 14:36:16.521 14953 14953 W native  : W0000 00:00:1797978976.521175   14953 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:36:16.521 14953 14953 W native  : W0000 00:00:1797978976.521195   14953 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:36:16.521 14953 14953 W native  : W0000 00:00:1797978976.521199   14953 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:36:16.521 14953 14953 W native  : W0000 00:00:1797978976.521202   14953 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:36:16.521 14953 14954 W native  : W0000 00:00:1797978976.521503   14954 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:36:16.521 14953 14954 W native  : W0000 00:00:1797978976.521648   14954 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-22 14:36:16.521 14953 14954 W native  : W0000 00:00:1797978976.521678   14954 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-22 14:36:16.532 14953 14953 W native  : W0000 00:00:1797978976.532853   14953 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:36:16.532 14953 14953 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:36:16.532 14953 14953 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007140a10d40, name=YNNPackAccelerator
+12-22 14:36:16.532 14953 14953 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:36:16.532 14953 14953 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007140a114b0, name=CpuAccelerator
+12-22 14:36:16.532 14953 14953 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:36:16.534 14953 14953 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+12-22 14:36:16.534 14953 14953 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+12-22 14:36:16.534 14953 14953 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+12-22 14:36:16.534 14953 14953 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+12-22 14:36:16.534 14953 14953 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:36:16.534 14953 14953 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-22 14:36:16.535 14953 14953 I litert  : [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:36:16.536 14953 14953 I litert  : [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:36:16.537 14953 14953 I litert  : [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+12-22 14:36:16.537 14953 14953 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:36:16.537 14953 14953 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:36:16.541 14953 14953 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:36:16.542 14953 14953 W libc    : Access denied finding property "ro.chipname"
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.560 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.561 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.567 14953 14953 I tflite  : Replacing 2092 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 0 (prefill_128).
+--------- beginning of system
+12-22 14:36:16.571  3252  5690 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.598 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.599 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.605 14953 14953 I tflite  : Replacing 2092 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 1 (prefill_1024).
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.639 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.640 14953 14953 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:36:16.647 14953 14953 I tflite  : Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+12-22 14:36:16.658  2104  5838 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.351,0.828,-2.493, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:36:16.664 14953 14953 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-22 14:36:16.664 14953 14953 I tflite  : XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1797978726_343490560.xnnpack_cache'.
+12-22 14:36:16.685  3252  8191 D NetdEventListenerService: CSC Feature value: true
+12-22 14:36:16.698 14953 14953 I tflite  : Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 0 (prefill_128).
+12-22 14:36:16.760 13397 13397 I VRI[BackdropActivity]@8cd8ebd: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@8cd8ebd
+12-22 14:36:16.763  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:36:16.768  2211  2211 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13397#231] setFrameRateCategory: NoPreference
+12-22 14:36:16.768  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:16.768  3252  3367 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:36:16.768  3252  3367 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:36:16.789  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:36:16.793  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 238
+12-22 14:36:16.960 14953 14953 I tflite  : Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 1 (prefill_1024).
+12-22 14:36:17.002 13397 13397 I VRI[BackdropActivity]@8cd8ebd: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@8cd8ebd
+12-22 14:36:17.005  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:36:17.009  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:17.010  2211  2211 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13397#231] setFrameRateCategory: Normal
+12-22 14:36:17.011  3252  3367 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:36:17.011  3252  3367 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:36:17.072  3252  5690 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:36:17.081  2132  2438 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:36:17.117  1182  1182 D io_stats: !@   8,64 r 1483 379396 w 2096 538880 d 0 0 f 0 0 iot 664 0 th 0 0 0 pt 0 inp 0 0 7996.446
+12-22 14:36:17.196  2158  3264 I thermal_core: pivot(AP) : 249, skin : 259
+12-22 14:36:17.196  2158  3264 I vendor.samsung.hardware.thermal-service: index = -18.000000
+12-22 14:36:17.196  2158  3264 I vendor.samsung.hardware.thermal-service: 10 / 10
+12-22 14:36:17.209 14953 14953 I tflite  : Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+12-22 14:36:17.213  8052  8802 I SDHMS:x : SIOP:: AP:249 BAT:232 USB:227 CHG:234 PA:238 WIFI:235 CF:233 BLK:0 SUBBAT:0 LRPTHM:233 SKIN:259 SKINF:259 SKINB:258 LRP:259 LRF:259 LRB:258 APT:258 APR:258 RCV:256 SPK:251 CHGF:258 CHGR:252 MEMF:259 MEMR:258 WIFIF:256 WIFIR:258 VAP:244 VWIFI:237 AMB2:211 NNP:245 OOD:79 AVGCUR:3 AVGSYS:84 POWER:13
+12-22 14:36:17.213  8052  8802 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=25
+12-22 14:36:17.214  2196  8538 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=25
+12-22 14:36:17.214  2113  2130 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:36:17.214  2113  2130 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:36:17.214  2113  2130 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 25
+12-22 14:36:17.214  2113  2130 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:36:17.214  2113  2130 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:36:17.214  2196  8538 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:36:17.214  2196  8538 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:36:17.214  8052  8802 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=26
+12-22 14:36:17.214  2196  8538 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=26
+12-22 14:36:17.214  2113  3503 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:36:17.214  2113  3503 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:36:17.214  2113  3503 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 26
+12-22 14:36:17.214  2113  3503 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:36:17.214  2113  3503 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:36:17.214  2196  8538 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:36:17.214  2196  8538 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:36:17.366  3252  3384 E Watchdog: !@Sync: 267 heap(MB): 84 / 123 FD: 1220 Threads: 503 [2026-12-22 14:36:17.366]
+12-22 14:36:17.367  3252  3384 I engmode_java_manager: em library is enabled, will use library
+12-22 14:36:17.367  3252  3384 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
+12-22 14:36:17.367  3252  3384 I engmode_java_manager: getStatus() is called.
+12-22 14:36:17.367  3252  3384 I engmode_java_manager: android(1000, 0) call em(65)
+12-22 14:36:17.367  3252  3384 I engmode_jni: EM version = 30.2.06
+12-22 14:36:17.368  3252  3384 D engmode_client_aidl: engmodeManager_hal_getStatus
+12-22 14:36:17.368  3252  3384 I engmode_client_list: EM_version = 40
+12-22 14:36:17.368  3252  3384 I engmode_client_aidl: system_server. android. 1000. 0
+12-22 14:36:17.368  3252  3384 I engmode_client_aidl: process is system_server
+12-22 14:36:17.368  3252  3384 I engmode_client_aidl: system_server called getstatus (0x41)
+12-22 14:36:17.368  3252  3384 I engmode_client_list: checkClient: [ProcessName = system_server]
+12-22 14:36:17.368  3252  3384 I engmode_client_list: Signature check completed
+12-22 14:36:17.368  3252  3384 I engmode_client_aidl: Caller check succes
+12-22 14:36:17.368  1287  1287 I engmode_aidl_service: Connect to service
+12-22 14:36:17.368  1287  1287 I engmode_binder_client: engmode client create
+12-22 14:36:17.368  1287  1287 I engmode_binder_client: EM version = 30.6.26
+12-22 14:36:17.368  1287  1287 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
+12-22 14:36:17.368  1287  1287 I engmode_binder_client: engmodeclient.get_server 0xb400007a0920e9b0
+12-22 14:36:17.368  1287  1287 I engmode_binder_client: get service done
+12-22 14:36:17.368  1889  1889 I engmode_binder_server: EngineeringMode version = 30.6.26,(1287/1000)
+12-22 14:36:17.368  1889  1889 I engmode_binder_server: (1287/1000) got mutex
+12-22 14:36:17.369  1889  1889 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
+12-22 14:36:17.369  1889  1889 I engmode_binder_server: onTransact called with 0x00000001
+12-22 14:36:17.371  1889  1889 I engmode_steady: read from steady(11264)
+12-22 14:36:17.371  1889  1889 I engmode_world: Read esi
+12-22 14:36:17.371  1889  1889 I engmode_steady: read from steady(69632)
+12-22 14:36:17.371  1889  1889 I engmode_world: Read token
+12-22 14:36:17.371  1889  1889 E engmode_world: Unknown token(00/00/00)
+12-22 14:36:17.372  1889  1889 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
+12-22 14:36:17.372  1287  1287 E engmode_aidl_service: error to server(0xd0060012)
+12-22 14:36:17.372  1287  1287 I engmode_binder_client: engmode client destructor
+12-22 14:36:17.372  3252  3384 I ActivityManager: heapdump is not allowed
+12-22 14:36:17.412  2201  2277 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-22 14:36:17.412  2201  2277 D HeatmapThread: ECT: running ectMain for 10 samples
+12-22 14:36:17.414  2201  2277 D HeatmapThread: Heatmap currtime: 29966316 , prevtime: 29966304 , plugstarttime: 29471649 , prevv_dsoh_update_time: 29966304
+12-22 14:36:17.414  2201  2277 D HeatmapThread: cam(heatmap) updating
+12-22 14:36:17.414  2201  2277 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-22 14:36:17.518 14953 14953 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:36:17.518 14953 14953 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:36:17.518 14953 14953 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007140a57050, name=LiteRT GPU
+12-22 14:36:17.518 14953 14953 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-22 14:36:17.518 14953 14953 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007140a605f0, name=YNNPackAccelerator
+12-22 14:36:17.518 14953 14953 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:36:17.518 14953 14953 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007140a607b0, name=CpuAccelerator
+12-22 14:36:17.518 14953 14953 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:36:17.518 14953 14953 W native  : W0000 00:00:1797978977.518394   14953 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:36:17.518 14953 14953 W native  : W0000 00:00:1797978977.518426   14953 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:36:17.518 14953 14953 W native  : W0000 00:00:1797978977.518435   14953 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:36:17.518 14953 14953 W native  : W0000 00:00:1797978977.518446   14953 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:36:17.518 14953 14953 I native  : I0000 00:00:1797978977.518681   14953 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:36:17.519 14953 14953 I native  : I0000 00:00:1797978977.519179   14953 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:36:17.573  3252  5690 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:36:17.752 13397 13397 I VRI[BackdropActivity]@8cd8ebd: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@8cd8ebd
+12-22 14:36:17.756  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:36:17.761  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:17.761  2211  2211 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13397#231] setFrameRateCategory: NoPreference
+12-22 14:36:17.761  3252  3367 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:36:17.761  3252  3367 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:36:17.781  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:36:17.786  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:17.861 14953 14953 I native  : I0000 00:00:1797978977.861370   14953 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:36:18.003 13397 13397 I VRI[BackdropActivity]@8cd8ebd: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@8cd8ebd
+12-22 14:36:18.007  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:36:18.011  2211  2291 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:18.011  2211  2211 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13397#231] setFrameRateCategory: Normal
+12-22 14:36:18.012  3252  3367 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:36:18.012  3252  3367 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:36:18.067  3252 20485 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2614, isSameBssidAndFreq true
+12-22 14:36:18.074  3252  5690 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:36:18.083  2132  2438 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:36:18.096  3252  8535 D PowerManagerService: [api] setMasterBrightnessLimit : lowerLimit : -1  upperLimit : 1275  mMasterBrightnessLimitPeriod : 200 (uid: 1000 pid: 8052)
+12-22 14:36:18.096  3252  3448 D PowerManagerService: [api] BrightnessLimitRunnable done
+12-22 14:36:18.181  8052  8052 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:0:1285632:3398400:883200:1170432:3187200:787200:222:222:222
+12-22 14:36:18.214  2158  3264 I thermal_core: pivot(AP) : 268, skin : 259
+12-22 14:36:18.214  2158  3264 I vendor.samsung.hardware.thermal-service: index = -12.200000
+12-22 14:36:18.214  2158  3264 I vendor.samsung.hardware.thermal-service: 1 / 10
+12-22 14:36:18.418  3252  4351 D [SS][BattInfo]FirstUseDateData: [updateDate]
+12-22 14:36:18.419  3252  4351 D [SS][BattInfo]FirstUseDateData: [isSetupWizardCompleted]result:true
+12-22 14:36:18.419  3252  4351 D [SS][BattInfo]FirstUseDateData: [isSetupWizardCompletedByUser]result:false
+12-22 14:36:18.575  3252  5690 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:36:18.753 13397 13397 I VRI[BackdropActivity]@8cd8ebd: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@8cd8ebd
+12-22 14:36:18.758  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:36:18.762  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:18.762  2211  2211 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13397#231] setFrameRateCategory: NoPreference
+12-22 14:36:18.763  3252  3367 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:36:18.763  3252  3367 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:36:18.783  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:36:18.787  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:19.004 13397 13397 I VRI[BackdropActivity]@8cd8ebd: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@8cd8ebd
+12-22 14:36:19.008  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:36:19.012  2211  3243 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:36:19.012  2211  2211 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13397#231] setFrameRateCategory: Normal
+12-22 14:36:19.013  3252  3367 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:36:19.013  3252  3367 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:36:19.076  3252  5690 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:36:19.083  2132  2438 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:36:19.117  1182  1182 D io_stats: !@ Read_top(KB): emservice:normal(1889) 80 litert_lm_advan:normal(14953) 16
+12-22 14:36:19.117  1182  1182 D io_stats: !@ Write_top(KB): jbd2/sda7-8:/(1143) 72 heatmap:normal(2201) 4
+12-22 14:36:19.215  2158  3264 I thermal_core: pivot(AP) : 296, skin : 259
+12-22 14:36:19.215  2158  3264 I vendor.samsung.hardware.thermal-service: index = -0.800000
+12-22 14:36:19.215  2158  3264 I vendor.samsung.hardware.thermal-service: 2 / 10
+12-22 14:36:19.255 14953 14953 I native  : I0000 00:00:1797978979.255693   14953 litert_lm_lib.cc:261] Captured model output: Okay, the user wants an explanation of on-device AI in simple terms. Let me start by understanding what on-device AI is. From what I remember, AI is a broad concept, but maybe they're looking for a simplified version.
+12-22 14:36:19.255 14953 14953 I native  : 
+12-22 14:36:19.255 14953 14953 I native  : On-device AI probably refers to AI models that run locally on a device without needing to connect to an external server. So, like, a smartwatch or smartphone that processes data on its own. That makes sense. 
+12-22 14:36:19.255 14953 14953 I native  : 
+12-22 14:36:19.255 14953 14953 I native  : Wait, but I should check if there's a difference between on-device and off-device AI. On-device is local, off-device is cloud. So the user might be confused
+12-22 14:36:19.255 14953 14953 I native  : 
+12-22 14:36:19.255 14953 14953 I native  : I0000 00:00:1797978979.255766   14953 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:36:19.255 14953 14953 I native  :   Init Phases (7):
+12-22 14:36:19.255 14953 14953 I native  :     - Init Conversation: 0.02 ms
+12-22 14:36:19.255 14953 14953 I native  :     - Init Executor: 997.18 ms
+12-22 14:36:19.255 14953 14953 I native  :     - Init LLM metadata: 0.01 ms
+12-22 14:36:19.255 14953 14953 I native  :     - Init Model assets: 0.57 ms
+12-22 14:36:19.255 14953 14953 I native  :     - Init Tokenizer: 362.95 ms
+12-22 14:36:19.255 14953 14953 I native  :     - Init Total: 998.12 ms
+12-22 14:36:19.255 14953 14953 I native  : --------------------------------------------------
+12-22 14:36:19.255 14953 14953 I native  :   Time to first token: 0.23 s
+12-22 14:36:19.255 14953 14953 I native  :   Init to first token: 1.34 s
+12-22 14:36:19.255 14953 14953 I native  : --------------------------------------------------
+12-22 14:36:19.255 14953 14953 I native  :   Prefill Turns (Total 2 turns):
+12-22 14:36:19.255 14953 14953 I native  :     Prefill Turn 1: Processed 19 tokens in 216.122552ms duration.
+12-22 14:36:19.255 14953 14953 I native  :       Prefill Speed: 87.91 tokens/sec.
+12-22 14:36:19.255 14953 14953 I native  :     Prefill Turn 2: Processed 2 tokens in 193.214687ms duration.
+12-22 14:36:19.255 14953 14953 I native  :       Prefill Speed: 10.35 tokens/sec.
+12-22 14:36:19.255 14953 14953 I native  : --------------------------------------------------
+12-22 14:36:19.255 14953 14953 I native  :   Decode Turns (Total 1 turns):
+12-22 14:36:19.255 14953 14953 I native  :     Decode Turn 1: Processed 128 tokens in 1.326404582s duration.
+12-22 14:36:19.255 14953 14953 I native  :       Decode Speed: 96.50 tokens/sec.
+12-22 14:36:19.255 14953 14953 I native  : --------------------------------------------------
+12-22 14:36:19.255 14953 14953 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:36:19.255 14953 14953 I native  :     No text to token ids turns recorded.
+12-22 14:36:19.255 14953 14953 I native  : --------------------------------------------------
+12-22 14:36:19.318 14953 14953 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007140a114b0, name=CpuAccelerator
+12-22 14:36:19.319 14953 14953 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007140a10d40, name=YNNPackAccelerator
+12-22 14:36:19.340 14953 14953 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007140a607b0, name=CpuAccelerator
+12-22 14:36:19.340 14953 14953 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007140a605f0, name=YNNPackAccelerator
+12-22 14:36:19.340 14953 14953 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007140a57050, name=LiteRT GPU
+12-22 14:36:19.503 20325 20325 I wpa_supplicant: Heartbeat 792

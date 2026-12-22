@@ -1,0 +1,726 @@
+--------- beginning of system
+12-22 14:42:23.380  1131  1131 D io_stats: !@ Read_top(KB): tr:normal(4156) 8
+12-22 14:42:23.380  1131  1131 D io_stats: !@ Write_top(KB): kworker/u33:1:/(132) 12
+--------- beginning of main
+12-22 14:42:23.556  4188  4188 I native  : I0000 00:00:1797979343.556403    4188 litert_lm_lib.cc:917] Choose backend: cpu
+12-22 14:42:23.556  4188  4188 I native  : I0000 00:00:1797979343.556531    4188 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+12-22 14:42:23.556  4188  4188 I native  : backend_config:
+12-22 14:42:23.556  4188  4188 I native  : kv_increment_size: 16
+12-22 14:42:23.556  4188  4188 I native  : prefill_chunk_size: -1
+12-22 14:42:23.556  4188  4188 I native  : number_of_threads: 4
+12-22 14:42:23.556  4188  4188 I native  : enable_ynnpack: auto
+12-22 14:42:23.556  4188  4188 I native  : 
+12-22 14:42:23.556  4188  4188 I native  : max_tokens: 0
+12-22 14:42:23.556  4188  4188 I native  : activation_data_type: Not set
+12-22 14:42:23.556  4188  4188 I native  : max_num_images: 4
+12-22 14:42:23.556  4188  4188 I native  : lora_rank: 0
+12-22 14:42:23.556  4188  4188 I native  : pad_token_id: -1
+12-22 14:42:23.556  4188  4188 I native  : cache_dir: 
+12-22 14:42:23.556  4188  4188 I native  : cache_file: Not set
+12-22 14:42:23.556  4188  4188 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:42:23.556  4188  4188 I native  : litert_compiler_lib_dir: Not set
+12-22 14:42:23.556  4188  4188 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm
+12-22 14:42:23.556  4188  4188 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:42:23.556  4188  4188 I native  : 
+12-22 14:42:23.556  4188  4188 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:42:23.556  4188  4188 I native  : num_output_candidates: 1
+12-22 14:42:23.556  4188  4188 I native  : configure_magic_numbers: true
+12-22 14:42:23.556  4188  4188 I native  : allow_context_length_expansion: false
+12-22 14:42:23.556  4188  4188 I native  : verify_magic_numbers: false
+12-22 14:42:23.556  4188  4188 I native  : clear_kv_cache_before_prefill: true
+12-22 14:42:23.556  4188  4188 I native  : num_logits_to_print_after_decode: 0
+12-22 14:42:23.556  4188  4188 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:42:23.556  4188  4188 I native  : gpu_enable_metal_residency_set: false
+12-22 14:42:23.556  4188  4188 I native  : is_benchmark: true
+12-22 14:42:23.556  4188  4188 I native  : enable_profiling: false
+12-22 14:42:23.556  4188  4188 I native  : preferred_device_substr: 
+12-22 14:42:23.556  4188  4188 I native  : num_threads_to_upload: -1
+12-22 14:42:23.556  4188  4188 I native  : num_threads_to_compile: -1
+12-22 14:42:23.556  4188  4188 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:42:23.556  4188  4188 I native  : convert_weights_on_gpu: true
+12-22 14:42:23.556  4188  4188 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:42:23.556  4188  4188 I native  : optimize_shader_compilation: true
+12-22 14:42:23.556  4188  4188 I native  : cache_compiled_shaders_only: false
+12-22 14:42:23.556  4188  4188 I native  : share_constant_tensors: true
+12-22 14:42:23.556  4188  4188 I native  : sampler_handles_input: true
+12-22 14:42:23.556  4188  4188 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:42:23.556  4188  4188 I native  : hint_waiting_for_completion: Not set
+12-22 14:42:23.556  4188  4188 I native  : gpu_context_low_priority: Not set
+12-22 14:42:23.556  4188  4188 I native  : enable_speculative_decoding: false
+12-22 14:42:23.556  4188  4188 I native  : disable_delegate_clustering: false
+12-22 14:42:23.556  4188  4188 I native  : hint_kernel_batch_size: Not set
+12-22 14:42:23.556  4188  4188 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:42:23.556  4188  4188 I native  : mtp_gating_config: Not set
+12-22 14:42:23.556  4188  4188 I native  : 
+12-22 14:42:23.556  4188  4188 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:42:23.556  4188  4188 I native  : 
+12-22 14:42:23.556  4188  4188 I native  : I0000 00:00:1797979343.556568    4188 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:42:23.556  4188  4188 I native  : I0000 00:00:1797979343.556572    4188 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:42:23.556  4188  4188 I native  : I0000 00:00:1797979343.556578    4188 litert_lm_lib.cc:1281] Creating engine
+12-22 14:42:23.557  4188  4188 W native  : W0000 00:00:1797979343.557412    4188 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:42:23.557  4188  4188 W native  : W0000 00:00:1797979343.557429    4188 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:42:23.557  4188  4188 W native  : W0000 00:00:1797979343.557435    4188 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:42:23.557  4188  4188 W native  : W0000 00:00:1797979343.557440    4188 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:42:23.557  4188  4189 W native  : W0000 00:00:1797979343.557547    4189 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:42:23.557  4188  4189 W native  : W0000 00:00:1797979343.557720    4189 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-22 14:42:23.557  4188  4189 W native  : W0000 00:00:1797979343.557797    4189 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-22 14:42:23.582  4188  4188 W native  : W0000 00:00:1797979343.582805    4188 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:42:23.582  4188  4188 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:42:23.582  4188  4188 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007dd5a0b9f0, name=YNNPackAccelerator
+12-22 14:42:23.582  4188  4188 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:42:23.582  4188  4188 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007dd5a0bec0, name=CpuAccelerator
+12-22 14:42:23.582  4188  4188 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:42:23.584  4188  4188 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+12-22 14:42:23.584  4188  4188 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+12-22 14:42:23.584  4188  4188 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+12-22 14:42:23.584  4188  4188 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=787, num_inputs=60, num_outputs=57, num_ops=406
+12-22 14:42:23.584  4188  4188 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:42:23.584  4188  4188 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-22 14:42:23.585  4188  4188 I litert  : [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:42:23.586  4188  4188 I litert  : [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:42:23.587  4188  4188 I litert  : [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+12-22 14:42:23.587  4188  4188 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:42:23.587  4188  4188 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:42:23.595  4188  4188 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:42:23.595  4188  4188 W libc    : Access denied finding property "ro.chipname"
+12-22 14:42:23.623  4188  4188 I tflite  : Replacing 2205 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 0 (prefill_128).
+12-22 14:42:23.632  2912  4292 D [SS][BattInfo]FirstUseDateData: [updateDate]
+12-22 14:42:23.632  2912  4292 D [SS][BattInfo]FirstUseDateData: [isSetupWizardCompleted]result:true
+12-22 14:42:23.632  2912  4292 D [SS][BattInfo]FirstUseDateData: [isSetupWizardCompletedByUser]result:false
+12-22 14:42:23.664  4188  4188 I tflite  : Replacing 2205 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 1 (prefill_1024).
+12-22 14:42:23.688  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:23.710  4188  4188 I tflite  : Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode).
+12-22 14:42:23.731  4188  4188 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-22 14:42:23.731  4188  4188 I tflite  : XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3_1.7B.litertlm_1797979081_1754890240.xnnpack_cache'.
+12-22 14:42:23.758   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:23.760  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:42:23.765  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:23.765  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:23.765  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:23.765  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:42:23.786  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:42:23.790  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 237
+12-22 14:42:23.918  4188  4188 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:42:23.918  4188  4188 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:42:23.918  4188  4188 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007dd5a2d8e0, name=LiteRT GPU
+12-22 14:42:23.918  4188  4188 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-22 14:42:23.918  4188  4188 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007dd5a28b00, name=YNNPackAccelerator
+12-22 14:42:23.918  4188  4188 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:42:23.918  4188  4188 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007dd5a2bd50, name=CpuAccelerator
+12-22 14:42:23.918  4188  4188 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:42:23.991  2912  4385 D ActivityManager: freezing 3893 com.samsung.android.oneconnect:Core
+12-22 14:42:23.992  2912  4385 D ActivityManager: FCA:FCA recordedFileRss = 0, and changeinRss = 199208
+12-22 14:42:24.001   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:24.003  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:42:24.003  4188  4188 W native  : W0000 00:00:1797979344.003417    4188 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:42:24.003  4188  4188 W native  : W0000 00:00:1797979344.003484    4188 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:42:24.003  4188  4188 W native  : W0000 00:00:1797979344.003506    4188 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:42:24.003  4188  4188 W native  : W0000 00:00:1797979344.003513    4188 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:42:24.003  4188  4188 I native  : I0000 00:00:1797979344.003886    4188 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:42:24.004  4188  4188 I native  : I0000 00:00:1797979344.004759    4188 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:42:24.007  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:24.009  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:24.009  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:24.009  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:24.080  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:24.102  2084  3061 I thermal_core: pivot(AP) : 324, skin : 316
+12-22 14:42:24.102  2084  3061 I vendor.samsung.hardware.thermal-service: index = 2.200000
+12-22 14:42:24.102  2084  3061 I vendor.samsung.hardware.thermal-service: 3 / 10
+12-22 14:42:24.189  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:24.689  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:24.752   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:24.758  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:24.758  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:42:24.758  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:24.759  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:42:24.762  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:25.004   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:25.008  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:25.012  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:25.012  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:25.012  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:25.013  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:25.083  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:25.103  2084  3061 I thermal_core: pivot(AP) : 342, skin : 316
+12-22 14:42:25.103  2084  3061 I vendor.samsung.hardware.thermal-service: index = 7.200000
+12-22 14:42:25.103  2084  3061 I vendor.samsung.hardware.thermal-service: 4 / 10
+12-22 14:42:25.189  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:25.317  4188  4188 I native  : I0000 00:00:1797979345.317526    4188 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:42:25.381  1131  1131 D io_stats: !@   8,0 r 303335 18399560 w 179179 9409932 d 8805 10133060 f 5122 26748 iot 32184 0 th 0 0 0 pt 0 inp 0 0 998.569
+12-22 14:42:25.691  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:25.755   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:25.759  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:42:25.763  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:25.763  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:25.764  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:25.765  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:42:25.840  2912  4385 D ActivityManager: freezing 25271 com.android.vending:background
+12-22 14:42:25.843  2912  4385 D ActivityManager: freezing 25801 com.android.vending:quick_launch
+12-22 14:42:25.844  2912  4385 D ActivityManager: freezing 1513 com.android.vending
+12-22 14:42:25.844  2912  4385 D ActivityManager: freezing 1653 com.android.vending:instant_app_installer
+12-22 14:42:25.847  2912  5537 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:42:25.848  2912  5537 D InetDiagMessage: Destroyed 2 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:42:25.848  2912  5537 D InetDiagMessage: Destroyed live tcp sockets for uids={10271} in 3ms
+12-22 14:42:25.848  2912  5537 D ConnectivityService: Freezing callbacks for UID 10271
+12-22 14:42:25.851  2912  5537 D ConnectivityService: reportNetworkActive, notify 3 listeners
+12-22 14:42:25.856  2912  4301 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:42:25.856  2912  4301 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:42:25.858  2912  4301 D ActivityManager: sync unfroze 22205 com.samsung.android.app.omcagent for 6
+12-22 14:42:25.859  2912  4385 D ActivityManager: freezing 31497 com.google.android.verifier
+12-22 14:42:25.861 22205 22205 I OMC_AGENT: [com.samsung.android.app.omcagent.rna.BunchInstallJob(41/onStartJob)] =====================BunchInstallJob start
+12-22 14:42:25.863  2912  5537 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:42:25.864  2912  5537 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:42:25.864  2912  5537 D InetDiagMessage: Destroyed live tcp sockets for uids={10258} in 3ms
+12-22 14:42:25.872  2518  2518 I cnss-daemon: nl80211 response handler invoked
+12-22 14:42:25.872  2591 20169 D LOWI-9.0.1.132: [LOWI-Scan] wait_event:Wait done with Cmd 103
+12-22 14:42:25.872  2591 20169 D LOWI-9.0.1.132: [LOWI-Scan] do_listen_events: Rcvd valid Netlink Cmd 0 Err 0
+12-22 14:42:25.872 20172 20172 I wpa_supplicant: nl80211: Vendor event: wiphy=0 vendor_id=0x1374 subcmd=182
+12-22 14:42:25.872  2518  2518 I cnss-daemon: nl80211_response_handler: cmd 103, vendorID 4980, subcmd 182  received
+12-22 14:42:25.872 20172 20172 I wpa_sslib: Received delayed packet event without packet data
+12-22 14:42:25.872  2039 20168 I WifiHAL : event received NL80211_CMD_VENDOR, vendor_id = 0x1374, subcmd = 0xb6
+12-22 14:42:25.900  2122  2189 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-22 14:42:25.901  2122  2189 D HeatmapThread: ECT: running ectMain for 10 samples
+12-22 14:42:25.903  2122  2189 D HeatmapThread: Heatmap currtime: 29966322 , prevtime: 29966307 , plugstarttime: 351647 , prevv_dsoh_update_time: 29966307
+12-22 14:42:25.903  2122  2189 D HeatmapThread: cam(heatmap) updating
+12-22 14:42:25.903  2122  2189 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-22 14:42:25.920  2912 20368 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 303, isSameBssidAndFreq true
+12-22 14:42:25.978  2912  6881 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:25.980  2912  6881 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:42:25.980  2912  6881 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:42:25.982  2912  8994 W ProcessStats: Tracking association SourceState{acce052 system/1000 ImpBg #21977} whose proc state 6 is better than process ProcessState{76cbfac com.samsung.android.app.omcagent/1000 pkg=com.samsung.android.app.omcagent} proc state 15 (1 skipped)
+12-22 14:42:25.984  2912  6881 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:25.987  2912  6881 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:42:25.987  2912  6881 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:42:25.989  2912  8745 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:25.991  2912  8745 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:42:25.991  2912  8745 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:42:25.993  2912  4385 D ActivityManager: FCA:Reclamation for pid: 3893
+12-22 14:42:25.993  2912  4275 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:25.995  2912  4275 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:42:25.995  2912  4275 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:42:25.997  2912  8994 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:25.998  2912  8994 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:26.000  2912  4275 W JobInfo : Job 'com.samsung.android.app.omcagent/.rna.CheckPkgService#9870000' has a deadline with no functional constraints. The deadline won't improve job execution latency. Consider removing the deadline.
+12-22 14:42:26.002  2912  4275 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:42:26.003  2912  4275 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:42:26.006   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:26.009  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:26.010 22205 25015 E ActivityThread: Failed to find provider info for com.sec.knox.kccagent.KCClient.provider.KCProvider
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: [l6.a(42/f)] java.lang.IllegalArgumentException: Unknown authority com.sec.knox.kccagent.KCClient.provider.KCProvider
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at android.content.ContentResolver.call(ContentResolver.java:2478)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at l6.a.f(r8-map-id-0ca2c029975b534935bcbcf2871790e55be066345894716b13f61c9141f2366f:15)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at y5.b.doInBackground(r8-map-id-0ca2c029975b534935bcbcf2871790e55be066345894716b13f61c9141f2366f:696)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at android.os.AsyncTask$3.call(AsyncTask.java:396)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at java.util.concurrent.FutureTask.run(FutureTask.java:317)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at android.os.AsyncTask$SerialExecutor$1.run(AsyncTask.java:307)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1154)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:652)
+12-22 14:42:26.010 22205 25015 E OMC_AGENT: 	at java.lang.Thread.run(Thread.java:1563)
+12-22 14:42:26.010 22205 25015 I OMC_AGENT: [i6.i(6/e)] add suwOngoing notification
+12-22 14:42:26.011 22205 25015 I NotificationManager: com.samsung.android.app.omcagent: notify(1290, null, Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)) as user
+12-22 14:42:26.012 22205 25015 I OMC_AGENT: [d6.a(19/p)] InstallerState: b com.samsung.android.spay
+12-22 14:42:26.013  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:26.013  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:26.014  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:26.015  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:26.040  2912  5724 D NetdEventListenerService: DNS Requested by 100, 1000(com.samsung.drm,...), SUCCESS, 24ms
+12-22 14:42:26.086  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:26.104  2084  3061 I thermal_core: pivot(AP) : 361, skin : 316
+12-22 14:42:26.104  2084  3061 I vendor.samsung.hardware.thermal-service: index = 16.200000
+12-22 14:42:26.104  2084  3061 I vendor.samsung.hardware.thermal-service: 5 / 10
+12-22 14:42:26.189  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:26.215  2912  2912 I Telecom : SamsungTelecomServiceImpl : isInManagedCall - callingPackage : android / callingUser : UserHandle{0} / hasCrossUserAccess : true
+12-22 14:42:26.217  2912  2912 D NotificationReminder: addNotificationRecord record com.samsung.android.app.omcagent
+12-22 14:42:26.219  6703  6844 I HoneySpace.NotificationListener: onNotificationPosted com.samsung.android.app.omcagent: 0|com.samsung.android.app.omcagent|1290|null|1000: 0
+12-22 14:42:26.219  6703  6844 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.samsung.android.app.omcagent', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-22 14:42:26.221  2912  5640 D BackgroundInstallControlService: Package event received: 0
+12-22 14:42:26.224  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:26.227  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:42:26.231  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:26.422  6115  6115 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.422  6115  6115 I {OngoingActivityController}: onEntryUpdated and OA data is empty. So update latest task info
+12-22 14:42:26.422  2912  6881 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:26.430  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:26.432  6115  6708 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@a17c4ec {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@4a6f0b5 {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{969d34a V.ED..... ......I. 0,0-0,0 #7e0a0165 com.android.systemui:id/backgroundNormal}
+12-22 14:42:26.437  6115  6708 W Paint   : The elegant text height cannot be turned off.
+12-22 14:42:26.439  6115  6708 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-22 14:42:26.445  6115  6115 I AppIconSolution: return adaptive icon for com.samsung.android.app.omcagent, isNight = false
+12-22 14:42:26.447  6115  6708 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-22 14:42:26.449  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.449  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.449  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.449  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.449  6115  6115 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@479f4dd {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@76c852 {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{969d34a V.ED..... ......I. 0,0-0,0 #7e0a0165 com.android.systemui:id/backgroundNormal}
+12-22 14:42:26.451  6115  6115 I AppIconSolution: return adaptive icon for com.samsung.android.app.omcagent, isNight = false
+12-22 14:42:26.457  6115  6115 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@1b70faa {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@933a79b {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{969d34a V.ED..... ......I. 0,0-0,0 #7e0a0165 com.android.systemui:id/backgroundNormal}
+12-22 14:42:26.459  6115  6503 I PluginActionManager[com.android.systemui.action.PLUGIN_NOTIFICATION_MENU_ROW]: Found 0 plugins
+12-22 14:42:26.459  6115  6115 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@1b70faa {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@933a79b {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{969d34a V.ED..... ......I. 0,0-0,0 #7e0a0165 com.android.systemui:id/backgroundNormal}
+12-22 14:42:26.461  6115  6115 I BackgroundBlurDrawable: getBlurRegionsCopyForRT, size : 0
+12-22 14:42:26.461  6115  6115 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-22 14:42:26.462  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.462  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:26.462  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:26.464  6115  6115 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#0 staticDrawableColor=#0 decorColor=#ff1b6cf7 animationStartColor=#0 currentSetColor=#0 notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5417 
+12-22 14:42:26.464  6115  6115 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#edffffff staticDrawableColor=#edffffff decorColor=#edffffff animationStartColor=#0 currentSetColor=#edffffff notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5385 
+12-22 14:42:26.464  6115  6115 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#ff855425 staticDrawableColor=#ff855425 decorColor=#ff1b6cf7 animationStartColor=#0 currentSetColor=#ff855425 notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5417 
+12-22 14:42:26.465  6115  6115 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#ff855425 staticDrawableColor=#ff855425 decorColor=#ff1b6cf7 animationStartColor=#0 currentSetColor=#ff855425 notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5385 
+12-22 14:42:26.465  6115  6115 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#0 staticDrawableColor=#0 decorColor=#ff1b6cf7 animationStartColor=#0 currentSetColor=#0 notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5417 
+12-22 14:42:26.465  6115  6115 I View    : setRequestedFrameRate frameRate=-2.0, this=StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#ffffffff staticDrawableColor=#ffffffff decorColor=#ffffffff animationStartColor=#0 currentSetColor=#ffffffff notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))), caller=com.android.systemui.statusbar.StatusBarIconView.onAttachedToWindow:6 android.view.View.dispatchAttachedToWindow:24715 android.view.ViewGroup.addViewInner:5669 android.view.ViewGroup.addView:5445 android.view.ViewGroup.addView:5385 
+12-22 14:42:26.465  6115  6115 D {OngoingChipAdapter}: updateVisibleIconCount: 5
+12-22 14:42:26.474  6115  6115 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-22 14:42:26.475  6115  6115 I VRI[StatusBar]@61ec24d: Requested frameRateCategory 2 by StatusBarIconView(slot='com.samsung.android.app.omcagent/0x50a' alpha=1.0 icon=StatusBarIcon(icon=Icon(typ=RESOURCE pkg=com.samsung.android.app.omcagent id=0x7f0802c8) visible user=0 ) visibleState=ICON iconColor=#edffffff staticDrawableColor=#edffffff decorColor=#edffffff animationStartColor=#0 currentSetColor=#edffffff notification=StatusBarNotification(pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)))
+12-22 14:42:26.475  6115  6115 I VRI[StatusBar]@61ec24d: call setFrameRateCategory category=low, reason=requested, vri=VRI[StatusBar]@61ec24d
+12-22 14:42:26.477  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:26.481  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:26.482  2151  2151 I SurfaceFlinger: [StatusBar$_6115#93] setFrameRateCategory: Low
+12-22 14:42:26.483  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:26.483  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10047 frameRateHz=60.00001}, {uid=10347 frameRateHz=60.00001}]
+12-22 14:42:26.484  6115  6115 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:42:26.485  6115  6433 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:42:26.485  2912  4275 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:42:26.515 20172 20172 I wpa_supplicant: Heartbeat 91
+12-22 14:42:26.554  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:26.690  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:26.756   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:26.759  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:26.761  2037  6509 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,-8.571,-0.182,-4.580, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:42:26.763  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:26.763  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:26.764  2151  2151 D SurfaceFlinger: setDesiredMode 4630946778867403923 {mode={fps=48.00 Hz, modePtr={id=0, vsyncRate=240.00 Hz, peakRefreshRate=120.00 Hz}}, emitEvent=false, force=false}
+12-22 14:42:26.764  2151  2151 I SurfaceFlinger: [4630946778867403923] ActiveRenderFps : 48
+12-22 14:42:26.764  2151  2151 I SurfaceFlinger: com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228 voted ExplicitCategory with category: NoPreference
+12-22 14:42:26.764  2151  2151 I SurfaceFlinger: com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6703#215 voted ExplicitCategory with category: NoPreference
+12-22 14:42:26.764  2151  2151 I SurfaceFlinger: StatusBar$_6115#93 voted ExplicitCategory with category: Low
+12-22 14:42:26.764  2151  2151 I SurfaceFlinger: NavigationBar0$_6115#92 voted ExplicitCategory with category: NoPreference
+12-22 14:42:26.764  2151  2151 I SurfaceFlinger: scored - choose 48.00 Hz
+12-22 14:42:26.765  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:26.765  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=48.000008, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=4166442, frameRateOverrides=[{uid=10047 frameRateHz=48.000008}]
+12-22 14:42:26.766  2912 11115 D LiftUpHandler: [LTW] Stopped already.
+12-22 14:42:26.766  6703 31666 I HoneySpace.Memory-Monitor: current state = 2, didTrim = false
+12-22 14:42:26.766  2912  2912 D SGM:GameDisplayListener: onDisplayChanged. displayId: 0, state: 2
+12-22 14:42:26.767  2912  3278 D WindowManager: DeferredDisplayUpdater: partially applying DisplayInfo(1080 x 2340) immediately
+12-22 14:42:26.767  2912  2912 D AODManagerService: requestReCalToTSP IsSingleTouchMode = falserequestedReCalToTSP = false / previousDisplayState = ON
+12-22 14:42:26.767  2108 19294 D AudioFlinger: setParameters: filtered dev setParameters keyvalue screen_state=on
+12-22 14:42:26.767  2040  2052 I PAL: API: pal_set_param: 1406: Enter: param id 8
+12-22 14:42:26.767  2040  2052 I PAL: ResourceManager: setParameter: 8087: Screen State:1
+12-22 14:42:26.767  2912  4425 D SGM:FgCheckThread: onLooperPrepared(), msg: MSG_LCD_ON
+12-22 14:42:26.767  6703  3695 I HoneySpace.RefreshRateSource: singleFrameMs 20
+12-22 14:42:26.768 10361 10361 I HBD     : DeX g DeX mode state change in non-main thread 
+12-22 14:42:26.768 10361 10361 I HBD     : DeX g DeX mode state change: 3 
+12-22 14:42:26.768  2040  2052 D AHAL_Module: updateScreenState: usb: 1
+12-22 14:42:26.768  2040  2051 D AHAL_Module: updateScreenState: r_submix: 1
+12-22 14:42:26.768  2040  2051 D AHAL_Module: updateScreenState: bluetooth: 1
+12-22 14:42:26.768  2912  5584 D AS.DesktopUtils: isDesktopWindowing( false )
+12-22 14:42:26.768  6115  6115 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:42:26.768  2912  5584 D AS.DesktopModeHelper: setDesktopModePath caller = onDisplayChanged #Id=0, isInDesktopWindowing=false, isAudioOutputToDisplay : false
+12-22 14:42:26.769  6115  6433 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:42:26.769  2912  4275 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:42:26.788  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 34
+12-22 14:42:26.793  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:27.002   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:27.005  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:42:27.009  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:27.010  2151  2151 D SurfaceFlinger: setDesiredMode 4630946778867403923 {mode={fps=60.00 Hz, modePtr={id=0, vsyncRate=240.00 Hz, peakRefreshRate=120.00 Hz}}, emitEvent=false, force=false}
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: [4630946778867403923] ActiveRenderFps : 60
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228 voted ExplicitCategory with category: Normal
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6703#215 voted ExplicitCategory with category: NoPreference
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: StatusBar$_6115#93 voted ExplicitCategory with category: Low
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: NavigationBar0$_6115#92 voted ExplicitCategory with category: NoPreference
+12-22 14:42:27.010  2151  2151 I SurfaceFlinger: scored - choose 60.00 Hz
+12-22 14:42:27.010  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:27.011  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10047 frameRateHz=60.00001}, {uid=10347 frameRateHz=60.00001}]
+12-22 14:42:27.012  2912  3278 D WindowManager: DeferredDisplayUpdater: partially applying DisplayInfo(1080 x 2340) immediately
+12-22 14:42:27.012  2912  2912 D SGM:GameDisplayListener: onDisplayChanged. displayId: 0, state: 2
+12-22 14:42:27.012  2108 19294 D AudioFlinger: setParameters: filtered dev setParameters keyvalue screen_state=on
+12-22 14:42:27.012  2912  4425 D SGM:FgCheckThread: onLooperPrepared(), msg: MSG_LCD_ON
+12-22 14:42:27.012  2912  2912 D AODManagerService: requestReCalToTSP IsSingleTouchMode = falserequestedReCalToTSP = false / previousDisplayState = ON
+12-22 14:42:27.012  2040  2052 I PAL: API: pal_set_param: 1406: Enter: param id 8
+12-22 14:42:27.012  2040  2052 I PAL: ResourceManager: setParameter: 8087: Screen State:1
+12-22 14:42:27.013  2040  2051 D AHAL_Module: updateScreenState: usb: 1
+12-22 14:42:27.013  2912 11115 D LiftUpHandler: [LTW] Stopped already.
+12-22 14:42:27.013  2040  2052 D AHAL_Module: updateScreenState: r_submix: 1
+12-22 14:42:27.013 10361 10361 I HBD     : DeX g DeX mode state change in non-main thread 
+12-22 14:42:27.013 10361 10361 I HBD     : DeX g DeX mode state change: 3 
+12-22 14:42:27.013  2040  2052 D AHAL_Module: updateScreenState: bluetooth: 1
+12-22 14:42:27.013  2912  5584 D AS.DesktopUtils: isDesktopWindowing( false )
+12-22 14:42:27.013  2912  5584 D AS.DesktopModeHelper: setDesktopModePath caller = onDisplayChanged #Id=0, isInDesktopWindowing=false, isAudioOutputToDisplay : false
+12-22 14:42:27.014  6115  6115 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:42:27.014  6703 31666 I HoneySpace.Memory-Monitor: current state = 2, didTrim = false
+12-22 14:42:27.014  6115  6433 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:42:27.014  2912  4275 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:42:27.014  6703 31666 I HoneySpace.RefreshRateSource: singleFrameMs 16
+12-22 14:42:27.082  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:27.103 22205 25015 I OMC_AGENT: [c6.b(709/k)] DOWNLOAD URI(com.samsung.android.spay/false) : https://cflare-dn.gw.samsungapps.com/astore_bin/atom/2026/1119/prePost_20261119113613198.apk?ctnt_id=000008903456&bsize=354765408&cpi=1823544042&ch=V&verify=1797979351-nlvyN1SPOsM%2F2TpAcsfV62pB5lUmzPh80yy4WQ73uSE%3D
+12-22 14:42:27.105  2084  3061 I thermal_core: pivot(AP) : 381, skin : 316
+12-22 14:42:27.105  2084  3061 I vendor.samsung.hardware.thermal-service: index = 29.000000
+12-22 14:42:27.105  2084  3061 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-22 14:42:27.130  2912  5724 D NetdEventListenerService: DNS Requested by 100, 1000(com.samsung.drm,...), SUCCESS, 24ms
+12-22 14:42:27.191  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:27.191  2912  5663 I SemWifiServiceDetector: Service det. resumed: T / T / 20458
+12-22 14:42:27.225  6115  6115 I VRI[StatusBar]@61ec24d: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[StatusBar]@61ec24d
+12-22 14:42:27.229  2151  2151 I SurfaceFlinger: [StatusBar$_6115#93] setFrameRateCategory: NoPreference
+12-22 14:42:27.230  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:27.230  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:27.230  6115  6115 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:42:27.231  6115  6433 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:42:27.231  2912  4275 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:42:27.250  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:27.254  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:27.290 22205 25015 I NotificationManager: com.samsung.android.app.omcagent: notify(1290, null, Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)) as user
+12-22 14:42:27.381  1131  1131 D io_stats: !@   8,64 r 491 125444 w 1509 388352 d 0 0 f 0 0 iot 312 0 th 0 0 0 pt 0 inp 0 0 1000.569
+12-22 14:42:27.381  1131  1131 D io_stats: !@   8,0 r 303530 18406256 w 179189 9410040 d 8806 10133064 f 5123 26750 iot 32208 0 th 0 0 0 pt 0 inp 0 0 1000.570
+12-22 14:42:27.381  1131  1131 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(4188) 8524 id.app.omcagent:low(22205) 4504 ndroid.systemui:high(6115) 1140
+12-22 14:42:27.381  1131  1131 D io_stats: !@ Write_top(KB): jbd2/sda7-8:/(1120) 72 kworker/u33:1:/(132) 32 heatmap:normal(2122) 4
+12-22 14:42:27.493  2912  2912 I Telecom : SamsungTelecomServiceImpl : isInManagedCall - callingPackage : android / callingUser : UserHandle{0} / hasCrossUserAccess : true
+12-22 14:42:27.496  6703  6844 I HoneySpace.NotificationListener: onNotificationPosted com.samsung.android.app.omcagent: 0|com.samsung.android.app.omcagent|1290|null|1000: 0
+12-22 14:42:27.496  6703  6844 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.samsung.android.app.omcagent', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-22 14:42:27.498  6115  6115 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.500  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:27.562  2912  3286 E Watchdog: !@Sync: 34 heap(MB): 106 / 122 FD: 1184 Threads: 503 [2026-12-22 14:42:27.561]
+12-22 14:42:27.562  2912  3286 I engmode_java_manager: em library is enabled, will use library
+12-22 14:42:27.562  2912  3286 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
+12-22 14:42:27.562  2912  3286 I engmode_java_manager: getStatus() is called.
+12-22 14:42:27.562  2912  3286 I engmode_java_manager: android(1000, 0) call em(65)
+12-22 14:42:27.562  2912  3286 I engmode_jni: EM version = 30.2.06
+12-22 14:42:27.563  2912  3286 D engmode_client_aidl: engmodeManager_hal_getStatus
+12-22 14:42:27.563  2912  3286 I engmode_client_list: EM_version = 40
+12-22 14:42:27.563  2912  3286 I engmode_client_aidl: system_server. android. 1000. 0
+12-22 14:42:27.563  2912  3286 I engmode_client_aidl: process is system_server
+12-22 14:42:27.563  2912  3286 I engmode_client_aidl: system_server called getstatus (0x41)
+12-22 14:42:27.563  2912  3286 I engmode_client_list: checkClient: [ProcessName = system_server]
+12-22 14:42:27.563  2912  3286 I engmode_client_list: Signature check completed
+12-22 14:42:27.563  2912  3286 I engmode_client_aidl: Caller check succes
+12-22 14:42:27.564  1245  1245 I engmode_aidl_service: Connect to service
+12-22 14:42:27.564  1245  1245 I engmode_binder_client: engmode client create
+12-22 14:42:27.564  1245  1245 I engmode_binder_client: EM version = 30.6.26
+12-22 14:42:27.564  1245  1245 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
+12-22 14:42:27.564  1245  1245 I engmode_binder_client: engmodeclient.get_server 0xb400007b96a0e7f0
+12-22 14:42:27.564  1245  1245 I engmode_binder_client: get service done
+12-22 14:42:27.564  1816  1884 I engmode_binder_server: EngineeringMode version = 30.6.26,(1245/1000)
+12-22 14:42:27.564  1816  1884 I engmode_binder_server: (1245/1000) got mutex
+12-22 14:42:27.565  1816  1884 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
+12-22 14:42:27.565  1816  1884 I engmode_binder_server: onTransact called with 0x00000001
+12-22 14:42:27.567  1816  1884 I engmode_steady: read from steady(11264)
+12-22 14:42:27.567  1816  1884 I engmode_world: Read esi
+12-22 14:42:27.567  1816  1884 I engmode_steady: read from steady(69632)
+12-22 14:42:27.567  1816  1884 I engmode_world: Read token
+12-22 14:42:27.567  1816  1884 E engmode_world: Unknown token(00/00/00)
+12-22 14:42:27.568  1816  1884 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
+12-22 14:42:27.568  1245  1245 E engmode_aidl_service: error to server(0xd0060012)
+12-22 14:42:27.568  1245  1245 I engmode_binder_client: engmode client destructor
+12-22 14:42:27.569  2912  3286 I ActivityManager: heapdump is not allowed
+12-22 14:42:27.691  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:27.697  6115  6115 D Bubbles : onEntryUpdated : shouldBubbleUp=false ,key=0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.697  6115  6115 D InterruptionStateProvider:  no Heads up : edgelighting enabled app. 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.698  6115  6115 I {OngoingActivityController}: onEntryUpdated and OA data is empty. So update latest task info
+12-22 14:42:27.698  2912  8745 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:27.702  6115  6115 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-22 14:42:27.702  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.702  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.702  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:27.704  6115  6708 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-22 14:42:27.704  6115  6708 D LocalImageResolver: Couldn't use ImageDecoder for drawable, falling back to non-resized load.
+12-22 14:42:27.705  6115  6115 I AppIconSolution: return adaptive icon for com.samsung.android.app.omcagent, isNight = false
+12-22 14:42:27.718  6115  6115 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-22 14:42:27.720  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.720  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.720  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.720  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.720  6115  6115 D View    : semSetBlurInfo, blurInfo : android.view.SemBlurInfo@9a14198 {BLUR_MODE_WINDOW, mBlurRadius = 300, mBackgroundBlurColor = 0, mCornerRadiusTL = 108.0, mCornerRadiusTR = 108.0, mCornerRadiusBL = 108.0, mCornerRadiusBR = 108.0, mClipRectLeft = 0, mClipRectTop = 0, mClipRectRight = 2147483647, mClipRectBottom = 2147483647, mColorCurve = android.view.SemBlurInfo$ColorCurve@f356df1 {minX = 15.0, minY = 169.6, maxX = 235.0, maxY = 246.1, curveBias = 30.0, saturation = 0.55}}, com.android.systemui.statusbar.notification.row.NotificationBackgroundView{969d34a V.ED..... ......ID 0,0-1020,309 #7e0a0165 com.android.systemui:id/backgroundNormal}
+12-22 14:42:27.721  6115  6115 I AppIconSolution: return adaptive icon for com.samsung.android.app.omcagent, isNight = false
+12-22 14:42:27.736  6115  6115 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-22 14:42:27.736  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.736  6115  6115 D ExpandableNotifRow: mMaxSmallHeight different before reInflateViews mMaxSmallHeight: 216 mTempSmallHeight:0 0|com.samsung.android.app.omcagent|1290|null|1000
+12-22 14:42:27.736  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:27.752   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:27.758  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
+12-22 14:42:27.758  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:27.759  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:27.760  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:42:27.762  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:27.799  2912  4241 D WifiConnectivityMonitor.DnsThread:  [|203] [] [] []
+12-22 14:42:27.800  2912  5701 D WifiConnectivityMonitor.NetworkStatsAnalyzer: DNS resultType : 0, responseTime : 203
+12-22 14:42:27.800  2912  5698 D OpenNetworkQos[4.00]: updateBssidLatestDnsResultType - result: 0
+12-22 14:42:27.800  2912  5698 D OpenNetworkQos[4.00]: updateBssidNoInternet: mBssidNoInternet = false
+12-22 14:42:27.800  2912  5698 D OpenNetworkQos[4.00]: getOpenNetworkQosNoInternetStatus: false
+12-22 14:42:27.800  2912  5698 D OpenNetworkQos[4.00]: getOpenNetworkQosScores: 26 0 0 
+12-22 14:42:27.800  2912  5698 I WifiProfileShare: network QoS data was changed (internet), updateQoSData networkType: true, qosData: false
+12-22 14:42:27.800  2912  7196 V WifiProfileShare.Caster: update wips network, size: 0
+12-22 14:42:27.800  2912  7196 D WifiProfileShare: nearby scanning settings run
+12-22 14:42:27.800  2912  7196 D WifiProfileShare: network score provider settings enabled
+12-22 14:42:27.800  2912  7196 D OpenNetworkQos[4.00]: getOpenNetworkQosScores: 26 0 0 
+12-22 14:42:27.800  2912  7196 D OpenNetworkQos[4.00]: getOpenNetworkQosNoInternetStatus: false
+12-22 14:42:27.800  2912  7196 I WifiProfileShare.Caster: current network type: 0, score: [26, 0, 0]
+12-22 14:42:27.800  2912  7196 V WifiProfileShare.Cache: update network score <mac>
+12-22 14:42:27.800  2912  7196 D WifiProfileShare.ScanMatcher: getMcfDataList size:3
+12-22 14:42:27.800  2912  7196 I WifiProfileShare.Caster: qos data was updated , before:type:QOS, pBssid:<mac-part>, qosData:64 after:type:QOS, pBssid:<mac-part>, qosData:64
+12-22 14:42:27.801  2912  7196 I [MCFSDK_android_1.3.7026]_4_McfCasterImpl: isNetworkEnabled - type : 1 ret : true
+12-22 14:42:27.801  2912  7196 D WifiProfileShare.McfCast: -ME--- mIsNetworkEnabled :true
+12-22 14:42:27.801  2912  7196 D WifiProfileShare.McfCast: updateQoSData ignored, same contents
+12-22 14:42:27.801  2912  7196 D WifiProfileShare.MCF: success update QosData !
+12-22 14:42:27.801  2912  7196 I [MCFSDK_android_1.3.7026]_4_McfCasterImpl: isNetworkEnabled - type : 1 ret : true
+12-22 14:42:27.801  2912  7196 D WifiProfileShare.McfCast: -ME--- mIsNetworkEnabled :true
+12-22 14:42:27.801  2912  7196 D WifiProfileShare.McfCast: -ME--- updatePasswordDate pwdData size:3
+12-22 14:42:27.899  2912  4275 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:28.004   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:28.008  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:28.012  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:28.012  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:28.013  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:28.014  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:28.085  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:28.106  2084  3061 I thermal_core: pivot(AP) : 396, skin : 316
+12-22 14:42:28.106  2084  3061 I vendor.samsung.hardware.thermal-service: index = 44.800000
+12-22 14:42:28.106  2084  3061 I vendor.samsung.hardware.thermal-service: 7 / 2
+12-22 14:42:28.124  8142  9448 I SDHMS:x : SIOP:: AP:396 BAT:295 USB:266 CHG:329 PA:386 WIFI:329 CF:322 BLK:0 SUBBAT:0 LRPTHM:333 SKIN:323 SKINF:323 SKINB:316 LRP:323 LRF:323 LRB:316 APT:321 APR:313 RCV:308 SPK:283 CHGF:319 CHGR:294 MEMF:323 MEMR:316 WIFIF:313 WIFIR:310 VAP:338 VWIFI:331 AMB2:228 NNP:303 OOD:49 AVGCUR:-4 AVGSYS:228 POWER:-17
+12-22 14:42:28.126  8142  9448 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:42:28.126  2108 19294 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:42:28.126  2912  2912 D SemWifiP2pGoPowerSave: GopsReceiver : received : com.samsung.intent.action.CHECK_SIOP_LEVEL
+12-22 14:42:28.126  2912  2912 I SemWifiP2pGoPowerSave: siop_level = -2
+12-22 14:42:28.126  2040  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:42:28.126  2040  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:42:28.126  2040  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:42:28.126  2040  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:42:28.127  2040  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:42:28.127  2037  2037 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
+12-22 14:42:28.127  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:28.127  2037  2037 I sensors-hal: send_sensor_config_request:661, dt=ambient_light: convert sample_period=200000000 to batch_period=200000
+12-22 14:42:28.127  2037  2037 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:42:28.127  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:28.127  2037  2037 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:42:28.127  8142  9448 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=31
+12-22 14:42:28.127  2108 19294 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=31
+12-22 14:42:28.127  2040  2051 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:42:28.127  2040  2051 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:42:28.127  2040  2051 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 31
+12-22 14:42:28.127  2040  2051 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:42:28.127  2040  2051 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:42:28.127  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:28.127  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:28.128  2037  6509 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for ambient_light 
+12-22 14:42:28.128  2037  2037 I sensors-hal: send_sync_sensor_request:556, takes 1 ms to receive the response with 0
+12-22 14:42:28.128  2037  2037 I sensors-hal: batch:376, android.sensor.light/51, period=200000000, max_latency=0 request completed
+12-22 14:42:28.128  2037  2037 D SensorsFlicker: Als_common::setDelay, handle : 1 time : 10000000ns
+12-22 14:42:28.129  2037  2037 D SensorsFlicker: Als_common::enable, handle : 1, mode : 1, en : 1
+12-22 14:42:28.129  2037  4248 D SensorsFlicker: Als_common::sendCommand, send enable command
+12-22 14:42:28.129  2912  4275 D SemContextService: lock : registerCallback
+12-22 14:42:28.129  2912  4275 W CAE     : registerCallback(ContextAwareService.java:188) - [regi 01] Mutex is locked for TEST_FLAT_MOTION
+12-22 14:42:28.129  2912  4275 W CAE     : registerCallback(ContextAwareService.java:195) - [regi 04]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@20c5d62
+12-22 14:42:28.130  2912  4275 W CAE     : getListener(ListenerListManager.java:127) - [getListener1]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@20c5d62
+12-22 14:42:28.130  2912  4275 W CAE     : getListener(ListenerListManager.java:128) - [getListener2]  com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d
+12-22 14:42:28.130  2912  4275 V CAE     : start(ContextProvider.java:128)
+12-22 14:42:28.130  2912  4275 V CAE     : clear(TestFlatMotionRunner.java:126)
+12-22 14:42:28.130  2912  4275 V CAE     : enable(TestFlatMotionRunner.java:102)
+12-22 14:42:28.130  2912  5498 D SensorService: setSContextDataLocked ints length 2 , byte length 4
+12-22 14:42:28.130  2912  5498 D SensorService: setSContextDataLocked 17b1
+12-22 14:42:28.130  2037  2037 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
+12-22 14:42:28.130  2037  2037 I sensors-hal: sendContextData:343, sensor hal 4, (0xb1, 0x17, 0x0, 0x0)
+12-22 14:42:28.130  2037  2037 I sensors-hal: updateActiveSensors:434, enable:177, handle:8, algo:25231360
+12-22 14:42:28.130  2037  2037 I sensors-hal: is_restrict_mode:163, mode:normal
+12-22 14:42:28.130  2037  2037 I sensors-hal: sendContextData:108, device_position 4
+12-22 14:42:28.130  2037  2037 I sensors-hal: acquire_session_interface:169, acquire_session_interface with sensor_id 47 , conn_type 2 
+12-22 14:42:28.130  2037  2037 I sensors-hal: acquire_session_interface:179, returning _shared_instance[SHARED_SENSORHUBS].session
+12-22 14:42:28.130  2037  2037 I sensors-hal: acquire_shared_instance:209, re-use existing connection for type 2 
+12-22 14:42:28.130  2037  2037 I sensors-hal: setCallBacks:349, suid(low=11077485164857655296,high=1320970896291267344) is new. register callbacks
+12-22 14:42:28.130  2037  2037 I sensors-hal: create_sensor_config_request:48, device_position create_sensor_config_request
+12-22 14:42:28.130  2037  2037 I sensors-hal: send_sensor_config_request:661, dt=device_position: convert sample_period=0 to batch_period=0
+12-22 14:42:28.130  2037  2037 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:42:28.130  2037  2037 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:42:28.132  2037  5496 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for device_position 
+12-22 14:42:28.132  2037  2037 I sensors-hal: send_sync_sensor_request:556, takes 1 ms to receive the response with 0
+12-22 14:42:28.132  2912  4275 D CAE     : getFaultDetectionResult(TestFlatMotionRunner.java:139) - true
+12-22 14:42:28.132  2912  4275 I CAE     : notifyCmdProcessResultObserver(ContextProvider.java:627) - CheckResult = 0, Cause = Success
+12-22 14:42:28.134  2912  4275 D CAE     : doCommendProcess(ContextAwareService.java:396) - complete notify the operation result.
+12-22 14:42:28.134  2912  4275 I CAE     : displayUsedCountForService(ContextAwareService.java:460) - totalCnt = 1, serviceCount = 1, subCollectionCount = 0
+12-22 14:42:28.134  2912  4275 D CAE     : showListenerList(ContextAwareService.java:325) - ===== Context Aware Service List =====
+12-22 14:42:28.134  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : ACTIVITY_TRACKER_INTERRUPT(1)
+12-22 14:42:28.134  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : ACTIVITY_TRACKER_CURRENT_INFO(1)
+12-22 14:42:28.134  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : ACTIVITY_TRACKER_BATCH(1)
+12-22 14:42:28.135  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : PEDOMETER(1)
+12-22 14:42:28.135  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : SLOCATION_RUNNER(1)
+12-22 14:42:28.135  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : CH_LOC_TRIGGER(1)
+12-22 14:42:28.135  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : FREE_FALL_DETECTION(1)
+12-22 14:42:28.135  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : TEST_FLAT_MOTION(1)
+12-22 14:42:28.135  2912  4275 W CAE     : registerCallback(ContextAwareService.java:209) - [regi 02] Mutex is unlocked for TEST_FLAT_MOTION
+12-22 14:42:28.135  2912  4275 E SemContext.CaeProvider: setAttribute() : attribute is null!
+12-22 14:42:28.135  2912  4275 D SemContextService: 	.registerCallback : 7, client= com.sec.android.sdhms
+12-22 14:42:28.135  2912  4275 D SemContextService: unlock : registerCallback
+12-22 14:42:28.135  2912  4275 E SensorService: BigData:Pakage) 5 already enabled. 
+12-22 14:42:28.136  8142  8306 I n2      : limitCPUFreq:: freq = 2880000
+12-22 14:42:28.136  8142  8306 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/8142@3, type = 301993986
+12-22 14:42:28.136  2044  2192 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 33174588 [8142 / 3]  HINT :     list : [CPUMaxFreq / 2880000] 
+12-22 14:42:28.191  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:28.207  2037  2037 D SensorsFlicker: Als_common::setDelay, handle : 1 time : 10000000ns
+12-22 14:42:28.207  2037  2037 D SensorsFlicker: Als_common::enable, handle : 1, mode : 1, en : 0
+12-22 14:42:28.207  2037  4249 D SensorsFlicker: Als_common::sendCommand, send disable command
+12-22 14:42:28.261  2037  6509 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):99,u(bl):100,if:99,sm:0,si:0,ps:0(N:8)
+12-22 14:42:28.262  2037  2037 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
+12-22 14:42:28.262  2037  2037 I sensors-hal: batch:376, android.sensor.light/51, period=200000000, max_latency=0 request completed
+12-22 14:42:28.262  2912  8745 E SensorService: BigData:Pakage) 5 already disabled. 
+12-22 14:42:28.262  2037  2037 I sensors-hal: set_config:64, no need to adjust sample_period_ns due to reporting_mode = 2
+12-22 14:42:28.262  2037  2037 I sensors-hal: send_sensor_config_request:661, dt=ambient_light: convert sample_period=250000000 to batch_period=250000
+12-22 14:42:28.263  2037  2037 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:42:28.263  2037  2037 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:42:28.264  2037  6509 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for ambient_light 
+12-22 14:42:28.264  2037  2037 I sensors-hal: send_sync_sensor_request:556, takes 1 ms to receive the response with 0
+12-22 14:42:28.264  2037  2037 I sensors-hal: batch:376, android.sensor.light/51, period=250000000, max_latency=0 request completed
+12-22 14:42:28.279  2037  5496 I sensors-hal: qsh_conn_event_cb:897, SCHED_FIFO(10) for qmi_cbk
+12-22 14:42:28.279  2037  5496 I sensors-hal: qsh_conn_event_cb:930, event[0] sensor:device_position  Wakeup, msg_id=1025, ts=19341201032
+12-22 14:42:28.279  2037  5496 I sensors-hal: handle_sns_client_event:78, device_position_event: msgid:1025
+12-22 14:42:28.279  2037  5496 I sensors-hal: handle_sns_client_event:97, device_position_event: 3
+12-22 14:42:28.279  2037  5496 I sensors-hal: insert_awaking_events:876, smp2p_event, 13.device_position, msgid:1025
+12-22 14:42:28.280  2912  5494 D CAE     : onGetSensorHubData(SensorHubParserProvider.java:92) - onGetSensorHubData Event [event buffer len :4], AP_WAKEUP
+12-22 14:42:28.280  2912  5494 I CAE     : parse(SensorHubParserProvider.java:188) - buffer size = 4
+12-22 14:42:28.280  2912  5494 I CAE     : parse(SensorHubParserProvider.java:199) - 1, 1, 23, 3,
+12-22 14:42:28.280  2912  5494 D CAE     : display(ContextProvider.java:375) - ================= TEST_FLAT_MOTION =================
+12-22 14:42:28.280  2912  5494 I CAE     : display(ContextProvider.java:391) - Action=[3]
+12-22 14:42:28.281  2912  5491 D SemContextService: Service.updateContext() : service = Device Position
+12-22 14:42:28.281  2912  4275 D SemContextService: lock : unregisterCallback
+12-22 14:42:28.281  2912  4275 D SemContextService: Service.removeListenerLocked() : listener = com.samsung.android.hardware.context.SemContextService$Listener@5c9a7a4, service = Device Position, used = 0
+12-22 14:42:28.281  2912  4275 W CAE     : unregisterCallback(ContextAwareService.java:230) - [unregi 01] Mutex is locked for TEST_FLAT_MOTION
+12-22 14:42:28.281  2912  4275 W CAE     : getListener(ListenerListManager.java:127) - [getListener1]  com.samsung.android.contextaware.ContextAwareManager$CaListenerDelegate@20c5d62
+12-22 14:42:28.281  2912  4275 W CAE     : getListener(ListenerListManager.java:128) - [getListener2]  com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d
+12-22 14:42:28.281  2912  4275 V CAE     : stop(ContextProvider.java:155)
+12-22 14:42:28.281  2912  4275 V CAE     : clear(TestFlatMotionRunner.java:126)
+12-22 14:42:28.281  2912  4275 V CAE     : disable(TestFlatMotionRunner.java:115)
+12-22 14:42:28.282  2912  5498 D SensorService: setSContextDataLocked ints length 2 , byte length 4
+12-22 14:42:28.282  2912  5498 D SensorService: setSContextDataLocked 17b2
+12-22 14:42:28.282  2037  2037 I sensors-hal: inject_sensor_data:420, handle 1502 send inject
+12-22 14:42:28.282  2037  2037 I sensors-hal: sendContextData:343, sensor hal 4, (0xb2, 0x17, 0x0, 0x0)
+12-22 14:42:28.282  2037  2037 I sensors-hal: updateActiveSensors:434, enable:178, handle:8, algo:25231616
+12-22 14:42:28.282  2037  2037 I sensors-hal: sendContextData:108, device_position 4
+12-22 14:42:28.282  2037  2037 I sensors-hal: send_sync_sensor_request:517, send sync request
+12-22 14:42:28.282  2037  2037 I sensors-hal: send_sync_sensor_request:550, wait for notification of response
+12-22 14:42:28.283  2037  5496 I sensors-hal: qsh_conn_resp_cb:975, resp_value = 0 for device_position 
+12-22 14:42:28.283  2037  2037 I sensors-hal: send_sync_sensor_request:556, takes 0 ms to receive the response with 0
+12-22 14:42:28.283  2912  4275 D CAE     : getFaultDetectionResult(TestFlatMotionRunner.java:139) - true
+12-22 14:42:28.283  2912  4275 I CAE     : notifyCmdProcessResultObserver(ContextProvider.java:627) - CheckResult = 0, Cause = Success
+12-22 14:42:28.283  2912  4275 D CAE     : doCommendProcess(ContextAwareService.java:396) - complete notify the operation result.
+12-22 14:42:28.283  2912  4275 I CAE     : displayUsedCountForService(ContextAwareService.java:460) - totalCnt = 0, serviceCount = 0, subCollectionCount = 0
+12-22 14:42:28.283  2912  4275 D CAE     : showListenerList(ContextAwareService.java:325) - ===== Context Aware Service List =====
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : ACTIVITY_TRACKER_INTERRUPT(1)
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : ACTIVITY_TRACKER_CURRENT_INFO(1)
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : ACTIVITY_TRACKER_BATCH(1)
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : PEDOMETER(1)
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : SLOCATION_RUNNER(1)
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : CH_LOC_TRIGGER(1)
+12-22 14:42:28.283  2912  4275 I CAE     : showListenerList(ContextAwareService.java:334) - Listener : com.samsung.android.contextaware.manager.ContextAwareService$Listener@ce3742d, Service : FREE_FALL_DETECTION(1)
+12-22 14:42:28.283  2912  4275 W CAE     : unregisterCallback(ContextAwareService.java:251) - [unregi 02] Mutex is unlocked for TEST_FLAT_MOTION
+12-22 14:42:28.283  2912  4275 D SemContextService: 	.unregisterCallback : 7, client= com.sec.android.sdhms
+12-22 14:42:28.284  2912  4275 D SemContextService: unlock : unregisterCallback
+12-22 14:42:28.399  2912  8745 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:28.692  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:28.755   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:28.759  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:42:28.763  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:28.763  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:28.764  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:28.764  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:42:28.784  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:42:28.788  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:28.899  2912  8725 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:28.928  2912 20368 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 304, isSameBssidAndFreq true
+12-22 14:42:28.929  2912  5665 I SemWifiLinkQualityMonitor: Link stat: 2939 / 2406 / 1.10 (212) / 286 / -50.0 || 100.0 : 286.00 / 0.5 : 0.91 / 0.55 : 0.82 / B (B) || 2df4cfe05745: 0.425 / 18.824 / N / V || N N / 0 0 / Y 2.0 / Y -1 0.000 0.000 / Y / X 0 / 1002117 0 0 || Invalid
+12-22 14:42:29.006   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:29.009  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:29.013  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:29.014  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:29.015  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:29.016  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:29.086  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:29.125  2084  3061 I thermal_core: pivot(AP) : 407, skin : 323
+12-22 14:42:29.125  2084  3061 I vendor.samsung.hardware.thermal-service: index = 60.000000
+12-22 14:42:29.125  2084  3061 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:42:29.193  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:29.216  2912  2912 D GroupHelper: onNotificationPostedWithDelay - isGroupChildWithoutSummary OR isGroupSummaryWithoutChildNotificationRecord(0x0001a909: pkg=com.samsung.android.app.omcagent user=UserHandle{0} id=1290 tag=null importance=2 key=0|com.samsung.android.app.omcagent|1290|null|1000: Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|CAN_COLORIZE color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0))
+12-22 14:42:29.382  1131  1131 D io_stats: !@   8,0 r 303542 18406368 w 179189 9410040 d 8806 10133064 f 5123 26750 iot 32212 0 th 0 0 0 pt 0 inp 0 0 1002.570
+12-22 14:42:29.400  2912  8725 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:29.501  4188  4188 I native  : I0000 00:00:1797979349.501572    4188 litert_lm_lib.cc:261] Captured model output: Okay, the user wants me to explain what on-device AI means in simple terms. Let me start by recalling what I know. On-device AI refers to processing data and making decisions without sending it to a cloud server. So, the key points here are "on-device" and "AI."
+12-22 14:42:29.501  4188  4188 I native  : 
+12-22 14:42:29.501  4188  4188 I native  : First, I should define AI in a simple way. Maybe mention that AI is like a smart system that learns from data. Then, explain that "on-device" means the AI runs directly on the device where the data is stored, like a smartphone or a computer, instead of sending it to a server somewhere else.
+12-22 14:42:29.501  4188  4188 I native  : 
+12-22 14:42:29.501  4188  4188 I native  : I need to
+12-22 14:42:29.501  4188  4188 I native  : 
+12-22 14:42:29.501  4188  4188 I native  : I0000 00:00:1797979349.501668    4188 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:42:29.501  4188  4188 I native  :   Init Phases (7):
+12-22 14:42:29.501  4188  4188 I native  :     - Init Conversation: 0.04 ms
+12-22 14:42:29.501  4188  4188 I native  :     - Init Executor: 361.34 ms
+12-22 14:42:29.501  4188  4188 I native  :     - Init LLM metadata: 0.01 ms
+12-22 14:42:29.501  4188  4188 I native  :     - Init Model assets: 0.71 ms
+12-22 14:42:29.501  4188  4188 I native  :     - Init Tokenizer: 445.87 ms
+12-22 14:42:29.501  4188  4188 I native  :     - Init Total: 447.25 ms
+12-22 14:42:29.501  4188  4188 I native  : --------------------------------------------------
+12-22 14:42:29.501  4188  4188 I native  :   Time to first token: 1.01 s
+12-22 14:42:29.501  4188  4188 I native  :   Init to first token: 1.76 s
+12-22 14:42:29.501  4188  4188 I native  : --------------------------------------------------
+12-22 14:42:29.501  4188  4188 I native  :   Prefill Turns (Total 2 turns):
+12-22 14:42:29.501  4188  4188 I native  :     Prefill Turn 1: Processed 19 tokens in 976.420781ms duration.
+12-22 14:42:29.501  4188  4188 I native  :       Prefill Speed: 19.46 tokens/sec.
+12-22 14:42:29.501  4188  4188 I native  :     Prefill Turn 2: Processed 2 tokens in 308.768958ms duration.
+12-22 14:42:29.501  4188  4188 I native  :       Prefill Speed: 6.48 tokens/sec.
+12-22 14:42:29.501  4188  4188 I native  : --------------------------------------------------
+12-22 14:42:29.501  4188  4188 I native  :   Decode Turns (Total 1 turns):
+12-22 14:42:29.501  4188  4188 I native  :     Decode Turn 1: Processed 128 tokens in 4.210557759s duration.
+12-22 14:42:29.501  4188  4188 I native  :       Decode Speed: 30.40 tokens/sec.
+12-22 14:42:29.501  4188  4188 I native  : --------------------------------------------------
+12-22 14:42:29.501  4188  4188 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:42:29.501  4188  4188 I native  :     No text to token ids turns recorded.
+12-22 14:42:29.501  4188  4188 I native  : --------------------------------------------------
+12-22 14:42:29.694  2912  5648 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:29.733  4188  4188 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007dd5a0bec0, name=CpuAccelerator
+12-22 14:42:29.733  4188  4188 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007dd5a0b9f0, name=YNNPackAccelerator
+12-22 14:42:29.756   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:29.759  4188  4188 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007dd5a2bd50, name=CpuAccelerator
+12-22 14:42:29.759  4188  4188 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007dd5a28b00, name=YNNPackAccelerator
+12-22 14:42:29.759  4188  4188 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007dd5a2d8e0, name=LiteRT GPU
+12-22 14:42:29.761  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:42:29.765  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:29.765  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: NoPreference
+12-22 14:42:29.766  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:29.766  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:42:29.902  2912  8725 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:42:29.923 22205 25015 I NotificationManager: com.samsung.android.app.omcagent: notify(1290, null, Notification(channel=SUW_CHANNEL shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT color=0x00000000 category=sys groupKey=SUW_CHANNEL vis=PUBLIC semFlags=0x0 semPriority=0 semMissedCount=0 semScenarioType=0)) as user
+12-22 14:42:29.957  2912  8745 D PowerManagerService: [api] setMasterBrightnessLimit : lowerLimit : -1  upperLimit : 1275  mMasterBrightnessLimitPeriod : 200 (uid: 1000 pid: 8142)
+12-22 14:42:29.957  2912  3365 D PowerManagerService: [api] BrightnessLimitRunnable done
+12-22 14:42:30.003   563   563 I VRI[BackdropActivity]@2349e08: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@2349e08
+12-22 14:42:30.007  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:42:30.011  2151  3451 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:30.011  2151  2151 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_563#228] setFrameRateCategory: Normal
+12-22 14:42:30.013  2912  3280 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:42:30.013  2912  3280 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10347 frameRateHz=60.00001}]
+12-22 14:42:30.084  2067  2338 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:42:30.126  2084  3061 I thermal_core: pivot(AP) : 405, skin : 323
+12-22 14:42:30.126  2084  3061 I vendor.samsung.hardware.thermal-service: index = 71.200000
+12-22 14:42:30.126  2084  3061 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:42:30.127  2912  2912 I Telecom : SamsungTelecomServiceImpl : isInManagedCall - callingPackage : android / callingUser : UserHandle{0} / hasCrossUserAccess : true
+12-22 14:42:30.131  6703  6844 I HoneySpace.NotificationListener: onNotificationPosted com.samsung.android.app.omcagent: 0|com.samsung.android.app.omcagent|1290|null|1000: 0
+12-22 14:42:30.131  6703  6844 I HoneySpace.BadgeDataSourceImpl: Get notification count. PK(p='com.samsung.android.app.omcagent', u=UserHandle{0}) - forceBadgeCount: false, notification listener: 1, badge provider: 0
+12-22 14:42:30.138  6115  6115 I LockscreenNotificationIconsOnlyController: onNotificationInfoUpdated 0
+12-22 14:42:30.141  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 7
+12-22 14:42:30.144  8142  9448 I SDHMS:x : SIOP:: AP:405 BAT:296 USB:266 CHG:342 PA:403 WIFI:345 CF:334 BLK:0 SUBBAT:0 LRPTHM:349 SKIN:328 SKINF:328 SKINB:321 LRP:328 LRF:328 LRB:321 APT:326 APR:319 RCV:312 SPK:278 CHGF:323 CHGR:292 MEMF:328 MEMR:321 WIFIF:317 WIFIR:315 VAP:339 VWIFI:331 AMB2:227 NNP:308 OOD:46 AVGCUR:-726 AVGSYS:1004 POWER:-3150
+12-22 14:42:30.144  8142  9448 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:42:30.144  2108 19294 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:42:30.144  2040  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:42:30.145  2040  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:42:30.145  2040  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:42:30.145  2040  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:42:30.145  2040  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:42:30.145  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:30.145  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:30.145  8142  9448 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=31
+12-22 14:42:30.145  2108 19294 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=31
+12-22 14:42:30.145  2151  2241 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:42:30.146  2040  2052 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:42:30.146  2040  2052 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:42:30.146  2040  2052 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 31
+12-22 14:42:30.146  2040  2052 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:42:30.146  2040  2052 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:42:30.146  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:30.146  2108 19294 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:42:30.146  8142  8306 I n2      : limitCPUFreq:: freq = 2668800
+12-22 14:42:30.147  8142  8306 I SemDvfsHyPerManager: acquire hyper - SIOP_ARM_MAX/8142@3, type = 301993986
+12-22 14:42:30.147  2044  2192 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 33174588 [8142 / 3]  HINT :     list : [CPUMaxFreq / 2668800] 
+12-22 14:42:30.149  8142  8306 E SDHMS:g : e = /sys/class/rtc/rtc0/date: open failed: EACCES (Permission denied)
+12-22 14:42:30.149  8142  8306 E SDHMS:g : e = /sys/class/rtc/rtc0/time: open failed: EACCES (Permission denied)
+12-22 14:42:30.149  8142  8306 E SDHMS:g : e = /sys/class/rtc/rtc0/since_epoch: open failed: EACCES (Permission denied)

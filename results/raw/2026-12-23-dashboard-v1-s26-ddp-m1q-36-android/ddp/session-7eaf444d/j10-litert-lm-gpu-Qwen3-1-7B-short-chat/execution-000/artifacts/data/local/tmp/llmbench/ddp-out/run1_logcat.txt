@@ -1,0 +1,1204 @@
+--------- beginning of system
+12-22 14:37:57.330  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+--------- beginning of main
+12-22 14:37:57.348  2559  8396 D AidlBufferPoolAcc: evictor expired: 1, evicted: 0
+12-22 14:37:57.500 14214 14214 I native  : I0000 00:00:1797979077.499972   14214 litert_lm_lib.cc:917] Choose backend: gpu
+12-22 14:37:57.500 14214 14214 I native  : I0000 00:00:1797979077.500919   14214 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+12-22 14:37:57.500 14214 14214 I native  : backend_config:
+12-22 14:37:57.500 14214 14214 I native  : max_top_k: 64
+12-22 14:37:57.500 14214 14214 I native  : 
+12-22 14:37:57.500 14214 14214 I native  : max_tokens: 0
+12-22 14:37:57.500 14214 14214 I native  : activation_data_type: Not set
+12-22 14:37:57.500 14214 14214 I native  : max_num_images: 4
+12-22 14:37:57.500 14214 14214 I native  : lora_rank: 0
+12-22 14:37:57.500 14214 14214 I native  : pad_token_id: -1
+12-22 14:37:57.500 14214 14214 I native  : cache_dir: 
+12-22 14:37:57.500 14214 14214 I native  : cache_file: Not set
+12-22 14:37:57.500 14214 14214 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:37:57.500 14214 14214 I native  : litert_compiler_lib_dir: Not set
+12-22 14:37:57.500 14214 14214 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3-1.7B_Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
+12-22 14:37:57.500 14214 14214 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:37:57.500 14214 14214 I native  : 
+12-22 14:37:57.500 14214 14214 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:37:57.500 14214 14214 I native  : num_output_candidates: 1
+12-22 14:37:57.500 14214 14214 I native  : configure_magic_numbers: true
+12-22 14:37:57.500 14214 14214 I native  : allow_context_length_expansion: false
+12-22 14:37:57.500 14214 14214 I native  : verify_magic_numbers: false
+12-22 14:37:57.500 14214 14214 I native  : clear_kv_cache_before_prefill: true
+12-22 14:37:57.500 14214 14214 I native  : num_logits_to_print_after_decode: 0
+12-22 14:37:57.500 14214 14214 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:37:57.500 14214 14214 I native  : gpu_enable_metal_residency_set: false
+12-22 14:37:57.500 14214 14214 I native  : is_benchmark: true
+12-22 14:37:57.500 14214 14214 I native  : enable_profiling: false
+12-22 14:37:57.500 14214 14214 I native  : preferred_device_substr: 
+12-22 14:37:57.500 14214 14214 I native  : num_threads_to_upload: -1
+12-22 14:37:57.500 14214 14214 I native  : num_threads_to_compile: -1
+12-22 14:37:57.500 14214 14214 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:37:57.500 14214 14214 I native  : convert_weights_on_gpu: true
+12-22 14:37:57.500 14214 14214 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:37:57.500 14214 14214 I native  : optimize_shader_compilation: true
+12-22 14:37:57.500 14214 14214 I native  : cache_compiled_shaders_only: false
+12-22 14:37:57.500 14214 14214 I native  : share_constant_tensors: true
+12-22 14:37:57.500 14214 14214 I native  : sampler_handles_input: true
+12-22 14:37:57.500 14214 14214 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:37:57.500 14214 14214 I native  : hint_waiting_for_completion: Not set
+12-22 14:37:57.500 14214 14214 I native  : gpu_context_low_priority: Not set
+12-22 14:37:57.500 14214 14214 I native  : enable_speculative_decoding: false
+12-22 14:37:57.500 14214 14214 I native  : disable_delegate_clustering: false
+12-22 14:37:57.500 14214 14214 I native  : hint_kernel_batch_size: Not set
+12-22 14:37:57.500 14214 14214 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:37:57.500 14214 14214 I native  : mtp_gating_config: Not set
+12-22 14:37:57.500 14214 14214 I native  : 
+12-22 14:37:57.500 14214 14214 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:37:57.500 14214 14214 I native  : 
+12-22 14:37:57.500 14214 14214 I native  : I0000 00:00:1797979077.500948   14214 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:37:57.500 14214 14214 I native  : I0000 00:00:1797979077.500953   14214 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:37:57.500 14214 14214 I native  : I0000 00:00:1797979077.500959   14214 litert_lm_lib.cc:1281] Creating engine
+12-22 14:37:57.501 14214 14214 W native  : W0000 00:00:1797979077.501064   14214 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:37:57.501 14214 14214 W native  : W0000 00:00:1797979077.501072   14214 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:37:57.501 14214 14214 W native  : W0000 00:00:1797979077.501077   14214 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:37:57.501 14214 14214 W native  : W0000 00:00:1797979077.501082   14214 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:37:57.501 14214 14216 W native  : W0000 00:00:1797979077.501084   14216 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:37:57.501 14214 14216 W native  : W0000 00:00:1797979077.501114   14216 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-22 14:37:57.501 14214 14216 W native  : W0000 00:00:1797979077.501122   14216 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-22 14:37:57.520 14214 14214 W native  : W0000 00:00:1797979077.520887   14214 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:37:57.520 14214 14214 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:37:57.520 14214 14214 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-22 14:37:57.522 14214 14214 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-22 14:37:57.522 14214 14214 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000077ac809d70, name=LiteRT GPU
+12-22 14:37:57.522 14214 14214 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-22 14:37:57.522 14214 14214 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000077ac809830, name=YNNPackAccelerator
+12-22 14:37:57.522 14214 14214 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:37:57.522 14214 14214 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000077ac809a60, name=CpuAccelerator
+12-22 14:37:57.522 14214 14214 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:37:57.526 14214 14214 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=750, num_signatures=3
+12-22 14:37:57.526 14214 14214 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=1432, num_inputs=60, num_outputs=56, num_ops=994
+12-22 14:37:57.526 14214 14214 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=1432, num_inputs=60, num_outputs=56, num_ops=994
+12-22 14:37:57.526 14214 14214 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=1383, num_inputs=60, num_outputs=57, num_ops=936
+12-22 14:37:57.526 14214 14214 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:37:57.526 14214 14214 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-22 14:37:57.528 14214 14214 I litert  : [magic_number_utils.cc:850] 474 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:37:57.530 14214 14214 I litert  : [magic_number_utils.cc:850] 474 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:37:57.531 14214 14214 I litert  : [magic_number_utils.cc:850] 482 tensors of signature decode have been updated for magic numbers
+12-22 14:37:57.531 14214 14214 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:37:57.531 14214 14214 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:37:57.540  2939  8444 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:57.542 14214 14214 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:37:57.542 14214 14214 W libc    : Access denied finding property "ro.chipname"
+12-22 14:37:57.600 14214 14214 I native  : I0000 00:00:1797979077.599974   14214 delegate_opencl.cc:716] options->hint_waiting_for_completion: false
+12-22 14:37:57.600 14214 14214 I native  : I0000 00:00:1797979077.600038   14214 delegate_opencl.cc:718] options->kernel_batch_size: 0
+12-22 14:37:57.626  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:57.626  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:57.626  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: QUALCOMM build                   : bacff47b1e, I498f01ff61
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Build Date                       : 11/20/25
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: OpenGL ES Shader Compiler Version: E031.50.19.13
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Local Branch                     : 
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.16.2.0.R1.11.00.00.1277.089
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Remote Branch                    : NONE
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Reconstruct Branch               : NOTHING
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Build Config                     : C P 20.0.0 AArch64
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Driver Version                   : 0842.19.3
+12-22 14:37:57.641 14214 14214 I AdrenoGLES-0: Process Name                     : litert_lm_advanced_main
+12-22 14:37:57.641 14214 14214 W libbinder.BackendUnifiedServiceManager: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-22 14:37:57.645 14214 14214 D qdgralloc: Fetching IMapper5 from QtiMapper5
+12-22 14:37:57.651 14214 14214 I SnapAlloc: Graphics lib is available
+12-22 14:37:57.653 14214 14214 I AdrenoGLES-0: PFP: 0x01510594, ME: 0x01510025
+12-22 14:37:57.655 14214 14214 E Adreno-AppProfiles: QSPM AIDL service doesn't exist
+12-22 14:37:57.656 14214 14214 I AdrenoUtils: <ReadGpuID:1333>: Reading chip ID through GSL
+12-22 14:37:57.657 14214 14214 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-22 14:37:57.659 14214 14214 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-22 14:37:57.659 14214 14214 I litert  : [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+12-22 14:37:57.659 14214 14214 I litert  : [gpu_environment.cc:390] Reusing provided EGL environment.
+12-22 14:37:57.659 14214 14214 I litert  : [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+12-22 14:37:57.659 14214 14214 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-22 14:37:57.661 14214 14214 I tflite  : Replacing 994 out of 994 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_128).
+12-22 14:37:57.706  2939 20562 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2994, isSameBssidAndFreq true
+12-22 14:37:57.707  1157  1157 D io_stats: !@   8,0 r 371733 24042460 w 231476 23670708 d 21757 17618584 f 6590 33799 iot 51872 0 th 0 0 0 pt 0 inp 0 0 9159.665
+12-22 14:37:57.707  1157  1157 D io_stats: !@ Read_top(KB): sha256sum:normal(14166) 129436 litert_lm_advan:normal(14214) 15460 gestions:search:high(13419) 1112
+12-22 14:37:57.707  1157  1157 D io_stats: !@ Write_top(KB): kworker/u33:1:/(12898) 426264 kworker/u33:4:/(13240) 191836 f2fs_ckpt-254:6:/(1450) 1716
+12-22 14:37:57.768 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:37:57.773  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:37:57.778  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:57.778  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:37:57.779  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:37:57.779  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:37:57.798  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:37:57.803  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:57.831  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:57.831  2939  5676 I SemWifiServiceDetector: Service det. suspended: T / T / 20678
+12-22 14:37:57.936  2939  4407 D ActivityManager: freezing 13550 com.sec.android.app.voicenote
+12-22 14:37:57.937  2939  4407 D ActivityManager: FCA:FCA recordedFileRss = 0, and changeinRss = 65600
+12-22 14:37:57.937  2939  4407 D ActivityManager: freezing 13506 com.samsung.android.app.notes
+12-22 14:37:57.937  2939  4407 D ActivityManager: FCA:FCA recordedFileRss = 0, and changeinRss = 161196
+12-22 14:37:57.937  2939  4407 D ActivityManager: freezing 30704 com.samsung.android.app.reminder
+12-22 14:37:57.938  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:37:57.939  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:37:57.939  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10358} in 2ms
+12-22 14:37:57.939  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:37:57.940  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:37:57.940  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10341} in 1ms
+12-22 14:37:57.941  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:37:57.941  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:37:57.941  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10342} in 1ms
+12-22 14:37:57.978  2079  3043 I thermal_core: pivot(AP) : 336, skin : 306
+12-22 14:37:57.978  2079  3043 I vendor.samsung.hardware.thermal-service: index = 25.400000
+12-22 14:37:57.978  2079  3043 I vendor.samsung.hardware.thermal-service: 7 / 10
+12-22 14:37:58.003 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:37:58.007  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:37:58.011  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:58.011  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:37:58.012  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:37:58.012  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:37:58.082  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:37:58.332  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.348  2636  2904 D AidlBufferPoolAcc: evictor expired: 1, evicted: 0
+12-22 14:37:58.361  2046  6898 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.624,-1.273,1.077, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:37:58.368  2939  3316 I ActivityManager: Changes in 10144 5 to 15, 400 to 256
+12-22 14:37:58.564  2939 14055 I AfterimageCompensationService: AfcThread mLuminance : 1 , AfpcPeriodCount : 303 , rotation : 0 , AOD : false
+12-22 14:37:58.565  2939 14055 D mAFPC_ABC: [READ] Start nativeDataRead : size : 1
+12-22 14:37:58.565  2939 14055 I SurfaceComposerClient: captureDisplay:Display-4630946778867403923
+12-22 14:37:58.566  2067  2200 I SnapAlloc: Using graphics libs for alignment calculations
+12-22 14:37:58.566  2174  2298 I SurfaceFlinger: Capture layer list: 	 com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236(preserveDisplayColors:0)
+12-22 14:37:58.566  2174  2298 I SurfaceFlinger: Capture layer list: 	 StatusBar$_6149#94(preserveDisplayColors:0)
+12-22 14:37:58.566  2174  2298 I SurfaceFlinger: Capture layer list: 	 com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6702#216(preserveDisplayColors:0)
+12-22 14:37:58.566  2174  2298 I SurfaceFlinger: Capture layer list: 	 NavigationBar0$_6149#93(preserveDisplayColors:0)
+12-22 14:37:58.567  2174  2341 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer ScreenCaptureFillLayer at index 0
+12-22 14:37:58.567  2174  2341 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236 at index 1
+12-22 14:37:58.567  2174  2341 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer StatusBar$_6149#94 at index 2
+12-22 14:37:58.567  2174  2341 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6702#216 at index 3
+12-22 14:37:58.567  2174  2341 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer NavigationBar0$_6149#93 at index 4
+12-22 14:37:58.576  2939 14055 D mAFPC_ABC: [READ] luminance = 1
+12-22 14:37:58.576  2939 14055 D mAFPC_ABC: [READ] w = 1080, h = 2340, s = 8, f = 4, s_size = 10183680, luminance = 1, count = 303, captureOrientation = 0
+12-22 14:37:58.602  2939 14055 E mAFPC_ABC: [READ] [TYPE : 0] saProcess : 0
+12-22 14:37:58.602  2939 14055 D mAFPC_ABC: [READ] END nativeDataRead
+12-22 14:37:58.684  1157  1159 D io_stats: !@ cpu-boost: status(ON), traffic_level(4), io_cpus(0xe2), boosted_cpus(0xff), set_freq(2000000)
+12-22 14:37:58.711  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.711  1000  1000 I lmkd    : Reclaim 'com.sec.android.app.shealth' (765), uid 10355, oom_score_adj 995, state 19 to free 105888kB rss, 23992kB swap; reason: min watermark is breached or filecache is low (4822260kB).; level: 1
+12-22 14:37:58.712  2939  7074 D ActivityManager: sync unfroze 765 com.sec.android.app.shealth for 17
+12-22 14:37:58.715  2939  7074 D ActivityManager: sync unfroze 893 com.sec.android.app.shealth:remote for 17
+12-22 14:37:58.724  1897  1897 I Zygote  : Process 765 exited due to signal 9 (Killed)
+12-22 14:37:58.731  2939  6871 I ActivityManager: Process com.sec.android.app.shealth (pid 765) has died: cch+95 CEM (790,4746)
+12-22 14:37:58.731  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10355/pid_765
+12-22 14:37:58.736  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.737  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.754 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:37:58.758  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:37:58.762  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:58.762  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:37:58.763  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:37:58.763  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:37:58.780  2939  6468 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:37:58.780  2939  6468 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:37:58.781  2939  3346 I MARsListManager: com.sec.android.app.shealth is exempted from MARs
+12-22 14:37:58.783  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:37:58.787  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:58.791  1157  1159 D io_stats: !@ cpu-boost: status(ON), traffic_level(4), io_cpus(0xfb), boosted_cpus(0xff), set_freq(2000000)
+12-22 14:37:58.818  1000  1000 I lmkd    : 8(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:37:58.818  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.818  1000  1000 I lmkd    : Reclaim 'com.samsung.android.oneconnect:BeaconManagerControlService' (31441), uid 10347, oom_score_adj 995, state 19 to free 112228kB rss, 30648kB swap; reason: min watermark is breached or filecache is low (4902480kB).; level: 1
+12-22 14:37:58.819  2939  7074 D ActivityManager: sync unfroze 31441 com.samsung.android.oneconnect:BeaconManagerControlService for 17
+12-22 14:37:58.828  1897  1897 I Zygote  : Process 31441 exited due to signal 9 (Killed)
+12-22 14:37:58.828  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.828  1000  1000 I lmkd    : Reclaim 'com.samsung.android.app.watchmanager:remote' (32204), uid 10344, oom_score_adj 995, state 19 to free 102732kB rss, 23624kB swap; reason: min2x watermark is breached even after kill; level: 1
+12-22 14:37:58.828  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10347/pid_31441
+12-22 14:37:58.828  2939  6468 I ActivityManager: Process com.samsung.android.oneconnect:BeaconManagerControlService (pid 31441) has died: cch+95 CEM (807,4832)
+12-22 14:37:58.830  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.830  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.831  2939  7074 D ActivityManager: sync unfroze 32204 com.samsung.android.app.watchmanager:remote for 17
+12-22 14:37:58.831  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.831  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.831  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.831  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.831  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.831  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.831  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.832  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.835  2939  8512 I ActivityManager: Process com.samsung.android.app.watchmanager:remote (pid 32204) has died: cch+95 CEM (807,4840)
+12-22 14:37:58.835  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10344/pid_32204
+12-22 14:37:58.836  1897  1897 I Zygote  : Process 32204 exited due to signal 9 (Killed)
+12-22 14:37:58.836  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.836  1000  1000 I lmkd    : Reclaim 'com.samsung.android.samsungpass' (17463), uid 10130, oom_score_adj 995, state 10 to free 117780kB rss, 18652kB swap; reason: min2x watermark is breached even after kill; level: 1
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.836  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.837  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.842  1000  1008 I lowmemorykiller: Process 17463 was reaped in 8ms
+12-22 14:37:58.845  1897  1897 I Zygote  : Process 17463 exited due to signal 9 (Killed)
+12-22 14:37:58.845  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.845  2939  8512 I ActivityManager: Process com.samsung.android.samsungpass (pid 17463) has died: cch+95 SVC (816,4852)
+12-22 14:37:58.845  1000  1000 I lmkd    : Reclaim 'com.samsung.android.authfw' (17614), uid 5278, oom_score_adj 995, state 10 to free 104076kB rss, 15232kB swap; reason: min2x watermark is breached even after kill; level: 1
+12-22 14:37:58.846  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10130/pid_17463
+12-22 14:37:58.846  2939  8512 D ActivityManager: sync unfroze 17614 com.samsung.android.authfw for 5
+12-22 14:37:58.847  2939  8512 I ActivityManager: Changes in 5278 10 to 10, 0 to 384
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.847  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.848  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.851  2939  8512 I ActivityManager: Process com.samsung.android.authfw (pid 17614) has died: fg  SVC (817,4860)
+12-22 14:37:58.851  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/system/uid_5278/pid_17614
+12-22 14:37:58.851  1897  1897 I Zygote  : Process 17614 exited due to signal 9 (Killed)
+12-22 14:37:58.851  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.852  1000  1000 I lmkd    : Reclaim 'com.samsung.android.lool' (30424), uid 1000, oom_score_adj 995, state 19 to free 100756kB rss, 15520kB swap; reason: min2x watermark is breached even after kill; level: 1
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.852  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.852  2939  7074 D ActivityManager: sync unfroze 4497 com.sec.android.CcInfo for 17
+12-22 14:37:58.853  2939  7074 D ActivityManager: sync unfroze 23199 com.samsung.android.app.omcagent for 17
+12-22 14:37:58.853  2939  7074 D ActivityManager: sync unfroze 30424 com.samsung.android.lool for 17
+12-22 14:37:58.853  2939  7074 D ActivityManager: sync unfroze 32298 com.android.keychain for 17
+12-22 14:37:58.854  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.854  2939  7074 D ActivityManager: sync unfroze 25416 com.samsung.android.moaiapc for 17
+12-22 14:37:58.854  2939  7074 D ActivityManager: sync unfroze 8375 com.samsung.sait.sohservice for 17
+12-22 14:37:58.854  2939  7074 D ActivityManager: sync unfroze 8253 com.samsung.android.fmm for 17
+12-22 14:37:58.855  2939  7074 D ActivityManager: sync unfroze 11891 com.samsung.android.dqagent for 17
+12-22 14:37:58.855  2939  7074 D ActivityManager: sync unfroze 3544 com.sec.android.soagent for 17
+12-22 14:37:58.859  1000  1008 I lowmemorykiller: Process 30424 was reaped in 8ms
+12-22 14:37:58.862  2939  8512 I ActivityManager: Process com.samsung.android.lool (pid 30424) has died: cch+95 CEM (809,4874)
+12-22 14:37:58.862  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/system/uid_1000/pid_30424
+12-22 14:37:58.862  1897  1897 I Zygote  : Process 30424 exited due to signal 9 (Killed)
+12-22 14:37:58.862  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.863  1000  1000 I lmkd    : Reclaim 'com.samsung.android.knox.analytics.uploader' (27684), uid 10159, oom_score_adj 995, state 10 to free 100340kB rss, 13728kB swap; reason: min2x watermark is breached even after kill; level: 1
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.863  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.867  1000  1009 I lowmemorykiller: Process 27684 was reaped in 4ms
+12-22 14:37:58.867 11891 11895 W android.dqagent: userfaultfd: MOVE ioctl seems unsupported: Connection timed out
+12-22 14:37:58.869 11891 11895 W android.dqagent: Reducing the number of considered missed Gc histogram windows from 194 to 100
+12-22 14:37:58.870  1157  1159 D io_stats: !@ cpu-boost: status(ON), traffic_level(4), io_cpus(0xff), boosted_cpus(0xff), set_freq(2000000)
+12-22 14:37:58.871  2939  8512 I ActivityManager: Process com.samsung.android.knox.analytics.uploader (pid 27684) has died: cch+95 SVC (811,4885)
+12-22 14:37:58.871  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10159/pid_27684
+12-22 14:37:58.871  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.871  1897  1897 I Zygote  : Process 27684 exited due to signal 9 (Killed)
+12-22 14:37:58.871  1000  1000 I lmkd    : Reclaim 'com.samsung.android.moaiapc' (25416), uid 1000, oom_score_adj 995, state 10 to free 97952kB rss, 14144kB swap; reason: low watermark is breached or filecache is low (4968772kB).; level: 1
+12-22 14:37:58.871 13729 13729 I DWBDigitalWellbeingAppl: onTrimMemory(): level = 40
+12-22 14:37:58.872  2939  8512 W ActivityManager: Scheduling restart of crashed service com.samsung.android.knox.analytics.uploader/.job.Job in 30000ms for start-requested
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.872 13729 25372 I DWBLocalPkgRepositoryIm: clearCache
+12-22 14:37:58.872 13729 25372 I DWBCacheFlow: clear : lock before
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.872 13729 25372 I DWBCacheFlow: clear : lock start
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.872 13729 25372 I DWBCacheFlow: clear : lock end and subscriptionCount : 0
+12-22 14:37:58.872  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.873  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.875  1000  1008 I lowmemorykiller: Process 25416 was reaped in 4ms
+12-22 14:37:58.878  1897  1897 I Zygote  : Process 25416 exited due to signal 9 (Killed)
+12-22 14:37:58.878  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.878  2939  8512 I ActivityManager: Process com.samsung.android.moaiapc (pid 25416) has died: cch+95 SVC (812,4895)
+12-22 14:37:58.878  1000  1000 I lmkd    : Reclaim 'com.google.android.gm' (4681), uid 10279, oom_score_adj 985, state 19 to free 109600kB rss, 25040kB swap; reason: low watermark is breached or filecache is low (4978084kB).; level: 1
+12-22 14:37:58.878  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/system/uid_1000/pid_25416
+12-22 14:37:58.879  2939  8512 W ActivityManager: Scheduling restart of crashed service com.samsung.android.moaiapc/.SecGatheringService in 69992ms for start-requested
+12-22 14:37:58.880  2939  7074 D ActivityManager: sync unfroze 4681 com.google.android.gm for 17
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.880  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.888  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.888  1897  1897 I Zygote  : Process 4681 exited due to signal 9 (Killed)
+12-22 14:37:58.888  1000  1000 I lmkd    : Reclaim 'com.samsung.android.app.telephonyui' (4750), uid 1001, oom_score_adj 985, state 19 to free 102436kB rss, 16668kB swap; reason: low watermark is breached or filecache is low (4990736kB).; level: 1
+12-22 14:37:58.888  2939  8512 I ActivityManager: Process com.google.android.gm (pid 4681) has died: cch+85 CEM (812,4908)
+12-22 14:37:58.888  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10279/pid_4681
+12-22 14:37:58.889 30014 30014 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.mobstore.service.START xflg=0x4 pkg=com.google.android.gms }
+12-22 14:37:58.889 20105 20105 I adbd    : Remote process closed the socket (on MSG_PEEK)
+12-22 14:37:58.889 30014 30014 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.account.data.service.START xflg=0x4 pkg=com.google.android.gms }
+12-22 14:37:58.889 30014 30014 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.auth.aang.events.services.START dat=chimera-action:/... xflg=0x4 cmp=com.google.android.gms/.chimera.PersistentApiService }
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.890  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.890  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.893  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.894  1000  1000 I lmkd    : Reclaim 'com.samsung.android.aicore' (4139), uid 10117, oom_score_adj 985, state 19 to free 96208kB rss, 12368kB swap; reason: low watermark is breached or filecache is low (4997948kB).; level: 1
+12-22 14:37:58.894  2939  6201 I ActivityManager: Process com.samsung.android.app.telephonyui (pid 4750) has died: cch+85 CEM (809,4915)
+12-22 14:37:58.894  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/system/uid_1001/pid_4750
+12-22 14:37:58.894  1897  1897 I Zygote  : Process 4750 exited due to signal 9 (Killed)
+12-22 14:37:58.894  2939  6201 D CompatChangeReporter: Compat change id reported: 311208629; UID 1001; state: ENABLED
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.895  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.895  2939  7074 D ActivityManager: sync unfroze 4139 com.samsung.android.aicore for 17
+12-22 14:37:58.899  2939  6201 I ActivityManager: Process com.samsung.android.aicore (pid 4139) has died: cch+85 CEM (851,4923)
+12-22 14:37:58.899  1897  1897 I Zygote  : Process 4139 exited due to signal 9 (Killed)
+12-22 14:37:58.899  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.899  1000  1000 I lmkd    : Reclaim 'com.samsung.android.vision.model' (4096), uid 10241, oom_score_adj 985, state 19 to free 95472kB rss, 13776kB swap; reason: low watermark is breached or filecache is low (5006920kB).; level: 1
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.899  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.900  2939  7074 D ActivityManager: sync unfroze 4096 com.samsung.android.vision.model for 17
+12-22 14:37:58.900  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.904  2939  6201 I ActivityManager: Process com.samsung.android.vision.model (pid 4096) has died: cch+85 CEM (851,4931)
+12-22 14:37:58.904  1897  1897 I Zygote  : Process 4096 exited due to signal 9 (Killed)
+12-22 14:37:58.904  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.904  1000  1000 I lmkd    : Reclaim 'com.facebook.system' (3476), uid 10077, oom_score_adj 985, state 19 to free 96928kB rss, 12624kB swap; reason: low watermark is breached or filecache is low (5015360kB).; level: 1
+12-22 14:37:58.904  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.904  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.904  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.904  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.905  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.905  2939  7074 D ActivityManager: sync unfroze 3476 com.facebook.system for 17
+12-22 14:37:58.905  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.905  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.905  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.905  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.910  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10117/pid_4139
+12-22 14:37:58.910  1897  1897 I Zygote  : Process 3476 exited due to signal 9 (Killed)
+12-22 14:37:58.910  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.910  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10241/pid_4096
+12-22 14:37:58.910  1000  1000 I lmkd    : Reclaim 'com.android.vending:quick_launch' (2377), uid 10271, oom_score_adj 985, state 19 to free 129840kB rss, 17484kB swap; reason: low watermark is breached or filecache is low (5023052kB).; level: 1
+12-22 14:37:58.910  2939  8459 I ActivityManager: Process com.facebook.system (pid 3476) has died: cch+85 CEM (850,4938)
+12-22 14:37:58.910  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.910  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.910  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.910  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.910  2939  3319 I ActivityManager_kpm: calculateLmkdStatus pid[4096] but don't get process info
+12-22 14:37:58.910  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.911  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.911  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.911  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.911  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10077/pid_3476
+12-22 14:37:58.911  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.916  1000  1008 I lowmemorykiller: Process 2377 was reaped in 4ms
+12-22 14:37:58.919  2939  8459 I ActivityManager: Process com.android.vending:quick_launch (pid 2377) has died: cch+85 CEM (866,4949)
+12-22 14:37:58.919  1897  1897 I Zygote  : Process 2377 exited due to signal 9 (Killed)
+12-22 14:37:58.919  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10271/pid_2377
+12-22 14:37:58.919  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:37:58.919  1000  1000 I lmkd    : Reclaim 'com.samsung.android.dkey' (25886), uid 10067, oom_score_adj 985, state 19 to free 113008kB rss, 23452kB swap; reason: low watermark is breached or filecache is low (5034276kB).; level: 1
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.919  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.919  2939  7074 D ActivityManager: sync unfroze 25886 com.samsung.android.dkey for 17
+12-22 14:37:58.926  2939  8459 I ActivityManager: Process com.samsung.android.dkey (pid 25886) has died: cch+85 CEM (869,4960)
+12-22 14:37:58.926  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10067/pid_25886
+12-22 14:37:58.926  1897  1897 I Zygote  : Process 25886 exited due to signal 9 (Killed)
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:37:58.927  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:37:58.927  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:37:58.933 26411 26411 E DigitalKeyCCC: [SecureElementInterfaceService] Unbind called, (checksum: 16232) Intent { act=org.carconnectivity.android.digitalkey.secureelement.ICccDkSe xflg=0x4 cmp=com.samsung.android.carkey/.seinterface.service.SecureElementInterfaceService }
+12-22 14:37:58.943 26411 26411 I DigitalKeyCCC: [CommandFlowController] cmd(FW(S) ClaId(0xAA) Ins(0x8) P1(0x0) P2(0x0) HasResponse(sw: 0x9000)) is set as bypass cmd
+12-22 14:37:58.943 26411 26411 I DigitalKeyCCC: [CccDkSe] [RAW] aa080000079f020400000001
+12-22 14:37:58.943 26411 26411 I DigitalKeyCCC: [CccDkSe] parsing command aa 08 for sec ext
+12-22 14:37:58.943 26411 26411 E DigitalKeyCCC: [CccDkSe] executeEachCommand: returning response(sw=0x9000, payload=null)
+12-22 14:37:58.944 26411 26411 I DigitalKeyCCC: [CccDkSe] [Decoded] [Response] SW(Command successfully executed)
+12-22 14:37:58.979  2079  3043 I thermal_core: pivot(AP) : 342, skin : 306
+12-22 14:37:58.979  2079  3043 I vendor.samsung.hardware.thermal-service: index = 28.400000
+12-22 14:37:58.979  2079  3043 I vendor.samsung.hardware.thermal-service: 8 / 10
+12-22 14:37:59.004 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:37:59.008  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:37:59.012  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:59.012  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:37:59.013  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:37:59.013  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:37:59.085  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:37:59.332  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:59.707  1157  1157 D io_stats: !@   8,0 r 378881 24892420 w 231476 23670708 d 21757 17618584 f 6590 33799 iot 52268 0 th 0 0 0 pt 0 inp 0 0 9161.665
+12-22 14:37:59.755 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:37:59.760  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:37:59.764  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:59.764  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:37:59.764  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:37:59.765  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:37:59.785  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:37:59.789  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:37:59.832  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:37:59.862  1000  1000 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:37:59.943  2939  4407 D ActivityManager: FCA:Reclamation for pid: 13550
+12-22 14:37:59.951  2939  4407 D ActivityManager: FCA:Reclamation for pid: 13506
+12-22 14:37:59.980  2079  3043 I thermal_core: pivot(AP) : 349, skin : 306
+12-22 14:37:59.980  2079  3043 I vendor.samsung.hardware.thermal-service: index = 32.200000
+12-22 14:37:59.980  2079  3043 I vendor.samsung.hardware.thermal-service: 9 / 2
+12-22 14:37:59.998  8056  9587 I SDHMS:x : SIOP:: AP:349 BAT:289 USB:286 CHG:315 PA:340 WIFI:312 CF:308 BLK:0 SUBBAT:0 LRPTHM:313 SKIN:311 SKINF:311 SKINB:308 LRP:311 LRF:311 LRB:308 APT:311 APR:307 RCV:302 SPK:282 CHGF:309 CHGR:296 MEMF:311 MEMR:308 WIFIF:305 WIFIR:305 VAP:304 VWIFI:297 AMB2:264 NNP:297 OOD:51 AVGCUR:-17 AVGSYS:243 POWER:-74
+12-22 14:37:59.998  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:37:59.999  2135 16881 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:37:59.999  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:37:59.999  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:37:59.999  2049  3211 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:37:59.999  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:37:59.999  2049  3211 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:00.000  2135 16881 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:00.000  2135 16881 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:00.000  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:00.000  2135 16881 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:00.000  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:38:00.000  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:00.000  2049  3211 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 30
+12-22 14:38:00.000  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:38:00.000  2049  3211 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:00.001  2135 16881 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:00.001  2135 16881 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:00.002 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:00.003  6149  6697 I DateTimeView: updateAll - getTimeFormat
+12-22 14:38:00.004  6149  6697 D QSClockBellTower: onReceive(android.intent.action.TIME_TICK) mTimeZoneString:America/Los_Angeles
+12-22 14:38:00.005  6149  6149 D QSClockBellTower: He is ready to ring the bell. (((QSClockBellSound - TimeText:2:38, TimeContentDescription:2:38 PM, DateText:Tue, December 22, ShortDateText:Tue, Dec 22, Demo:false)))
+12-22 14:38:00.005  6149  6149 D QSClock : StatusBar clock=2:38 notifyTimeChanged(QSClockBellSound - TimeText:2:38, TimeContentDescription:2:38 PM, DateText:Tue, December 22, ShortDateText:Tue, Dec 22, Demo:false) clockVisibleByPolicy=true, clockVisibleByUser=true, visible=true, parent=android.widget.LinearLayout{1770a68 V.E...... ......ID 0,0-80,68 #7e0a06a3 com.android.systemui:id/left_clock_container} caller=com.android.systemui.statusbar.phone.fragment.CollapsedStatusBarFragment.animateShow:66 com.android.systemui.statusbar.phone.fragment.CollapsedStatusBarFragment.updateStatusBarVisibilitiesInner:236 com.android.systemui.statusbar.phone.fragment.CollapsedStatusBarFragment$$ExternalSyntheticLambda5.run:86 com.android.systemui.statusbar.phone.fragment.CollapsedStatusBarFragment.updateStatusBarVisibilities:108 com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarViewBinderImpl$bind$1$1$1$1$1.emit:20  
+12-22 14:38:00.005  6149  6149 D QSClockBellTower: Everyone heard the bell. run(currentTime:1797979080005, getTime():Tue Dec 22 14:38:00 PST 2026, getTimeZone():libcore.util.ZoneInfo[mDstSavings=3600000,mUseDst=true,mDelegate=[id="America/Los_Angeles",mRawOffset=-28800000,mEarliestRawOffset=-28378000,transitions=310]])
+12-22 14:38:00.005  2939  2939 I EyeComfortSolutionService: action  :  android.intent.action.TIME_TICK
+12-22 14:38:00.006  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:38:00.010  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:00.010  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:00.010  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:00.011  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:00.019  6149  6149 D {OngoingChipAdapter}: updateEnableMaxWidth : 371 -:> 368
+12-22 14:38:00.019  6149  6149 I {OngoingActivityController}: sendChipInfoForAppExitAnimation check OA data
+12-22 14:38:00.019  6149  6149 I {OngoingActivityController}: sendChipInfoForAppExitAnimation call chip list: []
+12-22 14:38:00.019  6149  6149 I {OngoingActivityController}: sendChipInfoForAppExitAnimation onOngoingChipInfoChanged
+12-22 14:38:00.019  6702  6722 I HoneySpace.OnGoingChip: onOngoingChipInfoChanged, size-0
+12-22 14:38:00.020  6149  6149 I VRI[StatusBar]@e92e546: Requested frameRateCategory 2 by com.android.systemui.statusbar.window.StatusBarWindowView{e52901 V.E...... ........ 0,0-1080,111}
+12-22 14:38:00.020  6149  6149 I VRI[StatusBar]@e92e546: call setFrameRateCategory category=low, reason=requested, vri=VRI[StatusBar]@e92e546
+12-22 14:38:00.021  6149  6149 W View    : requestLayout() improperly called by android.widget.FrameLayout{ae3def8 V.E...... ......ID 0,0-1080,2340 #14} during layout: running second layout pass
+12-22 14:38:00.021  6149  6149 W View    : requestLayout() improperly called by com.android.systemui.qs.QSTouchAwareFrameLayout{cc5afd1 V.E...... ......ID 0,111-1080,2340 #7e0a0a3e com.android.systemui:id/qs_frame} during layout: running second layout pass
+12-22 14:38:00.021  6149  6149 W RefactorFlag: New code path expects SceneContainerFlag to be enabled.
+12-22 14:38:00.026  2174  2174 I SurfaceFlinger: [StatusBar$_6149#94] setFrameRateCategory: Low
+12-22 14:38:00.027  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:00.027  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10047 frameRateHz=60.00001}, {uid=10364 frameRateHz=60.00001}]
+12-22 14:38:00.027  6149  6149 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:38:00.028  6149  6419 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:38:00.028  2939  8459 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:38:00.069  6149  6419 D SRotationLockTile:  mRotationLocked: true handleUpdateState: false orientation = true
+12-22 14:38:00.069  6149  6419 D SRotationLockTile:  mRotationLocked: true handleUpdateState: false orientation = true
+12-22 14:38:00.070  6149  6419 D SRotationLockTile:  mRotationLocked: true handleUpdateState: false orientation = true
+12-22 14:38:00.263 14214 14214 I native  : I0000 00:00:1797979080.263156   14214 delegate_kernel.cc:455] Total 57 external tensors are used for delegate inputs and outputs
+12-22 14:38:00.263 14214 14214 I native  : I0000 00:00:1797979080.263294   14214 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-22 14:38:00.331  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-22 14:38:00.331  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:00.349  2559  8396 D AidlBufferPool: bufferpool2 0xb4000071c8e0d5d8 : 0(0 size) total buffers - 0(0 size) used buffers - 117/125 (recycle/alloc) - 8/240 (fetch/transfer)
+12-22 14:38:00.350  2559  8396 D AidlBufferPoolAcc: evictor expired: 1, evicted: 1
+12-22 14:38:00.354  2636  2904 D AidlBufferPool: bufferpool2 0xb400007376611358 : 0(0 size) total buffers - 0(0 size) used buffers - 114/118 (recycle/alloc) - 4/117 (fetch/transfer)
+12-22 14:38:00.354  2636  2904 D AidlBufferPoolAcc: evictor expired: 2, evicted: 1
+12-22 14:38:00.719  2939 20562 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2995, isSameBssidAndFreq true
+12-22 14:38:00.753 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:38:00.756  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:38:00.756  2174  2174 D SurfaceFlinger: setDesiredMode 4630946778867403923 {mode={fps=48.00 Hz, modePtr={id=0, vsyncRate=240.00 Hz, peakRefreshRate=120.00 Hz}}, emitEvent=false, force=false}
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: [4630946778867403923] ActiveRenderFps : 48
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236 voted ExplicitCategory with category: NoPreference
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6702#216 voted ExplicitCategory with category: NoPreference
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: StatusBar$_6149#94 voted ExplicitCategory with category: Low
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: NavigationBar0$_6149#93 voted ExplicitCategory with category: NoPreference
+12-22 14:38:00.756  2174  2174 I SurfaceFlinger: scored - choose 48.00 Hz
+12-22 14:38:00.757  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:00.757  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=48.000008, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=4166442, frameRateOverrides=[{uid=10047 frameRateHz=48.000008}]
+12-22 14:38:00.757  2939  3302 D WindowManager: DeferredDisplayUpdater: partially applying DisplayInfo(1080 x 2340) immediately
+12-22 14:38:00.758  6149  6149 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:38:00.758  2135 16881 D AudioFlinger: setParameters: filtered dev setParameters keyvalue screen_state=on
+12-22 14:38:00.758  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 8
+12-22 14:38:00.758  2049  3211 I PAL: ResourceManager: setParameter: 8087: Screen State:1
+12-22 14:38:00.759  6149  6419 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:38:00.759  8993  8993 I HBD     : DeX g DeX mode state change in non-main thread 
+12-22 14:38:00.759  8993  8993 I HBD     : DeX g DeX mode state change: 3 
+12-22 14:38:00.759  2939  4295 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:38:00.759  6702  5886 I HoneySpace.Memory-Monitor: current state = 2, didTrim = false
+12-22 14:38:00.759  6702 13645 I HoneySpace.RefreshRateSource: singleFrameMs 20
+12-22 14:38:00.760  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:00.760  2939 10909 D LiftUpHandler: [LTW] Stopped already.
+12-22 14:38:00.761  2939  2939 D SGM:GameDisplayListener: onDisplayChanged. displayId: 0, state: 2
+12-22 14:38:00.761  2939  4447 D SGM:FgCheckThread: onLooperPrepared(), msg: MSG_LCD_ON
+12-22 14:38:00.761  2939  2939 D AODManagerService: requestReCalToTSP IsSingleTouchMode = falserequestedReCalToTSP = false / previousDisplayState = ON
+12-22 14:38:00.761  2049  2065 D AHAL_Module: updateScreenState: usb: 1
+12-22 14:38:00.761  2049  2065 D AHAL_Module: updateScreenState: r_submix: 1
+12-22 14:38:00.761  2049  3211 D AHAL_Module: updateScreenState: bluetooth: 1
+12-22 14:38:00.761  2939  5597 D AS.DesktopUtils: isDesktopWindowing( false )
+12-22 14:38:00.762  2939  5597 D AS.DesktopModeHelper: setDesktopModePath caller = onDisplayChanged #Id=0, isInDesktopWindowing=false, isAudioOutputToDisplay : false
+12-22 14:38:00.770  6149  6149 I VRI[StatusBar]@e92e546: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[StatusBar]@e92e546
+12-22 14:38:00.777  2174  2174 I SurfaceFlinger: [StatusBar$_6149#94] setFrameRateCategory: NoPreference
+12-22 14:38:00.777  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:00.777  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=48.000008, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=4166442, frameRateOverrides=[]
+12-22 14:38:00.778  6149  6149 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:38:00.778  2939  4295 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:38:00.778  6149  6419 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:38:00.781  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:38:00.785  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:00.832  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:00.993 14214 14214 I tflite  : Replacing 994 out of 994 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).
+12-22 14:38:00.998  2079  3043 I thermal_core: pivot(AP) : 349, skin : 311
+12-22 14:38:00.998  2079  3043 I vendor.samsung.hardware.thermal-service: index = 34.800000
+12-22 14:38:00.998  2079  3043 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:38:01.000 14214 14214 I native  : I0000 00:00:1797979081.000827   14214 delegate_kernel.cc:455] Total 57 external tensors are used for delegate inputs and outputs
+12-22 14:38:01.000 14214 14214 I native  : I0000 00:00:1797979081.000854   14214 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-22 14:38:01.002 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:01.006  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:38:01.010  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:01.010  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:01.011  2174  2174 D SurfaceFlinger: setDesiredMode 4630946778867403923 {mode={fps=60.00 Hz, modePtr={id=0, vsyncRate=240.00 Hz, peakRefreshRate=120.00 Hz}}, emitEvent=false, force=false}
+12-22 14:38:01.011  2174  2174 I SurfaceFlinger: [4630946778867403923] ActiveRenderFps : 60
+12-22 14:38:01.011  2174  2174 I SurfaceFlinger: com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236 voted ExplicitCategory with category: Normal
+12-22 14:38:01.011  2174  2174 I SurfaceFlinger: com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6702#216 voted ExplicitCategory with category: NoPreference
+12-22 14:38:01.011  2174  2174 I SurfaceFlinger: StatusBar$_6149#94 voted ExplicitCategory with category: NoPreference
+12-22 14:38:01.011  2174  2174 I SurfaceFlinger: NavigationBar0$_6149#93 voted ExplicitCategory with category: NoPreference
+12-22 14:38:01.011  2174  2174 I SurfaceFlinger: scored - choose 60.00 Hz
+12-22 14:38:01.011  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:01.011  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:01.011  2939  3302 D WindowManager: DeferredDisplayUpdater: partially applying DisplayInfo(1080 x 2340) immediately
+12-22 14:38:01.011  2939  2939 D SGM:GameDisplayListener: onDisplayChanged. displayId: 0, state: 2
+12-22 14:38:01.011  2135 16881 D AudioFlinger: setParameters: filtered dev setParameters keyvalue screen_state=on
+12-22 14:38:01.011  2939  2939 D AODManagerService: requestReCalToTSP IsSingleTouchMode = falserequestedReCalToTSP = false / previousDisplayState = ON
+12-22 14:38:01.012  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 8
+12-22 14:38:01.012  2049  3211 I PAL: ResourceManager: setParameter: 8087: Screen State:1
+12-22 14:38:01.012  2939  4447 D SGM:FgCheckThread: onLooperPrepared(), msg: MSG_LCD_ON
+12-22 14:38:01.012  2049  2065 D AHAL_Module: updateScreenState: usb: 1
+12-22 14:38:01.012  2049  2065 D AHAL_Module: updateScreenState: r_submix: 1
+12-22 14:38:01.012  2049  3211 D AHAL_Module: updateScreenState: bluetooth: 1
+12-22 14:38:01.012  2939 10909 D LiftUpHandler: [LTW] Stopped already.
+12-22 14:38:01.012  2939  5597 D AS.DesktopUtils: isDesktopWindowing( false )
+12-22 14:38:01.012  2939  5597 D AS.DesktopModeHelper: setDesktopModePath caller = onDisplayChanged #Id=0, isInDesktopWindowing=false, isAudioOutputToDisplay : false
+12-22 14:38:01.013  6149  6419 D StackScroller: onDisplayChanged for predraw skip to 2
+12-22 14:38:01.013  6149  6149 D DisplayLifecycle: updateDisplay id = 0
+12-22 14:38:01.013  6702 13645 I HoneySpace.RefreshRateSource: singleFrameMs 16
+12-22 14:38:01.013  8993  8993 I HBD     : DeX g DeX mode state change in non-main thread 
+12-22 14:38:01.013  8993  8993 I HBD     : DeX g DeX mode state change: 3 
+12-22 14:38:01.013  6702  5886 I HoneySpace.Memory-Monitor: current state = 2, didTrim = false
+12-22 14:38:01.014  2939  7996 D WifiDisplayAdapter: isFitToActiveDisplayLocked : false
+12-22 14:38:01.082  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:01.104  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:38:01.104  1000  1000 I lmkd    : Reclaim 'com.samsung.android.app.omcagent' (23199), uid 1000, oom_score_adj 975, state 19 to free 166652kB rss, 91176kB swap; reason: low watermark is breached or filecache is low (4543204kB).; level: 1
+12-22 14:38:01.120  1000  1000 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:38:01.120  1897  1897 I Zygote  : Process 23199 exited due to signal 9 (Killed)
+12-22 14:38:01.120  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:38:01.120  2939  7996 I ActivityManager: Process com.samsung.android.app.omcagent (pid 23199) has died: cch+75 CEM (793,4352)
+12-22 14:38:01.120  1000  1000 I lmkd    : Reclaim 'com.samsung.android.app.updatecenter' (6623), uid 10051, oom_score_adj 975, state 19 to free 173896kB rss, 8444kB swap; reason: low watermark is breached or filecache is low (4395524kB).; level: 1
+12-22 14:38:01.120  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/system/uid_1000/pid_23199
+12-22 14:38:01.120  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.121  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.126  1000  1009 I lowmemorykiller: Process 6623 was reaped in 8ms
+12-22 14:38:01.128  2939  7996 I ActivityManager: Process com.samsung.android.app.updatecenter (pid 6623) has died: cch+75 CEM (836,4286)
+12-22 14:38:01.129  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:38:01.129  1000  1000 I lmkd    : Reclaim 'com.samsung.android.sdm.config' (6647), uid 10112, oom_score_adj 975, state 19 to free 121116kB rss, 8396kB swap; reason: low watermark is breached or filecache is low (4327484kB).; level: 1
+12-22 14:38:01.129  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10051/pid_6623
+12-22 14:38:01.129  1897  1897 I Zygote  : Process 6623 exited due to signal 9 (Killed)
+12-22 14:38:01.129  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.129  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.130  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.130  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.130  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.130  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.130  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.130  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.131  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:38:01.134  1000  1008 I lowmemorykiller: Process 6647 was reaped in 8ms
+12-22 14:38:01.137  2939  7996 I ActivityManager: Process com.samsung.android.sdm.config (pid 6647) has died: cch+75 CEM (846,4233)
+12-22 14:38:01.137  1897  1897 I Zygote  : Process 6647 exited due to signal 9 (Killed)
+12-22 14:38:01.137  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10112/pid_6647
+12-22 14:38:01.137  1000  1000 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:38:01.137  1000  1000 I lmkd    : Reclaim 'com.samsung.android.spay' (31874), uid 10348, oom_score_adj 975, state 10 to free 155780kB rss, 232504kB swap; reason: low watermark is breached or filecache is low (4273052kB).; level: 1
+12-22 14:38:01.137  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.137  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.137  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.137  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.138  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.138  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.138  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.138  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.138  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:38:01.160  1000  1009 I lowmemorykiller: Process 31874 was reaped in 24ms
+12-22 14:38:01.164  1897  1897 I Zygote  : Process 31874 exited due to signal 9 (Killed)
+12-22 14:38:01.164  2939  6464 V CocktailBarStatePolicyController: binderDied : binder = android.os.BinderProxy@e12373
+12-22 14:38:01.164  2939  8013 I WindowManager: WIN DEATH: Window{e021831 u0 com.samsung.android.spay.pay.HintService}
+12-22 14:38:01.164  2939  8007 D InputMethodManagerService: onClientRemovedInternalLocked
+12-22 14:38:01.165  2939  8453 E PaymentManagerService: Error: Framework App dead, unloading loaded TAs
+12-22 14:38:01.165  2939  8453 E PaymentManagerService: Error: Client stopped. Clearing Databstructures for com.samsung.android.spay
+12-22 14:38:01.165  2939  8453 D PaymentManagerService: PaymentManagerService() - Valid Caller
+12-22 14:38:01.165  2939  8453 E PaymentManagerService: PaymentTZNative::unloadTA called for TA that is not loaded. Call Ignored: ta loaded: false
+12-22 14:38:01.165  2939  8453 D PaymentManagerService: PaymentManagerService() - Valid Caller
+12-22 14:38:01.165  2939  7996 I ActivityManager: Process com.samsung.android.spay (pid 31874) has died: cch+75 SVC (904,4020)
+12-22 14:38:01.165  2939  8453 E PaymentManagerService: PaymentTZNative::unloadTA called for TA that is not loaded. Call Ignored: ta loaded: false
+12-22 14:38:01.165  2939  8453 D PaymentManagerService: PaymentManagerService() - Valid Caller
+12-22 14:38:01.165  2939  8453 E PaymentManagerService: PaymentTZNative::unloadTA called for TA that is not loaded. Call Ignored: ta loaded: false
+12-22 14:38:01.165  2939  3319 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10348/pid_31874
+12-22 14:38:01.165  2939  5557 D ConnectivityService:  Removing from current network [100 WIFI], leaving 133 requests.
+12-22 14:38:01.166  2939  8463 D MediaRouterService: Client com.samsung.android.spay (pid 31874): Died!
+12-22 14:38:01.167  2939  4423 D InputTransport: Input channel destroyed: 'e021831', fd=1079
+12-22 14:38:01.167  2939  8013 V WindowManager: Remove Window{e021831 u0 com.samsung.android.spay.pay.HintService}: mSurfaceControl=null mAnimatingExit=false mRemoveOnExit=false mHasSurface=false surfaceShowing=false animating=false app-animation=false callers=com.android.server.wm.Session.binderDied:125 android.os.IBinder$DeathRecipient.binderDied:346 android.os.BinderProxy.sendDeathNotice:855 <bottom of call stack> <bottom of call stack> <bottom of call stack> 
+12-22 14:38:01.169  2939  7996 D ActivityManager: sync unfroze 32327 com.samsung.android.spayfw for 5
+12-22 14:38:01.170  2939  7996 I ActivityManager: Changes in 5279 10 to 10, 0 to 384
+12-22 14:38:01.170  2939  3304 W ActivityManager: setHasOverlayUi called on unknown pid: 31874
+12-22 14:38:01.170 32327 32336 E SpayFw_PaymentFrameworkService: DeathRecipient: Error: Wallet App died, handle clean up
+12-22 14:38:01.171  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.171  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.171  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.171  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.171  2939  8013 I ActivityManager: Changes in 5279 10 to 19, 384 to 0
+12-22 14:38:01.171  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:38:01.172  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.172  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.172  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:38:01.172  2939  3302 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:38:01.172  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:38:01.173  7085  7125 I RequestManager_FLP: onOpChanged, op=0 / packageName=com.samsung.android.spayfw
+12-22 14:38:01.173  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:38:01.173  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10348} in 2ms
+12-22 14:38:01.173  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:38:01.174  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:38:01.174  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={20348} in 1ms
+12-22 14:38:01.175  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 6
+12-22 14:38:01.179  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:01.187  2174  2174 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{WindowToken{8e92cd8 type=2634 android.os.BinderProxy@4b89fbb}#219} 1 children}] reparent to OffscreenRoot
+12-22 14:38:01.187  2174  2174 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{WindowToken{8e92cd8 type=2634 android.os.BinderProxy@4b89fbb}#219} 1 children}] RelativeParent to null
+12-22 14:38:01.187  2174  2174 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{e021831 com.samsung.android.spay.pay.HintService#220} no children}] reparent to OffscreenRoot
+12-22 14:38:01.187  2174  2174 I SurfaceFlinger: [LayerHierarchy{RequestedLayerState{e021831 com.samsung.android.spay.pay.HintService#220} no children}] RelativeParent to null
+12-22 14:38:01.188  2174  2174 I SurfaceFlinger: id=219 Removed WindowToken{8e92cd8 type=2634 android.os.BinderProxy@4b89fbb}#219 (109)
+12-22 14:38:01.188  2174  2174 I SurfaceFlinger: id=220 Removed e021831 com.samsung.android.spay.pay.HintService#220 (109)
+12-22 14:38:01.204  2174  2174 I SurfaceFlinger: destroyed WindowToken{8e92cd8 type=2634 android.os.BinderProxy@4b89fbb}#219 form LifecycleManager
+12-22 14:38:01.204  2174  2174 I SurfaceFlinger: destroyed e021831 com.samsung.android.spay.pay.HintService#220 form LifecycleManager
+12-22 14:38:01.204  2174  2174 I SurfaceFlinger: id=219 onLayerDestroyed from LayerHierarchyBuilder(RequestedLayerState{WindowToken{8e92cd8 type=2634 android.os.BinderProxy@4b89fbb}#219 !handle})
+12-22 14:38:01.204  2174  2174 I SurfaceFlinger: id=220 onLayerDestroyed from LayerHierarchyBuilder(RequestedLayerState{e021831 com.samsung.android.spay.pay.HintService#220 !handle})
+12-22 14:38:01.204  2174  2174 I SurfaceFlinger: id=219 Destroyed WindowToken{8e92cd8 type=2634 android.os.BinderProxy@4b89fbb}#219
+12-22 14:38:01.204  2174  2174 I SurfaceFlinger: id=220 Destroyed e021831 com.samsung.android.spay.pay.HintService#220
+12-22 14:38:01.275  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:01.332  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.414  2939  4407 D ActivityManager: freezing 30461 com.google.android.packageinstaller
+12-22 14:38:01.416  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:38:01.417  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:38:01.417  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10084} in 2ms
+12-22 14:38:01.468 14214 14214 I litert  : [gpu_backend_opencl_litert.cc:145] Splitting OpenCL dispatch into 7 FLOPs-bounded batches (nodes=884, total_flops=3748504010752, budget=600000000000).
+12-22 14:38:01.472 14214 14214 I tflite  : Replacing 936 out of 936 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (decode).
+12-22 14:38:01.485  2939  4407 D ActivityManager: freezing 2440 com.android.vending:instant_app_installer
+12-22 14:38:01.540 14214 14214 I native  : I0000 00:00:1797979081.540259   14214 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+12-22 14:38:01.540 14214 14214 I native  : I0000 00:00:1797979081.540300   14214 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-22 14:38:01.708  1157  1157 D io_stats: !@   8,64 r 1265 323588 w 1723 443904 d 0 0 f 0 0 iot 620 0 th 0 0 0 pt 0 inp 0 0 9163.666
+12-22 14:38:01.708  1157  1157 D io_stats: !@   8,0 r 379176 24916332 w 231506 23685820 d 21757 17618584 f 6590 33800 iot 52292 0 th 0 0 0 pt 0 inp 0 0 9163.666
+12-22 14:38:01.708  1157  1157 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(14214) 847780 .shealth:remote:low(893) 20884 .android.carkey:high(26411) 2484
+12-22 14:38:01.708  1157  1157 D io_stats: !@ Write_top(KB): kworker/u34:0:/(12106) 15080 kworker/u33:4:/(13240) 32
+12-22 14:38:01.738  2939  4407 D ActivityManager: freezing 2255 com.android.vending
+12-22 14:38:01.739  2939  4407 D ActivityManager: freezing 23570 com.android.vending:background
+12-22 14:38:01.740  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:38:01.741  2939  5557 D InetDiagMessage: Destroyed 2 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:38:01.741  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10271} in 1ms
+12-22 14:38:01.741  2939  5557 D ConnectivityService: Freezing callbacks for UID 10271
+12-22 14:38:01.752  2046  6898 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):120,u(bl):100,if:120,sm:0,si:0,ps:0(N:8)
+12-22 14:38:01.752 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:01.754  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:38:01.754  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:01.754  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:38:01.758  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
+12-22 14:38:01.762  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:01.833  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:01.852  8056  8056 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:3:1985280:3398400:0:2363904:3187200:0:432:902:0
+12-22 14:38:01.879  1225 13782 I keystore2: system/security/keystore2/watchdog/src/lib.rs:371 - Watchdog thread idle -> terminating. Have a great day.
+12-22 14:38:01.999  2079  3043 I thermal_core: pivot(AP) : 352, skin : 311
+12-22 14:38:01.999  2079  3043 I vendor.samsung.hardware.thermal-service: index = 37.600000
+12-22 14:38:01.999  2079  3043 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:38:02.004 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:02.008  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:38:02.010 13884 13895 W panion.backdrop: userfaultfd: MOVE ioctl seems unsupported: Connection timed out
+12-22 14:38:02.012  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:02.012  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:02.013  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:02.013  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:02.018  8056  9587 I SDHMS:x : SIOP:: AP:352 BAT:290 USB:287 CHG:322 PA:346 WIFI:316 CF:312 BLK:0 SUBBAT:0 LRPTHM:318 SKIN:313 SKINF:313 SKINB:310 LRP:313 LRF:313 LRB:310 APT:312 APR:308 RCV:303 SPK:281 CHGF:311 CHGR:296 MEMF:313 MEMR:310 WIFIF:307 WIFIR:306 VAP:305 VWIFI:298 AMB2:264 NNP:296 OOD:51 AVGCUR:-17 AVGSYS:243 POWER:-74
+12-22 14:38:02.018  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:38:02.018  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:38:02.018  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:38:02.018  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:02.018  2049  3211 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:38:02.018  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:38:02.018  2049  3211 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:02.018  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:02.018  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:02.018  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:02.018  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:02.019  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:38:02.019  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:02.019  2049  3211 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 30
+12-22 14:38:02.019  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:38:02.019  2049  3211 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:02.019  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:02.019  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:02.083  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:02.172  7085  7125 I RequestManager_FLP: onOpChanged, op=0 / packageName=com.samsung.android.spayfw
+12-22 14:38:02.219 14214 14214 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:38:02.219 14214 14214 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:38:02.219 14214 14214 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-22 14:38:02.220 14214 14214 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-22 14:38:02.220 14214 14214 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000077ac86ca20, name=LiteRT GPU
+12-22 14:38:02.220 14214 14214 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-22 14:38:02.220 14214 14214 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000077ac861d50, name=YNNPackAccelerator
+12-22 14:38:02.220 14214 14214 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:38:02.220 14214 14214 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000077ac8575c0, name=CpuAccelerator
+12-22 14:38:02.220 14214 14214 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:38:02.221 14214 14214 W native  : W0000 00:00:1797979082.220975   14214 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:38:02.221 14214 14214 W native  : W0000 00:00:1797979082.221009   14214 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:38:02.221 14214 14214 W native  : W0000 00:00:1797979082.221019   14214 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:38:02.221 14214 14214 W native  : W0000 00:00:1797979082.221023   14214 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:38:02.222 14214 14214 I native  : I0000 00:00:1797979082.222892   14214 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:38:02.227 14214 14214 I native  : I0000 00:00:1797979082.227169   14214 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+12-22 14:38:02.228 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-22 14:38:02.229 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+12-22 14:38:02.296  1157  1159 D io_stats: !@ cpu-boost: status(OFF), traffic_level(0), io_cpus(0x0), boosted_cpus(0x0), set_freq(0)
+12-22 14:38:02.335  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+12-22 14:38:02.464 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-22 14:38:02.465 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-22 14:38:02.466 14214 14214 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+12-22 14:38:02.551  1157  1159 D io_stats: !@ ufs-boost: status(OFF)
+12-22 14:38:02.718 14214 14214 I native  : I0000 00:00:1797979082.718544   14214 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:38:02.718 14214 14214 I native  : I0000 00:00:1797979082.718712   14214 llm_litert_compiled_model_executor.cc:2320] Sampler will handle decode input tensors.
+12-22 14:38:02.755 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:02.760  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:38:02.764  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 239
+12-22 14:38:02.764  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:38:02.765  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:02.766  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:38:02.833  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:02.888 20419 20419 I wpa_supplicant: Heartbeat 908
+12-22 14:38:03.003 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:03.006  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:38:03.010  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:03.010  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:03.011  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:03.012  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:03.018  2079  3043 I thermal_core: pivot(AP) : 358, skin : 313
+12-22 14:38:03.018  2079  3043 I vendor.samsung.hardware.thermal-service: index = 40.600000
+12-22 14:38:03.018  2079  3043 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:38:03.083  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:03.334  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:03.372  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:38:03.374  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:38:03.374  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={10144} in 5ms
+12-22 14:38:03.375  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:38:03.377  2939  5557 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:38:03.377  2939  5557 D InetDiagMessage: Destroyed live tcp sockets for uids={20144} in 3ms
+12-22 14:38:03.708  1157  1157 D io_stats: !@   8,0 r 379310 24918712 w 231506 23685820 d 21757 17618584 f 6590 33800 iot 52304 0 th 0 0 0 pt 0 inp 0 0 9165.666
+12-22 14:38:03.732  2939 20562 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2996, isSameBssidAndFreq true
+12-22 14:38:03.754 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:03.757  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:38:03.761  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:03.762  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:38:03.762  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:03.763  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:38:03.834  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:04.004 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:04.007  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:38:04.011  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:04.011  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:04.013  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:04.014  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:04.019  2079  3043 I thermal_core: pivot(AP) : 371, skin : 313
+12-22 14:38:04.019  2079  3043 I vendor.samsung.hardware.thermal-service: index = 45.000000
+12-22 14:38:04.019  2079  3043 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:38:04.038  8056  9587 I SDHMS:x : SIOP:: AP:371 BAT:291 USB:287 CHG:331 PA:365 WIFI:322 CF:316 BLK:0 SUBBAT:0 LRPTHM:323 SKIN:315 SKINF:315 SKINB:311 LRP:315 LRF:315 LRB:311 APT:314 APR:309 RCV:303 SPK:278 CHGF:312 CHGR:294 MEMF:315 MEMR:311 WIFIF:307 WIFIR:306 VAP:306 VWIFI:298 AMB2:264 NNP:296 OOD:52 AVGCUR:-17 AVGSYS:243 POWER:-74
+12-22 14:38:04.038  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:38:04.038  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:38:04.039  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:38:04.039  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:04.039  2049  2065 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:38:04.039  2049  2065 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:38:04.039  2049  2065 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:04.039  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:04.040  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:04.040  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:04.040  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:04.041  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:38:04.041  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:04.041  2049  2065 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 30
+12-22 14:38:04.041  2049  2065 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:38:04.041  2049  2065 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:04.041  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:04.041  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:04.078 13477 13482 W ng.android.ssco: userfaultfd: MOVE ioctl seems unsupported: Connection timed out
+12-22 14:38:04.084  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:04.335  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:04.755 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:04.759  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:38:04.763  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:38:04.763  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:04.764  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:04.764  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:38:04.836  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:04.923  2939  3311 E Watchdog: !@Sync: 306 heap(MB): 102 / 127 FD: 1216 Threads: 504 [2026-12-22 14:38:04.923]
+12-22 14:38:04.924  2939  3311 I engmode_java_manager: em library is enabled, will use library
+12-22 14:38:04.924  2939  3311 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
+12-22 14:38:04.924  2939  3311 I engmode_java_manager: getStatus() is called.
+12-22 14:38:04.924  2939  3311 I engmode_java_manager: android(1000, 0) call em(65)
+12-22 14:38:04.924  2939  3311 I engmode_jni: EM version = 30.2.06
+12-22 14:38:04.931  2939  3311 D engmode_client_aidl: engmodeManager_hal_getStatus
+12-22 14:38:04.931  2939  3311 I engmode_client_list: EM_version = 40
+12-22 14:38:04.932  2939  3311 I engmode_client_aidl: system_server. android. 1000. 0
+12-22 14:38:04.932  2939  3311 I engmode_client_aidl: process is system_server
+12-22 14:38:04.932  2939  3311 I engmode_client_aidl: system_server called getstatus (0x41)
+12-22 14:38:04.932  2939  3311 I engmode_client_list: checkClient: [ProcessName = system_server]
+12-22 14:38:04.932  2939  3311 I engmode_client_list: Signature check completed
+12-22 14:38:04.932  2939  3311 I engmode_client_aidl: Caller check succes
+12-22 14:38:04.932  1238  1238 I engmode_aidl_service: Connect to service
+12-22 14:38:04.932  1238  1238 I engmode_binder_client: engmode client create
+12-22 14:38:04.932  1238  1238 I engmode_binder_client: EM version = 30.6.26
+12-22 14:38:04.933  1238  1238 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
+12-22 14:38:04.933  1238  1238 I engmode_binder_client: engmodeclient.get_server 0xb400007aa0c03630
+12-22 14:38:04.933  1238  1238 I engmode_binder_client: get service done
+12-22 14:38:04.934  1827  1892 I engmode_binder_server: EngineeringMode version = 30.6.26,(1238/1000)
+12-22 14:38:04.934  1827  1892 I engmode_binder_server: (1238/1000) got mutex
+12-22 14:38:04.934  1827  1892 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
+12-22 14:38:04.934  1827  1892 I engmode_binder_server: onTransact called with 0x00000001
+12-22 14:38:04.935  1827  1892 I engmode_steady: read from steady(11264)
+12-22 14:38:04.935  1827  1892 I engmode_world: Read esi
+12-22 14:38:04.936  1827  1892 I engmode_steady: read from steady(69632)
+12-22 14:38:04.936  1827  1892 I engmode_world: Read token
+12-22 14:38:04.936  1827  1892 E engmode_world: Unknown token(00/00/00)
+12-22 14:38:04.936  1827  1892 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
+12-22 14:38:04.937  1238  1238 E engmode_aidl_service: error to server(0xd0060012)
+12-22 14:38:04.937  1238  1238 I engmode_binder_client: engmode client destructor
+12-22 14:38:04.938  2939  3311 I ActivityManager: heapdump is not allowed
+12-22 14:38:05.006 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:05.009  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:38:05.013  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:05.013  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:05.015  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:05.015  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:05.038  2079  3043 I thermal_core: pivot(AP) : 379, skin : 315
+12-22 14:38:05.038  2079  3043 I vendor.samsung.hardware.thermal-service: index = 49.200000
+12-22 14:38:05.038  2079  3043 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:38:05.076  2079  2079 I seh_thermal_service: setScenarioHinthint:1
+12-22 14:38:05.077  2079  2079 I thermal_core: pivot(AP) : 380, skin : 315
+12-22 14:38:05.077  2079  2079 I vendor.samsung.hardware.thermal-service: index = 54.600000
+12-22 14:38:05.078  8056  8056 I n2      : limitGPUFreq:: freq = 902
+12-22 14:38:05.078  8056  8056 I SemDvfsHyPerManager: acquire hyper - SIOP_GPU_FREQ_MAX/8056@5, type = 536875010
+12-22 14:38:05.079  2052  2155 I HYPER-HAL: [RequestManager.cpp]acquire(): Acquired ID : 32493896 [8056 / 5]  HINT :     list : [GPUMaxFreq / 902] 
+12-22 14:38:05.079  8056  9738 I SDHMS:SEND: on = true, type = 2
+12-22 14:38:05.086  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:05.096  8056  9587 I SDHMS:x : SIOP:: AP:380 BAT:291 USB:287 CHG:337 PA:375 WIFI:325 CF:319 BLK:0 SUBBAT:0 LRPTHM:326 SKIN:316 SKINF:316 SKINB:310 LRP:316 LRF:316 LRB:310 APT:315 APR:308 RCV:302 SPK:276 CHGF:314 CHGR:295 MEMF:316 MEMR:310 WIFIF:309 WIFIR:305 VAP:307 VWIFI:298 AMB2:263 NNP:296 OOD:52 AVGCUR:-149 AVGSYS:598 POWER:-656
+12-22 14:38:05.096  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:38:05.096  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:38:05.097  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:38:05.097  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:05.097  2049  2065 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:38:05.097  2049  2065 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:38:05.097  2049  2065 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:05.097  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:05.097  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:05.098  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:05.098  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:05.098  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:38:05.098  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:05.098  2049  3211 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 30
+12-22 14:38:05.098  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:38:05.098  2049  3211 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:05.098  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:05.098  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:05.336  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:05.709  1157  1157 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(14214) 2176 system_server:normal(2939) 288 wpa_supplicant:normal(20419) 100
+12-22 14:38:05.756 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:05.761  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:38:05.764  2174  2299 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:05.764  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: NoPreference
+12-22 14:38:05.766  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:05.766  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:38:05.837  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:05.906 14214 14214 I native  : I0000 00:00:1797979085.905963   14214 litert_lm_lib.cc:261] Captured model output: Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what on-device AI is. From what I remember, it's AI that runs on the device itself, not in the cloud. But I need to make sure I'm not mixing up concepts here.
+12-22 14:38:05.906 14214 14214 I native  : 
+12-22 14:38:05.906 14214 14214 I native  : First, I should explain the difference between on-device and cloud-based AI. On-device AI means that the AI model is installed on the device, like a smartphone or a computer, and it processes data locally instead of sending it to a server. That's important because it affects privacy and speed.
+12-22 14:38:05.906 14214 14214 I native  : 
+12-22 14:38:05.906 14214 14214 I native  : Wait, the user
+12-22 14:38:05.906 14214 14214 I native  : 
+12-22 14:38:05.910 14214 14214 I native  : I0000 00:00:1797979085.910660   14214 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:38:05.911 14214 14214 I native  :   Init Phases (7):
+12-22 14:38:05.911 14214 14214 I native  :     - Init Conversation: 0.17 ms
+12-22 14:38:05.911 14214 14214 I native  :     - Init Executor: 4719.87 ms
+12-22 14:38:05.911 14214 14214 I native  :     - Init LLM metadata: 0.01 ms
+12-22 14:38:05.911 14214 14214 I native  :     - Init Model assets: 0.02 ms
+12-22 14:38:05.911 14214 14214 I native  :     - Init Tokenizer: 282.49 ms
+12-22 14:38:05.911 14214 14214 I native  :     - Init Total: 4721.88 ms
+12-22 14:38:05.911 14214 14214 I native  : --------------------------------------------------
+12-22 14:38:05.911 14214 14214 I native  :   Time to first token: 0.26 s
+12-22 14:38:05.911 14214 14214 I native  :   Init to first token: 5.30 s
+12-22 14:38:05.911 14214 14214 I native  : --------------------------------------------------
+12-22 14:38:05.911 14214 14214 I native  :   Prefill Turns (Total 2 turns):
+12-22 14:38:05.911 14214 14214 I native  :     Prefill Turn 1: Processed 19 tokens in 232.961042ms duration.
+12-22 14:38:05.911 14214 14214 I native  :       Prefill Speed: 81.56 tokens/sec.
+12-22 14:38:05.911 14214 14214 I native  :     Prefill Turn 2: Processed 2 tokens in 219.365521ms duration.
+12-22 14:38:05.911 14214 14214 I native  :       Prefill Speed: 9.12 tokens/sec.
+12-22 14:38:05.911 14214 14214 I native  : --------------------------------------------------
+12-22 14:38:05.911 14214 14214 I native  :   Decode Turns (Total 1 turns):
+12-22 14:38:05.911 14214 14214 I native  :     Decode Turn 1: Processed 128 tokens in 3.219850415s duration.
+12-22 14:38:05.911 14214 14214 I native  :       Decode Speed: 39.75 tokens/sec.
+12-22 14:38:05.911 14214 14214 I native  : --------------------------------------------------
+12-22 14:38:05.911 14214 14214 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:38:05.911 14214 14214 I native  :     No text to token ids turns recorded.
+12-22 14:38:05.911 14214 14214 I native  : --------------------------------------------------
+12-22 14:38:05.930  2144  2212 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-22 14:38:05.930  2144  2212 D HeatmapThread: ECT: running ectMain for 10 samples
+12-22 14:38:05.932  2144  2212 D HeatmapThread: Heatmap currtime: 29966317 , prevtime: 29966317 , plugstarttime: 351507 , prevv_dsoh_update_time: 29966317
+12-22 14:38:05.932  2144  2212 D HeatmapThread: cam(heatmap) updating
+12-22 14:38:05.932  2144  2212 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-22 14:38:06.005 13884 13884 I VRI[BackdropActivity]@9cacc40: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@9cacc40
+12-22 14:38:06.010  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:38:06.011  2174  2174 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_13884#236] setFrameRateCategory: Normal
+12-22 14:38:06.012  2939  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:38:06.013  2939  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:38:06.014  2174  2298 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:38:06.072  2046  6898 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):120,u(bl):100,if:120,sm:0,si:0,ps:0(N:8)
+12-22 14:38:06.084  2068  2381 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:38:06.096  2079  3043 I thermal_core: pivot(AP) : 386, skin : 316
+12-22 14:38:06.096  2079  3043 I vendor.samsung.hardware.thermal-service: index = 60.400000
+12-22 14:38:06.115  8056  9587 I SDHMS:x : SIOP:: AP:386 BAT:292 USB:287 CHG:343 PA:382 WIFI:328 CF:321 BLK:0 SUBBAT:0 LRPTHM:328 SKIN:317 SKINF:317 SKINB:309 LRP:317 LRF:317 LRB:309 APT:316 APR:308 RCV:302 SPK:275 CHGF:315 CHGR:298 MEMF:317 MEMR:309 WIFIF:311 WIFIR:305 VAP:307 VWIFI:299 AMB2:262 NNP:298 OOD:52 AVGCUR:-149 AVGSYS:598 POWER:-656
+12-22 14:38:06.115  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=28
+12-22 14:38:06.116  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=28
+12-22 14:38:06.116  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:38:06.116  2049  3211 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:06.116  2049  3211 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 28
+12-22 14:38:06.116  2049  3211 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:38:06.116  2049  3211 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:06.117  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:06.117  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:06.117  8056  9587 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:06.117  2135 20073 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=30
+12-22 14:38:06.118  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:38:06.118  2049  2065 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:38:06.118  2049  2065 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 30
+12-22 14:38:06.118  2049  2065 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:38:06.118  2049  2065 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:38:06.118  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:06.118  2135 20073 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:38:06.163 14214 14214 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000077ac809a60, name=CpuAccelerator
+12-22 14:38:06.163 14214 14214 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000077ac809830, name=YNNPackAccelerator
+12-22 14:38:06.163 14214 14214 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000077ac809d70, name=LiteRT GPU
+12-22 14:38:06.207 14214 14214 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000077ac8575c0, name=CpuAccelerator
+12-22 14:38:06.207 14214 14214 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000077ac861d50, name=YNNPackAccelerator
+12-22 14:38:06.207 14214 14214 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000077ac86ca20, name=LiteRT GPU
+12-22 14:38:06.339  2939  5661 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:38:06.482  2939  3316 W ActivityManager: Rescheduling restart of crashed service com.samsung.android.knox.analytics.uploader/.job.Job in 0ms for mem-pressure-event
+12-22 14:38:06.482  2939  3316 W ActivityManager: Rescheduling restart of crashed service com.samsung.android.moaiapc/.SecGatheringService in 0ms for mem-pressure-event
+12-22 14:38:06.483  2939  3317 D CompatChangeReporter: Compat change id reported: 151861875; UID 10159; state: ENABLED
+12-22 14:38:06.498  2939  5653 D BackgroundInstallControlService: Package event received: 0
+12-22 14:38:06.510  1897  1897 D Zygote  : Forked child process 14309
+12-22 14:38:06.510  2939  3318 I ActivityManager: Start proc 14309:com.samsung.android.knox.analytics.uploader/u0a159 for service {com.samsung.android.knox.analytics.uploader/com.samsung.android.knox.analytics.uploader.job.Job}
+12-22 14:38:06.524  1897  1897 D Zygote  : Forked child process 14310
+12-22 14:38:06.524  2939  3318 I ActivityManager: Start proc 14310:com.samsung.android.moaiapc/1000 for service {com.samsung.android.moaiapc/com.samsung.android.moaiapc.SecGatheringService}
+12-22 14:38:06.529 14309 14309 I Zygote  : Process 14309 created for com.samsung.android.knox.analytics.uploader
+12-22 14:38:06.530 14309 14309 I lytics.uploader: Using CollectorTypeCMC GC.
+12-22 14:38:06.537 14310 14310 I Zygote  : Process 14310 created for com.samsung.android.moaiapc
+12-22 14:38:06.537 14310 14310 I android.moaiapc: Using CollectorTypeCMC GC.
+12-22 14:38:06.541  2939  8013 I ActivityManager: Changes in 10159 20 to 19, 0 to 384
+12-22 14:38:06.543  7778  7798 V OsAgent : broadcastSystemEvent - 7
+12-22 14:38:06.562 14310 14310 I ImsListener: registerCallStatusListener()
+12-22 14:38:06.562  2939  8013 D CompatChangeReporter: Compat change id reported: 311402873; UID 10159; state: ENABLED
+12-22 14:38:06.562  2939  8013 D CompatChangeReporter: Compat change id reported: 323349338; UID 10159; state: ENABLED
+12-22 14:38:06.562 14310 14310 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.bindService:2227 android.content.ContextWrapper.bindService:934 com.samsung.android.moaiapc.external.listener.ImsListener.registerListener:66 com.samsung.android.moaiapc.SecGatheringService.onStartCommand:78 android.app.ActivityThread.handleServiceArgs:6450 
+12-22 14:38:06.562  2939  7996 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:38:06.562  2939  7996 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:38:06.563  2939  7996 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:38:06.563  2939  7996 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:38:06.563 14309 14309 I Knox    : 0x03002
+12-22 14:38:06.564 14309 14309 I Knox    : 0x01000
+12-22 14:38:06.564  2939  8013 I ActivityManager: Changes in 10159 10 to 10, 384 to 256
+12-22 14:38:06.565  2939  7996 D SettingsProvider: PUT_ret(/global/netd_stats_callback), callingPackage:com.samsung.android.moaiapc
+12-22 14:38:06.565 14310 14310 I ImsListener: onServiceConnected: Connected to Volte service.
+12-22 14:38:06.565  2939  4321 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:38:06.565  2939  4321 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:38:06.566  2939  4321 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:38:06.566  2939  4321 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:38:06.567  2939  4321 D ActivityManager: sync unfroze 2255 com.android.vending for 6
+12-22 14:38:06.568  2939  4321 D ActivityManager: sync unfroze 23570 com.android.vending:background for 6
+12-22 14:38:06.568  2939  4321 I ActivityManager: Changes in 10271 19 to 8, 0 to 384
+12-22 14:38:06.569 13628 13628 I SLPASVC : onStartJob                                                                                          [at com.samsung.euicc.lpaService.NotificationJobService.onStartJob(NotificationJobService.java:17)]
+12-22 14:38:06.569  2939  8013 W ProcessStats: Tracking association SourceState{2feb070 com.android.vending/10271 ImpBg #25661} whose proc state 6 is better than process ProcessState{7b6eb81 com.android.vending:background/10271 pkg=com.android.vending} proc state 15 (21 skipped)
+12-22 14:38:06.569  2255  2255 I Finsky  : [2] SCH: job service start with id 9348.
+12-22 14:38:06.570 13628 13628 I SLPASVC : start NotificationService                                                                           [at com.samsung.euicc.lpaService.NotificationJobService.onStartJob(NotificationJobService.java:27)]
+12-22 14:38:06.570 13628 13628 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.startService:2128 android.content.ContextWrapper.startService:898 com.samsung.euicc.lpaService.NotificationJobService.onStartJob:28 android.app.job.JobService$1.onStartJob:118 android.app.job.JobServiceEngine$JobHandler.handleMessage:190 
+12-22 14:38:06.571  6089  6590 I VolteNotifier: registerForCallStateEvent to phone#0
+12-22 14:38:06.571  6089  6590 I VolteNotifier: registerForCallStateEvent to phone#1
+12-22 14:38:06.571  2255 13851 I Finsky  : [243] SCH: Satisfied jobs for 9348 are: 12-1
+12-22 14:38:06.572  2255 13982 I Finsky  : [253] SCH: Job 12-1 starting
+12-22 14:38:06.572  2255  2255 I Finsky  : [2] WM::SCH: Logging work start for 12-1
+12-22 14:38:06.572  2255  2255 I Finsky  : [2] [ContentSync] job started
+12-22 14:38:06.572 13628 13628 I SLPASVC : onStartCommand()                                                                                    [at com.samsung.euicc.lpaService.NotificationService.onStartCommand(NotificationService.java:42)]
+12-22 14:38:06.573 13628 14337 I SLPASVC : +sendNotifications                                                                                  [at com.samsung.euicc.lpaService.NotificationService$NotificationHandler.sendNotifications(NotificationService$NotificationHandler.java:68)]
+12-22 14:38:06.574 13628 14337 I SLPASVC : -sendNotifications                                                                                  [at com.samsung.euicc.lpaService.NotificationService$NotificationHandler.sendNotifications(NotificationService$NotificationHandler.java:80)]
+12-22 14:38:06.575 13628 13628 I SLPASVC : +onDestroy(): Handler (com.samsung.euicc.lpaService.NotificationService$NotificationHandler) {5e8daaa}[at com.samsung.euicc.lpaService.NotificationService.onDestroy(NotificationService.java:25)]
+12-22 14:38:06.575 13628 13628 I SLPASVC : -onDestroy()                                                                                        [at com.samsung.euicc.lpaService.NotificationService.onDestroy(NotificationService.java:31)]
+12-22 14:38:06.587 13628 13636 W m.samsung.euicc: userfaultfd: MOVE ioctl seems unsupported: Connection timed out
+12-22 14:38:06.610  2939  8453 W ParceledListSlice: Element #501 is 17780 bytes.
+12-22 14:38:06.647  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.android.wifi' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.649  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.widevine.nonupdatable' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.649  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.samsung.android.camera.unihal' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.656  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.samsung.android.shell' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.663  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.android.hardware.drm.clearkey' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.664  2052 13968 I HYPER-HAL: [RequestManager.cpp]releaseLocked(): Released ID : 4373421
+12-22 14:38:06.671  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.samsung.android.sfa' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.673  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.android.apex.cts.shim' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.683  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.appsearch' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.684  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.art' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.685  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.android.bt' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.695  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.mediaprovider' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.698  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.samsung.android.media.swcodec.system' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.698  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.android.virt' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.700  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.resolv' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.702  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.configinfrastructure' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.702  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.media' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.715  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.sdkext' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.717  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.samsung.android.biometrics.face' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.717  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.adservices' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.718  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.tethering' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.725  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.android.runtime' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.733  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.cellbroadcast' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)
+12-22 14:38:06.736  2255  2255 W Finsky  : [2] STU: Failed to get storage stats for package 'com.google.android.rkpd' (1601: Error getting stats: android.content.pm.PackageManager.NameNotFoundException)

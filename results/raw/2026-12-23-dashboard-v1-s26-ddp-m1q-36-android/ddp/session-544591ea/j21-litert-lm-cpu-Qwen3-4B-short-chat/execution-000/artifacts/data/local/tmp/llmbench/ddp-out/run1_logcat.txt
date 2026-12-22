@@ -1,0 +1,1395 @@
+--------- beginning of main
+12-22 14:47:28.768 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:28.770  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+--------- beginning of system
+12-22 14:47:28.772  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:28.772  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:28.774  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 2
+12-22 14:47:28.778  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:28.817  2758  4313 D ActivityManager: freezing 1452 com.android.vending
+12-22 14:47:28.818  2758  4313 D ActivityManager: freezing 24219 com.android.vending:background
+12-22 14:47:28.819  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:47:28.819  2758  5485 D InetDiagMessage: Destroyed 2 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:47:28.819  2758  5485 D InetDiagMessage: Destroyed live tcp sockets for uids={10271} in 1ms
+12-22 14:47:28.819  2758  5485 D ConnectivityService: Freezing callbacks for UID 10271
+12-22 14:47:28.827  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:28.846 16920 16920 I native  : I0000 00:00:1797979648.846064   16920 litert_lm_lib.cc:917] Choose backend: cpu
+12-22 14:47:28.846 16920 16920 I native  : I0000 00:00:1797979648.846216   16920 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+12-22 14:47:28.846 16920 16920 I native  : backend_config:
+12-22 14:47:28.846 16920 16920 I native  : kv_increment_size: 16
+12-22 14:47:28.846 16920 16920 I native  : prefill_chunk_size: -1
+12-22 14:47:28.846 16920 16920 I native  : number_of_threads: 4
+12-22 14:47:28.846 16920 16920 I native  : enable_ynnpack: auto
+12-22 14:47:28.846 16920 16920 I native  : 
+12-22 14:47:28.846 16920 16920 I native  : max_tokens: 0
+12-22 14:47:28.846 16920 16920 I native  : activation_data_type: Not set
+12-22 14:47:28.846 16920 16920 I native  : max_num_images: 4
+12-22 14:47:28.846 16920 16920 I native  : lora_rank: 0
+12-22 14:47:28.846 16920 16920 I native  : pad_token_id: -1
+12-22 14:47:28.846 16920 16920 I native  : cache_dir: 
+12-22 14:47:28.846 16920 16920 I native  : cache_file: Not set
+12-22 14:47:28.846 16920 16920 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:47:28.846 16920 16920 I native  : litert_compiler_lib_dir: Not set
+12-22 14:47:28.846 16920 16920 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm
+12-22 14:47:28.846 16920 16920 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:47:28.846 16920 16920 I native  : 
+12-22 14:47:28.846 16920 16920 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:47:28.846 16920 16920 I native  : num_output_candidates: 1
+12-22 14:47:28.846 16920 16920 I native  : configure_magic_numbers: true
+12-22 14:47:28.846 16920 16920 I native  : allow_context_length_expansion: false
+12-22 14:47:28.846 16920 16920 I native  : verify_magic_numbers: false
+12-22 14:47:28.846 16920 16920 I native  : clear_kv_cache_before_prefill: true
+12-22 14:47:28.846 16920 16920 I native  : num_logits_to_print_after_decode: 0
+12-22 14:47:28.846 16920 16920 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:47:28.846 16920 16920 I native  : gpu_enable_metal_residency_set: false
+12-22 14:47:28.846 16920 16920 I native  : is_benchmark: true
+12-22 14:47:28.846 16920 16920 I native  : enable_profiling: false
+12-22 14:47:28.846 16920 16920 I native  : preferred_device_substr: 
+12-22 14:47:28.846 16920 16920 I native  : num_threads_to_upload: -1
+12-22 14:47:28.846 16920 16920 I native  : num_threads_to_compile: -1
+12-22 14:47:28.846 16920 16920 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:47:28.846 16920 16920 I native  : convert_weights_on_gpu: true
+12-22 14:47:28.846 16920 16920 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:47:28.846 16920 16920 I native  : optimize_shader_compilation: true
+12-22 14:47:28.846 16920 16920 I native  : cache_compiled_shaders_only: false
+12-22 14:47:28.846 16920 16920 I native  : share_constant_tensors: true
+12-22 14:47:28.846 16920 16920 I native  : sampler_handles_input: true
+12-22 14:47:28.846 16920 16920 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:47:28.846 16920 16920 I native  : hint_waiting_for_completion: Not set
+12-22 14:47:28.846 16920 16920 I native  : gpu_context_low_priority: Not set
+12-22 14:47:28.846 16920 16920 I native  : enable_speculative_decoding: false
+12-22 14:47:28.846 16920 16920 I native  : disable_delegate_clustering: false
+12-22 14:47:28.846 16920 16920 I native  : hint_kernel_batch_size: Not set
+12-22 14:47:28.846 16920 16920 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:47:28.846 16920 16920 I native  : mtp_gating_config: Not set
+12-22 14:47:28.846 16920 16920 I native  : 
+12-22 14:47:28.846 16920 16920 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:47:28.846 16920 16920 I native  : 
+12-22 14:47:28.846 16920 16920 I native  : I0000 00:00:1797979648.846313   16920 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:47:28.846 16920 16920 I native  : I0000 00:00:1797979648.846326   16920 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:47:28.846 16920 16920 I native  : I0000 00:00:1797979648.846334   16920 litert_lm_lib.cc:1281] Creating engine
+12-22 14:47:28.847 16920 16920 W native  : W0000 00:00:1797979648.847332   16920 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:47:28.847 16920 16920 W native  : W0000 00:00:1797979648.847347   16920 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:47:28.847 16920 16920 W native  : W0000 00:00:1797979648.847353   16920 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:47:28.847 16920 16923 W native  : W0000 00:00:1797979648.847348   16923 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:47:28.847 16920 16920 W native  : W0000 00:00:1797979648.847359   16920 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:47:28.847 16920 16923 W native  : W0000 00:00:1797979648.847372   16923 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-22 14:47:28.847 16920 16923 W native  : W0000 00:00:1797979648.847379   16923 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-22 14:47:28.867 16920 16920 W native  : W0000 00:00:1797979648.867449   16920 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:47:28.867 16920 16920 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:47:28.867 16920 16920 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000719560dbe0, name=YNNPackAccelerator
+12-22 14:47:28.867 16920 16920 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:47:28.867 16920 16920 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000719560e660, name=CpuAccelerator
+12-22 14:47:28.867 16920 16920 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:47:28.870 16920 16920 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=654, num_signatures=3
+12-22 14:47:28.870 16920 16920 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=1190, num_inputs=76, num_outputs=73, num_ops=556
+12-22 14:47:28.870 16920 16920 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=1190, num_inputs=76, num_outputs=73, num_ops=556
+12-22 14:47:28.870 16920 16920 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=1148, num_inputs=76, num_outputs=73, num_ops=518
+12-22 14:47:28.870 16920 16920 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:47:28.870 16920 16920 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-22 14:47:28.872 16920 16920 I litert  : [magic_number_utils.cc:850] 686 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:47:28.873 16920 16920 I litert  : [magic_number_utils.cc:850] 686 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:47:28.875 16920 16920 I litert  : [magic_number_utils.cc:850] 686 tensors of signature decode have been updated for magic numbers
+12-22 14:47:28.875 16920 16920 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:47:28.875 16920 16920 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:47:28.881 16920 16920 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:47:28.881 16920 16920 W libc    : Access denied finding property "ro.chipname"
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.915 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.916 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.926 16920 16920 I tflite  : Replacing 2684 out of 2902 node(s) with delegate (YNNPackDelegate) node, yielding 364 partitions for subgraph 0 (prefill_128).
+12-22 14:47:28.967  1245 16534 I keystore2: system/security/keystore2/watchdog/src/lib.rs:371 - Watchdog thread idle -> terminating. Have a great day.
+12-22 14:47:28.970  8022  8022 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:0:2369280:3398400:0:2325887:3187200:0:264:461:0
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.976 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.977 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:28.987 16920 16920 I tflite  : Replacing 2684 out of 2902 node(s) with delegate (YNNPackDelegate) node, yielding 364 partitions for subgraph 1 (prefill_1024).
+12-22 14:47:29.003 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:29.007  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:29.008 16608 16618 W panion.backdrop: userfaultfd: MOVE ioctl seems unsupported: Connection timed out
+12-22 14:47:29.011  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:29.011  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:29.012  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:29.012  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:29.015  2117  2996 I thermal_core: pivot(AP) : 310, skin : 283
+12-22 14:47:29.015  2117  2996 I vendor.samsung.hardware.thermal-service: index = 24.000000
+12-22 14:47:29.015  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 10
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.038 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.039 16920 16920 E tflite  : external/litert/tflite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+12-22 14:47:29.051 16920 16920 I tflite  : Replacing 2465 out of 2683 node(s) with delegate (YNNPackDelegate) node, yielding 364 partitions for subgraph 2 (decode).
+12-22 14:47:29.074 16920 16920 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-22 14:47:29.074 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.074 16920 16920 I tflite  : XNNPack weight cache build for '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache' started.
+12-22 14:47:29.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:29.328  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:29.362 16920 16920 I tflite  : Replacing 145 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 290 partitions for subgraph 0 (prefill_128).
+12-22 14:47:29.383 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.433 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.510 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.541 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.555  1185  1190 D io_stats: !@ cpu-boost: status(ON), traffic_level(3), io_cpus(0xfa), boosted_cpus(0xff), set_freq(2000000)
+12-22 14:47:29.560 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.579 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.650 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.706 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.726  1185  1190 D io_stats: !@ cpu-boost: status(ON), traffic_level(3), io_cpus(0xff), boosted_cpus(0xff), set_freq(2000000)
+12-22 14:47:29.726 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.747 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.754 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:29.758  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:29.762  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:29.763  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:29.763  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:29.764  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:29.774  2758 20243 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2078, isSameBssidAndFreq true
+12-22 14:47:29.783  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:29.787  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:29.815 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.828  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:29.864 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.897 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.917 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:29.997 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.004 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:30.008  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:30.013  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:30.013  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:30.013  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:30.013  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:30.016  2117  2996 I thermal_core: pivot(AP) : 321, skin : 283
+12-22 14:47:30.016  2117  2996 I vendor.samsung.hardware.thermal-service: index = 27.400000
+12-22 14:47:30.016  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 10
+12-22 14:47:30.030 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.049 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.062 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:30.152 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.183 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.220 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.238 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.300 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.329  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:30.343 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.371 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.384 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.437 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.463 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.475  1185  1185 D io_stats: !@   8,64 r 1449 370692 w 2106 543488 d 0 0 f 0 0 iot 724 0 th 0 0 0 pt 0 inp 0 0 10211.115
+12-22 14:47:30.475  1185  1185 D io_stats: !@   8,0 r 355300 24154088 w 245436 25604648 d 26620 17813084 f 6920 34396 iot 52600 0 th 0 0 0 pt 0 inp 0 0 10211.115
+12-22 14:47:30.481 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.489  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:47:30.490  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:47:30.490  2758  5485 D InetDiagMessage: Destroyed live tcp sockets for uids={10144} in 1ms
+12-22 14:47:30.490  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:47:30.491  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:47:30.491  2758  5485 D InetDiagMessage: Destroyed live tcp sockets for uids={20144} in 1ms
+12-22 14:47:30.492 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.544 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.570 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.587 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.598 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.650 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.677 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.693 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.704 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.755 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.755 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:30.760  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:30.764  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:30.764  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:30.764  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:30.765  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:30.779 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.785  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:30.789  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:30.795 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.806 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.829  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:30.858 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.885 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.901 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.912 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.964 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:30.992 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.002 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:31.006  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:47:31.009 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.010  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:31.010  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:31.010  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:31.011  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:31.017  2117  2996 I thermal_core: pivot(AP) : 333, skin : 283
+12-22 14:47:31.017  2117  2996 I vendor.samsung.hardware.thermal-service: index = 32.800000
+12-22 14:47:31.017  2117  2996 I vendor.samsung.hardware.thermal-service: 3 / 2
+12-22 14:47:31.020 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.034  8022  9196 I SDHMS:x : SIOP:: AP:333 BAT:260 USB:253 CHG:294 PA:324 WIFI:281 CF:274 BLK:0 SUBBAT:0 LRPTHM:283 SKIN:287 SKINF:287 SKINB:283 LRP:287 LRF:287 LRB:283 APT:286 APR:281 RCV:276 SPK:259 CHGF:285 CHGR:269 MEMF:287 MEMR:283 WIFIF:279 WIFIR:279 VAP:268 VWIFI:263 AMB2:238 NNP:269 OOD:67 AVGCUR:0 AVGSYS:181 POWER:0
+12-22 14:47:31.034  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=26
+12-22 14:47:31.034  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=26
+12-22 14:47:31.034  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:31.034  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:31.034  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 26
+12-22 14:47:31.034  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:31.035  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:31.035  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:31.035  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:31.035  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:31.035  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:31.035  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:31.035  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:31.035  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 28
+12-22 14:47:31.035  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:31.035  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:31.035  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:31.035  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:31.072 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.081  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:31.100 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.110  2758 13952 I AfterimageCompensationService: AfcThread mLuminance : 1 , AfpcPeriodCount : 338 , rotation : 0 , AOD : false
+12-22 14:47:31.110  2758 13952 D mAFPC_ABC: [READ] Start nativeDataRead : size : 1
+12-22 14:47:31.110  2758 13952 I SurfaceComposerClient: captureDisplay:Display-4630946778867403923
+12-22 14:47:31.111  2094  2274 I SnapAlloc: Using graphics libs for alignment calculations
+12-22 14:47:31.111  2184  2254 I SurfaceFlinger: Capture layer list: 	 com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228(preserveDisplayColors:0)
+12-22 14:47:31.111  2184  2254 I SurfaceFlinger: Capture layer list: 	 StatusBar$_6001#95(preserveDisplayColors:0)
+12-22 14:47:31.111  2184  2254 I SurfaceFlinger: Capture layer list: 	 com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6540#207(preserveDisplayColors:0)
+12-22 14:47:31.111  2184  2254 I SurfaceFlinger: Capture layer list: 	 NavigationBar0$_6001#94(preserveDisplayColors:0)
+12-22 14:47:31.112  2184  2269 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer ScreenCaptureFillLayer at index 0
+12-22 14:47:31.112  2184  2269 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228 at index 1
+12-22 14:47:31.112  2184  2269 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer StatusBar$_6001#95 at index 2
+12-22 14:47:31.112  2184  2269 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer com.sec.android.app.launcher/com.samsung.app.honeyspace.edge.edgepanel.app.CocktailBarService$_6540#207 at index 3
+12-22 14:47:31.112  2184  2269 D SurfaceFlinger: [SEC_SF_EFFECTS] drawLayersInternal,1334, Rendering layer NavigationBar0$_6001#94 at index 4
+12-22 14:47:31.117 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.119  2758 13952 D mAFPC_ABC: [READ] luminance = 1
+12-22 14:47:31.119  2758 13952 D mAFPC_ABC: [READ] w = 1080, h = 2340, s = 8, f = 4, s_size = 10183680, luminance = 1, count = 338, captureOrientation = 0
+12-22 14:47:31.128 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.148  2758 13952 E mAFPC_ABC: [READ] [TYPE : 0] saProcess : 0
+12-22 14:47:31.148  2758 13952 D mAFPC_ABC: [READ] END nativeDataRead
+12-22 14:47:31.181 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.208 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.226 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.237 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.288 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.313 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.330  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:31.330 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.341 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.393 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.418 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.435 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.446 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.496 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.521 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.537 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.548 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.599 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.626 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.642 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.653 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.704 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.732 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.748 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.753 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:31.757  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:31.759 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.761  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:31.761  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:31.762  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:31.762  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:31.794  2161  2205 D HeatmapThread: Updated plugType via uevent: 2
+12-22 14:47:31.795  2115  2181 E BatteryDump: !@new_battery_dump : 4407,2,1666,4200,100,260,253,296,260,0,279,296,0,Full,NO_CHARGING,None,Good,FPDO_DC,0,Normal,0,0,0,5399,0x20000000,0x10000,0x0,0,0,556,v0005,0,2/4-9000-0-2100,0,0,0,0,0x04b4,0x4347,0x00000000,0,0,0,0,0,0,1,4407,9996,990,0,
+12-22 14:47:31.796  2117  2117 I seh_thermal_service: getTemperaturesWithType SehTemperatureType: 3
+12-22 14:47:31.796  2115  2115 I sehhealth-service: updateLrpSysfs: write: 287
+12-22 14:47:31.811 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.830  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:31.837 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.854 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.865 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.916 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.942 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.958 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:31.969 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.004 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:32.007  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:32.011  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:32.012  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:32.013  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:32.013  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:32.020 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.034  2117  2996 I thermal_core: pivot(AP) : 336, skin : 287
+12-22 14:47:32.034  2117  2996 I vendor.samsung.hardware.thermal-service: index = 38.200000
+12-22 14:47:32.034  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:32.045 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.062 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.073 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:32.125 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.152 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.158 29677 29677 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.feedback.internal.IFeedbackService dat=chimera-action:/... xflg=0x4 cmp=com.google.android.gms/.chimera.GmsApiService }
+12-22 14:47:32.168 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.179 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.232 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.260 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.277 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.288 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.331  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:32.340 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.365 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.382 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.393 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.447 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.473 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.475  1185  1185 D io_stats: !@   8,0 r 355305 24154208 w 246520 26665596 d 26620 17813084 f 6920 34396 iot 52900 0 th 0 0 0 pt 0 inp 4 4 10213.115
+12-22 14:47:32.476  1185  1185 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(16920) 246240 system_server:high(2758) 160 kworker/u33:2:/(15708) 100
+12-22 14:47:32.476  1185  1185 D io_stats: !@ Write_top(KB): kworker/u34:2:/(13398) 1290360 kworker/u33:1:/(14655) 81940 kworker/u34:1:/(14234) 40312
+12-22 14:47:32.489 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.500 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.551 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.578 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.595 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.606 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.658 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.684 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.700 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.711 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.755 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:32.758  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:32.763  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:32.763  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:32.763  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:32.763  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:32.764 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.783  2758 20243 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2079, isSameBssidAndFreq true
+12-22 14:47:32.783  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:32.787  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:32.791 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.808 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.819 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.832  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:32.875 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.899 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.916 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.926 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:32.979 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.004 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.005 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:33.008  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:33.013  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:33.013  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:33.013  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:33.013  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:33.020 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.032 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.035  2117  2996 I thermal_core: pivot(AP) : 338, skin : 287
+12-22 14:47:33.035  2117  2996 I vendor.samsung.hardware.thermal-service: index = 43.000000
+12-22 14:47:33.035  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:33.052  8022  9196 I SDHMS:x : SIOP:: AP:338 BAT:261 USB:253 CHG:300 PA:329 WIFI:289 CF:282 BLK:0 SUBBAT:0 LRPTHM:294 SKIN:291 SKINF:291 SKINB:287 LRP:291 LRF:291 LRB:287 APT:290 APR:286 RCV:280 SPK:258 CHGF:288 CHGR:269 MEMF:291 MEMR:287 WIFIF:283 WIFIR:283 VAP:269 VWIFI:263 AMB2:237 NNP:268 OOD:67 AVGCUR:2 AVGSYS:543 POWER:8
+12-22 14:47:33.052  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=26
+12-22 14:47:33.053  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=26
+12-22 14:47:33.053  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:33.053  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:33.053  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 26
+12-22 14:47:33.053  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:33.053  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:33.053  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:33.053  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:33.053  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:33.053  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:33.053  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:33.053  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:33.053  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 28
+12-22 14:47:33.053  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:33.053  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:33.054  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:33.054  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:33.084 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:33.110 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.127 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.138 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.189 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.217 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.235 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.248 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.306 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.333  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:33.335 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.354 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.369 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.429 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.459 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.477 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.490 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.547 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.576 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:33.756 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:33.760  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:33.764  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:33.764  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:33.764  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:33.765  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:33.785  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:33.786  2070 16696 I HYPER-HAL: [RequestManager.cpp]releaseLocked(): Released ID : 3854494
+12-22 14:47:33.789  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:33.833  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:34.002 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:34.006  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:47:34.010  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:34.010  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:34.010  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:34.011  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:34.053  2117  2996 I thermal_core: pivot(AP) : 340, skin : 291
+12-22 14:47:34.053  2117  2996 I vendor.samsung.hardware.thermal-service: index = 47.400000
+12-22 14:47:34.053  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:34.055 16920 16920 I tflite  : XNNPack weight cache: written to '/data/local/tmp/llmbench/models/litert-community_Qwen3-4B_qwen3_4b_mixed_int4.litertlm_1797979635_2272935936.xnnpack_cache'.
+12-22 14:47:34.081  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:34.111  2031  5698 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):104,u(bl):100,if:104,sm:0,si:0,ps:0(N:8)
+12-22 14:47:34.221 16920 16920 I tflite  : Replacing 145 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 290 partitions for subgraph 1 (prefill_1024).
+12-22 14:47:34.333  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:34.476  1185  1185 D io_stats: !@   8,0 r 357996 24495236 w 247319 27447604 d 26620 17813084 f 6920 34396 iot 53276 0 th 0 0 0 pt 0 inp 0 0 10215.115
+12-22 14:47:34.753 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:34.757  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:34.761  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:34.761  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:34.761  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:34.762  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:34.782  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:34.786  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:34.833  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:35.003 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:35.007  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:35.011  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:35.011  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:35.012  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:35.012  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:35.054  2117  2996 I thermal_core: pivot(AP) : 340, skin : 291
+12-22 14:47:35.054  2117  2996 I vendor.samsung.hardware.thermal-service: index = 49.600000
+12-22 14:47:35.054  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:35.071  8022  9196 I SDHMS:x : SIOP:: AP:340 BAT:263 USB:253 CHG:305 PA:335 WIFI:296 CF:288 BLK:0 SUBBAT:0 LRPTHM:300 SKIN:294 SKINF:294 SKINB:290 LRP:294 LRF:294 LRB:290 APT:292 APR:289 RCV:283 SPK:258 CHGF:290 CHGR:270 MEMF:294 MEMR:290 WIFIF:285 WIFIR:286 VAP:270 VWIFI:264 AMB2:237 NNP:268 OOD:66 AVGCUR:2 AVGSYS:543 POWER:8
+12-22 14:47:35.071  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=26
+12-22 14:47:35.071  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=26
+12-22 14:47:35.071  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:35.072  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:35.072  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 26
+12-22 14:47:35.072  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:35.072  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:35.072  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:35.072  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:35.072  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:35.072  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:35.072  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:35.072  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:35.072  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 28
+12-22 14:47:35.072  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:35.072  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:35.072  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:35.072  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:35.100  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:35.334  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:35.422 16920 16920 I tflite  : Replacing 145 out of 400 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 290 partitions for subgraph 2 (decode).
+12-22 14:47:35.770 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:35.775  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:35.779  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:35.779  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:35.780  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:35.780  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:35.794  2758 20243 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2080, isSameBssidAndFreq true
+12-22 14:47:35.800  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:35.804  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:35.835  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:36.005 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:36.008  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:47:36.013  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:36.013  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:36.013  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:36.013  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:36.072  2117  2996 I thermal_core: pivot(AP) : 339, skin : 294
+12-22 14:47:36.072  2117  2996 I vendor.samsung.hardware.thermal-service: index = 48.600000
+12-22 14:47:36.072  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:36.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:36.335  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:36.476  1185  1185 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(16920) 340976 gestions:search:low(16160) 44 binder:2541_5:normal(2541) 4
+12-22 14:47:36.476  1185  1185 D io_stats: !@ Write_top(KB): kworker/u34:2:/(13398) 778932
+12-22 14:47:36.550  2954  2954 I wpa_supplicant: Heartbeat 814
+12-22 14:47:36.695 16920 16920 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:47:36.695 16920 16920 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:47:36.695 16920 16920 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007195694fc0, name=LiteRT GPU
+12-22 14:47:36.695 16920 16920 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-22 14:47:36.695 16920 16920 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007195695500, name=YNNPackAccelerator
+12-22 14:47:36.695 16920 16920 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:47:36.695 16920 16920 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007195694540, name=CpuAccelerator
+12-22 14:47:36.695 16920 16920 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:47:36.695 16920 16920 W native  : W0000 00:00:1797979656.695882   16920 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:47:36.695 16920 16920 W native  : W0000 00:00:1797979656.695899   16920 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:47:36.695 16920 16920 W native  : W0000 00:00:1797979656.695903   16920 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:47:36.695 16920 16920 W native  : W0000 00:00:1797979656.695908   16920 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:47:36.696 16920 16920 I native  : I0000 00:00:1797979656.696991   16920 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:47:36.701 16920 16920 I native  : I0000 00:00:1797979656.701283   16920 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:47:36.756 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:36.760  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:36.764  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:36.764  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:36.764  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:36.765  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:36.785  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:36.789  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:36.806  1185  1190 D io_stats: !@ cpu-boost: status(ON), traffic_level(2), io_cpus(0xff), boosted_cpus(0xff), set_freq(2000000)
+12-22 14:47:36.835  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:37.002 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:37.006  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:47:37.010  2758  3294 E Watchdog: !@Sync: 341 heap(MB): 104 / 130 FD: 1236 Threads: 505 [2026-12-22 14:47:37.009]
+12-22 14:47:37.010  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:37.010  2758  3294 I engmode_java_manager: em library is enabled, will use library
+12-22 14:47:37.010  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:37.010  2758  3294 I engmode_java_manager: android(1000, 0) connects to EngineeringModeNative
+12-22 14:47:37.010  2758  3294 I engmode_java_manager: getStatus() is called.
+12-22 14:47:37.010  2758  3294 I engmode_java_manager: android(1000, 0) call em(65)
+12-22 14:47:37.010  2758  3294 I engmode_jni: EM version = 30.2.06
+12-22 14:47:37.010  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:37.011  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:37.012  2758  3294 D engmode_client_aidl: engmodeManager_hal_getStatus
+12-22 14:47:37.012  2758  3294 I engmode_client_list: EM_version = 40
+12-22 14:47:37.013  2758  3294 I engmode_client_aidl: system_server. android. 1000. 0
+12-22 14:47:37.013  2758  3294 I engmode_client_aidl: process is system_server
+12-22 14:47:37.013  2758  3294 I engmode_client_aidl: system_server called getstatus (0x41)
+12-22 14:47:37.013  2758  3294 I engmode_client_list: checkClient: [ProcessName = system_server]
+12-22 14:47:37.013  2758  3294 I engmode_client_list: Signature check completed
+12-22 14:47:37.013  2758  3294 I engmode_client_aidl: Caller check succes
+12-22 14:47:37.013  1258  1258 I engmode_aidl_service: Connect to service
+12-22 14:47:37.013  1258  1258 I engmode_binder_client: engmode client create
+12-22 14:47:37.013  1258  1258 I engmode_binder_client: EM version = 30.6.26
+12-22 14:47:37.013  1258  1258 W vendor.samsung.hardware.security.engmode-service: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: EngineeringModeService
+12-22 14:47:37.013  1258  1258 I engmode_binder_client: engmodeclient.get_server 0xb400007ac5601400
+12-22 14:47:37.013  1258  1258 I engmode_binder_client: get service done
+12-22 14:47:37.013  1832  1832 I engmode_binder_server: EngineeringMode version = 30.6.26,(1258/1000)
+12-22 14:47:37.013  1832  1832 I engmode_binder_server: (1258/1000) got mutex
+12-22 14:47:37.014  1832  1832 I engmode_binder_server: acquire_wake_lock : wakelock-emservice
+12-22 14:47:37.014  1832  1832 I engmode_binder_server: onTransact called with 0x00000001
+12-22 14:47:37.014  1832  1832 I engmode_steady: read from steady(11264)
+12-22 14:47:37.014  1832  1832 I engmode_world: Read esi
+12-22 14:47:37.014  1832  1832 I engmode_steady: read from steady(69632)
+12-22 14:47:37.014  1832  1832 I engmode_world: Read token
+12-22 14:47:37.015  1832  1832 E engmode_world: Unknown token(00/00/00)
+12-22 14:47:37.015  1832  1832 I engmode_binder_server: onTransact(0x00000001) ret 0xd0060012
+12-22 14:47:37.015  1258  1258 E engmode_aidl_service: error to server(0xd0060012)
+12-22 14:47:37.015  1258  1258 I engmode_binder_client: engmode client destructor
+12-22 14:47:37.016  2758  3294 I ActivityManager: heapdump is not allowed
+12-22 14:47:37.073  2117  2996 I thermal_core: pivot(AP) : 344, skin : 294
+12-22 14:47:37.073  2117  2996 I vendor.samsung.hardware.thermal-service: index = 48.800000
+12-22 14:47:37.073  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:37.081  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:37.092  8022  9196 I SDHMS:x : SIOP:: AP:344 BAT:265 USB:255 CHG:311 PA:338 WIFI:301 CF:292 BLK:0 SUBBAT:0 LRPTHM:304 SKIN:296 SKINF:296 SKINB:293 LRP:296 LRF:296 LRB:293 APT:294 APR:291 RCV:285 SPK:258 CHGF:292 CHGR:271 MEMF:296 MEMR:293 WIFIF:287 WIFIR:289 VAP:272 VWIFI:265 AMB2:238 NNP:272 OOD:65 AVGCUR:2 AVGSYS:543 POWER:8
+12-22 14:47:37.092  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=26
+12-22 14:47:37.093  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=26
+12-22 14:47:37.093  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:37.093  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:37.093  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 26
+12-22 14:47:37.093  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:37.093  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:37.093  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:37.093  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:37.093  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=29
+12-22 14:47:37.093  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=29
+12-22 14:47:37.093  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:37.093  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:37.093  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 29
+12-22 14:47:37.093  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:37.093  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:37.093  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:37.093  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:37.200  2758  8711 D PowerManagerService: [api] setMasterBrightnessLimit : lowerLimit : -1  upperLimit : 1275  mMasterBrightnessLimitPeriod : 200 (uid: 1000 pid: 8022)
+12-22 14:47:37.201  2758  3377 D PowerManagerService: [api] BrightnessLimitRunnable done
+12-22 14:47:37.336  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:37.752 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:37.757  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:37.761  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:37.762  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:37.763  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:37.764  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:37.782  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:37.786  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:37.837  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:38.003 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:38.007  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:38.011  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:38.011  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:38.012  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:38.013  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:38.020   975   975 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:47:38.021   975   975 I lmkd    : Reclaim 'com.samsung.android.moaiapc' (23632), uid 1000, oom_score_adj 999, state 10 to free 104720kB rss, 11272kB swap; reason: low watermark is breached or filecache is low (5347488kB).; level: 1
+12-22 14:47:38.026   975   981 I lowmemorykiller: Process 23632 was reaped in 4ms
+12-22 14:47:38.030  2758  8051 I ActivityManager: Process com.samsung.android.moaiapc (pid 23632) has died: cch+99 SVC (274,5660)
+12-22 14:47:38.031  2758  8051 W ActivityManager: Scheduling restart of crashed service com.samsung.android.moaiapc/.SecGatheringService in 1000ms for start-requested
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:47:38.031  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.032  1911  1911 I Zygote  : Process 23632 exited due to signal 9 (Killed)
+12-22 14:47:38.032  2758  3312 I libprocessgroup: Removed cgroup /sys/fs/cgroup/system/uid_1000/pid_23632
+12-22 14:47:38.083  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-22 14:47:38.093  2117  2996 I thermal_core: pivot(AP) : 368, skin : 296
+12-22 14:47:38.093  2117  2996 I vendor.samsung.hardware.thermal-service: index = 53.000000
+12-22 14:47:38.093  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:38.126   975   975 I lmkd    : 8(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:38.167  2161  2204 D HeatmapThread: ECT: FG batch read OK, samples=10
+12-22 14:47:38.167  2161  2204 D HeatmapThread: ECT: running ectMain for 10 samples
+12-22 14:47:38.169  2161  2204 D HeatmapThread: Heatmap currtime: 29966327 , prevtime: 29966309 , plugstarttime: 29471649 , prevv_dsoh_update_time: 29966309
+12-22 14:47:38.169  2161  2204 D HeatmapThread: cam(heatmap) updating
+12-22 14:47:38.169  2161  2204 D HeatmapThread: ECT: process_fg_batch_and_run_ect start
+12-22 14:47:38.264  2758  4313 D ActivityManager: freezing 4340 com.samsung.android.fmm
+12-22 14:47:38.266  2758  4313 D ActivityManager: freezing 7225 com.sec.android.soagent
+12-22 14:47:38.266  2758  4313 D ActivityManager: freezing 6732 com.samsung.android.lool
+12-22 14:47:38.267  2758  4313 D ActivityManager: freezing 31474 com.android.keychain
+12-22 14:47:38.267  2758  4313 D ActivityManager: freezing 4461 com.samsung.sait.sohservice
+12-22 14:47:38.267  2758  4313 D ActivityManager: freezing 32377 com.sec.android.CcInfo
+12-22 14:47:38.267  2758  4313 D ActivityManager: freezing 12741 com.android.settings
+12-22 14:47:38.269  2758  4313 D ActivityManager: freezing 21773 com.samsung.android.app.omcagent
+12-22 14:47:38.269  2758  4313 D ActivityManager: freezing 13780 com.samsung.android.forest
+12-22 14:47:38.270  2758  4313 D ActivityManager: freezing 6773 com.samsung.android.sm.provider
+12-22 14:47:38.270  2758  4313 D ActivityManager: freezing 28756 com.samsung.android.provider.filterprovider
+12-22 14:47:38.270  2758  4313 D ActivityManager: freezing 32412 com.samsung.android.dqagent
+12-22 14:47:38.325   975   975 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:38.337  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:38.431  2031  5698 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):104,u(bl):100,if:104,sm:0,si:0,ps:0(N:8)
+12-22 14:47:38.476  1185  1185 D io_stats: !@   8,0 r 373768 26421500 w 247324 27447676 d 26621 17813088 f 6920 34398 iot 53944 0 th 0 0 0 pt 0 inp 1 1 10219.116
+12-22 14:47:38.527   975   975 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:38.544  2758  4313 D ActivityManager: freezing 5730 com.google.android.permissioncontroller
+12-22 14:47:38.547  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-22 14:47:38.547  2758  5485 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-22 14:47:38.547  2758  5485 D InetDiagMessage: Destroyed live tcp sockets for uids={10304} in 2ms
+12-22 14:47:38.726   975   975 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:38.752   975   975 I lmkd    : cached 1, sandbox(not0) 0
+12-22 14:47:38.752   975   975 I lmkd    : Reclaim 'com.samsung.android.vision.model' (10527), uid 10241, oom_score_adj 995, state 19 to free 101772kB rss, 10484kB swap; reason: low watermark is breached or filecache is low (5733832kB).; level: 1
+12-22 14:47:38.753  2758  6912 D ActivityManager: sync unfroze 10527 com.samsung.android.vision.model for 17
+12-22 14:47:38.754 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:38.758  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:38.763  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:38.763  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:38.763  1911  1911 I Zygote  : Process 10527 exited due to signal 9 (Killed)
+12-22 14:47:38.763  2758  6214 I ActivityManager: Process com.samsung.android.vision.model (pid 10527) has died: cch+95 CEM (338,5958)
+12-22 14:47:38.763  2758  3312 I libprocessgroup: Removed cgroup /sys/fs/cgroup/apps/uid_10241/pid_10527
+12-22 14:47:38.763  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:38.763  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:38.764  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:38.764  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.764  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:47:38.764  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.765  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:38.765  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.765  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.android.settings and userId: 0
+12-22 14:47:38.765  2758  3260 W PackageConfigPersister: App-specific configuration not found for packageName: com.sec.android.app.launcher and userId: 0
+12-22 14:47:38.766  7600  7624 V OsAgent : broadcastSystemEvent - 7
+12-22 14:47:38.783  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:38.784 16920 16920 I native  : I0000 00:00:1797979658.784028   16920 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:47:38.788  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:38.805  2758 20243 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2081, isSameBssidAndFreq true
+12-22 14:47:38.837  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:39.004  2031  5698 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.375,1.259,-2.082, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:47:39.005 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:39.008  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:39.013  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:39.013  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:39.014  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:39.014  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:39.024  8022  8022 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:0:3373824:3398400:2438400:2564736:3187200:2112000:220:222:191
+12-22 14:47:39.031  2758  5579 D BackgroundInstallControlService: Package event received: 0
+12-22 14:47:39.048  1911  1911 D Zygote  : Forked child process 17007
+12-22 14:47:39.050  2758  3310 I ActivityManager: Start proc 17007:com.samsung.android.moaiapc/1000 for service {com.samsung.android.moaiapc/com.samsung.android.moaiapc.SecGatheringService}
+12-22 14:47:39.068 17007 17007 I Zygote  : Process 17007 created for com.samsung.android.moaiapc
+12-22 14:47:39.069 17007 17007 I android.moaiapc: Using CollectorTypeCMC GC.
+12-22 14:47:39.085  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-22 14:47:39.094  2117  2996 I thermal_core: pivot(AP) : 381, skin : 296
+12-22 14:47:39.094  2117  2996 I vendor.samsung.hardware.thermal-service: index = 60.200000
+12-22 14:47:39.094  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:39.111  8022  9196 I SDHMS:x : SIOP:: AP:382 BAT:267 USB:256 CHG:325 PA:360 WIFI:307 CF:296 BLK:0 SUBBAT:0 LRPTHM:310 SKIN:298 SKINF:298 SKINB:294 LRP:298 LRF:298 LRB:294 APT:297 APR:292 RCV:284 SPK:255 CHGF:294 CHGR:270 MEMF:298 MEMR:294 WIFIF:288 WIFIR:289 VAP:274 VWIFI:265 AMB2:238 NNP:275 OOD:64 AVGCUR:2 AVGSYS:543 POWER:8
+12-22 14:47:39.111  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=26
+12-22 14:47:39.112  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=26
+12-22 14:47:39.112  2039 18587 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:39.112  2039 18587 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:39.112  2039 18587 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 26
+12-22 14:47:39.113  2039 18587 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:39.113  2039 18587 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:39.113  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:39.113  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:39.113  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:39.113  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:39.113  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:39.113  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:39.113  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 28
+12-22 14:47:39.113  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:39.113  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:39.113  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:39.113  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:39.115 17007 17007 I ImsListener: registerCallStatusListener()
+12-22 14:47:39.115 17007 17007 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.bindService:2227 android.content.ContextWrapper.bindService:934 com.samsung.android.moaiapc.external.listener.ImsListener.registerListener:66 com.samsung.android.moaiapc.SecGatheringService.onStartCommand:78 android.app.ActivityThread.handleServiceArgs:6450 
+12-22 14:47:39.115  2758  8051 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:47:39.116  2758  8051 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:47:39.116  2758  8051 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:47:39.116  2758  8051 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:47:39.117  2758  8051 D SettingsProvider: PUT_ret(/global/netd_stats_callback), callingPackage:com.samsung.android.moaiapc
+12-22 14:47:39.117 17007 17007 I ImsListener: onServiceConnected: Connected to Volte service.
+12-22 14:47:39.122  5971  7722 I VolteNotifier: registerForCallStateEvent to phone#0
+12-22 14:47:39.122  5971  7722 I VolteNotifier: registerForCallStateEvent to phone#1
+12-22 14:47:39.161   975   975 I lmkd    : 1(delay), 0(swap), 1(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:39.339  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:39.362   975   975 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:39.562   975   975 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:39.756 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:39.760  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:39.762   975   975 I lmkd    : 1(delay), 0(swap), 0(freelimit), 0(reentrymode) memory pressure events were skipped after a kill!
+12-22 14:47:39.764  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:39.764  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:39.765  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:39.766  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:39.785  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:39.789  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:39.840  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:40.002 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:40.006  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:47:40.010  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:40.010  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:40.011  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:40.012  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:40.082  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:40.112  2117  2996 I thermal_core: pivot(AP) : 404, skin : 298
+12-22 14:47:40.112  2117  2996 I vendor.samsung.hardware.thermal-service: index = 71.600000
+12-22 14:47:40.112  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:40.127  1185  1190 D io_stats: !@ ufs-boost: status(OFF)
+12-22 14:47:40.340  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:40.477  1185  1185 D io_stats: !@   8,64 r 1449 370692 w 2106 543488 d 0 0 f 0 0 iot 724 0 th 0 0 0 pt 0 inp 0 0 10221.117
+12-22 14:47:40.477  1185  1185 D io_stats: !@   8,0 r 376235 26719204 w 247337 27447820 d 26621 17813088 f 6920 34400 iot 54060 0 th 0 0 0 pt 0 inp 0 0 10221.117
+12-22 14:47:40.478  1185  1185 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(16920) 2222332 android.moaiapc:low(17007) 384 android.moaiapc:high(17007) 380
+12-22 14:47:40.478  1185  1185 D io_stats: !@ Write_top(KB): system_server:normal(2758) 112 jbd2/sda7-8:/(1131) 68 kworker/u34:2:/(13398) 32
+12-22 14:47:40.753 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:40.757  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:40.761  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:40.761  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:40.761  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:40.762  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:40.782  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:40.786  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:40.841  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:41.003 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:41.007  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:41.011  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:41.011  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:41.012  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:41.012  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:41.083  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-22 14:47:41.113  2117  2996 I thermal_core: pivot(AP) : 426, skin : 298
+12-22 14:47:41.113  2117  2996 I vendor.samsung.hardware.thermal-service: index = 88.200000
+12-22 14:47:41.113  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:41.131  8022  9196 I SDHMS:x : SIOP:: AP:426 BAT:269 USB:257 CHG:345 PA:400 WIFI:317 CF:304 BLK:0 SUBBAT:0 LRPTHM:324 SKIN:304 SKINF:304 SKINB:296 LRP:304 LRF:304 LRB:296 APT:301 APR:293 RCV:283 SPK:250 CHGF:298 CHGR:267 MEMF:304 MEMR:296 WIFIF:289 WIFIR:289 VAP:277 VWIFI:266 AMB2:238 NNP:269 OOD:69 AVGCUR:2 AVGSYS:543 POWER:8
+12-22 14:47:41.132  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=25
+12-22 14:47:41.132  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=25
+12-22 14:47:41.133  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:41.133  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:41.133  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 25
+12-22 14:47:41.133  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:41.133  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:41.133  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:41.133  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:41.134  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:41.134  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=28
+12-22 14:47:41.134  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:41.134  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:41.134  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 28
+12-22 14:47:41.134  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:41.134  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:41.134  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:41.134  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:41.342  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:41.724  1185  1190 D io_stats: !@ cpu-boost: status(OFF), traffic_level(0), io_cpus(0x0), boosted_cpus(0x0), set_freq(0)
+12-22 14:47:41.754 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:41.758  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:41.763  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:41.763  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:41.763  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:41.763  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:41.783  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:41.788  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:41.838  2758 20243 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2082, isSameBssidAndFreq true
+12-22 14:47:41.842  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:42.005 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:42.009  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:42.013  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:42.013  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:42.013  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:42.014  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:42.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:42.132  2117  2996 I thermal_core: pivot(AP) : 445, skin : 304
+12-22 14:47:42.132  2117  2996 I vendor.samsung.hardware.thermal-service: index = 106.400000
+12-22 14:47:42.133  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:42.343  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:42.756 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:42.760  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:42.764  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:42.764  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:42.765  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:42.765  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:42.844  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:43.002 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:43.006  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:43.010  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:43.010  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:43.010  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:43.011  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:43.081  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:43.134  2117  2996 I thermal_core: pivot(AP) : 462, skin : 304
+12-22 14:47:43.134  2117  2996 I vendor.samsung.hardware.thermal-service: index = 123.600000
+12-22 14:47:43.134  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:43.140  2758  4245 D [SS][BattInfo]FirstUseDateData: [updateDate]
+12-22 14:47:43.140  2758  4245 D [SS][BattInfo]FirstUseDateData: [isSetupWizardCompleted]result:true
+12-22 14:47:43.140  2758  4245 D [SS][BattInfo]FirstUseDateData: [isSetupWizardCompletedByUser]result:false
+12-22 14:47:43.151  8022  9196 I SDHMS:x : SIOP:: AP:462 BAT:272 USB:258 CHG:365 PA:437 WIFI:331 CF:317 BLK:0 SUBBAT:0 LRPTHM:344 SKIN:311 SKINF:311 SKINB:302 LRP:311 LRF:311 LRB:302 APT:308 APR:298 RCV:286 SPK:246 CHGF:304 CHGR:265 MEMF:311 MEMR:302 WIFIF:294 WIFIR:293 VAP:281 VWIFI:268 AMB2:238 NNP:280 OOD:65 AVGCUR:-192 AVGSYS:1217 POWER:-846
+12-22 14:47:43.152  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=25
+12-22 14:47:43.152  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=25
+12-22 14:47:43.152  2039  2039 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:43.152  2039  2039 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:43.152  2039  2039 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 25
+12-22 14:47:43.152  2039  2039 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:43.152  2039  2039 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:43.153  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:43.153  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:43.153  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=29
+12-22 14:47:43.153  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=29
+12-22 14:47:43.153  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:43.153  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:43.153  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 29
+12-22 14:47:43.153  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:43.153  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:43.153  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:43.153  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:43.193  2758  3326 D BatteryExternalStatsWorker: update stats : procstate-change (10)
+12-22 14:47:43.193  2758  3326 D BatteryExternalStatsWorker: Fetch WiFi data
+12-22 14:47:43.193  2758  3326 D BatteryExternalStatsWorker: Update Rail Energy data
+12-22 14:47:43.222  2758  3326 D BatteryExternalStatsWorker: mStats lock released
+12-22 14:47:43.226  2758  3326 D BatteryExternalStatsWorker: Update wifi state
+12-22 14:47:43.227  2758  3326 D BatteryExternalStatsWorker: done updateExternalStatsLocked
+12-22 14:47:43.345  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:43.753 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:43.757  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:43.761  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:43.761  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:43.762  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:43.762  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:43.782  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:43.786  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:43.845  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:44.003 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:44.011  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:44.011  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:44.012  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:44.012  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:44.015  2184  6375 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:44.083  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-22 14:47:44.152  2117  2996 I thermal_core: pivot(AP) : 478, skin : 311
+12-22 14:47:44.152  2117  2996 I vendor.samsung.hardware.thermal-service: index = 140.000000
+12-22 14:47:44.152  2117  2996 I vendor.samsung.hardware.thermal-service: 1 / 2
+12-22 14:47:44.345  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:44.478  1185  1185 D io_stats: !@   8,0 r 376270 26721320 w 247343 27447852 d 26621 17813088 f 6920 34400 iot 54064 0 th 0 0 0 pt 0 inp 0 0 10225.118
+12-22 14:47:44.478  1185  1185 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(16920) 2116
+12-22 14:47:44.478  1185  1185 D io_stats: !@ Write_top(KB): kworker/u33:3:/(15981) 32
+12-22 14:47:44.754 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:44.758  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:47:44.763  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:44.763  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: NoPreference
+12-22 14:47:44.763  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:44.763  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:47:44.783  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:47:44.788  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:44.845  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:44.869  2758 20243 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2083, isSameBssidAndFreq true
+12-22 14:47:45.005 16608 16608 I VRI[BackdropActivity]@b3016da: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@b3016da
+12-22 14:47:45.008  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:47:45.013  2184  2254 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:47:45.013  2184  2184 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_16608#228] setFrameRateCategory: Normal
+12-22 14:47:45.013  2758  3263 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:47:45.013  2758  3263 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:47:45.084  2095  2329 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:47:45.153  2117  2996 I thermal_core: pivot(AP) : 479, skin : 311
+12-22 14:47:45.153  2117  2996 I vendor.samsung.hardware.thermal-service: index = 152.400000
+12-22 14:47:45.153  2117  2996 I vendor.samsung.hardware.thermal-service: 2 / 2
+12-22 14:47:45.174  8022  9196 I SDHMS:x : SIOP:: AP:480 BAT:276 USB:259 CHG:382 PA:457 WIFI:348 CF:332 BLK:0 SUBBAT:0 LRPTHM:365 SKIN:319 SKINF:319 SKINB:310 LRP:319 LRF:319 LRB:310 APT:316 APR:307 RCV:294 SPK:244 CHGF:311 CHGR:267 MEMF:319 MEMR:310 WIFIF:300 WIFIR:301 VAP:285 VWIFI:269 AMB2:237 NNP:285 OOD:66 AVGCUR:-192 AVGSYS:1217 POWER:-846
+12-22 14:47:45.174  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_spk=24
+12-22 14:47:45.175  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_spk=24
+12-22 14:47:45.175  2039  2039 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_spk
+12-22 14:47:45.175  2039  2039 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:45.175  2039  2039 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_spk: 24
+12-22 14:47:45.175  2039  2039 I PAL: API: pal_set_param: 1406: Enter: param id 3002
+12-22 14:47:45.175  2039  2039 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:45.175  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:45.175  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:45.176  8022  9196 I AudioManager: setParameters keyValuePairs = g_hw_speaker_amp_temp_rcv=29
+12-22 14:47:45.176  2158  6410 D AudioFlinger: setParameters: filtered dev setParameters keyvalue g_hw_speaker_amp_temp_rcv=29
+12-22 14:47:45.176  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: configured g_hw_speaker_amp_temp_rcv
+12-22 14:47:45.176  2039  3152 D AHAL_SecModulePrimary: processSetVendorParameters: handler set on Feature:0
+12-22 14:47:45.176  2039  3152 D AHAL_SecModulePrimary: onSetSECGenericParameters set temperature for g_hw_speaker_amp_temp_rcv: 29
+12-22 14:47:45.176  2039  3152 I PAL: API: pal_set_param: 1406: Enter: param id 3001
+12-22 14:47:45.176  2039  3152 I PAL: ResourceManager: getActiveStream_l: 4510: no active streams found for device 3 ret -2
+12-22 14:47:45.176  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:45.176  2158  6410 E DeviceHalAidl: Function: parseAndSetVendorParameters Line: 414 Failed 
+12-22 14:47:45.324 16920 16920 I native  : I0000 00:00:1797979665.324694   16920 litert_lm_lib.cc:261] Captured model output: Okay, the user wants me to explain "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI models run directly on a device instead of in the cloud. But I need to make sure I get the key points right.
+12-22 14:47:45.324 16920 16920 I native  : 
+12-22 14:47:45.324 16920 16920 I native  : First, I should define what on-device AI is. So, it's when the AI processing happens on the device itself, like a smartphone or a smartwatch, rather than sending data to a remote server. That's the basic idea. But why would someone do that? Well, maybe for privacy reasons.
+12-22 14:47:45.324 16920 16920 I native  : 
+12-22 14:47:45.324 16920 16920 I native  : I0000 00:00:1797979665.324811   16920 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:47:45.324 16920 16920 I native  :   Init Phases (7):
+12-22 14:47:45.324 16920 16920 I native  :     - Init Conversation: 0.02 ms
+12-22 14:47:45.324 16920 16920 I native  :     - Init Executor: 7848.50 ms
+12-22 14:47:45.324 16920 16920 I native  :     - Init LLM metadata: 0.01 ms
+12-22 14:47:45.324 16920 16920 I native  :     - Init Model assets: 0.87 ms
+12-22 14:47:45.324 16920 16920 I native  :     - Init Tokenizer: 334.24 ms
+12-22 14:47:45.324 16920 16920 I native  :     - Init Total: 7850.60 ms
+12-22 14:47:45.324 16920 16920 I native  : --------------------------------------------------
+12-22 14:47:45.324 16920 16920 I native  :   Time to first token: 1.99 s
+12-22 14:47:45.324 16920 16920 I native  :   Init to first token: 9.94 s
+12-22 14:47:45.324 16920 16920 I native  : --------------------------------------------------
+12-22 14:47:45.324 16920 16920 I native  :   Prefill Turns (Total 2 turns):
+12-22 14:47:45.324 16920 16920 I native  :     Prefill Turn 1: Processed 19 tokens in 1.946295416s duration.
+12-22 14:47:45.324 16920 16920 I native  :       Prefill Speed: 9.76 tokens/sec.
+12-22 14:47:45.324 16920 16920 I native  :     Prefill Turn 2: Processed 2 tokens in 1.2246875s duration.
+12-22 14:47:45.324 16920 16920 I native  :       Prefill Speed: 1.63 tokens/sec.
+12-22 14:47:45.324 16920 16920 I native  : --------------------------------------------------
+12-22 14:47:45.324 16920 16920 I native  :   Decode Turns (Total 1 turns):
+12-22 14:47:45.324 16920 16920 I native  :     Decode Turn 1: Processed 128 tokens in 5.446629373s duration.
+12-22 14:47:45.324 16920 16920 I native  :       Decode Speed: 23.50 tokens/sec.
+12-22 14:47:45.324 16920 16920 I native  : --------------------------------------------------
+12-22 14:47:45.324 16920 16920 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:47:45.324 16920 16920 I native  :     No text to token ids turns recorded.
+12-22 14:47:45.324 16920 16920 I native  : --------------------------------------------------
+12-22 14:47:45.346  2758  5587 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:47:45.501 16920 16920 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000719560e660, name=CpuAccelerator
+12-22 14:47:45.501 16920 16920 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000719560dbe0, name=YNNPackAccelerator
+12-22 14:47:45.544 16920 16920 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007195694540, name=CpuAccelerator
+12-22 14:47:45.544 16920 16920 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007195695500, name=YNNPackAccelerator
+12-22 14:47:45.544 16920 16920 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007195694fc0, name=LiteRT GPU

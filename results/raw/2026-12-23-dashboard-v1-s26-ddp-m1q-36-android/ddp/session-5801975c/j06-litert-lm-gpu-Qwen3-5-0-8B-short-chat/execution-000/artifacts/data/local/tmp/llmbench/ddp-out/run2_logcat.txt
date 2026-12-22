@@ -1,0 +1,461 @@
+--------- beginning of main
+12-22 14:21:49.693  2101  3040 I thermal_core: pivot(AP) : 309, skin : 313
+12-22 14:21:49.693  2101  3040 I vendor.samsung.hardware.thermal-service: index = -5.400000
+12-22 14:21:49.693  2101  3040 I vendor.samsung.hardware.thermal-service: 6 / 10
+12-22 14:21:49.755 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:49.759  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:49.763  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: NoPreference
+12-22 14:21:49.763  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+--------- beginning of system
+12-22 14:21:49.763  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:49.764  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:49.784  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:49.788  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:49.917  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:49.918  3088  5668 I SemWifiServiceDetector: Service det. resumed: T / T / 20490
+12-22 14:21:49.971  6368 11323 E StubResponseData: Parsing content size failed! java.lang.NumberFormatException: For input string: ""
+12-22 14:21:49.973 11401 11401 I native  : I0000 00:00:1797978109.973108   11401 litert_lm_lib.cc:917] Choose backend: gpu
+12-22 14:21:49.975 11401 11401 I native  : I0000 00:00:1797978109.975355   11401 litert_lm_lib.cc:1243] executor_settings: backend: GPU
+12-22 14:21:49.975 11401 11401 I native  : backend_config:
+12-22 14:21:49.975 11401 11401 I native  : max_top_k: 64
+12-22 14:21:49.975 11401 11401 I native  : 
+12-22 14:21:49.975 11401 11401 I native  : max_tokens: 0
+12-22 14:21:49.975 11401 11401 I native  : activation_data_type: Not set
+12-22 14:21:49.975 11401 11401 I native  : max_num_images: 4
+12-22 14:21:49.975 11401 11401 I native  : lora_rank: 0
+12-22 14:21:49.975 11401 11401 I native  : pad_token_id: -1
+12-22 14:21:49.975 11401 11401 I native  : cache_dir: 
+12-22 14:21:49.975 11401 11401 I native  : cache_file: Not set
+12-22 14:21:49.975 11401 11401 I native  : litert_dispatch_lib_dir: Not set
+12-22 14:21:49.975 11401 11401 I native  : litert_compiler_lib_dir: Not set
+12-22 14:21:49.975 11401 11401 I native  : model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm
+12-22 14:21:49.975 11401 11401 I native  : fake_weights_mode: FAKE_WEIGHTS_NONE
+12-22 14:21:49.975 11401 11401 I native  : 
+12-22 14:21:49.975 11401 11401 I native  : advanced_settings: prefill_batch_sizes: []
+12-22 14:21:49.975 11401 11401 I native  : num_output_candidates: 1
+12-22 14:21:49.975 11401 11401 I native  : configure_magic_numbers: true
+12-22 14:21:49.975 11401 11401 I native  : allow_context_length_expansion: false
+12-22 14:21:49.975 11401 11401 I native  : verify_magic_numbers: false
+12-22 14:21:49.975 11401 11401 I native  : clear_kv_cache_before_prefill: true
+12-22 14:21:49.975 11401 11401 I native  : num_logits_to_print_after_decode: 0
+12-22 14:21:49.975 11401 11401 I native  : gpu_madvise_original_shared_tensors: true
+12-22 14:21:49.975 11401 11401 I native  : gpu_enable_metal_residency_set: false
+12-22 14:21:49.975 11401 11401 I native  : is_benchmark: true
+12-22 14:21:49.975 11401 11401 I native  : enable_profiling: false
+12-22 14:21:49.975 11401 11401 I native  : preferred_device_substr: 
+12-22 14:21:49.975 11401 11401 I native  : num_threads_to_upload: -1
+12-22 14:21:49.975 11401 11401 I native  : num_threads_to_compile: -1
+12-22 14:21:49.975 11401 11401 I native  : num_steps_of_command_buffer_preparations: -1
+12-22 14:21:49.975 11401 11401 I native  : convert_weights_on_gpu: true
+12-22 14:21:49.975 11401 11401 I native  : wait_for_weights_conversion_complete_in_benchmark: true
+12-22 14:21:49.975 11401 11401 I native  : optimize_shader_compilation: true
+12-22 14:21:49.975 11401 11401 I native  : cache_compiled_shaders_only: false
+12-22 14:21:49.975 11401 11401 I native  : share_constant_tensors: true
+12-22 14:21:49.975 11401 11401 I native  : sampler_handles_input: true
+12-22 14:21:49.975 11401 11401 I native  : allow_src_quantized_fc_conv_ops: Not set
+12-22 14:21:49.975 11401 11401 I native  : hint_waiting_for_completion: Not set
+12-22 14:21:49.975 11401 11401 I native  : gpu_context_low_priority: Not set
+12-22 14:21:49.975 11401 11401 I native  : enable_speculative_decoding: false
+12-22 14:21:49.975 11401 11401 I native  : disable_delegate_clustering: false
+12-22 14:21:49.975 11401 11401 I native  : hint_kernel_batch_size: Not set
+12-22 14:21:49.975 11401 11401 I native  : error_on_invalid_sampled_token_id: false
+12-22 14:21:49.975 11401 11401 I native  : mtp_gating_config: Not set
+12-22 14:21:49.975 11401 11401 I native  : 
+12-22 14:21:49.975 11401 11401 I native  : speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+12-22 14:21:49.975 11401 11401 I native  : 
+12-22 14:21:49.975 11401 11401 I native  : I0000 00:00:1797978109.975483   11401 litert_lm_lib.cc:1250] vision_executor_settings: not set
+12-22 14:21:49.975 11401 11401 I native  : I0000 00:00:1797978109.975519   11401 litert_lm_lib.cc:1256] audio_executor_settings: not set
+12-22 14:21:49.975 11401 11401 I native  : I0000 00:00:1797978109.975559   11401 litert_lm_lib.cc:1281] Creating engine
+12-22 14:21:49.975 11401 11401 W native  : W0000 00:00:1797978109.975883   11401 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:21:49.975 11401 11401 W native  : W0000 00:00:1797978109.975956   11401 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:21:49.975 11401 11403 W native  : W0000 00:00:1797978109.975950   11403 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-22 14:21:49.976 11401 11401 W native  : W0000 00:00:1797978109.975994   11401 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:49.976 11401 11401 W native  : W0000 00:00:1797978109.976006   11401 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:49.976 11401 11403 W native  : W0000 00:00:1797978109.976042   11403 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-22 14:21:49.976  6368 11323 I UIMS_Service: updateCheck: Responded: UpdateCheckInfo [Result code=0, Result msg=Couldn't find your app which matches requested conditions. Please check distributed conditions of your app like device, country, mcc, mnc, csc, api level, Version code=, Content size=0, Extra value=null, Check update interval=1D, User accept: false]
+12-22 14:21:49.976 11401 11403 W native  : W0000 00:00:1797978109.976594   11403 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-22 14:21:49.978  3088  8201 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:21:49.978  3088  8201 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:21:49.980  6098  6566 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.sendBroadcast:1374 android.content.ContextWrapper.sendBroadcast:528 com.sec.internal.ims.diagnosis.ImsLogAgent.insertLogToNedi:728 com.sec.internal.ims.diagnosis.ImsLogAgent.sendLogToHqmManager:391 com.sec.internal.ims.diagnosis.ImsLogAgent.sendLogs:378 
+12-22 14:21:49.982  6368 11323 I UIMS_Service: handleUpdateCheckInfo: result code: 0, check for updates on the next schedule
+12-22 14:21:49.982  6368  6413 I IMSUpdateChecker: schedule: interval: PT24H
+12-22 14:21:49.982  6368  6413 I IMSUpdateChecker: Pending Alarm Cancelled
+12-22 14:21:49.982  6368  6413 I UIMS_Service: Schedule next update after: PT24H -> 2026-12-23T14:21:49.982654-08:00[America/Los_Angeles]
+12-22 14:21:49.992  1909  1909 D Zygote  : Forked child process 11404
+12-22 14:21:49.992  3088  3342 I ActivityManager: Start proc 11404:com.samsung.android.networkdiagnostic/5023 for broadcast {com.samsung.android.networkdiagnostic/com.samsung.android.networkdiagnostic.receiver.NetworkDiagnosticReceiver}
+12-22 14:21:50.001 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:50.005  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 5
+12-22 14:21:50.005 11404 11404 I Zygote  : Process 11404 created for com.samsung.android.networkdiagnostic
+12-22 14:21:50.005 11404 11404 I tworkdiagnostic: Using CollectorTypeCMC GC.
+12-22 14:21:50.006 11401 11401 W native  : W0000 00:00:1797978110.006720   11401 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+12-22 14:21:50.006 11401 11401 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:21:50.006 11401 11401 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-22 14:21:50.007 11401 11401 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-22 14:21:50.008 11401 11401 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075a1209e90, name=LiteRT GPU
+12-22 14:21:50.009 11401 11401 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-22 14:21:50.009 11401 11401 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075a120afa0, name=YNNPackAccelerator
+12-22 14:21:50.009 11401 11401 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:21:50.009 11401 11401 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075a120a2f0, name=CpuAccelerator
+12-22 14:21:50.009 11401 11401 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:21:50.009  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:50.009  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: Normal
+12-22 14:21:50.010 11401 11401 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=384, num_signatures=3
+12-22 14:21:50.010 11401 11401 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+12-22 14:21:50.010 11401 11401 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=978, num_inputs=52, num_outputs=49, num_ops=503
+12-22 14:21:50.010 11401 11401 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=981, num_inputs=52, num_outputs=49, num_ops=509
+12-22 14:21:50.010 11401 11401 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-22 14:21:50.010 11401 11401 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=4096, signature_prefix=null
+12-22 14:21:50.010  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:50.011  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:50.011 11401 11401 I litert  : [magic_number_utils.cc:850] 116 tensors of signature prefill_128 have been updated for magic numbers
+12-22 14:21:50.012 11401 11401 I litert  : [magic_number_utils.cc:850] 116 tensors of signature prefill_1024 have been updated for magic numbers
+12-22 14:21:50.013 11401 11401 I litert  : [magic_number_utils.cc:850] 116 tensors of signature decode have been updated for magic numbers
+12-22 14:21:50.013 11401 11401 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-22 14:21:50.013 11401 11401 I tflite  : Initialized TensorFlow Lite runtime.
+12-22 14:21:50.014  3088  8201 I ActivityManager: Changes in 5023 20 to 19, 0 to 384
+12-22 14:21:50.015  8168  8308 V OsAgent : broadcastSystemEvent - 7
+12-22 14:21:50.020 11401 11401 W libc    : Access denied finding property "ro.mediatek.platform"
+12-22 14:21:50.020 11401 11401 W libc    : Access denied finding property "ro.chipname"
+12-22 14:21:50.042 11401 11401 I native  : I0000 00:00:1797978110.042531   11401 delegate_opencl.cc:716] options->hint_waiting_for_completion: true
+12-22 14:21:50.042 11401 11401 I native  : I0000 00:00:1797978110.042577   11401 delegate_opencl.cc:718] options->kernel_batch_size: 4
+12-22 14:21:50.055  1176  1176 D io_stats: !@   8,64 r 1164 297732 w 1605 415488 d 0 0 f 0 0 iot 668 0 th 0 0 0 pt 0 inp 0 0 6196.172
+12-22 14:21:50.055  1176  1176 D io_stats: !@   8,0 r 384436 24448376 w 233525 23263172 d 20882 17702332 f 6807 33693 iot 52184 0 th 0 0 0 pt 0 inp 0 0 6196.172
+12-22 14:21:50.055  1176  1176 D io_stats: !@ Read_top(KB): litert_lm_advan:normal(11401) 19796 .osp.app.signin:high(28108) 7916 tworkdiagnostic:high(11404) 2988
+12-22 14:21:50.055  1176  1176 D io_stats: !@ Write_top(KB): binder:1250_2:normal(1250) 216 jbd2/sda7-8:/(1100) 68 kworker/u33:0:/(9686) 28
+12-22 14:21:50.056 11404 11404 I [ND]SurveyProvider: main | onCreate
+12-22 14:21:50.060 11404 11404 I [ND]NetworkDiagnosticApplication: main | onCreate
+12-22 14:21:50.061 11404 11404 I DIAGMON_SDK[605068]: DiagMonAgent type: 2
+12-22 14:21:50.061 11404 11404 I DIAGMON_SDK[605068][488-399-1029751] : generated SR object
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: QUALCOMM build                   : bacff47b1e, I498f01ff61
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Build Date                       : 11/20/25
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: OpenGL ES Shader Compiler Version: E031.50.19.13
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Local Branch                     : 
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Remote Branch                    : refs/tags/AU_LINUX_ANDROID_LA.VENDOR.16.2.0.R1.11.00.00.1277.089
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Remote Branch                    : NONE
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Reconstruct Branch               : NOTHING
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Build Config                     : C P 20.0.0 AArch64
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Driver Path                      : /vendor/lib64/egl/libGLESv2_adreno.so
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Driver Version                   : 0842.19.3
+12-22 14:21:50.062 11401 11401 I AdrenoGLES-0: Process Name                     : litert_lm_advanced_main
+12-22 14:21:50.062  3088  8201 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:21:50.062  3088  8201 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:21:50.062 11401 11401 W libbinder.BackendUnifiedServiceManager: Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: android.hardware.graphics.allocator.IAllocator/default
+12-22 14:21:50.064 11404 11419 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.
+12-22 14:21:50.064 11404 11404 I [ND]NetworkDiagnosticReceiver: main | onReceive: sec.intent.action.networkdiagnostic.USE_APP_FEATURE_SURVEY
+12-22 14:21:50.064 11404 11404 I [ND]NetworkDiagnosticReceiver: main | onReceive: Bundle[mParcelledData.dataSize=172]
+12-22 14:21:50.064 11404 11404 I [ND]NetworkDiagnosticManager: main | Diagnostic OFF, ignore SurveyMeasurement
+12-22 14:21:50.064 11401 11401 D qdgralloc: Fetching IMapper5 from QtiMapper5
+12-22 14:21:50.065  3088  8201 I ActivityManager: Changes in 5023 11 to 19, 384 to 0
+12-22 14:21:50.068 11401 11401 I SnapAlloc: Graphics lib is available
+12-22 14:21:50.070 11401 11401 I AdrenoGLES-0: PFP: 0x01510594, ME: 0x01510025
+12-22 14:21:50.071 11401 11401 E Adreno-AppProfiles: QSPM AIDL service doesn't exist
+12-22 14:21:50.071 11401 11401 I AdrenoUtils: <ReadGpuID:1333>: Reading chip ID through GSL
+12-22 14:21:50.072 11401 11401 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+12-22 14:21:50.073 11401 11401 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-22 14:21:50.073 11401 11401 I litert  : [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+12-22 14:21:50.073 11401 11401 I litert  : [gpu_environment.cc:390] Reusing provided EGL environment.
+12-22 14:21:50.073 11401 11401 I litert  : [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+12-22 14:21:50.073 11401 11401 I litert  : [environment.cc:47] Adding options to the existing LiteRT environment
+12-22 14:21:50.074 11401 11401 I tflite  : Replacing 503 out of 503 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_128).
+12-22 14:21:50.080  2081  2369 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:50.283  3088  4433 I HqmInfo::HqmManagerService: MSG_TYPE:MSG_TYPE_PROCESS_LOG_BY_HQM
+12-22 14:21:50.296  1909  1909 D Zygote  : Forked child process 11426
+12-22 14:21:50.296  3088  3342 I ActivityManager: Start proc 11426:com.samsung.android.dqagent/1000 for broadcast {com.samsung.android.dqagent/com.samsung.android.dqagent.receiver.DQADataReceiver}
+12-22 14:21:50.311 11426 11426 I Zygote  : Process 11426 created for com.samsung.android.dqagent
+12-22 14:21:50.311 11426 11426 I android.dqagent: Using CollectorTypeCMC GC.
+12-22 14:21:50.337  1276  1276 W keymint_tee: [WRN] begin req PARAMS: A32, BM2, PD64, 
+12-22 14:21:50.339  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (km_add_tag:528) skip: non repetable tag already exists with different value: 268435458
+12-22 14:21:50.339  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (swd_run_cb:267) swd_begin() returns 0
+12-22 14:21:50.339  1276  1276 D android.hardware.security.keymint-service: begin: ret 0
+12-22 14:21:50.340  1250   881 I keystore2: system/security/keystore2/src/security_level.rs:599 - In create_operation. Success to create IKeystoreOperation. AppUid(1000), None, TEE
+12-22 14:21:50.341  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (swd_run_cb:267) swd_update() returns 0
+12-22 14:21:50.341  1276  1276 D android.hardware.security.keymint-service: update: ret 0
+12-22 14:21:50.341  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (swd_run_cb:267) swd_finish() returns 0
+12-22 14:21:50.341  1276  1276 D android.hardware.security.keymint-service: finish: ret 0
+12-22 14:21:50.343  3088  6323 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:21:50.343  3088  6323 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:21:50.344 11426 11426 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.
+12-22 14:21:50.357 11426 11426 I DQA     : [m]DB open success
+12-22 14:21:50.362 11426 11426 I DIAGMON_SDK[605079]: DiagMonAgent type: 2
+12-22 14:21:50.362 11426 11426 I DIAGMON_SDK[605079][999-399-549750] : generated SR object
+12-22 14:21:50.362 11426 11426 I SamsungAnalytics605079: Tracker start:6.05.079
+12-22 14:21:50.363  1276  1276 W keymint_tee: [WRN] begin req PARAMS: A32, BM2, PD64, 
+12-22 14:21:50.363  3088  8201 D EdmStorageProvider: getCount(AppSeparationTable) - 0
+12-22 14:21:50.363  3088  8201 D KnoxMUMContainerPolicy: getAppSeparationConfig(): no record. Return null
+12-22 14:21:50.364  8097  8980 I DMASA[D][999-399-549750]: [DiagmonProvider]Received msg based on provider : true / anr_logging
+12-22 14:21:50.365  8097  8980 I DMASA[D][999-399-549750]: [DiagmonProvider]Signature Check Success
+12-22 14:21:50.365 11426 11440 I DIAGMON_SDK[605079][999-399-549750] : Results : Success
+12-22 14:21:50.365  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (km_add_tag:528) skip: non repetable tag already exists with different value: 268435458
+12-22 14:21:50.365  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (swd_run_cb:267) swd_begin() returns 0
+12-22 14:21:50.365  1276  1276 D android.hardware.security.keymint-service: begin: ret 0
+12-22 14:21:50.365  1250   881 I keystore2: system/security/keystore2/src/security_level.rs:599 - In create_operation. Success to create IKeystoreOperation. AppUid(1000), None, TEE
+12-22 14:21:50.365  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (swd_run_cb:267) swd_update() returns 0
+12-22 14:21:50.365  1276  1276 D android.hardware.security.keymint-service: update: ret 0
+12-22 14:21:50.366  1276  1276 D keymint_swd: keymint_swd keymint [WRN] (swd_run_cb:267) swd_finish() returns 0
+12-22 14:21:50.366  1276  1276 D android.hardware.security.keymint-service: finish: ret 0
+12-22 14:21:50.372 11426 11426 I DQA     : [m]DB open success
+12-22 14:21:50.372 11426 11441 I DQA     : [a]Start InitializationTask
+12-22 14:21:50.418  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:50.490  3088 11425 D WifiConnectivityMonitor.DnsThread:  [|206] [] [] []
+12-22 14:21:50.491  3088  5705 D WifiConnectivityMonitor.NetworkStatsAnalyzer: DNS resultType : 0, responseTime : 206
+12-22 14:21:50.491  3088  5703 D OpenNetworkQos[4.00]: updateBssidLatestDnsResultType - result: 0
+12-22 14:21:50.491  3088  5703 D OpenNetworkQos[4.00]: updateBssidNoInternet: mBssidNoInternet = false
+12-22 14:21:50.491  3088  5703 D OpenNetworkQos[4.00]: getOpenNetworkQosNoInternetStatus: false
+12-22 14:21:50.491  3088  5703 D OpenNetworkQos[4.00]: getOpenNetworkQosScores: 30 30 0 
+12-22 14:21:50.492  3088  5703 I WifiProfileShare: network QoS data was changed (internet), updateQoSData networkType: true, qosData: false
+12-22 14:21:50.492  3088  7215 V WifiProfileShare.Caster: update wips network, size: 0
+12-22 14:21:50.492  3088  7215 D WifiProfileShare: nearby scanning settings run
+12-22 14:21:50.492  3088  7215 D WifiProfileShare: network score provider settings enabled
+12-22 14:21:50.492  3088  7215 D OpenNetworkQos[4.00]: getOpenNetworkQosScores: 30 30 0 
+12-22 14:21:50.492  3088  7215 D OpenNetworkQos[4.00]: getOpenNetworkQosNoInternetStatus: false
+12-22 14:21:50.492  3088  7215 I WifiProfileShare.Caster: current network type: 0, score: [30, 30, 0]
+12-22 14:21:50.492  3088  7215 V WifiProfileShare.Cache: update network score <mac>
+12-22 14:21:50.493  3088  7215 D WifiProfileShare.ScanMatcher: getMcfDataList size:3
+12-22 14:21:50.493  3088  7215 I WifiProfileShare.Caster: qos data was updated , before:type:QOS, pBssid:<mac-part>, qosData:78 after:type:QOS, pBssid:<mac-part>, qosData:78
+12-22 14:21:50.493  3088  7215 I [MCFSDK_android_1.3.7026]_4_McfCasterImpl: isNetworkEnabled - type : 1 ret : true
+12-22 14:21:50.493  3088  7215 D WifiProfileShare.McfCast: -ME--- mIsNetworkEnabled :true
+12-22 14:21:50.493  3088  7215 D WifiProfileShare.McfCast: updateQoSData ignored, same contents
+12-22 14:21:50.493  3088  7215 D WifiProfileShare.MCF: success update QosData !
+12-22 14:21:50.494  3088  7215 I [MCFSDK_android_1.3.7026]_4_McfCasterImpl: isNetworkEnabled - type : 1 ret : true
+12-22 14:21:50.494  3088  7215 D WifiProfileShare.McfCast: -ME--- mIsNetworkEnabled :true
+12-22 14:21:50.494  3088  7215 D WifiProfileShare.McfCast: -ME--- updatePasswordDate pwdData size:3
+12-22 14:21:50.517  3088 20401 D SemWifiUsabilityStatsMonitor: onWifiUsabilityStats - seqNum 2023, isSameBssidAndFreq true
+12-22 14:21:50.518  3088  5670 I SemWifiLinkQualityMonitor: Link stat: 1096 / 4 / 1.03 (32) / 286 / -54.0 || 100.0 : 286.00 / 0.5 : 0.97 / 0.55 : 0.00 / G (G) || 2df48c905200: 0.100 / 79.812 / N / V || N N / 0 0 / Y 2.0 / Y -1 0.000 0.000 / Y / X 0 / 6196634 0 0 || Invalid
+12-22 14:21:50.624  3088  8353 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:50.694  2101  3040 I thermal_core: pivot(AP) : 315, skin : 313
+12-22 14:21:50.695  2101  3040 I vendor.samsung.hardware.thermal-service: index = -3.800000
+12-22 14:21:50.695  2101  3040 I vendor.samsung.hardware.thermal-service: 7 / 10
+12-22 14:21:50.708 11401 11401 I native  : I0000 00:00:1797978110.708157   11401 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+12-22 14:21:50.708 11401 11401 I native  : I0000 00:00:1797978110.708505   11401 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-22 14:21:50.751 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:50.756  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:50.760  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:50.761  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: NoPreference
+12-22 14:21:50.761  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:50.762  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:50.771 11401 11401 I native  : I0000 00:00:1797978110.771218   11401 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-22 14:21:50.781  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:50.785  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:50.819 11401 11401 I tflite  : Replacing 503 out of 503 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).
+12-22 14:21:50.824 11401 11401 I native  : I0000 00:00:1797978110.824605   11401 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+12-22 14:21:50.824 11401 11401 I native  : I0000 00:00:1797978110.824641   11401 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-22 14:21:50.842 20261 20261 I wpa_supplicant: Heartbeat 611
+12-22 14:21:50.868 11401 11401 I native  : I0000 00:00:1797978110.868588   11401 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-22 14:21:50.870 11401 11401 I tflite  : Replacing 509 out of 509 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (decode).
+12-22 14:21:50.876 11401 11401 I native  : I0000 00:00:1797978110.876236   11401 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+12-22 14:21:50.876 11401 11401 I native  : I0000 00:00:1797978110.876264   11401 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-22 14:21:50.895 11401 11401 I native  : I0000 00:00:1797978110.895334   11401 delegate_kernel.cc:1126] Initialized InferenceContext from serialized data.
+12-22 14:21:50.921  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:50.972 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+12-22 14:21:50.972 11401 11401 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-22 14:21:50.972 11401 11401 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-22 14:21:50.972 11401 11401 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtGpuAccelerator.so).
+12-22 14:21:50.972 11401 11401 I litert  : [gpu_registry.cc:140] Attempting to load GPU accelerator(libLiteRtClGlAccelerator.so).
+12-22 14:21:50.972 11401 11401 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075a123bd70, name=LiteRT GPU
+12-22 14:21:50.972 11401 11401 I litert  : [gpu_registry.cc:148] Dynamically loaded GPU accelerator(libLiteRtClGlAccelerator.so) registered.
+12-22 14:21:50.972 11401 11401 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075a1233090, name=YNNPackAccelerator
+12-22 14:21:50.972 11401 11401 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-22 14:21:50.972 11401 11401 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075a1238570, name=CpuAccelerator
+12-22 14:21:50.972 11401 11401 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-22 14:21:50.972 11401 11401 W native  : W0000 00:00:1797978110.972983   11401 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-22 14:21:50.973 11401 11401 W native  : W0000 00:00:1797978110.973003   11401 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-22 14:21:50.973 11401 11401 W native  : W0000 00:00:1797978110.973007   11401 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:50.973 11401 11401 W native  : W0000 00:00:1797978110.973011   11401 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-22 14:21:50.973 11401 11401 I native  : I0000 00:00:1797978110.973245   11401 litert_lm_lib.cc:1595] Creating conversation
+12-22 14:21:50.973 11401 11401 I native  : I0000 00:00:1797978110.973787   11401 litert_lm_lib.cc:1612] Running single-turn conversation
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-22 14:21:50.984 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-22 14:21:51.004 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:51.006  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:21:51.010  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:51.012  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: Normal
+12-22 14:21:51.012  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:51.013  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:51.083  2081  2369 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:51.127  3088  8201 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+12-22 14:21:51.193 11401 11401 W litert  : [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+12-22 14:21:51.418  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:51.427 11401 11401 I native  : I0000 00:00:1797978111.427115   11401 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: true (can_handle_input=true, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-22 14:21:51.427 11401 11401 I native  : I0000 00:00:1797978111.427167   11401 llm_litert_compiled_model_executor.cc:2320] Sampler will handle decode input tensors.
+12-22 14:21:51.628  3088  8201 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:51.696  2101  3040 I thermal_core: pivot(AP) : 325, skin : 313
+12-22 14:21:51.696  2101  3040 I vendor.samsung.hardware.thermal-service: index = -0.200000
+12-22 14:21:51.696  2101  3040 I vendor.samsung.hardware.thermal-service: 8 / 10
+12-22 14:21:51.754 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:51.757  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:51.762  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:51.762  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: NoPreference
+12-22 14:21:51.762  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:51.763  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:51.782  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:51.787  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:51.919  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:52.004 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:52.007  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:21:52.012  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:52.012  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: Normal
+12-22 14:21:52.012  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:52.012  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:52.056  1176  1176 D io_stats: !@   8,0 r 384526 24449552 w 233540 23263252 d 20882 17702332 f 6807 33694 iot 52200 0 th 0 0 0 pt 0 inp 0 0 6198.173
+12-22 14:21:52.083  2081  2369 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 70000 us
+12-22 14:21:52.129  3088  8201 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:52.173  2058  6514 I sensors-hal: handle_sns_client_event:193, auto_rotation_debug_2 mode,255, type,1,0 acc,9.447,0.321,2.163, ar,255, ver,15, pedo,1,e,1,i,3
+12-22 14:21:52.230  2169  2224 D HeatmapThread: Updated plugType via uevent: 2
+12-22 14:21:52.234  2098  2179 E BatteryDump: !@new_battery_dump : 4374,-708,900,1500,100,299,290,305,299,0,314,305,0,Full,NO_CHARGING,None,Good,USB_CDP,2,Normal,0,0,0,9300,0x20008000,0x10010000,0x0,0,0,248,v0005,0,0/0-0-0-0,0,0,0,0,0x0000,0x0000,0x00000000,0,0,0,0,0,0,4,4407,10000,990,0,
+12-22 14:21:52.234  2101  2101 I seh_thermal_service: getTemperaturesWithType SehTemperatureType: 3
+12-22 14:21:52.234  2098  2098 I sehhealth-service: updateLrpSysfs: write: 313
+12-22 14:21:52.326  8153  8153 I SDHMS:LOAD: type: LoadsFreqs, value: 0:0:4:1134720:3398400:883200:1123584:3187200:787200:358:902:222
+12-22 14:21:52.420  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:52.631  3088  8201 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:52.697  2101  3040 I thermal_core: pivot(AP) : 341, skin : 313
+12-22 14:21:52.697  2101  3040 I vendor.samsung.hardware.thermal-service: index = 6.600000
+12-22 14:21:52.697  2101  3040 I vendor.samsung.hardware.thermal-service: 9 / 10
+12-22 14:21:52.754 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=no preference, reason=idle timeout, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:52.759  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 1
+12-22 14:21:52.763  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:52.763  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: NoPreference
+12-22 14:21:52.764  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:52.764  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[]
+12-22 14:21:52.784  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 40
+12-22 14:21:52.788  2204  5794 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:52.917 11401 11401 I native  : I0000 00:00:1797978112.917962   11401 litert_lm_lib.cc:261] Captured model output: In simple terms, **on-device AI** is AI that **runs directly on your phone, tablet, or computer** without needing you to send it data to a central server.
+12-22 14:21:52.917 11401 11401 I native  : 
+12-22 14:21:52.917 11401 11401 I native  : Here is a breakdown of why this is important:
+12-22 14:21:52.917 11401 11401 I native  : 
+12-22 14:21:52.917 11401 11401 I native  : *   **Speed & Privacy:** Because the processing happens locally, the model runs faster and uses less electricity. More importantly, you are **private**—your data never leaves your device, so you don't have to worry about data theft or cloud privacy issues.
+12-22 14:21:52.917 11401 11401 I native  : *   **Real-time Decision Making:** It can make decisions instantly, like recognizing a face in real-time or calculating a price in your
+12-22 14:21:52.917 11401 11401 I native  : 
+12-22 14:21:52.918 11401 11401 I native  : I0000 00:00:1797978112.918098   11401 litert_lm_lib.cc:582] BenchmarkInfo:
+12-22 14:21:52.918 11401 11401 I native  :   Init Phases (7):
+12-22 14:21:52.918 11401 11401 I native  :     - Init Conversation: 0.05 ms
+12-22 14:21:52.918 11401 11401 I native  :     - Init Executor: 996.94 ms
+12-22 14:21:52.918 11401 11401 I native  :     - Init LLM metadata: 0.03 ms
+12-22 14:21:52.918 11401 11401 I native  :     - Init Model assets: 0.05 ms
+12-22 14:21:52.918 11401 11401 I native  :     - Init Tokenizer: 537.70 ms
+12-22 14:21:52.918 11401 11401 I native  :     - Init Total: 997.59 ms
+12-22 14:21:52.918 11401 11401 I native  : --------------------------------------------------
+12-22 14:21:52.918 11401 11401 I native  :   Time to first token: 0.14 s
+12-22 14:21:52.918 11401 11401 I native  :   Init to first token: 1.49 s
+12-22 14:21:52.918 11401 11401 I native  : --------------------------------------------------
+12-22 14:21:52.918 11401 11401 I native  :   Prefill Turns (Total 1 turns):
+12-22 14:21:52.918 11401 11401 I native  :     Prefill Turn 1: Processed 23 tokens in 124.561146ms duration.
+12-22 14:21:52.918 11401 11401 I native  :       Prefill Speed: 184.65 tokens/sec.
+12-22 14:21:52.918 11401 11401 I native  : --------------------------------------------------
+12-22 14:21:52.918 11401 11401 I native  :   Decode Turns (Total 1 turns):
+12-22 14:21:52.918 11401 11401 I native  :     Decode Turn 1: Processed 128 tokens in 1.724968749s duration.
+12-22 14:21:52.918 11401 11401 I native  :       Decode Speed: 74.20 tokens/sec.
+12-22 14:21:52.918 11401 11401 I native  : --------------------------------------------------
+12-22 14:21:52.918 11401 11401 I native  :   TextToTokenIds Turns (Total 0 turns):
+12-22 14:21:52.918 11401 11401 I native  :     No text to token ids turns recorded.
+12-22 14:21:52.918 11401 11401 I native  : --------------------------------------------------
+12-22 14:21:52.921  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:52.926  2058  6514 I sensors-hal: handle_sns_std_sensor_event:127, [SSC_LIGHT] A: 0(0),c:6,b:0,m:0xd,cl:0,l:0,s:0,l0:0,l1:0,s0:0,s1:0,acl:3,opr:0.21,f(r):105,u(bl):100,if:105,sm:15,si:0,ps:0(N:8)
+12-22 14:21:53.006 10300 10300 I VRI[BackdropActivity]@7ed8995: call setFrameRateCategory category=normal, reason=intermittent, vri=VRI[BackdropActivity]@7ed8995
+12-22 14:21:53.009  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 4
+12-22 14:21:53.013  2204  2320 I SurfaceFlinger: Current= 240, Period= 240, Distance= 240
+12-22 14:21:53.014  2204  2204 I SurfaceFlinger: [com.google.testing.helium.utp.android.companion.backdrop/com.google.testing.helium.utp.android.companion.backdrop.BackdropActivity$_10300#238] setFrameRateCategory: Normal
+12-22 14:21:53.015  3088  3304 D LocalDisplayAdapter: updateActiveModeLocked for d=4630946778867403923, mActiveModeId=1, mActiveSfDisplayMode=DisplayMode{id=0, width=1080, height=2340, xDpi=409.43283, yDpi=409.90344, peakRefreshRate=120.00001, vsyncRate=240.00005, appVsyncOffsetNanos=8333111, presentationDeadlineNanos=9333444, supportedHdrTypes=[4, 2, 3], group=0}
+12-22 14:21:53.015  3088  3304 I DisplayDeviceRepository: Display device changed render timings: "Built-in Screen", renderFrameRate=60.00001, presentationDeadlineNanos=9333444, appVsyncOffsetNanos=16666440, frameRateOverrides=[{uid=10364 frameRateHz=60.00001}]
+12-22 14:21:53.021 11401 11401 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075a120a2f0, name=CpuAccelerator
+12-22 14:21:53.021 11401 11401 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075a120afa0, name=YNNPackAccelerator
+12-22 14:21:53.021 11401 11401 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075a1209e90, name=LiteRT GPU
+12-22 14:21:53.054 11401 11401 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075a1238570, name=CpuAccelerator
+12-22 14:21:53.054 11401 11401 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075a1233090, name=YNNPackAccelerator
+12-22 14:21:53.054 11401 11401 I litert  : [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075a123bd70, name=LiteRT GPU
+12-22 14:21:53.086  2081  2369 I SDM     : DisplayBase::CommitThread: Received Idle Timeout, panel: video, timeout: 69999 us
+12-22 14:21:53.133  3088  8353 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
+12-22 14:21:53.185  3088  5706 D WifiConnectivityMonitor: start WCM Poll.
+12-22 14:21:53.422  3088  5653 W PackageConfigPersister: App-specific configuration not found for packageName: com.google.testing.helium.utp.android.companion.backdrop and userId: 0
