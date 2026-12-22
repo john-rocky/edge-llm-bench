@@ -1,6 +1,6 @@
 # MiniCPM5-2B with 8-bit weights on every runtime, Mac, v1 (2026-12-19). Public files only.
 # Bits per weight with the scales counted, read from the files (layers / output head / token embedding):
-#   litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm (sha256 b7e9f597d5)  8.013 / 8.013 / 8.016  one scale per channel
+#   litert-community/MiniCPM5-2B MiniCPM5-2B_int8_v0200.litertlm (sha256 b7e9f597d5)  8.013 / 8.016 / 8.016  one scale per channel
 #   openbmb/MiniCPM5-2B-GGUF     MiniCPM5-2B-Q8_0.gguf           (sha256 c5415f8989)  8.5   / 8.5   / 8.5    blocks of 32
 #   mlx-community/MiniCPM5-2B-8bit model.safetensors            (sha256 82db8e423c)  8.5   / 8.5   / 8.5    groups of 64, affine
 # The weights are 8 bits in every group on every runtime; the files differ in how many weights share a scale.
