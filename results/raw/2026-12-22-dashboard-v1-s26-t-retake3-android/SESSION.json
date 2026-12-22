@@ -1,0 +1,106 @@
+{
+ "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-android",
+ "phase": "payload",
+ "cells": "/Users/USER/code/standup/drafts/2026-12-19-bench-weekly/weekly-mac/s26-retake/s26-t-retake.cells",
+ "device_key": "s26",
+ "device_display": "Galaxy S26",
+ "device_identifier": "SM-S942Q",
+ "platform": "android",
+ "attempt": 1,
+ "started": "2026-12-22 12:28:48",
+ "ended": "2026-12-22 12:56:11",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "reason": "anchor nominal, ratio 1.000 vs reference (b13368)",
+ "anchor": {
+  "regime": "cold",
+  "anchors": [
+   {
+    "cell": "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat",
+    "primary": true,
+    "median": 103.2,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "b13368",
+    "reference": {
+     "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+     "median": 103.2,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+     "median": 103.2,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+     "median": 103.2,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "b13368"
+    },
+    "ratio": 1.0
+   },
+   {
+    "cell": "litert-lm-gpu litert-community/Qwen3-0.6B short-chat",
+    "primary": false,
+    "median": 108.5,
+    "n": 3,
+    "thermal": [
+     "nominal"
+    ],
+    "engine_version": "v0.21.0",
+    "reference": {
+     "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+     "median": 109.64,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_nominal": {
+     "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+     "median": 109.64,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "reference_any_version": {
+     "campaign": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+     "median": 109.64,
+     "n": 3,
+     "thermal": [
+      "nominal"
+     ],
+     "engine_version": "v0.21.0"
+    },
+    "ratio": 0.9896023349142649
+   }
+  ]
+ },
+ "anchor_phase": "results/raw/2026-12-22-dashboard-v1-s26-t-retake3-anchor-android",
+ "runner_exit": 0,
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "release_by": "2026-12-23 08:00",
+ "thermal_gate": [
+  "cpu-capped litert-lm-cpu_litert-community_LFM3-1.7B-LiteRT_short-chat_2026-12-22T03-53-58.268238_run1: policy6 min 4646.4/4742.4 MHz (cpus 6-7)"
+ ],
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}

@@ -1,0 +1,161 @@
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+VmHWM:	  516404 kB
+VmRSS:	  472004 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1571724 kB
+VmRSS:	 1571724 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1866732 kB
+VmRSS:	 1866732 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1866880 kB
+VmRSS:	 1866880 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1867316 kB
+VmRSS:	 1867316 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1867616 kB
+VmRSS:	 1867616 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1867760 kB
+VmRSS:	 1867760 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1868064 kB
+VmRSS:	 1868064 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1868208 kB
+VmRSS:	  257104 kB
+Cpus_allowed_list:	0-7
+CPUMAX 3628800 4646400
+===ENGINE_OUTPUT===
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1797911632.469144   18296 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1797911632.469301   18296 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 0
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: /data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1797911632.469337   18296 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1797911632.469340   18296 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1797911632.469345   18296 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1797911632.471360   18296 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797911632.471370   18296 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797911632.471374   18296 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797911632.471378   18296 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797911632.471562   18298 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1797911632.471705   18298 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1797911632.471732   18298 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000790f815e50, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000790f814e20, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: XNNPack weight cache loaded from '/data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm_1797621315_1441677312.xnnpack_cache'.
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1086 out of 1145 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 25 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 847 out of 882 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 24 partitions for subgraph 5 (prefill_1).
+VERBOSE: Replacing 865 out of 900 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 24 partitions for subgraph 6 (decode).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000790f8f60f0, name=LiteRT GPU
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000790f8f7120, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb40000790f8f7510, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1797911633.834148   18296 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1797911633.834164   18296 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1797911633.834167   18296 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1797911633.834171   18296 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1797911633.834304   18296 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1797911633.838285   18296 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1797911633.987276   18296 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+[thought] The user asks: "Explain what on-device AI means in simple terms." This is a straightforward definition question. I need to give a clear, simple explanation. On-device AI refers to AI models that run locally on hardware like phones, laptops, or embedded systems, rather than in the cloud. It means the AI processes data directly on the device, using its own hardware and memory, without sending data to a remote server. This is important for privacy, speed, and offline capability. I'll keep it simple and avoid jargon. I'll structure: definition, why it matters, and a quick example.[/thought]
+**On
+I0000 00:00:1797911637.489518   18296 litert_lm_lib.cc:261] Captured model output: The user asks: "Explain what on-device AI means in simple terms." This is a straightforward definition question. I need to give a clear, simple explanation. On-device AI refers to AI models that run locally on hardware like phones, laptops, or embedded systems, rather than in the cloud. It means the AI processes data directly on the device, using its own hardware and memory, without sending data to a remote server. This is important for privacy, speed, and offline capability. I'll keep it simple and avoid jargon. I'll structure: definition, why it matters, and a quick example.**On
+
+I0000 00:00:1797911637.489609   18296 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 1362.76 ms
+    - Init LLM metadata: 0.01 ms
+    - Init Model assets: 1.92 ms
+    - Init Tokenizer: 447.91 ms
+    - Init Total: 1364.93 ms
+--------------------------------------------------
+  Time to first token: 0.15 s
+  Init to first token: 1.52 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 21 tokens in 119.816718ms duration.
+      Prefill Speed: 175.27 tokens/sec.
+    Prefill Turn 2: Processed 26 tokens in 134.760729ms duration.
+      Prefill Speed: 192.93 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 3.395517238s duration.
+      Decode Speed: 37.70 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000790f814e20, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000790f815e50, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000790f8f7510, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000790f8f7120, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb40000790f8f60f0, name=LiteRT GPU
+EXIT_CODE=0
