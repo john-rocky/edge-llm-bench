@@ -1,0 +1,192 @@
+CPUPOLICY policy0 2649000 0 1
+CPUPOLICY policy2 3379000 2 3 4 5
+CPUPOLICY policy6 4109000 6
+CPUMAX 2649000 3379000 4109000
+VmHWM:	 1798404 kB
+VmRSS:	 1798404 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2243820 kB
+VmRSS:	 2243820 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2257000 kB
+VmRSS:	 2257000 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2311492 kB
+VmRSS:	 2311492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2311492 kB
+VmRSS:	 2311492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2311492 kB
+VmRSS:	 2311492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2311492 kB
+VmRSS:	 2311492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2311492 kB
+VmRSS:	 2311492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2311492 kB
+VmRSS:	 2311492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2312004 kB
+VmRSS:	 2312004 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2315692 kB
+VmRSS:	 2315692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320460 kB
+VmRSS:	 2320460 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320520 kB
+VmRSS:	 2320520 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320524 kB
+VmRSS:	 2320524 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320592 kB
+VmRSS:	 2320592 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320592 kB
+VmRSS:	 2320592 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320596 kB
+VmRSS:	 2320596 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320660 kB
+VmRSS:	 2320660 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320672 kB
+VmRSS:	 2320672 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320684 kB
+VmRSS:	 2320684 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320692 kB
+VmRSS:	 2320692 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320700 kB
+VmRSS:	 2320700 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320708 kB
+VmRSS:	 2320708 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320720 kB
+VmRSS:	 2320720 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320740 kB
+VmRSS:	 2320740 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320748 kB
+VmRSS:	 2320748 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320776 kB
+VmRSS:	 2320776 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2320536 kB
+VmRSS:	   95920 kB
+Cpus_allowed_list:	2-6
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellent ... (truncated)
+
+[Start thinking]
+
+We need to parse the user's request. The user gave some filler text: "[0] Lorem ipsum ...", repeated many times (blocks 1-17). They say "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce a list of 25 distinct capabilities (on-device AI) that a phone can do that a cloud model cannot. For each, we must number them (1., 2., ... 25.) and provide exactly two full sentences per item.
+
+We need to ensure we have 25 items. Also we should not summarize or evaluate the filler text; just ignore it.
+
+Thus we need to think of on-device AI capabilities that are possible on a phone but require cloud for large models, etc. For example:
+
+- Real-time language translation without internet.
+- On-device summarization and extraction of key points from documents instantly.
+- Personalized recommendations based on user behavior stored locally.
+- Privacy-preserving inference: no data leaves device.
+
+[ Prompt: 108.5 t/s | Generation: 28.4 t/s ]
+
+
+Exiting...
+EXIT_CODE=0

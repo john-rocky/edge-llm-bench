@@ -1,0 +1,75 @@
+CPUPOLICY policy0 2649000 0 1
+CPUPOLICY policy2 3379000 2 3 4 5
+CPUPOLICY policy6 4109000 6
+CPUMAX 2649000 3379000 4109000
+VmHWM:	 1821232 kB
+VmRSS:	 1821232 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2268492 kB
+VmRSS:	 2268492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2271612 kB
+VmRSS:	 2271612 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276368 kB
+VmRSS:	 2276368 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276432 kB
+VmRSS:	 2276432 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276432 kB
+VmRSS:	 2276432 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276492 kB
+VmRSS:	 2276492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276492 kB
+VmRSS:	 2276492 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276552 kB
+VmRSS:	 2276552 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2276564 kB
+VmRSS:	 2276564 kB
+Cpus_allowed_list:	2-6
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\ 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+The user asks for a simple explanation of "on-device AI". This is a straightforward definition request, not a trick or complex scenario. I need to give a clear, plain-language answer. On-device AI refers to running AI models locally on hardware like phones, laptops, etc., instead of relying on cloud servers. Key points: it means the AI runs directly on your device (no internet needed for inference), making it faster and more private because data stays on your device. I'll keep it simple and avoid jargon.
+[End thinking]
+
+On-device AI is when an AI model runs right on your own hardware, like a phone
+
+[ Prompt: 40.0 t/s | Generation: 33.7 t/s ]
+
+
+Exiting...
+EXIT_CODE=0
