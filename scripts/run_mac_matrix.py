@@ -77,6 +77,14 @@ def write_target(path, root):
     return target
 
 
+def comparison_summary_target(path, root):
+    """A comparison never rewrites the repository's summaries (CLAUDE.md: those are rebuilt from the git index)."""
+    target = write_target(path, root)
+    if target.is_relative_to(REPO.resolve()):
+        raise ValueError(f"comparison summary must be outside the repository: {path}")
+    return target
+
+
 def artifact_directory(models, file):
     # MLX's downloader uses the catalog ID. The other two use hfRepoId.
     repo = file["model_id"] if file["runtime"] == "mlx-swift" else file["repo"]
@@ -179,6 +187,9 @@ def validate_capture_manifest(manifest, cells):
             _, runtime, model_id, task, *options = line.split()
             requested.add((runtime, model_id))
             if (runtime, model_id) in selected and "anchor=1" not in options:
+                # Completion and the report key cells by runtime, model and task only.
+                if (runtime, model_id, task) in requested_cells:
+                    raise ValueError(f"comparison cells repeat {runtime} {model_id} {task}")
                 requested_cells.add((runtime, model_id, task))
     if requested != identities:
         raise ValueError("comparison cells do not match the manifest: " +
@@ -286,13 +297,15 @@ def register_executor(name, fn):
     EXECUTORS[name] = fn
 
 
-def build_records_summary(directory, summary_dir, root, raw_dirs):
-    """Use the standard summary row and text-screen readers with literal record paths."""
+def build_records_summary(directory, summary_dir, root, raw_dirs, *, comparison=False):
+    """Use the standard summary row and text-screen readers with literal record paths.
+
+    A comparison capture passes its own campaign directory and comparison=True."""
     from build_summary import DEVICE_FIELDS, atomic_write, comparison_campaign_of, device_row
 
     screens, rows = {}, []
     captures, comparisons = {}, {}
-    for source, record, key in campaign_records(directory, exclude_comparisons=root is None):
+    for source, record, key in campaign_records(directory, exclude_comparisons=root is None and not comparison):
         campaign = comparison_campaign_of(source, comparisons)
         row = device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is not None:
@@ -388,7 +401,7 @@ def main(argv=None):
                 raise ValueError("comparison capture requires a text screen and summary")
             if not os.environ.get("BENCH_MODEL_HOME"):
                 raise ValueError("comparison capture requires BENCH_MODEL_HOME")
-            summary_target = write_target(args.summary_dir, root)
+            summary_target = comparison_summary_target(args.summary_dir, root)
             for parent in (summary_target, *summary_target.parents):
                 if parent.exists() and not parent.is_dir():
                     raise ValueError(f"summary directory is not a directory: {parent}")
@@ -433,14 +446,18 @@ def main(argv=None):
                 from bench_common import atomic_write
                 with atomic_write(write_target(campaign_dir / "artifact_hashes.json", root), "w") as stream:
                     json.dump(hashes, stream, indent=2)
-            if root is None:
+            if root is None and manifest is None:
                 public = REPO / "results" / "raw"
                 roots = None if campaign_dir.parent == public else [str(campaign_dir.parent)]
                 directory = campaign_dir.parent
             else:
+                # A comparison's summary covers only its own campaign, outside the repository.
                 roots = [str(campaign_dir.parent)]
                 directory = campaign_dir
-            path, count = build_records_summary(directory, args.summary_dir, root, roots)
+            if manifest is not None:
+                comparison_summary_target(args.summary_dir / "device-runs.csv", root)
+            path, count = build_records_summary(directory, args.summary_dir, root, roots,
+                                                comparison=manifest is not None)
             print(f"Summary: {path} ({count} rows)")
         if manifest is not None:
             from compare import comparison_rows, require_measured_cells

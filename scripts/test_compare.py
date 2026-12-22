@@ -187,7 +187,6 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(rc, 0, error)
         submit.assert_called_once()
         raw = self.repo / "results/raw"
-        summary = self.repo / "results/summary"
         self.assertTrue(raw.is_dir())
         campaign, = raw.iterdir()
         plan = home / ".cache/edge-llm-bench/compare" / campaign.name
@@ -195,8 +194,68 @@ class CompareTest(unittest.TestCase):
         self.assertTrue((plan / "compare.cells").is_file())
         command = submit.call_args.args[0]
         self.assertIn(f"BENCH_RAW_ROOT={raw}", command)
-        self.assertEqual(command[command.index("--summary-dir") + 1], str(summary))
+        # The repository's summaries are rebuilt from the git index only (CLAUDE.md).
+        self.assertEqual(command[command.index("--summary-dir") + 1], str(plan / "summary"))
+        self.assertTrue((plan / "summary").is_dir())
+        self.assertFalse((self.repo / "results/summary").exists())
         self.assertEqual(command[command.index("--campaign") + 1], campaign.name)
+
+    def public_capture(self):
+        with patch.object(compare, "submit_queue", return_value="queued") as submit:
+            rc, _, error = self.cli("test/toy")
+        self.assertEqual(rc, 0, error)
+        command = submit.call_args.args[0]
+        env = dict(part.split("=", 1) for part in command[command.index("env") + 1:]
+                   if part.startswith(("BENCH_", "HF_", "ROUNDS=")))
+        runner = command[command.index(sys.executable, command.index("--")) + 1]
+        args = command[command.index(runner) + 1:] + ["--executor", "fixture"]
+        return env, args
+
+    def test_public_comparison_never_writes_repository_summary(self):
+        env, args = self.public_capture()
+        raw = self.repo / "results/raw"
+        campaign, = raw.iterdir()
+        ordinary = raw / "ordinary"
+        ordinary.mkdir()
+        (ordinary / "ordinary.jsonl").write_text(json.dumps({
+            "id": "ordinary", "runtime": "llama.cpp", "task": compare.TASKS[0], "model": {"id": "other/model"},
+            "device": {"systemName": "macOS", "modelIdentifier": "MacFixture"},
+            "metrics": {"coldRun": False, "promptTokensPerSecond": 1, "decodeTokensPerSecond": 1}}) + "\n")
+        public = self.repo / "results/summary"
+        public.mkdir(parents=True)
+        (public / "device-runs.csv").write_text("committed\n")
+        summary = Path(args[args.index("--summary-dir") + 1])
+        self.assertEqual(summary, self.private / campaign.name / "summary")
+        execute = Mock(return_value=0)
+        with patch.dict(os.environ, env), patch.object(run_mac_matrix, "REPO", self.repo), \
+                patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                patch.object(run_mac_matrix, "screen_campaign"), \
+                contextlib.redirect_stderr(io.StringIO()) as error, contextlib.redirect_stdout(io.StringIO()):
+            inside = list(args)
+            inside[inside.index("--summary-dir") + 1] = str(public)
+            self.assertEqual(run_mac_matrix.main(inside), 2)
+            self.assertIn("comparison summary must be outside the repository", error.getvalue())
+            execute.assert_not_called()
+            # No records: the capture is incomplete, and its summary covers only its own campaign.
+            self.assertEqual(run_mac_matrix.main(args), 2)
+            execute.assert_called_once()
+        self.assertIn("incomplete comparison cells", error.getvalue())
+        self.assertEqual((public / "device-runs.csv").read_text(), "committed\n")
+        with (summary / "device-runs.csv").open() as stream:
+            self.assertEqual(list(csv.DictReader(stream)), [])
+
+    def test_comparison_cells_repeating_a_cell_are_refused(self):
+        env, args = self.queued_capture()
+        cells = Path(args[0])
+        row = next(line for line in cells.read_text().splitlines()
+                   if line.startswith("mac ") and "anchor=1" not in line)
+        cells.write_text(cells.read_text() + row.replace("context-tokens=2048", "context-tokens=4096") + "\n")
+        execute = Mock(return_value=0)
+        with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}), \
+                contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(run_mac_matrix.main(args), 2)
+        self.assertIn("comparison cells repeat " + " ".join(row.split()[1:4]), error.getvalue())
+        execute.assert_not_called()
 
     def published_mlx(self, model_type="qwen3"):
         repo = "test/toy-mlx"
@@ -1295,6 +1354,25 @@ class CompareTest(unittest.TestCase):
         self.assertIn("| litert-lm | 51.00 | 21.00 | 13 | 23.50 | 3 fail / 19 checked (test-flag)", output)
         self.assertIn("| llama.cpp | 17.00 | 7.00 | 13 | 23.50 | 3 fail / 19 checked (test-flag)", output)
         self.assertIn("prefill 3.00x, decode 3.00x", output)
+
+    def test_report_and_completion_leave_out_hot_runs(self):
+        campaign = self.report_fixture()
+        path = campaign / "llama.cpp.jsonl"
+        original = [json.loads(line) for line in path.read_text().splitlines()]
+        for hot, expected_rc in (({"llama.cpp-2"}, 0), ({r["id"] for r in original}, 2)):
+            with self.subTest(hot=sorted(hot)):
+                records = [{**r, "metrics": {**r["metrics"], "initialThermalState": "serious"}}
+                           if r["id"] in hot else r for r in original]
+                path.write_text("\n".join(map(json.dumps, records)) + "\n")
+                rc, output, error = self.cli("--report", str(campaign))
+                self.assertEqual(rc, expected_rc, error)
+                if expected_rc == 0:
+                    self.assertIn("| llama.cpp | 100.00 | 20.00 | 1 |", output)
+                    self.assertIn("prefill 3.00x, decode 3.00x", output)
+                else:
+                    self.assertIn("incomplete comparison cells: llama.cpp", error)
+                    self.assertNotIn("| llama.cpp |", output)
+                    self.assertNotIn("LiteRT-LM /", output)
 
     def test_report_requires_single_campaign_directory(self):
         campaign = self.report_fixture()

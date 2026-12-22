@@ -75,6 +75,7 @@ import statistics
 import sys
 
 DEGENERATE_MIN_CHARS = 60   # shorter samples are not judged (too few n-grams)
+OK_THERMAL = "nominal"      # the default --ok-thermal (comma list); compare.py reads the same value
 
 
 def degenerate(sample, ratio):
@@ -126,7 +127,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=int, required=True)
     ap.add_argument("--spread-flag", type=float, default=5.0)
-    ap.add_argument("--ok-thermal", default="nominal",
+    ap.add_argument("--ok-thermal", default=OK_THERMAL,
                     help="comma list; empty/missing states always pass")
     ap.add_argument("--degenerate-ratio", type=float, default=0.5,
                     help="distinct/total character 6-grams of outputSample below this = DEGENERATE")

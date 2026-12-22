@@ -25,6 +25,7 @@ from urllib.parse import quote
 import answer_check
 from bench_common import atomic_write
 import build_summary
+import cell_gate
 import model_bits
 import model_files
 import model_list
@@ -299,7 +300,8 @@ def locations(campaign, private):
     root = run_mac_matrix.comparison_root(campaign)
     if private:
         return root / "plans", root / "raw", root / "summary"
-    return root, (ROOT / "results" / "raw").resolve(), (ROOT / "results" / "summary").resolve()
+    # Public records go to results/raw; results/summary is rebuilt from the git index only (CLAUDE.md).
+    return root, (ROOT / "results" / "raw").resolve(), root / "summary"
 
 
 def yardstick():
@@ -664,7 +666,7 @@ def write_plan(plan, raw, campaign, cells, catalog, model, selected, target_set,
     if private:
         plan.mkdir(mode=0o700)
         raw.mkdir(mode=0o700)
-        (root / "summary").mkdir(mode=0o700)
+    (root / "summary").mkdir(mode=0o700)
     (plan / "compare.cells").write_text(cells)
     (plan / "catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
     anchor = anchor_file(selected)
@@ -794,6 +796,9 @@ def comparison_rows(directory, manifest, hashes):
             continue
         row = build_summary.device_row(source, record, screens, raw_dirs=raw_dirs)
         if row is None or row["task"] not in TASKS or not row["model_id"]:
+            continue
+        # A run the runner's thermal gate calls HOT is not paired (cell_gate.py; empty states pass there too).
+        if row["thermal_initial"] not in set(cell_gate.OK_THERMAL.split(",")) | {"", None}:
             continue
         identity = (row["runtime"], row["model_id"])
         if identity not in files:

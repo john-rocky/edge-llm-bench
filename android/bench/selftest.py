@@ -3390,7 +3390,7 @@ def main():
        f"executorch native row of a Gemma 4 export stops before any launch "
        f"(rc {g4_native.returncode}, {g4_native.stderr.strip()[-160:]!r})")
     # the summary row of an executorch record, and its pool (build_summary, arm_row)
-    def iter_executorch_records(raw_dirs=None, *, with_source_key=False):
+    def iter_executorch_records(raw_dirs=None, *, with_source_key=False, exclude_comparisons=False):
         # Each fixture record comes from a campaign JSON file, with no per-file source key.
         for path, record in recs_et:
             yield (path, record, "") if with_source_key else (path, record)
