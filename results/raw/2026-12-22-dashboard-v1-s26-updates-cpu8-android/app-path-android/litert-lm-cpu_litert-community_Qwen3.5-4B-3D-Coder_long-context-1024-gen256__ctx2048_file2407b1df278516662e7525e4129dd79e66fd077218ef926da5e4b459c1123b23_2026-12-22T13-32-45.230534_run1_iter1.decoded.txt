@@ -1,0 +1,14 @@
+1. **Local voice recognition preserves privacy**
+On-device AI processes spoken commands directly within the phone's memory, so no audio is transmitted to a remote server. This means conversations and voice notes remain private and cannot be intercepted during transmission.
+
+2. **Real-time translation occurs without network delays**
+A phone can translate text or speech instantly using models stored locally, avoiding the latency inherent in cloud-based API requests. Users receive immediate results even when they are offline or in areas with poor connectivity.
+
+3. **Personalized photos are enhanced without data leaving the device**
+Image recognition and enhancement algorithms analyze local photos to identify objects, people, and settings for automatic adjustments. These manipulations happen on the device, keeping the original image and its metadata private.
+
+4. **Offline maps provide navigation without internet access**
+Maps stored on a phone include route calculations and turn-by-turn directions that function independently of any network connection. Drivers can rely on these local maps during road trips or in remote locations.
+
+5. **Custom language models adapt to a user's unique writing style**
+On-device language models can learn from a user's personal notes, emails, and messages to generate text that matches their vocabulary and tone. This personalization occurs locally and does not expose private
