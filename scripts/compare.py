@@ -186,7 +186,7 @@ def overrides(values, target_set):
     return found
 
 
-def select_files(model, known, target_set, local):
+def select_files(model, known, target_set, local, platform="mac"):
     selected = []
     for runtime in model_files.RUNTIMES:
         if runtime in local:
@@ -199,7 +199,8 @@ def select_files(model, known, target_set, local):
             if not candidates:
                 raise ValueError(f"{runtime}: inconsistent model list slot {slot}")
             # Prefer the list's tested file, but comparisons also measure new, unchecked files.
-            file = model_list.pick(model, target_set, runtime)
+            # The sitting's GPU rows take the same file as the platform's GPU rows (model_list.GPU_FORM).
+            file = model_list.pick(model, target_set, runtime, "gpu", platform)
             if file not in candidates:
                 file = candidates[0]
             bits = known[file["sha256"]]
@@ -693,7 +694,7 @@ def prepare(args):
     device = data["devices"].get(args.device)
     if not device or device["platform"] != "mac":
         raise ValueError(f"{args.device}: comparison queue currently supports Mac devices only")
-    files = select_files(model, known, args.set, overrides(args.file, args.set))
+    files = select_files(model, known, args.set, overrides(args.file, args.set), device["platform"])
     for file in files:
         print(f"{file['runtime']}: {file['ref']} ({file['set']}; {bit_label(file['bits'])})")
     if len(files) < 2:

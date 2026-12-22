@@ -852,10 +852,14 @@ class CompareTest(unittest.TestCase):
         weekly = root / "matrices/rungs/m4max-k-qwen3-0.6b.cells"
         onchange = root / "matrices/dashboard-tracked-onchange-v1-mac.cells"
         expected_weekly = [line for line in weekly.read_text().splitlines() if line.startswith("mac ")]
-        expected_onchange = [model_list.MAC_ANCHOR] + [line for line in onchange.read_text().splitlines()
-            if line.startswith("mac ") and any(mid in line.split() for mid in (
-                "litert-community/Qwen3.5-2B", "unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q8_0",
-                "mlx-community/Qwen3.5-2B-8bit"))]
+        # The rows of the tracked block itself, whichever files the model list picks for it.
+        block, in_block = [], False
+        for line in onchange.read_text().splitlines():
+            if line.startswith("# --- "):
+                in_block = line == "# --- Qwen3.5 2B w8 ---"
+            elif in_block and line.startswith("mac "):
+                block.append(line)
+        expected_onchange = [model_list.MAC_ANCHOR] + block
         with patch.object(compare, "ROOT", root), patch.object(model_list, "ROOT", root), \
                 patch.object(model_list, "LIST", root / "models/tracked-models.json"), \
                 patch.object(model_files, "BITS_FILE", root / "models/file-bits.json"), \
