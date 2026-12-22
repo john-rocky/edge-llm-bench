@@ -8,7 +8,20 @@ below). MLX and Core AI are Apple-only (n/a rows); Cactus is a phase-2 slot.
 How the harness measures Android runs and how they differ from benchmarks on Apple devices:
 `methodology/android.md`. Device notes: `devices/pixel-8a.md`.
 
-## Prerequisites (one-time, host Mac)
+## The short way: published engines
+
+With `adb` installed and one phone attached, this downloads the pinned LiteRT-LM (the CPU and the GPU build) and
+llama.cpp, checks them and puts them on the phone. It needs no bazel and no NDK:
+
+```bash
+./bench setup android
+```
+
+`--serial <serial>` picks one of several phones. A build on the phone that is not the pin stays as it is until you add
+`--replace`. [docs/setup.md](../docs/setup.md#android) says more. The rest of this page is for building the engines, for
+the other engines, and for what the short way does step by step.
+
+## Prerequisites for a build (one-time, host Mac)
 
 - `adb` (Android platform-tools), device with USB debugging authorized
 - `bazelisk` (`brew install bazelisk`) — respects the checkout's `.bazelversion`
@@ -19,8 +32,8 @@ How the harness measures Android runs and how they differ from benchmarks on App
 
 ## Engine acquisition
 
-Fast path — no build, no bazel/NDK (prebuilt at the pinned tag, hashes match
-the lockfile):
+The published binaries by hand, without a phone attached (prebuilt at the pinned tag, hashes match
+the lockfile; `./bench setup android` does this and the push below):
 
 ```bash
 TAG=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["litert-lm"])')

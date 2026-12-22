@@ -5,18 +5,18 @@ bits, in one session on one Mac or phone.
 
 ## On a Mac
 
-You need an Apple silicon Mac with about 24 GB of memory, and the `yardstick` build ([setup.md](setup.md), the Mac
-part). `./bench doctor` says whether the build is there. A model file may take up to 60 % of the Mac's memory; a larger
-one is refused with both sizes.
+You need a Mac with Apple silicon and macOS 27 or newer, and the benchmark program: `./bench setup mac` downloads it
+([setup.md](setup.md#mac)). A model file may take up to 60 % of the Mac's memory; a larger one is refused with both sizes.
 
 ```bash
-./bench compare Qwen/Qwen3-0.6B --set w4 --dry-run   # the files, the runs and the command; measures nothing
-./bench compare Qwen/Qwen3-0.6B --set w4 --fetch     # download the model files that are missing
-./bench compare Qwen/Qwen3-0.6B --set w4             # measure, then print the report
+./bench compare Qwen/Qwen3-0.6B --set w4 --dry-run
+./bench compare Qwen/Qwen3-0.6B --set w4 --fetch
+./bench compare Qwen/Qwen3-0.6B --set w4
 ```
 
-The last command says how many minutes it can take. Close heavy programs before you start it. It checks the plan, runs
-every file, and prints the report. If a step fails, the command stops with that step's exit code.
+`--dry-run` prints the files, the runs and the command, and measures nothing. `--fetch` downloads the model files that
+are missing. The last command says how many minutes it can take, checks the plan, runs every file, and prints the
+report. Close heavy programs before you start it. If a step fails, the command stops with that step's exit code.
 
 `--set` names the bits: `w4`, `w8` (the default), `w4e8` or `w4h8` ([model-list.md](model-list.md) has the table).
 `--file llama.cpp=/path/to/model.gguf` measures a file of your own in place of the listed one.
@@ -29,8 +29,8 @@ The records are in `results/raw/<date>-compare-<model>-<set>-<id>-mac/`. To prin
 
 ## On a phone
 
-The phone is attached to a Mac that has `gtimeout` (`brew install coreutils`). These phones have rows. A phone with
-another model number is refused before anything runs on it:
+The phone is attached to a Mac. These phones have rows. A phone with another model number is refused before anything runs
+on it:
 
 | `--device` | Model number |
 |---|---|
@@ -43,8 +43,10 @@ another model number is refused before anything runs on it:
 
 An Android phone needs:
 
-- `adb`, and the engines on the phone (`android/README.md`; the GPU row needs the build under "Side builds").
-- Its serial in `~/.config/edge-llm-bench/device_ids.json`: `{"s26": {"serial": "<adb serial>"}}`.
+- `adb`, and the engines on the phone: `./bench setup android` puts them there ([setup.md](setup.md#android)). It also
+  writes the phone's serial into `~/.config/edge-llm-bench/device_ids.json`, where `--device` finds it:
+  `{"s26": {"serial": "<adb serial>"}}`.
+- The Python package `huggingface_hub`, for the model downloads.
 - A size table: a text file with one line per phone, the device name, a tab, and the size in bytes of the largest model
   file that phone has run. Larger files are left out.
 
@@ -89,7 +91,8 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | CPU-capped runs (phone) | Runs during which the phone lowered its CPU clock |
 
 The lines under a table are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime. A line that
-starts with `Failed:` is a run that ended without a record, so its file was measured with fewer runs.
+starts with `Failed:` is a run that ended without a record, so its file was measured with fewer runs. A Mac report ends
+with the engine versions that ran. When this checkout pins other versions, that line names them too.
 
 Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 to 1,650 tokens long, depending on the
 model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark

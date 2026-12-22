@@ -2,28 +2,51 @@
 
 A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX, Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
 
-![Bar chart of LiteRT-LM v0.16.0 against the previous run of each measurement on a Mac Studio, a Pixel 8a and an iPhone 17 Pro. Decode on Qwen3-0.6B improved 14.2 % on the Mac, and the other five measurements moved less than 1 %.](docs/charts/v0160_regression_verdicts.png)
+## Compare one model on your Mac
 
-Use it to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log. The chart shows that check for LiteRT-LM v0.16.0: each bar compares one measurement with its previous run.
-
-This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device:
+These lines measure Qwen3-0.6B with 4-bit weights in LiteRT-LM, llama.cpp and MLX, and print the comparison. You need a Mac with Apple silicon and macOS 27 or newer. Nothing is built, and you do not need Xcode.
 
 ```bash
-git clone https://github.com/john-rocky/edge-llm-bench && cd edge-llm-bench
+git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
+cd edge-llm-bench
+git sparse-checkout set --no-cone '/*' '!/results/raw/'
+./bench setup mac
+./bench compare Qwen/Qwen3-0.6B --set w4 --fetch
+./bench compare Qwen/Qwen3-0.6B --set w4
+```
+
+`setup` downloads the benchmark program and checks it. `--fetch` downloads 1.4 GB of model files. The last line says how many minutes it can take, then measures and prints the report. Close heavy programs before you start it. All six lines together took `<measured>` minutes on a Mac Studio (M4 Max).
+
+A line that cannot go on ends with one line that says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
+
+[docs/compare.md](docs/compare.md) explains the report and compares other models, your own files, and models on a phone.
+
+This clone leaves out the raw records, about 1 GB. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
+
+## Check an engine release
+
+![Bar chart of LiteRT-LM v0.16.0 against the previous run of each measurement on a Mac Studio, a Pixel 8a and an iPhone 17 Pro. Decode on Qwen3-0.6B improved 14.2 % on the Mac, and the other five measurements moved less than 1 %.](docs/charts/v0160_regression_verdicts.png)
+
+Use the harness to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log. The chart shows that check for LiteRT-LM v0.16.0: each bar compares one measurement with its previous run.
+
+This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device. In either clone, this writes `LEADERBOARD.md`, which git ignores:
+
+```bash
 python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
-# -> LEADERBOARD.md (local, gitignored)
 ```
 
 ## Setup
 
-You can read the records without any setup. To measure, start with `./bench doctor`, which says what is missing and how to fix it.
+You can read the records without any setup. To measure, set up the device once. `./bench doctor` says what is missing and how to fix it.
 
-| Device | First time | Guide |
-|---|---|---|
-| Mac | about 45 minutes | [docs/setup.md](docs/setup.md) |
-| Android | about 15 minutes with an authorized device | [`android/README.md`](android/README.md) |
-| iPhone | half a day, with Xcode signing | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
-| Windows, over SSH | about an hour, mostly building LiteRT-LM | [`windows/README.md`](windows/README.md) |
+| Device | Setup | First time | Guide |
+|---|---|---|---|
+| Mac | `./bench setup mac` | `<measured>` | [docs/setup.md](docs/setup.md) |
+| Android phone on a USB cable | `./bench setup android` | `<measured>` | [docs/setup.md](docs/setup.md#android) |
+| iPhone | build and sign an app in Xcode | half a day | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Windows, over SSH | build LiteRT-LM on the laptop | about an hour | [`windows/README.md`](windows/README.md) |
+
+Only people who change the Mac program build it: about 45 minutes the first time ([docs/setup.md](docs/setup.md#build-the-program-yourself)).
 
 ## Measure a new release
 

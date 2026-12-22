@@ -235,7 +235,7 @@ def setup_mac(root=ROOT):
     for old in sorted(releases.glob("[!.]*")):
         if old != folder and old.is_dir():
             print(f"An earlier program is still in {shown(old, root)}: delete it if you do not need it.")
-    print(f"Next, the model files: ./bench compare {FIRST_MODEL} --set w8 --fetch")
+    print(f"Next, the model files: ./bench compare {FIRST_MODEL} --set w4 --fetch")
 
 
 # ---------- android ----------

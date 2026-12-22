@@ -194,7 +194,7 @@ class MacTest(SetupCase):
                       ".build/downloaded/one", out)
         self.assertIn("flavor=mac-release", out)
         self.assertIn("This checkout pins llama.cpp b200. The records name the versions that ran.", out)
-        self.assertIn("./bench compare Qwen/Qwen3-0.6B --set w8 --fetch", out)
+        self.assertIn("./bench compare Qwen/Qwen3-0.6B --set w4 --fetch", out)
         self.assertTrue(os.access(self.folder / "yardstick", os.X_OK))
         self.assertEqual(sorted(p.name for p in self.folder.parent.iterdir()), [".setup.lock", "one"])
         before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.folder.rglob("*") if p.is_file()}
