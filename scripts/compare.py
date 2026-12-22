@@ -317,6 +317,13 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
     home = plan / "models/.home"
     hf_home = home / ".cache/huggingface"
     cache = hf_home / "hub"
+    body = ["env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
+            f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
+            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
+            f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
+            "HF_HUB_OFFLINE=1", "ROUNDS=1",
+            sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
+            "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
     return [sys.executable, str(queue), "add", "--lane", lane, "--kind", "bench",
             "--label", label, "--hold-max", str(hold), "--mem-need", "24",
             # The queue's status board shows this note as the entry's owner; COMPARE_OWNER names the caller.
@@ -328,14 +335,10 @@ def queue_command(label, campaign, plan, raw, summary, hold, released=True):
             *(["--released-only", "every arm runs the pinned released engine on a public model-list file"]
               if released else []),
             "--cwd", str(ROOT), "--form", "Model conversion comparison, Mac GPU, prefill 1024, "
-            "decode 256, context 2048, 4 runs per arm and task", "--",
-            "env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
-            f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
-            f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
-            f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
-            "HF_HUB_OFFLINE=1", "ROUNDS=1",
-            sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
-            "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
+            "decode 256, context 2048, 4 runs per arm and task",
+            # The queue numbers an entry only with a dry check: the body itself with the runner's --dry-run.
+            # band_queue reads a leading `env NAME=VALUE` as the check switch, so the body follows it whole.
+            "--dry-check", shlex.join(["env", "COMPARE_DRY_CHECK=1", *body, "--dry-run"]), "--", *body]
 
 
 def submit_queue(command):

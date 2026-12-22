@@ -613,6 +613,10 @@ class CompareTest(unittest.TestCase):
             "--campaign", campaign.name, "--summary-dir", str(self.private_campaign() / "summary"), "--cleanup-staged"])
         self.assertEqual(cmd[cmd.index("--lane") + 1], "fixture-lane")
         self.assertEqual(cmd[cmd.index("--hold-max") + 1], "1608")
+        # The queue numbers an entry only with a dry check: an env switch, the body word for word, the runner's --dry-run.
+        body = cmd[cmd.index("--") + 1:]
+        self.assertEqual(shlex.split(cmd[cmd.index("--dry-check") + 1]),
+                         ["env", "COMPARE_DRY_CHECK=1", *body, "--dry-run"])
 
     def test_file_and_mlx_cache_reach_mac_launch(self):
         self.published_mlx()
