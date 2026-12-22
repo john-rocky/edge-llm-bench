@@ -795,7 +795,8 @@ class _Pte:
 
     def result(self, backend, layers, vocab):
         _require(self.used == self.named.keys(), "unresolved or unused PTE named constants")
-        _disjoint([r for row in self.audit for r in [row["storage"], *row["metadata"]]])
+        _disjoint([r for row in self.audit for r in [row["storage"], *row["metadata"]]] +
+                  list(getattr(self, "depthwise_ranges", ())))
         # Qwen3 dense decoder in execution order: Q, K, V, O, gate, up, down.
         # Check the checkpoint inventory independently of all encoded types and byte lengths.
         _require(isinstance(layers, int) and layers > 0 and isinstance(vocab, int) and vocab > 0
@@ -895,7 +896,8 @@ def _pte_xnn(pte, payload, args, shapes, logits):
     used = set()
 
     def buffer(idx, size):
-        _require(0 < idx < len(buffers) and buffers[idx][1] == size, "XNNPACK constant buffer size or index")
+        _require(0 < idx < len(buffers) and idx not in used and buffers[idx][1] == size,
+                 "XNNPACK constant buffer size, index or shared storage")
         used.add(idx)
         return buffers[idx]
 
@@ -930,6 +932,22 @@ def _pte_xnn(pte, payload, args, shapes, logits):
                 18: (0, 1), 20: (2, 3), 27: (0, 1), 28: (0, 1), 32: (1, 2, 5),
                 35: (3, 4), 40: (0, 1), 44: (0, 1)}
     projected = set()
+    dependencies = {i: {args[external.index(i)]} for i in inputs}
+    raw_rotary = getattr(pte, "raw_rotary", {})
+    rotary = {i: {raw_rotary[args[external.index(i)]]} for i in inputs
+              if args[external.index(i)] in raw_rotary}
+    rotary_inputs = set(rotary)
+    rotary_used = set()
+    # Canonical source identities for the rotate-half expression. Some exports
+    # slice the half-head tensors in the outer Program; others do so here.
+    def source_id(i):
+        return args[external.index(i)] if i in inputs else -i - 1
+
+    outer_slices = getattr(pte, "rotary_slices", {})
+    slices = {i: outer_slices[source_id(i)] for i in inputs if source_id(i) in outer_slices}
+    negated, rotated, products = {}, {}, {}
+    filters = {}
+    filter_inputs = {}
     for node in f.tables(g, 1):
         op = f.scalar(node, 0, "B")
         params = f.table(node, 1)
@@ -942,19 +960,84 @@ def _pte_xnn(pte, payload, args, shapes, logits):
                      f.scalar(params, 10) == f.scalar(params, 11) == 1 and
                      shape == [1, f.scalar(params, 4), f.scalar(params, 5), f.scalar(params, 12)],
                      "unsupported XNNPACK depthwise filter")
-            buffer(idx, numel(shape) * 4)
+            _require(len(values[x][0]) == len(values[out][0]) == 4 and
+                     values[x][0][-1] == values[out][0][-1] == shape[-1],
+                     "XNNPACK depthwise channel mismatch")
+            loc = buffer(idx, numel(shape) * 4)
             pte.depthwise_filters.append(shape[-1])
+            _require(x not in rotary, "rotary table used as convolution input")
+            dependencies[out] = set(dependencies[x])
+            filters[out] = {loc}
+            filter_inputs[loc] = (shape[-1], set(dependencies[x]))
             constants.remove(weight)
             continue
         if op != 2:  # elementwise, concatenate and dynamic activation conversion
             _require(op in operands, f"unknown XNNPACK node {op}")
-            _require(all(not values[f.scalar(params, k)][1] for k in operands[op]),
+            if op == 32:
+                _require(all(f.scalar(params, k, default=0xffffffff) == 0xffffffff for k in (3, 4, 7)),
+                         "unverified XNNPACK concatenate operands")
+            ids = [f.scalar(params, k) for k in operands[op]]
+            sources, dest = ids[:-1], ids[-1]
+            _require(all(not values[i][1] for i in ids),
                      "XNNPACK filter used outside fully connected")
+            _require(all(i in dependencies for i in sources) and dest not in dependencies,
+                     "unresolved XNNPACK node dataflow")
+            dependencies[dest] = set().union(*(dependencies[i] for i in sources))
+            if rotary_inputs:
+                if op == 35:  # static slice
+                    src = sources[0]
+                    starts, sizes = f.ints(params, 1), f.ints(params, 2)
+                    dims = values[src][0]
+                    if (len(starts) == len(sizes) == len(dims) and starts[:-1] == [0] * (len(dims) - 1)
+                            and sizes[:-1] == dims[:-1] and sizes == values[dest][0]
+                            and 0 <= starts[-1] < starts[-1] + sizes[-1] <= dims[-1]):
+                        slices[dest] = (source_id(src), starts[-1], starts[-1] + sizes[-1])
+                elif op == 27:  # negate
+                    negated[dest] = sources[0]
+                elif op == 32 and sources[0] in negated:  # concatenate(-second_half, first_half)
+                    second = slices.get(negated[sources[0]])
+                    first = slices.get(sources[1])
+                    if first and second and f.scalar(params, 0) == len(values[dest][0]) - 1:
+                        base, start, half = first
+                        if start == 0 and second == (base, half, 2 * half):
+                            rotated[dest] = base
+            filters[dest] = set().union(*(filters.get(i, set()) for i in sources))
+            roots = set().union(*(rotary.get(i, set()) for i in sources))
+            if roots:
+                rotary_used.update(i for i in sources if i in rotary)
+                direct = rotary_inputs.intersection(sources)
+                if direct:
+                    _require(op == 15 and len(direct) == 1 and len(roots) == 1,
+                             "rotary table must feed a multiply")
+                    table = next(iter(direct))
+                    activation = next(i for i in sources if i != table)
+                    _require(values[table][0][-1] == values[activation][0][-1] and
+                             values[dest][0] == values[activation][0],
+                             "rotary multiply feature dimensions disagree")
+                    products[dest] = (source_id(activation), rotated.get(activation))
+                else:
+                    branches = [rotary.get(i, set()) for i in sources]
+                    if op == 1:
+                        _require(len(roots) == 2 and all(i in products for i in sources),
+                                 "unverified rotary application")
+                        a, b = (products[i] for i in sources)
+                        _require((a[1] is None and b[1] == a[0]) or
+                                 (b[1] is None and a[1] == b[0]),
+                                 "rotary multiply pair lacks rotate-half")
+                    else:
+                        _require(op == 32 and len(roots) == 2 and
+                                 sum(bool(b) for b in branches) == 1,
+                                 "unverified rotary application")
+                rotary[dest] = roots
             continue
         x, weight, bias, out, flags = (f.scalar(params, k) for k in range(5))
         _require(weight in constants and not values[x][1] and out in outputs and out not in projected
                  and bias == 0xffffffff and not flags,
                  "ambiguous XNNPACK fully connected operands")
+        _require(x in dependencies and out not in dependencies and x not in rotary,
+                 "unresolved XNNPACK projection input")
+        dependencies[out] = set(dependencies[x])
+        filters[out] = set(filters.get(x, ()))
         projected.add(out)
         constants.remove(weight)
         shape, idx, dtype, quant, union, kind = values[weight]
@@ -987,6 +1070,15 @@ def _pte_xnn(pte, payload, args, shapes, logits):
         pte.add(role, shape, width, form, buffer(idx, rows * cols * width // 8), meta,
                 "XNNFullyConnected", node[1])
     _require(not constants and used == set(range(1, len(buffers))), "unconsumed XNNPACK constants")
+    _require(set(rotary) <= rotary_used | set(outputs) and all(i in dependencies for i in outputs),
+             "unused rotary input or unresolved XNNPACK output")
+    pte.delegate_dependencies = {args[external.index(i)]: dependencies[i] for i in outputs}
+    pte.delegate_projections = {args[external.index(i)] for i in projected}
+    pte.delegate_filters = {args[external.index(i)]: filters.get(i, set()) for i in outputs}
+    pte.filter_inputs = filter_inputs
+    pte.delegate_rotary = {args[external.index(i)]: rotary[i] for i in outputs if i in rotary}
+    _require(all(len(roots) == 2 for roots in pte.delegate_rotary.values()) and
+             (not rotary_inputs or len(pte.delegate_rotary) == 2), "incomplete rotary application")
     return args[len(inputs):]
 
 
@@ -1055,7 +1147,8 @@ def _pte_mlx(pte, payload, args, shapes, logits):
     tensors = {2: (0, 1), 4: (0,), 8: (0, 1), 9: (0, 1, 2), 11: (0, 1, 4), 12: (0, 1, 2, 3, 5),
                13: (0, 1, 2), 14: (), 18: (0,), 19: (0, 1, 2), 27: (0, 1), 40: (0, 1),
                41: (0, 1), 45: (0, 1), 51: (0, 1, 2)}
-    matrices = {i for i, (_, shape, _) in constants.items() if len(shape) >= 2}
+    matrices = {i for i, (dtype, shape, _) in constants.items()
+                if len(shape) >= 2 or numel(shape) * (16 if dtype == 28 else 1) >= MIN_WEIGHTS}
     factors, consumed = {}, set()
     temporary_features = {}
     for op, t, evidence in operations(main):
@@ -1162,23 +1255,66 @@ def _pte_forward(pte, plan, context):
     pte.attention_shapes, pte.delta_shapes = [], []
     constant_uses = collections.Counter()
     embedding_operands = set()
+    # Resolve role and usage by physical range, including aliases of EValues.
+    identities = {}
+    for i, loc in stored.items():
+        descriptor = (types[i], tuple(shapes[i]))
+        _require(identities.setdefault(loc, descriptor) == descriptor,
+                 "PTE constant buffer aliases inconsistent tensor types")
+    large_ranges = {loc for loc, (dtype, shape) in identities.items()
+                    if len(shape) >= 2 or numel(shape) >= MIN_WEIGHTS or dtype in (0, 1)}
+    large = {i for i, loc in stored.items() if loc in large_ranges}
+    pte.raw_rotary = {}
+    pte.rotary_slices = {}
+    applied_rotary = {}
+    rotary_consumed = set()
+    ancestry = collections.defaultdict(set)
+    projections = set()
+    filter_outputs, filter_sources, checked_filters = {}, {}, set()
+    filter_channels, filter_splits = {}, {}
+    filter_ranges = set()
+    pte.depthwise_ranges = filter_ranges
+    cache_rotary = {}
+    used_rotary_caches = set()
+
+    def connect(result, sources):
+        _require(result not in stored, "PTE operation writes constant storage")
+        ancestry[result] = set(sources).union(*(ancestry[i] for i in sources))
+
+    supported = {
+        ("aten::sym_size", "int"), ("quantized_decomposed::embedding_byte", "dtype_out"),
+        ("quantized_decomposed::embedding_4bit", "dtype_out"), ("aten::select_copy", "int_out"),
+        ("aten::_local_scalar_dense", ""), ("executorch_prim::add", "Scalar"),
+        ("aten::slice_copy", "Tensor_out"), ("aten::mean", "out"),
+        ("aten::unsqueeze_copy", "out"), ("executorch_prim::et_view", "default"),
+        ("llama::update_cache", "out"), ("aten::alias_copy", "out"), ("aten::cat", "out"),
+        ("llama::custom_sdpa", "out"), ("aten::index", "Tensor_out"), ("aten::eq", "Scalar_out"),
+        ("aten::_to_copy", "out"), ("aten::slice_scatter", "out"), ("aten::split_with_sizes_copy", "out"),
+        ("aten::gt", "Scalar_out"), ("aten::log1p", "out"), ("aten::sum", "IntList_out"),
+        ("aten::where", "self_out"), ("llama::gated_delta_rule", "out"),
+        ("aten::copy", "out"), ("aten::copy_", ""),
+    }
     chains = f.tables(plan, 5)
     _require(len(chains) == 1, "unsupported PTE decoder control flow")
     for ins in f.tables(chains[0], 2):
         kind, call = f.scalar(ins, 0, "B"), f.table(ins, 1)
         idx, args = f.scalar(call, 0, "i"), f.ints(call, 1)
         _require(idx >= 0 and args and min(args) >= 0 and max(args) < len(vals), "invalid PTE call indices")
-        matrices = {i for i in args if i in stored and len(shapes[i]) >= 2}
-        constant_uses.update(i for i in args if i in stored)
+        matrices = set(args) & large
+        constant_uses.update(stored[i] for i in args if i in stored)
+        members_all = []
         for i in args:
             if tags[i] in (10, 11):  # TensorList, OptionalTensorList
                 members = f.ints(vals[i], 0)
                 _require(all((tags[i] == 11 and j == -1) or
                              (0 <= j < len(vals) and (tags[j] == 5 or tags[i] == 11 and tags[j] == 1))
                              for j in members), "invalid PTE tensor list member")
-                constant_uses.update(j for j in members if j in stored)
-                _require(not any(j in stored and len(shapes[j]) >= 2 for j in members),
+                members_all.extend(j for j in members if j >= 0)
+                constant_uses.update(stored[j] for j in members if j in stored)
+                _require(not large.intersection(members),
                          "unclassified PTE constant matrix in tensor list")
+        _require(all(constant_uses[stored[i]] == 1 for i in embedding_operands | rotary),
+                 "ambiguous PTE embedding or rotary constant consumers")
         if kind == 2:  # DelegateCall
             _require(not matrices and idx not in called, "ambiguous PTE delegate constant or repeated call")
             ref = f.table(delegates[idx], 1)
@@ -1188,21 +1324,132 @@ def _pte_forward(pte, plan, context):
             called.add(idx)
             payloads.add(payload)
             delegated.update(args)
+            _require(not (applied_rotary.keys() & set(args)), "rotary result used outside attention")
             bindings = reader(pte, payload, args, shapes, logits)
+            delegate_inputs = args[:-len(bindings)]
+            _require(not set(bindings).intersection(stored), "PTE delegate writes constant storage")
+            if backend == "XnnpackBackend":
+                for out in bindings:
+                    connect(out, pte.delegate_dependencies[out])
+                    if pte.delegate_filters[out]:
+                        filter_outputs[out] = pte.delegate_filters[out]
+                for loc, (channels, sources) in pte.filter_inputs.items():
+                    _require(loc not in filter_ranges, "shared depthwise filter")
+                    filter_ranges.add(loc)
+                    filter_channels[loc] = channels
+                    filter_sources[loc] = set(sources).union(*(ancestry[i] for i in sources))
+                projections.update(pte.delegate_projections)
+                applied_rotary.update({i: idx for i in pte.delegate_rotary})
+                rotary_consumed.update(i for i in delegate_inputs if i in pte.raw_rotary)
+            else:
+                for out in bindings:
+                    connect(out, delegate_inputs)
+                projections.update(bindings)
             _require(len(set(bindings)) == len(bindings) and not delegate_outputs.intersection(bindings),
                      "aliased PTE delegate output bindings")
             delegate_outputs.update(bindings)
             continue
         _require(kind == 1, f"unsupported PTE instruction {kind}")
         op, overload = ops[idx]
+        raw = set(args + members_all) & pte.raw_rotary.keys()
+        applied = set(args + members_all) & applied_rotary.keys()
+        if raw:
+            _require(op == "aten::unsqueeze_copy" and raw == {args[0]} and
+                     len(args) == 4 and tags[args[1]] == 2 and args[-1] == args[-2],
+                     "unclassified rotary table path")
+            dim = f.scalar(vals[args[1]], 0, "q")
+            shape = shapes[args[0]]
+            dim = dim if dim >= 0 else dim + len(shape) + 1
+            _require(0 <= dim <= len(shape) and shapes[args[-1]] == shape[:dim] + [1] + shape[dim:],
+                     "invalid rotary table unsqueeze")
+            pte.raw_rotary[args[-1]] = pte.raw_rotary[args[0]]
+            rotary_consumed.add(args[0])
+        if applied:
+            _require(op in ("aten::cat", "llama::update_cache", "llama::custom_sdpa"),
+                     "rotary result used outside attention")
+            if op == "aten::cat":
+                _require(len(applied) == 1 and members_all == list(applied),
+                         "unexpected rotary result concatenation")
+                applied_rotary[args[-1]] = applied_rotary[next(iter(applied))]
+            elif op == "llama::update_cache":
+                _require(applied == {args[0]}, "invalid rotary cache update")
+                _require(args[1] not in cache_rotary, "repeated rotary cache update")
+                cache_rotary[args[1]] = applied_rotary[args[0]]
+            else:
+                _require(applied == {args[0]}, "invalid rotary attention query")
+            rotary_consumed.update(applied)
+        # Only the decoded kernel layouts can establish projection connectivity.
+        _require((op, overload) in supported, f"unclassified PTE kernel {op}.{overload}")
+        # Decode the output bindings of the supported kernel calls.
+        if op == "llama::gated_delta_rule":
+            dests, sources = args[-3:-1], args[:-3]
+        elif op == "aten::split_with_sizes_copy":
+            dests, sources = f.ints(vals[args[-1]], 0), args[:-2]
+        elif op == "executorch_prim::et_view" or op == "aten::copy_":
+            dests, sources = args[-1:], args[:-1]
+        elif len(args) >= 2 and args[-1] == args[-2]:
+            dests, sources = args[-1:], args[:-2] + members_all
+        else:
+            dests, sources = args[-1:], args[:-1] + members_all
+        if op == "llama::update_cache":
+            connect(args[1], [args[0]])
+        elif op == "aten::copy_":
+            connect(args[0], [args[1]])
+        for dest in dests:
+            connect(dest, sources)
+        if (op, overload) == ("aten::slice_copy", "Tensor_out") and not matrices and len(args) == 7:
+            src, axis, start, end, step, dest, result = args
+            if (dest == result and all(tags[i] == 2 for i in (axis, start, end, step))
+                    and shapes[src] and len(shapes[src]) == len(shapes[dest])):
+                dim, lo, hi, stride = (f.scalar(vals[i], 0, "q") for i in (axis, start, end, step))
+                hi = min(hi, shapes[src][-1])
+                if (dim in (-1, len(shapes[src]) - 1) and stride == 1 and 0 <= lo < hi
+                        and shapes[dest] == shapes[src][:-1] + [hi - lo]):
+                    pte.rotary_slices[dest] = (src, lo, hi)
+        if (op, overload) == ("aten::split_with_sizes_copy", "out"):
+            incoming = ancestry[args[0]] | {args[0]}
+            pending = set().union(*(filter_outputs.get(i, set()) for i in incoming)) - checked_filters
+            if pending:
+                _require(len(pending) == 1, "ambiguous depthwise filter split")
+                loc = next(iter(pending))
+                _require(loc not in filter_splits and len(dests) == 3 and
+                         tags[args[2]] == 2 and f.scalar(vals[args[2]], 0, "q") == -1 and
+                         shapes[args[0]][-1] == filter_channels[loc] and
+                         all(shapes[i][:-1] == shapes[args[0]][:-1] for i in dests) and
+                         sum(shapes[i][-1] for i in dests) == filter_channels[loc],
+                         "depthwise filter does not feed a complete Q/K/V split")
+                filter_splits[loc] = tuple(dests)
         if (op, overload) == ("llama::gated_delta_rule", "out"):
             pte.hybrid_layers += 1
             q, k, v = (shapes[i] for i in args[:3])
             _require(len(q) == len(k) == len(v) == 4 and q == k and q[:3] == v[:3],
                      "unsupported PTE gated-delta operand shapes")
             pte.delta_shapes.append((k[1] * k[-1], v[1] * v[-1], v[1]))
+            # Each Q/K/V must depend on the same new filter, whose input
+            # depends on a fused projection of the declared channel count.
+            paths = [set().union(*(filter_outputs.get(i, set()) for i in ancestry[arg]))
+                     - checked_filters for arg in args[:3]]
+            _require(len(paths[0]) == 1 and paths[0] == paths[1] == paths[2],
+                     "depthwise filter does not feed gated-delta Q/K/V")
+            loc = next(iter(paths[0]))
+            channels = filter_channels[loc]
+            _require(any(i in projections and shapes[i][-1] == channels for i in filter_sources[loc]),
+                     "depthwise filter missing fused input projection")
+            _require(loc in filter_splits, "depthwise filter missing Q/K/V split")
+            split = filter_splits[loc]
+            paths = [set(split) & (ancestry[arg] | {arg}) for arg in args[:3]]
+            _require(all(len(path) == 1 for path in paths) and
+                     paths[0] | paths[1] == set(split[:2]) and paths[2] == {split[2]},
+                     "depthwise split does not feed gated-delta operands")
+            checked_filters.add(loc)
         elif (op, overload) == ("llama::custom_sdpa", "out"):
             pte.full_attention_layers += 1
+            _require(backend != "XnnpackBackend" or (args[0] in applied_rotary and args[1] in cache_rotary
+                     and applied_rotary[args[0]] == cache_rotary[args[1]]),
+                     "attention missing paired rotary application")
+            if backend == "XnnpackBackend":
+                _require(args[1] not in used_rotary_caches, "reused rotary cache")
+                used_rotary_caches.add(args[1])
             q, k, v = (shapes[i] for i in args[:3])
             _require(len(q) == len(k) == len(v) == 4 and k == v and q[-1] == k[-1] and k[1] == context,
                      "unsupported PTE attention cache shapes")
@@ -1213,7 +1460,7 @@ def _pte_forward(pte, plan, context):
             width = 8 if op.endswith("byte") else 4
             grouped = width == 4
             shape, form = _pte_embedding_shape(shapes[w], shapes[s], width)
-            _require(matrices == ({w, s} if grouped else {w})
+            _require(matrices == ({w, s} & large) and w in matrices
                      and types[w] == (0 if grouped else 1) and types[s] == 6
                      and tags[z] == 1 and tokens in inputs and types[tokens] == 4
                      and out == result and types[out] == 6 and shapes[out] == shapes[tokens] + shape[1:]
@@ -1231,18 +1478,28 @@ def _pte_forward(pte, plan, context):
                      "unclassified PTE constant matrix")
             if (op, overload) == ("aten::slice_copy", "Tensor_out"):
                 _require(len(args) == 7 and shapes[args[0]][0] == 2 * context and
+                         len(inputs) >= 2 and inputs[1] in ancestry[args[2]] and
                          all(tags[i] == 2 and f.scalar(vals[i], 0, "q") == n for i, n in ((args[1], 0), (args[4], 1))),
                          "invalid PTE rotary slice")
             elif (op, overload) == ("aten::index", "Tensor_out"):
                 _require(len(args) == 4 and shapes[args[0]][0] == context and tags[args[1]] == 11 and
-                         len(f.ints(vals[args[1]], 0)) == 1 and f.ints(vals[args[1]], 0)[0] in inputs,
+                         len(inputs) >= 2 and f.ints(vals[args[1]], 0) == [inputs[1]] and
+                         shapes[args[-1]] == shapes[inputs[1]] + shapes[args[0]][1:],
                          "invalid PTE rotary index")
             else:
                 raise ValueError("unclassified PTE constant matrix")
             rotary.add(args[0])
-    _require(lookup_output in delegated and lookups | rotary == {i for i in stored if len(shapes[i]) >= 2}
+            pte.raw_rotary[args[-1]] = args[0]
+    _require(lookup_output in delegated and {stored[i] for i in lookups | rotary} == large_ranges
              and len(rotary) == (2 if backend == "XnnpackBackend" else 0), "unresolved PTE lookup or rotary constants")
-    _require(all(constant_uses[i] == 1 for i in embedding_operands), "ambiguous PTE embedding constant consumers")
+    _require(all(constant_uses[stored[i]] == 1 for i in embedding_operands | rotary), "ambiguous PTE embedding constant consumers")
+    _require(pte.raw_rotary.keys() | applied_rotary.keys() <= rotary_consumed,
+             "unused rotary table or application result")
+    _require(cache_rotary.keys() == used_rotary_caches, "rotary cache does not feed attention")
+    _require(checked_filters == filter_ranges, "unconnected depthwise filter")
+    _require(projections <= ancestry[logits] | {logits} and lookup_output in ancestry[logits] and
+             all(lookup_output in ancestry[i] for i in projections),
+             "decoder projection does not feed logits")
     if rotary:
         _require(len({tuple(shapes[i]) for i in rotary}) == 1 and pte.attention_shapes,
                  "ambiguous PTE rotary tables")
@@ -1279,7 +1536,9 @@ def read_pte(src) -> dict:
             if f.scalar(values[0], 0, "B") == 2:
                 metadata[name] = f.scalar(f.table(values[0], 1), 0, "q")
         _require(decoder is not None, "missing PTE decoder method")
-        backend = _pte_forward(pte, decoder, metadata.get("get_max_context_len", 0))
+        # Legacy fixed-context exports omit this method. Their tables and
+        # attention caches must still prove the original 2048-token layout.
+        backend = _pte_forward(pte, decoder, metadata.get("get_max_context_len", 2048))
         return pte.result(backend, metadata.get("get_n_layers"), metadata.get("get_vocab_size"))
     except (IndexError, KeyError, struct.error) as e:
         raise ValueError(f"PTE: missing or invalid field or index ({e})") from e

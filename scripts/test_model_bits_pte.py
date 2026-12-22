@@ -30,6 +30,20 @@ class Memory:
         pass
 
 
+def overlay_read(src, changes):
+    read = src.read
+
+    def edited(pos, size):
+        data = read(pos, size)
+        for offset, replacement in changes:
+            left, right = max(pos, offset), min(pos + size, offset + len(replacement))
+            if left < right:
+                data = data[:left-pos] + replacement[left-offset:right-offset] + data[right-pos:]
+        return data
+
+    return edited
+
+
 class DelegateProgram(mb._Pte):
     """Supply just the storage map normally resolved from the outer Program."""
     def __init__(self, data, named=None):
@@ -39,7 +53,142 @@ class DelegateProgram(mb._Pte):
         self.audit = []
 
 
+class ProgramFixture:
+    """Small ET12 Program with inline constants and serialized kernel operands."""
+
+    def __init__(self):
+        self.data = bytearray(b"\0\0\0\0ET12")
+        self.values = []
+        self.buffers = [b""]
+        self.ops = []
+        self.calls = []
+        self.tokens = self.tensor([1, 1], 4)
+        self.position = self.tensor([1], 4)
+        self.logits = self.tensor([1, 1, 320], 6)
+        self.codes = self.tensor([320, 256], 1, self.storage(320 * 256))
+        self.scales = self.tensor([320], 6, self.storage(320 * 4))
+        self.activation = self.tensor([1, 1, 256], 6)
+        self.kernel("quantized_decomposed::embedding_byte", "dtype_out",
+                    [self.codes, self.scales, self.value(1), self.integer(-128),
+                     self.integer(127), self.tokens, self.integer(6),
+                     self.activation, self.activation])
+
+    def append(self, data):
+        pos = len(self.data)
+        self.data.extend(data)
+        return pos
+
+    def align(self):
+        self.data.extend(bytes((-len(self.data)) % 8))
+
+    def reference(self, pos, create):
+        target = create()
+        struct.pack_into("<I", self.data, pos, target - pos)
+
+    def table(self, fields):
+        def create():
+            self.align()
+            slots = max(fields, default=-1) + 1
+            size = 8 * (slots + 1)
+            vt = self.append(struct.pack("<HH", 4 + 2 * slots, size))
+            self.append(struct.pack("<" + "H" * slots,
+                                    *(8 * (i + 1) if i in fields else 0 for i in range(slots))))
+            self.align()
+            pos = self.append(bytes(size))
+            struct.pack_into("<i", self.data, pos, pos - vt)
+            for slot, value in fields.items():
+                offset = pos + 8 * (slot + 1)
+                if callable(value):
+                    self.reference(offset, value)
+                else:
+                    self.data[offset:offset + len(value)] = value
+            return pos
+        return create
+
+    def vector(self, values, fmt=None):
+        def create():
+            self.align()
+            pos = self.append(struct.pack("<I", len(values)))
+            if fmt:
+                self.append(struct.pack("<" + fmt * len(values), *values))
+            else:
+                self.append(bytes(4 * len(values)))
+                for i, value in enumerate(values):
+                    self.reference(pos + 4 + 4 * i, value)
+            return pos
+        return create
+
+    def string(self, value):
+        return self.vector(value.encode(), "B")
+
+    def storage(self, n):
+        self.buffers.append(bytes(n))
+        return len(self.buffers) - 1
+
+    def value(self, tag, fields=None):
+        self.values.append(self.table({0: bytes([tag]), 1: self.table(fields or {})}))
+        return len(self.values) - 1
+
+    def integer(self, n):
+        return self.value(2, {0: struct.pack("<q", n)})
+
+    def tensor(self, shape, dtype, idx=0):
+        return self.value(5, {0: bytes([dtype]), 2: self.vector(shape, "i"),
+                              3: self.vector(list(range(len(shape))), "B"),
+                              5: struct.pack("<I", idx)})
+
+    def kernel(self, name, overload, args):
+        self.ops.append(self.table({0: self.string(name), 1: self.string(overload)}))
+        self.calls.append(self.table({0: b"\x01", 1: self.table({
+            0: struct.pack("<i", len(self.ops) - 1), 1: self.vector(args, "i")})}))
+
+    def source(self):
+        plan = self.table({0: self.string("forward"), 2: self.vector(self.values),
+                           3: self.vector([self.tokens, self.position], "i"),
+                           4: self.vector([self.logits], "i"),
+                           5: self.vector([self.table({2: self.vector(self.calls)})]),
+                           6: self.vector(self.ops),
+                           7: self.vector([self.table({0: self.string("XnnpackBackend")})])})
+        root = self.table({1: self.vector([plan]), 2: self.vector([
+            self.table({0: self.vector(data, "B")}) for data in self.buffers])})
+        struct.pack_into("<I", self.data, 0, root())
+        return Memory(self.data)
+
+
 class Synthetic(unittest.TestCase):
+    def test_embedding_scale_buffer_alias(self):
+        f = ProgramFixture()
+        alias = f.tensor([320], 6, 2)
+        out = f.tensor([], 6)
+        f.kernel("aten::mean", "out", [alias, f.value(1), f.value(3), f.value(1), out, out])
+        with self.assertRaisesRegex(ValueError, "ambiguous PTE embedding or rotary constant consumers"):
+            mb.read_pte(f.source())
+
+    def test_extra_flat_packed_projection(self):
+        f = ProgramFixture()
+        packed = f.tensor([32768], 0, f.storage(32768))
+        reshaped = f.tensor([256, 128], 0)
+        matrix = f.tensor([256, 256], 6)
+        out = f.tensor([1, 1, 256], 6)
+        f.kernel("executorch_prim::et_view", "default",
+                 [packed, f.value(7, {0: f.vector([256, 128], "i")}), reshaped])
+        f.kernel("quantized_decomposed::unpack", "out", [reshaped, matrix, matrix])
+        f.kernel("aten::matmul", "out", [f.activation, matrix, out, out])
+        with self.assertRaisesRegex(ValueError, "unclassified PTE constant matrix"):
+            mb.read_pte(f.source())
+
+    def test_rotary_shaped_constant_used_elsewhere(self):
+        f = ProgramFixture()
+        table = f.tensor([2048, 32], 6, f.storage(2048 * 32 * 4))
+        indices = f.value(11, {0: f.vector([f.position], "i")})
+        indexed = f.tensor([1, 32], 6)
+        f.kernel("aten::index", "Tensor_out", [table, indices, indexed, indexed])
+        out = f.tensor([], 6)
+        f.kernel("aten::mean", "out",
+                 [indexed, f.value(1), f.value(3), f.value(1), out, out])
+        with self.assertRaisesRegex(ValueError, "unclassified rotary table path"):
+            mb.read_pte(f.source())
+
     def test_packed_embedding_shapes_and_bpw(self):
         for packed, scales, width, expected, form in (
                 ([256, 128], [256, 8], 4, [256, 256], "INT4 group 32"),
@@ -225,17 +374,7 @@ class RealExports(unittest.TestCase):
     def check_edit(self, path, changes, reason):
         # Apply all changes together, overlaying bytes on reads from the original file.
         src = mb.LocalFile(self.fixture(path))
-        read = src.read
-
-        def edited(pos, size):
-            data = read(pos, size)
-            for offset, replacement in changes:
-                left, right = max(pos, offset), min(pos + size, offset + len(replacement))
-                if left < right:
-                    data = data[:left-pos] + replacement[left-offset:right-offset] + data[right-pos:]
-            return data
-
-        with src.fh, patch.object(src, "read", edited), self.assertRaisesRegex(ValueError, reason):
+        with src.fh, patch.object(src, "read", overlay_read(src, changes)), self.assertRaisesRegex(ValueError, reason):
             mb.read_pte(src)
 
     def check_edits(self, path, edits):
@@ -306,6 +445,104 @@ class RealExports(unittest.TestCase):
             (280648, struct.pack("<q", -127), "invalid PTE embedding_byte operands"),
             (280616, struct.pack("<q", 126), "invalid PTE embedding_byte operands"),
         ])
+
+
+PILOT = Path(os.environ.get("PTE_PILOT_FIXTURES", Path.home() / "runs/et-pilot-from-102/out"))
+
+
+class PilotExports(unittest.TestCase):
+    # Independent logical matrix counts from the serialized export recipes.
+    COUNTS = {
+        "Qwen3-0.6B": (440401920, 155582464, 1024),
+        "Qwen3-1.7B": (1409286144, 311164928, 2048),
+        "Qwen3-4B": (3633315840, 388956160, 2560),
+        "Qwen3.5-0.8B": (497025024, 254279680, 1024),
+        "Qwen3.5-2B": (1371537408, 508559360, 2048),
+    }
+
+    def check_export(self, model, variant, overall, body_bpw):
+        path = (PILOT if model.startswith("Qwen3-") else PILOT / model) / (
+            f"{model}-ET1.5.1-xnnpack-{variant}-ctx2048.pte")
+        if not path.is_file():
+            self.skipTest(f"missing pilot export {path.name}")
+        r = mb.read_model(str(path))
+        body, table, hidden = self.COUNTS[model]
+        width = 8 if variant.startswith("dyn8") else 4
+        emb = 4 if variant.endswith("emb4g32") else 8
+        embedding_bpw = 5 if emb == 4 else round(8 + 32 / hidden, 3)
+        head_bpw = 4.5 if width == 4 else round(8 + 32 / hidden, 3)
+        for role, count, bits, bpw in (
+                ("body", body, width, body_bpw), ("embedding", table, emb, embedding_bpw),
+                ("head", table, width, head_bpw)):
+            g = r["groups"][role]
+            self.assertEqual((g["weights"], g["width"], g["bpw"]), (count, str(bits), bpw))
+        self.assertEqual(r["bpw"], overall)
+        self.assertFalse(r["tied_head"])
+
+    def test_pilot_exports(self):
+        # Totals and dynamic body BPW from the grouped/channelwise recipe arithmetic.
+        cases = {
+            "Qwen3-0.6B": (4.604, 5.231, 8.028, 8.025),
+            "Qwen3-1.7B": (4.577, 5.038, 8.014, 8.013),
+            "Qwen3-4B": (4.544, 4.810, 8.010, 8.010),
+            "Qwen3.5-0.8B": (4.626, 5.393, 8.029, 8.026),
+            "Qwen3.5-2B": (4.606, 5.248, 8.014, 8.013),
+        }
+        for model, (packed, embedding8, dynamic, dynamic_body) in cases.items():
+            for variant, overall, body in (
+                    ("8da4w-g32-emb4g32", packed, 4.5),
+                    ("8da4w-g32-emb8", embedding8, 4.5),
+                    ("dyn8-emb8", dynamic, dynamic_body)):
+                with self.subTest(model=model, variant=variant):
+                    self.check_export(model, variant, overall, body)
+
+    def test_unverified_expanded_keys(self):
+        for variant in ("8da4w-g32-emb4g32", "8da4w-g32-emb8", "dyn8-emb8"):
+            path = PILOT / "Qwen3.5-4B" / f"Qwen3.5-4B-ET1.5.1-xnnpack-{variant}-ctx2048.pte"
+            with self.subTest(variant=variant):
+                if not path.is_file():
+                    self.skipTest(f"missing pilot export {path.name}")
+                with self.assertRaisesRegex(ValueError, "expand_copy|gated-delta projection features"):
+                    mb.read_model(str(path))
+
+    def test_depthwise_filter_disconnected(self):
+        path = PILOT / "Qwen3.5-0.8B" / "Qwen3.5-0.8B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte"
+        if not path.is_file():
+            self.skipTest(f"missing pilot export {path.name}")
+        src = mb.LocalFile(path)
+        with src.fh:
+            pte = mb._Pte(src)
+            f = pte.fb
+            plan = next(t for t in f.tables(pte.program, 1) if f.string(t, 0) == "forward")
+            operators = f.tables(plan, 6)
+            delta = next(i for i, t in enumerate(operators) if f.string(t, 0) == "llama::gated_delta_rule")
+            calls = [f.table(ins, 1) for ins in f.tables(f.tables(plan, 5)[0], 2)
+                     if f.scalar(ins, 0, "B") == 1 and f.scalar(f.table(ins, 1), 0, "i") == delta]
+            self.assertGreater(len(calls), 1)
+            offset, _ = f.vector(calls[0], 1, 4)
+            # Replace Q with an equally shaped tensor from a later layer.
+            later_q = f.ints(calls[1], 1)[0]
+            edit = [(offset, struct.pack("<i", later_q))]
+            with patch.object(src, "read", overlay_read(src, edit)), self.assertRaisesRegex(
+                    ValueError, "depthwise filter does not feed gated-delta Q/K/V"):
+                mb.read_pte(src)
+
+    def test_legacy_context_method_optional(self):
+        path = PILOT / "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb8-ctx2048.pte"
+        if not path.is_file():
+            self.skipTest(f"missing pilot export {path.name}")
+        src = mb.LocalFile(path)
+        try:
+            pte = mb._Pte(src)
+            f = pte.fb
+            plan = next(t for t in f.tables(pte.program, 1)
+                        if f.string(t, 0) == "get_max_context_len")
+            offset = f.deref(plan[0]) + 4
+            with patch.object(src, "read", overlay_read(src, [(offset, b"x")])):
+                r = mb.read_pte(src)
+            self.assertEqual(r["bpw"], 5.231)
+        finally:
+            src.fh.close()
 
 
 if __name__ == "__main__":

@@ -48,11 +48,13 @@ class Fixture:
             scales = self.resource(shape[0] * shape[1] // group * 2)
             self.weights.append((shape, bits, codes, scales))
         self.prefill_weights = self.weights[:2]
+        self.prefill_zero = self.zero
         self.cache_layers = 1
         self.disconnect = False
         self.wrong_head = False
         self.bad_perm = False
         self.extra_constant = False
+        self.extra_projection = False
 
     @staticmethod
     def intern(items, value):
@@ -117,7 +119,7 @@ class Fixture:
         for i, (shape, bits, codes, scales) in enumerate(self.weights if main else self.prefill_weights):
             dtype, group_shape = (20 if bits == 8 else 21), (shape[0], shape[1] // self.group)
             operands = [constant(shape, dtype, codes), constant(group_shape, 7, scales),
-                        constant(group_shape, dtype, self.zero), constant(group_shape, 7, self.bias)]
+                        constant(group_shape, dtype, self.zero if main else self.prefill_zero), constant(group_shape, 7, self.bias)]
             weight = add(cb.QUANT, operands, self.typ(shape, 7))
             if i == 0:
                 table = (weight, shape)
@@ -135,6 +137,10 @@ class Fixture:
             constant((256, 256), 21, self.zero)
         state = [add("dataflow.write_handle_v1", [h], handle) for h in (2, 3)]
         if main:
+            if self.extra_projection:
+                flat = constant((65536,), 7, self.resource(65536 * 2))
+                matrix = add("primitive.reshape_v2", [flat], self.typ((256, 256), 7))
+                current = projection((matrix, (256, 256)), current)
             logits = projection(table, current)
             state.append(current if self.wrong_head else logits)
         add(cb.OUTPUT, state)
@@ -200,6 +206,30 @@ class Synthetic(unittest.TestCase):
                 change(fixture)
                 with self.assertRaisesRegex(ValueError, reason):
                     cb.Bytecode(fixture.bytes()).inventory()
+
+    def test_flattened_fp16_projection(self):
+        fixture = Fixture()
+        fixture.extra_projection = True
+        with tempfile.TemporaryDirectory(suffix=".aimodel") as tmp:
+            (Path(tmp) / "main.mlirb").write_bytes(fixture.bytes())
+            with self.assertRaisesRegex(ValueError, "unattributed decoder constant"):
+                mb.read_model(tmp)
+
+    def test_shared_inline_payload(self):
+        _, census = cb.Bytecode(Fixture(8, 4).bytes()).inventory()
+        self.assertEqual(census["Int4"], 6 * 256 * 256)
+        self.assertEqual(census["Int8"], 256 * 256 + 1)
+
+    def test_distinct_prefill_offset_payload(self):
+        fixture = Fixture()
+        rows, _ = cb.Bytecode(fixture.bytes()).inventory()
+        before = sum(r["metadata_bits"] for r in rows)
+        fixture = Fixture()
+        fixture.prefill_zero = len(fixture.attrs)
+        fixture.attrs.append(fixture.attrs[fixture.zero])
+        rows, census = cb.Bytecode(fixture.bytes()).inventory()
+        self.assertEqual(sum(r["metadata_bits"] for r in rows), before + 8)
+        self.assertEqual(census["Int8"], 256 * 256 + 2)
 
     def test_aliased_projections(self):
         fixture = Fixture()
@@ -276,7 +306,7 @@ class RealBundles(unittest.TestCase):
         # The bytecode census counts the physically stored splat once, rather than
         # the logical expanded shape reported by coreai-core's old storage census.
         counts = result["storage_types"]
-        self.assertEqual(counts[f"Int{width}"], 440401921 if width == 4 else 595984385)
+        self.assertEqual(counts[f"Int{width}"], 440401920 if width == 4 else 595984385)
 
     @unittest.skipUnless(W4H8.is_dir(), "missing w4h8 export")
     def test_w4h8(self):
@@ -285,6 +315,25 @@ class RealBundles(unittest.TestCase):
     @unittest.skipUnless(W8.is_dir(), "missing w8 export")
     def test_w8(self):
         self.check_bundle(W8, 8, "w8", 8.5)
+
+    def test_other_pilot_bundles(self):
+        # Complement the two 0.6B formats above with the newly admitted
+        # all-INT4 and larger mixed-width layouts. The real-file checker covers all ten bundles.
+        for model, variant, body, table, table_width in (
+                ("Qwen3-1.7B", "w4", 1409286144, 311164928, 4),
+                ("Qwen3-4B", "w4h8", 3633315840, 388956160, 8)):
+            with self.subTest(model=model, variant=variant):
+                path = FIXTURES / f"{model}-CoreAI-macOS-{variant}-ctx2048"
+                if not path.is_dir():
+                    self.skipTest(f"missing pilot bundle {path.name}")
+                result = mb.read_model(str(path))
+                for role, count, bits in (("body", body, 4), ("embedding", table, table_width)):
+                    g = result["groups"][role]
+                    self.assertEqual((g["weights"], g["width"], g["bpw"]),
+                                     (count, str(bits), bits + 0.5))
+                expected = round((body * 4.5 + table * (table_width + 0.5)) / (body + table), 3)
+                self.assertEqual(result["bpw"], expected)
+                self.assertTrue(result["tied_head"])
 
     @unittest.skipUnless(W4H8.is_dir(), "missing w4h8 export")
     def test_misleading_labels(self):

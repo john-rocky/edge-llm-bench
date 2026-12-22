@@ -171,7 +171,7 @@ class Bytecode:
         self.graphs = root.regions[0].ops
         self.used_resources = {}
         self.census = Counter()
-        self.inline = set()
+        self.inline = {}
 
     def operation(self, r, current, depth):
         require(depth < 32, "excessive MLIR region nesting")
@@ -251,7 +251,11 @@ class Bytecode:
                 "invalid AICode inline constant size")
         raw = r.take(length)
         r.finish()
-        self.inline.add((index, dtype, shape if not splat else ()))
+        # One attribute is one physical payload, even when result types differ.
+        # Attribute the shared payload to the widest observed element type.
+        previous = self.inline.get(index)
+        if previous is None or width > DTYPES[previous[0]][1]:
+            self.inline[index] = (dtype, () if splat else shape)
         return shape, dtype, None, (bool(splat), raw)
 
     def constants(self, block):
@@ -261,10 +265,28 @@ class Bytecode:
                 out[op.results[0]] = self.constant(op, block)
             for region in op.regions:
                 nested = self.constants(region)
-                require(all(c[1] not in (20, 21) and (prod(c[0]) < MIN_WEIGHTS or len(c[0]) < 2)
+                self.check_matrix_operands(region, set())
+                require(all(c[1] not in (20, 21) and prod(c[0]) < MIN_WEIGHTS
                             for c in nested.values()),
                         "unattributed nested weight constant")
         return out
+
+    def check_matrix_operands(self, block, projections):
+        # Track constants through storage/layout conversions. Runtime activations
+        # (including the result of a token gather or a counted matmul) are not
+        # constant operands of later attention products.
+        derived = set()
+        for op in block.ops:
+            name = op.name.lower()
+            if "matmul" in name or "linear" in name:
+                for value in op.operands:
+                    require(value not in derived or
+                            (len(op.results) == 1 and (op.results[0], value) in projections),
+                            "unattributed constant matrix operand")
+            if op.name == CONST or (op.operands and op.operands[0] in derived and
+                    (op.name == QUANT or any(t in name for t in
+                     ("reshape", "transpose", "dequant", "cast", "broadcast", "expand_dims", "squeeze")))):
+                derived.update(op.results)
 
     def weights(self, block, constants, main):
         require(len(block.args) == 4 and block.ops[-1].name == OUTPUT and
@@ -279,6 +301,7 @@ class Bytecode:
             for slot, value in enumerate(op.operands):
                 consumers[value].append((op, slot))
         rows, assigned, lookup, offsets = [], set(), None, set()
+        projections = set()
         for index, op in enumerate(block.ops):
             if op.name != QUANT:
                 continue
@@ -293,12 +316,13 @@ class Bytecode:
                     scale_type == 7 and self.tensor(block.types[op.results[0]]) == (shape, 7),
                     "invalid blockwise weight or scale tensor")
             group = shape[1] // scales[1]
-            offset_bits = 0
+            offset_bits, offset_attrs = 0, {}
             for operand, expected_type in ((z, dtype), (b, 7)):
                 offset_shape, offset_type, resource, inline = constants[operand]
                 require(offset_shape == scales and offset_type == expected_type and resource is None and
                         inline is not None and inline[0] and not any(inline[1]), "nonzero or nonuniform block offset")
                 attr = owners[operand].properties[0]
+                offset_attrs[attr] = len(inline[1]) * 8
                 if attr not in offsets:
                     offset_bits += len(inline[1]) * 8
                     offsets.add(attr)
@@ -330,6 +354,7 @@ class Bytecode:
                 require(len(products) == 1 and products[0][1] == 1 and products[0][0].name == MATMUL,
                         "missing projection matmul")
                 projection = products[0][0]
+                projections.add((projection.results[0], tr.results[0]))
                 require(len(projection.results) == 1 and
                         self.tensor(block.types[projection.results[0]])[0][-1] == shape[0] and
                         self.tensor(block.types[projection.operands[0]])[0][-1] == shape[1],
@@ -347,14 +372,16 @@ class Bytecode:
                 role = "body"
             rows.append(dict(role=role, shape=shape, width=DTYPES[dtype][1], group=group,
                              storage=self.resources[codes][0], metadata=self.resources[scale_resource][0],
+                             offset_attrs=offset_attrs,
                              code_bits=self.resources[codes][1] * 8,
                              metadata_bits=self.resources[scale_resource][1] * 8 + offset_bits,
                              evidence=f"{'main' if main else 'prefill'}[{index}]",
                              consumer="gather_nd + logits matmul" if gather else "matmul"))
         for v, (shape, dtype, resource, _) in constants.items():
             if v not in assigned:
-                require(dtype not in (20, 21) and (len(shape) < 2 or prod(shape) < MIN_WEIGHTS),
+                require(dtype not in (20, 21) and prod(shape) < MIN_WEIGHTS,
                         "unattributed decoder constant")
+        self.check_matrix_operands(block, projections)
         require(lookup is not None, "missing token lookup")
         # The state handles declare the layer count, KV head count and head dimension.
         cache = []
@@ -382,8 +409,9 @@ class Bytecode:
             if name in ("main", "prefill"):
                 graphs[name] = self.weights(block, constants, name == "main")
             else:
-                require(all(c[1] not in (20, 21) and (len(c[0]) < 2 or prod(c[0]) < MIN_WEIGHTS)
+                require(all(c[1] not in (20, 21) and prod(c[0]) < MIN_WEIGHTS
                             for c in constants.values()), "weight in auxiliary graph")
+                self.check_matrix_operands(block, set())
                 graphs[name] = None
         require(graphs.get("main") and graphs.get("prefill"), "missing main or prefill graph")
         require(self.used_resources.keys() == set(range(len(self.resources))), "unreferenced AICode resources")
@@ -391,10 +419,18 @@ class Bytecode:
         prefill, prefill_cache = graphs["prefill"]
         require(cache == prefill_cache, "prefill cache differs")
         check_inventory(main, prefill, vocab, cache)
+        charged = {attr for row in main for attr in row["offset_attrs"]}
+        for row, other in zip(main, prefill):
+            for attr, bits in other["offset_attrs"].items():
+                if attr not in charged:
+                    row["metadata_bits"] += bits
+                    charged.add(attr)
+        for row in main:
+            del row["offset_attrs"]
         for shape, dtype in self.used_resources.values():
             self.census[DTYPES[dtype][0]] += prod(shape)
         # Count inline payload elements at their physical size (a splat stores one element).
-        for _, dtype, shape in self.inline:
+        for dtype, shape in self.inline.values():
             self.census[DTYPES[dtype][0]] += prod(shape)
         return main, dict(self.census)
 
