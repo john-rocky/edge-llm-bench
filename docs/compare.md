@@ -1,0 +1,103 @@
+# Compare one model across runtimes
+
+`./bench compare` measures one model's LiteRT-LM, llama.cpp and MLX files that store the weights at the same number of
+bits, in one session on one Mac or phone.
+
+## On a Mac
+
+You need an Apple silicon Mac with about 24 GB of memory, and the `yardstick` build ([setup.md](setup.md), the Mac part).
+`./bench doctor` says whether the build is there.
+
+```bash
+./bench compare Qwen/Qwen3-0.6B --set w4 --dry-run   # the files, the runs and the command; measures nothing
+./bench compare Qwen/Qwen3-0.6B --set w4 --fetch     # download the model files that are missing
+./bench compare Qwen/Qwen3-0.6B --set w4             # measure, then print the report
+```
+
+The last command says how many minutes it can take. Close heavy programs before you start it. It checks the plan, runs
+every file, and prints the report. If a step fails, the command stops with that step's exit code.
+
+`--set` names the bits: `w4`, `w8` (the default), `w4e8` or `w4h8` ([model-list.md](model-list.md) has the table).
+`--file llama.cpp=/path/to/model.gguf` measures a file of your own in place of the listed one.
+
+The records are in `results/raw/<date>-compare-<model>-<set>-<id>-mac/`. To print the report again:
+
+```bash
+./bench compare --report results/raw/<date>-compare-<model>-<set>-<id>-mac
+```
+
+## On a phone
+
+The phone is attached to a Mac. `--device` takes `s26`, `pixel8a`, `pixel11pro` or `iphone18pro`.
+
+An Android phone needs:
+
+- `adb`, and the engines on the phone (`android/README.md`; the GPU row needs the build under "Side builds").
+- Its serial in `~/.config/edge-llm-bench/device_ids.json`: `{"s26": {"serial": "<adb serial>"}}`.
+- A size table: a text file with one line per phone, the device name, a tab, and the size in bytes of the largest model
+  file that phone has run. Larger files are left out.
+
+An iPhone needs BenchmarkApp installed ([setup.md](setup.md), the iPhone part), and its `udid` and `coredevice` ids in
+`device_ids.json`. It needs no size table.
+
+```bash
+printf 's26\t4000000000\n' > ~/phone-sizes.tsv
+export BENCH_PHONE_SIZE_LINE=~/phone-sizes.tsv
+./bench compare Qwen/Qwen3-0.6B --set w8 --device s26 --dry-run
+./bench compare Qwen/Qwen3-0.6B --set w8 --device s26
+```
+
+The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
+the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp only.
+
+## The report
+
+This is the layout of a Mac report. The speeds are replaced by `…`: this repository publishes no speed table across
+runtimes, so run the command to get yours.
+
+```
+Qwen/Qwen3-0.6B w4 | mac Mac16,9 | long-context-1024-gen256 | ctx=2048 | prompt=noref-2026-10-19 | 2026-12-22-compare-qwen3-0.6b-w4-d930b4c9-mac
+| Runtime | Warm prefill tok/s | Warm decode tok/s | Warm n | Decode spread % | Text check | File | Bits |
+|---|---:|---:|---:|---:|---|---|---|
+| litert-lm | … | … | 3 | … | 0 fail / 4 checked | litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm | body 4, head 4, embedding 4; 4.5 bits/weight |
+| llama.cpp | … | … | 3 | … | 0 fail / 4 checked | ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf | body 4, head 4, embedding 4; 4.5 bits/weight |
+| mlx-swift | … | … | 3 | … | 0 fail / 4 checked | Qwen/Qwen3-0.6B-MLX-4bit | body 4, head 4, embedding 4; 4.25 bits/weight |
+LiteRT-LM / llama.cpp (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm / ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0.gguf): prefill …x, decode …x
+LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm / Qwen/Qwen3-0.6B-MLX-4bit): prefill …x, decode …x
+```
+
+| Column | Meaning |
+|---|---|
+| Prefill tok/s | Prompt tokens read per second, the median of the counted runs |
+| Decode tok/s | Answer tokens written per second, the median of the counted runs |
+| Warm n, n | How many runs were counted |
+| Decode spread % | The fastest counted run minus the slowest, as a share of the median. A wide spread means the runs disagree: measure again |
+| Text check | How many answers failed the check for empty, repeating or off-topic text. `unchecked` stands on the benchmark task, which writes no answer |
+| Bits | The bits read from the file: body, output head, token embedding |
+| Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
+| CPU-capped runs (phone) | Runs during which the phone lowered its CPU clock |
+
+The last lines are ratios: 1.20x means LiteRT-LM was 1.2 times as fast as the other runtime.
+
+Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 to 1,650 tokens long, depending on the
+model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark
+at exactly those counts. An Android phone runs only the first task. On a Mac, each file runs four times per task, and
+the first, cold run is not counted.
+
+Compare numbers inside one report only. The same device can differ by 16 to 25 % between two sessions.
+
+## What it refuses
+
+Before it measures:
+
+- Fewer than two runtimes have a file at these bits. There is nothing to compare.
+- A `--file` stores other bits than `--set` names. The bits are read from the file, not from its name.
+- A model file is missing. The message has the `--fetch` command to run.
+- The model is larger than the device can hold, or an Android phone has no line in the size table.
+- The phone is busy, or an engine is not on it. The message or the log file names what is missing.
+
+In the report:
+
+- A file with no run that passed its checks gets no ratio, and the command exits with 2. A fast wrong answer is not a
+  result.
+- A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

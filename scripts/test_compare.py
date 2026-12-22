@@ -50,7 +50,12 @@ class CompareTest(unittest.TestCase):
         self.stand_in = stand_in
         self.home = self.work / "home"
         self.home.mkdir()
-        env_patch = patch.dict(os.environ, {"HF_HOME": str(self.home / ".cache/huggingface"),
+        # A stand-in timing queue; no_local_tools() takes it away, as on a machine with the public repository only.
+        self.queue = self.work / "tools/band_queue.py"
+        self.queue.parent.mkdir()
+        self.queue.write_text("")
+        env_patch = patch.dict(os.environ, {"BENCH_QUIET_TOOLS": str(self.queue.parent),
+                                           "HF_HOME": str(self.home / ".cache/huggingface"),
                                            "HF_HUB_CACHE": str(self.home / ".cache/huggingface/hub"),
                                            "BENCH_MODELS_DIR": str(self.home / "Documents/models"),
                                            "BASE_COOLDOWN": "30"})
@@ -124,6 +129,13 @@ class CompareTest(unittest.TestCase):
         model_list.compiled_ids.cache_clear()
         self.addCleanup(model_list.records.cache_clear)
         model_list.records.cache_clear()
+
+    def no_local_tools(self):
+        """This machine as someone has it who holds only the public repository: no key of a local tool is set."""
+        for patched in (patch.dict(os.environ, {"BENCH_QUIET_TOOLS": "", "BENCH_PHONE_SIZE_LINE": ""}),
+                        patch.object(dashboard_job, "LOCAL_PATHS", str(self.work / "no-local-paths.json"))):
+            patched.start()
+            self.addCleanup(patched.stop)
 
     def private_campaign(self):
         root, = self.private.iterdir()
@@ -687,6 +699,116 @@ class CompareTest(unittest.TestCase):
         body = cmd[cmd.index("--") + 1:]
         self.assertEqual(shlex.split(cmd[cmd.index("--dry-check") + 1]),
                          ["env", "COMPARE_DRY_CHECK=1", *body, "--dry-run"])
+
+    def printed_command(self, output, name):
+        line, = [line for line in output.splitlines() if line.startswith(f"{name}: ")]
+        return shlex.split(line.split(": ", 1)[1])
+
+    def test_dry_run_without_a_queue_prints_the_direct_command(self):
+        rc, output, error = self.cli("test/toy", "--dry-run")
+        self.assertEqual(rc, 0, error)
+        queued = self.printed_command(output, "Queue")
+        self.assertEqual(queued[:3], [sys.executable, str(self.queue), "add"])
+        self.assertNotIn("Run: ", output)
+        self.no_local_tools()
+        for missing in ("", str(self.work / "no-such-folder")):  # no key, and a key whose file is not there
+            with self.subTest(quiet_tools=missing), patch.dict(os.environ, {"BENCH_QUIET_TOOLS": missing}):
+                rc, output, error = self.cli("test/toy", "--dry-run")
+                self.assertEqual(rc, 0, error)
+                self.assertNotIn("Queue", output)
+                self.assertNotIn("band_queue", output)
+                run = self.printed_command(output, "Run")
+                self.assertEqual(run[0], "env")
+                self.assertEqual(run[run.index(sys.executable) + 1], str(self.repo / "scripts/run_mac_matrix.py"))
+                # The same body as the queue's, apart from the campaign's own id.
+                body = queued[queued.index("--") + 1:]
+                self.assertEqual([re.sub(r"-[0-9a-f]{8}-mac", "", part) for part in run],
+                                 [re.sub(r"-[0-9a-f]{8}-mac", "", part) for part in body])
+        self.assertFalse(self.private.exists())
+
+    def direct(self, *args, codes=(0, 0)):
+        """compare.py with a stub runner that exits with `codes` -> rc, output, error, the steps in their order."""
+        steps, codes = [], iter(codes)
+
+        def run(command, **kwargs):
+            self.assertEqual(kwargs, {"cwd": self.repo})
+            steps.append(command)
+            return Mock(returncode=next(codes))
+
+        def report(directory, private):
+            self.assertFalse(private)
+            steps.append(directory)
+
+        with patch.object(compare.sys, "platform", "darwin"), patch.object(compare.subprocess, "run", run), \
+                patch.object(compare, "report", report), patch.object(compare, "submit_queue") as submit:
+            rc, output, error = self.cli("test/toy", *args)
+        submit.assert_not_called()
+        return rc, output, error, steps
+
+    def test_direct_form_runs_the_dry_run_then_the_run_then_the_report(self):
+        self.no_local_tools()
+        rc, output, error, steps = self.direct("--private")
+        self.assertEqual(rc, 0, error)
+        body = self.printed_command(output, "Run")
+        self.assertEqual(steps, [[*body, "--dry-run"], body, self.private_record_dir()])
+        # The files are staged before the first step, and the person is told the time and asked for a quiet machine.
+        self.assertTrue((self.private_record_dir() / "compare.json").is_file())
+        hold = int(re.search(r"^Hold-max: (\d+)s", output, re.M).group(1))
+        self.assertIn(f"This takes up to {-(-hold // 60)} minutes. Close heavy programs first", output)
+        self.assertLess(output.index("Close heavy programs"), output.index("Starting the dry run."))
+        self.assertNotIn("Queue", output)
+
+    def test_direct_form_stops_with_the_runner_s_exit_code(self):
+        self.no_local_tools()
+        for codes, expected, count, step in (((3,), 3, 1, "dry run"), ((0, 75), 75, 2, "run"),
+                                             ((0, -15), 143, 2, "run")):
+            with self.subTest(codes=codes):
+                rc, _, error, steps = self.direct(codes=codes)
+                self.assertEqual(rc, expected)
+                self.assertEqual(len(steps), count)  # no later step, and no report
+                self.assertTrue(all(isinstance(command, list) for command in steps))
+                self.assertIn(f"the {step} ended with exit code {codes[-1]}", error)
+
+    def test_direct_form_returns_two_when_the_report_refuses(self):
+        self.no_local_tools()
+        with patch.object(compare.sys, "platform", "darwin"), \
+                patch.object(compare.subprocess, "run", return_value=Mock(returncode=0)):
+            rc, _, error = self.cli("test/toy")  # the stub writes no record
+        self.assertEqual(rc, 2)
+        self.assertIn("compare: ", error)
+
+    def test_now_runs_direct_beside_a_queue(self):
+        rc, output, error = self.cli("test/toy", "--now", "--dry-run")
+        self.assertEqual(rc, 0, error)
+        self.assertNotIn("Queue", output)
+        rc, output, error, steps = self.direct("--now")
+        self.assertEqual(rc, 0, error)
+        body = self.printed_command(output, "Run")
+        self.assertEqual(steps[:2], [[*body, "--dry-run"], body])
+        self.assertEqual(len(steps), 3)
+
+    def test_direct_form_starts_nothing_off_macos(self):
+        self.no_local_tools()
+        with patch.object(compare.sys, "platform", "linux"), patch.object(compare.subprocess, "run") as run:
+            rc, _, error = self.cli("test/toy")
+        self.assertEqual(rc, 2)
+        self.assertIn("runs on macOS", error)
+        run.assert_not_called()
+        self.assertFalse(self.private.exists())
+        self.assertFalse((self.repo / "results").exists())
+
+    def test_bench_compare_forwards_to_the_script(self):
+        root = Path(compare.__file__).resolve().parent.parent
+        done = subprocess.run([sys.executable, str(root / "bench"), "compare", "--help"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("--set", done.stdout)
+        self.assertIn("--now", done.stdout)
+        done = subprocess.run([sys.executable, str(root / "bench"), "compare", "--dry-run"],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)  # the script's own exit code
+        self.assertIn("ORG/NAME is required", done.stderr)
+        done = subprocess.run([sys.executable, str(root / "bench"), "--help"], capture_output=True, text=True)
+        self.assertRegex(done.stdout, r"(?m)^ +compare +measure one model")
 
     def test_file_and_mlx_cache_reach_mac_launch(self):
         self.published_mlx()
@@ -1860,6 +1982,8 @@ class CompareTest(unittest.TestCase):
 class PhoneCompareTest(unittest.TestCase):
     """Phones run the model list's own rows for the device, with the Android size line checked first."""
     cli = CompareTest.cli
+    no_local_tools = CompareTest.no_local_tools
+    printed_command = CompareTest.printed_command
 
     def setUp(self):
         CompareTest.setUp(self)
@@ -2220,6 +2344,35 @@ class PhoneCompareTest(unittest.TestCase):
             rc, _, error = self.cli("test/toy", "--set", "w8", "--device", "s26", "--dry-run", *extra)
             self.assertEqual(rc, 2)
             self.assertIn(word, error)
+
+    def test_phone_needs_no_local_tool(self):
+        self.no_local_tools()
+        rc, output, error = self.dry("iphone18pro")
+        self.assertEqual(rc, 0, error)
+        self.assertIn("scripts/dashboard_job.py iphone18pro --cells", output)
+        # An Android phone needs one thing of the user's own: the largest file it has run.
+        rc, _, error = self.dry("s26")
+        self.assertEqual(rc, 2)
+        self.assertIn("BENCH_PHONE_SIZE_LINE", error)
+        with patch.dict(os.environ, {"BENCH_PHONE_SIZE_LINE": str(self.size_line)}):
+            rc, output, error = self.dry("s26")
+            self.assertEqual(rc, 0, error)
+            command = self.printed_command(output, "Queue")
+            self.assertIn(str(self.repo / "scripts/dashboard_job.py"), command)
+            self.assertNotIn("band_queue", output)
+            # The real start: the job's own dry run, then the job, both from this repository.
+            with patch.object(compare.sys, "platform", "darwin"), patch.object(compare.subprocess, "run") as run, \
+                    patch.object(compare.subprocess, "Popen", return_value=Mock(pid=7)) as popen:
+                rc, output, error = self.cli("test/toy", "--set", "w8", "--device", "s26")
+        self.assertEqual(rc, 0, error)
+        self.assertEqual(run.call_args.args[0], [*popen.call_args.args[0], "--dry-run"])
+        self.assertIn(str(self.repo / "scripts/dashboard_job.py"), popen.call_args.args[0])
+        self.assertIn("Sitting pid: 7", output)
+
+    def test_phone_refuses_now(self):
+        rc, _, error = self.cli("test/toy", "--set", "w8", "--device", "s26", "--dry-run", "--now")
+        self.assertEqual(rc, 2)
+        self.assertIn("--now", error)
 
     def test_submit_phone_checks_the_job_dry_run_first(self):
         plan = self.work / "plan"

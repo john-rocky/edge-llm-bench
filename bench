@@ -13,6 +13,8 @@
   ./bench profile <cells-file> [--campaign NAME] [--max-num-tokens A,B,C] [--allow-large-context]
                   # LiteRT-LM per-op profiling: control + --enable_profiling pair per cell
                   # -> <campaign>/profiles/PROFILE.md (android/bench/run_profile.py)
+  ./bench compare <ORG/NAME> [--set w8|w4|...] [--device m4max|s26|...] [--dry-run]
+                  # one model's files of the same bits across runtimes, on this Mac or a phone (docs/compare.md)
   ./bench pair check|table|quote-check ...
   ./bench release-watch
   ./bench pin-watch [--index PATH_OR_URL] [--json]
@@ -235,6 +237,10 @@ def main():
     if forwarded[:1] == ["pair"]:
         from pair import main as pair_main
         return pair_main(forwarded[1:])
+
+    sub.add_parser("compare", help="measure one model's files of the same bits across runtimes, on this Mac or a phone")
+    if forwarded[:1] == ["compare"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
 
     sub.add_parser("release-watch", help="compare upstream releases vs environment.lock.json pins")
     sub.add_parser("pin-watch", help="check published bundles against the weekly LiteRT-LM pins")

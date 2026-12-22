@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Compare a model's same-bits files in one session on one device.
 
-The Mac (--device m4max) runs the selected files through its timing queue. A phone (--device s26, pixel8a,
+docs/compare.md is the user's page. The Mac (--device m4max) runs the selected files in the foreground, or through its
+timing queue when the machine has one (--now starts at once all the same). A phone (--device s26, pixel8a,
 pixel11pro, iphone18pro) runs the model list's own rows for that device, byte for byte, as one ordinary
 dashboard-job sitting (scripts/dashboard_job.py --cells: preflight, hold, session anchor, admission), after the
 Android phone's size line is checked. A comparison's campaign folders hold compare.json, so the public summary
@@ -323,20 +324,46 @@ def yardstick():
     return path.resolve()
 
 
-def queue_command(label, campaign, plan, raw, summary, hold, released=True):
-    import dashboard_job  # this machine's queue tool lives outside the repo (BENCH_QUIET_TOOLS / LOCAL_PATHS)
-    queue = Path(dashboard_job.quiet_tools_dir() or ".").expanduser() / "band_queue.py"
-    lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
+def run_command(campaign, plan, raw, summary):
+    """The Mac runner over the plan's cells, with the staged inputs only."""
     home = plan / "models/.home"
     hf_home = home / ".cache/huggingface"
     cache = hf_home / "hub"
-    body = ["env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
+    return ["env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
             f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
             "HF_HUB_OFFLINE=1", "ROUNDS=1",
             sys.executable, str(ROOT / "scripts" / "run_mac_matrix.py"), str(plan / "compare.cells"),
             "--campaign", campaign, "--summary-dir", str(summary), "--cleanup-staged"]
+
+
+def run_direct(body, hold, directory):
+    """The comparison in the foreground, for a Mac without a timing queue: the runner's dry run, the run, then the
+    report. The first step that fails ends it -> that step's exit code."""
+    print(f"This takes up to {math.ceil(hold / 60)} minutes. Close heavy programs first: "
+          "other work on the CPU, the GPU or in memory changes the numbers.", flush=True)
+    for step, command in (("dry run", [*body, "--dry-run"]), ("run", body)):
+        print(f"Starting the {step}.", flush=True)
+        rc = subprocess.run(command, cwd=ROOT).returncode
+        if rc:
+            print(f"compare: the {step} ended with exit code {rc}; its records, if any: {directory}", file=sys.stderr)
+            return rc if rc > 0 else 128 - rc
+    report(directory, False)
+    return 0
+
+
+def queue_tool():
+    """This machine's timing queue, kept outside the repository (BENCH_QUIET_TOOLS, or "quiet_tools" in the untracked
+    ops/local-paths.json), or None."""
+    import dashboard_job
+    directory = dashboard_job.quiet_tools_dir()
+    tool = Path(directory).expanduser() / "band_queue.py" if directory else None
+    return tool if tool and tool.is_file() else None
+
+
+def queue_command(queue, body, label, hold, released=True):
+    lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
     return [sys.executable, str(queue), "add", "--lane", lane, "--kind", "bench",
             "--label", label, "--hold-max", str(hold), "--mem-need", "24",
             # The queue's status board shows this note as the entry's owner; COMPARE_OWNER names the caller.
@@ -829,7 +856,8 @@ def prepare_phone(args, data, model):
     platform = device["platform"]
     for given, why in ((args.file, "--file: a phone sitting runs the model list's files only"),
                        (args.private, "--private: a phone sitting writes its records as every dashboard-job sitting"),
-                       (args.fetch, "--fetch: stages Mac inputs only")):
+                       (args.fetch, "--fetch: stages Mac inputs only"),
+                       (args.now, "--now: for the Mac's queue; a phone run always starts at once")):
         if given:
             raise ValueError(why)
     anchor, rows, reasons = device_rows(data, model, args.set, platform)
@@ -925,16 +953,23 @@ def prepare(args):
             return
         if missing:
             names = "\n".join(f"  {file['runtime']} {file['model_id']} ({file['ref']})" for file in missing)
-            raise ValueError(f"missing or incomplete model inputs:\n{names}\nRun {fetch_command(args)} before queueing.")
-    command = queue_command(label, campaign, plan, raw, summary, hold_seconds(cells),
-                            released=not any(file.get("local") for file in files))
-    print(f"Queue: {shlex.join(command)}")
+            raise ValueError(f"missing or incomplete model inputs:\n{names}\nRun {fetch_command(args)} first.")
+    hold = hold_seconds(cells)
+    body = run_command(campaign, plan, raw, summary)
+    queue = None if args.now else queue_tool()
+    command = queue_command(queue, body, label, hold,
+                            released=not any(file.get("local") for file in files)) if queue else body
+    print(f"{'Queue' if queue else 'Run'}: {shlex.join(command)}")
     if args.dry_run:
         return
     if args.device in model.get("skip", {}) or any(f["bytes"] > device["max_file_bytes"] for f in files):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
-    yardstick()  # refuse before queueing, not seconds into the sitting
+    if not queue and sys.platform != "darwin":
+        raise ValueError("a Mac comparison runs on macOS; use --dry-run here")
+    yardstick()  # refuse before staging, not seconds into the sitting
     write_plan(plan, raw, campaign, cells, catalog, model, files, args.set, args.private, dropped)
+    if not queue:
+        return run_direct(body, hold, raw / campaign)
     print(f"Queue ID: {submit_queue(command)}")
 
 
@@ -1205,18 +1240,21 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--fetch", action="store_true",
-                      help="download missing model inputs to local storage, without queueing a sitting")
+                      help="download missing model inputs to local storage and measure nothing")
+    parser.add_argument("--now", action="store_true",
+                        help="on a Mac with a timing queue: run in the foreground at once instead of queueing")
     parser.add_argument("--report", nargs="?", const="", metavar="CAMPAIGN_DIR")
     args = parser.parse_args(argv)
     try:
         if args.report is not None:
-            if args.model or args.file or args.dry_run or args.fetch or bool(args.report) == bool(args.private):
+            if (args.model or args.file or args.dry_run or args.fetch or args.now
+                    or bool(args.report) == bool(args.private)):
                 parser.error("--report needs one campaign directory containing compare.json or --private")
             report(Path(args.report) if args.report else None, args.private)
         else:
             if not args.model:
                 parser.error("ORG/NAME is required")
-            prepare(args)
+            return prepare(args) or 0
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as exc:
         print(f"compare: {exc}", file=sys.stderr)
         return 2
