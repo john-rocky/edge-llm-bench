@@ -244,6 +244,18 @@
    "parameterCountB": 3.66
   },
   {
+   "id": "litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8",
+   "displayName": "NVIDIA Nemotron 3 Nano 4B (w8)",
+   "quantization": "body INT8 per channel, FLOAT32; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "litert-community/Nemotron-3-Nano-4B",
+   "hfFilePatterns": [
+    "Nemotron-3-Nano-4B_int8.litertlm"
+   ],
+   "primaryFile": "Nemotron-3-Nano-4B_int8.litertlm",
+   "onDiskSizeMB": 4127,
+   "parameterCountB": 3.97
+  },
+  {
    "id": "litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200",
    "displayName": "Qwen3.5-4B-3D-Coder (w4h8)",
    "quantization": "body INT4 block 32, FLOAT32; embedding INT8 per channel",
@@ -279,6 +291,19 @@
    "primaryFile": "Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
    "onDiskSizeMB": 2698,
    "parameterCountB": 4.66,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite",
+   "displayName": "Gemma 4 E4B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel; ple INT8 per channel",
+   "hfRepoId": "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite",
+   "hfFilePatterns": [
+    "gemma-4-E4B-it-ropecomposite.litertlm"
+   ],
+   "primaryFile": "gemma-4-E4B-it-ropecomposite.litertlm",
+   "onDiskSizeMB": 8208,
+   "parameterCountB": 8.0,
    "chatTemplateThinking": false
   },
   {
@@ -797,6 +822,18 @@
    "parameterCountB": 3.66
   },
   {
+   "id": "ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0",
+   "displayName": "NVIDIA Nemotron 3 Nano 4B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "ggml-org/Nemotron-3-Nano-4B-GGUF",
+   "hfFilePatterns": [
+    "Nemotron-3-Nano-4B-Q8_0.gguf"
+   ],
+   "primaryFile": "Nemotron-3-Nano-4B-Q8_0.gguf",
+   "onDiskSizeMB": 4234,
+   "parameterCountB": 3.97
+  },
+  {
    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf",
    "displayName": "Qwen3-4B (w4)",
    "quantization": "body Q4_0; embedding Q4_0",
@@ -844,6 +881,19 @@
    "primaryFile": "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf",
    "onDiskSizeMB": 2766,
    "parameterCountB": 4.66,
+   "chatTemplateThinking": false
+  },
+  {
+   "id": "ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0",
+   "displayName": "Gemma 4 E4B (w8)",
+   "quantization": "body Q8_0, BF16; embedding Q8_0; ple Q8_0",
+   "hfRepoId": "ggml-org/gemma-4-E4B-it-GGUF",
+   "hfFilePatterns": [
+    "gemma-4-E4B-it-Q8_0.gguf"
+   ],
+   "primaryFile": "gemma-4-E4B-it-Q8_0.gguf",
+   "onDiskSizeMB": 8031,
+   "parameterCountB": 8.0,
    "chatTemplateThinking": false
   },
   {
@@ -1297,6 +1347,18 @@
    "parameterCountB": 3.66
   },
   {
+   "id": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit",
+   "displayName": "NVIDIA Nemotron 3 Nano 4B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64; head 8-bit group 64",
+   "hfRepoId": "mlx-community/NVIDIA-Nemotron-3-Nano-4B-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 4223,
+   "parameterCountB": 3.97
+  },
+  {
    "id": "Qwen/Qwen3-4B-MLX-4bit",
    "displayName": "Qwen3-4B (w4)",
    "quantization": "body 4-bit group 128; embedding 4-bit group 128",
@@ -1343,6 +1405,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 2948,
    "parameterCountB": 4.66
+  },
+  {
+   "id": "mlx-community/gemma-4-e4b-it-8bit",
+   "displayName": "Gemma 4 E4B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64; ple 8-bit group 64",
+   "hfRepoId": "mlx-community/gemma-4-e4b-it-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 8881,
+   "parameterCountB": 8.0
   },
   {
    "id": "mlboydaisuke/granite-4.2-8b-MLX-w4e8",

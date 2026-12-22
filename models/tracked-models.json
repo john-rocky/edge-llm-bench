@@ -7758,7 +7758,14 @@
      "shards": 1,
      "bytes": 4126734336,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/litert-lm__litert-community_Nemotron-3-Nano-4B_Nemotron-3-Nano-4B_int8.litertlm__cpu__2026-12-22T162053.051620.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7769,7 +7776,14 @@
      "shards": 1,
      "bytes": 4233681088,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/llama.cpp__ggml-org_Nemotron-3-Nano-4B-GGUF_Nemotron-3-Nano-4B-Q8_0.gguf__cpu__2026-12-22T162106.682339.json"
+      }
+     }
     },
     {
      "runtime": "llama.cpp",
@@ -7846,7 +7860,14 @@
      "shards": 1,
      "bytes": 4223195521,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_NVIDIA-Nemotron-3-Nano-4B-8bit__cpu__2026-12-22T154209.553026.json"
+      }
+     }
     }
    ],
    "sets": {
@@ -10230,7 +10251,14 @@
      "shards": 1,
      "bytes": 8880976964,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_gemma-4-e4b-it-8bit__cpu__2026-12-22T154327.706603.json"
+      }
+     }
     }
    ],
    "sets": {

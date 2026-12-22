@@ -185,7 +185,12 @@ android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backe
 android litert-lm litert-community/granite-4.2-3b long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=granite-4.2-3b_int4.litertlm context-tokens=2048
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-1024-gen256 cooldown=300 file=granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf context-tokens=2048
 
-# --- NVIDIA Nemotron 3 Nano 4B w8: no rows, no file that passed the answer check: litert-lm, llama.cpp, mlx-swift
+# --- NVIDIA Nemotron 3 Nano 4B w8 ---
+#   litert-community/Nemotron-3-Nano-4B/Nemotron-3-Nano-4B_int8.litertlm revision 4359b2b7aba6 content 5e1060248e92
+#   ggml-org/Nemotron-3-Nano-4B-GGUF/Nemotron-3-Nano-4B-Q8_0.gguf revision 12f6af4d6fca content ca243f216a23
+android litert-lm litert-community/Nemotron-3-Nano-4B long-context-1024-gen256 backend=cpu cooldown=300 file=Nemotron-3-Nano-4B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android litert-lm litert-community/Nemotron-3-Nano-4B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=Nemotron-3-Nano-4B_int8.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
+android llama.cpp ggml-org/Nemotron-3-Nano-4B-GGUF long-context-1024-gen256 cooldown=300 file=Nemotron-3-Nano-4B-Q8_0.gguf context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Spark-X2.6-4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift. No file is made for it: its publisher is not yet checked
 

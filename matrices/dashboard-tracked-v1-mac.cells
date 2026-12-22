@@ -102,7 +102,16 @@ mac litert-lm litert-community/Qwen3.5-4B-3D-Coder/Qwen3.5-4B-3D-Coder_mixed_int
 
 # --- Gemma 4 E2B w8: no rows, no file that passed the answer check: litert-lm
 
-# --- Gemma 4 E4B w8: no rows, no file that passed the answer check: mlx-swift
+# --- Gemma 4 E4B w8 ---
+#   mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite.litertlm revision 5dc81c001fb1 content ff402935f111
+#   ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0.gguf revision 8903cb408c7d content 49008e7cc7ed
+#   mlx-community/gemma-4-e4b-it-8bit revision 4255b21bd9a9 content 9a5cf7b6e7da
+mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite/gemma-4-E4B-it-ropecomposite native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp ggml-org/gemma-4-E4B-it-GGUF/gemma-4-E4B-it-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e4b-it-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Gemma 4 26B A4B w4 ---
 #   litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it.litertlm revision 788bd329d7d4 content 458a7fef09df
