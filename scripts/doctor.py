@@ -8,6 +8,10 @@ runner silently picking up an out-of-repo yardstick, a bootstrap default tag
 three releases behind the published rows, and `bench matrix` "succeeding"
 with zero cells run.
 
+Where the released programs are enough, the fix is `./bench setup mac` or `./bench setup android`
+(scripts/bench_setup.py). Xcode and the vendored engines are checked only for a checkout that runs a
+program it built itself: they are for people who change the harness.
+
   ./bench doctor                       # common + mac; devices best-effort
   ./bench doctor --platform iphone     # device absence is then a failure
   ./bench doctor --platform ddp        # DDP lab phones: gcloud, huggingface_hub, the pinned engine files
@@ -21,6 +25,9 @@ import re
 import shutil
 import subprocess
 import sys
+
+import bench_setup
+import mac_program
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = os.path.join(ROOT, "ios", "BenchmarkApp")
@@ -50,21 +57,21 @@ def which(tool):
 
 def check_common():
     v = sys.version_info
-    check(OK if v >= (3, 10) else FAIL, f"python {v.major}.{v.minor}",
-          "" if v >= (3, 10) else "need >= 3.10")
+    check(OK if v >= (3, 9) else FAIL, f"python {v.major}.{v.minor}",
+          "" if v >= (3, 9) else "need >= 3.9; macOS brings one: /usr/bin/python3 ./bench ...")
     try:
         import matplotlib  # noqa: F401
         check(OK, "matplotlib (charts)")
     except ImportError:
-        check(WARN, "matplotlib (charts)", "pip install matplotlib — only generate_charts.py needs it")
+        check(SKIP, "matplotlib (charts)", "pip install matplotlib — only generate_charts.py needs it")
     tok = os.environ.get("HF_TOKEN") or os.path.exists(
         os.path.expanduser("~/.cache/huggingface/token"))
-    check(OK if tok else WARN, "HF auth",
+    check(OK if tok else SKIP, "HF auth",
           "" if tok else "public models download anonymously; gated ones (Gemma) need `hf auth login`")
     st = os.statvfs(ROOT)
     free_gb = st.f_bavail * st.f_frsize / 1e9
     check(OK if free_gb > 20 else WARN, f"disk free {free_gb:.0f} GB",
-          "" if free_gb > 20 else "multi-GB models + a ~10 GB build tree land here")
+          "" if free_gb > 20 else "the model files take several GB per model")
 
 
 # ---------- mac ----------
@@ -80,16 +87,58 @@ def newest_lock_litert_tag():
 
 
 def check_mac(required):
+    lvl = FAIL if required else WARN
+    try:
+        bench_setup.check_mac("./bench doctor")
+    except bench_setup.Stop as exc:
+        check(lvl if required or sys.platform == "darwin" else SKIP, "this computer", str(exc))
+        return
+    try:
+        program = mac_program.find(ROOT)
+    except ValueError as exc:
+        check(lvl, "mac yardstick", str(exc))
+        return
     # the ONNX Runtime GenAI cells' own venv (docs/ortgenai-arm-v1.md), before the yardstick checks
     # (those cells need no Xcode and no yardstick). Advisory: without it those cells log SKIPPED
     # reason=ortgenai-venv-missing, the rest of the sitting runs.
     ort_py = os.path.expanduser(os.environ.get("ORTGENAI_PYTHON",
                                                os.path.join("~", ".venvs", "ortgenai-0.17.1", "bin", "python")))
-    check(OK if os.access(ort_py, os.X_OK) else WARN, "onnxruntime-genai venv",
+    check(OK if os.access(ort_py, os.X_OK) else SKIP, "onnxruntime-genai venv",
           ort_py if os.access(ort_py, os.X_OK) else
           f"no python at {ort_py} - the onnxruntime-genai cells log SKIPPED; python3 -m venv that dir and "
           "pip install onnxruntime-genai==0.17.1 onnxruntime==1.30.0 onnxruntime-ep-webgpu==0.4.0 "
           "huggingface_hub onnx jsonschema (docs/ortgenai-arm-v1.md)")
+    if program and program.source == "own build":
+        check_build_tools(required)
+    else:
+        check(SKIP, "build tools", "Xcode is only for changing the program itself: docs/setup.md, "
+                                   "\"Build the program yourself\"")
+    if program is None:
+        check(lvl, "mac yardstick", "no benchmark program here yet — run ./bench setup mac")
+        return
+    rc, out = run([str(program.path), "version"])
+    flavor = re.search(r"flavor=(\S+)", out)
+    flavor = flavor.group(1) if flavor else "unknown"
+    if rc == 0 and flavor in ("full", "mac-release"):
+        where = os.path.relpath(program.path, ROOT) if str(program.path).startswith(ROOT) else program.path
+        check(OK, "mac yardstick", f"{where} ({program.source})")
+    else:
+        check(lvl, "mac yardstick",
+              f"{program.path}: flavor={flavor}, exit code {rc} — llama-cpp etc. may be compiled out; run "
+              "./bench setup mac" + ("" if program.source == "release" else f" and remove this one ({program.source})"))
+    found = mac_program.versions(program.pins)
+    other = mac_program.other_pins(found, ROOT)
+    check(OK if found and not other else WARN, "engine versions",
+          mac_program.engines_line(found, ROOT) if found else
+          f"{program.pins} cannot be read — the records will name no engine version")
+    if other and program.source == "release":
+        newest = mac_program.folder_name(mac_program.released_archive(ROOT)[2])
+        if program.path.parent.name != newest:
+            check(WARN, "newer program", "releases/index.json names a newer one — run ./bench setup mac")
+    check_coreai_bundles()
+
+
+def check_build_tools(required):
     if not which("xcodebuild"):
         check(FAIL if required else WARN, "xcodebuild", "install Xcode (27 beta era; see docs/OPERATIONS.md)")
         return
@@ -117,20 +166,8 @@ def check_mac(required):
         elif have:
             check(OK, "LiteRT-LM vendored tag", have)
 
-    dd = os.environ.get("DD_MAC", os.path.join(ROOT, ".build", "dd-mac"))
-    ys = os.environ.get("YS_BIN", os.path.join(dd, "Build", "Products", "Release", "yardstick"))
-    if not os.access(ys, os.X_OK):
-        check(FAIL if required else WARN, "mac yardstick",
-              f"no binary at {ys} — run scripts/build_yardstick_mac.sh (~15-30 min first time)")
-        return
-    rc, out = run([ys, "version"])
-    flavor = re.search(r"flavor=(\S+)", out)
-    flavor = flavor.group(1) if flavor else "unknown"
-    if flavor == "full":
-        check(OK, "mac yardstick", out.strip().split("\n")[0])
-    else:
-        check(FAIL if required else WARN, "mac yardstick",
-              f"flavor={flavor} — llama-cpp etc. compiled out; rebuild via scripts/build_yardstick_mac.sh")
+
+def check_coreai_bundles():
     # Core AI bundles are side-loaded (docs/dashboard-cells-v1.md "Core AI arm (v2)");
     # the dashboard's three Qwen3 folders. Advisory only: a missing folder is a
     # SKIPPED cell in the Mac runner, never a refused sitting.
@@ -143,7 +180,7 @@ def check_mac(required):
     if len(have) == len(want):
         check(OK, "core-ai bundles", f"{len(have)}/{len(want)} staged under {cdir}")
     else:
-        check(WARN, "core-ai bundles",
+        check(WARN if have else SKIP, "core-ai bundles",
               f"{len(have)}/{len(want)} staged under {cdir} — missing "
               f"{', '.join(d for d in want if d not in have)} (those cells log SKIPPED; "
               "staging recipe in docs/dashboard-cells-v1.md)")
@@ -156,7 +193,7 @@ def check_mac(required):
     if len(have) == len(want):
         check(OK, "core-ai stock bundles", f"{len(have)}/{len(want)} staged under {cdir}")
     else:
-        check(WARN, "core-ai stock bundles",
+        check(WARN if have else SKIP, "core-ai stock bundles",
               f"{len(have)}/{len(want)} staged under {cdir} — missing "
               f"{', '.join(d for d in want if d not in have)} (those cells log SKIPPED; "
               "staging and the specialization before a sitting in docs/coreai-arm-v1.md)")
@@ -192,7 +229,7 @@ def check_iphone(required):
 def check_android(required):
     lvl = FAIL if required else WARN
     if not which("adb"):
-        check(lvl, "adb", "install platform-tools")
+        check(lvl, "adb", "install platform-tools: https://developer.android.com/tools/releases/platform-tools")
         return
     rc, out = run(["adb", "devices"])
     devs = [ln.split()[0] for ln in out.strip().split("\n")[1:]
@@ -210,26 +247,29 @@ def check_android(required):
         import huggingface_hub  # noqa: F401
         check(OK, "huggingface_hub", "installed")
     except ImportError:
-        check(lvl, "huggingface_hub",
-              "python3 -m pip install huggingface_hub (the driver downloads models on the host)")
+        check(lvl, "huggingface_hub", "python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && "
+                                      "pip install huggingface_hub (the driver downloads models on the host)")
     base = ["adb"] + (["-s", serial] if serial else [])
-    for binname, source in (
-            ("litert_lm_main", "android/bin/ or the GitHub release assets"),
-            ("llama-cli", "android/scripts/fetch_llama_android.sh"),
+    try:
+        pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+        gpu_build = pins["android_pins"]["litert-lm"] + "-pregpu"
+    except (OSError, ValueError, KeyError) as exc:
+        check(lvl, "android/engine-pins.json", f"cannot be read: {exc!r}")
+        return
+    setup = "run ./bench setup android"
+    for binname, missing, fix in (
+            ("litert_lm_main", lvl, setup),
+            ("llama-cli", lvl, setup),
+            (f"engines/{gpu_build}/litert_lm_main", lvl, setup),
             # the ONNX Runtime GenAI runtime dir (onnxruntime-genai rows): ortgenai_run + the AARs' libraries
-            ("ortgenai/ortgenai_run", "android/ortgenai/build_android.sh, then push android/bin/ortgenai-0.17.0/ "
-                                      "to /data/local/tmp/llmbench/ortgenai/")):
+            ("ortgenai/ortgenai_run", SKIP, "only the onnxruntime-genai rows need it: android/ortgenai/build_android.sh, "
+                                            "then push android/bin/ortgenai-0.17.0/ to /data/local/tmp/llmbench/ortgenai/")):
         rc, out = run(base + ["shell", "sha256sum", f"/data/local/tmp/llmbench/{binname}"])
         if rc != 0 or "No such file" in out:
-            check(lvl, f"{binname} on device",
-                  f"not pushed — android/README.md; binaries: {source}")
+            check(missing, f"{binname} on device", f"not on the phone — {fix}")
             continue
         sha = out.split()[0]
-        try:
-            pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
-            known = json.dumps(pins).find(sha) >= 0
-        except OSError:
-            known = False
+        known = json.dumps(pins).find(sha) >= 0
         check(OK if known else WARN, f"{binname} on device",
               sha[:12] + ("" if known else " — sha not in android/engine-pins.json; rows will stamp 'unknown'"))
 

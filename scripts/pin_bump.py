@@ -167,17 +167,29 @@ def matrix_edits(root, files, old, target):
     return edits, counts
 
 
-def download_archive(release_tag, row, path):
-    name = row["name"]
-    url = f"{RELEASE_DOWNLOAD}/{quote(release_tag, safe='')}/{quote(name, safe='')}"
-    remaining = row["bytes"]
+def download(url, name, size, digest, path, progress=None):
+    """Write url to the new file `path` and check it. size None: the server's own Content-Length, if it sends one.
+    progress(bytes so far, size) is called after each piece."""
+    done = 0
     with urlopen(url, timeout=60) as response, path.open("xb") as dest:
+        if size is None:
+            size = int(response.headers.get("Content-Length") or 0) or None
         while chunk := response.read(1 << 20):
-            remaining -= len(chunk)
-            require(remaining >= 0, f"{name}: exceeds indexed size")
+            done += len(chunk)
+            require(size is None or done <= size, f"{name}: exceeds indexed size")
             dest.write(chunk)
-    require(remaining == 0 and sha256_file(path) == row["sha256"].lower(),
-            f"{name}: archive size or SHA-256 differs from index")
+            if progress:
+                progress(done, size)
+    require(size is None or done == size, f"{name}: the download stopped after {done} of {size} bytes")
+    require(sha256_file(path) == digest.lower(), f"{name}: SHA-256 differs from index")
+
+
+def release_url(release_tag, name):
+    return f"{RELEASE_DOWNLOAD}/{quote(release_tag, safe='')}/{quote(name, safe='')}"
+
+
+def download_archive(release_tag, row, path):
+    download(release_url(release_tag, row["name"]), row["name"], row["bytes"], row["sha256"], path)
 
 
 def stage_android(stage, archive, label, target, pregpu):

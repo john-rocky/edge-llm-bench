@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""gtimeout for a Mac without Homebrew's coreutils: gtimeout [--kill-after=SECONDS] SECONDS COMMAND [ARG...]
+
+bench and bench_matrix_mac.sh put this folder last on PATH, so an installed gtimeout always goes first. Like the
+original it stops the command's whole process group with SIGTERM, then SIGKILL after --kill-after, and exits with
+124 on a timeout, 126 or 127 when the command cannot start, 128 + N when signal N ended it. Ctrl-C reaches the
+command too.
+"""
+import os
+import signal
+import subprocess
+import sys
+
+FORWARDED = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+def main(argv):
+    kill_after = None
+    if argv and argv[0].startswith("--kill-after="):
+        kill_after = float(argv.pop(0).split("=", 1)[1])
+    if len(argv) < 2 or argv[0].startswith("-"):
+        print(__doc__.split("\n")[0], file=sys.stderr)
+        return 125
+    seconds, command = float(argv[0]), argv[1:]
+    try:
+        child = subprocess.Popen(command, preexec_fn=os.setpgrp)
+    except OSError as exc:
+        print(f"gtimeout: {command[0]}: {exc.strerror}", file=sys.stderr)
+        return 127 if isinstance(exc, FileNotFoundError) else 126
+
+    def stop(number):
+        try:
+            os.killpg(child.pid, number)
+        except ProcessLookupError:
+            pass
+
+    for number in FORWARDED:
+        if signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, lambda received, _frame: stop(received))
+    try:
+        code = child.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        stop(signal.SIGTERM)
+        try:
+            child.wait(timeout=kill_after)
+        except subprocess.TimeoutExpired:
+            stop(signal.SIGKILL)
+            child.wait()
+            return 137
+        return 124
+    return code if code >= 0 else 128 - code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

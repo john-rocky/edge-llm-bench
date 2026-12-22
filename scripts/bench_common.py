@@ -173,10 +173,28 @@ def atomic_write(path, mode="w", **kwargs):
 
 import json as _json
 import os as _os
+import subprocess as _subprocess
 
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 BANDWIDTH_JSON = _os.path.join(_ROOT, "devices", "memory-bandwidth.json")
 ARTIFACT_BYTES_JSON = _os.path.join(_ROOT, "models", "artifact-bytes.json")
+
+
+def left_out_records(root):
+    """The committed files of results/raw that this clone keeps off the disk (the README's small clone is a sparse
+    checkout without them), as repo paths. Empty in a full clone and outside git."""
+    try:
+        listed = _subprocess.run(["git", "-C", str(root), "ls-files", "-t", "-z", "--", "results/raw"],
+                                 stdout=_subprocess.PIPE, stderr=_subprocess.DEVNULL)
+    except OSError:
+        return set()
+    if listed.returncode:
+        return set()
+    return {_os.fsdecode(entry[2:]) for entry in listed.stdout.split(b"\0") if entry.startswith(b"S ")}
+
+
+# What a command that needs every record says in such a clone.
+GET_ALL_RECORDS = "run `git sparse-checkout disable` first (it downloads every record, about 1 GB)"
 
 
 def _load_json(path):

@@ -56,7 +56,7 @@ SUMMARY = os.path.join(ROOT, "results", "summary")
 def rebuild_summary():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import build_summary
-    build_summary.main()
+    build_summary.main([])  # its own arguments, never this command's
 
 
 def load_csv(name):

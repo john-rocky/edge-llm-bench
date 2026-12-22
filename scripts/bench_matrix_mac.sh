@@ -10,8 +10,9 @@
 # backend=; capture files are keyed on both. Gate off in round mode.
 #   ROUNDS=8 RUNS=2 BASE_COOLDOWN=10 scripts/bench_matrix_mac.sh run <cells>
 #
-# Binary resolution: $YS_BIN -> $DD_MAC/Build/Products/Release/yardstick
-# (scripts/build_yardstick_mac.sh) -> error. The runner REFUSES the spm-lite
+# Binary resolution (scripts/mac_program.py): $YS_BIN -> $DD_MAC/Build/Products/Release/yardstick
+# (scripts/build_yardstick_mac.sh) -> the release `./bench setup mac` unpacked
+# (.build/downloaded/) -> error. The runner REFUSES the spm-lite
 # flavor (SwiftPM build; four runtimes compiled out — silently wrong matrix)
 # unless YS_ALLOW_SPM=1.
 #
@@ -78,16 +79,20 @@ case "${BENCH_EXTRA_CATALOG:-}" in
   *) export BENCH_EXTRA_CATALOG="$REPO/$BENCH_EXTRA_CATALOG" ;;
 esac
 . "$REPO/scripts/lib/matrix_common.sh"
+command -v gtimeout >/dev/null || PATH="$PATH:$REPO/scripts/lib/stand-in"
 
 # Repo-local build dir: an out-of-repo default (~/bench-dd-mac) let a fresh
 # clone silently run whatever stale yardstick another checkout had built —
 # an unpinned harness under this clone's protocol (2026-08-26 rehearsal).
 DD_MAC="${DD_MAC:-$REPO/.build/dd-mac}"
-YS="${YS_BIN:-$DD_MAC/Build/Products/Release/yardstick}"
+# Which program runs, and the engine-pins.json of that same program: scripts/mac_program.py.
+YS="" YS_PINS=""
+{ read -r YS; read -r YS_PINS; } < <(DD_MAC="$DD_MAC" python3 "$REPO/scripts/mac_program.py" 2>/dev/null)
+YS="${YS:-${YS_BIN:-$DD_MAC/Build/Products/Release/yardstick}}"   # none: check_binary names this path
 # Engine-pin witness: without this the CLI stamps nothing and rows read
 # "pre-stamp" (found 2026-08-27 — the convention lived in the lockfile but
-# no runner wired it). stamp_engine_pins.sh regenerates the file at build.
-export BENCH_ENGINE_PINS_FILE="${BENCH_ENGINE_PINS_FILE:-$REPO/ios/BenchmarkApp/Vendored/engine-pins.json}"
+# no runner wired it). stamp_engine_pins.sh regenerates an own build's file at build.
+export BENCH_ENGINE_PINS_FILE="${BENCH_ENGINE_PINS_FILE:-${YS_PINS:-$REPO/ios/BenchmarkApp/Vendored/engine-pins.json}}"
 DEFAULT_RUNS="${RUNS:-4}"
 BASE_COOLDOWN="${BASE_COOLDOWN:-30}"
 CAMPAIGN="${CAMPAIGN:-$(date +%F)-mac-matrix}"
@@ -254,10 +259,10 @@ model_launch_env(){
 
 run_ys_cell(){
   # One capture attempt for the current loop cell (bash dynamic scope: rt/mid/
-  # task_arg/runs/extra/slug are run_cell locals). Wrapped in gtimeout when
-  # present (CELL_TIMEOUT, default 1800 s): a litert cell can hang at teardown
-  # after its records are on disk (CLAUDE.md), and a hung launch must not stall
-  # the session — the records already appended stand.
+  # task_arg/runs/extra/slug are run_cell locals). Wrapped in gtimeout, or its
+  # stand-in where coreutils is not installed (CELL_TIMEOUT, default 1800 s): a litert
+  # cell can hang at teardown after its records are on disk (CLAUDE.md), and a hung
+  # launch must not stall the session — the records already appended stand.
   local -a to=()
   local -a launch_env=()
   model_launch_env
@@ -603,7 +608,7 @@ running(){ # <ERE> -> the first process whose command line (argv joined by space
 }
 
 check_binary(){
-  [ -x "$YS" ] || { echo "no yardstick at $YS — run scripts/build_yardstick_mac.sh" >&2; exit 1; }
+  [ -x "$YS" ] || { echo "no yardstick at $YS: run ./bench setup mac (or build one: docs/setup.md)" >&2; exit 1; }
   local ver flavor
   ver="$("$YS" version 2>/dev/null || true)"
   flavor="$(sed -n 's/.*flavor=\([a-z-]*\).*/\1/p' <<<"$ver")"

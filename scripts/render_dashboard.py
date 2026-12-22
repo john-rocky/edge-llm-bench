@@ -64,8 +64,8 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (DEVICE_DISPLAY, atomic_write, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, logical_model)
+from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, atomic_write, bandwidth_ceiling,  # noqa: E402
+                          bandwidth_utilization, fmt_bw, left_out_records, logical_model)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
@@ -765,6 +765,11 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true",
                     help="render into a temp dir only (CI: the script runs on the shipped raw)")
     args = ap.parse_args(argv)
+    if args.raw_dir is None and any(path.endswith("/SESSION.json") for path in left_out_records(ROOT)):
+        # Without these files a sitting that failed its admission would read as admitted.
+        print(f"render_dashboard: the page needs each session's SESSION.json in results/raw: {GET_ALL_RECORDS}",
+              file=sys.stderr)
+        return 2
     cells_arg = args.cells if args.cells else os.path.join(ROOT, DEFAULT_CELLS)
     if isinstance(cells_arg, list) and len(cells_arg) == 1:
         cells_arg = cells_arg[0]

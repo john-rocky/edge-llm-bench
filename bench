@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """bench — the operations entrypoint for the standing matrix.
 
+  ./bench setup   mac | android [--serial SERIAL]   # the released programs, nothing to build (docs/setup.md)
+  ./bench doctor  [--platform mac|iphone|android|ddp]   # what is missing, with the fix
   ./bench matrix  <cells-file> [--platform mac|iphone|android] [--campaign NAME]
   ./bench matrix  <cells-file> --ddp <DDP device id> [--campaign NAME] [--dry-run]   # android/ddp/run_ddp.py
                   [--project <Cloud project>] [--bucket gs://<bucket>]   # default: $BENCH_DDP_PROJECT /
@@ -39,11 +41,18 @@ phone; docs/dashboard-autopilot-v1.md section 10.
 import argparse
 import datetime
 import os
+import shutil
 import subprocess
 import sys
 
+if sys.version_info < (3, 9):
+    sys.exit("bench needs Python 3.9 or newer and this is {}.{} ({}). On a Mac: /usr/bin/python3 ./bench ...".format(
+        sys.version_info[0], sys.version_info[1], sys.executable))
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+if not shutil.which("gtimeout"):  # GNU coreutils' name on a Mac; every command below finds the stand-in
+    os.environ["PATH"] = os.environ.get("PATH", os.defpath) + os.pathsep + os.path.join(ROOT, "scripts", "lib", "stand-in")
 
 PY = sys.executable
 
@@ -241,6 +250,10 @@ def main():
     sub.add_parser("compare", help="measure one model's files of the same bits across runtimes, on this Mac or a phone")
     if forwarded[:1] == ["compare"]:
         return subprocess.call([PY, os.path.join(ROOT, "scripts", "compare.py"), *forwarded[1:]])
+
+    sub.add_parser("setup", help="get the released programs for this Mac or an attached Android phone")
+    if forwarded[:1] == ["setup"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "bench_setup.py"), *forwarded[1:]])
 
     sub.add_parser("release-watch", help="compare upstream releases vs environment.lock.json pins")
     sub.add_parser("pin-watch", help="check published bundles against the weekly LiteRT-LM pins")

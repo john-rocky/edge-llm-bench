@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Which yardstick program a Mac run uses, and which engine versions its records name.
+
+compare.py, doctor.py and bench_matrix_mac.sh all ask here. The order:
+
+  1. $YS_BIN
+  2. this checkout's own build: $DD_MAC, else .build/dd-mac (scripts/build_yardstick_mac.sh)
+  3. the released program that `./bench setup mac` unpacked: .build/downloaded/<archive name>/
+
+A record's engine versions come from the program that ran. A released program carries them in the engine-pins.json
+beside it, also when $YS_BIN names it; an own build has them in ios/BenchmarkApp/Vendored/engine-pins.json.
+BENCH_ENGINE_PINS_FILE, when set, names the file for either.
+
+  python3 scripts/mac_program.py     # two lines for the shell runner: the program, its engine-pins.json
+"""
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from typing import NamedTuple
+
+ROOT = Path(__file__).resolve().parents[1]
+SETUP = "./bench setup mac"
+PLATFORM = "macos-arm64"
+# The program's engine-pins.json keys, as the reports name them.
+NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "mlx-swift-lm"}
+
+
+class Program(NamedTuple):
+    path: Path
+    pins: Path
+    source: str  # "YS_BIN", "own build" or "release"
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def release_root(root=ROOT):
+    return Path(root) / ".build" / "downloaded"
+
+
+def pinned_tag(root=ROOT):
+    """The LiteRT-LM version this checkout measures on a Mac."""
+    return read_json(Path(root) / "environment.lock.json")["arms"]["litert-lm"]["mac"]["tag"]
+
+
+def version_key(tag):
+    return [int(part) for part in re.findall(r"\d+", tag)]
+
+
+def released_archive(root=ROOT):
+    """(version, release, archive) of releases/index.json for the pinned LiteRT-LM version; when no release carries it
+    yet, for the newest older one."""
+    index = read_json(Path(root) / "releases" / "index.json")
+    if index["schema"] != 1:
+        raise ValueError(f"releases/index.json has schema {index['schema']}, this checkout reads 1")
+    pinned = pinned_tag(root)
+    builds = {tag: variants["standard"] for tag, variants in index["latest"].get(PLATFORM, {}).items()
+              if "standard" in variants and version_key(tag) <= version_key(pinned)}
+    if not builds:
+        raise ValueError(f"releases/index.json names no Mac program for LiteRT-LM {pinned} or older")
+    version = max(builds, key=version_key)
+    release = next(r for r in index["releases"] if r["tag"] == builds[version]["tag"])
+    archives = [a for a in release["archives"] if a["name"] in builds[version]["archives"]]
+    return version, release, next((a for a in archives if a.get("default")), archives[0])
+
+
+def folder_name(archive):
+    return archive["name"][:-len(".tar.gz")]
+
+
+def unpacked(root=ROOT):
+    """The released program to run: the archive this checkout's index names, else the one set up last (a checkout
+    that moved on keeps running the program it has). None without one."""
+    folders = [f for f in release_root(root).glob("[!.]*") if (f / "yardstick").is_file()]
+    if not folders:
+        return None
+    try:
+        wanted = release_root(root) / folder_name(released_archive(root)[2])
+    except (OSError, ValueError, KeyError, StopIteration, IndexError):
+        wanted = None
+    return wanted if wanted in folders else max(folders, key=lambda f: f.stat().st_mtime)
+
+
+def find(root=ROOT, env=None):
+    """The Program a Mac run uses, or None when there is none. A $YS_BIN that names no file is an error."""
+    env = os.environ if env is None else env
+    root = Path(root)
+    given = env.get("YS_BIN")
+    if given:
+        path, source = Path(given).expanduser(), "YS_BIN"
+        if not path.is_file():
+            raise ValueError(f"YS_BIN names no file: {path}. Correct it, or unset it and run {SETUP}")
+    else:
+        path = Path(env.get("DD_MAC") or root / ".build" / "dd-mac") / "Build" / "Products" / "Release" / "yardstick"
+        source = "own build"
+        if not path.is_file():
+            folder = unpacked(root)
+            if folder is None:
+                return None
+            path, source = folder / "yardstick", "release"
+    path = path.resolve()
+    beside = path.parent / "engine-pins.json"
+    pins = (Path(env["BENCH_ENGINE_PINS_FILE"]) if env.get("BENCH_ENGINE_PINS_FILE") else
+            beside if beside.is_file() else root / "ios" / "BenchmarkApp" / "Vendored" / "engine-pins.json")
+    return Program(path, pins, source)
+
+
+def runner_env(program):
+    """NAME=VALUE for the shell runner, so that it runs this program with its own versions. The runner finds this
+    checkout's build itself."""
+    if program is None or program.source == "own build":
+        return []
+    return [f"YS_BIN={program.path}", f"BENCH_ENGINE_PINS_FILE={program.pins}"]
+
+
+def versions(pins_file):
+    """{engine: version} of an engine-pins.json for the engines a comparison runs; {} when it cannot be read."""
+    try:
+        pins = read_json(pins_file)
+        return {engine: pins[engine]["version"] for engine in NAMES if engine in pins}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def checkout_versions(root=ROOT):
+    """{engine: version} this checkout pins for the Mac; {} when its lock file cannot be read."""
+    try:
+        arms = read_json(Path(root) / "environment.lock.json")["arms"]
+        return {"litert-lm": arms["litert-lm"]["mac"]["tag"], "llama.cpp": arms["llama.cpp"]["tag"],
+                "mlx-swift": arms["mlx-swift-lm"]["mac"]["revision"]}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def text(found):
+    return ", ".join(f"{NAMES[engine]} {version[:9] if re.fullmatch('[0-9a-f]{40}', version) else version}"
+                     for engine, version in found.items())
+
+
+def other_pins(found, root=ROOT):
+    """"This checkout pins …" with the engines it pins at another version than `found`, or ""."""
+    pinned = checkout_versions(root)
+    other = {engine: version for engine, version in pinned.items() if found.get(engine) and found[engine] != version}
+    return f"This checkout pins {text(other)}." if other else ""
+
+
+def engines_line(found, root=ROOT):
+    """One line: the engine versions of a program or of its records, and what this checkout pins otherwise."""
+    named = {engine: found[engine] for engine in NAMES if found.get(engine)}
+    return f"{text(named) or 'not named'}. {other_pins(named, root)}".rstrip()
+
+
+def main():
+    try:
+        program = find()
+    except ValueError as exc:
+        print(f"mac_program: {exc}", file=sys.stderr)
+        return 1
+    if program is None:
+        print(f"mac_program: no benchmark program here yet: run {SETUP}", file=sys.stderr)
+        return 1
+    print(program.path)
+    print(program.pins)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

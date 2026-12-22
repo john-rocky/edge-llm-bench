@@ -20,10 +20,10 @@ Outputs (overwritten each run — derived data, raw stays canonical):
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
 this script is the bridge for pre-v1 records.
 """
-import argparse, csv, glob, json, os, sys
+import argparse, csv, glob, io, json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import atomic_write, corrected_engine  # noqa: E402
+from bench_common import GET_ALL_RECORDS, atomic_write, corrected_engine, left_out_records  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "results", "summary")
@@ -577,12 +577,29 @@ def as_csv_row(row):
     return {k: "" if v is None else str(v) for k, v in row.items()}
 
 
+def committed_rows(left_out):
+    """The committed summary's rows of the records in `left_out`: a clone without them on its disk keeps their rows
+    and adds its own, instead of writing a summary of its own rows alone."""
+    if not left_out:
+        return []
+    shown = subprocess.run(["git", "-C", ROOT, "show", "HEAD:results/summary/device-runs.csv"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if shown.returncode:
+        sys.exit("build_summary: this clone leaves out results/raw and its committed summary cannot be read, so "
+                 f"nothing is written: {GET_ALL_RECORDS}")
+    rows = [{field: row.get(field) or "" for field in DEVICE_FIELDS}
+            for row in csv.DictReader(io.StringIO(shown.stdout.decode("utf-8"), newline=""))
+            if row["source"] in left_out]
+    print(f"results/raw is not in this clone: kept {len(rows)} rows of the committed summary")
+    return rows
+
+
 def build_device(raw_dirs=None, out_dir=None):
     """Public device-runs.csv: ordinary device rows under this tree's results/raw
     or the --raw-dir dirs, written into results/summary or --out-dir."""
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
-    rows = []
+    rows = committed_rows(left_out_records(ROOT)) if raw_dirs is None else []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
     for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=True):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)

@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""Get the benchmark programs of a published release: no Xcode, no NDK, no build.
+
+  ./bench setup mac                                     # the Mac program -> .build/downloaded/<archive name>/
+  ./bench setup android [--serial SERIAL] [--replace]   # the engines -> android/bin/, then onto one attached phone
+
+What to fetch, its size and its SHA-256 come from this checkout: releases/index.json for the LiteRT-LM version it
+pins, and environment.lock.json and android/engine-pins.json for the phone's files. A second call finds the files,
+checks them and changes nothing. A build that is there and differs from its pin is never written over; --replace
+allows it on the phone. Whatever stops the command is one line that says what to do, with exit code 2.
+"""
+import argparse
+import contextlib
+import errno
+import fcntl
+from http.client import HTTPException
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+import tarfile
+import tempfile
+from typing import NamedTuple
+from urllib.error import HTTPError, URLError
+import zlib
+
+from bench_common import atomic_write
+import device_ids
+import mac_program
+import pin_bump
+
+ROOT = Path(__file__).resolve().parents[1]
+MIN_MACOS = "27.0"  # the yardstick target's deploymentTarget (ios/BenchmarkApp/project.yml)
+FIRST_MODEL = "Qwen/Qwen3-0.6B"
+ISSUES = "https://github.com/john-rocky/edge-llm-bench/issues"
+PHONE_DIR = "/data/local/tmp/llmbench"
+UNPACKED = 5  # an archive and its unpacked files together take less than this many times the archive's size
+FULL = (errno.ENOSPC, errno.EDQUOT)
+ENGINE_NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX Swift",
+                "coreai-models": "Core AI"}
+
+
+class Stop(Exception):
+    """The one line that ends the command."""
+
+
+def megabytes(size):
+    return f"{size / 1e6:.0f} MB"
+
+
+def shown(path, root):
+    return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+
+
+def output(command):
+    """The command's output, or None when it cannot run or fails."""
+    try:
+        done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                              text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+# ---------- download and unpack ----------
+
+def network_reason(exc, name, again):
+    """The one line for a download that failed on the way."""
+    if isinstance(exc, HTTPError):
+        what = (f"run `git pull` for the newest list of releases, then {again} again" if exc.code in (404, 410) else
+                f"run {again} again in a few minutes")
+        return f"The server answered {exc.code} for {name}: {what}."
+    reason = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return (f"This Python ({sys.executable}) cannot check web certificates. Use the one macOS brings: "
+                f"/usr/bin/python3 {again}")
+    return f"The download of {name} failed ({reason or type(exc).__name__}): check the network, then run {again} again."
+
+
+def progress_line():
+    """A counter for a terminal; None elsewhere."""
+    if not sys.stdout.isatty():
+        return None
+
+    def progress(done, size):
+        print(f"\r  {megabytes(done)}{f' of {megabytes(size)}' if size else ''}", end="\n" if done == size else "",
+              flush=True)
+    return progress
+
+
+def fetch(url, name, size, digest, folder, again):
+    """The checked archive as folder/name."""
+    path = folder / name
+    print(f"Downloading {name}{f' ({megabytes(size)})' if size else ''}", flush=True)
+    try:
+        pin_bump.download(url, name, size, digest, path, progress_line())
+    except ValueError as exc:
+        raise Stop(f"{exc}. Run {again} again; if it says the same, run `git pull` first.") from exc
+    except (OSError, HTTPException) as exc:
+        if getattr(exc, "errno", None) in FULL:
+            raise
+        raise Stop(network_reason(exc, name, again)) from exc
+    return path
+
+
+def unpack(archive, dest):
+    """The files below the archive's one top folder -> the new folder dest."""
+    dest.mkdir()
+    with tarfile.open(archive, "r:gz") as tar:
+        for member in tar:
+            parts = PurePosixPath(member.name).parts
+            if member.name.startswith("/") or ".." in parts or not (member.isdir() or member.isfile()):
+                raise ValueError(f"{archive.name}: unexpected member {member.name!r}")
+            target = dest.joinpath(*parts[1:])
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tar.extractfile(member) as source, target.open("xb") as copy:
+                shutil.copyfileobj(source, copy, 1 << 20)
+            target.chmod(0o755 if member.mode & 0o100 else 0o644)
+
+
+def need_disk(folder, size, again):
+    free = shutil.disk_usage(folder).free
+    if free < UNPACKED * size:
+        raise Stop(f"The disk has {megabytes(free)} free and this needs {megabytes(UNPACKED * size)}: "
+                   f"free some space, then run {again} again.")
+
+
+@contextlib.contextmanager
+def staging(parent):
+    """A folder beside the final one, for one setup at a time. What an ended setup left there is removed first."""
+    parent.mkdir(parents=True, exist_ok=True)
+    with (parent / ".setup.lock").open("w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stop("Another ./bench setup is running in this checkout: wait until it ends.") from None
+        for left in parent.glob(".setup-*"):
+            shutil.rmtree(left)
+        with tempfile.TemporaryDirectory(prefix=".setup-", dir=parent) as folder:
+            yield Path(folder)
+
+
+# ---------- mac ----------
+
+def check_mac(again):
+    """Everything the program needs of this computer, before anything is downloaded."""
+    if sys.platform != "darwin":
+        raise Stop("This is not a Mac. For an Android phone attached to this computer run ./bench setup android.")
+    if output(["sysctl", "-n", "hw.optional.arm64"]) != "1":
+        raise Stop("This Mac has an Intel processor and the program needs Apple silicon (M1 or later). "
+                   "An Android phone attached to it can be measured: ./bench setup android.")
+    # sw_vers, not platform.mac_ver(): an old Python build is told a compatibility version
+    version = output(["sw_vers", "-productVersion"]) or "unknown"
+    if mac_program.version_key(version) < mac_program.version_key(MIN_MACOS):
+        raise Stop(f"This Mac has macOS {version} and the program needs {MIN_MACOS} or newer: update it in System "
+                   f"Settings > General > Software Update, then run {again} again.")
+
+
+def damaged(folder):
+    """The first file of a released program's own list that is missing or differs, or None."""
+    try:
+        for line in (folder / "BUNDLE.sha256").read_text(encoding="utf-8").splitlines():
+            digest, name = line.split(maxsplit=1)
+            if not (folder / name).is_file() or pin_bump.sha256_file(folder / name) != digest:
+                return name
+    except (OSError, ValueError):
+        return "BUNDLE.sha256"
+    return None
+
+
+def program_version(path, pins):
+    """What `yardstick version` says: the proof that the program starts on this Mac."""
+    try:
+        ran = subprocess.run([str(path), "version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, text=True, timeout=120,
+                             env={**os.environ, "BENCH_ENGINE_PINS_FILE": str(pins)})
+        lines, code = ran.stdout.strip().splitlines(), ran.returncode
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        lines, code = [str(exc)], 1
+    if code or not lines:
+        raise Stop(f"The program is in place and does not start: {lines[-1] if lines else f'exit code {code}'}. "
+                   f"Please open an issue with this line: {ISSUES}")
+    return lines[0]
+
+
+def engines_text(release):
+    engines = release["engines"]
+    return ", ".join(name + (f" {engines[engine]['version']}" if engines[engine].get("version") else "")
+                     for engine, name in ENGINE_NAMES.items() if engine in engines)
+
+
+def setup_mac(root=ROOT):
+    again = mac_program.SETUP
+    check_mac(again)
+    version, release, archive = mac_program.released_archive(root)
+    pinned = mac_program.pinned_tag(root)
+    if version != pinned:
+        print(f"No Mac program for LiteRT-LM {pinned} is published yet: taking {version}, the newest one there is.")
+    releases = mac_program.release_root(root)
+    folder = releases / mac_program.folder_name(archive)
+    if folder.exists():
+        broken = damaged(folder)
+        if broken:
+            raise Stop(f"{shown(folder, root)} is damaged ({broken}): delete that folder, then run {again} again.")
+        print("Already here, nothing downloaded.")
+    else:
+        with staging(releases) as stage:
+            need_disk(stage, archive["bytes"], again)
+            packed = fetch(pin_bump.release_url(release["tag"], archive["name"]), archive["name"], archive["bytes"],
+                           archive["sha256"], stage, again)
+            fresh = stage / "program"
+            unpack(packed, fresh)
+            broken = damaged(fresh)
+            if broken:
+                raise Stop(f"The published archive {archive['name']} does not match its own list of files ({broken}). "
+                           f"Please open an issue: {ISSUES}")
+            fresh.rename(folder)
+    os.utime(folder)  # mac_program.unpacked: the folder set up last
+    pins = folder / "engine-pins.json"
+    print(f"The program starts: {program_version(folder / 'yardstick', pins)}")
+    print(f"It has {engines_text(release)}. Folder: {shown(folder, root)}")
+    other = mac_program.other_pins(mac_program.versions(pins), root)
+    if other:
+        print(f"{other} The records name the versions that ran.")
+    used = mac_program.find(root)
+    if used.path != (folder / "yardstick").resolve():
+        print(f"{'$YS_BIN' if used.source == 'YS_BIN' else 'The build of this checkout'} goes before it: {used.path}")
+    for old in sorted(releases.glob("[!.]*")):
+        if old != folder and old.is_dir():
+            print(f"An earlier program is still in {shown(old, root)}: delete it if you do not need it.")
+    print(f"Next, the model files: ./bench compare {FIRST_MODEL} --set w8 --fetch")
+
+
+# ---------- android ----------
+
+class Build(NamedTuple):
+    """One engine build: its archive, its folder in android/bin, its folder on the phone and its pinned files."""
+    name: str
+    engine: str
+    label: str
+    url: str
+    archive: str
+    size: int      # None: not known before the download
+    sha256: str
+    folder: str
+    phone_dir: str
+    files: dict    # file name -> SHA-256
+    tools: tuple
+
+
+def pinned_files(entry, tools):
+    return {**{name: entry[f"{name.replace('-', '_')}_sha256"] for name in tools}, **entry["so_files"]}
+
+
+def android_builds(root, again):
+    """The builds the phones' rows run: LiteRT-LM for the CPU and the GPU, llama.cpp for the CPU."""
+    pins = mac_program.read_json(root / "android" / "engine-pins.json")
+    index = mac_program.read_json(root / "releases" / "index.json")
+    lock = mac_program.read_json(root / "environment.lock.json")["arms"]["llama.cpp"]["android"]
+    tag, llama = pins["android_pins"]["litert-lm"], pins["android_pins"]["llama.cpp"]
+    if lock["tag"] != llama:
+        raise Stop(f"environment.lock.json names llama.cpp {lock['tag']} for Android and android/engine-pins.json "
+                   f"{llama}: run `git pull`, then {again} again.")
+    builds = []
+    tools = ("litert_lm_main", "litert_lm_advanced_main")
+    for variant, label, phone_dir in (("standard", tag, PHONE_DIR),
+                                      ("pregpu", f"{tag}-pregpu", f"{PHONE_DIR}/engines/{tag}-pregpu")):
+        choice = index["latest"].get("android-arm64", {}).get(tag, {}).get(variant)
+        if choice is None or label not in pins["litert-lm"]:
+            raise Stop(f"No Android archive for LiteRT-LM {label} is published yet: run `git pull`, then {again} "
+                       "again, or build it (android/README.md).")
+        release = next(r for r in index["releases"] if r["tag"] == choice["tag"])
+        archive = next(a for a in release["archives"] if a["name"] in choice["archives"])
+        builds.append(Build(f"LiteRT-LM {label}", "litert-lm", label,
+                            pin_bump.release_url(release["tag"], archive["name"]), archive["name"], archive["bytes"],
+                            archive["sha256"], label, phone_dir, pinned_files(pins["litert-lm"][label], tools), tools))
+    tools = ("llama-cli", "llama-bench")
+    builds.append(Build(f"llama.cpp {llama}", "llama.cpp", llama,
+                        f"https://github.com/ggml-org/llama.cpp/releases/download/{llama}/{lock['artifact']}",
+                        lock["artifact"], None, lock["artifact_sha256"], f"llama-{llama}", PHONE_DIR,
+                        pinned_files(pins["llama.cpp"][llama], tools), tools))
+    return builds
+
+
+def adb(serial, *command, timeout=600):
+    """(exit code, output) of one adb command to the phone."""
+    try:
+        done = subprocess.run(["adb", "-s", serial, *command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              stdin=subprocess.DEVNULL, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, f"no answer in {timeout} s"
+    return done.returncode, done.stdout.replace("\r", "").strip()
+
+
+def on_phone(serial, *command):
+    """The output of an adb command that has to work."""
+    code, out = adb(serial, *command)
+    if code:
+        raise Stop(f"adb {command[0]} failed ({out.splitlines()[-1] if out else f'exit code {code}'}): check the cable "
+                   "and the phone's free storage, then run ./bench setup android again.")
+    return out
+
+
+def phone_model(serial):
+    return adb(serial, "shell", "getprop ro.product.model", timeout=30)[1]
+
+
+def choose_phone(serial):
+    """The one phone to set up: --serial, else $BENCH_ANDROID_SERIAL, else the only one attached."""
+    if not shutil.which("adb"):
+        raise Stop("adb is not installed: get Android's platform-tools "
+                   "(https://developer.android.com/tools/releases/platform-tools), put adb on your PATH, then run "
+                   "./bench setup android again.")
+    listed = output(["adb", "devices"])
+    if listed is None:
+        raise Stop("`adb devices` failed: run it once by itself and follow what it says.")
+    phones = dict(line.split()[:2] for line in listed.splitlines()[1:] if len(line.split()) >= 2)
+    serial = serial or os.environ.get("BENCH_ANDROID_SERIAL")
+    if serial and serial not in phones:
+        raise Stop(f"No phone {serial} is attached (attached: {', '.join(phones) or 'none'}).")
+    if not phones:
+        raise Stop("No phone is attached: connect one by USB, switch on USB debugging in its Developer options, "
+                   "then run ./bench setup android again.")
+    if not serial and len(phones) > 1:
+        names = ", ".join(f"{name} ({phone_model(name) if state == 'device' else state})"
+                          for name, state in phones.items())
+        raise Stop(f"{len(phones)} phones are attached: {names}. Name one: ./bench setup android --serial "
+                   f"{next(iter(phones))}")
+    serial = serial or next(iter(phones))
+    if phones[serial] != "device":
+        raise Stop(f"The phone {serial} is {phones[serial]}: unlock it, accept the USB debugging question on its "
+                   "screen, then run ./bench setup android again.")
+    return serial
+
+
+@contextlib.contextmanager
+def phone_lock(serial, devices):
+    """No benchmark runs on the phone while its engines change: the lock every Android campaign takes, and on a
+    computer that shares its phones the holds of schedule.json."""
+    path = Path(os.environ.get("BENCH_LOCK_DIR") or "/tmp") / f"edge-llm-bench-android-{serial}.lock"
+    with path.open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stop(f"A benchmark is running on the phone {serial}: wait until it ends.") from None
+        key = next((key for key, ids in device_ids.load().items() if (ids or {}).get("serial") == serial), None)
+        if key in devices:
+            import dashboard_job
+            try:
+                dashboard_job.check_holds(device_ids.merge({key: dict(devices[key])})[key], True)
+            except dashboard_job.Busy as exc:
+                raise Stop(f"The phone {serial} is in use: {exc}") from exc
+        yield
+
+
+def phone_files(serial, folder, names):
+    """{file name: SHA-256} of those files that are in the phone's folder."""
+    # `|| true`: a file that is not there is no failure
+    out = on_phone(serial, "shell", f"cd {folder} 2>/dev/null && sha256sum {' '.join(names)} 2>/dev/null || true")
+    lines = [line.split() for line in out.splitlines()]
+    return {line[1]: line[0] for line in lines if len(line) == 2 and re.fullmatch("[0-9a-f]{64}", line[0])}
+
+
+def known_build(root, build, found):
+    """The name of the pinned build whose files these are, or "another … build"."""
+    for label, entry in mac_program.read_json(root / "android" / "engine-pins.json")[build.engine].items():
+        with contextlib.suppress(KeyError):
+            files = pinned_files(entry, build.tools)
+            if all(files.get(name) == digest for name, digest in found.items()):
+                return f"{ENGINE_NAMES[build.engine]} {label}"
+    return f"another {ENGINE_NAMES[build.engine]} build"
+
+
+def wrong_file(folder, files):
+    """The first pinned file that is missing from the folder or differs, or None."""
+    return next((name for name, digest in files.items() if not (folder / name).is_file()
+                 or pin_bump.sha256_file(folder / name) != digest), None)
+
+
+def host_folder(root, build, stage, again):
+    """android/bin/<build> with the pinned files, downloaded when it is not there."""
+    folder = root / "android" / "bin" / build.folder
+    if folder.exists():
+        name = wrong_file(folder, build.files)
+        if name:
+            raise Stop(f"{shown(folder, root)} is there and is not the pinned {build.name} ({name}); nothing was "
+                       f"changed in it. Move that folder away, then run {again} again.")
+        return folder
+    if build.size:
+        need_disk(stage, build.size, again)
+    packed = fetch(build.url, build.archive, build.size, build.sha256, stage, again)
+    fresh = stage / build.folder
+    unpack(packed, fresh)
+    packed.unlink()
+    name = wrong_file(fresh, build.files)
+    if name:
+        raise Stop(f"{build.archive} does not hold the pinned {name}: run `git pull`, then {again} again.")
+    fresh.rename(folder)
+    return folder
+
+
+def push(serial, build, folder, names):
+    """Copy the files beside their place, check them on the phone, then move them in: a cable pulled out half way
+    leaves no half file where a benchmark would run it."""
+    stage = f"{PHONE_DIR}/.setup"
+    print(f"Copying {build.name} to the phone", flush=True)
+    on_phone(serial, "shell", f"rm -rf {stage} && mkdir -p {stage} {build.phone_dir}")
+    on_phone(serial, "push", *(str(folder / name) for name in names), f"{stage}/")
+    copied = phone_files(serial, stage, names)
+    bad = next((name for name in names if copied.get(name) != build.files[name]), None)
+    if bad:
+        raise Stop(f"The copy of {bad} on the phone is not complete: check the phone's free storage, then run "
+                   "./bench setup android again.")
+    on_phone(serial, "shell", f"cd {stage} && mv -f {' '.join(names)} {build.phone_dir}/ && rm -rf {stage}")
+
+
+def reset_caches(root, serial, build):
+    """After another LiteRT-LM build: the engine caches of the old one go, by the script that every pin move uses."""
+    done = subprocess.run(["bash", str(root / "android/scripts/deploy_litert_lm_android.sh"), build.label, serial,
+                           "--check", "--reset-caches"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          stdin=subprocess.DEVNULL, text=True)
+    if done.returncode:
+        raise Stop(f"The check on the phone failed: {(done.stdout.strip().splitlines() or ['no output'])[-1]}")
+
+
+def remember_serial(serial, key):
+    """`compare --device` finds the phone by its serial in this user's device_ids.json. -> what to tell, or None"""
+    path, ids = Path(device_ids.path()), device_ids.load()
+    known = (ids.get(key) or {}).get("serial")
+    if known == serial:
+        return None
+    if known:
+        return f"{path} names another phone as {key}: put {serial} there to measure this one."
+    ids[key] = {**(ids.get(key) or {}), "serial": serial}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with atomic_write(path, "w") as stream:
+        json.dump(ids, stream, indent=2)
+        stream.write("\n")
+    return f"{path} now names this phone as {key}."
+
+
+def setup_android(root=ROOT, serial=None, replace=False):
+    again = "./bench setup android" + (f" --serial {serial}" if serial else "")
+    builds = android_builds(root, again)
+    serial = choose_phone(serial)
+    model, abi = phone_model(serial), adb(serial, "shell", "getprop ro.product.cpu.abi", timeout=30)[1]
+    if not abi.startswith("arm64"):
+        raise Stop(f"The phone {model} runs {abi or 'unknown'} programs and the engines are built for arm64-v8a.")
+    print(f"Phone: {model} ({serial})")
+    devices = {key: device for key, device in
+               mac_program.read_json(root / "ops" / "dashboard-v1" / "schedule.json")["devices"].items()
+               if device.get("platform") == "android"}
+    with phone_lock(serial, devices):
+        todo = []
+        for build in builds:
+            found = phone_files(serial, build.phone_dir, build.files)
+            if found == build.files:
+                print(f"{build.name}: already on the phone")
+                continue
+            if any(digest != build.files[name] for name, digest in found.items()) and not replace:
+                raise Stop(f"{build.phone_dir} on the phone holds {known_build(root, build, found)} and this checkout "
+                           f"pins {build.name}; nothing was changed. To put the pinned one there: {again} --replace")
+            todo.append((build, [name for name, digest in build.files.items() if found.get(name) != digest]))
+        if todo:
+            with staging(root / "android" / "bin") as stage:
+                for build, names in todo:
+                    push(serial, build, host_folder(root, build, stage, again), names)
+                    on_phone(serial, "shell", f"cd {build.phone_dir} && chmod 755 {' '.join(build.tools)}")
+                    if build.engine == "litert-lm" and build.phone_dir == PHONE_DIR:
+                        reset_caches(root, serial, build)
+    print(f"The phone has {', '.join(build.name for build in builds)}.")
+    key = next((key for key, device in devices.items() if device.get("identifier") == model), None)
+    note = remember_serial(serial, key) if key else None
+    if note:
+        print(note)
+    try:
+        import huggingface_hub  # noqa: F401
+    except ImportError:
+        print("The model downloads need one Python package: python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && "
+              "pip install huggingface_hub")
+    if key:
+        print(f"Next: ./bench compare {FIRST_MODEL} --set w8 --device {key} --dry-run "
+              "(docs/compare.md, \"On a phone\", has the size table it asks for)")
+    else:
+        print(f"`compare` has no name for a {model}. A first run on it: BENCH_ANDROID_SERIAL={serial} ./bench matrix "
+              "matrices/anchors.cells --platform android")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="bench setup", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("device", choices=("mac", "android"))
+    parser.add_argument("--serial", help="android: the phone, when several are attached (adb devices lists them)")
+    parser.add_argument("--replace", action="store_true",
+                        help="android: write over a build on the phone that is not this checkout's pin")
+    args = parser.parse_args(argv)
+    if args.device == "mac" and (args.serial or args.replace):
+        parser.error("--serial and --replace are for android")
+    try:
+        if args.device == "mac":
+            setup_mac()
+        else:
+            setup_android(serial=args.serial, replace=args.replace)
+    except Stop as exc:
+        print(f"setup: {exc}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, KeyError, EOFError, zlib.error, tarfile.TarError) as exc:
+        if getattr(exc, "errno", None) in FULL:
+            exc = f"The disk is full: free some space, then run ./bench setup {args.device} again."
+        elif isinstance(exc, KeyError):
+            exc = f"The release files of this checkout have no {exc}: run `git pull`, then ./bench setup {args.device} again."
+        print(f"setup: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print(f"\nsetup: stopped. Run ./bench setup {args.device} again to start over.", file=sys.stderr)
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

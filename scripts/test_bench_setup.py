@@ -1,0 +1,736 @@
+"""./bench setup, the choice of the Mac program, the gtimeout stand-in and the small clone.
+
+No network, no Mac program and no phone: a stand-in release index with archives made here, a stand-in yardstick (a shell
+script), a stand-in adb (a folder is the phone) and local git repositories.
+"""
+import contextlib
+import csv
+import email.message
+import fcntl
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import ssl
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+
+import bench_setup
+import build_summary
+import doctor
+import mac_program
+import pin_bump
+import render_dashboard
+
+REPO = Path(__file__).resolve().parents[1]
+MLX = "a" * 40
+YARDSTICK = '#!/bin/sh\necho "yardstick flavor=mac-release harness=stand-in"\n'
+ADB = '''#!/usr/bin/env python3
+"""adb for the tests: $FAKE_PHONES/<serial>/ is a phone, its state in <serial>/state, its files below <serial>/root."""
+import os, re, shutil, subprocess, sys
+phones, args = os.environ["FAKE_PHONES"], sys.argv[1:]
+if args == ["devices"]:
+    print("List of devices attached")
+    for name in sorted(os.listdir(phones)):
+        print(name + "\\t" + open(os.path.join(phones, name, "state")).read())
+    sys.exit(0)
+assert args[0] == "-s", args
+phone, args = os.path.join(phones, args[1]), args[2:]
+root = os.path.join(phone, "root")
+real = lambda text: text.replace("/data/local/tmp", root)
+if args[0] == "shell":
+    command = " ".join(args[1:])
+    if command.startswith("getprop "):
+        print(open(os.path.join(phone, command.split()[1])).read())
+        sys.exit(0)
+    sys.exit(subprocess.call(["bash", "-c", real(command)]))
+assert args[0] == "push", args
+for source in args[1:-1]:
+    target = os.path.join(real(args[-1]), os.path.basename(source)) if args[-1].endswith("/") else real(args[-1])
+    if os.environ.get("FAKE_CUT") == os.path.basename(source):
+        open(target, "wb").write(open(source, "rb").read()[:3])
+    else:
+        shutil.copyfile(source, target)
+    with open(os.path.join(phone, "pushed"), "a") as log:
+        log.write(os.path.basename(source) + "\\n")
+'''
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def packed(top, files, modes=()):
+    """A .tar.gz with the files below the folder `top`."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        folder = tarfile.TarInfo(top)
+        folder.type, folder.mode = tarfile.DIRTYPE, 0o755
+        tar.addfile(folder)
+        for name, data in files.items():
+            info = tarfile.TarInfo(f"{top}/{name}")
+            info.size, info.mode = len(data), 0o755 if name in modes else 0o644
+            tar.addfile(info, io.BytesIO(data))
+    return out.getvalue()
+
+
+class Response(io.BytesIO):
+    """A server's answer; `cut` ends it early the way a lost connection does, or raises."""
+
+    def __init__(self, body, cut=None):
+        super().__init__(body if cut is None else body[:len(body) // 2])
+        self.headers = email.message.Message()
+        self.headers["Content-Length"] = str(len(body))
+        self.error = cut if isinstance(cut, Exception) else None
+
+    def read(self, size=-1):
+        data = super().read(size)
+        if not data and self.error:
+            raise self.error
+        return data
+
+
+class SetupCase(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name).resolve()
+        self.root = self.work / "checkout"
+        for folder in ("releases", "android/scripts", "ops/dashboard-v1"):
+            (self.root / folder).mkdir(parents=True)
+        self.server, self.asked = {}, []
+        self.index = {"schema": 1, "latest": {"macos-arm64": {}, "android-arm64": {}}, "releases": []}
+        self.lock = {"arms": {"litert-lm": {"mac": {"tag": "v2.1.0"}}, "llama.cpp": {"tag": "b200"},
+                              "mlx-swift-lm": {"mac": {"revision": MLX}}}}
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.work / "home"), "BENCH_LOCK_DIR": str(self.work),
+                    "EDGE_LLM_BENCH_DEVICE_IDS": str(self.work / "config/device_ids.json")}
+        for patched in (patch.dict(os.environ, self.env, clear=True), patch.object(pin_bump, "urlopen", self.urlopen)):
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def urlopen(self, url, timeout=None):
+        self.asked.append(url)
+        answer = self.server[url]
+        if isinstance(answer, Exception):
+            raise answer
+        return Response(answer) if isinstance(answer, bytes) else answer
+
+    def write(self, name, value):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value))
+
+    def publish(self, platform, version, variant, tag, name, body, engines, digest=None):
+        self.index["latest"].setdefault(platform, {}).setdefault(version, {})[variant] = {"tag": tag, "archives": [name]}
+        self.index["releases"].append({
+            "tag": tag, "platform": platform, "prerelease": False, "engines": engines,
+            "archives": [{"name": name, "bytes": len(body), "sha256": digest or sha256(body), "default": True}]})
+        self.server[pin_bump.release_url(tag, name)] = body
+
+    def run_setup(self, call, *args, **options):
+        """(exit code, stdout, stderr) of bench_setup.main with the fixture checkout as its root."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), \
+                patch.object(bench_setup, call, lambda **given: self.real[call](root=self.root, **given)):
+            code = bench_setup.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    real = {"setup_mac": bench_setup.setup_mac, "setup_android": bench_setup.setup_android}
+
+    def assert_stops(self, result, *words):
+        """One line that says what to do, exit code 2."""
+        code, _, err = result
+        self.assertEqual(code, 2, result)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertTrue(err.startswith("setup: "), err)
+        for word in words:
+            self.assertIn(word, err)
+
+
+class MacTest(SetupCase):
+    def setUp(self):
+        super().setUp()
+        self.publish_program("v2.1.0", "one", llama="b100")
+        real_check = patch.object(bench_setup, "check_mac")
+        real_check.start()
+        self.addCleanup(real_check.stop)
+
+    def publish_program(self, version, name, llama="b200", yardstick=YARDSTICK, damage=False, digest=None):
+        pins = {"litert-lm": {"version": version}, "llama.cpp": {"version": llama}, "mlx-swift": {"version": MLX}}
+        files = {"yardstick": yardstick.encode(), "engine-pins.json": json.dumps(pins).encode(),
+                 "Frameworks/llama": b"engine"}
+        listed = {**files, "Frameworks/llama": b"other"} if damage else files
+        files["BUNDLE.sha256"] = "".join(f"{sha256(data)}  ./{file}\n" for file, data in listed.items()).encode()
+        body = packed(name, files, modes=("yardstick",))
+        self.publish("macos-arm64", version, "standard", f"macos-{name}", f"{name}.tar.gz", body,
+                     {"litert-lm": {"version": version}, "llama.cpp": {"version": llama},
+                      "mlx-swift": {"version": "0.33.0"}, "coreai-models": {"commit": "c"}}, digest)
+        self.write("releases/index.json", self.index)
+        self.write("environment.lock.json", self.lock)
+        self.folder = self.root / ".build/downloaded" / name
+        self.url = pin_bump.release_url(f"macos-{name}", f"{name}.tar.gz")
+
+    def setup_mac(self):
+        return self.run_setup("setup_mac", "mac")
+
+    def nothing_there(self):
+        self.assertFalse(self.folder.exists())
+        self.assertEqual(sorted(p.name for p in self.folder.parent.glob("*")), [".setup.lock"])
+
+    def test_first_and_second_call(self):
+        code, out, err = self.setup_mac()
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("It has LiteRT-LM v2.1.0, llama.cpp b100, MLX Swift 0.33.0, Core AI. Folder: "
+                      ".build/downloaded/one", out)
+        self.assertIn("flavor=mac-release", out)
+        self.assertIn("This checkout pins llama.cpp b200. The records name the versions that ran.", out)
+        self.assertIn("./bench compare Qwen/Qwen3-0.6B --set w8 --fetch", out)
+        self.assertTrue(os.access(self.folder / "yardstick", os.X_OK))
+        self.assertEqual(sorted(p.name for p in self.folder.parent.iterdir()), [".setup.lock", "one"])
+        before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.folder.rglob("*") if p.is_file()}
+        code, out, err = self.setup_mac()
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Already here, nothing downloaded.", out)
+        self.assertEqual(self.asked, [self.url])
+        self.assertEqual(before, {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.folder.rglob("*") if p.is_file()})
+
+    def test_same_versions_say_nothing(self):
+        self.publish_program("v2.1.0", "same")
+        code, out, _ = self.setup_mac()
+        self.assertEqual(code, 0)
+        self.assertNotIn("This checkout pins", out)
+
+    def test_wrong_hash(self):
+        self.publish_program("v2.1.0", "changed", digest="0" * 64)
+        self.assert_stops(self.setup_mac(), "SHA-256 differs", "./bench setup mac again", "git pull")
+        self.nothing_there()
+
+    def test_half_a_download(self):
+        body = self.server[self.url]
+        self.server[self.url] = Response(body, cut=True)
+        self.assert_stops(self.setup_mac(), f"stopped after {len(body) // 2} of {len(body)} bytes",
+                          "./bench setup mac again")
+        self.nothing_there()
+        self.server[self.url] = Response(body, cut=ConnectionResetError(54, "Connection reset by peer"))
+        self.assert_stops(self.setup_mac(), "Connection reset by peer", "check the network")
+        self.nothing_there()
+        # what a killed setup leaves is removed by the next one
+        left = self.folder.parent / ".setup-killed"
+        left.mkdir()
+        (left / "one.tar.gz").write_bytes(body[:10])
+        self.assertIsNone(mac_program.find(self.root, {}))
+        self.server[self.url] = body
+        self.assertEqual(self.setup_mac()[0], 0)
+        self.assertFalse(left.exists())
+
+    def test_no_network(self):
+        for error, words in (
+                (URLError(OSError(8, "nodename nor servname provided")), ("nodename", "check the network")),
+                (URLError(ssl.SSLCertVerificationError(1, "certificate verify failed")),
+                 ("/usr/bin/python3 ./bench setup mac",)),
+                (HTTPError(self.url, 404, "Not Found", None, None), ("404", "git pull")),
+                (HTTPError(self.url, 503, "Unavailable", None, None), ("503", "in a few minutes")),
+                (TimeoutError("timed out"), ("timed out", "check the network"))):
+            with self.subTest(error=error):
+                self.server[self.url] = error
+                self.assert_stops(self.setup_mac(), *words)
+                self.nothing_there()
+
+    def test_no_disk(self):
+        with patch.object(shutil, "disk_usage", return_value=shutil._ntuple_diskusage(10, 10, 0)):
+            self.assert_stops(self.setup_mac(), "free some space", "./bench setup mac again")
+        self.assertEqual(self.asked, [])
+        self.nothing_there()
+        with patch.object(shutil, "copyfileobj", side_effect=OSError(28, "No space left on device")):
+            self.assert_stops(self.setup_mac(), "The disk is full", "./bench setup mac again")
+        self.nothing_there()
+
+    def test_two_at_once(self):
+        self.folder.parent.mkdir(parents=True)
+        with (self.folder.parent / ".setup.lock").open("w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.assert_stops(self.setup_mac(), "Another ./bench setup is running")
+
+    def test_damaged_folder_is_not_written_over(self):
+        self.setup_mac()
+        (self.folder / "Frameworks/llama").write_bytes(b"half")
+        self.assert_stops(self.setup_mac(), ".build/downloaded/one is damaged (./Frameworks/llama)", "delete that folder")
+        self.assertEqual((self.folder / "Frameworks/llama").read_bytes(), b"half")
+
+    def test_archive_that_differs_from_its_own_list(self):
+        self.publish_program("v2.1.0", "odd", damage=True)
+        self.assert_stops(self.setup_mac(), "does not match its own list", "issues")
+        self.nothing_there()
+
+    def test_program_that_does_not_start(self):
+        self.publish_program("v2.1.0", "dead", yardstick="#!/bin/sh\necho 'dyld: missing library' >&2\nexit 6\n")
+        self.assert_stops(self.setup_mac(), "does not start", "dyld: missing library", "issues")
+
+    def test_pin_without_a_published_program(self):
+        self.lock["arms"]["litert-lm"]["mac"]["tag"] = "v2.2.0"
+        self.publish_program("v2.0.0", "older")
+        self.publish_program("v3.0.0", "newer")
+        code, out, _ = self.setup_mac()
+        self.assertEqual(code, 0)
+        self.assertIn("No Mac program for LiteRT-LM v2.2.0 is published yet: taking v2.1.0", out)
+        self.assertIn("This checkout pins LiteRT-LM v2.2.0, llama.cpp b200.", out)
+        self.lock["arms"]["litert-lm"]["mac"]["tag"] = "v1.0.0"
+        self.write("environment.lock.json", self.lock)
+        self.assert_stops(self.setup_mac(), "names no Mac program for LiteRT-LM v1.0.0")
+
+    def test_default_archive_of_several(self):
+        rows = self.index["releases"][0]["archives"]
+        rows.insert(0, {**rows[0], "name": "other.tar.gz", "default": False})
+        self.index["latest"]["macos-arm64"]["v2.1.0"]["standard"]["archives"].insert(0, "other.tar.gz")
+        self.write("releases/index.json", self.index)
+        self.assertEqual(mac_program.released_archive(self.root)[2]["name"], "one.tar.gz")
+
+    def test_an_earlier_program_stays_and_is_named(self):
+        self.setup_mac()
+        first = self.folder
+        self.publish_program("v2.1.0", "two")
+        self.assertEqual(mac_program.find(self.root, {}).path.parent, first)  # until the new one is set up
+        code, out, _ = self.setup_mac()
+        self.assertEqual(code, 0)
+        self.assertIn("An earlier program is still in .build/downloaded/one", out)
+        self.assertEqual(mac_program.find(self.root, {}).path.parent, self.folder)
+
+    def own_build(self, base=None):
+        path = (base or self.root / ".build/dd-mac") / "Build/Products/Release/yardstick"
+        path.parent.mkdir(parents=True)
+        path.write_text(YARDSTICK)
+        path.chmod(0o755)
+        return path
+
+    def test_order_and_versions(self):
+        own_pins = self.root / "ios/BenchmarkApp/Vendored/engine-pins.json"
+        self.assertIsNone(mac_program.find(self.root, {}))
+        self.assertEqual(mac_program.runner_env(None), [])
+        self.setup_mac()
+        released = self.folder / "yardstick"
+        found = mac_program.find(self.root, {})
+        self.assertEqual(found, (released, self.folder / "engine-pins.json", "release"))
+        self.assertEqual(mac_program.runner_env(found), [f"YS_BIN={released}",
+                                                         f"BENCH_ENGINE_PINS_FILE={self.folder / 'engine-pins.json'}"])
+        own = self.own_build()
+        self.assertEqual(mac_program.find(self.root, {}), (own, own_pins, "own build"))
+        self.assertEqual(mac_program.runner_env(mac_program.find(self.root, {})), [])
+        self.assertIn(f"The build of this checkout goes before it: {own}", self.setup_mac()[1])
+        # $YS_BIN goes first, and a released program keeps its own versions there too
+        self.assertEqual(mac_program.find(self.root, {"YS_BIN": str(released)}),
+                         (released, self.folder / "engine-pins.json", "YS_BIN"))
+        self.assertEqual(mac_program.find(self.root, {"YS_BIN": str(own)}), (own, own_pins, "YS_BIN"))
+        self.assertEqual(mac_program.find(self.root, {"YS_BIN": str(own), "BENCH_ENGINE_PINS_FILE": "/given"}).pins,
+                         Path("/given"))
+        other = self.own_build(self.work / "dd")
+        self.assertEqual(mac_program.find(self.root, {"DD_MAC": str(self.work / "dd")}).path, other)
+        with self.assertRaisesRegex(ValueError, "YS_BIN names no file: /not/there"):
+            mac_program.find(self.root, {"YS_BIN": "/not/there"})
+
+    def test_versions_line(self):
+        self.assertEqual(mac_program.engines_line({"litert-lm": "v2.1.0", "llama.cpp": "b200", "mlx-swift": MLX}, self.root),
+                         "LiteRT-LM v2.1.0, llama.cpp b200, mlx-swift-lm aaaaaaaaa.")
+        self.assertEqual(mac_program.engines_line({"litert-lm": "v2.1.0", "llama.cpp": "b100", "mlx-swift": None}, self.root),
+                         "LiteRT-LM v2.1.0, llama.cpp b100. This checkout pins llama.cpp b200.")
+        self.assertEqual(mac_program.engines_line({}, self.root), "not named.")
+
+    def test_the_shell_runner_takes_the_same_program_and_its_versions(self):
+        for name in ("lib/matrix_common.sh", "lib/stand-in/gtimeout", "mac_program.py"):
+            (self.root / "scripts" / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO / "scripts" / name, self.root / "scripts" / name)
+        # the runner up to its command line, then what it found
+        definitions, command = (REPO / "scripts/bench_matrix_mac.sh").read_text().split('\ncase "${1:-}" in\n')
+        self.assertIn("cmd_run", command)
+        probe = self.root / "scripts/probe.sh"
+        probe.write_text(definitions + '\nprintf "%s\\n" "$YS" "$BENCH_ENGINE_PINS_FILE" "$(command -v gtimeout)"\n')
+        self.setup_mac()
+
+        def runner(**env):
+            return subprocess.run(["bash", str(probe)], env={**os.environ, **env}, text=True, stdout=subprocess.PIPE,
+                                  check=True).stdout.splitlines()
+        released, pins = self.folder / "yardstick", self.folder / "engine-pins.json"
+        got = runner()
+        self.assertEqual(got[:2], [str(released), str(pins)])
+        self.assertTrue(got[2].endswith("gtimeout"), got)
+        self.assertEqual(runner(BENCH_ENGINE_PINS_FILE="/given")[:2], [str(released), "/given"])
+        own = self.own_build()
+        self.assertEqual(runner()[:2], [str(own), str(self.root / "ios/BenchmarkApp/Vendored/engine-pins.json")])
+        self.assertEqual(runner(YS_BIN=str(released))[:2], [str(released), str(pins)])
+        self.assertEqual(runner(YS_BIN="/not/there")[0], "/not/there")  # check_binary then names it
+
+    def doctor(self, **env):
+        found = []
+        with patch.object(doctor, "_RESULTS", found), patch.object(doctor, "ROOT", str(self.root)), \
+                patch.dict(os.environ, env):
+            doctor.check_mac(True)
+        return {name: (status, detail) for status, name, detail in found}
+
+    def test_doctor(self):
+        found = self.doctor()
+        self.assertEqual(found["mac yardstick"], ("FAIL", "no benchmark program here yet — run ./bench setup mac"))
+        self.assertEqual(found["build tools"][0], "SKIP")
+        self.setup_mac()
+        found = self.doctor()
+        self.assertEqual(found["mac yardstick"], ("OK", ".build/downloaded/one/yardstick (release)"))
+        self.assertEqual(found["engine versions"][0], "WARN")
+        self.assertIn("llama.cpp b100", found["engine versions"][1])
+        self.assertIn("This checkout pins llama.cpp b200.", found["engine versions"][1])
+        self.assertNotIn("FAIL", [status for status, _ in found.values()])
+        self.publish_program("v2.1.0", "two")
+        self.assertIn("./bench setup mac", self.doctor()["newer program"][1])
+        self.assertEqual(self.doctor(YS_BIN="/not/there")["mac yardstick"][0], "FAIL")
+
+
+class ThisMacTest(unittest.TestCase):
+    def check(self, platform="darwin", arm="1", version="27.0"):
+        answers = {"sysctl": arm, "sw_vers": version}
+        with patch.object(sys, "platform", platform), \
+                patch.object(bench_setup, "output", side_effect=lambda command: answers[command[0]]):
+            bench_setup.check_mac("./bench setup mac")
+
+    def test_each_condition(self):
+        for version in (bench_setup.MIN_MACOS, "27.0.1", "28.1"):
+            self.check(version=version)
+        for options, words in (({"platform": "linux"}, "not a Mac"), ({"arm": "0"}, "Intel"), ({"arm": None}, "Intel"),
+                               ({"version": "26.3"}, "macOS 26.3 and the program needs 27.0 or newer"),
+                               ({"version": None}, "macOS unknown")):
+            with self.subTest(options=options), self.assertRaisesRegex(bench_setup.Stop, words):
+                self.check(**options)
+
+    def test_minimum_is_the_program_targets_own(self):
+        project = (REPO / "ios/BenchmarkApp/project.yml").read_text()
+        targets = re.findall(r'platform: macOS\n(?: *#.*\n)* *deploymentTarget: "([\d.]+)"', project)
+        self.assertEqual(set(targets), {bench_setup.MIN_MACOS})
+
+    def test_this_checkouts_own_index_has_a_program(self):
+        version, release, archive = mac_program.released_archive(REPO)
+        self.assertEqual(release["platform"], "macos-arm64")
+        self.assertTrue(archive["name"].endswith(".tar.gz") and archive["bytes"] > 0 and archive["sha256"])
+        self.assertLessEqual(mac_program.version_key(version), mac_program.version_key(mac_program.pinned_tag(REPO)))
+        self.assertEqual(set(mac_program.checkout_versions(REPO)), set(mac_program.NAMES))
+
+
+class AndroidTest(SetupCase):
+    PHONE = "/data/local/tmp/llmbench"
+
+    def setUp(self):
+        super().setUp()
+        tools = ("litert_lm_main", "litert_lm_advanced_main")
+        self.engines = {
+            "v2.1.0": {name: f"flat {name}".encode() for name in (*tools, "libdawn.so")},
+            "v2.1.0-pregpu": {name: f"gpu {name}".encode() for name in (*tools, "libdawn.so", "libgpu.so")},
+            "v2.0.0": {name: f"old {name}".encode() for name in (*tools, "libdawn.so")},
+            "b200": {name: f"llama {name}".encode() for name in ("llama-cli", "llama-bench", "libllama.so")}}
+
+        def entry(label, tools):
+            files = self.engines[label]
+            return {**{f"{name.replace('-', '_')}_sha256": sha256(files[name]) for name in tools},
+                    "so_files": {name: sha256(data) for name, data in files.items() if name.endswith(".so")}}
+        self.pins = {"android_pins": {"litert-lm": "v2.1.0", "llama.cpp": "b200"},
+                     "litert-lm": {label: entry(label, tools) for label in ("v2.0.0", "v2.1.0", "v2.1.0-pregpu")},
+                     "llama.cpp": {"b200": entry("b200", ("llama-cli", "llama-bench"))}}
+        for label, variant in (("v2.1.0", "standard"), ("v2.1.0-pregpu", "pregpu")):
+            name = f"litert-lm-{label}-android-arm64"
+            self.publish("android-arm64", "v2.1.0", variant, f"android-{label}", f"{name}.tar.gz",
+                         packed(name, {**self.engines[label], "SHA256SUMS": b"not read"}, modes=tools), {})
+        body = packed("llama-b200", {**self.engines["b200"], "LICENSE": b"MIT"}, modes=("llama-cli", "llama-bench"))
+        self.server["https://github.com/ggml-org/llama.cpp/releases/download/b200/llama-b200.tar.gz"] = body
+        self.lock["arms"]["llama.cpp"]["android"] = {"tag": "b200", "artifact": "llama-b200.tar.gz",
+                                                     "artifact_sha256": sha256(body)}
+        self.write("releases/index.json", self.index)
+        self.write("environment.lock.json", self.lock)
+        self.write("android/engine-pins.json", self.pins)
+        self.write("ops/dashboard-v1/schedule.json", {"devices": {
+            "s99": {"platform": "android", "identifier": "SM-S999"}, "m9": {"platform": "mac", "identifier": "Mac9,9"}}})
+        shutil.copy2(REPO / "android/scripts/deploy_litert_lm_android.sh", self.root / "android/scripts")
+        self.phones = self.work / "phones"
+        self.phones.mkdir()
+        bin_dir = self.work / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "adb").write_text(ADB)
+        (bin_dir / "adb").chmod(0o755)
+        os.environ.update(FAKE_PHONES=str(self.phones), PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        self.attach("ONE")
+
+    def attach(self, serial, model="SM-S999", state="device", abi="arm64-v8a"):
+        phone = self.phones / serial
+        (phone / "root").mkdir(parents=True)
+        for name, text in (("state", state), ("ro.product.model", model), ("ro.product.cpu.abi", abi)):
+            (phone / name).write_text(text)
+        return phone
+
+    def flat(self, serial="ONE"):
+        return self.phones / serial / "root/llmbench"
+
+    def put(self, label, folder=None):
+        folder = folder or self.flat()
+        folder.mkdir(parents=True, exist_ok=True)
+        for name, data in self.engines[label].items():
+            (folder / name).write_bytes(data)
+
+    def setup_android(self, *args):
+        return self.run_setup("setup_android", "android", *args)
+
+    def assert_pinned(self, serial="ONE"):
+        for label, folder in (("v2.1.0", self.flat(serial)), ("b200", self.flat(serial)),
+                              ("v2.1.0-pregpu", self.flat(serial) / "engines/v2.1.0-pregpu")):
+            for name, data in self.engines[label].items():
+                self.assertEqual((folder / name).read_bytes(), data, name)
+                if not name.endswith(".so"):
+                    self.assertTrue(os.access(folder / name, os.X_OK), name)
+        self.assertFalse((self.flat(serial) / ".setup").exists())
+
+    def test_first_and_second_call(self):
+        code, out, err = self.setup_android()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assert_pinned()
+        self.assertEqual(len(self.asked), 3)
+        self.assertEqual(sorted(p.name for p in (self.root / "android/bin").iterdir()),
+                         [".setup.lock", "llama-b200", "v2.1.0", "v2.1.0-pregpu"])
+        self.assertEqual(json.loads((self.work / "config/device_ids.json").read_text()), {"s99": {"serial": "ONE"}})
+        self.assertIn("The phone has LiteRT-LM v2.1.0, LiteRT-LM v2.1.0-pregpu, llama.cpp b200.", out)
+        self.assertIn("--device s99", out)
+        pushed = (self.phones / "ONE/pushed").read_text()
+        code, out, err = self.setup_android()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(out.count("already on the phone"), 3)
+        self.assertEqual((len(self.asked), (self.phones / "ONE/pushed").read_text()), (3, pushed))
+
+    def test_unknown_phone_model(self):
+        (self.phones / "ONE/ro.product.model").write_text("Pixel 99")
+        code, out, _ = self.setup_android()
+        self.assertEqual(code, 0)
+        self.assertFalse((self.work / "config/device_ids.json").exists())
+        self.assertIn("BENCH_ANDROID_SERIAL=ONE ./bench matrix matrices/anchors.cells --platform android", out)
+
+    def test_an_id_that_names_another_phone_is_kept(self):
+        path = self.work / "config/device_ids.json"
+        path.parent.mkdir()
+        path.write_text('{"s99": {"serial": "MINE"}}')
+        self.assertIn("names another phone as s99", self.setup_android()[1])
+        self.assertEqual(path.read_text(), '{"s99": {"serial": "MINE"}}')
+
+    def test_which_phone(self):
+        self.attach("TWO", model="Pixel 99")
+        self.assert_stops(self.setup_android(), "2 phones are attached: ONE (SM-S999), TWO (Pixel 99)", "--serial ONE")
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.setup_android("--serial", "TWO")[0], 0)
+        self.assert_pinned("TWO")
+        self.assertFalse(self.flat("ONE").exists())
+        with patch.dict(os.environ, {"BENCH_ANDROID_SERIAL": "ONE"}):
+            self.assertEqual(self.setup_android()[0], 0)
+        self.assert_pinned("ONE")
+        self.assert_stops(self.setup_android("--serial", "THREE"), "No phone THREE is attached (attached: ONE, TWO)")
+
+    def test_no_usable_phone(self):
+        (self.phones / "ONE/state").write_text("unauthorized")
+        self.assert_stops(self.setup_android(), "ONE is unauthorized", "accept the USB debugging question")
+        (self.phones / "ONE/state").write_text("device")
+        (self.phones / "ONE/ro.product.cpu.abi").write_text("x86_64")
+        self.assert_stops(self.setup_android(), "arm64-v8a")
+        shutil.rmtree(self.phones / "ONE")
+        self.assert_stops(self.setup_android(), "No phone is attached", "USB debugging")
+        with patch.object(shutil, "which", return_value=None):
+            self.assert_stops(self.setup_android(), "adb is not installed", "platform-tools")
+        self.assertEqual(self.asked, [])
+
+    def test_another_build_on_the_phone(self):
+        self.put("v2.0.0")
+        cache, marker = self.flat() / "models/m.litertlm_cache", self.flat() / "markers/m.litertlm.gpu.cachebuilt"
+        for path in (self.flat() / "models/m.litertlm", cache, marker):
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("x")
+        before = {p: p.read_bytes() for p in self.flat().rglob("*") if p.is_file()}
+        self.assert_stops(self.setup_android(), "holds LiteRT-LM v2.0.0 and this checkout pins LiteRT-LM v2.1.0",
+                          "nothing was changed", "./bench setup android --replace")
+        self.assertEqual(before, {p: p.read_bytes() for p in self.flat().rglob("*") if p.is_file()})
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.setup_android("--replace")[0], 0)
+        self.assert_pinned()
+        self.assertEqual([p.exists() for p in (self.flat() / "models/m.litertlm", cache, marker)], [True, False, False])
+
+    def test_unknown_build_on_the_phone(self):
+        self.put("v2.1.0")
+        (self.flat() / "litert_lm_main").write_bytes(b"built by hand")
+        self.assert_stops(self.setup_android(), "holds another LiteRT-LM build")
+
+    def test_missing_files_are_added(self):
+        self.put("v2.1.0")
+        (self.flat() / "libdawn.so").unlink()
+        self.assertEqual(self.setup_android()[0], 0)
+        self.assert_pinned()
+        self.assertEqual((self.phones / "ONE/pushed").read_text().split()[0], "libdawn.so")
+
+    def test_another_build_on_this_computer(self):
+        folder = self.root / "android/bin/v2.1.0"
+        self.put("v2.0.0", folder)
+        self.assert_stops(self.setup_android(), "android/bin/v2.1.0 is there and is not the pinned LiteRT-LM v2.1.0",
+                          "Move that folder away")
+        self.assertEqual((folder / "litert_lm_main").read_bytes(), b"old litert_lm_main")
+        self.assertFalse((self.flat() / "litert_lm_main").exists())
+
+    def test_a_build_on_this_computer_is_used(self):
+        self.put("v2.1.0", self.root / "android/bin/v2.1.0")
+        self.assertEqual(self.setup_android()[0], 0)
+        self.assertEqual(len(self.asked), 2)
+        self.assert_pinned()
+
+    def test_a_copy_that_was_cut_off(self):
+        with patch.dict(os.environ, {"FAKE_CUT": "litert_lm_main"}):
+            self.assert_stops(self.setup_android(), "The copy of litert_lm_main on the phone is not complete")
+        self.assertFalse((self.flat() / "litert_lm_main").exists())
+        self.assertEqual(self.setup_android()[0], 0)
+        self.assert_pinned()
+
+    def test_a_wrong_archive(self):
+        url = next(url for url in self.server if "ggml-org" in url)
+        self.server[url] = packed("llama-b200", {"llama-cli": b"another"})
+        self.assert_stops(self.setup_android(), "SHA-256 differs", "./bench setup android again")
+        self.assertFalse((self.root / "android/bin/llama-b200").exists())
+
+    def test_a_running_benchmark(self):
+        with (self.work / "edge-llm-bench-android-ONE.lock").open("w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            self.assert_stops(self.setup_android(), "A benchmark is running on the phone ONE")
+
+    def test_this_checkouts_own_pins_have_archives(self):
+        builds = bench_setup.android_builds(REPO, "./bench setup android")
+        self.assertEqual([build.phone_dir for build in builds],
+                         [self.PHONE, f"{self.PHONE}/engines/{builds[0].label}-pregpu", self.PHONE])
+        for build in builds:
+            self.assertTrue(build.url.startswith("https://github.com/"), build.url)
+            self.assertTrue(all(re.fullmatch("[0-9a-f]{64}", digest) for digest in [build.sha256, *build.files.values()]))
+
+
+class StandInTimeoutTest(unittest.TestCase):
+    TOOL = str(REPO / "scripts/lib/stand-in/gtimeout")
+
+    def code(self, *args):
+        return subprocess.run([sys.executable, self.TOOL, *args], stderr=subprocess.DEVNULL).returncode
+
+    def test_exit_codes(self):
+        self.assertEqual(self.code("5", "sh", "-c", "exit 7"), 7)
+        self.assertEqual(self.code("5", "/not/there"), 127)
+        self.assertEqual(self.code("5", str(REPO / "README.md")), 126)
+        self.assertEqual(self.code("5", "sh", "-c", "kill -9 $$"), 137)
+        self.assertEqual(self.code("5"), 125)
+
+    def test_a_timeout_ends_the_whole_group(self):
+        with tempfile.TemporaryDirectory() as folder:
+            late = Path(folder) / "late"
+            begun = time.monotonic()
+            self.assertEqual(self.code("0.5", "sh", "-c", f"(sleep 2; touch {late}) & wait"), 124)
+            self.assertLess(time.monotonic() - begun, 2)
+            time.sleep(2)
+            self.assertFalse(late.exists())
+        self.assertEqual(self.code("--kill-after=0.5", "0.5", "sh", "-c", "trap '' TERM; while :; do sleep 0.1; done"), 137)
+
+    def test_ctrl_c_reaches_the_command(self):
+        tool = subprocess.Popen([sys.executable, self.TOOL, "20", sys.executable, "-c",
+                                 "import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); "
+                                 "print('up', flush=True); time.sleep(20)"], stdout=subprocess.PIPE, text=True,
+                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+        self.assertEqual(tool.stdout.readline(), "up\n")
+        tool.send_signal(signal.SIGINT)
+        self.assertEqual(tool.wait(timeout=5), 130)
+        tool.stdout.close()
+
+
+class SmallCloneTest(unittest.TestCase):
+    """The README's clone without results/raw: its summary keeps every committed row."""
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always",
+                               *args], cwd=cwd or self.full, check=True, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout
+
+    def record(self, root, campaign, name, speed):
+        folder = root / "results/raw" / campaign / "app-path"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{name}.json").write_text(json.dumps({
+            "id": name, "timestamp": f"2099-01-01T00:00:0{speed}Z", "runtime": "litert-lm", "task": "short-chat",
+            "device": {"modelIdentifier": "Mac9,9", "systemName": "macOS"}, "model": {"id": "org/m"},
+            "metrics": {"decodeTokensPerSecond": speed, "coldRun": False}}))
+
+    def summary(self, root):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(build_summary, "ROOT", str(root)), \
+                patch.object(build_summary, "OUT", str(root / "results/summary")):
+            build_summary.main([])
+        with (root / "results/summary/device-runs.csv").open() as stream:
+            return out.getvalue(), [(row["campaign"], row["decode_tps"]) for row in csv.DictReader(stream)]
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        work = Path(temp.name).resolve()
+        self.full, self.small = work / "full", work / "small"
+        self.full.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.record(self.full, "2099-01-01-a-mac", "one", 1)
+        self.record(self.full, "2099-01-03-c-mac", "three", 3)
+        (self.full / "results/raw/2099-01-03-c-mac/SESSION.json").write_text('{"admitted": false}')
+        self.assertEqual(len(self.summary(self.full)[1]), 2)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "records")
+        self.git("clone", "-q", "--sparse", str(self.full), str(self.small))
+        self.git("sparse-checkout", "set", "--no-cone", "/*", "!/results/raw/", cwd=self.small)
+        self.assertFalse((self.small / "results/raw").exists())
+
+    def test_unchanged_then_one_more_campaign(self):
+        out, rows = self.summary(self.small)
+        self.assertIn("kept 2 rows of the committed summary", out)
+        self.assertEqual(self.git("status", "--short", "--", "results/summary", cwd=self.small), "")
+        self.record(self.small, "2099-01-02-b-mac", "two", 2)
+        for _ in range(2):  # a second build starts from the committed summary again
+            _, rows = self.summary(self.small)
+            self.assertEqual(rows, [("results/raw/2099-01-01-a-mac", "1"), ("results/raw/2099-01-02-b-mac", "2"),
+                                    ("results/raw/2099-01-03-c-mac", "3")])
+        self.assertNotIn("kept", self.summary(self.full)[0])
+
+    def test_a_summary_that_cannot_be_read_is_not_written_over(self):
+        path = self.small / "results/summary/device-runs.csv"
+        before = path.read_bytes()
+        self.git("rm", "-q", "--cached", "results/summary/device-runs.csv", cwd=self.small)
+        self.git("commit", "-q", "-m", "without it", cwd=self.small)
+        with self.assertRaisesRegex(SystemExit, "git sparse-checkout disable"):
+            self.summary(self.small)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_the_dashboard_asks_for_the_records(self):
+        err = io.StringIO()
+        with patch.object(render_dashboard, "ROOT", str(self.small)), contextlib.redirect_stderr(err):
+            self.assertEqual(render_dashboard.main(["--check"]), 2)
+        self.assertIn("git sparse-checkout disable", err.getvalue())
+
+
+class CommandTest(unittest.TestCase):
+    def bench(self, *args, **env):
+        return subprocess.run([sys.executable, str(REPO / "bench"), *args], text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env={**os.environ, **env})
+
+    def test_usage(self):
+        self.assertEqual(self.bench("setup", "--help").returncode, 0)
+        self.assertEqual(self.bench("setup", "windows").returncode, 2)
+        self.assertEqual(self.bench("setup", "mac", "--replace").returncode, 2)
+        self.assertIn("setup", self.bench("--help").stdout)
+
+    @unittest.skipIf(sys.platform == "darwin", "a Mac may set itself up")
+    def test_not_a_mac(self):
+        ran = self.bench("setup", "mac")
+        self.assertEqual((ran.returncode, ran.stdout), (2, ""))
+        self.assertIn("not a Mac", ran.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

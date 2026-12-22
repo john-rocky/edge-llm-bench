@@ -37,6 +37,7 @@ from bench_common import atomic_write
 import build_summary
 import cell_gate
 import dashboard_plan
+import mac_program
 import model_bits
 import model_files
 import model_list
@@ -329,12 +330,11 @@ def locations(campaign, private):
 
 
 def yardstick():
-    """The Mac yardstick the sitting runs: $YS_BIN, else this checkout's own build."""
-    default = ROOT / ".build" / "dd-mac" / "Build" / "Products" / "Release" / "yardstick"
-    path = Path(os.environ.get("YS_BIN") or default)
-    if not path.is_file():
-        raise ValueError(f"no yardstick at {path}: build it with scripts/build_yardstick_mac.sh or set YS_BIN")
-    return path.resolve()
+    """The Mac program the sitting runs (mac_program.py: $YS_BIN, this checkout's build, the released one)."""
+    program = mac_program.find(ROOT)
+    if program is None:
+        raise ValueError(f"no benchmark program here yet: run {mac_program.SETUP}, then this command again")
+    return program
 
 
 def run_command(campaign, plan, raw, summary):
@@ -342,7 +342,7 @@ def run_command(campaign, plan, raw, summary):
     home = plan / "models/.home"
     hf_home = home / ".cache/huggingface"
     cache = hf_home / "hub"
-    return ["env", *([f"YS_BIN={yardstick()}"] if os.environ.get("YS_BIN") else []),
+    return ["env", *mac_program.runner_env(mac_program.find(ROOT)),
             f"BENCH_RAW_ROOT={raw}", f"BENCH_EXTRA_CATALOG={plan / 'catalog.json'}",
             f"BENCH_MODELS_DIR={plan / 'models'}", f"HF_HUB_CACHE={cache}",
             f"HF_HOME={hf_home}", f"BENCH_MODEL_HOME={home}",
@@ -1028,6 +1028,8 @@ def prepare_mac(args, data, device, model, files, queue, label, campaign):
                             released=not any(file.get("local") for file in files)) if queue else body
     print(f"{'Queue' if queue else 'Run'}: {shlex.join(command)}")
     if args.dry_run:
+        if mac_program.find(ROOT) is None:
+            print(f"There is no benchmark program here yet: run {mac_program.SETUP} before the measurement.")
         return
     if args.device in model.get("skip", {}) or (queue and any(f["bytes"] > device["max_file_bytes"] for f in files)):
         raise ValueError(f"{args.device}: {model_list.holds(data, model, args.device, files)}")
@@ -1283,6 +1285,13 @@ def print_linux_notes(requested, records):
         print("Sampler of the benchmark task: " + ", ".join(f"{rt} {name}" for rt, name in sorted(samplers.items())) + ".")
 
 
+def print_mac_engines(records):
+    """The engine versions the records name, and what this checkout pins otherwise."""
+    engines = {row["runtime"]: row["engine_version"] for row, _ in records if row["engine_version"]}
+    if engines:
+        print(f"Engines: {mac_program.engines_line(engines, ROOT)}")
+
+
 def report_campaign(directory):
     manifest_path = directory / "compare.json"
     if not directory.is_dir() or not manifest_path.is_file():
@@ -1343,6 +1352,8 @@ def report_campaign(directory):
     print_failures(directory)
     if manifest.get("platform") == "linux-cpu":
         print_linux_notes(requested_cells(manifest), records)
+    else:
+        print_mac_engines(records)
     require_measured_cells(manifest, records)
     return bool(groups)
 
