@@ -325,6 +325,15 @@ def device_id_scrub_cases(tmp):
         ok(r == {"serial": "<serial>", "tok_s": 12.5, "ok": True, "n": None, "ids": ["<device-id>"]},
            f"a JSON record: only the id strings changed ({r})")
         ok(open(blob, "rb").read() == before[blob], "a binary file keeps its bytes")
+        # a logcat's short link, built here in two parts; the same letters in a reply stay
+        link = "g" + "o/some-page"
+        log, reply = (os.path.join(top, d, n) for n in ("run1_logcat.txt", "run1.decoded.txt"))
+        write(log, f"E Flags: not registered. See {link}. path /data/{link} car{link} http://{link}/Sub-Page\n")
+        write(reply, f"See {link}\n")
+        got = dp.scrub(top, [d], "USER", False)
+        ok(got[:2] == (1, 2) and open(reply).read() == f"See {link}\n"
+           and open(log).read() == f"E Flags: not registered. See <link>. path /data/{link} car{link} <link>\n",
+           f"a logcat's short link becomes <link>; a path, a longer word and a reply keep theirs ({got[:2]})")
     finally:
         if old_env is None:
             os.environ.pop("EDGE_LLM_BENCH_DEVICE_IDS", None)

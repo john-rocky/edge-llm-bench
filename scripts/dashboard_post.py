@@ -13,8 +13,9 @@ repo it commits to. In this order:
   scrub    the account name -> USER in the dirs' text files, in the forms session_check.py's
            user-name rule reads (/Users/<name>, /home/<name>, -Users-<name>-, _bazel_<name>, ls
            owner columns), as people did before each commit (d25a9985..ceeaa362), and this host's
-           device ids -> <serial> / <device-id> (scripts/device_ids.py); nothing else changes, and a
-           JSON file must parse to the same values with only those strings changed
+           device ids -> <serial> / <device-id> (scripts/device_ids.py); in a file named logcat
+           a short link -> <link>; nothing else changes, and a JSON file must parse to the same values
+           with only those strings changed
   check    scripts/session_check.py over the dirs; it writes text_screen.json in a dir with Mac /
            iPhone text cells (the reply proxies' verdict per run, which the commit carries and the
            summary reads into text_check). Every dir PASS, or nothing is committed: a
@@ -358,6 +359,11 @@ def device_forms():
             sorted(device_ids.placeholders().items(), key=lambda x: -len(x[0]))]
 
 
+# a system service's log line can end in a short link that opens for nobody outside the vendor; only in a phone's logcat,
+# where no record is read from it (a reply or a record may hold the same letters)
+LOGCAT_FORMS = [(re.compile(r"(?<![\w/.:-])(?:https?://)?go/[\w./-]*\w"), "<link>")]
+
+
 def substitute(text, forms):
     n = 0
     for rx, repl in forms:
@@ -395,13 +401,11 @@ def names_only(old, new, forms):
 
 
 def scrub(top, dirs, user, dry):
-    """Replace the account name by USER and this host's device ids by <serial> / <device-id>
-    (device_forms) in the dirs' text files (a binary file — NUL in its
+    """Replace the account name by USER, this host's device ids by <serial> / <device-id>
+    (device_forms) and a logcat's short links by <link> (LOGCAT_FORMS) in the dirs' text files (a binary file — NUL in its
     first 8 KB — or one over 20 MB is left as it is; a symlink is never followed). -> (files
     changed, places, files left as they were because the change was not names-only)."""
     forms = (name_forms(user) if user and user != "USER" else []) + device_forms()
-    if not forms:
-        return 0, 0, []
     changed, places, refused = 0, 0, []
     for d in dirs:
         for rel in files_of(top, d):
@@ -414,13 +418,14 @@ def scrub(top, dirs, user, dry):
                 continue
             # surrogateescape: bytes that are not UTF-8 come back out unchanged
             text = data.decode("utf-8", "surrogateescape")
-            new, n = substitute(text, forms)
+            file_forms = forms + (LOGCAT_FORMS if "logcat" in os.path.basename(rel) else [])
+            new, n = substitute(text, file_forms)
             if not n:
                 continue
             old_vals = json_values(text)
             if old_vals is not None:
                 new_vals = json_values(new)
-                if new_vals is None or not names_only(old_vals, new_vals, forms):
+                if new_vals is None or not names_only(old_vals, new_vals, file_forms):
                     refused.append(rel)
                     continue
             changed += 1
@@ -1841,7 +1846,7 @@ def post(top, dirs, sw, args, row, tmp):
     names = [os.path.basename(d) for d in dirs]
     notes = []
     changed, places, refused = scrub(top, dirs, args.user, args.dry_run)
-    log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id> in {changed} files ({places} places)"
+    log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id>, logcat links -> <link> in {changed} files ({places} places)"
         + (" [dry-run: not written]" if args.dry_run else "")
         + (f"; left as they were (not names-only): {', '.join(refused)}" if refused else ""))
     if changed:
