@@ -3275,6 +3275,7 @@ def missing_id_cases(tmp, dj):
     """A phone the host's device ids file (scripts/device_ids.py) gave no id: the job names the file and stops
     before any adb or devicectl call, by hand (NotReady) and in auto (not-ready, the next device is tried)."""
     print("--- a phone without an id in the host's device ids file")
+    ok(dj.sh(["printf", "a\\360(b"]) == (0, "a\ufffd(b"), "sh: output that is not valid UTF-8 is read, not raised")
     ids_file = dj.device_ids.path()
     s = {"devices": {"noserial": {"platform": "android", "display": "Fake no-serial", "hold": os.path.join(tmp, "hold_noid")},
                      "noudid": {"platform": "iphone", "display": "Fake no-udid", "app": "x.y"},

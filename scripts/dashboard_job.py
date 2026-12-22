@@ -222,7 +222,8 @@ def log(msg):
 def sh(cmd, timeout=60, env=None, cwd=ROOT):
     """(rc, combined output) — never raises on a non-zero exit."""
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+        # another process's arguments (ps) or a phone's text need not be valid UTF-8
+        p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout,
                            env=env, cwd=cwd)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
     except subprocess.TimeoutExpired as e:

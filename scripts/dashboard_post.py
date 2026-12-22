@@ -1462,7 +1462,8 @@ def running_drivers(top):
     table cannot be read. `ps -Ao pid=,ppid=,args=` prints one line per process (a newline inside an
     argument comes out escaped)."""
     try:
-        p = subprocess.run(["ps", "-Ao", "pid=,ppid=,args="], capture_output=True, text=True, timeout=60)
+        p = subprocess.run(["ps", "-Ao", "pid=,ppid=,args="], capture_output=True, text=True,
+                           errors="replace", timeout=60)   # another process's arguments need not be valid UTF-8
     except (OSError, subprocess.TimeoutExpired):
         return None
     if p.returncode != 0:

@@ -14,7 +14,7 @@ from bench_common import atomic_write
 def busy_others(exclude_pids=()):
     """Return other processes at >= 20% CPU, excluding the given process trees."""
     output = subprocess.run(["ps", "-Ao", "pcpu=,pid=,ppid=,comm="],
-                            capture_output=True, text=True, check=True, timeout=10,
+                            capture_output=True, text=True, errors="replace", check=True, timeout=10,
                             env=dict(os.environ, LC_ALL="C")).stdout
     processes = []
     for line in output.splitlines():

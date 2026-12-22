@@ -427,6 +427,8 @@ def ff_cases(tmp):
     foreign = os.path.join(tmp, "ff-foreign", "scripts", "dashboard_job.py")
     write(foreign, STUB_DRIVER)
     other = subprocess.Popen([sys.executable, foreign])    # another checkout's sitting: not this one's
+    # and a process whose argument is not valid UTF-8: the probe reads past it (2026-12-23, it raised)
+    cut = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", b"cut \xf0(off"])
     try:
         seen = dp.running_drivers(os.path.dirname(os.path.dirname(foreign))) or []
         ok([what for p, what in seen if p == other.pid] == ["scripts/dashboard_job.py"] and dp.running_drivers(b) == [],
@@ -438,8 +440,9 @@ def ff_cases(tmp):
            f"a: --dry-run says it would fast-forward, moves nothing (exit {rc})")
         rc, out = post_in(b, s, sw_on)
     finally:
-        other.kill()
-        other.wait()
+        for p in (other, cut):
+            p.kill()
+            p.wait()
     row, head = last_row(b), at(b)
     phrase = f"fast-forwarded main {h0[:8]}..{w2[:8]} (2 commits) before the commit"
     ok(rc == 0 and at(b, "HEAD~1") == w2 and remote_main(r) == head,
