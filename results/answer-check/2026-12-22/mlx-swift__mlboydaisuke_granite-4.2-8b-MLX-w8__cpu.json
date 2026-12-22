@@ -1,0 +1,41 @@
+{
+ "ref": "mlboydaisuke/granite-4.2-8b-MLX-w8",
+ "runtime": "mlx-swift",
+ "sha256": "14f9078195f62044ee70a269f612fba209dea8b586e46074399d5f45722c3c56",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "(?<![\\d.,/\\-−])42(?!\\d|[.,/]\\d|e\\d)",
+   "text": "42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

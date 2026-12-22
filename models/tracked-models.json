@@ -10502,6 +10502,24 @@
        "record": "results/answer-check/2026-12-21/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w4e8__cpu.json"
       }
      }
+    },
+    {
+     "runtime": "mlx-swift",
+     "repo": "mlboydaisuke/granite-4.2-8b-MLX-w8",
+     "file": "",
+     "revision": "dde3f51cf7c54f725670fde4f93d37fffcc3536d",
+     "sha256": "14f9078195f62044ee70a269f612fba209dea8b586e46074399d5f45722c3c56",
+     "shards": 1,
+     "bytes": 9890939360,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlboydaisuke_granite-4.2-8b-MLX-w8__cpu.json"
+      }
+     }
     }
    ],
    "id": "granite-4.2-8b",
@@ -10548,9 +10566,9 @@
       "bartowski/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf",
       "lmstudio-community/granite-4.2-8b-GGUF/granite-4.2-8b-Q8_0.gguf"
      ],
-     "mlx-swift": {
-      "missing": "no public file at these bits in every group"
-     }
+     "mlx-swift": [
+      "mlboydaisuke/granite-4.2-8b-MLX-w8"
+     ]
     },
     "w4e8": {
      "litert-lm": [
