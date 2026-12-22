@@ -318,8 +318,6 @@ ios mlx-swift mlboydaisuke/Qwen3.5-4B-MLX-w4h8 native-benchmark-1024x256 runs=4 
 
 # --- Ling 3.0 Tiny: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Nemotron 3.5 Bolt E4B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
-
 # --- Nemotron 3.5 Bolt E4B w4 ---
 #   litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B/NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm revision f6dc96112135 content aaa6f232d03e
 #   mlboydaisuke/edge-llm-bench-files/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf revision cca7f1c6c40a content 67806e5f77cc
@@ -341,7 +339,7 @@ ios mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit native-be
 
 # --- Ministral 3 8B w4e8: no rows, iphone18pro: the largest file is 5.6 GB, over this device's 5.0 GB
 
-# --- K2 Horizon 7B w8: no rows, no file that passed the answer check: mlx-swift
+# --- K2 Horizon 7B w8: no rows, iphone18pro: the pinned mlx-swift has no k2_horizon model, so the three runtimes cannot run side by side here
 
 # --- MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 

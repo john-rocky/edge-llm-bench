@@ -1,0 +1,42 @@
+{
+ "ref": "LiquidAI/LFM2.5-8B-A1B-MLX-8bit",
+ "runtime": "mlx-swift",
+ "sha256": "b276bf560789c07ed96722bbcb0b47b89f109d2f2d9e07710300c40043ca45ed",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "055400.919150",
+ "token_limit": 1024,
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "<think>\nThe user asks: \"What is the capital of France? Answer in one short sentence.\"\n\nWe need to respond with a single short sentence, e.g., \"The capital of France is Paris.\" That's one sentence, short. That satisfies. No extra commentary. Provide that.\n\nWe must ensure no disallowed content. It's fine.\n\nThus answer: \"The capital of France is Paris.\"\n</think>\nThe capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "<think>\nThe user asks: \"What is 12 plus 30? Answer with the number only.\" So answer: 42. Must output just the number, no extra text. So final answer: 42.\n</think>\n42",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "<think>\nThe user asks: \"What day comes after Monday? Answer with one word.\"\n\nWe need to respond with a single word, presumably \"Tuesday\". That's one word. So answer: Tuesday.\n\nWe must ensure we follow instruction: one word. No extra commentary. So final answer: Tuesday.\n</think>\nTuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "<think>\nThe user asks: \"What is the chemical formula of water? Answer with the formula only.\"\n\nWe must respond with just the chemical formula, no extra text. So answer: H2O. No extra punctuation? Probably just \"H2O\". The instruction: \"Answer with the formula only.\" So we should output exactly \"H2O\". No extra spaces, no explanation. So final answer: H2O.\n</think>\nH2O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "pass"
+}

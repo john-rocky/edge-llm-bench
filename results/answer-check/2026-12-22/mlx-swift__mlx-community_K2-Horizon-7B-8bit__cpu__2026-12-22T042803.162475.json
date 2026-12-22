@@ -1,0 +1,45 @@
+{
+ "ref": "mlx-community/K2-Horizon-7B-8bit",
+ "runtime": "mlx-swift",
+ "sha256": "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08",
+ "on": "Linux x86_64",
+ "backend": "cpu",
+ "date": "2026-12-22",
+ "time": "042803.162475",
+ "token_limit": 1024,
+ "remote_code": {
+  "k2_horizon.py": "80b501f2ea7364842bd25659928d3af7692238e7c6c2a50bad2f35f61f5483bc"
+ },
+ "engine": "mlx-lm 0.32.2",
+ "answers": [
+  {
+   "question": "What is the capital of France? Answer in one short sentence.",
+   "expects": "\\bparis\\b",
+   "text": "The user asks: \"What is the capital of France? Answer in one short sentence.\" So answer: \"The capital of France is Paris.\" That's one short sentence.</ifm|think>The capital of France is Paris.",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is 12 plus 30? Answer with the number only.",
+   "expects": "42",
+   "text": "The user asks: \"What is 12 plus 30? Answer with the number only.\"\n\n12 + 30 = 42.\n\nThe user wants just the number, so I should output \"42\" without any additional text.</ifm|think>42",
+   "hit_the_limit": false,
+   "right": false
+  },
+  {
+   "question": "What day comes after Monday? Answer with one word.",
+   "expects": "\\btuesday\\b",
+   "text": "1.  **Analyze the User's Request:**\n    *   Question: \"What day comes after Monday?\"\n    *   Constraint 1: \"Answer with one word.\"\n    *   Constraint 2: (Implicit) The answer must be correct.\n\n2.  **Determine the Answer:**\n    *   The day after Monday is Tuesday.\n\n3.  **Check Constraints:**\n    *   Is \"Tuesday\" one word? Yes.\n    *   Is it the correct answer? Yes.\n\n4.  **Formulate the Final Output:**\n    *   The final output should be just the word \"Tuesday\". No extra punctuation, no explanation, no \"The answer is...\". Just the word itself.</ifm|think>Tuesday",
+   "hit_the_limit": false,
+   "right": true
+  },
+  {
+   "question": "What is the chemical formula of water? Answer with the formula only.",
+   "expects": "\\bh(2|₂)o\\b",
+   "text": "1.  **Analyze the Request:** The user is asking for the chemical formula of water.\n2.  **Constraint:** The user explicitly states \"Answer with the formula only.\"\n3.  **Identify the Formula:** The chemical formula for water is H₂O.\n4.  **Format the Output:** The output must be *only* the formula. No extra words, no explanation, no punctuation (unless part of the formula itself, which it isn't).\n5.  **Final Output Generation:** H₂O.</ifm|think>H₂O",
+   "hit_the_limit": false,
+   "right": true
+  }
+ ],
+ "result": "fail"
+}

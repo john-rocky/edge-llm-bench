@@ -4030,7 +4030,14 @@
      "shards": 1,
      "bytes": 1837290805,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM3-1.7B-MLX-8bit__cpu__2026-12-22T180728.321966.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -10380,7 +10387,11 @@
    "skip": {},
    "unread": [],
    "weekly_round": false,
-   "base_revision": "f42033d1f1cbbb6c01610ee05d33644e7a611f49"
+   "base_revision": "f42033d1f1cbbb6c01610ee05d33644e7a611f49",
+   "retired": {
+    "date": "2026-12-22",
+    "reason": "NVIDIA's own Q4_K_M GGUF of nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16; that entry holds the model"
+   }
   },
   {
    "id": "nvidia-nemotron-3.5-bolt-e4b-bf16",
@@ -10627,7 +10638,14 @@
      "shards": 1,
      "bytes": 9001595267,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__LiquidAI_LFM2.5-8B-A1B-MLX-8bit__cpu__2026-12-22T055400.919150.json"
+      }
+     }
     },
     {
      "runtime": "mlx-swift",
@@ -11566,7 +11584,14 @@
      "shards": 1,
      "bytes": 9562002650,
      "set": "w8",
-     "answers": {}
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "on": "Linux x86_64",
+       "date": "2026-12-22",
+       "record": "results/answer-check/2026-12-22/mlx-swift__mlx-community_K2-Horizon-7B-8bit__cpu__2026-12-22T042803.162475.json"
+      }
+     }
     }
    ],
    "id": "k2-horizon-7b",
@@ -11658,7 +11683,10 @@
      }
     }
    },
-   "skip": {},
+   "skip": {
+    "m4max": "the pinned mlx-swift has no k2_horizon model, so the three runtimes cannot run side by side here",
+    "iphone18pro": "the pinned mlx-swift has no k2_horizon model, so the three runtimes cannot run side by side here"
+   },
    "thinking": null,
    "unread": [],
    "weekly_round": false,

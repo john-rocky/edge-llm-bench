@@ -135,6 +135,18 @@
    "parameterCountB": 1.17
   },
   {
+   "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048",
+   "displayName": "LFM3-1.7B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+   "hfFilePatterns": [
+    "LFM3-1.7B_int8_ekv2048.litertlm"
+   ],
+   "primaryFile": "LFM3-1.7B_int8_ekv2048.litertlm",
+   "onDiskSizeMB": 1802,
+   "parameterCountB": 1.73
+  },
+  {
    "id": "litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8_gpu_composite_v0200",
    "displayName": "Hy-MT3-1.8B (w8)",
    "quantization": "body INT8 per channel; embedding INT8 per channel",
@@ -786,6 +798,18 @@
    "parameterCountB": 1.17
   },
   {
+   "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0",
+   "displayName": "LFM3-1.7B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0",
+   "hfRepoId": "LiquidAI/LFM3-1.7B-GGUF",
+   "hfFilePatterns": [
+    "LFM3-1.7B-Q8_0.gguf"
+   ],
+   "primaryFile": "LFM3-1.7B-Q8_0.gguf",
+   "onDiskSizeMB": 1846,
+   "parameterCountB": 1.73
+  },
+  {
    "id": "tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0",
    "displayName": "Hy-MT3-1.8B (w8)",
    "quantization": "body Q8_0; embedding Q8_0",
@@ -1322,6 +1346,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 799,
    "parameterCountB": 1.17
+  },
+  {
+   "id": "LiquidAI/LFM3-1.7B-MLX-8bit",
+   "displayName": "LFM3-1.7B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64",
+   "hfRepoId": "LiquidAI/LFM3-1.7B-MLX-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 1837,
+   "parameterCountB": 1.73
   },
   {
    "id": "mlboydaisuke/Hy-MT3-1.8B-MLX-w8",
