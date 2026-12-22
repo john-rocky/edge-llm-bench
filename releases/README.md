@@ -42,6 +42,30 @@ Android LiteRT-LM rows in `matrices/*.cells`, and runs the matrix and anchor
 checks. `pin-bump-report.md` lists the command, row, patch, and device-output
 reviews needed before rollout.
 
+## Version trigger
+
+Prepare a review request when a runtime has a newer release. The trigger reads
+the checkout, creates patches in a scratch clone, and runs the data pipeline
+checks on the changed trees. It leaves the checkout and devices untouched.
+
+```sh
+./bench version-trigger scan --index releases/index.json --upstream upstream.json
+./bench version-trigger run --index releases/index.json --out /tmp/version-requests
+./bench version-trigger checks /path/to/checkout
+./bench version-trigger approve /tmp/version-requests/litert-lm-v0.21.0 --by NAME
+./bench version-trigger apply /tmp/version-requests/litert-lm-v0.21.0 --checkout DIR --part beside
+./bench version-trigger apply /tmp/version-requests/litert-lm-v0.21.0 --checkout DIR --part move
+```
+
+`--upstream` supplies optional version tags for llama.cpp, ExecuTorch, MLX Swift
+and MLX Swift LM. `--no-download` runs the pin writer in dry-run mode.
+Exit codes are `10` for a new candidate or prepared request, `0` for no work or
+success, `1` for failed standalone checks, and `2` for errors or refusals.
+Each request contains `REQUEST.json`, `SUMMARY.md`, available `beside.patch` and
+`move.patch` files, the release `index.json`, pin-bump log and report, and check
+logs as applicable. Applying either part requires a person's word in `WORD.json`.
+Review and commit the staged beside change before applying the move at rollout.
+
 ## Update it after a release
 
 From the repository root, with `gh` signed in. Only releases whose tag starts with `android-litert-lm`, `macos-yardstick` or `ios-yardstick` are indexed.

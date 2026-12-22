@@ -101,6 +101,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python scripts/test_release_litert_lm_android.py
+      - run: python scripts/version_trigger_selftest.py
 
   scripts-compile:
     name: every script parses

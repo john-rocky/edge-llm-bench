@@ -150,6 +150,21 @@ def load_schedule_devices(path=DEFAULT_SCHEDULE):
         return json.load(fh).get("devices", {})
 
 
+def cell_key(plat, rt, mid, task, opts):
+    """The identity of a cell: two lines of one file with the same key are a duplicate cell."""
+    # context-tokens is part of the cell identity: the Mac runner keys the
+    # capture file on it, so one cell at two allocations is two cells; so is a
+    # windows GPU row's adapter= (another arm, another capture file)
+    return (plat, rt, mid, task, opts.get("backend", ""),
+            opts.get("context-tokens", ""), opts.get("file", ""), opts.get("recipe", ""),
+            opts.get("thinking", "model-default") if rt == "uzu" else "",
+            opts.get("ynnpack", ""), opts.get("adapter", ""),
+            # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
+            opts.get("regime", "cold"),
+            # a beside= line is another slot of the same cell (the newer release's records)
+            opts.get("beside", ""))
+
+
 def parse_line(line):
     """-> (platform, runtime, model_id, task, opts_dict) or raises ValueError."""
     parts = line.split()
@@ -537,17 +552,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "(BenchmarkRunner.Configuration carries no budget "
                               "override) — encode the budget in the task id "
                               "(e.g. long-context-1024-gen256)")
-            # context-tokens is part of the cell identity: the Mac runner keys the
-            # capture file on it, so one cell at two allocations is two cells; so is a
-            # windows GPU row's adapter= (another arm, another capture file)
-            key = (plat, rt, mid, task, opts.get("backend", ""),
-                   opts.get("context-tokens", ""), opts.get("file", ""), opts.get("recipe", ""),
-                   opts.get("thinking", "model-default") if rt == "uzu" else "",
-                   opts.get("ynnpack", ""), opts.get("adapter", ""),
-                   # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
-                   opts.get("regime", "cold"),
-                   # a beside= line is another slot of the same cell (the newer release's records)
-                   opts.get("beside", ""))
+            key = cell_key(plat, rt, mid, task, opts)
             if key in seen:
                 errors.append(f"{where}: duplicate cell (first at line {seen[key]})")
             else:
