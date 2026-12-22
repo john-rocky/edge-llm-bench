@@ -13236,7 +13236,7 @@
    "name": "Inkling 2 Mini",
    "base": "thinkingmachines/Inkling-2-Mini",
    "released": "2026-11-17",
-   "params_b": 26,
+   "params_b": 26.39,
    "why": [
     "aa-desktop"
    ],
@@ -13256,11 +13256,11 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Inkling-2-Mini",
      "file": "Inkling-2-Mini_int8.litertlm",
-     "revision": "2fe49bf05a4362dccaaf55ca847284a4bf432ec1",
+     "revision": "c8fa508a323b8a022b5705c24989d5d8498fb0af",
      "sha256": "bb1dcd5b1f7616fc94b60965394352497f1941ae161f88ef662e3bd2c7620f3b",
      "shards": 1,
      "bytes": 27741208576,
-     "set": null,
+     "set": "w8",
      "answers": {
       "cpu": {
        "result": "pass",
@@ -13274,7 +13274,7 @@
      "runtime": "litert-lm",
      "repo": "litert-community/Inkling-2-Mini",
      "file": "Inkling-2-Mini_mixed_int4_gpu.litertlm",
-     "revision": "2fe49bf05a4362dccaaf55ca847284a4bf432ec1",
+     "revision": "c8fa508a323b8a022b5705c24989d5d8498fb0af",
      "sha256": "aa342804689b929a522befeee54b2a2597f9e283610a605bef60e4e924ff9fd3",
      "shards": 1,
      "bytes": 20169834496,
@@ -13291,8 +13291,19 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/Inkling-2-Mini",
+     "file": "Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm",
+     "revision": "c8fa508a323b8a022b5705c24989d5d8498fb0af",
+     "sha256": "79b179a017316d8c76d0ae2fcaa00ef093fc979cbd05bd11f7047bc9170f0a77",
+     "shards": 1,
+     "bytes": 19912884224,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/Inkling-2-Mini",
      "file": "Inkling-2-Mini_mixed_int4_moe_gpu.litertlm",
-     "revision": "2fe49bf05a4362dccaaf55ca847284a4bf432ec1",
+     "revision": "c8fa508a323b8a022b5705c24989d5d8498fb0af",
      "sha256": "f0230fa27053b222f1398942799bc76279485fc12627a0a6a921869a22961cb5",
      "shards": 1,
      "bytes": 19910180864,
@@ -13377,9 +13388,9 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm (body 8, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8)"
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8, head 8)",
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm (body mixed, embedding 8, head 8)",
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8, head 8)"
       ]
      },
      "llama.cpp": {
@@ -13393,14 +13404,9 @@
      }
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no public file at these bits in every group",
-      "other_files": [
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm (body 8, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8)"
-      ]
-     },
+     "litert-lm": [
+      "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm"
+     ],
      "llama.cpp": [
       "ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0.gguf",
       "bartowski/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0.gguf",
@@ -13414,9 +13420,9 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm (body 8, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8)"
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8, head 8)",
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm (body mixed, embedding 8, head 8)",
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8, head 8)"
       ]
      },
      "llama.cpp": {
@@ -13433,9 +13439,9 @@
      "litert-lm": {
       "missing": "no public file at these bits in every group",
       "other_files": [
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm (body 8, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8)",
-       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8)"
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm (body mixed, embedding 8, head 8)",
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm (body mixed, embedding 8, head 8)",
+       "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm (body mixed, embedding 8, head 8)"
       ]
      },
      "llama.cpp": {

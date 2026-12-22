@@ -692,8 +692,12 @@ def read_litertlm(src) -> dict:
     vocab = max(max(own or lookups, key=lambda w: w["n"])["shape"])
     for w in lookups:  # a small looked-up table (positions) is no token embedding
         tally.add("embedding" if vocab in w["shape"] else "body", w["n"], w["width"], w["bits"], w["form"])
+    hidden = {d for w in (own or lookups) if vocab in w["shape"] for d in w["shape"] if d != vocab}
     for w in others:
-        tally.add("head" if vocab in w["shape"] else "body", w["n"], w["width"], w["bits"], w["form"])
+        # a head can leave out the padding rows of the token table: up to 1 % fewer rows, each of the hidden size
+        trimmed = len(w["shape"]) == 2 and any(0.99 * vocab <= a < vocab and b in hidden
+                                               for a, b in (w["shape"], w["shape"][::-1]))
+        tally.add("head" if vocab in w["shape"] or trimmed else "body", w["n"], w["width"], w["bits"], w["form"])
     return tally.result("litertlm", sections=sections)
 
 

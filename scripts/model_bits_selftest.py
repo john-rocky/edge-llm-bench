@@ -154,6 +154,11 @@ class SharedTables(unittest.TestCase):
         self.assertEqual((got["groups"]["head"]["width"], got["groups"]["embedding"]["width"]), ("4", "8"))
         self.assertFalse(got["tied_head"])
 
+    def test_a_head_without_the_padding_rows_is_a_head(self):
+        for rows, group in ((995, "head"), (980, "body"), (1005, "body")):
+            got = self.read([self.body(), ("lm_head", rows, 4, self.DENSE, "tflite_weights", 0)], [self.table()])["groups"]
+            self.assertEqual(got[group]["weights"], rows * self.HIDDEN + (5000 * self.HIDDEN if group == "body" else 0))
+
     def test_a_head_that_reads_the_embedding_is_tied(self):
         got = self.read([self.body(), self.table("tflite_weights:tf_lite_embedder", op=self.DENSE)], [self.table()])
         self.assertTrue(got["tied_head"])

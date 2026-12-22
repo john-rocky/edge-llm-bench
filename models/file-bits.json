@@ -9666,6 +9666,53 @@
    }
   }
  },
+ "79b179a017316d8c76d0ae2fcaa00ef093fc979cbd05bd11f7047bc9170f0a77": {
+  "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm",
+  "format": "litertlm",
+  "bpw": 5.665,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 25142685696,
+    "bpw": 5.578,
+    "width": "mixed",
+    "widths": {
+     "4": 0.8107,
+     "8": 0.189,
+     "32": 0.0003
+    },
+    "forms": {
+     "INT4 block 32": 0.8107,
+     "INT8 block 2304": 0.1081,
+     "INT8 block 1152": 0.054,
+     "INT8 per channel": 0.0268,
+     "FLOAT32": 0.0003
+    }
+   },
+   "embedding": {
+    "weights": 463159296,
+    "bpw": 8.014,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 460938240,
+    "bpw": 8.014,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "7a1324a45ad578012305ede8910177606f058d400c0eb1f4bd339ede77d2c730": {
   "read_from": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
   "format": "mlx",
@@ -14043,25 +14090,36 @@
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_gpu.litertlm",
   "format": "litertlm",
   "bpw": 4.865,
-  "tied_head": true,
+  "tied_head": false,
   "groups": {
    "body": {
-    "weights": 25606589820,
-    "bpw": 4.808,
+    "weights": 25145651580,
+    "bpw": 4.749,
     "width": "mixed",
     "widths": {
-     "4": 0.9155,
-     "8": 0.0841,
-     "32": 0.0004
+     "4": 0.9322,
+     "8": 0.0673,
+     "32": 0.0005
     },
     "forms": {
-     "INT4 block 32": 0.9155,
-     "INT8 per channel": 0.0841,
-     "FLOAT32": 0.0004
+     "INT4 block 32": 0.9322,
+     "INT8 per channel": 0.0673,
+     "FLOAT32": 0.0005
     }
    },
    "embedding": {
     "weights": 463159296,
+    "bpw": 8.014,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 460938240,
     "bpw": 8.014,
     "width": "8",
     "widths": {
@@ -15309,23 +15367,34 @@
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_int8.litertlm",
   "format": "litertlm",
   "bpw": 8.02,
-  "tied_head": true,
+  "tied_head": false,
   "groups": {
    "body": {
-    "weights": 25606589820,
+    "weights": 25145651580,
     "bpw": 8.021,
     "width": "8",
     "widths": {
-     "8": 0.9996,
-     "32": 0.0004
+     "8": 0.9995,
+     "32": 0.0005
     },
     "forms": {
-     "INT8 per channel": 0.9996,
-     "FLOAT32": 0.0004
+     "INT8 per channel": 0.9995,
+     "FLOAT32": 0.0005
     }
    },
    "embedding": {
     "weights": 463159296,
+    "bpw": 8.014,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 460938240,
     "bpw": 8.014,
     "width": "8",
     "widths": {
@@ -19414,27 +19483,38 @@
   "read_from": "litert-community/Inkling-2-Mini/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm",
   "format": "litertlm",
   "bpw": 5.665,
-  "tied_head": true,
+  "tied_head": false,
   "groups": {
    "body": {
-    "weights": 25603623936,
-    "bpw": 5.622,
+    "weights": 25142685696,
+    "bpw": 5.578,
     "width": "mixed",
     "widths": {
-     "4": 0.7961,
-     "8": 0.2036,
+     "4": 0.8107,
+     "8": 0.189,
      "32": 0.0003
     },
     "forms": {
-     "INT4 block 32": 0.7961,
-     "INT8 block 2304": 0.1062,
-     "INT8 block 1152": 0.0531,
-     "INT8 per channel": 0.0443,
+     "INT4 block 32": 0.8107,
+     "INT8 block 2304": 0.1081,
+     "INT8 block 1152": 0.054,
+     "INT8 per channel": 0.0268,
      "FLOAT32": 0.0003
     }
    },
    "embedding": {
     "weights": 463159296,
+    "bpw": 8.014,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 460938240,
     "bpw": 8.014,
     "width": "8",
     "widths": {
