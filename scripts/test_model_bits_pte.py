@@ -40,6 +40,68 @@ class DelegateProgram(mb._Pte):
 
 
 class Synthetic(unittest.TestCase):
+    def test_packed_embedding_shapes_and_bpw(self):
+        for packed, scales, width, expected, form in (
+                ([256, 128], [256, 8], 4, [256, 256], "INT4 group 32"),
+                ([256, 128], [256, 4], 4, [256, 256], "INT4 group 64"),
+                ([256, 256], [256], 8, [256, 256], "INT8 per row")):
+            with self.subTest(width=width, scales=scales):
+                shape, actual_form = mb._pte_embedding_shape(packed, scales, width)
+                self.assertEqual((shape, actual_form), (expected, form))
+                codes = mb.numel(packed)
+                metadata = mb.numel(scales) * 4
+                pte = DelegateProgram(bytes(codes + metadata))
+                pte.add("embedding", shape, width, form, (0, codes), [(codes, metadata)], "lookup", 0)
+                row, = pte.audit
+                self.assertEqual((row["code_bits"] + row["metadata_bits"]) / mb.numel(shape),
+                                 width + 32 * mb.numel(scales) / mb.numel(shape))
+        for packed, scales, width in (([256, 128], [256, 7], 4), ([256, 128], [255, 8], 4),
+                                      ([256, 128], [256], 4), ([256, 256], [256, 1], 8)):
+            with self.subTest(packed=packed, scales=scales), self.assertRaisesRegex(ValueError, "embedding"):
+                mb._pte_embedding_shape(packed, scales, width)
+
+    def test_scalar_alignment(self):
+        pte = DelegateProgram(struct.pack("<f", 0.000001) + bytes(12))
+        pte.constants = [(0, 0), (0, 16)]
+        self.assertEqual(mb._pte_constant_extent(pte, 1, [], 6), (0, 16))
+        with self.assertRaisesRegex(ValueError, "size mismatch"):
+            mb._pte_constant_extent(pte, 1, [1], 6)
+        pte.src = Memory(pte.src.data[:-1] + b"\x01")
+        with self.assertRaisesRegex(ValueError, "size mismatch"):
+            mb._pte_constant_extent(pte, 1, [], 6)
+
+    def inventory(self, body, layers, vocab=320, hidden=256, hybrid=0):
+        pte = DelegateProgram(b"")
+        pte.hybrid_layers = hybrid
+        pte.full_attention_layers = layers - hybrid
+        pte.depthwise_filters = [768] * hybrid
+        pos = 0
+        for role, shape in [("embedding", [vocab, hidden])] + [("body", s) for s in body] + [("head", [vocab, hidden])]:
+            size = mb.numel(shape) // 2
+            pte.add(role, shape, 4, "group 32", (pos, size), [], "projection", pos)
+            pos += size
+        return pte.result("XnnpackBackend", layers, vocab)
+
+    def test_dense_inventory_from_shapes(self):
+        layer = [[128, 256], [128, 256], [512, 256], [256, 512], [768, 256], [768, 256], [256, 768]]
+        model = self.inventory(layer * 2, 2)
+        self.assertEqual(model["groups"]["embedding"]["weights"], 320 * 256)
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            self.inventory(layer, 2)
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            self.inventory(layer + [[256, 512]] + layer[1:], 2)
+
+    def test_hybrid_inventory_from_shapes(self):
+        tail = [[512, 256], [512, 256], [256, 512]]
+        delta = [[768, 256], [256, 256], [4, 256], [4, 256], [256, 256]] + tail
+        attention = [[512, 256], [128, 256], [128, 256], [256, 256]] + tail
+        model = self.inventory(delta + attention, 2, hybrid=1)
+        self.assertEqual(len(model["audit"]), 17)
+        # The two tiny gate projections participate in inventory verification but not bpw.
+        self.assertEqual(model["groups"]["body"]["weights"], sum(mb.numel(s) for s in delta + attention if mb.numel(s) >= mb.MIN_WEIGHTS))
+        with self.assertRaisesRegex(ValueError, "inventory|full-attention"):
+            self.inventory(delta + attention[:-1], 2, hybrid=1)
+
     def test_bad_headers(self):
         for data, reason in [
             (b"\x00" * 8, "identifier"),

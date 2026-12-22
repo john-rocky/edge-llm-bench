@@ -18,7 +18,7 @@ Five formats, one output. Each large weight (rank >= 2, at least 65,536 elements
     body        every other weight of the text decoder
 
 Per group: the number of weights, the share stored at each element width (`widths`), and `bpw`, the average
-bits per weight with scales and zero points. Vision, audio and drafter tensors are left out. Only Core AI requires coreai-core.
+bits per weight with scales and zero points. Vision, audio and drafter tensors are left out. All readers use the Python standard library.
 """
 from __future__ import annotations
 
@@ -787,7 +787,7 @@ class _Pte:
         return self.named[key]
 
     def add(self, role, shape, width, form, codes, metadata, consumer, evidence):
-        _require(len(shape) == 2 and min(shape) > 0 and numel(shape) >= MIN_WEIGHTS
+        _require(len(shape) == 2 and min(shape) > 0
                  and codes[1] * 8 == numel(shape) * width, f"{consumer}: inconsistent shape or packed size")
         self.audit.append(dict(role=role, shape=shape, width=width, form=form, storage=codes,
                                code_bits=codes[1] * 8, metadata=metadata, metadata_bits=sum(n * 8 for _, n in metadata),
@@ -798,16 +798,73 @@ class _Pte:
         _disjoint([r for row in self.audit for r in [row["storage"], *row["metadata"]]])
         # Qwen3 dense decoder in execution order: Q, K, V, O, gate, up, down.
         # Check the checkpoint inventory independently of all encoded types and byte lengths.
-        _require((layers, vocab) == (28, 151936), "no verified PTE checkpoint inventory for these dimensions")
-        hidden, query, kv, ff = 1024, 16 * 128, 8 * 128, 3072
-        layer = [[query, hidden], [kv, hidden], [kv, hidden], [hidden, query],
-                 [ff, hidden], [ff, hidden], [hidden, ff]]
+        _require(isinstance(layers, int) and layers > 0 and isinstance(vocab, int) and vocab > 0
+                 and len(self.audit) >= 9 and self.audit[0]["role"] == "embedding",
+                 "missing PTE decoder dimensions or embedding")
+        hidden = self.audit[0]["shape"][1]
         table = [vocab, hidden]
-        expected = [("embedding", table)] + [("body", shape) for shape in layer] * layers + [("head", table)]
-        _require([(r["role"], r["shape"]) for r in self.audit] == expected,
+        _require(self.audit[0]["shape"] == self.audit[-1]["shape"] == table and
+                 self.audit[-1]["role"] == "head" and all(r["role"] == "body" for r in self.audit[1:-1]),
                  "incomplete or ambiguous PTE decoder inventory, including embedding and separate logits head")
+        body = [r["shape"] for r in self.audit[1:-1]]
+        hybrid = getattr(self, "hybrid_layers", 0)
+        if hybrid:
+            # Gated-delta layers have four input projections and one output projection;
+            # full-attention layers have three input projections and one output projection.
+            _require(0 < hybrid < layers and self.full_attention_layers == layers - hybrid and
+                     len(self.depthwise_filters) == hybrid and len(body) == 8 * hybrid + 7 * (layers - hybrid),
+                     "incomplete PTE hybrid decoder inventory")
+            first = body[:8]
+            ff = first[5][0]
+            tail = [[ff, hidden], [ff, hidden], [hidden, ff]]
+            linear = (sorted(tuple(s) for s in first[:4]), first[4])
+            a, b, gate, fused = sorted(s[0] for s in first[:4])
+            _require(first[5:] == tail and all(s[1] == hidden for s in first[:4]) and
+                     first[4] == [hidden, gate] and a == b and gate % a == 0 and fused > gate and
+                     (fused - gate) % (2 * a) == 0 and all(n == fused for n in self.depthwise_filters),
+                     "ambiguous PTE gated-delta layer")
+            if hasattr(self, "delta_shapes"):
+                _require(all((fused, gate, a) == (2 * key + value, value, heads)
+                             for key, value, heads in self.delta_shapes), "gated-delta projection features disagree")
+            # Walk complete layer boundaries. Validate the repeated attention shapes
+            # independently of the order in which the backend schedules Q, K and V.
+            offset, seen, attention = 0, 0, None
+            for _ in range(layers):
+                if body[offset + 5:offset + 8] == tail and (
+                        sorted(tuple(s) for s in body[offset:offset + 4]), body[offset + 4]) == linear:
+                    offset += 8
+                    seen += 1
+                    continue
+                block = body[offset:offset + 7]
+                _require(len(block) == 7 and block[4:] == tail and block[3][0] == hidden and
+                         all(s[1] == hidden for s in block[:3]), "ambiguous PTE full-attention layer")
+                k, v, q = sorted(s[0] for s in block[:3])
+                _require(k == v and q == 2 * block[3][1], "ambiguous gated full-attention projections")
+                if hasattr(self, "attention_shapes"):
+                    _require(all((q, k) == (2 * query, kv) for query, kv, _ in self.attention_shapes),
+                             "full-attention projection features disagree")
+                signature = (sorted(tuple(s) for s in block[:3]), block[3])
+                _require(attention in (None, signature), "inconsistent PTE full-attention layers")
+                attention = signature
+                offset += 7
+            _require(offset == len(body) and seen == hybrid, "incomplete PTE hybrid decoder inventory")
+        else:
+            _require(not getattr(self, "depthwise_filters", []), "unexpected PTE depthwise filters")
+            first = body[:7]
+            _require(len(first) == 7, "incomplete PTE decoder inventory")
+            query, kv, ff = first[3][1], min(s[0] for s in first[:3]), first[4][0]
+            _require(sorted(first[:3]) == sorted([[query, hidden], [kv, hidden], [kv, hidden]])
+                     and kv <= query and first[3:] == [[hidden, query], [ff, hidden], [ff, hidden], [hidden, ff]]
+                     and body == first * layers, "incomplete or ambiguous PTE decoder inventory")
+            if backend == "XnnpackBackend" and hasattr(self, "full_attention_layers"):
+                _require(self.full_attention_layers == layers, "PTE attention count differs from layer metadata")
+                if hasattr(self, "attention_shapes"):
+                    _require(all((query, kv) == (q, k) for q, k, _ in self.attention_shapes),
+                             "PTE attention projection features disagree")
         tally = Tally()
         for r in self.audit:
+            if numel(r["shape"]) < MIN_WEIGHTS:
+                continue
             tally.add(r["role"], numel(r["shape"]), r["width"], r["code_bits"] + r["metadata_bits"], r["form"])
         return tally.result("pte", backend=backend, audit=self.audit)
 
@@ -834,6 +891,7 @@ def _pte_xnn(pte, payload, args, shapes, logits):
             loc = start + data + offset, n
         buffers.append(loc)
     _require(buffers and buffers[0][1] == 0, "invalid XNNPACK constant sentinel")
+    _disjoint(buffers[1:])
     used = set()
 
     def buffer(idx, size):
@@ -868,12 +926,26 @@ def _pte_xnn(pte, payload, args, shapes, logits):
         values.append((dims, idx, dtype, quant, union, kind))
     _require(max(external) < len(values), "missing XNNPACK external value")
     # Tensor ID slots for nodes other than FullyConnected, including Concatenate2 (32).
-    operands = {1: (0, 1, 2), 4: (0, 1), 15: (0, 1, 2), 18: (0, 1),
-                27: (0, 1), 32: (1, 2, 5), 40: (0, 1)}
+    operands = {1: (0, 1, 2), 4: (0, 1), 5: (2, 3), 15: (0, 1, 2), 16: (0, 1, 2),
+                18: (0, 1), 20: (2, 3), 27: (0, 1), 28: (0, 1), 32: (1, 2, 5),
+                35: (3, 4), 40: (0, 1), 44: (0, 1)}
     projected = set()
     for node in f.tables(g, 1):
         op = f.scalar(node, 0, "B")
         params = f.table(node, 1)
+        if op == 13:  # depthwise convolution in the hybrid decoder's short causal filter
+            x, weight, bias, out, flags = (f.scalar(params, k) for k in range(15, 20))
+            shape, idx, dtype, quant, _, kind = values[weight]
+            _require(weight in constants and not values[x][1] and not values[out][1] and
+                     bias == 0xffffffff and not flags and kind == 1 and dtype == 1 and not quant
+                     and len(shape) == 4 and numel(shape) < MIN_WEIGHTS and
+                     f.scalar(params, 10) == f.scalar(params, 11) == 1 and
+                     shape == [1, f.scalar(params, 4), f.scalar(params, 5), f.scalar(params, 12)],
+                     "unsupported XNNPACK depthwise filter")
+            buffer(idx, numel(shape) * 4)
+            pte.depthwise_filters.append(shape[-1])
+            constants.remove(weight)
+            continue
         if op != 2:  # elementwise, concatenate and dynamic activation conversion
             _require(op in operands, f"unknown XNNPACK node {op}")
             _require(all(not values[f.scalar(params, k)][1] for k in operands[op]),
@@ -1030,7 +1102,28 @@ def _pte_mlx(pte, payload, args, shapes, logits):
     return args[-1:]
 
 
-def _pte_forward(pte, plan):
+def _pte_constant_extent(pte, idx, shape, dtype):
+    loc = pte.constants[idx]
+    expected = numel(shape) * (4 if dtype == 6 else 1)
+    # Segmented scalar buffers can be rounded up to 16 bytes by the writer.
+    padded_scalar = (not shape and dtype == 6 and loc[1] == 16 and
+                     pte.src.read(loc[0] + 4, 12) == bytes(12))
+    _require(loc[1] == expected or padded_scalar, f"PTE constant {idx} size mismatch")
+    return loc
+
+
+def _pte_embedding_shape(packed, scale_shape, width):
+    _require(len(packed) == 2 and min(packed) > 0 and width in (4, 8), "invalid PTE embedding code shape")
+    shape = [packed[0], packed[1] * (8 // width)]
+    if width == 8:
+        _require(scale_shape == shape[:1], "invalid PTE embedding_byte operands: scale shape")
+        return shape, "INT8 per row"
+    _require(len(scale_shape) == 2 and scale_shape[0] == shape[0] and scale_shape[1] > 0 and
+             shape[1] % scale_shape[1] == 0, "invalid PTE embedding group size or scale shape")
+    return shape, f"INT4 group {shape[1] // scale_shape[1]}"
+
+
+def _pte_forward(pte, plan, context):
     f = pte.fb
     inputs, outputs = f.ints(plan, 3), f.ints(plan, 4)
     _require(len(outputs) == 1 and inputs and min(inputs + outputs) >= 0, "unsupported PTE decoder I/O")
@@ -1050,11 +1143,9 @@ def _pte_forward(pte, plan):
         if not idx:
             continue
         _require(6 not in t and not any(f.scalar(t, k, "b") for k in (7, 8)) and not f.scalar(t, 1)
-                 and all(d > 0 for d in shape) and dtype in (1, 6), "unsupported PTE constant or allocation")
+                 and all(d > 0 for d in shape) and dtype in (0, 1, 6), "unsupported PTE constant or allocation")
         f.layout(t, 3, len(shape))
-        loc = pte.constants[idx]
-        _require(loc[1] == numel(shape) * (1 if dtype == 1 else 4), f"PTE constant {idx} size mismatch")
-        stored[i] = loc
+        stored[i] = _pte_constant_extent(pte, idx, shape, dtype)
     _require(set(stored.values()) == set(pte.constants[1:]), "unreferenced PTE constant buffers")
     _require(not stored.keys() & set(inputs + outputs), "PTE constant aliases decoder I/O")
     ops = [(f.string(t, 0), f.string(t, 1)) for t in f.tables(plan, 6)]
@@ -1066,6 +1157,11 @@ def _pte_forward(pte, plan):
     _require(reader, f"unsupported PTE delegate {backend}")
     called, payloads, lookups, rotary = set(), set(), set(), set()
     lookup_output, delegated, delegate_outputs = None, set(), set()
+    pte.hybrid_layers = pte.full_attention_layers = 0
+    pte.depthwise_filters = []
+    pte.attention_shapes, pte.delta_shapes = [], []
+    constant_uses = collections.Counter()
+    embedding_operands = set()
     chains = f.tables(plan, 5)
     _require(len(chains) == 1, "unsupported PTE decoder control flow")
     for ins in f.tables(chains[0], 2):
@@ -1073,12 +1169,14 @@ def _pte_forward(pte, plan):
         idx, args = f.scalar(call, 0, "i"), f.ints(call, 1)
         _require(idx >= 0 and args and min(args) >= 0 and max(args) < len(vals), "invalid PTE call indices")
         matrices = {i for i in args if i in stored and len(shapes[i]) >= 2}
+        constant_uses.update(i for i in args if i in stored)
         for i in args:
             if tags[i] in (10, 11):  # TensorList, OptionalTensorList
                 members = f.ints(vals[i], 0)
                 _require(all((tags[i] == 11 and j == -1) or
                              (0 <= j < len(vals) and (tags[j] == 5 or tags[i] == 11 and tags[j] == 1))
                              for j in members), "invalid PTE tensor list member")
+                constant_uses.update(j for j in members if j in stored)
                 _require(not any(j in stored and len(shapes[j]) >= 2 for j in members),
                          "unclassified PTE constant matrix in tensor list")
         if kind == 2:  # DelegateCall
@@ -1097,25 +1195,60 @@ def _pte_forward(pte, plan):
             continue
         _require(kind == 1, f"unsupported PTE instruction {kind}")
         op, overload = ops[idx]
-        if (op, overload) == ("quantized_decomposed::embedding_byte", "dtype_out"):
+        if (op, overload) == ("llama::gated_delta_rule", "out"):
+            pte.hybrid_layers += 1
+            q, k, v = (shapes[i] for i in args[:3])
+            _require(len(q) == len(k) == len(v) == 4 and q == k and q[:3] == v[:3],
+                     "unsupported PTE gated-delta operand shapes")
+            pte.delta_shapes.append((k[1] * k[-1], v[1] * v[-1], v[1]))
+        elif (op, overload) == ("llama::custom_sdpa", "out"):
+            pte.full_attention_layers += 1
+            q, k, v = (shapes[i] for i in args[:3])
+            _require(len(q) == len(k) == len(v) == 4 and k == v and q[-1] == k[-1] and k[1] == context,
+                     "unsupported PTE attention cache shapes")
+            pte.attention_shapes.append((q[-2] * q[-1], k[-2] * k[-1], q[-1]))
+        if op in ("quantized_decomposed::embedding_byte", "quantized_decomposed::embedding_4bit") and overload == "dtype_out":
             _require(len(args) == 9 and not lookups, "ambiguous PTE embedding")
             w, s, z, lo, hi, tokens, dtype, out, result = args
-            shape = shapes[w]
-            _require(matrices == {w} and len(shape) == 2 and types[w] == 1 and types[s] == 6
-                     and shapes[s] == shape[:1] and tags[z] == 1 and tokens in inputs and types[tokens] == 4
+            width = 8 if op.endswith("byte") else 4
+            grouped = width == 4
+            shape, form = _pte_embedding_shape(shapes[w], shapes[s], width)
+            _require(matrices == ({w, s} if grouped else {w})
+                     and types[w] == (0 if grouped else 1) and types[s] == 6
+                     and tags[z] == 1 and tokens in inputs and types[tokens] == 4
                      and out == result and types[out] == 6 and shapes[out] == shapes[tokens] + shape[1:]
                      and shapes[logits][-1] == shape[0] and s in stored
                      and all(tags[i] == 2 and f.scalar(vals[i], 0, "q") == n
-                             for i, n in ((lo, -128), (hi, 127), (dtype, 6))), "invalid PTE embedding_byte operands")
-            pte.add("embedding", shape, 8, "INT8 per row", stored[w], [stored[s]], op, ins[1])
-            lookups.add(w)
+                             for i, n in ((lo, -(1 << (width - 1))), (hi, (1 << (width - 1)) - 1), (dtype, 6))),
+                     f"invalid PTE {op.split('::')[-1]} operands")
+            pte.add("embedding", shape, width, form, stored[w], [stored[s]], op, ins[1])
+            lookups.update(matrices)
+            embedding_operands.update((w, s))
             lookup_output = out
         elif matrices:
-            _require(op == "aten::slice_copy" and matrices == {args[0]} and types[args[0]] == 6
-                     and shapes[args[0]] == [4096, 128], "unclassified PTE constant matrix")
+            _require(matrices == {args[0]} and types[args[0]] == 6 and len(shapes[args[0]]) == 2 and
+                     args[-1] == args[-2] and shapes[args[-1]][-1] == shapes[args[0]][1],
+                     "unclassified PTE constant matrix")
+            if (op, overload) == ("aten::slice_copy", "Tensor_out"):
+                _require(len(args) == 7 and shapes[args[0]][0] == 2 * context and
+                         all(tags[i] == 2 and f.scalar(vals[i], 0, "q") == n for i, n in ((args[1], 0), (args[4], 1))),
+                         "invalid PTE rotary slice")
+            elif (op, overload) == ("aten::index", "Tensor_out"):
+                _require(len(args) == 4 and shapes[args[0]][0] == context and tags[args[1]] == 11 and
+                         len(f.ints(vals[args[1]], 0)) == 1 and f.ints(vals[args[1]], 0)[0] in inputs,
+                         "invalid PTE rotary index")
+            else:
+                raise ValueError("unclassified PTE constant matrix")
             rotary.add(args[0])
     _require(lookup_output in delegated and lookups | rotary == {i for i in stored if len(shapes[i]) >= 2}
              and len(rotary) == (2 if backend == "XnnpackBackend" else 0), "unresolved PTE lookup or rotary constants")
+    _require(all(constant_uses[i] == 1 for i in embedding_operands), "ambiguous PTE embedding constant consumers")
+    if rotary:
+        _require(len({tuple(shapes[i]) for i in rotary}) == 1 and pte.attention_shapes,
+                 "ambiguous PTE rotary tables")
+        width = shapes[next(iter(rotary))][1]
+        _require(all(head_dim % width == 0 and (pte.hybrid_layers or width == head_dim)
+                     for _, _, head_dim in pte.attention_shapes), "PTE rotary and attention dimensions disagree")
     _require(len(called) == len(delegates) and len(payloads) == len(called) and set(pte.inline) <= payloads,
              "unused or aliased PTE delegate")
     data = pte.constant_segment | set(pte.named.values())
@@ -1137,162 +1270,24 @@ def read_pte(src) -> dict:
                 decoder = plan
                 continue
             values = f.tables(plan, 2)
-            _require(not f.count(plan, 3) and not f.count(plan, 7) and len(values) == 1
-                     and f.ints(plan, 4) == [0] and f.scalar(values[0], 0, "B") in (2, 3)
+            _require(not f.count(plan, 3) and not f.count(plan, 7) and values
+                     and (len(values) == 1 or name == "get_eos_ids")
+                     and f.ints(plan, 4) == list(range(len(values)))
+                     and all(f.scalar(v, 0, "B") in (2, 3) for v in values)
                      and not any(f.count(c, 2) for c in f.tables(plan, 5)) and name not in metadata,
                      f"unverified PTE method {name}")
             if f.scalar(values[0], 0, "B") == 2:
                 metadata[name] = f.scalar(f.table(values[0], 1), 0, "q")
         _require(decoder is not None, "missing PTE decoder method")
-        backend = _pte_forward(pte, decoder)
+        backend = _pte_forward(pte, decoder, metadata.get("get_max_context_len", 0))
         return pte.result(backend, metadata.get("get_n_layers"), metadata.get("get_vocab_size"))
     except (IndexError, KeyError, struct.error) as e:
         raise ValueError(f"PTE: missing or invalid field or index ({e})") from e
 
 
-# ---------------------------------------------------------------- Core AI (Qwen3-0.6B dynamic source asset)
-_COREAI_TABLE = (151936, 1024)
-# Q/K/V are fused along the output dimension, followed by O, gate/up and down.
-_COREAI_LAYER = [(4096, 1024), (1024, 2048), (3072, 1024), (3072, 1024), (1024, 3072)]
-
-
-def _coreai_summary(summary, body_width, zero_shape):
-    """Cross-check the graph against coreai-core 1.0.0b3's storage census."""
-    _require(summary is not None and sorted(summary.function_names) == ["main", "prefill"],
-             "Core AI: missing or unsupported decoder functions")
-    for name in summary.function_names:
-        inputs = list(summary.function_inputs(name))
-        _require(inputs == [(key, "NDArray (Int32, 1 × ?)") for key in ("input_ids", "position_ids")],
-                 f"Core AI: unexpected {name} inputs")
-        expected = [("logits", f"NDArray (Float16, 1 × ? × {_COREAI_TABLE[0]})")] if name == "main" else []
-        _require(list(summary.function_outputs(name)) == expected,
-                 f"Core AI: missing or unexpected vocabulary logits head in {name}")
-
-    # The summary counts the first integer zero splat at its logical size, once
-    # across shapes and functions. It is an offset operand, never a matrix of codes.
-    body = 28 * sum(map(numel, _COREAI_LAYER))
-    counts = dict(summary.storage_types)
-    _require(len(counts) == len(summary.storage_types), "Core AI: repeated storage type")
-    expected = collections.Counter(Int8=numel(_COREAI_TABLE))
-    expected[f"Int{body_width}"] += body + numel(zero_shape)
-    for dtype, n in expected.items():
-        actual = counts.pop(dtype, 0)
-        _require(actual == n, f"Core AI: {dtype} count {actual}, expected {n} from the graph")
-    # Scales, normalization vectors, the first fp16 bias splat, and scalars.
-    fp16 = (body + numel(_COREAI_TABLE)) // 32 + 57 * 1024 + 28 * 24 * 128 + 151936 * 32 + 3
-    # This version's expanded graph also contains small shape/index and rotary constants.
-    _require(counts == {"Int32": 359, "UInt32": 25, "UInt64": 1, "Float32": 66, "Float16": fp16},
-             f"Core AI: unaccounted storage types or counts {counts}")
-
-
-def _coreai_consumers(value, tokens, logits, table):
-    """Require the very same decoded value on the lookup and output paths."""
-    consumers = list(value.uses)
-    uses = {(u.owner.operation.name, u.operand_number): u.owner.operation for u in consumers}
-    _require(len(uses) == len(consumers), "Core AI: repeated weight consumer")
-    if table:
-        gather = uses.pop(("coreai.gather_nd", 0), None)
-        _require(gather is not None and gather.operands[1].owner.name == "coreai.expand_dims"
-                 and gather.operands[1].owner.operands[0] == tokens, "Core AI: missing token lookup")
-        if logits is None:  # prefill only populates the cache
-            _require(not uses, "Core AI: unexpected prefill table consumer")
-            return
-    transpose = uses.pop(("coreai.transpose", 0), None)
-    _require(transpose is not None and not uses, "Core AI: missing projection or ambiguous weight consumer")
-    products = list(transpose.result.uses)
-    _require(len(products) == 1 and products[0].operand_number == 1
-             and products[0].owner.operation.name == "coreai.decomposable.broadcasting_batch_matmul",
-             "Core AI: missing weight matmul")
-    product = products[0].owner.operation.result
-    _require(logits is None or (product == logits) == table, "Core AI: missing tied logits head")
-
-
-def _coreai_block(op):
-    """Read the encoded weight, per-block scale and scalar zero splats."""
-    codes, scales, zero, bias = op.operands
-    shape = tuple(codes.type.shape)
-    width = {"si4": 4, "si8": 8}.get(str(codes.type.element_type))
-    _require(width and len(shape) == 2 and numel(shape) >= MIN_WEIGHTS and shape[1] % 32 == 0
-             and tuple(op.result.type.shape) == shape and str(op.result.type.element_type) == "f16",
-             "Core AI: invalid blockwise code type or shape")
-    group_shape = (shape[0], shape[1] // 32)
-    _require(all(tuple(v.type.shape) == group_shape for v in (scales, zero, bias))
-             and str(scales.type.element_type) == str(bias.type.element_type) == "f16"
-             and zero.type.element_type == codes.type.element_type, "Core AI: invalid block metadata")
-    for v in (zero, bias):
-        a = v.owner.attributes["value"]
-        _require(getattr(a, "is_splat", False) and a.get_splat_value().value == 0,
-                 "Core AI: nonzero or nonuniform block offset")
-    resources = []
-    for v in (codes, scales):
-        match = re.fullmatch(r"dense_resource<([^>]+)> : tensor<.*>", str(v.owner.attributes["value"]))
-        _require(match, "Core AI: missing weight or scale resource")
-        resources.append(match[1])
-    return shape, width, *resources
-
-
-def _coreai_graph(program):
-    """Inspect resource identities, block parameters and uses in the source MLIR."""
-    graphs = {}
-    for graph in program._module._body.operations:
-        _require(graph.operation.name == "coreai.graph" and len(graph.regions[0].blocks) == 1,
-                 "Core AI: unsupported graph layout")
-        name = graph.sym_name.value
-        block = graph.regions[0].blocks[0]
-        ops = [op.operation for op in block.operations]
-        weights, constants, offsets = [], set(), []
-        quantized = set()
-        for i, op in enumerate(ops):
-            _require(not op.regions, "Core AI: nested graph")
-            if op.name == "coreai.constant":
-                t = op.result.type
-                dtype, n = str(t.element_type), numel(t.shape)
-                if dtype in ("si4", "si8") or n >= MIN_WEIGHTS:
-                    constants.add(op.result)
-                    if dtype in ("si4", "si8") and getattr(op.attributes["value"], "is_splat", False):
-                        offsets.append(tuple(t.shape))
-                else:
-                    _require(dtype in ("f16", "f32") or (dtype in ("si32", "ui32") and n <= 16),
-                             f"Core AI: unexpected constant {t}")
-            if op.name != "coreai.blockwise_shift_scale":
-                continue
-            _require(name in ("main", "prefill") and len(op.operands) == 4 and set(op.operands) <= constants,
-                     f"Core AI: unresolved blockwise operands in {name}")
-            quantized.update(op.operands)
-            shape, width, codes, scales = _coreai_block(op)
-            logits = ops[-1].operands[-1] if name == "main" else None
-            _coreai_consumers(op.result, block.arguments[0], logits, shape == _COREAI_TABLE)
-            weights.append((shape, width, codes, scales, i))
-
-        _require(constants == quantized and all(u.owner.operation.name == "coreai.blockwise_shift_scale"
-                                                for v in constants for u in v.uses),
-                 f"Core AI: unattributed constant in {name}")
-        if name in ("main", "prefill"):
-            _require(name not in graphs and ops[-1].name == "coreai.output" and offsets,
-                     f"Core AI: missing output or ambiguous {name} graph")
-            graphs[name] = weights, offsets[0]
-
-    return graphs
-
-
-def _coreai_inventory(graphs, summary):
-    """Reconcile both functions and the independent census before tallying any weights."""
-    _require(graphs.keys() == {"main", "prefill"}, "Core AI: missing main or prefill graph")
-    main, first_zero = graphs["main"]
-    prefill, _ = graphs["prefill"]
-    _require([w[0] for w in main] == [_COREAI_TABLE] + _COREAI_LAYER * 28,
-             "Core AI: incomplete Qwen3 decoder or embedding inventory")
-    # Prefill stops after the last fused Q/K/V. All its resources must be shared.
-    _require([w[:4] for w in prefill] == [w[:4] for w in main[:-4]], "Core AI: prefill weights differ")
-    _require(len({r for w in main for r in w[2:4]}) == 2 * len(main), "Core AI: aliased decoder resources")
-    _require(main[0][1] == 8, "Core AI: expected an INT8 token table")
-    _require(len({w[1] for w in main[1:]}) == 1, "Core AI: mixed decoder widths")
-    _require(first_zero == (1024, 96), "Core AI: unresolved first zero point")
-    _coreai_summary(summary, main[1][1], first_zero)
-    return main
-
-
+# ---------------------------------------------------------------- Core AI source assets
 def _coreai_asset(path):
+    vocab = None
     if path.suffix in (".aimodel", ".aimodelc"):
         asset = path
     else:
@@ -1301,7 +1296,8 @@ def _coreai_asset(path):
         meta = json.loads(manifests[0].read_text())
         _require(set(meta["assets"]) == {"main"} and not meta.get("auxiliary_assets"),
                  "Core AI: unresolved extra assets or per-layer embeddings")
-        _require(meta["language"]["vocab_size"] == _COREAI_TABLE[0], "Core AI: unsupported vocabulary")
+        vocab = meta["language"]["vocab_size"]
+        _require(type(vocab) is int and vocab > 0, "Core AI: invalid manifest vocabulary")
         main = meta["assets"]["main"]
         _require(Path(main).name == main, "Core AI: invalid main asset path")
         asset = manifests[0].parent / main
@@ -1312,41 +1308,30 @@ def _coreai_asset(path):
     if digest.exists():
         with source.open("rb") as f:
             _require(hashlib.file_digest(f, "sha256").digest() == digest.read_bytes(), "Core AI: main.hash mismatch")
-    return asset
+    return asset, vocab
 
 
 def read_coreai(path: str | Path) -> dict:
-    """Read the dynamic Qwen3 source bundle. Fail the entire read on ambiguous storage."""
+    """Read the source asset's bytecode and verify all weight resource sizes and consumers."""
     try:
-        source = _coreai_asset(Path(path))
-        from coreai.authoring.asset import AIModelAsset
-        asset = AIModelAsset.load(source)
-        summary = asset.summary(include_statistics=True)
-        weights = _coreai_inventory(_coreai_graph(asset.program), summary)
-    except ImportError as e:
-        raise ValueError(f"Core AI: reading this bundle requires coreai-core ({e})") from e
+        source, vocab = _coreai_asset(Path(path))
+        if __package__:
+            from .coreai_bytecode import read
+            from .model_files import set_of
+        else:
+            from coreai_bytecode import read
+            from model_files import set_of
+        weights, census = read(source / "main.mlirb", vocab)
     except (AttributeError, IndexError, KeyError, OSError, RuntimeError, TypeError) as e:
         raise ValueError(f"Core AI: unreadable source bundle ({e})") from e
 
-    tally, audit, offsets = Tally(), [], set()
-    for shape, width, codes, scales, index in weights:
-        table = shape == _COREAI_TABLE
-        role = "embedding" if table else "body"
-        n = numel(shape)
-        metadata = n // 32 * 16
-        if shape not in offsets:  # one shared integer zero and fp16 zero splat per block layout
-            metadata += 8 + 16
-            offsets.add(shape)
-        form = f"INT{width} group 32"
-        tally.add(role, n, width, n * width + metadata, form)
-        audit.append(dict(role=role, shape=shape, width=width, form=form, storage=codes, metadata=scales,
-                          code_bits=n * width, metadata_bits=metadata, evidence=f"main[{index}]",
-                          consumer="gather_nd + logits matmul" if table else "matmul"))
-    result = tally.result("coreai", audit=audit, storage_types=dict(summary.storage_types))
-    if __package__:
-        from .model_files import set_of
-    else:
-        from model_files import set_of
+    tally = Tally()
+    for row in weights:
+        shape, width, group = row["shape"], row["width"], row["group"]
+        form = row["form"] = f"INT{width} group {group}"
+        if numel(shape) >= MIN_WEIGHTS:
+            tally.add(row["role"], numel(shape), width, row["code_bits"] + row["metadata_bits"], form)
+    result = tally.result("coreai", audit=weights, storage_types=census)
     result["set"] = set_of(result)
     return result
 
