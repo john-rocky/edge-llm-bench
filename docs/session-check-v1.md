@@ -143,6 +143,11 @@ night's median moves with how many of its launches read each speed. What sets a 
 not known. One allow-list line excuses this `prefill-drop` in any dir matching
 `*-dashboard-v1-pixel11pro-*-android` and names the commit that added this paragraph.
 
+The same holds since 2026-12-23 for LFM3 1.7B (file 309897ee0d75) on the Galaxy S26 on v0.21.0. The 18 launches of its
+CPU short chat from 12-20 to 12-23, a prompt of 21 tokens, read 34 to 46 tok/s eight times and 103 to 187 tok/s ten times.
+Both speeds occurred within one night on the same file, prompt and build, and the decode speed stayed at 35 to 38 tok/s.
+What sets a launch's speed is not known. Its allow-list line matches `*-dashboard-v1-s26-*-android`.
+
 ## The text screen (`text_screen.json`, 2026-10-19)
 
 The Mac and iPhone runners store each run's reply (`outputSample`) and write no text check; the
