@@ -18,7 +18,50 @@ public actor MLXRuntime: LLMRuntime {
     public private(set) var loadedModelId: String?
     private var container: ModelContainer?
 
+    /// The wired limit in force during the last generation, in bytes; `nil` = none was asked for.
+    private var wiredLimitBytes: Int?
+
+    /// `enable_thinking` handed to the chat template of the loaded model; `nil` = nothing passed.
+    private var templateThinking: Bool?
+
     public init() {}
+
+    public var recordConditions: RunConditions? {
+        get async {
+            guard templateThinking != nil || wiredLimitBytes != nil else { return nil }
+            return RunConditions(chatTemplate: nil, thinking: templateThinking.map { .passed($0) },
+                                 mlxWiredLimitBytes: wiredLimitBytes)
+        }
+    }
+
+    /// `BENCH_MLX_WIRED=1`, Mac only: hold the wired limit at the device's recommended working set
+    /// during a generation, as mlx-lm does by default. mlx-swift-lm wires nothing unless it is
+    /// handed a ticket, and neither do the bench's rows. On a prompt task the wall-clock first-token
+    /// time includes setting the limit; the engine's own prefill and decode times do not.
+    private static func wiredTicket() throws -> WiredMemoryTicket? {
+        #if os(macOS)
+        guard ProcessInfo.processInfo.environment["BENCH_MLX_WIRED"] == "1" else { return nil }
+        guard let bytes = GPU.maxRecommendedWorkingSetBytes() else {
+            throw LLMRuntimeError.generationFailed("BENCH_MLX_WIRED=1: no recommended working set on this device")
+        }
+        return WiredMemoryTicket(size: bytes, policy: WiredFixedPolicy(limit: bytes))
+        #else
+        return nil
+        #endif
+    }
+
+    /// Starts the ticket. A limit that was not applied fails the run: its record would name a
+    /// condition it did not have.
+    private func start(_ ticket: WiredMemoryTicket?) async throws {
+        wiredLimitBytes = nil
+        guard let ticket else { return }
+        let applied = await ticket.start()
+        guard applied == ticket.size else {
+            _ = await ticket.end()
+            throw LLMRuntimeError.generationFailed("BENCH_MLX_WIRED=1: wired limit is \(applied), asked for \(ticket.size)")
+        }
+        wiredLimitBytes = applied
+    }
 
     public func loadModel(
         _ model: ModelInfo,
@@ -49,6 +92,7 @@ public actor MLXRuntime: LLMRuntime {
             await container.update { $0.configuration.reasoningConfig = nil }
             self.container = container
             self.loadedModelId = model.id
+            self.templateThinking = model.chatTemplateThinking ?? RunConditions.familyThinking(model.id)
             let dt = CFAbsoluteTimeGetCurrent() - t0
             print(String(format: "[MLX] load complete in %.2fs", dt))
         } catch {
@@ -60,6 +104,7 @@ public actor MLXRuntime: LLMRuntime {
     public func unloadModel() async {
         container = nil
         loadedModelId = nil
+        templateThinking = nil
     }
 
     public nonisolated func generate(
@@ -68,10 +113,13 @@ public actor MLXRuntime: LLMRuntime {
     ) -> AsyncThrowingStream<GenerationEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
+                var ticket: WiredMemoryTicket?
                 do {
                     guard let container = await self.container else {
                         throw LLMRuntimeError.modelNotLoaded
                     }
+                    ticket = try Self.wiredTicket()
+                    try await self.start(ticket)
 
                     let mlxParameters = GenerateParameters(
                         maxTokens: parameters.maxTokens,
@@ -79,7 +127,9 @@ public actor MLXRuntime: LLMRuntime {
                         topP: parameters.topP
                     )
 
-                    let lmInput = try await container.prepare(input: UserInput(prompt: prompt))
+                    let lmInput = try await container.prepare(input: UserInput(
+                        prompt: prompt,
+                        additionalContext: await self.templateThinking.map { ["enable_thinking": $0] }))
                     let stream = try await container.generate(
                         input: lmInput,
                         parameters: mlxParameters
@@ -121,6 +171,7 @@ public actor MLXRuntime: LLMRuntime {
                 } catch {
                     continuation.finish(throwing: error)
                 }
+                _ = await ticket?.end()
             }
 
             continuation.onTermination = { _ in
@@ -150,6 +201,8 @@ public actor MLXRuntime: LLMRuntime {
         public let seed: UInt64
         /// the ids are drawn below it (config.json vocab_size)
         public let vocabSize: Int
+        /// the wired limit held during the call (`BENCH_MLX_WIRED=1`); `nil` = none
+        public let wiredLimitBytes: Int?
         /// mlx-swift-lm's definitions, the ones the app's MLX records use (BenchmarkRunner)
         public var prefillTokensPerSecond: Double { Double(prefillTokenCount) / prefillSeconds }
         public var decodeTokensPerSecond: Double { Double(decodeTokenCount) / decodeSeconds }
@@ -189,29 +242,38 @@ public actor MLXRuntime: LLMRuntime {
             let prefillSeconds: Double
             let decodeSeconds: Double
         }
-        let clocks = try await container.perform { context in
-            let input = LMInput(tokens: MLXArray(ids))
-            let parameters = GenerateParameters(maxTokens: decodeTokens, temperature: 0, prefill: prefill.parameters)
-            var iterator = try TokenIterator(input: input, model: context.model, parameters: parameters)
-            var start = Date.timeIntervalSinceReferenceDate
-            var promptWait: TimeInterval = 0
-            var count = 0
-            while let _ = iterator.next() {
-                if count == 0 {
-                    let now = Date.timeIntervalSinceReferenceDate
-                    promptWait = now - start
-                    start = now
+        let ticket = try Self.wiredTicket()
+        try await start(ticket)
+        let clocks: Clocks
+        do {
+            clocks = try await container.perform { context in
+                let input = LMInput(tokens: MLXArray(ids))
+                let parameters = GenerateParameters(maxTokens: decodeTokens, temperature: 0, prefill: prefill.parameters)
+                var iterator = try TokenIterator(input: input, model: context.model, parameters: parameters)
+                var start = Date.timeIntervalSinceReferenceDate
+                var promptWait: TimeInterval = 0
+                var count = 0
+                while let _ = iterator.next() {
+                    if count == 0 {
+                        let now = Date.timeIntervalSinceReferenceDate
+                        promptWait = now - start
+                        start = now
+                    }
+                    count += 1
                 }
-                count += 1
+                let decodeSeconds = Date.timeIntervalSinceReferenceDate - start
+                // TokenIterator keeps one step in flight (asyncEval); finish it before returning.
+                // The default stream of the default device: mlx-swift 0.33's `Stream()` is a new stream,
+                // whose synchronize would not wait for that step (0.31.6's was the default stream).
+                Stream.defaultStream(Device.defaultDevice()).synchronize()
+                return Clocks(modelClass: String(reflecting: type(of: context.model)), count: count, prefillSeconds: iterator.promptPrefillTime + promptWait,
+                              decodeSeconds: decodeSeconds)
             }
-            let decodeSeconds = Date.timeIntervalSinceReferenceDate - start
-            // TokenIterator keeps one step in flight (asyncEval); finish it before returning.
-            // The default stream of the default device: mlx-swift 0.33's `Stream()` is a new stream,
-            // whose synchronize would not wait for that step (0.31.6's was the default stream).
-            Stream.defaultStream(Device.defaultDevice()).synchronize()
-            return Clocks(modelClass: String(reflecting: type(of: context.model)), count: count, prefillSeconds: iterator.promptPrefillTime + promptWait,
-                          decodeSeconds: decodeSeconds)
+        } catch {
+            _ = await ticket?.end()
+            throw error
         }
+        _ = await ticket?.end()
         let chunks = prefill.chunks
         guard chunks.reduce(0, +) == ids.count else {
             throw LLMRuntimeError.generationFailed("Incomplete MLX prefill progress for \(clocks.modelClass)")
@@ -220,7 +282,8 @@ public actor MLXRuntime: LLMRuntime {
             prefillTokenCount: ids.count, decodeTokenCount: clocks.count,
             prefillSeconds: clocks.prefillSeconds, decodeSeconds: clocks.decodeSeconds,
             prefillStepSize: step, prefillChunks: chunks, modelClass: clocks.modelClass,
-            firstTokenIds: ids.prefix(8).map { Int($0) }, seed: seed, vocabSize: vocab)
+            firstTokenIds: ids.prefix(8).map { Int($0) }, seed: seed, vocabSize: vocab,
+            wiredLimitBytes: wiredLimitBytes)
     }
 
     private static func modelConfig(at directory: URL) throws -> [String: Any] {

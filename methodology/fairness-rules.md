@@ -38,14 +38,16 @@ MLX arm renders through the same swift-jinja without that step: its Gemma 4 prom
 token (21 / 1,107).
 
 Thinking is set per model family so every arm runs the mode the other arms run (`budget-mode-rule`);
-the llama.cpp flag is `ModelInfo.chatTemplateThinking` on the Mac / iPhone (`nil` = nothing passed) and
+the switch is `ModelInfo.chatTemplateThinking` on the Mac / iPhone (`nil` = the family rule
+`RunConditions.familyThinking`, and nothing passed for a family without one) and
 `llama_thinking_off` in `android/bench/run_cell.py` on Android:
 
 | Family | LiteRT-LM | MLX | llama.cpp, Mac / iPhone | llama.cpp, Android | Other Apple arms | Evidence |
 |---|---|---|---|---|---|---|
 | Gemma 4 (E2B, E4B) | off: nothing passed | off: nothing passed; the repo's `chat_template.jinja` defaults `enable_thinking` to false | off: `enable_thinking: false` passed (the GGUF template's default is false too); every Gemma 4 GGUF row of the catalog sets it | off since 2026-10-19: `llama-cli … -st --chat-template-kwargs '{"enable_thinking":false}'` on the flat and the side build; before, on (llama-cli's default) | — | direct replies without thought text (Mac, 2026-10-19 records) |
 | Qwen3 (0.6B, 1.7B, 4B) | on: nothing passed | on: nothing passed | on: nothing passed; the jinja render equals the built-in chatml text (19 / 1,338 tokens, unchanged) | on: nothing passed (`llama-cli … -st`, unchanged) | on: Core AI, ExecuTorch, ONNX Runtime GenAI | every arm's reply opens with its thinking (`<think>`; LiteRT-LM's thought text without the tag; llama-cli's `[Start thinking]`) |
-| Qwen3.5 (every size and file), from 2026-12-19 | off: `enable_thinking: false` passed (on the Mac / iPhone `ModelInfo.chatTemplateThinking`, else the family rule `familyThinking` of the LiteRT-LM runtime; `--enable_thinking=false` on Android); the `.litertlm` file's own template thinks when nothing is passed | off: nothing passed; the Hub template does not think by default | off: nothing passed (template default) | off: `enable_thinking: false` passed (`llama_thinking_off`) | — | Mac 2026-12-19 part t: with nothing passed, LiteRT-LM's replies opened with "Thinking Process:" while MLX's and llama.cpp's opened with the answer |
+| Qwen3.5 (every size and file), from 2026-12-19 | off: `enable_thinking: false` passed (on the Mac / iPhone `ModelInfo.chatTemplateThinking`, else the family rule `RunConditions.familyThinking`; `--enable_thinking=false` on Android); the `.litertlm` file's own template thinks when nothing is passed | off: `enable_thinking: false` passed since 2026-12-23; before, nothing was passed: the 0.8B template does not think by default, the 4B template does, and the 9B prompt row of 2026-12-23 has thinking replies | off: `enable_thinking: false` passed (the catalog entry, else since 2026-12-23 the family rule; before, an entry that set none passed nothing and its records say `template-default`) | off: `enable_thinking: false` passed (`llama_thinking_off`) | — | Mac 2026-12-19 part t: with nothing passed, LiteRT-LM's replies opened with "Thinking Process:" while MLX's and llama.cpp's opened with the answer |
+| Ornith 1.5 (9B), from 2026-12-23 | off: `enable_thinking: false` passed (Mac / iPhone, `RunConditions.familyThinking`) | off: the same | off: the same | no rows | — | the MLX repo's template thinks when nothing is passed; no row was measured before the rule |
 | LFM3 (1.7B), from 2026-12-19 | on: nothing passed | on: nothing passed | on: nothing passed | on: nothing passed (`llama-cli … -st`) | — | Mac 2026-12-19 part t and its retake: every arm's reply opens with its reasoning ("We need to …") |
 
 llama.cpp's own tools are not the reference for thinking: `llama-cli` (b11721) passes

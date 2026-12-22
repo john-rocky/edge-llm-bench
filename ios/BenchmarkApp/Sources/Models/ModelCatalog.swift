@@ -20,9 +20,9 @@ public struct ModelInfo: Codable, Sendable, Hashable {
     /// Path inside the downloaded snapshot, relative to the snapshot root.
     /// Empty string = the snapshot root itself.
     public let primaryFile: String
-    /// llama.cpp only: the `enable_thinking` value LlamaCppRuntime hands to the GGUF's own
-    /// chat template (the record's `conditions.thinking`). `nil` = nothing passed, the
-    /// template's own default. Set per family so the arm thinks exactly when the other arms'
+    /// The `enable_thinking` value the LiteRT-LM, llama.cpp and MLX runtimes hand to the model's
+    /// chat template (the record's `conditions.thinking`). `nil` = the family rule
+    /// (`RunConditions.familyThinking`); a family without one gets nothing, the template's own default. Set per family so the arm thinks exactly when the other arms'
     /// builds of the model do (budget-mode-rule): the Gemma 4 rows pin `false` (LiteRT-LM and
     /// MLX answer without thinking); Qwen3 stays `nil` (its template thinks, as there).
     public let chatTemplateThinking: Bool?

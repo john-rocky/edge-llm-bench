@@ -144,7 +144,7 @@ public actor LlamaCppRuntime: LLMRuntime {
         }
         self.model = m
         self.vocab = llama_model_get_vocab(m)
-        self.templateThinking = model.chatTemplateThinking
+        self.templateThinking = model.chatTemplateThinking ?? RunConditions.familyThinking(model.id)
         compileChatTemplate()
 
         let nThreads = max(1, min(8, ProcessInfo.processInfo.processorCount - 2))

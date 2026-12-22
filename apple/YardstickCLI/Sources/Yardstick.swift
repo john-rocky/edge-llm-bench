@@ -678,7 +678,8 @@ struct YardstickApp {
                     memoryAccounting: accounting),
                 conditions: .init(
                     instrument: "mlx-swift MLXRuntime.nativeBenchmark via yardstick",
-                    run: run, runs: runs, mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit))
+                    run: run, runs: runs, mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit,
+                    mlxWiredLimitBytes: r.wiredLimitBytes))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
         }
         if mismatch {

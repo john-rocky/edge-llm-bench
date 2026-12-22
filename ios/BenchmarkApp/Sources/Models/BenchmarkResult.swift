@@ -96,8 +96,13 @@ public struct RunConditions: Codable, Sendable {
     /// Number of tokens in the context allocated by llama.cpp.
     public let contextTokensAllocated: Int?
 
+    /// MLX on the Mac with `BENCH_MLX_WIRED=1`: the wired limit held during the generation, in bytes.
+    public let mlxWiredLimitBytes: Int?
+
     public init(chatTemplate: String?, thinking: Thinking?, flashAttn: String? = nil,
-                promptVersion: String? = nil, contextTokensAllocated: Int? = nil) {
+                promptVersion: String? = nil, contextTokensAllocated: Int? = nil,
+                mlxWiredLimitBytes: Int? = nil) {
+        self.mlxWiredLimitBytes = mlxWiredLimitBytes
         self.contextTokensAllocated = contextTokensAllocated
         self.chatTemplate = chatTemplate
         self.thinking = thinking
@@ -112,7 +117,17 @@ public struct RunConditions: Codable, Sendable {
         guard runtime != nil || promptVersion != nil else { return nil }
         return RunConditions(chatTemplate: runtime?.chatTemplate, thinking: runtime?.thinking,
                              flashAttn: runtime?.flashAttn, promptVersion: promptVersion,
-                             contextTokensAllocated: runtime?.contextTokensAllocated)
+                             contextTokensAllocated: runtime?.contextTokensAllocated,
+                             mlxWiredLimitBytes: runtime?.mlxWiredLimitBytes)
+    }
+
+    /// The thinking setting of a family every runtime runs the same way when the catalog entry
+    /// sets none (methodology/fairness-rules.md, budget-mode-rule): off for Qwen3.5, every size, file
+    /// and fine-tune (android/bench/run_cell.py THINKING_OFF_FAMILIES), and for Ornith 1.5, whose
+    /// template thinks by default like Qwen3.5 4B's; `nil` for the rest.
+    static func familyThinking(_ modelId: String) -> Bool? {
+        let id = modelId.lowercased()
+        return id.contains("qwen3.5") || id.contains("ornith-1.5") ? false : nil
     }
 
     /// `true` / `false` in the JSON when `enable_thinking` was passed, `"template-default"`
@@ -556,10 +571,12 @@ public struct NativeBenchmarkRecord: Encodable, Sendable {
         public let mlxModelClass: String?
         public let mlxPrefillSplit: String?
         public let contextTokensAllocated: Int?
+        public let mlxWiredLimitBytes: Int?
 
         public init(instrument: String, run: Int, runs: Int,
                     mlxModelClass: String? = nil, mlxPrefillSplit: String? = nil,
-                    contextTokensAllocated: Int? = nil) {
+                    contextTokensAllocated: Int? = nil, mlxWiredLimitBytes: Int? = nil) {
+            self.mlxWiredLimitBytes = mlxWiredLimitBytes
             self.contextTokensAllocated = contextTokensAllocated
             self.mlxModelClass = mlxModelClass
             self.mlxPrefillSplit = mlxPrefillSplit
