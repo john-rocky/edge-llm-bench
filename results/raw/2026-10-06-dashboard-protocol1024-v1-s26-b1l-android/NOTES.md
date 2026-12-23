@@ -25,8 +25,8 @@ android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cp
 android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
 ```
 
-Hold (`community_accel_work/s2_npu_sweep/.device_hold`, taken through `queue_cli.py`) 23:40:46–00:30:45 JST.
-Preflight under the hold: free 18.6 GB, battery 33.0 C, thermal status 0, caps none, uptime 99.89 h, MemAvailable 6.94 GB, swap 2.39 GB, mWakefulness=Dozing (waited 11 min for battery <= 33.0 C and no CPU cap).
+Phone reserved 23:40:46–00:30:45 JST.
+Preflight: free 18.6 GB, battery 33.0 C, thermal status 0, caps none, uptime 99.89 h, MemAvailable 6.94 GB, swap 2.39 GB, mWakefulness=Dozing (waited 11 min for battery <= 33.0 C and no CPU cap).
 Records 8 / expected 8; payload prompt / generated token counts [(1024, 256)]; firstEver
 0; thermal start->end ['nominal->nominal']; engines ['litert-lm-cpu v0.16.0', 'litert-lm-gpu v0.16.0', 'llama.cpp b8999'].
 Gate retries: 0

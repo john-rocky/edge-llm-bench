@@ -2,12 +2,11 @@
 
 The measured app is the PR branch `speech-recognition-tdt-decode-stop` of google-ai-edge/litert-samples
 (upstream main `e3be1469` + `67415211` + `fb3fb51f`; `LOCK.json` `pr_branch`) with one benchmark
-commit on top (branch `asr-bench-s26-pr`, `8b9f5590`; `instrument.patch` =
-`git diff fb3fb51f 8b9f5590 -- samples/litert/speech_recognition`). The PR branch's own files —
+change on top (`instrument.patch`, against `fb3fb51f`). The PR branch's own files —
 `TdtDecoder.kt`, `SpeechRecognizer.kt`, `AudioSource.kt`, `MainActivity.kt` and every other file of
-the app's pipeline — are not touched by the benchmark commit except `LiteRtRunner.kt` (below).
+the app's pipeline — are not touched by the benchmark change except `LiteRtRunner.kt` (below).
 
-The benchmark commit:
+The benchmark change:
 
 - `app/build.gradle.kts`: `applicationIdSuffix = ".prcheck"` (installs beside any other build of the
   app); `BuildConfig.LITERT_VERSION = "2.3.0"` (the version of the app's two LiteRT dependencies,

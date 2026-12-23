@@ -5,14 +5,13 @@ This directory records that dylib's identity, the two re-exports made with that 
 configs as `2026-09-17-qwen3-composite-dylib-4453b286-mac/`, on the new dylib and on the 09-17 dylib (control), on the same
 binary, the same host.
 
-- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A428, Darwin 27.0.0). Idle at the start of the run (09:32 JST: the other session's
-  8-round yardstick matrix and the leaderboard session's benchmark_model had ended at 09:15 / 09:19, and both sessions held further
-  launches until this run's "done" at 10:53); from 10:2x the leaderboard session ran a DDP upload driver (python, network only) during
+- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A428, Darwin 27.0.0). Idle at the start of the run (09:32 JST);
+  from 10:2x a python program (network only) ran during
   the B round. 1-min load, GPU utilization (3 samples) and any process above 20 % CPU are sampled before every leg into
   `logs/runlog.txt`: `other=[none]` on all 62 legs; load 2.9–7.1.
 - Binary: `litert_lm_advanced_main` built from the LiteRT-LM v0.17.0 tag (worktree `~/code/litert-lm-0170-mac`, built
   2026-09-16 03:25 JST), sha256 `56137e57554be93532d7b84f03717ab275af6b105dd47134d7bfdaca68d52910` — unchanged from 09-16/09-17.
-  Metal is selected by the run dir (no `--use_metal` in the OSS 0.17.0 CLI): binary + `libGemmaModelConstraintProvider.dylib`
+  Metal is selected by the run dir: binary + `libGemmaModelConstraintProvider.dylib`
   (`8f89bc92…`) + `libLiteRtTopKMetalSampler.dylib` (`a60e9a6e…`, both from the v0.17.0 release) + ONE
   `libLiteRtMetalAccelerator.dylib`, no WebGPU dylib, `DYLD_LIBRARY_PATH` = that dir → every log reads
   `RegisterAccelerator … name=GPU Metal`, `Dynamically loaded GPU accelerator(libLiteRtMetalAccelerator.dylib) registered`,
@@ -45,18 +44,17 @@ binary, the same host.
   packing when using SDPA composite.", `experimental/composites/sdpa.py`). Neither is in `6d4c622` (2026-09-08), the checkout that
   produced the published files. Export today = upstream `main` at `731ef0a` (2026-09-17 14:31 -0700, "Fix cache update
   in sliding window ring buffer attention"; also the commit that lets plain `use_sdpa_composite` reach the prefill signature),
-  detached worktree `~/code/litert-torch-0918-wt`, venv `~/venvs/ltmain0918` = python 3.14.6 + the lane's pinned requirements
-  (`qwen3_gpuopt_work/venv_requirements.txt`: ai-edge-quantizer 0.9.0, litert-converter 0.4.0, litert-lm-builder 0.16.1, torch
-  2.13.0, transformers 5.14.1 — the same pins as the venv behind the published files) + `pip install --no-deps -e` of the worktree.
+  a checkout with a venv of its own = python 3.14.6 + the pinned requirements
+  (ai-edge-quantizer 0.9.0, litert-converter 0.4.0, litert-lm-builder 0.16.1, torch
+  2.13.0, transformers 5.14.1 — the same pins as the venv behind the published files) + `pip install --no-deps -e` of the checkout.
   So the only component that moves against the published files is litert-torch `6d4c622` → `731ef0a`; the op-inventory gate
   (`scripts/inventory_gate.py`, `logs/ops_*.txt`) checks that nothing but the prefill SDPA composites changed. The PyPI nightly
   `litert-torch-nightly 0.10.0.dev20260917` carries the flag and `75370b9` (its files match `main` at `1e2d37f`); not used.
 - Models: `models/p1024_{06b,4b}_{11flags,9flags}` = APFS clones of the files published 2026-09-11 to
   mlboydaisuke/Qwen3-{0.6B,4B}-LiteRT-gpu-composites (sha256 identical to the 09-16/09-17 runs, `sha256.txt`);
-  `models/p1024_{06b,4b}_12flags` = today's exports: the 09-11 11-flag command (his 09-11 command: the 11 flags minus
+  `models/p1024_{06b,4b}_12flags` = today's exports: the 09-11 11-flag command (the 11 flags minus
   `--enable_gpu_dynamic_prefill`, plus `--litert_lm_llm_metadata_override=<LiteRT-LM v0.17.0 models/qwen3/LlmMetadataProto.pbtext>`,
-  sha256 `202c21d1…`) + `--use_sdpa_composite_for_prefill=True` (`qwen3_gpuopt_work/chain_p1024_12flags.sh` →
-  `export_variant.sh`; export logs `logs/export_p1024_*_12flags.log`, inventories `logs/ops_p1024_*_12flags.txt`). Fresh dirs,
+  sha256 `202c21d1…`) + `--use_sdpa_composite_for_prefill=True` (export logs `logs/export_p1024_*_12flags.log`, inventories `logs/ops_p1024_*_12flags.txt`). Fresh dirs,
   no caches, `--disable_cache=true` everywhere (`cache_dir: :nocache` in every log; no file other than `model.litertlm` beside a
   bundle after the run).
 - Flags (`scripts/leg.sh`, unchanged from 09-16/09-17 except the added `gtimeout 1800` and the two informational modes): `b1k` =
@@ -64,7 +62,7 @@ binary, the same host.
   --benchmark_decode_tokens=256`; `b31k` = same with `--max_num_tokens=32768 --benchmark_prefill_tokens=31744`; `run` =
   `--input_prompt=<996-token passage> /no_think --max_num_tokens=4096 --disable_cache=true` (text check); `runv` / `runp` = `run`
   + `--min_log_severity=0` / `--enable_profiling=true` (one informational leg each); 8Q gate = `scripts/gate8q_adv.py` (one process
-  per question, `/no_think`, same 8 questions/regexes as `qwen3_gpuopt_work/gate8q_cli.py`). Driver: `scripts/run_all.sh`
+  per question, `/no_think`, 8 questions/regexes). Driver: `scripts/run_all.sh`
   (GPU-serial: compatibility leg → text runs → b1k A/B new/09-17 → b31k A/B → 8Q gates → the 12-flag files on the 09-17 dylib);
   `scripts/orchestrate.sh` runs the exports, the inventory gate and the driver in one go. Pre-registered decision rule:
   `PREREG.md`. Every command with its timestamp, GPU-utilization samples, load and any other >20 % process: `logs/runlog.txt`;

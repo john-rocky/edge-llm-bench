@@ -1,12 +1,12 @@
-# 2026-11-04, one by-hand Galaxy S26 hold (not page rows: the campaign name holds no `dashboard`, so the dashboard
-# page never reads it as a weekly sitting): litert-community/Qwen3.5-0.8B (Qwen3.5-0.8B_int8.litertlm, Hub main LFS
+# 2026-11-04, one by-hand Galaxy S26 sitting (not dashboard rows: the campaign name holds no `dashboard`, so the dashboard
+# never reads it as a weekly sitting): litert-community/Qwen3.5-0.8B (Qwen3.5-0.8B_int8.litertlm, Hub main LFS
 # sha256 25447e25..., 964,566,992 B, unchanged since 2026-10-16) on three prefill counts around the file's prefill
 # signatures (17 = 16 + 1, 1023 = 1024 - 1, 1025 = 1024 + 1), decode 256, context 2048: the protocol row
 # native-benchmark-1024x256 (methodology/protocol-gemma4.md "The spec") with the prefill count moved, i.e.
 # litert_lm_advanced_main --benchmark --benchmark_prefill_tokens=<P> --benchmark_decode_tokens=256
 # --max_num_tokens=2048 (android/bench/run_cell.py engine_command). LiteRT-LM GPU on the side build v0.19.0-pregpu
 # (android/engine-pins.json: LiteRT-LM v0.19.0 at the Android pin's commit with Google's prebuilt GPU accelerator,
-# loaded at run time; engine_version v0.19.0), the build of the page's Galaxy S26 x Qwen3.5-0.8B GPU row
+# loaded at run time; engine_version v0.19.0), the build of the dashboard's Galaxy S26 x Qwen3.5-0.8B GPU row
 # (results/raw/2026-11-04-dashboard-v1-s26-qwen35-protocol-b-android). These rows = the GPU row of
 # matrices/qwen35-protocol-s26-android.cells with the task's prefill count changed.
 # The session anchor rows run before this file as their own campaign (matrices/anchors.cells, its two Android rows), so

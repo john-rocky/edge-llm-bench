@@ -116,5 +116,5 @@ Definition: `docs/asr-litert-app-v1.md`. What was changed in the app and what ea
 ### L2 (GPU, 5 s) and L5 (GPU, 30 s)
 
 - L2: not measured — the 5 s window form, so its word errors carry the same standalone-window
-  behaviour as L1; the lane did not spend phone time on it.
-- L5: not measured — the lane decides on the 30 s GPU form from a separate speed run first.
+  behaviour as L1; no phone time was spent on it.
+- L5: not measured — a separate speed run of the 30 s GPU form comes first.

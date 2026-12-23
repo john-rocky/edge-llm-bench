@@ -31,7 +31,7 @@ Full table: `gemma-4-e2b_128x1024_ctx2048_mst_gpu-intervals.txt`; raw export
 `gemma-4-e2b_128x1024_ctx2048_mst_metal-gpu-intervals.xml` (local only,
 gitignored, 17 MB).
 
-Time Profiler twin was not run - the task asked for one Instruments trace
+Time Profiler twin was not run - this is one Instruments trace
 (Metal System Trace) attached to the runner, not the CPU-side twin the skill
 also offers.
 

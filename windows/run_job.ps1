@@ -122,7 +122,7 @@ function Say([string]$Text) {
     [IO.File]::AppendAllText((Join-Path $LogDir "job.log"), "$line`r`n", (New-Object Text.UTF8Encoding($false)))
 }
 
-# Another lane's marker younger than BusyMaxAgeMinutes holds this job back; an older one is stale.
+# Another process's marker younger than BusyMaxAgeMinutes holds this job back; an older one is stale.
 function Wait-Busy {
     if (-not $BusyFile) { return }
     while (Test-Path $BusyFile) {

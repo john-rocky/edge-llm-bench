@@ -172,6 +172,6 @@ local only (gitignored): *.trace/  perf*.data  *.xml
 Tested on: Pixel 8a (Android 16, LiteRT-LM v0.16.0 pinned binary, cpu and gpu,
 simpleperf 1.build.15081906), Mac Studio M4 Max (macOS 27, Xcode 27.0, v0.16.0
 vendored) and iPhone 17 Pro (iOS 27, the signed harness app, Instruments over
-USB), 2026-09-12/13, Qwen3-0.6B; re-run from this text alone by a second agent
+USB), 2026-09-12/13, Qwen3-0.6B; repeated
 on Gemma 4 E2B on the phone and the Mac (`results/raw/2026-09-12-blind-test-profile-*`).
 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) on [LiteRT](https://github.com/google-ai-edge/litert).

@@ -28,5 +28,4 @@ but the base GPU/thermal tier and 8 GB RAM, so it shows what the newest silicon 
 
 ## Results
 
-See the runtime/model rows in [`../RESULTS.md`](../RESULTS.md) filtered to `iPhone 17`, and the
-LiteRT-LM per-device package in [`../docs/litert-lm/`](../docs/litert-lm/).
+See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 17`.

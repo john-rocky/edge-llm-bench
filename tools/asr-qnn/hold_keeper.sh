@@ -1,7 +1,7 @@
 #!/bin/bash
-# Galaxy S26 hold keeper for one asr-qnn sitting (asr-burst-v1's keeper with this lane's name):
-# queue first (queue_cli enqueue + wait with this script's pid as the owner), hold the phone until
-# $SIG/RELEASE appears, the watched session process exits or the safety limit passes, then release.
+# Galaxy S26 hold keeper for one asr-qnn sitting (asr-burst-v1's keeper with its own name):
+# waits for the phone's lock with this script's pid as the owner, holds the phone until
+# $SIG/RELEASE appears, the watched process exits or the safety limit passes, then releases it.
 # Prints one line when the hold is taken and one when it is given back (a Monitor can wait on them).
 # Never forces a hold.
 #

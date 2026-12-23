@@ -1,6 +1,6 @@
 # 2026-09-25 — LiteRT-LM omni/asr on the iPhone 18 Pro: memory per session on Metal (one session per utterance)
 
-Question (from the 2026-09-25 Omni ASR WER session on the Mac): the Metal path there grows
+Question (from the 2026-09-25 Omni ASR WER run on the Mac): the Metal path there grows
 the process by ~26 MB per `AsrSession` for whisper-tiny and ~10 MB for parakeet when each
 utterance gets its own session, while the CPU path stays flat and one reused session stays
 flat — does the iPhone's Metal accelerator do the same? On a phone the answer decides how an
@@ -14,7 +14,7 @@ Instrument: `ios/AsrBench` (this repo; LiteRT-LM `main@66058c82`, `omni/asr` thr
 (the Omni eval runner's default pattern, `tools/omni-eval/omni_eval_runner.cc`). After each
 session the app samples its own `phys_footprint` (what iOS's jetsam accounts) and
 `resident_size` (`probes/*.sessions.ndjson`, one line per utterance with the text). Audio =
-the first 300 lines of the Omni session's LibriSpeech test-clean manifest
+the first 300 lines of the Omni run's LibriSpeech test-clean manifest
 (`probes/lstc300.manifest.tsv`, 14–35 s utterances, 5,576 s in total), engine defaults
 (30 s window, overlap 0.4, `timestamp` merger, 4 threads), phone on USB.
 
@@ -24,7 +24,7 @@ the first 300 lines of the Omni session's LibriSpeech test-clean manifest
 |---|---|---|---|---|
 | whisper-tiny, Metal (`probes/sessions_whisper-tiny_gpu_lstc300.*`) | 107 of 300 | 363 → 600 → 3,177 → **3,365 MB** | **+28.6** | **killed** (`App terminated due to signal 9`) 169 s after the first session, with the footprint at 3.4 GB; every session up to the kill transcribed (0 empty texts) |
 | whisper-tiny, CPU (`…_cpu_lstc300.*`) | 300 of 300 | 291 → 258 → 256 → **256 MB** | +0.01 | completed in 281 s (thermal `fair` → `serious` by the end — the phone was warm from the day's runs; the memory reading does not depend on it) |
-| parakeet-tdt-0.6b-v3, Metal (`…parakeet-tdt-0.6b-v3_gpu_lstc300.*`) | 204 of 300 | 744 → 838 → 1,777 → **2,862 MB** | **+10.4** | **stalled**: session #205 (`7176-92135-0025`) started (its mel-filterbank line is the last engine output) and did not finish in 10 minutes with `resident_size` at 3.4 GB; killed by the driver (`SIGKILL`) at 18:54 JST, 347 s after the first session; every completed session transcribed (0 empty texts). `7176-92135-0025` is the very utterance on which the Mac Omni session's Metal run never returned (the cap-less TDT decode loop, `tools/omni-eval/tdt_decoder.max-symbols-per-step.patch`), so the stall is that decode loop reproducing on the phone, not a memory wall — the memory slope up to #204 stands on its own |
+| parakeet-tdt-0.6b-v3, Metal (`…parakeet-tdt-0.6b-v3_gpu_lstc300.*`) | 204 of 300 | 744 → 838 → 1,777 → **2,862 MB** | **+10.4** | **stalled**: session #205 (`7176-92135-0025`) started (its mel-filterbank line is the last engine output) and did not finish in 10 minutes with `resident_size` at 3.4 GB; killed by the driver (`SIGKILL`) at 18:54 JST, 347 s after the first session; every completed session transcribed (0 empty texts). `7176-92135-0025` is the very utterance on which the Mac Omni run on Metal never returned (the cap-less TDT decode loop, `tools/omni-eval/tdt_decoder.max-symbols-per-step.patch`), so the stall is that decode loop reproducing on the phone, not a memory wall — the memory slope up to #204 stands on its own |
 
 The Metal growth is linear from the first session for both models (whisper-tiny 363 MB after
 #1, +28.6 MB each — the kill came at #107; parakeet 744 MB after #1, +10.4 MB each — the
@@ -45,6 +45,5 @@ An app that creates one `AsrSession` per utterance on the iPhone's Metal path ha
 utterances (whisper-tiny) or ~260 (parakeet, extrapolated) before the OS kills it; the same app on the CPU path, or (per the Mac probe) one
 session reused across utterances, does not grow. Whether the leaked bytes are the decoder's
 output buffers as `vmmap` shows on the Mac was not checked on the phone (no `vmmap`); the
-per-session slope, the flat CPU control and the kill are the phone-side facts. Filing is the
-Omni session's call (their Mac finding, their issue); this directory is the iPhone
-reproduction.
+per-session slope, the flat CPU control and the kill are the phone-side facts. This directory
+is the iPhone reproduction of the Mac finding.

@@ -28,19 +28,17 @@ Vendor libraries named in the backtrace, sha256 as read on the phone (`sha256sum
 
 | file on the phone (`/data/local/tmp/litert10300/`) | bytes | sha256 | origin |
 |---|---:|---|---|
-| `gpu_runner` | 7,911,128 | `e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7` | `android/round12/gpu_runner` of the 2026-09-26 run directory; build `synthetic-lstm-compile-v1`, NDK 29.0.13113456 `aarch64-linux-android28-clang++ -std=c++17 -O2 -fPIE -pie -static-libstdc++` against the 2.2.0 headers, source `android/round12/gpu_runner.cc` sha256 `246dfe866ded37610d01c0ba4c5cf8aa4a81cfb7f3821d72b20bf216103319c8` (`results/round12/runner_provenance.json` there) |
-| `libLiteRt.so` | 5,508,376 | `97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637` | LiteRT 2.2.0 Android AAR, arm64-v8a (`android/vendor/lib/` of the run directory, carried over from its GLiNER2.5 predecessor with the same digests) |
+| `gpu_runner` | 7,911,128 | `e46d461a4ca270c3828e53706a33bb47c55a68b66b997959243a2346a0af1af7` | the runner of 2026-09-26; build `synthetic-lstm-compile-v1`, NDK 29.0.13113456 `aarch64-linux-android28-clang++ -std=c++17 -O2 -fPIE -pie -static-libstdc++` against the 2.2.0 headers, source `gpu_runner.cc` sha256 `246dfe866ded37610d01c0ba4c5cf8aa4a81cfb7f3821d72b20bf216103319c8` |
+| `libLiteRt.so` | 5,508,376 | `97355a36cb8ac7628cf407773291e98da79f3ef184cc43cb0e57dedf5f0c0637` | LiteRT 2.2.0 Android AAR, arm64-v8a |
 | `libLiteRtClGlAccelerator.so` | 3,105,544 | `7c63d606a48e9479499c012f6732623f9e6fc26250c5bdf6724af205d73eb0fb` | LiteRT 2.2.0 Android AAR, arm64-v8a (same origin) |
 | `lstm_h128_t84_uni_fp32.tflite` | 1,108,840 | `f29388ee4277c66110a207fe783b186dfcf03082e4956f13bccd8d274e36b43a` | release `lstm-unroll-gpu-compile-repro-2026-09-26` asset (same digest) |
 | `lstm_h128_t88_uni_fp32.tflite` | 1,123,864 | `886dcd62f4012fb455d45a020c18dd49652e5273c5856c50e62bc9a4cc000435` | release `lstm-unroll-gpu-compile-repro-2026-09-26` asset (same digest) |
-| `inputs_lstm_h128_t84_uni_fp32/{manifest.tsv,word_states.f32,text_mask.f32}` | 81 / 86,016 / 336 | in `run.json` `pushed` | `results/repro_round12/inputs/lstm_h128_t84_uni_fp32/` of the run directory (seeded, `repro.py`) |
-| `inputs_lstm_h128_t88_uni_fp32/{manifest.tsv,word_states.f32,text_mask.f32}` | 81 / 90,112 / 352 | in `run.json` `pushed` | `results/repro_round12/inputs/lstm_h128_t88_uni_fp32/` |
+| `inputs_lstm_h128_t84_uni_fp32/{manifest.tsv,word_states.f32,text_mask.f32}` | 81 / 86,016 / 336 | in `run.json` `pushed` | the inputs of the 2026-09-26 sweep (seeded, `repro.py`) |
+| `inputs_lstm_h128_t88_uni_fp32/{manifest.tsv,word_states.f32,text_mask.f32}` | 81 / 90,112 / 352 | in `run.json` `pushed` | the same |
 
-The two 2.2.0 libraries and the runner binary are the same bytes the 2026-09-26 sweep pushed
-(its hash logs `009_hash_gpu_runner`, `011_hash_libLiteRt`, `013_hash_libLiteRtClGlAccelerator`
-carry the same digests).
+The two 2.2.0 libraries and the runner binary are the same bytes the 2026-09-26 sweep pushed.
 
-## Options the runner passes to `LiteRtCreateCompiledModel` (`gpu_runner.cc` 379–387; a verbatim copy of the 2026-09-26 `android/round12/gpu_runner.cc` is in this directory, sha256 above)
+## Options the runner passes to `LiteRtCreateCompiledModel` (`gpu_runner.cc` 379–387; a verbatim copy of the 2026-09-26 source is in this directory, sha256 above)
 
 ```
 LiteRtCreateOptions(&options)
@@ -61,10 +59,10 @@ of the 2.2.0 headers: Default 0, Fp16 1, Fp32 2, Fp16WithFp32Accum 3).
 
 | time | event |
 |---|---|
-| 07:54:07 | S26 hold taken (`litert-10300-logcat`, keeper pid 45252) |
+| 07:54:07 | phone reserved |
 | 07:54:34 | device identity, GL driver, processes, battery, `logcat -g`, vendor lib hashes read |
 | 07:56:57 | files pushed and hash-verified, `stayon usb` |
 | 07:57:04 | `smoke-t84-fp32` |
 | 08:01:59 / 08:02:55 / 08:03:51 / 08:04:47 | `t88-fp32-1` / `t88-fp32-2` / `t84-fp32-1` / `t88-default-1` |
 | 08:06:47 | `stayon false`, remote directory removed and verified absent |
-| 08:06:48 | hold released |
+| 08:06:48 | phone released |

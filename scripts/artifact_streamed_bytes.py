@@ -26,7 +26,7 @@ GGUF and safetensors need only the standard library (a GGUF can be read from
 a URL: the first 64 MB hold the header). A .litertlm needs `flatbuffers`, the
 LiteRT-LM header schema (python `litert_lm_builder`, from the LiteRT-LM repo's
 builder package) and `ai_edge_litert`'s generated TFLite schema — run it from
-an environment that has them (the litertlm-convert venv on the bench host).
+an environment that has them.
 """
 import fnmatch
 import glob

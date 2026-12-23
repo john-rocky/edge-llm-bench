@@ -15,7 +15,7 @@ its prefill does) stands, now on tight cells. GPU prefill falls as before: E2B 2
   `results/raw/2026-09-20-dashboard-longctx-v1-s26-android-gemmae2b/NOTES.md`.
 - Shape: `ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK=`, 12:40–13:51 JST, **6 complete rounds** (42 launches, 78
   records); the no-new-round cutoff (minute 75 of a 90-minute cap) stopped round 7 before it started. The phone came in at
-  thermal status 2 from another lane's GPU work and the gate waited it down to 0 before launch 1; every launch started at 0
+  thermal status 2 from earlier GPU work and the gate waited it down to 0 before launch 1; every launch started at 0
   and **none ended above status 1** (battery 37.1–38.9 °C) — GPU launches are short (14–27 s). Screen off (`Dozing`) at
   every round; `stay_on_while_plugged_in=0`.
 - Text: 1,637 prompt tokens on all 72 LiteRT records; E2B answers 256 / 256 / 93 tokens and E4B 61 / 57 / 50 at 2,304 / 4,096 /

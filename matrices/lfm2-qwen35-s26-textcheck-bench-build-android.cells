@@ -3,7 +3,7 @@
 # per row of that file (the same file on the same build), task long-context-1024-gen256 (its fixed long prompt,
 # 1,746 prompt tokens on the LFM2 files and 1,359 on Qwen3.5 0.8B (the records' promptTokenCount); 256 tokens out,
 # context 2048): the reply text of every file on every build, and the GPU launch that builds each
-# (copy, build)'s GPU caches. Not page
+# (copy, build)'s GPU caches. Not dashboard
 # rows: campaign <date>-lfm2-qwen35-s26-textcheck-h2-android (no `dashboard`).
 # Model ids as in matrices/lfm2-qwen35-s26-bench-build-android.cells (<Hub repo>/<variant>--<build>).
 # Run (from the repo root): BENCH_SITTING=1 BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= COOLDOWN=30 CAMPAIGN=<campaign> python3 android/bench/run_campaign.py <this file>

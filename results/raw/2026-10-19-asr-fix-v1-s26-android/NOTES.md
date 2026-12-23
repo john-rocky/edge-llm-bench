@@ -7,8 +7,7 @@ and hashes: `LOCK.json`. Sets: `SET-S4.json`, `SET-S16.json`, `SET-S32.json`. Dr
 ## Conditions
 
 - Phone: Galaxy S26 SM-S942Q (`<serial>`), SM8850, Android 16, on USB power, the screen kept on
-  (`svc power stayon usb`, the setting put back after the sitting), under the shared S26 hold
-  (keeper `asr_fix_s26`).
+  (`svc power stayon usb`, the setting put back after the sitting).
 - App: package `com.google.ai.edge.examples.asr.burstfix`, the `bench` build type (not debuggable,
   `cmd package compile -m speed -f` after install), LiteRT 2.2.0. CPU = 4 threads, the app's 30 s
   entry, model `mlboydaisuke/Parakeet-TDT-0.6B-v3-LiteRT@af580dff`
@@ -27,10 +26,10 @@ and hashes: `LOCK.json`. Sets: `SET-S4.json`, `SET-S16.json`, `SET-S32.json`. Dr
 
 ## Sittings
 
-Three holds of the S26 on 2026-10-19 (JST): 18:20:34–19:01:50 (setup, the control, l4f's first
+Three phone sessions of the S26 on 2026-10-19 (JST): 18:20:34–19:01:50 (setup, the control, l4f's first
 494 rows), 21:56:36–22:34:31 (the NPU model added, b-l3f smoke10, l4f's other 161 rows),
-23:02:36–23:23:19 (b-l4f). No reboot between them (uptime 329,573 s at the first hold, 346,495 s
-at the third). The phone was warm from earlier sittings at the first two holds (CPU ceilings −45 %
+23:02:36–23:23:19 (b-l4f). No reboot between them (uptime 329,573 s at the first phone session, 346,495 s
+at the third). The phone was warm from earlier runs at the first two phone sessions (CPU ceilings −45 %
 to −66 %, thermal status 1–2); each run's `cool` line is in its `.cmd`.
 
 ## Results
@@ -147,5 +146,5 @@ processes and sittings, under fallen ceilings.
 
 ### b-l5f: GPU, 30 s window, tdt_fix true: not run
 
-Defined in the driver and `docs/asr-fix-v1.md`; left out by the lane's decision during the sitting
-(the driver refused it through `.build/asr-fix/STOP_ARMS`, exit 7, after b-l4f).
+Defined in the driver and `docs/asr-fix-v1.md`; left out during the sitting
+(the driver refused it, exit 7, after b-l4f).

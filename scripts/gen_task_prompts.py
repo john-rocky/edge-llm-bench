@@ -11,7 +11,7 @@ Sources of truth being mirrored:
 long-context-2048-gen256-noref = the same 27 blocks with a tail that calls them
 filler and asks from the model's own knowledge (NOREF_TAIL), maxTokens 256; Android
 drivers read the file, the Swift catalog builds it (LongContextTask.norefTail, since
-2026-10-17 for catalog X2's iPhone leg). long-context-1024-gen256 takes the same tail
+2026-10-17). long-context-1024-gen256 takes the same tail
 since 2026-10-19 (the "passage above" tail before), under the same id: versions.tsv
 names the versioned texts (VERSIONS; the records' conditions.promptVersion).
 

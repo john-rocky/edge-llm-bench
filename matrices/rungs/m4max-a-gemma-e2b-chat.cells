@@ -6,6 +6,6 @@ mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=60
 mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60
-mac core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-unpublished-engine-patch
+mac core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 exclude=gemma4-exporter-has-no-mlx-path

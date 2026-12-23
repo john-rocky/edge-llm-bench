@@ -2,12 +2,12 @@
 """Write the record's LOCK.json for asr-fix-v1 (docs/asr-fix-v1.md; asr-burst-v1's make_lock.py): the
 app commit, the three APKs, every native library inside the measured APK with the artifact it came
 from (and whether asr-burst-v1's bench APK carried the same bytes), the sherpa-onnx AAR the build
-still bundles (its arm64 libraries; no arm of this round loads them), the LiteRT artifacts, the two
+still bundles (its arm64 libraries; no arm of asr-fix-v1 loads them), the LiteRT artifacts, the two
 model files, the WAV set and the build tools. Reads only.
 
 Usage: make_lock.py --apk-dir .build/asr-fix/apk --aar <sherpa-onnx-1.13.8.aar> --aar-x <unzipped AAR dir>
                     --models .build/asr-fix/models/models.lock.json --set .build/asr-fix/set
-                    --litert-lock <asr-litert-app-v1 LOCK.json> --npu-sums <kev_work/npu/libs/SHA256SUMS>
+                    --litert-lock <asr-litert-app-v1 LOCK.json> --npu-sums <the Qualcomm runtime libraries' SHA256SUMS>
                     --burst-lock <asr-burst-v1 LOCK.json> --app-dir <AndroidApp dir> --out <record dir>/LOCK.json
 """
 import argparse

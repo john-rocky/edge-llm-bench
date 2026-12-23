@@ -7,7 +7,7 @@ Pixel 8a, Android 16, LiteRT-LM v0.16.0 vendored pin, simpleperf 1.build.1508190
 
 | capture | decode tok/s | notes |
 |---|---|---|
-| control (this skill, fresh run) | 8.70 | byte-identical command, no profiler |
+| control (fresh run) | 8.70 | byte-identical command, no profiler |
 | `./bench profile` control (step 2, same sitting) | 8.63 | cross-check, agrees within 1% |
 | simpleperf-attached run (the one this reading is from) | 8.92 | attach cost here reads as ~0 on the rate; the sampling itself (`cpu-clock:u`, 1000 Hz, 8 s window, attached after decode had already started) did not depress the rate measurably for this model/backend, unlike the CPU-backend whole-process case documented in the profile-litert-lm-system skill |
 
@@ -60,14 +60,14 @@ fixed sleep does not transfer: Init time swung from 2.15 s to 26.9 s across
 otherwise-identical back-to-back invocations with no cooldown between them,
 so two attach attempts landed inside Init instead of decode and had to be
 discarded. Only a run preceded by a ~20 s device-idle cooldown reproduced the
-fast (~4.4 s) Init the skill's timing assumes. This is a real gap, not
-operator error: nothing in the skill flags that consecutive manual
+fast (~4.4 s) Init the profiling steps' timing assumes. This is a gap in
+the skill: nothing in it flags that consecutive manual
 invocations need a cooldown the way the harness's own runner already applies
 between cells/runs.
 
 Runtime: https://github.com/google-ai-edge/litert ; engine: https://github.com/google-ai-edge/LiteRT-LM
 
-## Follow-up (2026-09-13 08:00, the skill's author)
+## Follow-up (2026-09-13 08:00)
 
 The fixed `sleep 12` before attaching is what failed twice above; the skill now
 waits for the engine's end-of-prefill line (`tasks.cc:490 Failed to get prefill
@@ -75,6 +75,6 @@ profile summary`) instead. Re-run here with that form on the same bundle:
 `*_gpu_simpleperf-attach-marker-dwarf.log` / `-report.txt` — Init Executor
 31.6 s, decode 8.86 tok/s, 5,849 samples, the same top symbols
 (`libLiteRtGpuAccelerator.so[+105788]` 7.1 %, `pthread_mutex_lock` 5.6 %,
-`clSetKernelArg` 3.5 %). The blind run's own attach-dwarf `.log` and
+`clSetKernelArg` 3.5 %). The first run's own attach-dwarf `.log` and
 `-report.txt` were overwritten by this re-run (same file name); its
 `-callers.txt` and `-threads.txt` (5,776 samples) are the originals.

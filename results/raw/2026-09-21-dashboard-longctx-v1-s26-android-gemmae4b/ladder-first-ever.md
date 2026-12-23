@@ -1,6 +1,6 @@
 # 2026-09-21-dashboard-longctx-v1-s26-android-gemmae4b — long-context-2048-gen256, regime first-ever (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4,5; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4,5; this table does not decide admission.
 
 First-ever cache-build observations only; these are not engine-speed estimates.
 

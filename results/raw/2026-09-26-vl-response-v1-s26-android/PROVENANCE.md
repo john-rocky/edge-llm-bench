@@ -24,17 +24,14 @@ NOTES.md). No `taskset`. Gate before every launch: thermal status 0 and battery 
 thermal status before and after each launch are in `metrics.batteryTemp{Initial,Final}C` and
 `provenance.deviceBefore/After`.
 
-The phone's shared hold (the bench host's cross-lane protocol, `docs/OPERATIONS.md`, "A phone
-is shared with other lanes") was held by this lane from before the anchor to after the last
-launch (holder pid 5529, `vltts-rtf-s26-vl-leg`), so no other lane's driver used the phone.
-The hold file is rewritten by the next holder; these two values come from the session's own
-notes, not from a stored copy.
+The phone was reserved for this run from before the anchor to after the last launch, so no
+other driver used it.
 
 ## Instrument
 
 LiteRT-LM `main` at `1dadd00c2a2363f275e713cfebab5fa9b96c6226` (2026-09-17 15:50 -0700,
 "Update dependencies of litert_lm") — the same commit as the Mac leg and the asr-rtf-v1
-runner (`~/code/litert-lm-1dadd00c-wt`), built for the phone:
+runner, built for the phone:
 `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/28.2.13676358 bazelisk build --config=android_arm64
 --enable_platform_specific_config //runtime/engine:litert_lm_advanced_main`, bazel 7.6.1,
 started 2026-09-26 09:20:15 JST, elapsed 119 s, 3,140 actions, exit 0
@@ -105,7 +102,7 @@ before the first launch; the host and phone sha256 agree for every record, and a
 the Hub API's LFS sha256 (`../2026-09-24-vl-response-v1-m4max-mac/HF_SHA256SUMS`). The recipe
 line in `model.quantization` comes from each repo's `litertlm_manifest.json` in the HF cache;
 the manifests are byte-identical to the ones the Mac leg read, and the Gemma 4 file carries the
-lane's stated wNa8o8 recipe (quant-label-rule).
+stated wNa8o8 recipe.
 
 ## Image
 

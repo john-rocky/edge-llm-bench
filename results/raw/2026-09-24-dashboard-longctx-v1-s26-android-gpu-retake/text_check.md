@@ -80,4 +80,4 @@ A lexical screen is not a semantic review. Flagged records remain visible and do
 
 ## Full-text integrity review
 
-6 distinct decoded texts cover 72 LiteRT records by SHA256. Full-text verdicts and the per-record mapping are in results/r16/text_semantic_review.json; the original decoded files remain in app-path-android/. The check asks for coherent on-task text, not a completed list or correctness of every generated claim. Short EOS answers are allowed.
+6 distinct decoded texts cover 72 LiteRT records by SHA256. The original decoded files are in app-path-android/. The check asks for coherent on-task text, not a completed list or correctness of every generated claim. Short EOS answers are allowed.

@@ -272,7 +272,7 @@ read the flags in the first line before the spread.
   its second.
 - **A wide decode spread is a sitting to throw out.** A regime's spread is (max - min) / median of its decode rates
   over the records that count (run 1's cold record, the cache build, does not). The bar is 5 %: the page marks a row past
-  `SPREAD_FLAG` (`scripts/render_leaderboard.py`), and `scripts/cell_gate.py`, the gate other lanes run after a
+  `SPREAD_FLAG` (`scripts/render_leaderboard.py`), and `scripts/cell_gate.py`, the gate the other platforms run after a
   capture, holds their warm decode to it (the Windows lane runs none). A regime past it does not agree (`spread-rule`,
   the table at the top of `methodology/fairness-rules.md`): do not quote it. The page's Windows rows read the cold
   median, so a cold spread past 5 % means running the cell again under a new `--campaign` (the same name with `-r2`,
@@ -354,7 +354,7 @@ results/regression-reports/<date>-<engine>-<version>/        report.md  verdicts
 Tested on: Pixel 8a (Android 16, LiteRT-LM v0.16.0 pinned binary, cpu and gpu) and a
 Mac Studio M4 Max (macOS 27, v0.16.0 vendored), 2026-09-12. DDP lab phones, v0.18.0
 pinned binary: `akita-35` (Pixel 8a) and `m1q-36` (Galaxy S26), cpu and gpu,
-`session-d5585b53` and `session-9002dfea` from a Mac, 2026-10-15; `akita-35`, gpu,
-`session-17997931` and `session-b1179d6d` from an Ubuntu 24.04 container with no adb,
+from a Mac, 2026-10-15; `akita-35`, gpu,
+from an Ubuntu 24.04 container with no adb,
 2026-10-16. A Windows PC over SSH (Stealth 16 AI+ B3WI, Windows 11 Home 10.0.26200,
 LiteRT-LM v0.19.0 built on the PC, gpu) from a Mac, 2026-11-06. [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) on [LiteRT](https://github.com/google-ai-edge/litert).

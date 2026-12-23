@@ -35,10 +35,10 @@ repo it commits to. In this order:
            set aside for the fast-forward, put back when nothing is committed. Anything else: no
            fast-forward (the ledger note says why), the commit on HEAD as before, the push decides
   commit   one local commit of HEAD + the dirs + results/summary rebuilt from that tree (a temp
-           index: never the disk, never another lane's staged files), the commit-msg hook run on
+           index: never the disk, never another process's staged files), the commit-msg hook run on
            a generated message; the tree committed is the one checked (commit-tree, then
            update-ref compare-and-swap: a HEAD that moved meanwhile is taken again from the top),
-           so other lanes' staged and untracked files stay as they are; refused while a merge,
+           so other staged and untracked files stay as they are; refused while a merge,
            rebase, cherry-pick or revert is in progress; a generated message with a percentage or
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
            held, one ledger line, exit 1, no REVIEW.md (the generator is at fault, not the dirs)
@@ -49,7 +49,7 @@ repo it commits to. In this order:
            The fast-forward's branch, driver and checkout safety rules apply.
   page     wait up to 20 minutes for the shared page checkout's Git-directory lock, held from the
            build through publish. On timeout the page is held, with the bench push already attempted.
-           The private page (switch page_repo) is built from the final bench commit's tree into --page-out,
+           The dashboard page (switch page_repo) is built from the final bench commit's tree into --page-out,
            then every check of the page repo runs on that build with --dist: each tools/check_*.py and
            tools/render_check.py (page_checks: the four people ran before 2026-12-22 first and required,
            render_check last; one the page repo names in tools/nightly-skip.json with its reason is not
@@ -143,8 +143,7 @@ PAGE_DATA = ("index.html", "cells.csv", "cells.json", "regression.json", "regres
              "aa.json", "aa.csv")
 # the red segment: the commit's tree's own copy of the page's regression rule
 RED_SCRIPT = os.path.join("scripts", "regression_watch.py")
-# the words the commit-msg hook every repo under ~/code carries refuses (a hook kept
-# outside this repo); the message is checked before the hook sees it
+# words a generated message never carries; the message is checked before the commit-msg hook sees it
 REFUSED_WORDS = re.compile(r"claude|anthropic", re.I)
 # a percentage or a standing word: the public repo's text carries no standings (CLAUDE.md
 # "Cross-runtime standings stay LOCAL"; no DDP-to-attached difference in percent), so a generated
@@ -569,7 +568,7 @@ def remove_reviews(top, dirs):
 def build_tree(top, head, dirs, tmp):
     """HEAD + the dirs in a temp index, exported to <tmp>/tree, results/summary rebuilt there by
     the tree's own build_summary.py and put back into the temp index (CLAUDE.md: the summary
-    only as rebuilt from the git index; this index holds nothing of another lane's) ->
+    only as rebuilt from the git index; this index holds nothing else) ->
     (index, tree dir, lines before, lines after)."""
     index, tree = os.path.join(tmp, "index"), os.path.join(tmp, "tree")
     for args in (["read-tree", head], ["add", "--"] + list(dirs)):
@@ -813,9 +812,8 @@ def public_text(text):
 
 def quote_matrix(description):
     """A session may append a selection note after its matrix filename. A cells file outside the repository (an
-    absolute path, a hand sitting's --cells) is named by its file name only: its folder is a private path of the machine
-    that ran it, and the pre-push insider check stops a message that names it, which left such sittings' commits
-    unpushed and every later rebase of their checkout in conflict (2026-12-20)."""
+    absolute path, a hand sitting's --cells) is named by its file name only: a commit message never names a folder of the
+    machine that ran it."""
     description = re.sub(r"^(?:/|~/)\S*/(\S+?\.cells)\b", r"\1 (a cells file outside the repository)", description)
     return re.sub(r"^(\S+?\.cells)\b", r"`\1`", description)
 

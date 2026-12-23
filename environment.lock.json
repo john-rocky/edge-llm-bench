@@ -1,6 +1,6 @@
 {
   "lockfile_schema": 1,
-  "description": "Machine-readable pin registry: every engine, instrument, and model behind the published tables, plus the per-capture overrides. Continuous-bench condition 1 (one-command reproduction). Update this file in the same commit as any capture that changes a pin.",
+  "description": "Machine-readable pin registry: every engine, instrument, and model behind the published tables, plus the per-capture overrides. One-command reproduction. Update this file in the same commit as any capture that changes a pin.",
   "updated": "2026-09-24",
   "arms": {
     "litert-lm": {
@@ -279,7 +279,7 @@
     "coreai-models": {
       "source": "https://github.com/apple/coreai-models",
       "tag": "1.0.0-10-gbd3c539",
-      "caveat": "PLE models (Gemma-4 E2B/E4B) additionally require the unpublished local patch coreai-pipelined-static-inputs.patch (COREAI_STATIC_INPUTS) — this arm is NOT independently reproducible yet; see gap audit.",
+      "caveat": "PLE models (Gemma-4 E2B/E4B) additionally require an engine patch that is not in this repository (COREAI_STATIC_INPUTS) — this arm is NOT independently reproducible yet.",
       "captures": {
         "2026-08-15 muse-glimmer-30b 3-way (Mac)": {
           "source": "https://github.com/john-rocky/coreai-models",
@@ -573,7 +573,7 @@
     "mlboydaisuke/Muse-Glimmer-30B-CoreAI": {
       "file": "muse_glimmer_30b_decode_int4hu_block32_sym/",
       "hf_revision": "dcda323073af4570eb178c2b645ff12616f258df",
-      "note": "self-made export (int4hu, 16.35 GB) — disclosure in results/raw/2026-08-15-muse-glimmer-30b-3way/ENV.md; export script public (john-rocky/coreai-model-zoo @ a11f0f8, branch muse-glimmer-30b) but authoring deps unpushed, so not yet third-party rebuildable"
+      "note": "self-made export (int4hu, 16.35 GB) — disclosure in results/raw/2026-08-15-muse-glimmer-30b-3way/ENV.md; export script public (john-rocky/coreai-model-zoo @ a11f0f8, branch muse-glimmer-30b); it cannot be rebuilt from the public files yet"
     },
     "mlx-community/Muse-Glimmer-30B-4bit": {
       "hf_revision": "3e7677d7a40d348a3daba263a2b1c0aa41910710",
@@ -591,15 +591,15 @@
       "note": "the macOS-27-era re-export of the 4-bit dynamic recipe; Mac runs its h16c AOT compile, the phone an h18p compile of the same .aimodel. The macos-26-export/ bundle behind the retired id core-ai/qwen3-0.6b-gpu (main.hash 17cfae91…) decodes garbage on this engine — ModelCatalog.swift note, 2026-09-08"
     },
     "core-ai/qwen3-1.7b-gpu": {
-      "source": "local export ~/code/coreai/coreai-models/exports/qwen3_17b_gpu_dyn (2026-08-18), not published; the phone bundle is mlboydaisuke/qwen3-1.7b-CoreAI-official ios-gpu/ (h18p compile) at 545a7a48a2d308d0af93d8d91b8e3e3723747398",
+      "source": "local export qwen3_17b_gpu_dyn (2026-08-18), not published; the phone bundle is mlboydaisuke/qwen3-1.7b-CoreAI-official ios-gpu/ (h18p compile) at 545a7a48a2d308d0af93d8d91b8e3e3723747398",
       "file": "qwen3_17b_gpu_dyn.aimodel (main.mlirb 968,606,951 B, main.hash 5f58dce72acf96f503cf010a6d40b6dfd60fe6cc57746f6db18ee1068d858032)",
-      "note": "Mac row only until the export is published; identity also in each session's session_provenance.txt"
+      "note": "Mac row only; identity also in each session's session_provenance.txt"
     },
     "core-ai/qwen3-4b-gpu": {
       "source": "mlboydaisuke/qwen3-4b-CoreAI-official",
       "hf_revision": "02661bf3f7ea9e8ba6261c9d924cd573cd6eb5bb",
       "file": "macos/qwen3_4b_4bit_dynamic.aimodel (main.mlirb 2,263,457,254 B, main.hash 9942c85b98d16a122a948bd1dfe787f1f1e280781d9513310f0804ad4705d5f3)",
-      "note": "Mac runs its h16c AOT compile; the phone needs an h18p compile of the same .aimodel (prepared in ~/bench-coreai-staging/ready/qwen3_4b_gpu, not staged yet)"
+      "note": "Mac runs its h16c AOT compile; the phone needs an h18p compile of the same .aimodel"
     }
   },
   "quality_instruments": {
@@ -622,11 +622,11 @@
   "engine_version_stamping": {
     "since": "2026-08-05",
     "mechanism": "ios/BenchmarkApp/scripts/stamp_engine_pins.sh (xcodegen preBuildScripts on both targets + bootstrap step 8) records the OBSERVED vendored state — git describe of each Vendored/ clone, the CLiteRTLM binaryTarget zip+checksum from LiteRT-LM's Package.swift, the llama.xcframework.tag sidecar — into Vendored/engine-pins.json, which the app target bundles as a resource (declared script output -> Copy Bundle Resources -> codesign); BenchmarkResult carries the arm-under-test's pin as engineVersion/engineArtifact (schema v1). Revised 2026-08-13 from the original post-build Info.plist mutation: that undeclared edit raced the build graph on incremental builds (key dropped after ProcessInfoPlistFile reruns; signature invalidated when codesign did not rerun). Observed state, not env defaults: requested tags and vendored reality drift (v0.13.1 clone ships v0.13.0 engine zips). Mac yardstick CLI: BENCH_ENGINE_PINS_FILE=ios/BenchmarkApp/Vendored/engine-pins.json. Unreadable pin => omitted => row records nil, never a guess.",
-    "note": "this lockfile remains the per-capture pin REGISTRY (what should be vendored); the stamp is the per-row WITNESS (what actually was) — regression tracking (condition 3) joins rows on the witness"
+    "note": "this lockfile remains the per-capture pin REGISTRY (what should be vendored); the stamp is the per-row WITNESS (what actually was) — regression tracking joins rows on the witness"
   },
   "external_instruments_not_yet_in_repo": {
-    "coreai-llm-runner": "parity_gsm8k.py --which coreai shells to COREAI_RUNNER (default ~/code/coreai/coreai-models/.build/release/llm-runner); gemma-4 PLE bundles additionally need the unpublished COREAI_STATIC_INPUTS engine patch — best-effort until Apple publishes it",
-    "coreai-thinking-tokenizer": "--which coreai --thinking renders prompts with the HF tokenizer at ~/code/litertlm-convert/src_models/gemma-4-E2B-it-qat-mobile-transformers",
+    "coreai-llm-runner": "parity_gsm8k.py --which coreai shells to COREAI_RUNNER (path to llm-runner); gemma-4 PLE bundles additionally need an engine patch that is not in this repository (COREAI_STATIC_INPUTS) — best-effort",
+    "coreai-thinking-tokenizer": "--which coreai --thinking renders prompts with the HF tokenizer of gemma-4-E2B-it-qat-mobile-transformers",
     "cactus-checkout": "--which cactus needs a cactus checkout with a built engine dylib"
   }
 }

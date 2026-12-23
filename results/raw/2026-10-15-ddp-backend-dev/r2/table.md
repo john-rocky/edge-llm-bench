@@ -1,4 +1,4 @@
-# D6 r2 — DDP akita-35 smoke and the Pixel 8a 2026-10-15 rows (same cell)
+# DDP akita-35 smoke and the Pixel 8a 2026-10-15 rows (same cell)
 
 Cell: `android litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu file=Qwen3_1.7B.litertlm`, LiteRT-LM v0.18.0, `taskset f0` on both. Every value below is the record's own value (record path in the last column; the records as committed, read from a checkout of the git index); `cpu-capped` and its drop % are the summary columns `cpu_capped` / `cpu_cap_drop_pct` of `rows.csv`. Medians and % computed by a script from those values.
 
@@ -17,7 +17,7 @@ Values the unit did not give: none (neither DDP record has `provenance.ddpMissin
 
 Model bytes on the unit: the DDP rows' sha is the one the wrapper read on the unit (`provenance.txt`); the p3a-r2 rows' is the sha checked on the phone (`modelShaSource` "device"); the p3a rows' `model.sha256` is the host file's, and the phone's copy then was 66064a4e… (`docs/dashboard-recurring-job-v1.md` 440–462, "Model bytes on the phone (correction, 2026-10-15)").
 
-The differences between the DDP rows and the attached-phone rows are kept in notes outside this repo; every value here is a per-device fact.
+Every value here is a per-device fact.
 
 Standing (`scripts/render_leaderboard.py` latest_session → arm_row, `shallow_cap` with CPU_CAP_MAX_DROP_PCT = 15):
 

@@ -10,7 +10,7 @@
 #         not on the Hub, under the model id of its GPU rows (matrices/oct20-q06-gpu-a-android.cells);
 #   OWN = the Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (block-32 INT4 weights), the two protocol rows of
 #         matrices/oct20-q06-cpu-android.cells unchanged: the sitting's control, and the device's retake of those cells.
-# The payload runs round-robin (each round runs the four rows once, in this order). Not page rows of the main
+# The payload runs round-robin (each round runs the four rows once, in this order). Not dashboard rows of the main
 # sections; the records tell the files apart by model.id / model.sha256. First row = the Android session anchor.
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/oct20-r4-q06-e2-ynn-android.cells --suffix oct20-cpu-r4 --once --hold-held-by <keeper pid> --no-page-commit
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py pixel8a --cells matrices/oct20-r4-q06-e2-ynn-android.cells --suffix oct20-cpu-r4 --once --hold-held-by <keeper pid> --no-page-commit

@@ -28,7 +28,7 @@ echo "BUILD start $(date +%T) sets: ${SETS[*]}"
 # benchmark builds of this sample (sha256 dc6ec953...).
 mkdir -p "$APPDIR/app/libs"
 [ -f "$APPDIR/app/libs/jlibrosa-1.1.8-SNAPSHOT-jar-with-dependencies.jar" ] || cp "$JLIBROSA_SRC" "$APPDIR/app/libs/"
-# The Qualcomm runtime libraries (kev_work/npu/libs PROVENANCE.md), without the LiteRT core the AAR carries.
+# The Qualcomm runtime libraries, without the LiteRT core the AAR carries.
 mkdir -p "$NPU_LIBS/arm64-v8a"
 for f in libLiteRtCompilerPlugin_Qualcomm.so libLiteRtDispatch_Qualcomm.so libQnnHtp.so libQnnHtpPrepare.so \
   libQnnHtpV81CalculatorStub.so libQnnHtpV81Skel.so libQnnHtpV81Stub.so libQnnIr.so libQnnSaver.so libQnnSystem.so; do

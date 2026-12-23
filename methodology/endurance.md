@@ -79,9 +79,9 @@ Two files per cell, both raw (stored-report-rule):
   against turn index (`memorySlopeMBPerTurn`) and against minutes. The
   leak-class signal is a persistent positive slope that survives rollovers; a
   sawtooth that resets at rollover is KV, not a leak — read the sidecar series
-  before naming a cause (refute-first).
-- **Degeneracy** — per turn, on thought + visible text, using the
-  litertlm-convert `verify_quality.degenerate()` rules verbatim (looping
+  before naming a cause.
+- **Degeneracy** — per turn, on thought + visible text, by
+  these rules (looping
   5-grams ≥3, unique-word ratio < 0.30, character collapse, special-token
   spam). The record carries the count and first offending turn; the sidecar
   carries the per-turn flags and output heads.
@@ -201,5 +201,4 @@ A healthy session: decay within a few percent, memory slope ≈ 0 after the
 first few turns (allocator warm-up), zero degenerate turns, `completed`.
 Anything else is a finding: reduce it to a minimal repro (shortest turn count
 that reproduces, plain `yardstick run` command) before drafting an issue, and
-compare thought-channel vs plain models before blaming the engine
-(refute-first).
+compare thought-channel vs plain models before blaming the engine.

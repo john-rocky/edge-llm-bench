@@ -142,7 +142,7 @@ class CompareTest(unittest.TestCase):
         model_list.records.cache_clear()
 
     def no_local_tools(self):
-        """This machine as someone has it who holds only the public repository: no key of a local tool is set."""
+        """A fresh clone: no local tool is configured."""
         for patched in (patch.dict(os.environ, {"BENCH_QUIET_TOOLS": "", "BENCH_PHONE_SIZE_LINE": ""}),
                         patch.object(dashboard_job, "LOCAL_PATHS", str(self.work / "no-local-paths.json"))):
             patched.start()

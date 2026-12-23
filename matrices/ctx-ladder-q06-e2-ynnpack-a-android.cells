@@ -27,8 +27,8 @@
 #           arm, model id and task only (android/bench/run_cell.py capture_stem, android/bench/run_campaign.py
 #           cell_id: a native- task keeps the legacy name, without the context), so one id for the five allocations
 #           would make the sitting's gate judge them as one capture; one id per allocation also keeps E2's 2,048 rows
-#           of oct20-r4-q06-e2-ynn-android.cells (the page's CPU table) apart, and each allocation its own pushed
-#           copy, engine cache and firstEver marker on the phone. Not page rows of the main sections.
+#           of oct20-r4-q06-e2-ynn-android.cells (the dashboard's CPU table) apart, and each allocation its own pushed
+#           copy, engine cache and firstEver marker on the phone. Not dashboard rows of the main sections.
 # Estimate: one sitting about 60 min (job phase A about 11 min, the anchor row 3 runs about 7 min, 18 launches of
 # about 2.25 min each with the 120-s cooldown; the 2026-10-22 S26 sitting of 7 cells ran 57.9 min). First row = the
 # Android session anchor of matrices/dashboard-text-v1.cells.

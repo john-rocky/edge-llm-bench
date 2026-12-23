@@ -1,5 +1,5 @@
-# Dashboard text-only model set, v1 (prepared 2026-09-05 for the 2026-09-07
-# kick-off). Model set: Gemma 4
+# Dashboard text-only model set, v1 (prepared 2026-09-05).
+# Model set: Gemma 4
 # E2B/E4B + Qwen3 0.6B/1.7B/4B, text-only first. The 2026-12-19 additions
 # are in part t (the Mac's three large models in part u). Qwen3.5 2B/4B and LFM2.5 placeholders remain disabled below.
 # See docs/dashboard-cells-v1.md for the model files and platform coverage.
@@ -54,7 +54,7 @@
 # GPU-graph build, "a GPU specialist"), cpu = the dynamic INT8 file (the card:
 # use INT8 on CPU). Gemma rows keep the standard files the existing rows use;
 # the `-gpu.litertlm` variants published 2026-08-07 are undocumented on the
-# cards (open question in the one-pager). Cells that have never run in this
+# cards. Cells that have never run in this
 # repo (E4B anything, 1.7B anything, gemma cpu, llama for 1.7B/4B/gemma) are
 # first-session cells: memory on the 8 GB Pixel 8a is the thing to watch for
 # the E4B and 4B rows (failed-runs-stay).
@@ -154,7 +154,7 @@ android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=
 # at load and stays in the table as the datum.
 
 # iOS Qwen3 0.6B LiteRT-LM rows (2026-10-19 12:2x): the dynamic INT4 bundle (dynamic_wi4b32_afp32) fails at engine creation on
-# the iPhone's Metal GPU under v0.18.0 (Failed to modify graph with delegate; hazard ios-metal-dynamic-int4-engine-fails), so the
+# the iPhone's Metal GPU under v0.18.0 (Failed to modify graph with delegate), so the
 # GPU rows run the repo's dynamic INT8 bundle (dynamic_int8, Qwen3-0.6B.litertlm) and a backend=cpu pair keeps the INT4 bundle
 # measurable (arm litert-lm-cpu; the recipe is in the row). docs/dashboard-cells-v1.md 'Qwen3 0.6B LiteRT-LM file'. Revert = the
 # ios rows back to dynamic_wi4b32_afp32 and the cpu pair out.
@@ -199,7 +199,7 @@ ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=300
 ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=300
 ios mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=300
 ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=300
-ios core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-unpublished-engine-patch
+ios core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
 ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300
 ios mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=300
@@ -223,7 +223,7 @@ ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300
 ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=300 exclude=app-killed-at-model-load-sigkill
 ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300
 ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300
-ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-unpublished-engine-patch
+ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
 ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300 exclude=app-killed-at-model-load-sigkill
 ios mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=300
@@ -257,7 +257,7 @@ ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 back
 # 0.6B = mlboydaisuke/qwen3-0.6b-CoreAI-official `macos/` (the 27-era re-export;
 # the `macos-26-export/` bundle decodes garbage on the 0.2.0 engine — ModelCatalog
 # note, 2026-09-08), 4B = mlboydaisuke/qwen3-4b-CoreAI-official `macos/`, 1.7B = a
-# local 2026-08-18 export not published yet (identity in each session's
+# local 2026-08-18 export, not on the Hub (identity in each session's
 # session_provenance.txt). The external llm-benchmark wrapper is only for
 # native-benchmark-* cells, none here.
 # executorch = scripts/executorch_mac.py with the tag's own runners from .build/executorch-v1.5.1/
@@ -320,7 +320,7 @@ mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=60
 mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60
-mac core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-unpublished-engine-patch
+mac core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 exclude=gemma4-exporter-has-no-mlx-path
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
@@ -352,7 +352,7 @@ mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=60
 mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=60
 mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60
-mac core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-unpublished-engine-patch
+mac core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 cooldown=60 exclude=gemma4-exporter-has-no-mlx-path
 mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048

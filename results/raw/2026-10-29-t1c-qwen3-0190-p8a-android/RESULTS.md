@@ -1,6 +1,6 @@
 # RESULTS — Pixel 8a, PyPI litert-lm-api 0.19.0 Android wheel (2026-10-29; N4 sittings 2026-11-02 and 2026-11-03)
 
-Generated on 2026-11-02 by the lane's `summarize.py` from `logs/p8a/` of this dir (its only arithmetic: the median over runs and processes, and the new-vs-compared ratio). The output follows as printed, its device header line with this dir's path. The two dated sections after it were made the same way on their days, from `logs/p8a-2026-11-02/` and `logs/p8a-2026-11-03/`.
+Generated on 2026-11-02 by the harness's `summarize.py` from `logs/p8a/` of this dir (its only arithmetic: the median over runs and processes, and the new-vs-compared ratio). The output follows as printed, its device header line with this dir's path. The two dated sections after it were made the same way on their days, from `logs/p8a-2026-11-02/` and `logs/p8a-2026-11-03/`.
 
 ```
 

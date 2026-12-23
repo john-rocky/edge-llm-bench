@@ -27,7 +27,7 @@ always carries its reason — that is part of the method, not an apology.
   (`docs/dashboard-cells-v1.md`, "Core AI arm (v2)"; identities in
   `environment.lock.json`).
 - The Core AI arm is best-effort for Gemma 4: PLE models need an
-  unpublished engine patch (`COREAI_STATIC_INPUTS`); a clean clone reports
+  engine patch that is not in this repository; a clean clone reports
   `unsupported`, and the dashboard keeps those rows as `exclude=` with the
   reason. Missing exports stay visible as reasoned rows (DeepSeek-R1
   1.5B: bundle pending export).

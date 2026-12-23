@@ -24,8 +24,8 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=1 file=Qwen3-
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf
 ```
 
-Hold (`community_accel_work/s2_npu_sweep/.device_hold`, taken through `queue_cli.py`) 22:55:53–23:40:45 JST.
-Preflight under the hold: free 18.6 GB, battery 30.5 C, thermal status 0, caps none, uptime 98.96 h, MemAvailable 7.33 GB, swap 2.91 GB, mWakefulness=Dozing.
+Phone reserved 22:55:53–23:40:45 JST.
+Preflight: free 18.6 GB, battery 30.5 C, thermal status 0, caps none, uptime 98.96 h, MemAvailable 7.33 GB, swap 2.91 GB, mWakefulness=Dozing.
 Records 5 / expected 5; payload prompt / generated token counts [(1024, 256)]; firstEver
 0; thermal start->end ['light->moderate', 'nominal->moderate', 'nominal->nominal']; engines ['litert-lm-gpu v0.16.0', 'llama.cpp b8999'].
 Gate retries: 1

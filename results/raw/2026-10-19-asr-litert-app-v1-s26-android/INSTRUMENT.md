@@ -2,8 +2,8 @@
 
 App: `google-ai-edge/litert-samples` `samples/litert/speech_recognition/AndroidApp` at upstream
 `d15f8ae9` (2026-10-16; the app's last upstream change is `ead3948d`, 2026-10-14, LiteRT 2.3.0 +
-litert-gpu). Benchmark commits `89f0c45e` + `289d4672` on branch `asr-bench-s26` (not pushed);
-`instrument.patch` = `git diff d15f8ae9 289d4672 -- samples/litert/speech_recognition`.
+litert-gpu). The benchmark changes on top of it are given in full as
+`instrument.patch`.
 Definition of the task: `docs/asr-litert-app-v1.md`.
 
 ## Not changed (the pipeline)
@@ -50,7 +50,7 @@ the 5 s entry's values with the 30 s window. No NPU file (no AOT build exists fo
 Qualcomm runtime libraries come from the LiteRT v2.2.0 release (`qualcomm_runtime_v81` + QAIRT
 2.47.0; v2.3.0 publishes none), so the runtime matches them; 2.2.0 carries its GPU accelerator in
 the main AAR (`litert-gpu` only from 2.3.0). The ten Qualcomm `.so` go to
-`app/src/main/jniLibs/arm64-v8a` (git-ignored upstream; sha256 = `kev_work/npu/libs/SHA256SUMS`,
+`app/src/main/jniLibs/arm64-v8a` (git-ignored upstream; sha256 in
 LOCK.json) with `useLegacyPackaging` (upstream) and `keepDebugSymbols` (no strip). The
 `:litert_npu_runtime_libraries:*` includes and the `runtime_strings` dependency are removed: those
 modules are not in the repository (upstream's settings.gradle.kts points to a Google Developers

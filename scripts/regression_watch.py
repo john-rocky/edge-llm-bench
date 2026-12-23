@@ -4,7 +4,7 @@
   python3 scripts/regression_watch.py [--root DIR] [--summary CSV] [--definitions JSON]
                                       [--compare regression.json] [--json OUT] [--markdown OUT]
                                       [--device KEY]
-  python3 scripts/regression_watch.py --compare ~/code/litert-bench-dashboard/dist/regression.json
+  python3 scripts/regression_watch.py --compare <page folder>/dist/regression.json
   python3 scripts/regression_watch.py --root <tree> --respond <campaign dir>... --state-dir logs/dashboard-job
 
 Design: docs/dashboard-autopilot-v1.md section 8 (stage 3a of the autopilot). The dashboard's
@@ -121,8 +121,7 @@ VERDICT_LABEL = {"regression": "regressions", "within-spread": "within spread",
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
 # the options engine_bisect.py probe_row refuses on a probe row
 PROBE_REFUSED_OPTS = ("anchor", "exclude", "manual", "engine-build", "exclude-on")
-# words a draft never carries: the commit-msg hook's, an attribution, another runtime's name
-# (the draft is about one runtime's builds), a ranking word, a home path
+# words that stop a draft: it is about one runtime's builds, and it holds no ranking word and no home path
 DRAFT_REFUSED = re.compile(r"claude|anthropic|generated with|co-authored|llama\.cpp|\bmlx\b|onnx|executorch|"
                            r"core ai|faster|slower|\bleads?\b|/Users/|/home/", re.I)
 # a task's short name in ids and campaign names (build.py TASK_KEY, l.91)

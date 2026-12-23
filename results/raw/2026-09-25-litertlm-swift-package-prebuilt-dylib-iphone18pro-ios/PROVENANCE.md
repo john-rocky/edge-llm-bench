@@ -19,7 +19,7 @@ not a continuation of the iPhone 17 Pro rows). The phone was provisioned for dev
 ## The package and the framework binary
 
 - `ios/BenchmarkApp/Vendored/LiteRT-LM.v0170` = LiteRT-LM tag `v0.17.0` (`e9fd8c53`, 2026-09-09
-  "Update LiteRT-LM Swift package to v0.17.0"), with the lane's `swift/Benchmark.swift`
+  "Update LiteRT-LM Swift package to v0.17.0"), with the `swift/Benchmark.swift`
   `maxNumTokens` patch (`Vendored-patches/0001-benchmark-maxNumTokens.patch`). Its
   `Package.swift` binaryTarget `CLiteRTLM.xcframework.zip@v0.17.0` checksum
   `c94fc12aa0403cb47208e419cc3bfe258214ea17035f7a63c16de536869f2186` — the same checksum the
@@ -35,7 +35,7 @@ not a continuation of the iPhone 17 Pro rows). The phone was provisioned for dev
   `libLiteRtMetalAccelerator.dylib`; no `flash_prefill_sdpa` (the 08-27-generation kernels,
   `LITERT_REF = 9fe5be45`).
 - Registration order in LiteRT (`litert/runtime/accelerators/gpu_registry.cc`, read at
-  `~/code/LiteRT` 233d09a8): (1) an accelerator handle passed as an environment option,
+  LiteRT commit 233d09a8): (1) an accelerator handle passed as an environment option,
   (2) `LiteRtStaticLinkedAcceleratorGpuDef` when non-null — set by a static initializer in
   `ml_drift_metal_accelerator.cc` whenever the Metal accelerator is compiled into the binary,
   (3) only then the dynamic loop over `<runtime library dir>/libLiteRtMetalAccelerator.dylib`
@@ -48,7 +48,7 @@ not a continuation of the iPhone 17 Pro rows). The phone was provisioned for dev
 
 ## The dylib
 
-`~/code/litert-lm-1dadd00c-wt/prebuilt/ios_arm64/libLiteRtMetalAccelerator.dylib`: 12,655,904 B,
+`prebuilt/ios_arm64/libLiteRtMetalAccelerator.dylib`: 12,655,904 B,
 sha256 `2cbff000e8ea5dce3ae7fdd2465558508834e6e4debd8f0568c2f4120fd5f6a6` (LFS object of
 LiteRT-LM `1dadd00c`), Mach-O arm64, install name `@rpath/libLiteRtMetalAccelerator.dylib`, links
 only system frameworks (Metal, Foundation, CoreFoundation, libc++, libobjc, libSystem), exports
@@ -77,7 +77,7 @@ then the app itself re-signed; installed with `xcrun devicectl device install ap
 
 `litert-local/qwen3-0.6b-wi4b32-gpuopt11` = `p1024_06b_11flags/model.litertlm` (the published
 11-flag export, 341,736,912 B, sha256 `bd68576899304644dc391e7d9c1bfa5d6f25a6795b4812d9afe08cb7ae4560e9`,
-archive copy `/Volumes/HD-SGDA/archive/litertlm-convert/qwen3_gpuopt_work/out/p1024_06b_11flags/`),
+local copy),
 side-loaded to `Documents/models/litert-lm/litert-local__Qwen3-0.6B-wi4b32-gpuopt11/model.litertlm`;
 one `short-chat` cell through `scripts/bench_matrix_iphone.sh` (runs=1; the log line is the
 measurement, the decode number enters no summary table).

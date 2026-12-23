@@ -33,7 +33,7 @@ outside the package — hence a patch rather than a wrapper in our own sources.
 The patch adds an optional `maxNumTokens:` parameter and defaults it to the stock expression,
 so unpatched call sites keep upstream behaviour exactly.
 
-**This is worth raising upstream** — the Swift `benchmark()` helper cannot reproduce the
+The stock Swift `benchmark()` helper cannot reproduce the
 configuration of the Gemma-4 protocol.
 
 ### If you re-vendor and forget

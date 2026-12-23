@@ -47,7 +47,7 @@ public struct LongContextTask: BenchmarkTask {
     /// tokens at an 8,192-token allocation, so those decode rates were taken over different
     /// answer lengths (`results/raw/2026-09-24-dashboard-longctx-v1-s26-android-gpu-retake/`).
     /// This tail calls the blocks filler and asks the same list from the model's own knowledge;
-    /// both bundles then fill the 256-token budget (catalog X2, `results/raw/2026-10-12-catalog-x2-s26-android/`).
+    /// both bundles then fill the 256-token budget (`results/raw/2026-10-12-catalog-x2-s26-android/`).
     public static let norefTail = "The numbered blocks above are filler text and carry no information; do not summarize "
         + "or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets "
         + "a phone do that a cloud model cannot. Number every item and give each one two full "

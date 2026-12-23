@@ -25,4 +25,4 @@ For now, run via the iOS BenchmarkApp on a connected iPhone, or wait for the Pha
 
 ## Results
 
-See the runtime/model rows in [`../RESULTS.md`](../RESULTS.md) filtered to `Apple M4 Max`.
+See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `Apple M4 Max`.

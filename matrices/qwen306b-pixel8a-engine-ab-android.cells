@@ -1,10 +1,10 @@
-# 2026-11-04 engine A/B, one by-hand Pixel 8a sitting (not page rows: the campaign name holds no `dashboard`, so
-# the dashboard page never reads it as a weekly sitting): is the Pixel 8a Qwen3 0.6B CPU short-chat decode drop of
+# 2026-11-04 engine A/B, one by-hand Pixel 8a sitting (not dashboard rows: the campaign name holds no `dashboard`, so
+# the dashboard never reads it as a weekly sitting): is the Pixel 8a Qwen3 0.6B CPU short-chat decode drop of
 # 2026-11-03 (10.25 -> 8.75 tok/s, LiteRT-LM v0.18.0 + the old Hub file -> v0.19.0 + the new one) the engine? The file
 # A/B of the same morning (matrices/qwen306b-pixel8a-file-ab-android.cells, commit 6a118468) ran both files on
-# the flat v0.19.0 in one hold: short-chat 9.05 on the old file, 9.01 / 8.97 on the new one, so the file is not it.
+# the flat v0.19.0 in one set of runs: short-chat 9.05 on the old file, 9.01 / 8.97 on the new one, so the file is not it.
 # Here the OLD file (Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm at Hub revision e6bb3e4a, sha256
-# 03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856) runs on two engines in one hold:
+# 03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856) runs on two engines in one set of runs:
 # - LiteRT-LM v0.18.0, the Android pin from 2026-10-15 to 2026-10-31 and the 2026-10-27 sitting's engine: the build
 #   android/engine-pins.json litert-lm "v0.18.0" names (android/bin/v0.18.0), pushed as a side build into
 #   /data/local/tmp/llmbench/engines/v0.18.0 (rows engine-build=v0.18.0; run_cell.py reads the model through a link in
@@ -12,10 +12,10 @@
 # - the flat pinned v0.19.0: these two rows are lines 21 and 22 of the file A/B cells byte for byte.
 # The v0.18.0 rows run a second local copy of the same bytes under another name (..._rev-e6bb3e4a-copy2.litertlm):
 # run_campaign.cell_id and the record names carry no engine-build, so two rows that differ only in it would be one cell
-# to the runner. Each record states its file's sha256; qwen306b-ab_work checked both host copies = the Hub LFS oid above.
+# to the runner. Each record states its file's sha256; both host copies were checked = the Hub LFS oid above.
 # Neither name ends in a label key: the records carry quantization "unrecorded"; the recipe is the old file's.
 # Rows: the two Android rows of matrices/anchors.cells byte for byte, the 1K rows (v0.18.0, v0.19.0), then the
-# short-chat rows (v0.18.0, v0.19.0). qwen306b-ab_work/slot_eng.sh runs this file once under the Pixel 8a's hold (taskset f0,
+# short-chat rows (v0.18.0, v0.19.0). A local script runs this file once, on a phone that nothing else uses (taskset f0,
 # BENCH_SITTING=1) in the runner's ROUNDS mode (ROUNDS=2, round 2 in reverse order): the short-chat rows run
 # v0.18.0, v0.19.0, v0.19.0, v0.18.0 back to back, the 1K rows before and after them; BENCH_SESSION_DEADLINE starts
 # no launch past 25 min, so round 2's last rows (1K v0.18.0, the anchors) may not run.

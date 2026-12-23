@@ -7,7 +7,7 @@ scale / zero-point tensors a blockwise-int4 weight references through its quanti
 `EMBEDDING_LOOKUP` / `GATHER` is one row per token, not a stream, and is listed apart; a table the
 lm-head `FULLY_CONNECTED` also reads (the tied wi4b32 builds) is counted in full. "streamed" is the
 bytes-per-token figure the rate rows are set against: streamed MB × decode tok/s = effective GB/s
-(weights-over-time, the 2026-07-07 follow-up-4 convention of the Mac K1 row; no DRAM counters).
+(weights-over-time, the 2026-07-07 convention of the Mac measurement; no DRAM counters).
 
 | file | decode ops | constants total MB | gather-only MB | **streamed MB/token** | of which blockwise scales MB |
 |---|---|---|---|---|---|

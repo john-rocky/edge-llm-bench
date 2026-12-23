@@ -155,7 +155,7 @@ Clock: std::chrono::steady_clock; the report prints ms with one decimal under 1 
 | `provenance.statsLine` / `statsReport` | the runner's statistics verbatim |
 | `provenance.recipe`, `recipeSha256`, `recipeAlias`, `promptFile`, `promptSha256`, `tokenizerSha256` | the inputs of the run |
 
-## GPU delegates on the Mac (round r7-gpu, 2026-10-08)
+## GPU delegates on the Mac (2026-10-08)
 
 The same Qwen 3 yaml is lowered to another delegate by export_llm overrides:
 `scripts/executorch/export_qwen3.py --set KEY=VALUE` appends them after the yaml and the
@@ -238,7 +238,7 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 - The weekly job runs the Mac rows since 2026-10-08 (section "Weekly job"); the Android and
   iPhone rows are by-hand sittings.
 - Name an ExecuTorch sitting `<date>-dashboard-executorch-…`: the dashboard page
-  (litert-bench-dashboard) reads only campaigns whose name contains `dashboard`.
+  reads only campaigns whose name contains `dashboard`.
 
 ## iPhone
 
@@ -341,13 +341,13 @@ Measured on the Mac Studio M4 Max (XNNPACK, Qwen3 0.6B / 1.7B / 4B, both text ta
 capped a CPU the runner ran on in every other launch, so those cells have no valid run) and on
 the Pixel 8a (`2026-10-08-dashboard-executorch-v1-pixel8a-android`: the Qwen3 0.6B short-chat
 cell; the phone left USB during the 1K unit). The MLX delegate ran a smoke on the Mac
-(`2026-10-08-executorch-gpu-smoke-m4max-mac`, not a dashboard sitting). Earlier smokes (round
-r1 on the Mac, r2 on the S26, r3's Gemma 4 E2B run with `gemma4_e2e_runner`; `llama_main
+(`2026-10-08-executorch-gpu-smoke-m4max-mac`, not a dashboard sitting). Earlier smokes (on
+the Mac, on the S26, and the Gemma 4 E2B run with `gemma4_e2e_runner`; `llama_main
 --method_name text_decoder` exits 1 on that export) are not measurements. The runners' output of those smokes is
 the parser fixture (`android/bench/testdata/executorch/`), and `android/bench/selftest.py` runs
 the Android path end to end on it with no phone.
 
-iPhone: round r6-ios built the app with the ExecuTorch package (an unsigned Release compile on
+iPhone: the app is built with the ExecuTorch package (an unsigned Release compile on
 the Mac); it has not run on a phone yet.
 
 ## Protocol row (`native-benchmark-<P>x<D>`, Android, Qwen 3)

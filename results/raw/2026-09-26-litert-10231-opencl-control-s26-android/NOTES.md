@@ -16,7 +16,7 @@ after a RESHAPE to rank 3, and the table fed as a runtime input (fp32 max |diff|
 LiteRT's own numerics tool, `gpu_numerics_check_cl_gl`
 (`@litert//litert/tools:gpu_numerics_check_cl_gl`). It runs one graph on the CPU (XNNPACK)
 and on the GPU accelerator and compares every output element. Built in the LiteRT-LM
-`1dadd00c` workspace (`~/code/litert-lm-1dadd00c-wt`), whose external LiteRT is
+`1dadd00c` workspace, whose external LiteRT is
 `0da36b31be45720a2f729d329739f32eb3e17e99` (`WORKSPACE` `LITERT_REF`):
 `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/28.2.13676358 bazelisk build --config=android_arm64
 --enable_platform_specific_config @litert//litert/tools:gpu_numerics_check_cl_gl`,
@@ -50,7 +50,7 @@ adb -s <serial> shell "cd /data/local/tmp/edge-llm-bench/vl/probe && LD_LIBRARY_
 
 Galaxy S26 `SM-S942Q`, SoC SM8850 (Adreno 840), Android 16, security patch 2026-06-05, adb
 serial `<serial>`. GL driver `V@0842.19.8 (03/26/26)`, `ro.gfx.driver.0 =
-com.samsung.gamedriver.sm8850` (read from the phone by the session that ran the control; no
+com.samsung.gamedriver.sm8850` (read from the phone; no
 copy is stored in this directory). Runs 09:31:02–09:31:04 JST, before the VL leg's anchor
 (09:35) on the same phone.
 
@@ -93,7 +93,5 @@ Through the engine this does not show on Android yet. The LFM2.5-VL GPU rows sto
 the `RESIZE_BILINEAR` compile error (`../2026-09-26-vl-response-v1-s26-android/NOTES.md`
 finding 2). The effect on the caption becomes visible only with a folded bundle
 (google-ai-edge/litert-torch#1260).
-
-Next: a comment on #10231 with this table.
 
 This directory holds no JSONL, so `scripts/build_summary.py` does not read it.

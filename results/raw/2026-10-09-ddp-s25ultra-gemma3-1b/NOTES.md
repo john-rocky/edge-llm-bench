@@ -11,6 +11,6 @@ gpu, cpu. Every session PASSED at the first try, both processes exit 0, no error
 row and settings dump. The numbers and the reading are in `table-aligned.md`; the first table there (median [min–max]
 per backend × cold / cached) is the one to quote. Single runtime, one model: nothing here compares runtimes, and
 nothing is added to the leaderboard data (no run record in the result.v1 shape; `results/summary/` is unchanged). The
-six uploaded input dirs were removed from the project bucket after the round (inputs back to 11,680,278,877 bytes;
-session outputs stay). The 10-08 lane's venv was gone, so the same CLI version (litert-cli-nightly 0.3.0.dev20261006,
+six uploaded input dirs were removed after the runs.
+The venv of the 2026-10-08 runs was gone, so the same CLI version (litert-cli-nightly 0.3.0.dev20261006,
 the cached wheel) was installed into a new one; the binary is the same bucket object (sha adac974b…2d06).

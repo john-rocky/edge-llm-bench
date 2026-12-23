@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Android driver for the ExecuTorch arm's cells (matrices/dashboard-executorch-v1-android.cells,
 # docs/executorch-arm-v1.md) on one phone: every cell's cold launches through android/bench/run_campaign.py,
-# one model at a time, inside device-hold windows of at most WINDOW_MIN minutes taken from the shared
-# phone's queue (community_accel_work/queue_cli.py, hold_cli.py). Run on the Galaxy S26 and the Pixel 8a.
+# one model at a time, inside windows of at most WINDOW_MIN minutes; for each window it waits for its turn
+# on the phone (the queue tool that QCLI names). Run on the Galaxy S26 and the Pixel 8a.
 #
 #   android/scripts/executorch_matrix_android.sh <state_dir> [<model> ...]
 #       models: 0.6B 1.7B E2B 4B E4B (default: the five, lightest first; pass only the rows that run on
@@ -18,7 +18,7 @@
 # One window:
 #   enqueue <QUEUE_PREFIX>-<model>[-<task>] -> keeper (this script's --keeper mode: its pid owns the
 #   hold; it stops the window's run and cleans the phone when the window's time runs out or this
-#   driver is gone) -> queue_cli.py wait -> the phone's state, other lanes' engines on it, free space
+#   driver is gone) -> waits for its turn on the phone -> the phone's state, other engines on it, free space
 #   -> the files the run overwrites outside its own names are pulled to the window's dir -> the
 #   runner directory is pushed (sha256 checked) -> per unit: battery <= BATTERY_MAX_C (up to
 #   BATTERY_WAIT s), the skin gate (below), then run_campaign.py in a session of its own (stopped CUT_S s
@@ -408,7 +408,7 @@ for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(sys.argv[
 PY
 }
 
-foreign_engines() {  # engine processes of any lane (binaries and models live under /data/local/tmp)
+foreign_engines() {  # engine processes of any job (binaries and models live under /data/local/tmp)
   adbs shell "ps -A -o PID,ARGS 2>/dev/null | grep -E '[/]data/local/tmp/|[.]/(llama|litert|executorch|gemma4|qnn|genai)' ; true"
 }
 
@@ -417,7 +417,7 @@ cleanup_device() {  # <window dir>: remove what the window pushed, put back what
   prefix="$(cat "$ws/DEV_PREFIX")"
   echo "== $(now) cleanup"
   if [[ ! -f "$ws/before.txt" ]]; then echo "== nothing pushed (no listing before the window)"; return 0; fi
-  # a launch the window stopped may still run on the phone: only this lane's runner directory
+  # a launch the window stopped may still run on the phone: only this script's runner directory
   adbs shell "pkill -f '[e]xecutorch-v1[.]5[.]1/'; true"
   adbs shell "rm -f $prefix.pte $prefix.tokenizer.json $prefix.*.prompt.txt; true"
   if [[ ! -f "$ws/RUNNER_DIR_KEPT" ]]; then
@@ -660,8 +660,8 @@ window() {  # <model> -> runs one window from the model's first unit not done; s
   fi
   log "window $(basename "$ws"): hold acquired $(date -r "$acq" '+%F %T'), window ends $(date -r "$wend" '+%T')"
   WINDOWS_RUN=$((WINDOWS_RUN + 1))
-  # the phone's other hold files (ops/dashboard-v1/schedule.json hold_also_check): a live owner there is a lane
-  # using the phone under another name
+  # the phone's other hold files (ops/dashboard-v1/schedule.json hold_also_check): a live owner there is another process
+  # using the phone
   for f in $HOLD_ALSO; do
     # busy unless it names a pid that is gone (an empty or unreadable hold counts as busy, device_hold.py)
     if [[ -e "$f" ]] && python3 - "$f" <<'PY' 2>/dev/null; then
@@ -685,7 +685,7 @@ PY
 
   if [[ "$(adbs get-state 2>/dev/null)" != device ]]; then
     # a phone back on USB can stay invisible until the adb server restarts (no cell of ours runs now); the
-    # server serves every phone on this Mac: not while another phone is held (its lane's adb would be cut)
+    # server serves every phone on this Mac: not while another phone is held (its job's adb would be cut)
     others="$(other_live_holds)"
     usb="ioreg: $(ioreg -p IOUSB -l 2>/dev/null | grep -c "\"USB Serial Number\" = \"$SERIAL\"" || true) USB entries with its serial"
     if [[ -n "$others" ]]; then

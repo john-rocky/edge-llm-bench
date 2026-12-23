@@ -1,6 +1,6 @@
 # 2026-09-21-dashboard-longctx-v1-s26-android-gemmae4b — long-context-2048-gen256, regime warm (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4,5; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4,5; this table does not decide admission.
 
 
 ## litert-lm-cpu — litert-community/gemma-4-E4B-it-litert-lm

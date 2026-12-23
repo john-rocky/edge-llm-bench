@@ -35,11 +35,11 @@ runs left over run at a later firing of the week; a run under way is never stopp
 HH:MM|none sets or lifts it for one invocation. The sitting itself does only what a careful
 operator did by hand for the first pass, in this order:
 
-  preflight   device attached / unlocked / not held by a sibling lane / no foreign
+  preflight   device attached / unlocked / not held by another process / no foreign
               engine process / storage floor / host runner idle / the side builds the
               cells files launch are on the phone (a file whose build is missing is
               skipped by itself, the others run)
-  hold        take the sibling lane's device hold for the run (hold_cli.py), and keep in it when
+  hold        take the device's hold file for the run (hold_cli.py), and keep in it when
               the sitting expects to release it, rewritten as the sitting moves (expected_release,
               release_basis: scripts/hold_eta.py, docs/dashboard-recurring-job-v1.md §10)
   phase A     ./bench matrix matrices/anchors.cells   -> <campaign>-anchor
@@ -79,7 +79,7 @@ process from its first byte to its release (PhoneHold), and all that runs on the
 `auto --only <key> --evening-send` sends the night's missing side builds and model files ahead.
 
 --hold-held-by <pid> (one device, never `auto`): the device hold is already taken by that live
-pid (a keeper script that queued for the phone through the sibling lane's queue); the job
+pid (a keeper script that queued for the phone through its waiting line); the job
 checks that the hold file names it, neither acquires nor releases the hold, and stops with
 exit 2 when the pid is dead or the hold names another pid.
 
@@ -90,7 +90,7 @@ the sitting out of the public summary; it is admitted and counted by the same ru
 After the ledger line, outside the hold, a sitting that exits 0 is handed to
 scripts/dashboard_post.py (docs/dashboard-autopilot-v1.md): it commits the sitting's
 campaign dirs locally when every one passes scripts/session_check.py, rebuilds
-results/summary from the git index into the same commit and the private page from
+results/summary from the git index into the same commit and the dashboard page from
 that commit, and pushes or publishes only what this checkout's switches turn on
 (ops/autopilot/switch.json, all off, and its own switch.local.json: scripts/switches.py);
 its exit code never changes the sitting's. A dry run prints that command only, and so does
@@ -197,15 +197,14 @@ ANDROID_PRUNE_POLL_S = 5
 # job reports BUSY and polls instead of letting `bench matrix` fail once and give up the
 # slot. Every pattern is anchored at the program the process runs: its argv[0] (the coreai
 # venv's python, llm-benchmark, coreai-build), or the module / script a python argv[0]
-# runs. Unanchored, a name anywhere in an argv matched: on 2026-10-08 two coding-agent CLI
-# sessions' argv (their prompt text) named coreai-models/.venv/bin/python, and this guard
-# read an idle Mac as busy while the runner's did the same.
+# runs. Unanchored, a name anywhere in an argv matched: a prompt text in an
+# agent CLI's argv that names coreai-models/.venv/bin/python would make this guard
+# read an idle Mac as busy, and the runner's too.
 MAC_HEAVY_PROGRAM_RE = re.compile(
     r"^[^ ]*(coreai-models/\.venv/bin/python|release/llm-benchmark( |$)|coreai-build compile)")
 MAC_HEAVY_PYTHON_RE = re.compile(
     # python's own flags only before the module or script: a later operand is the argument of another program
-    # (2026-12-21 11:57 and 12:01: a quiet_yield.py wrapper around a codex exec whose prompt named
-    # scripts/convert.py and export_*.py held two Mac sittings as BUSY)
+    # (a python wrapper around an agent CLI whose prompt names scripts/convert.py is not the export)
     r"^[^ ]*[Pp]ython[0-9.]*( -[A-Za-z]*[IBEsSuOqbdRv][A-Za-z]*| -[XW] [^ ]+)* (-m coreai\.llm\.export|[^ ]*export_simple_template\.py|"
     r"[^ ]*scratchpad/export_[A-Za-z0-9_]*\.py|[^ ]*scripts/(convert|verify_lock)\.py|-m executorch\.extension\.llm\.export|"
     r"[^ ]*export_gemma4\.py|[^ ]*scripts/executorch/(export_|run_gemma4_export))")
@@ -256,7 +255,7 @@ class NoRoom(Exception):
 
 
 class HoldLost(Busy):
-    """The phone's hold no longer names this sitting (removed by a person, or taken by another lane): nothing is started
+    """The phone's hold no longer names this sitting (removed by a person, or taken by another process): nothing is started
     on the phone under it, and what runs there is stopped."""
 
 
@@ -350,13 +349,12 @@ def pgrep(pattern):
     """Live processes whose command line matches pattern. A line that does not
     start with a pid is the continuation of a multi-line argv and is skipped;
     so is the agent CLI itself (its argv carries the prompt text, and a prompt
-    that names run_cell.py is not run_cell.py running — a live Claude session
-    crashed this probe with ValueError on 2026-09-13)."""
+    that names run_cell.py is not run_cell.py running)."""
     rc, out = sh(["pgrep", "-fl", pattern])
     rc2, ids = sh(["pgrep", "-f", pattern])
     # the pids pgrep matched: a record of the -fl output starts with one of them, once; any other
-    # line that starts with a number is argv text (2026-10-19: a Claude session's prompt argument
-    # carried a line "3 asset ...", read as pid 3's command and reported as a host driver)
+    # line that starts with a number is argv text (a prompt argument
+    # with a line "3 asset ..." is not pid 3's command)
     pids = {p for p in ids.split() if p.isdigit()}
     mine = {os.getpid(), os.getppid()}
     lines = []
@@ -369,11 +367,9 @@ def pgrep(pattern):
             continue
         if os.path.basename(parts[1]) in ("claude", "codex"):
             continue
-        # an agent tool's wrapper whose prompt argument names the pattern (2026-12-20 19:10: a read-only
-        # Codex run's prompt named bench_matrix_mac.sh, and every Mac sitting reported BUSY)
+        # an agent CLI's wrapper whose prompt argument names the pattern is not the capture
         # A shell given its program with -c is a wrapper whose text names the pattern, never the capture: the
-        # capture it starts is a process of its own, matched on its own line (2026-12-21 06:53: an agent's
-        # `zsh -c` holding a prompt that named bench_matrix_mac.sh made five Mac sittings report BUSY)
+        # capture it starts is a process of its own, matched on its own line
         first = parts[2].split(None, 1)[0] if len(parts) > 2 else ""
         if os.path.basename(parts[1]) in ("bash", "sh", "zsh") and (first == "-c" or os.path.basename(first) == "pc_run.sh"):
             continue
@@ -410,7 +406,7 @@ def driver_serial(pid):
 
 def other_phones_held(dev):
     """The keys of the other schedule devices whose live holds sit in this device's sibling hold
-    files (the lanes' .iphone_hold names its phone)."""
+    files (the 17 Pro's .iphone_hold names its phone)."""
     mine = device_key_of(dev)
     keys = set()
     for path in dev.get("hold_also_check", []):
@@ -427,7 +423,7 @@ def iphone_runner_busy(udid, dev):
     """Why a live iPhone runner (scripts/bench_matrix_iphone.sh) makes this phone busy, or None.
     A runner whose environment names its phone (BENCH_UDID, the job's run_matrix env, or DEV) is
     read by that name: another schedule phone's runner shares only the host (2026-10-19 12:36: the
-    17 Pro's AA lane's runner held the 18 Pro's job at exit 3); this phone's, or an unknown id, is
+    17 Pro's runner held the 18 Pro's job at exit 3); this phone's, or an unknown id, is
     busy. macOS shows another session's environment as empty: such runners are explained only up to
     the number of other phones holding a live sibling lock (other_phones_held), one each; any runner
     left over may be this phone's and is busy."""
@@ -557,7 +553,7 @@ def check_holds(dev, dry, line=True):
 
 def line_waiting(dev):
     """Why the phone's waiting line makes it busy for a sitting that would take the hold itself, or None.
-    The sibling lanes queue for a shared phone in a line beside its hold (queue_cli.py, next to hold_cli.py:
+    The jobs on this host queue for a shared phone in a line beside its hold (queue_cli.py, next to hold_cli.py:
     <hold>.queue, a JSON list). An entry whose `waiter` is a live `queue_cli.py wait` is a keeper polling for
     the hold, which takes it within seconds of its release; a sitting does not step in front of it (since
     2026-12-23, when each phone got its own firing, §12; hold_acquire reads the line again under its lock).
@@ -868,7 +864,7 @@ def android_reboot_if_stale(dev, dry):
     llama.cpp Gemma 4 E4B (about 8 GB of buffers on a 7.5 GB phone) read 4.9
     then 1.6 / 1.4 tok/s at 13 h uptime with 1 GB of swap in use, and 5.1 /
     5.0 / 5.4 nine minutes after a reboot — same engine, OS, recipe, thermal
-    state. Called after the hold is taken, so no sibling lane starts on the
+    state. Called after the hold is taken, so no other job starts on the
     phone across the reboot. Returns True when it rebooted; a dry run only
     reports."""
     cfg = dev.get("reboot_before")
@@ -1757,7 +1753,7 @@ def payload_plan(schedule, dev, args, info):
 class PhoneNow:
     """What an Android phone holds for a sitting's runs, read at most once each for one decision (a new one is made for
     the next). `mine`: the phone is this sitting's, so what is read is final (a copy whose bytes nothing vouches for is
-    hashed there); without it another lane may still change the phone, and what cannot be read is no reason against a
+    hashed there); without it another process may still change the phone, and what cannot be read is no reason against a
     run. `free`: the free GB, when the caller has it (a dry run: the preflight's)."""
 
     def __init__(self, dev, mine=False, free=None):
@@ -1995,7 +1991,7 @@ def part_states(schedule, key, dev, args, info, phone=None, now=None):
 
 def first_part(states, final=True):
     """The run a sitting makes first: the first that can start; None when none can. Not `final` (the phone is not the
-    sitting's yet): with none, the first that only lacks space, which the lane that has the phone may give back."""
+    sitting's yet): with none, the first that only lacks space, which the job that has the phone may give back."""
     for words in ((RUNS,),) if final else ((RUNS,), (NO_SPACE, UNDER_FLOOR)):
         part = next((p for p, s in states if s.word in words), None)
         if part is not None:
@@ -2204,7 +2200,7 @@ class PhoneHold:
 
     What uses the phone under it runs through run_on_phone, which writes the run's process groups into every name before
     the run starts (started / refresh): the write is refused when a name is no longer this process's (HoldLost), and a
-    hold left by a process killed hard is kept by the lanes' tools until those groups are gone (device_hold.dead_hold)."""
+    hold left by a process killed hard is kept by the hold tools until those groups are gone (device_hold.dead_hold)."""
 
     def __init__(self, cli, path, names=()):
         self.cli, self.path = cli, path
@@ -2275,7 +2271,7 @@ class PhoneHold:
     def release(self):
         """Give the phone back: the other names first, its own last, each once and only while it names this process. A
         phone on which a run could not be ended stays held: its hold names this process and the run's group, and the
-        lanes' tools take it over once both are gone."""
+        hold tools take it over once both are gone."""
         if self.runs:
             for run in list(self.runs):
                 self.ended(run)
@@ -2316,14 +2312,14 @@ def hold_acquire(schedule, dev, line=None):
             log(f"WARN hold protocol not available on this host ({cli}); running without a hold")
             return None
     h = line if line is not None else PhoneHold(cli, path)
-    # each hold file is created apart: the phone's other names that are its alone are taken too, so a lane that
+    # each hold file is created apart: the phone's other names that are its alone are taken too, so a job that
     # holds the phone by one of them waits for this sitting; a shared name (another phone's too) is only read
     try:
         if line is None:
             h.take(dev, path)
         for p in alias_holds(schedule, dev):
             h.take(dev, p, f" (another name of this phone; {path} given back)")
-        # a sibling lane may have taken another name of this phone between the preflight and now: give the holds
+        # another process may have taken another name of this phone between the preflight and now: give the holds
         # back and wait as for any busy phone
         try:
             check_holds(dev, False, line=False)
@@ -2383,7 +2379,7 @@ def line_words(data):
 def line_room(schedule, key, dev, args, deadline, now=None):
     """(the latest start, minutes, words, the next run's tag): how long a phone's own firing may wait in the phone's line
     (§13) for the run it would make next, the first that can start as the phone reads now (first_part; the phone may be
-    another lane's, so a run that only lacks space counts). With a release_by, until the anchor phase and that run
+    another process's, so a run that only lacks space counts). With a release_by, until the anchor phase and that run
     (first_need: the measured lengths where the logs have them) still end by it, less GATE_RESERVE_S; without one, the
     busy window. The tag is None when nothing is left this firing can run. NoSend, the line not joined, when what is
     left waits for a send the no-send window does not allow."""
@@ -2542,16 +2538,15 @@ def quiet_lock_others(path):
     (hold_waiters), a quiet_yield.py job registered in `<lock>.yield_waiters/<pid>` while it waits for
     a build slot (waiting_jobs), and the job a held `<lock>.yield_slots/<i>` names (running_jobs): the
     pid its line starts with, or the root of a scheduler's `<pid> adopted|thaw <root>` line. quiet_yield
-    jobs are the lanes' builds and exports that run outside the windows and stop while one is open.
+    jobs are the builds and exports that run outside the windows and stop while one is open.
     A registration counts while its process lives, is not stopped (SIGSTOP from outside: it cannot take
     its turn) and started before the file was written (else the pid was reused); a slot's job counts
     stopped too (it keeps the slot); the lock line's holder and this process's ancestors never count.
-    Every such job counts: the Mac priority (the machine's priority file, 2026-10-28)
-    ranks the nightly dashboard last, with the other bench work (bench goes last), so
-    the job reads no ranks, and it lets the bench-rank jobs go first too, where quiet_hold orders them by
+    Every such job counts: a file on the machine can put other timings first, and
+    the job reads no ranks from it: it lets jobs of its own rank go first too, where quiet_hold orders them by
     waiting time. The one exception is a sitting by hand whose env QUIET_LANE names a key of that table
     (priority_rank): it counts only the jobs ranked as good as its key or better. quiet_rank's scan for quiet_yield waiters from before the registry (2026-10-28 09:05)
-    is left out. 2026-10-28 02:47: a sitting took the free window while lane builds ran outside the
+    is left out. 2026-10-28 02:47: a sitting took the free window while builds ran outside the
     windows, and they stood stopped for its length."""
     rc, out = sh(["ps", "-A", "-o", "pid=,ppid=,stat=,lstart="], env=dict(os.environ, LC_ALL="C"))
     procs = {}                                  # pid -> (ppid, state, start); {} when ps fails
@@ -2739,13 +2734,13 @@ def held_by_ancestor(line):
 
 def quiet_lock_take(dev, label):
     """The Mac measurement window for a sitting: flock the lock file schedule.json names in
-    "quiet_lock" (the machine's ~/code/coreai/_GPU_LOCK: every other lane's heavy job waits on it
-    through quiet_wait.py and the guard hook) and write the `timing` label the others read. None
+    "quiet_lock" (the machine's one lock: every other heavy job waits on it
+    through quiet_wait.py) and write the `timing` label the others read. None
     when the device names no lock. A lock another process holds = Busy (the job's busy retry), and
-    so is a free one other jobs want (quiet_lock_others): counted with the flock taken, so no lane
+    so is a free one other processes want (quiet_lock_others): counted with the flock taken, so no other
     window opens between the count and the take, then let go untouched (its line, and the mtime
     quiet_hold.py's build gap reads).
-    2026-10-19 12:39: an export from another lane ran on top of a Mac sitting because the sitting
+    2026-10-19 12:39: an export ran on top of a Mac sitting because the sitting
     held no lock; the runner's name-based guard only refuses to start."""
     path = expand(dev.get("quiet_lock"))
     if not path:
@@ -2863,7 +2858,7 @@ def end_phone_engines(serial):
 def run_on_phone(hold, cmd, env=None, watch=None, timeout=None, out=None):
     """Run `cmd`, which uses the phone, under the sitting's `hold` (PhoneHold) -> its exit code, 124 when `timeout`
     seconds pass first. The one way a sitting or an evening send starts anything that keeps using the phone:
-    - its process group is in the hold before it starts (phone_line.Run's gate), so while any of it runs the lanes'
+    - its process group is in the hold before it starts (phone_line.Run's gate), so while any of it runs the hold
       tools keep the phone for it, also when this job is killed hard;
     - every WATCH_POLL_S the hold is read again (HoldLost: the run is stopped) and `watch` reads the log (run_logged);
     - when this returns or raises, nothing of it runs on this host any more (its whole session, whatever process groups
@@ -2893,7 +2888,7 @@ def run_on_phone(hold, cmd, env=None, watch=None, timeout=None, out=None):
             drop_sends()
             serial = (env or {}).get("BENCH_ANDROID_SERIAL")
             if rc != 0 and serial and all(phone_line.names_pid(p, os.getpid()) for p in hold.names):
-                end_phone_engines(serial)       # never on a phone another lane has taken (HoldLost)
+                end_phone_engines(serial)       # never on a phone another process has taken (HoldLost)
 
 
 def run_matrix(cells, platform, campaign, env, timeout_s, dry, ddp=None, watch=None, hold=None):
@@ -3576,8 +3571,8 @@ def sent_ahead(key, now=None):
 
 
 def free_floor_gb(dev):
-    """The free space a part must leave on the phone while it runs (schedule `free_floor_gib`, GiB: the room the
-    phone's other lanes keep, §13) in the job's GB, or None when the device names none."""
+    """The free space a part must leave on the phone while it runs (schedule `free_floor_gib`, GiB: the room that
+    stays free there, §13) in the job's GB, or None when the device names none."""
     v = dev.get("free_floor_gib")
     return float(v) * GIB_GB if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
 
@@ -3929,7 +3924,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         desk.hold = hold_acquire(schedule, dev, line=line)
     hold = desk.hold
     if platform == "android":
-        # again with every hold of the phone taken: another lane may have changed what is on it (§13)
+        # again with every hold of the phone taken: another process may have changed what is on it (§13)
         first = first_part_gate(schedule, key, dev, args, info, dry)
         if fit is not None and first is not None and first.cells != info.get("first_part"):
             log(f"the first run is {first.tag} now that the phone is this sitting's")
@@ -5066,7 +5061,7 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
 
 def newest_record(rows, dev):
     """When this device last produced a record in any campaign (its idle
-    clock). Use by a sibling lane that leaves no record here is invisible
+    clock). Use by another process that leaves no record here is invisible
     beyond its hold file."""
     plat = CSV_PLATFORM[PLATFORM_TOKEN[dev["platform"]]]
     best = None
@@ -5368,7 +5363,7 @@ def device_lock(key):
     The devices are independent — a phone sitting is adb traffic on the host
     while the Mac measures itself — so sittings on different devices run side
     by side; two on the same device cannot (the hold files serialize the
-    phones with the sibling lanes too, and the Mac has its runner guard). The
+    phones with other processes too, and the Mac has its runner guard). The
     derived files both sittings regenerate at their close (results/summary,
     DASHBOARD.md) are written atomically (bench_common.atomic_write)."""
     return _try_lock(f".job.lock.{key}")
@@ -5604,7 +5599,7 @@ def evening_spare(dev, week, plan):
     of the week (`week`: week_files), less those a run left of that week needs; then those of the runs left that are not
     expected tonight, the last of the week's order first, each less those an earlier one needs too. The second kind is
     sent again on a later evening. Without it a phone whose space last week's runs still fill would take no file at all.
-    Only files of the phone's weekly runs are named: nothing another lane put on the phone goes."""
+    Only files of the phone's weekly runs are named: nothing another process put on the phone goes."""
     done, order = week
     out = [models_of(done, dev) - models_of(order, dev)]
     tonight = {p.cells for p in plan}

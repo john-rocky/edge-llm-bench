@@ -1,6 +1,6 @@
 # 2026-10-12-catalog-x2-s26-android-e4b-gpu-retake — long-context-2048-gen256-noref, regime first-ever (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4; this table does not decide admission.
 
 First-ever cache-build observations only; these are not engine-speed estimates.
 

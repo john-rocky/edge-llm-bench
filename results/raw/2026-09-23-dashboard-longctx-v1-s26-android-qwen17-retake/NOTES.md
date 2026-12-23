@@ -18,8 +18,8 @@ reading as this file's Mac ladder (28.5 / 28.6 / 28.7, RSS 2,903 → 2,910). Ins
 - Shape: `ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK=`, 23:51–02:15 JST, **6 complete rounds** (42 launches, 60
   records, ≈24 min per round); the no-new-round cutoff (minute 125) stopped round 7 before it started — nothing incomplete.
   No restart, no single-cell retry. 0 × `Invalid decode`. A first attempt the same evening (campaign `…-qwen17`, 2 complete
-  rounds) was stopped at a launch boundary at 02:14 JST on 2026-09-23 because another lane needed the phone; it is archived
-  in the run directory, never pooled, and read the same shape (warm 9.15 / 8.83 / 8.86).
+  rounds) was stopped at a launch boundary at 02:14 JST on 2026-09-23; it is
+  never pooled, and read the same shape (warm 9.15 / 8.83 / 8.86).
 - Conditions: **screen off** this time (`mWakefulness=Dozing` at every round start; `stay_on_while_plugged_in=0`) — sittings
   1–3 ran with the screen on. Every launch started at thermal status 0; battery 35.6–41.7 °C. **All 17 LiteRT CPU launches
   after the first ended at thermal status 2** (each ≈71 s regardless of allocation); the control launches ended at 0 or 1.
@@ -47,7 +47,7 @@ llama.cpp (b8999 `llama-cli -t 4`) — the control arm, `cold-process`:
 | Qwen3-1.7B Q4_K_M | 15.3 [15.3–15.6] | 15.4 [15.3–15.8] | 15.5 [15.2–15.6] | +1.0 % | +1.3 % |
 
 (Peak RSS of the control does grow with `n_ctx`, 2,459 → 2,656 → 3,116 MiB — llama.cpp allocates its KV at `n_ctx` and
-attends over the filled length.) (Per-arm ladders on purpose: the public repo carries single-arm facts.)
+attends over the filled length.)
 
 ## Reading
 
@@ -55,8 +55,7 @@ attends over the filled length.) (Per-arm ladders on purpose: the public repo ca
    (E2B, E4B, the 0.6B wi4b32 build; sittings 1–3) lose 11–74 % of CPU decode between 2,304 and 8,192 and grow 0.7–3 GiB of
    resident memory; this INT8 export moves by under 1 % in rate, memory and wall-clock across the same ladder, exactly as
    on the Mac. `maxNumTokens` does not resize a KV that was sized at export. Whether decode beyond that exported size is
-   valid is, as on the Mac, not established here (the 1,986 + 256 tokens of this task fit; see K19 for what an overrun looks
-   like).
+   valid is, as on the Mac, not established here (the 1,986 + 256 tokens of this task fit).
 2. The control is flat and its memory grows with `n_ctx`, the mirror image of the INT8 file (rate flat, memory flat) —
    two different reasons for the same flat rate, both visible in the records.
 3. With sitting 4 the S26 leg has the dashboard's four LiteRT-runnable models; only the Qwen3-4B control ladder (no runnable

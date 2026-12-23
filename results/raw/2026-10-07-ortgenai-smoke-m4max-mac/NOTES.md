@@ -2,8 +2,7 @@
 
 Smoke of the prototype driver `scripts/ortgenai_mac.py`, not a dashboard measurement.
 Mac Studio M4 Max (Mac16,9, macOS 27.0 build 26A428), 2026-10-07 22:33:42–22:34:39 JST,
-inside the Mac quiet window `ortgenai-r1` (the lock named the window for every run:
-`conditions.hostQuiet` true). One fresh engine process per run, one schema-v1 JSON per run at
+inside a quiet window on the Mac (`conditions.hostQuiet` true in every run). One fresh engine process per run, one schema-v1 JSON per run at
 the campaign root. `scripts/build_summary.py` reads `.json` records only under `app-path*/` and
 `device-jsonl/`, so these records stay out of `results/summary/`.
 

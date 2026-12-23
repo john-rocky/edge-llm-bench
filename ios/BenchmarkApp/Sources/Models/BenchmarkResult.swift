@@ -206,8 +206,7 @@ public struct EnduranceSummary: Codable, Sendable {
     public let footprintAfterFirstTurnMB: Double?
     public let footprintAfterLastTurnMB: Double?
     /// Turns whose (thought + text) output tripped the degeneracy heuristic
-    /// (looping n-grams / vocabulary collapse / special-token spam — the
-    /// litertlm-convert `verify_quality.degenerate()` rules).
+    /// (looping n-grams / vocabulary collapse / special-token spam).
     public let degenerateTurnCount: Int
     public let firstDegenerateTurn: Int?
     /// Basename of the per-turn NDJSON sidecar next to this record

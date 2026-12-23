@@ -3,7 +3,7 @@
 PR branch and the benchmark commit, the three APKs, every native library inside the measured APK
 with the artifact it came from, the LiteRT 2.3.0 witness (the LiteRT AARs Gradle resolved, their
 sha256 and the sha256 of every arm64 library inside them, matched byte for byte with the APK's), the
-sherpa-onnx AAR the benchmark build still bundles (no run of this round loads it), the model files,
+sherpa-onnx AAR the benchmark build still bundles (no run of asr-pr-v1 loads it), the model files,
 the WAV set and the build tools. Reads only.
 
 Usage: make_lock.py --apk-dir .build/asr-pr/apk --aar <sherpa-onnx-1.13.8.aar>

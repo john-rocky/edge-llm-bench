@@ -2,7 +2,7 @@
 """Cut S16, S32 and the warm-up utterance W out of a prep_librispeech.py set and pack them for the phone
 (asr-burst-v1, docs/asr-burst-v1.md). Reads the set; writes only under <out_dir> (and --record).
 
-S32 (LANE §0 revision 5, the burst set from then on) = the rows at index 0, 32, 64, ... = 82 utterances,
+S32 (the burst set) = the rows at index 0, 32, 64, ... = 82 utterances,
 every other row of S16, so the S16 tar holds its WAVs: manifest-S32.tsv / .jsonl and SET-S32.json.
 
 S16 = the rows of <set>/manifest.tsv at index 0, 16, 32, ... in the file's order (= the parquet's row

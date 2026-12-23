@@ -1,13 +1,12 @@
-# Context-length A/B on four CPUs (2026-09-02/03) — the K5 primary logs
+# Context-length A/B on four CPUs (2026-09-02/03) — primary logs
 
-Copied from the YNNPACK task work so the public record of LiteRT-LM #2568 has
-them. Model: gemma-3-270m-it, dynamic int8 export (litert-torch-nightly
+Primary logs for LiteRT-LM #2568. Model: gemma-3-270m-it, dynamic int8 export (litert-torch-nightly
 0.10.0.dev20260831, prefill 128/1024). Binary: `litert_lm_advanced_main` built
 from LiteRT-LM main `c363e172` (2026-09-01), XNNPACK path = the "A" side of
 each pair (`--enable_ynnpack` off); the "B" side is the experimental YNNPACK
 delegate. `--benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256`,
-8 paired reps, driver `bench_ab.py`; each directory holds `runs.jsonl` (per-rep speeds + flags; the per-rep engine logs stay in the
-original benchmark workspace, 23 MB). `*_maxtokNNNN` = 1024-token prefill under `--max_num_tokens=NNNN`;
+8 paired reps, driver `bench_ab.py`; each directory holds `runs.jsonl` (per-rep speeds + flags; the per-rep engine logs,
+23 MB, are not included). `*_maxtokNNNN` = 1024-token prefill under `--max_num_tokens=NNNN`;
 `*_prefillNNNN` = the cache filled by an NNNN-token prefill. `prof_m4/` = the
 M4 Max `--enable_profiling` runs, parsed by `prof_summarize.py`.
 

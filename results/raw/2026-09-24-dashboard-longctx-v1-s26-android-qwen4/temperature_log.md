@@ -28,12 +28,12 @@ One row per launch; both iterations share launch telemetry. Wakefulness comes on
 
 ## Stored per-round environment probes
 
-| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal before gate | lane CPU samples % |
+| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal before gate | CPU samples of other test apps, % |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 2026-09-24T10:22:11.186042 | 2026-09-24T10:22:13.255322 | Awake | 0 | 7523532 | 34.2 | 0 | no lane process |
-| 2 | 2026-09-24T10:41:50.325883 | 2026-09-24T10:41:52.084804 | Dozing | 0 | 7609744 | 40.4 | 2 | no lane process |
-| 3 | 2026-09-24T11:05:11.540897 | 2026-09-24T11:05:13.113563 | Dozing | 0 | 7237900 | 37.0 | 0 | no lane process |
-| 4 | 2026-09-24T11:24:40.622928 | 2026-09-24T11:24:42.371782 | Dozing | 0 | 7378536 | 41.1 | 2 | no lane process |
-| 5 | 2026-09-24T11:54:44.779875 | 2026-09-24T11:54:46.561451 | Dozing | 0 | 7136716 | 37.9 | 0 | no lane process |
+| 1 | 2026-09-24T10:22:11.186042 | 2026-09-24T10:22:13.255322 | Awake | 0 | 7523532 | 34.2 | 0 | none |
+| 2 | 2026-09-24T10:41:50.325883 | 2026-09-24T10:41:52.084804 | Dozing | 0 | 7609744 | 40.4 | 2 | none |
+| 3 | 2026-09-24T11:05:11.540897 | 2026-09-24T11:05:13.113563 | Dozing | 0 | 7237900 | 37.0 | 0 | none |
+| 4 | 2026-09-24T11:24:40.622928 | 2026-09-24T11:24:42.371782 | Dozing | 0 | 7378536 | 41.1 | 2 | none |
+| 5 | 2026-09-24T11:54:44.779875 | 2026-09-24T11:54:46.561451 | Dozing | 0 | 7136716 | 37.9 | 0 | none |
 
-Round 1 was sampled before launch 1. Later probes ran during the existing cooldown after each round-state entry. Probe thermal status precedes the launch gate. All raw probe paths and timestamps are in results/r15/round_environment_audit.json. No setting, display or foreign process was changed.
+Round 1 was sampled before launch 1. Later probes ran during the existing cooldown after each round-state entry. Probe thermal status precedes the launch gate. No setting, display or foreign process was changed.

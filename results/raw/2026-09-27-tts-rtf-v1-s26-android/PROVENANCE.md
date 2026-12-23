@@ -16,19 +16,16 @@ Galaxy S26 (`SM-S942Q`, Snapdragon `SM8850`, product `m1q`), Android 16, securit
 2026-06-05, adb serial `<serial>`, USB attached, battery 79 % (the phone holds it there),
 screen off throughout (`conditions.screen: off-usb (mWakefulness=Dozing)`, measured before every
 launch; `stay_on_while_plugged_in = 0`), no CPU affinity mask (the app's threads are scheduled by
-the OS; the S26 runs unmasked, `devices/galaxy-s26.md`). The phone's shared hold
-(`~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold`, holder pid 66833,
-`tts-rtf-s26`) was held by this lane from 11:06 JST, before the first install, to after the last
-launch. The recurring dashboard job had measured the S26 the same night (02:00–05:27 JST,
-`logs/dashboard-job/ledger.tsv`); its next firing is 02:00, after this sitting.
+the OS; the S26 runs unmasked, `devices/galaxy-s26.md`). The phone was
+reserved for this run from 11:06 JST, before the first install, to after the last
+launch.
 
 ## Instrument
 
 - **App**: the sample's own Android app, `john-rocky/litert-samples`
   `compiled_model_api/text_to_speech_lm/kotlin_cpu/android`, branch `qwen3-tts-sample`, commit
   `a1f5edf3948e9575824bf6ea568fc90ad6a8fef0` (2026-07-11) — the same commit as the Mac leg's
-  Python pipeline — checked out as a detached worktree
-  (`~/code/litert-samples-qwen3tts-a1f5edf-wt`). `src/main` is byte-identical to the commit:
+  Python pipeline. `src/main` is byte-identical to the commit:
   `Qwen3TtsEngine.kt` sha256 `d3c7e47b…fe85e`, `QwenBpeTokenizer.kt` `77ac64fd…5194`,
   `Npy.kt` `e8765184…3d3c`, `MainActivity.kt` `64face0a…7ad3` (`provenance.pipelineSha256`).
   Added beside it, copies in `android/tts-rtf/`: the instrumentation harness
@@ -95,7 +92,7 @@ urgency, clearly used to command." (27 words), `language: english`, voice `demo_
 
 | time | what | where |
 |---|---|---|
-| 11:06:03 | hold taken (`tts-rtf-s26`, pid 66833) | — |
+| 11:06:03 | phone reserved | — |
 | 11:07–11:08 | APKs built and installed | PROVENANCE "Instrument" |
 | 11:08:32–11:09:52 | driver smoke, one launch by hand (RTF 8.15, tokenizer self-test PASS; not a measurement) | not stored (scratch) |
 | 11:11:50–11:25 | anchor, **masked by mistake** (`taskset f0`): llama.cpp 9.8 / 10.1 / 10.0 tok/s, litert-lm-gpu 52.55 / 52.7 / 52.38 → NOT_ADMITTED (anchor-collapse) | `../2026-09-27-tts-rtf-v1-s26-anchor-android/` + its `SESSION.json` |
@@ -103,11 +100,11 @@ urgency, clearly used to command." (27 words), `language: english`, voice `demo_
 | 11:31–11:56 | idle cool-down: battery 38.8 → 33.5 °C, CPU caps cleared | `runlog.txt` has none of it; the chain script's log is not stored |
 | 11:56:23–12:08 | anchor, unmasked (`BENCH_CPU_MASK=`): llama.cpp 107.9 / 107.8 / 106.8 (median 107.8 vs 107.6, ratio 1.002), litert-lm-gpu 58.54 / 52.44 / 52.75 → ADMITTED | `../2026-09-27-tts-rtf-v1-s26-anchor-retake-android/` + its `SESSION.json` |
 | 12:09:30–12:17:45 | **the cell**, 120 s pauses, battery 33.0 °C at launch 1: 8.40 / 8.62 / 8.83 | the JSONL here |
-| 12:20 | hold released, the app's output dir on the phone removed | — |
+| 12:20 | phone released, the app's output dir on the phone removed | — |
 
 Gate before every launch: thermal status 0 and battery ≤ 36.0 °C (the asr-rtf-v1 Android leg's
 rule); in the retake it never had to wait (33.0 / 34.6 / 35.4 °C at launch). The dashboard's
 recurring job did not fire during the sitting (its firings are 02:00 and 05:30).
 
-Deviation from the brief: the campaign directory is `…-s26-android/`, the repo's suffix for
+Deviation from the plan: the campaign directory is `…-s26-android/`, the repo's suffix for
 phone captures (asr / vl legs), not `…-s26/`.

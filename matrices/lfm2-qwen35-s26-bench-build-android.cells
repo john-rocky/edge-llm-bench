@@ -1,16 +1,16 @@
-# 2026-11-20, by hand on the Galaxy S26 (SM-S942Q), not page rows (no `dashboard` in the campaign
+# 2026-11-20, by hand on the Galaxy S26 (SM-S942Q), not dashboard rows (no `dashboard` in the campaign
 # name): the GPU builds compared in one set of runs, on five of the files of matrices/lfm2-qwen35-s26-public-android.cells (the
 # four LFM2 int4 files and the Qwen3.5 0.8B int8 file; the same checked local copies, model ids and cooldowns as
 # there; size, Hub revision and LFS sha256 on that file's comment lines). Each file runs on three builds, back to
 # back in each round, 3 runs per row, no anchor row:
 #   public  = engine-build=public-0.19.0-20261029, LiteRT-LM's public prebuilt binaries (GPU accelerator compiled in):
-#             the binary of the page rows, here again so that the ratios below come from one set of runs;
+#             the binary of the dashboard rows, here again so that the ratios below come from one set of runs;
 #   flat    = no engine-build= (the flat pinned build v0.19.0, LiteRT-LM v0.19.0 built here, the GPU accelerator
 #             built from source and linked statically): the GPU build of the protocol rows
 #             (matrices/dashboard-protocol1024-v1-android.cells);
 #   pregpu  = engine-build=v0.19.0-pregpu (the same v0.19.0 commit with its prebuilt GPU accelerator .so, loaded
 #             at run time): the GPU build of the weekly dashboard-text-v1 rows (matrices/dashboard-text-v1-android-*.cells)
-#             and of the page's current Qwen3.5 0.8B Galaxy S26 GPU row (results/raw/2026-11-07-dashboard-v1-s26-stress-android).
+#             and of the dashboard's current Qwen3.5 0.8B Galaxy S26 GPU row (results/raw/2026-11-07-dashboard-v1-s26-stress-android).
 # Task: native-benchmark-1024x256, context 2048 (methodology/protocol-gemma4.md "The spec").
 # Model ids: <Hub repo>/<variant>--<build> (--public-0.19.0-20261029, --v0.19.0 = the flat pin, --v0.19.0-pregpu):
 # the runner's cell and its capture names leave engine-build= out (run_campaign.cell_id, run_cell.capture_stem), so

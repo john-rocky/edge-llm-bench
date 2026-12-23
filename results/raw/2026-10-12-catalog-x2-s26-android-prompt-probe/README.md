@@ -1,8 +1,8 @@
-# 2026-10-12 — prompt probe for task long-context-2048-gen256-noref (catalog X2, Galaxy S26 `<serial>`)
+# 2026-10-12 — prompt probe for task long-context-2048-gen256-noref (Galaxy S26 `<serial>`)
 
 This preliminary check has n = 1. Its records live in `probe-records/`, outside the benchmark summary
 (`build_summary.py` reads `app-path*/` only). The check tests whether the new prompt ending
-(`scripts/gen_task_prompts.py` `NOREF_TAIL`, prompt ending A in the benchmark design) lets both Gemma 4 model files generate the full
+(`scripts/gen_task_prompts.py` `NOREF_TAIL`) lets both Gemma 4 model files generate the full
 256-token budget on the S26 GPU at the allocations where the old tail stopped short (E4B refused in 50–61 tokens at
 every allocation, E2B stopped at 93 at 8192; `../2026-09-24-dashboard-longctx-v1-s26-android-gpu-retake/text_check.md`).
 

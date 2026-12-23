@@ -5,10 +5,10 @@
 # so each version goes first once per model. The folders are the Hugging Face cache snapshots of the named commits
 # (staged before the sitting: the runner SKIPS a cell whose folder is missing and never downloads).
 # Acceptance set of the arm (2026-12-23): the Gemma 4 E2B / E4B 4-bit folders, on the task's own prompt.
-# Run inside a Mac measurement window (no yardstick needed: every line is a Python driver):
+# Run on the Mac (no yardstick needed: every line is a Python driver):
 #   ROUNDS=2 RUNS=3 CAMPAIGN=<YYYY-MM-DD>-mlx-lm-versions-mac \
 #     scripts/bench_matrix_mac.sh run matrices/mlx-lm-versions-mac.cells
-# Check first, outside the window (versions, library hashes and folders; loads nothing):
+# Check first (versions, library hashes and folders; loads nothing):
 #   scripts/bench_matrix_mac.sh run matrices/mlx-lm-versions-mac.cells --dry-run
 
 # ---- mac ----

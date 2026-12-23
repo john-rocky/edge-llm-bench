@@ -1,4 +1,4 @@
-# Catalog X2, Galaxy S26 <serial> (2026-10-12): n=1 prompt probe for task long-context-2048-gen256-noref,
+# Galaxy S26 <serial> (2026-10-12): n=1 prompt probe for task long-context-2048-gen256-noref,
 # head of hold 2 (E2B, the allocation where the old tail stopped at 93 tokens). Same campaign as
 # catalog-x2-s26-prompt-probe.cells (its first records are moved to probe-records/ before this runs; round mode
 # needs an empty app-path-android/). Never pooled.

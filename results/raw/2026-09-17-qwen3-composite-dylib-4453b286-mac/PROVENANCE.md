@@ -7,13 +7,13 @@ pulled with `git lfs pull --include=...` and dropped beside `litert_lm_advanced_
 identity and the same two benchmark configs as `2026-09-16-qwen3-composite-dylib-761d99cb-mac/`, now on both dylibs, on the
 same four bundles, the same binary, the same host.
 
-- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A428, Darwin 27.0.0). Not idle: other sessions on this Mac
+- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A428, Darwin 27.0.0). Not idle
   (load average 7.45 at driver start; `ioreg` GPU "Device Utilization %" sampled 3× before each leg is in `logs/runlog.txt`).
   Accepted on control speed: the release-dylib legs of the bundles without the two composites are re-run today next to the
   new-dylib legs (A/B interleaved), so every comparison is same-session; no strict quiet gate.
 - Binary: `litert_lm_advanced_main` built from the LiteRT-LM v0.17.0 tag (worktree `~/code/litert-lm-0170-mac`, built
   2026-09-16 03:25 JST), sha256 `56137e57554be93532d7b84f03717ab275af6b105dd47134d7bfdaca68d52910` — unchanged from 09-16.
-  Metal is selected by the run dir (no `--use_metal` in the OSS 0.17.0 CLI): binary + `libGemmaModelConstraintProvider.dylib`
+  Metal is selected by the run dir: binary + `libGemmaModelConstraintProvider.dylib`
   (`8f89bc92…`) + `libLiteRtTopKMetalSampler.dylib` (`a60e9a6e…`) + ONE `libLiteRtMetalAccelerator.dylib`, no WebGPU dylib,
   `DYLD_LIBRARY_PATH` = that dir → every log reads `RegisterAccelerator … name=GPU Metal`, `Dynamically loaded GPU
   accelerator(libLiteRtMetalAccelerator.dylib) registered`, `delegate_metal.mm:89 Created a Metal device`.
@@ -31,14 +31,14 @@ same four bundles, the same binary, the same host.
   2026-09-15 14:17 -0700 "Internal changes only."; `428d2792` (09-01, sdpa), `e7135510` (09-03, QkvNormRope dynamic head
   attributes) and `761d99cb` (09-05) are ancestors; `89116780` (fused FlashAttention-2 prefill kernel, 09-15 15:19 -0700) is
   the next commit after `1901301f` on main and is NOT an ancestor.
-- Models: APFS clones of `litertlm-convert/qwen3_gpuopt_work/out/p1024_*` (the files published 2026-09-11 to
-  mlboydaisuke/Qwen3-{0.6B,4B}-LiteRT-gpu-composites; sha256 identical to the 09-16 run, see `sha256.txt`); "11 flags" =
+- Models: APFS clones of the files published 2026-09-11 to
+  mlboydaisuke/Qwen3-{0.6B,4B}-LiteRT-gpu-composites (sha256 identical to the 09-16 run, see `sha256.txt`); "11 flags" =
   with `--use_sdpa_composite` and `--use_qkv_norm_rope_composite`, "9 flags" = the same export without those two. Fresh
   dirs, no mldrift caches, `--disable_cache=true` everywhere.
 - Flags (`scripts/leg.sh`, unchanged from 09-16): `b1k` = `--backend=gpu --disable_cache=true --benchmark=true
   --num_iterations=3 --max_num_tokens=1280 --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256`; `b31k` = same with
   `--max_num_tokens=32768 --benchmark_prefill_tokens=31744`; `run` = `--input_prompt=<996-token passage> /no_think
   --max_num_tokens=4096 --disable_cache=true` (text check); 8Q gate = `scripts/gate8q_adv.py` (one process per question,
-  `/no_think`, same 8 questions/regexes as `qwen3_gpuopt_work/gate8q_cli.py`). Driver: `scripts/run_all.sh` (GPU-serial: text
+  `/no_think`, 8 questions/regexes). Driver: `scripts/run_all.sh` (GPU-serial: text
   runs → b1k A/B interleaved new/release → b31k → gates). Every command with its timestamp, GPU-utilization samples and load:
   `logs/runlog.txt`; per-leg summaries: `logs/driver.log`.

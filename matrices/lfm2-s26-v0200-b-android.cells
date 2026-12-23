@@ -8,7 +8,7 @@
 # No runs= (the runner's 3 runs).
 # Run from the repo root with the phone reserved for the whole run (the job does not reserve or free it):
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/lfm2-s26-v0200-b-android.cells --suffix lfm2-v0200-b --once --hold-held-by <pid that reserved the phone> --no-post
-# The campaign name holds `dashboard`; the page reads this file's rows only once the dashboard lists this file.
+# The campaign name holds `dashboard`; the dashboard reads this file's rows only once it lists this file.
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 # litert-community/LFM2-2.6B at ed4c80e40ef06384b046b1ab5b96d499ee28ca53:
 #   LFM2-2.6B_int4_v0200.litertlm 1,531,609,088 B, sha256 7fe785dbbac4ac33d4af225b0de7eee179d21094467d62618d083e2bac17bbe8

@@ -4,16 +4,16 @@
 # the forced-output tail, ≈1,980 Qwen3 / ≈1,640 Gemma-4 tokens — the record's
 # promptTokenCount is the ground truth), on LiteRT-LM cpu / LiteRT-LM gpu /
 # llama.cpp. Each (arm, model) runs at THREE KV allocations, 2304 / 4096 / 8192
-# (`context-tokens=`; 2304 = prompt + output, the minimal one, the value the
-# ynnpack context-length A/B calls "P2048 / max_tokens 2304"), so the column
-# doubles as the cross-expansion of catalog row K5 / X2 ("XNNPACK attention
-# batch-matmul over the ALLOCATED KV": M4 Max CPU decode 190.8 -> 124.6 tok/s at
+# (`context-tokens=`; 2304 = prompt + output, the
+# minimal one), so the column also carries the
+# allocated-KV question (XNNPACK attention
+# batch-matmul over the ALLOCATED KV: M4 Max CPU decode 190.8 -> 124.6 tok/s at
 # max_tokens 1280 -> 4096 on gemma-3-270m) to the dashboard models and to the
 # GPU arms. The question per arm: does decode at a fixed filled length fall
 # with the allocated length?
 #
-# Run shape (bench_matrix_mac.sh ROUNDS mode, the paired A/B form of
-# a local YNNPACK A/B script): every cell once per round, runs=2
+# Run shape (bench_matrix_mac.sh ROUNDS mode,
+# paired A/B): every cell once per round, runs=2
 # per launch (run 1 cold, run 2 warm), 8 rounds, order reversed on even rounds,
 # 10 s between launches; capture files are keyed on backend= and
 # context-tokens=, so records accumulate per (cell, allocation) across rounds

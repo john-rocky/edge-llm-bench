@@ -1,6 +1,6 @@
-# 2026-10-17 — Catalog X2 on the iPhone 18 Pro: LiteRT-LM decode and prefill across the allocated KV at a constant 256-token answer, Gemma 4 E2B / E4B on the Metal GPU and on the XNNPACK CPU
+# 2026-10-17 — iPhone 18 Pro: LiteRT-LM decode and prefill across the allocated KV at a constant 256-token answer, Gemma 4 E2B / E4B on the Metal GPU and on the XNNPACK CPU
 
-Status: closed. Six holds of the bench iPhone (iPhone 18 Pro, A20 Pro), 19:44 JST 2026-10-17 – 00:57 JST 2026-10-18, no
+Status: closed. Six phone sessions of the bench iPhone (iPhone 18 Pro, A20 Pro), 19:44 JST 2026-10-17 – 00:57 JST 2026-10-18, no
 reboot. GPU results: E2B completed 6 of 6 rounds and E4B completed 6 of 6. On the CPU, E2B completed 5 rounds and two configurations in round 6.
 For E4B, the tables show the two sets of runs side by side. Set of runs 1 completed 2 rounds and two configurations in round 3. Set of runs 2 completed 3
 rounds and two configurations in round 4. The numbers come from the stored records (`device-jsonl/` for the set of runs named in each table), and
@@ -9,7 +9,7 @@ each table names the file with the calculated results. Per-op profile: **not tak
 
 ## What this answers
 
-Entry X2 in the LiteRT operation catalog (`litert-knowledge/06-recommendations/op-level-catalog.md`) left one device to test after the S26 benchmarks finished
+One device was left to test after the S26 benchmarks finished
 on 2026-10-12: **the iPhone, both backends** — does LiteRT-LM decode at a fixed filled length track the *allocated* KV
 (`maxNumTokens` 2304 / 4096 / 8192) on the phone's Metal GPU and on its XNNPACK CPU, as it does on the Mac (both arms,
 `results/raw/2026-09-18-dashboard-longctx-v1-m4max-mac/NOTES.md`) and does not on the S26's OpenCL GPU
@@ -22,9 +22,9 @@ a 256-token answer, three allocations, paired rounds, cold and warm read apart.
   (24B5099f), wired USB to the bench Mac, unlocked (Auto-Lock Never), external power connected; the battery sat at its
   80 % charge limit throughout (`battery-start.json` / `battery-end.json` of each set of runs: `BatteryCurrentCapacity`
   80, `ExternalConnected` true, `BatteryIsCharging` false; the records stamp `batteryState: charging`, `batteryLevel`
-  0.8). The bench iPhone (the 17 Pro is a daily-use phone and was not attached); this is the
-  18 Pro's own column in the catalog, not a continuation of the 17 Pro rows.
-- App: `ios/BenchmarkApp` (BenchmarkApp, bundle `com.example.CoreMLLLMChat` 0.2.0, Release, team MFN25KNUGJ, the two
+  0.8). The bench iPhone (the 17 Pro was not attached); these are the
+  18 Pro's own rows, not a continuation of the 17 Pro rows.
+- App: `ios/BenchmarkApp` (BenchmarkApp, bundle `com.example.CoreMLLLMChat` 0.2.0, Release, signed with a development team, the two
   increased-memory entitlements), built from this commit's `Sources/` in the build tree `.build/dd-ios-0180-18pro/src`
   (the 2026-10-15 tree's layout: `Vendored/LiteRT-LM` = the v0.18.0 tag with `Vendored-patches/0001`, `coreai-models`
   = bd3c539; main binary sha256 2eb5cafd7c1f943d…); installed 19:44:41 over the phone's previous build (the v0.16.0
@@ -57,8 +57,8 @@ a 256-token answer, three allocations, paired rounds, cold and warm read apart.
   iPhone matrix runner has no round mode): a round runs every benchmark configuration once, reversing the order on even rounds. The driver runs
   the reference benchmark (`matrices/anchors.cells`, mlx-swift Qwen3-0.6B-4bit short-chat, runs 3) at the start and end of each
   set of runs. It waits 60 s between launches, adds 60 s after a launch that ended `fair`, and adds 300 s after `serious`. There is no capture
-  gate, no retry, no quarantine — every record stays and the tables show every round. Holds through the shared
-  `.iphone_hold` (`tools/with_hold.sh`, ≤ 45 min each, deadline = start + 43 min; a launch that would end after it is
+  gate, no retry, no quarantine — every record stays and the tables show every round. One phone session at a time
+  (`tools/with_hold.sh`, ≤ 45 min each, deadline = start + 43 min; a launch that would end after it is
   not started, `DEADLINE.txt`).
 - Prompt probe (n = 1 per model, never pooled): `matrices/catalog-x2-iphone18pro-prompt-probe.cells`, E4B and E2B GPU
   at 8192 with `--purge-engine-cache` (the phone's `tmp/` held the Metal program / weight caches the v0.16.0 build had
@@ -77,7 +77,7 @@ Decode and prefill tok/s = median [min–max] over rounds; spread = max/min − 
 2304. "cold" = run 1 of each launch, "warm" = run 2. A **first-ever** cold record (the allocation's first launch of the
 set of runs whose model load took > 2× the cell's median load time) is kept apart; the warm record of that launch stays.
 
-### Gemma 4 E2B, GPU (Metal) — hold 2, 19:47–20:11, 6 of 6 rounds — `../2026-10-17-catalog-x2-iphone18pro-ios-e2b-gpu/ladder.md`
+### Gemma 4 E2B, GPU (Metal) — phone session 2, 19:47–20:11, 6 of 6 rounds — `../2026-10-17-catalog-x2-iphone18pro-ios-e2b-gpu/ladder.md`
 
 | regime | metric | ctx 2304 | ctx 4096 | ctx 8192 | Δ 2304→4096 | Δ 2304→8192 |
 |---|---|---|---|---|---:|---:|
@@ -93,7 +93,7 @@ launches `nominal` at start and end. Every record 1,654 prompt / 256 output toke
 Resident peak (warm, median) 715 / 720 / 729 MiB. Anchor warm 222.5, 222.8 (head), 221.2, 221.7 (tail): median 222.1
 = 0.996 of the reference, admitted.
 
-### Gemma 4 E4B, GPU (Metal) — hold 3, 20:11–20:52, 6 of 6 rounds — `../2026-10-17-catalog-x2-iphone18pro-ios-e4b-gpu/ladder.md`
+### Gemma 4 E4B, GPU (Metal) — phone session 3, 20:11–20:52, 6 of 6 rounds — `../2026-10-17-catalog-x2-iphone18pro-ios-e4b-gpu/ladder.md`
 
 | regime | metric | ctx 2304 | ctx 4096 | ctx 8192 | Δ 2304→4096 | Δ 2304→8192 |
 |---|---|---|---|---|---:|---:|
@@ -110,7 +110,7 @@ third launch of round 2; 14 of 20 launches ended `fair`, none `serious`), while 
 4096 round 1 (34.3, 4.79 s, 2,490 MiB); the probe had run 8192 (load 0.84 s in round 1). Every record 1,654 / 256
 tokens, stop `length`, text screen PASS. Anchor 221.3, 221.6 / 220.2, 219.6: median 220.8 = 0.990, admitted.
 
-### Gemma 4 E2B, CPU (XNNPACK) — hold 4, 20:52–21:35, rounds 1–5 complete — `../2026-10-17-catalog-x2-iphone18pro-ios-e2b-cpu/ladder.md` (`--rounds 1,2,3,4,5`)
+### Gemma 4 E2B, CPU (XNNPACK) — phone session 4, 20:52–21:35, rounds 1–5 complete — `../2026-10-17-catalog-x2-iphone18pro-ios-e2b-cpu/ladder.md` (`--rounds 1,2,3,4,5`)
 
 | regime | metric | ctx 2304 | ctx 4096 | ctx 8192 | Δ 2304→4096 | Δ 2304→8192 |
 |---|---|---|---|---|---:|---:|
@@ -129,10 +129,10 @@ Round 6 ran 8192 (26.1 cold / 25.7 warm) and 4096 (30.6 / 30.0) and its 2304 lau
 
 ### Gemma 4 E4B, CPU (XNNPACK) — two sets of runs side by side (never pooled)
 
-Set of runs 1 = hold 5, 21:36–22:18, `../2026-10-17-catalog-x2-iphone18pro-ios-e4b-cpu/ladder.md`: rounds 1 and 2
+Set of runs 1 = phone session 5, 21:36–22:18, `../2026-10-17-catalog-x2-iphone18pro-ios-e4b-cpu/ladder.md`: rounds 1 and 2
 complete, round 3 ran 2304 and 4096 and its 8192 launch was not started (deadline). Four of the ten launches ended
 `serious` (every 4096 launch and round 1's 8192) and the driver waited 300 s more after each, so 43 minutes held two
-rounds. Set of runs 2 = hold 6, 00:08–00:57 (2026-10-18), `../2026-10-17-catalog-x2-iphone18pro-ios-e4b-cpu-s2/ladder.md`.
+rounds. Set of runs 2 = phone session 6, 00:08–00:57 (2026-10-18), `../2026-10-17-catalog-x2-iphone18pro-ios-e4b-cpu-s2/ladder.md`.
 
 | regime | ctx | set of runs 1 (rounds in the cell) | set of runs 2 (rounds in the cell) |
 |---|---:|---|---|
@@ -146,7 +146,7 @@ rounds. Set of runs 2 = hold 6, 00:08–00:57 (2026-10-18), `../2026-10-17-catal
 | cold prefill | 2304 / 4096 / 8192 | 376 / 315 / 222 (−16.3 / −40.8 %) | 373 / 317 / 232 (−14.9 / −37.6 %) |
 | warm resident peak MiB | 2304 / 4096 / 8192 | 3208 / 3425 / 4048 | 3207 / 3426 / 4000 |
 
-Set of runs 2: rounds 1–3 complete, round 4 ran 8192 and 4096; its 2304 launch and the tail anchor were not started (deadline, `DEADLINE.txt`). Five of its eleven ladder launches ended `serious` (every 8192 launch after the first, and two 4096 / 2304 launches), each followed by the 360 s cooldown. The cold rows are the readable ones in both sets of runs (spreads 0.5–4 %; the warm run follows a cold run that heated the phone, spreads 4–9 %): cold −6.2 % / −16.9 % (set of runs 1) and −4.9 % / −14.9 % (set of runs 2) at 4096 / 8192; warm −12.3 % / −16.3 % and −7.7 % / −18.7 %. No first-ever record in set of runs 2 (the bundle's pages and caches from set of runs 1 were still on the phone). **The hold ran 48.8 minutes, 3.8 over the 45-minute rule**: the driver checked the deadline before a launch, not before a cooldown, so the 360 s cooldown after the last launch (00:51) ran past the 00:51:12 deadline with the phone idle, and the release came at 00:57:02.
+Set of runs 2: rounds 1–3 complete, round 4 ran 8192 and 4096; its 2304 launch and the tail anchor were not started (deadline, `DEADLINE.txt`). Five of its eleven ladder launches ended `serious` (every 8192 launch after the first, and two 4096 / 2304 launches), each followed by the 360 s cooldown. The cold rows are the readable ones in both sets of runs (spreads 0.5–4 %; the warm run follows a cold run that heated the phone, spreads 4–9 %): cold −6.2 % / −16.9 % (set of runs 1) and −4.9 % / −14.9 % (set of runs 2) at 4096 / 8192; warm −12.3 % / −16.3 % and −7.7 % / −18.7 %. No first-ever record in set of runs 2 (the bundle's pages and caches from set of runs 1 were still on the phone). **The phone session ran 48.8 minutes, 3.8 over the 45-minute limit**: the driver checked the deadline before a launch, not before a cooldown, so the 360 s cooldown after the last launch (00:51) ran past the 00:51:12 deadline with the phone idle, and the release came at 00:57:02.
 
 Set of runs 1's first-ever: 2304 round 1 (14.4, load 2.99 s, resident peak 5,453 MiB — the load of the 3.4 GB bundle
 through the CPU path; the later launches of that cell peak at 3,196). Every record of both sets of runs: 1,654 / 256
@@ -176,16 +176,16 @@ set of runs 2 222.4, 221.5 (head only; the tail anchor fell past the deadline): 
 - Anchors: warm medians across four sets of runs 222.1 / 220.8 / 220.7 / 220.5 / 222.0 against the morning's 223.0
   (0.989–0.996), all admitted.
 
-**K5 on the Apple GPU (the question in the X2 entry for the iPhone).** Yes. On this phone the Metal GPU's decoding speed tracks
+**Does decode on the Apple GPU track the allocated KV?** Yes. On this phone the Metal GPU's decoding speed tracks
 the allocated KV at a fixed filled length, by −9.3 % (E2B) and −4.1 % (E4B) from 2304 to 8192 with warm spreads under
 0.5 %, the same direction and about the size of the Mac's Metal-backed GPU (−11.6 / −8.6 %), and unlike the S26's
 OpenCL GPU (flat). The op is not attributed here: iOS has no per-op profile in this harness, so whether the growing
-time sits in an attention batch-matmul over the allocated cache (K5's CPU mechanism) or elsewhere is open; the CPU
-arm's ladder on the same phone (−21 % E2B, with resident memory growing with the allocation) matches K5's shape.
+time sits in an attention batch-matmul over the allocated cache (the CPU path's mechanism) or elsewhere is open; the CPU
+arm's ladder on the same phone (−21 % E2B, with resident memory growing with the allocation) matches the CPU pattern on the other devices.
 
 ## Not measured
 
-- The per-op profile of either backend on iOS (no profiling flag in the app; the K5 op attribution stays the S26 / M4
+- The per-op profile of either backend on iOS (no profiling flag in the app; the per-op attribution stays the S26 / M4
   CPU profiles').
 - An E4B CPU set of runs of ≥ 5 complete rounds (two sets of runs of 2–4 rounds, side by side).
 - File-cache-cold rows (no reboot; "cold" = run 1 of a fresh process with the bundle in the page cache) and the drain
@@ -199,12 +199,12 @@ count, thermal at the first run's start and the last run's end, console file, re
 (thermal start / peak / end, battery, resident peak, load time, engine, build); `anchor.md`; `text_check.md`;
 `console_r<round>_<nn>_<cell>_ctx<N>.txt` = the launch's whole console (the `YARDSTICK_*` lines, the accelerator
 registry, the Metal device). Battery at the head and tail of each set of runs: `battery-start.json` / `battery-end.json`.
-Hold log: `device-state/hold<1-6>.log` (acquire / release times, every launch line). Screen: on, the app in the
+Phone session log: `device-state/hold<1-6>.log` (acquire / release times, every launch line). Screen: on, the app in the
 foreground with the idle timer disabled (the app's headless mode), unlike the S26 screen, which was in Dozing state; the phone sat
 at 80 % battery on external power. Host side: the driver ran on the Mac (one `devicectl` per launch, one `copy from`
-of the results folder after each); the Mac was not quiet (other agents were active), nothing of it touches a phone number.
+of the results folder after each); the Mac was not quiet (other programs were running), nothing of it touches a phone number.
 
-## Corrections to the launch brief
+## Notes on the setup
 
 1. The Mac benchmark record is `NOTES.md`, not `README.md`.
 2. The noref task did not exist in the Swift catalog (Android only); this commit adds it (`LongContextTask.norefTail`,
@@ -214,14 +214,12 @@ of the results folder after each); the Mac was not quiet (other agents were acti
 4. The iOS LiteRT task path caps at 256 chunks and then drains the engine to its context bound; the ladder runs with
    the new `output-cap=engine` key (the engine stops at 256, the Android CLI's shape). `validate_cells.py` and
    `scripts/bench_matrix_iphone.sh` gained the key (3 lines each) so the cells reproduce through `./bench matrix`.
-5. The CPU benchmark configurations are split across two files (E2B, E4B) so each set of runs fits a 45-minute phone reservation.
-6. `<catalog-dir>` stands for the directory containing the LiteRT knowledge catalog. It has no Git history, so the proposed catalog changes are recorded as a `diff -u` in
-   `catalog-x2-diff.md`, without using `git diff`.
-7. Hold 6 was held 48.8 minutes (the rule is 45): the driver's deadline guard sat before a launch, not before a cooldown, and
+5. The CPU benchmark configurations are split across two files (E2B, E4B) so each set of runs fits a 45-minute phone session.
+6. Phone session 6 lasted 48.8 minutes (the limit is 45): the driver's deadline guard sat before a launch, not before a cooldown, and
    the 360 s cooldown after a `serious` launch ran past the deadline with the phone idle. `tools/round_driver.sh` as committed
    ends the set of runs instead of sleeping past the deadline (fixed after the fact; the sets of runs above ran the earlier text).
-8. `./bench dashboard-job auto --dry-run` was run once at 19:28 to read the week's state; it writes one line to the
-   job's production log (known trap) and measured nothing.
+7. `./bench dashboard-job auto --dry-run` was run once at 19:28 to read the week's state; it writes one line to the
+   job's production log and measured nothing.
 
 ## Reproduction
 
@@ -240,11 +238,10 @@ Re-run of the readouts on 2026-10-18 reproduces every table above from the store
 
 ## File map
 
-- `README.md` — this file; `catalog-x2-diff.md` — the proposed write-back to the catalog's X2 / K5 rows and summaries
-  (not applied).
-- `tools/round_driver.sh`, `tools/with_hold.sh`, `tools/ladder.py` — the driver, the hold wrapper, the readout;
+- `README.md` — this file.
+- `tools/round_driver.sh`, `tools/with_hold.sh`, `tools/ladder.py` — the driver, the phone session wrapper, the readout;
   `tools/prompt-hash-check/` — the Swift task's prompt against the generated file.
-- `device-state/hold<1-6>.log` — the six holds; `device-state/hold1-install.txt` — the app install.
+- `device-state/hold<1-6>.log` — the six phone sessions; `device-state/hold1-install.txt` — the app install.
 - `../2026-10-17-catalog-x2-iphone18pro-ios-prompt-probe/` — the n = 1 probes (never pooled).
 - `../2026-10-17-catalog-x2-iphone18pro-ios-{e2b-gpu,e4b-gpu,e2b-cpu,e4b-cpu,e4b-cpu-s2}/` — the sets of runs
   (`device-jsonl/` raw records, `console_*.txt`, `launches.tsv`, `driver.log`, `session_provenance.txt`,

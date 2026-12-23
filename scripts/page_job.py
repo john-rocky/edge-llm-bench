@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""page_job — the private page's own job: build it on the page host for the newest bench commit, commit, push, publish.
+"""page_job — the dashboard page's own job: build it on the page host for the newest bench commit, commit, push, publish.
 
   python3 scripts/page_job.py [--switch SWITCH] [--again]
 

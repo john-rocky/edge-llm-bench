@@ -15,7 +15,7 @@ import org.json.JSONObject
  * control tokens, not a token loop — what a broken tokenizer / template / quantization produces)
  * and CORRECTNESS (the `accept` regex). The bar depends on the model's size class, because a
  * 270M-class model legitimately misses arithmetic and facts that a billion-class model does not
- * (owner decision 2026-09-10, after gemma-3-270m-it q8 scored 5/8 with the same answers as the
+ * (set on 2026-09-10, after gemma-3-270m-it q8 scored 5/8 with the same answers as the
  * reference CLI):
  *
  *  - sub-1B  : form must pass on every question AND at least 3/8 correct (a coherence bar)

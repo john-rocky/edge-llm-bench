@@ -16,9 +16,8 @@ gate off, one launch per cell per round, order reversed on even rounds, COOLDOWN
 THERMAL_WAIT 600 s). A LiteRT 1024 launch writes two records (iteration 1 cold, iteration 2
 warm) and its decoded texts (`*.decoded.txt`, textCheck in the record); a llama.cpp launch
 writes one record without token counts (b8999 prints only `[ Prompt: X t/s | Generation: Y t/s ]`;
-`-n 256` caps the output). Expected 21 records = 7 per round x 3. The device hold
-(`community_accel_work/s2_npu_sweep/.device_hold`) was taken per campaign through
-`queue_cli.py` and given back after it; before each campaign a preflight waited for battery
+`-n 256` caps the output). Expected 21 records = 7 per round x 3. The phone was
+reserved per campaign and released after it; before each campaign a preflight waited for battery
 <= 33.0 C and no CPU-frequency cap.
 
 Cells of this campaign:

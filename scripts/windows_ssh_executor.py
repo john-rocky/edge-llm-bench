@@ -23,9 +23,9 @@ windows/build_litert_lm.ps1 makes that dir and that entry. The NPU row loads Ope
   BENCH_WINDOWS_ROOT          working dir on the host (default <the host's %USERPROFILE%>\\bench)
   BENCH_WINDOWS_MODEL_DIR     model dir on the host (default <the host's %USERPROFILE%>\\models)
   BENCH_WINDOWS_DEVICE_MODEL  device.modelIdentifier (default the host's Win32_ComputerSystem.Model)
-  BENCH_WINDOWS_BUSY_FILE     marker of a shared host, on the host; the job waits for another lane's and
+  BENCH_WINDOWS_BUSY_FILE     marker of a shared host, on the host; the job waits for another process's and
                               holds its own while it measures
-  BENCH_WINDOWS_BUSY_LABEL    this lane's name in that marker
+  BENCH_WINDOWS_BUSY_LABEL    this job's name in that marker
   BENCH_WINDOWS_VK_DEVICES    GGML_VK_VISIBLE_DEVICES for the Vulkan llama.cpp rows (a host with two GPUs)
   BENCH_WINDOWS_LITERT_DIR    the dir under <root>\\engines of the LiteRT-LM build to run (default litert)
   BENCH_WINDOWS_INVOCATION    an invocation to resume (its finished runs are kept; the job does not start when one of

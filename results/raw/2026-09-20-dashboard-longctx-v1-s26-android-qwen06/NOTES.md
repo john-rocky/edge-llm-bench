@@ -13,8 +13,8 @@ differs.
   launches per round (the five `exclude=` rows are in `SKIPPED.txt`). Task `long-context-2048-gen256`; `promptTokenCount`
   1,986 and 256 output tokens on all 36 LiteRT records of the complete rounds — the Mac leg's count for Qwen3.
 - Files: LiteRT-LM `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm` (the litert-community GPU-graph build, 32,771-token cache; a
-  different recipe from the dashboard's `mixed_int4` file, which carries a 2,048-entry KV and cannot run this task —
-  quant-label-rule, as on the Mac); llama.cpp `Qwen3-0.6B-Q4_K_M.gguf`. Engines LiteRT-LM v0.16.0 / llama.cpp b8999, witnesses
+  different recipe from the dashboard's `mixed_int4` file, which carries a 2,048-entry KV and cannot run this task,
+  as on the Mac); llama.cpp `Qwen3-0.6B-Q4_K_M.gguf`. Engines LiteRT-LM v0.16.0 / llama.cpp b8999, witnesses
   equal to `android/engine-pins.json`. Same capture code state as sitting 1.
 - Shape: `ROUNDS=8 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK=`, 20:45–23:05 JST, **6 complete rounds** (42 launches, 60
   records); the 150-minute driver cap cut round 7, whose 5 records are kept in `incomplete-round7/`, outside every table. No
@@ -51,12 +51,12 @@ llama.cpp (b8999 `llama-cli -t 4`) — the control arm, `cold-process`:
 |---|---|---|---|---:|---:|
 | Qwen3-0.6B Q4_K_M | 21.1 [20.7–21.2] | 20.9 [20.6–21.1] | 20.9 [20.9–21.3] | −1.0 % | −0.5 % |
 
-(Per-arm ladders on purpose: the public repo carries single-arm facts.)
+(One ladder per arm.)
 
 ## Reading
 
 1. **This file pays the most for the allocated KV, on the S26 as on the Mac.** −43 % at 4,096 and −74 % at 8,192; the Mac
-   leg read −25 % / −60 % for the same file, and catalog row K17's S26 sweep of this export spelling read 94.9 → 52.9 → 15.4
+   leg read −25 % / −60 % for the same file, and an earlier S26 sweep of this export spelling read 94.9 → 52.9 → 15.4
    tok/s at 384 / 1,024 / 4,096 with an empty cache. Resident memory grows with the allocation (1.7 → 4.5 GiB).
 2. **Heat does not explain the ladder.** The 8,192 launches are the longest (≈145 s) and end at thermal status 2, so the
    warm iteration there runs on a hotter phone than any other cell. The cold iteration — the first minute of a launch that

@@ -1,19 +1,18 @@
 # The instrument: what the burst build changes in the sample app, and why
 
 App: `google-ai-edge/litert-samples` `samples/litert/speech_recognition/AndroidApp` at upstream
-`d15f8ae9`, plus the sustained-run benchmark commits `89f0c45e` + `289d4672` (branch `asr-bench-s26`;
-what they change is written in `results/raw/2026-10-19-asr-litert-app-v1-s26-android/INSTRUMENT.md`
-on branch `asr-litert-app`: `CpuOptions(numThreads = 4)`, the 30 s entry, LiteRT 2.2.0 with the
-Qualcomm runtime in the APK, `AsrBenchTest`), plus this round's commits `ddbb14c7` + `5f23093f` on
-branch `asr-bench-s26-burst` (not pushed). `instrument.patch` =
-`git diff 289d4672 5f23093f -- samples/litert/speech_recognition` (this round's change only).
+`d15f8ae9`, plus the sustained-run benchmark changes (what they
+change is written in `results/raw/2026-10-19-asr-litert-app-v1-s26-android/INSTRUMENT.md`:
+`CpuOptions(numThreads = 4)`, the 30 s entry, LiteRT 2.2.0 with the
+Qualcomm runtime in the APK, `AsrBenchTest`), plus this round's change,
+given in full as `instrument.patch` (this round's change only).
 Definition of the task: `docs/asr-burst-v1.md`. Versions and hashes: `LOCK.json`.
 
 ## Not changed (the pipeline)
 
 FileAudioSource, MelSpectroProcessor (jLibrosa), LiteRtRunner (with the sustained runs' one line,
 `CpuOptions(numThreads = 4)`), TdtDecoder, LevenshteinTokenMerger, HuggingfaceTokenizer,
-ModelMetadataManager, `model_metadata.json` and MainActivity are as in `289d4672`; `AsrBenchTest`'s
+ModelMetadataManager, `model_metadata.json` and MainActivity are as in the sustained runs; `AsrBenchTest`'s
 copy of MainActivity's file path (`processFileAudio`, `transcribeAudio`, the three coroutines and
 channels) is unchanged. The LiteRT arms run that path; the window, overlap, merger, decoder and mel
 are the app's.
@@ -28,7 +27,7 @@ its classes and its four arm64 libraries (`libonnxruntime.so` = ONNX Runtime 1.2
 with the app's fourteen, so no `pickFirst` was needed; the AAR's libraries need no
 `libc++_shared.so` (their DT_NEEDED: libc, libm, libdl, liblog, libandroid and each other). The four
 are byte-identical to the jniLibs of `sherpa-onnx-v1.13.8-android.tar.bz2` that the CLI arm's record
-lists (`results/raw/2026-10-19-asr-sherpa-v1-s26-android/LOCK.json` on branch `asr-sherpa`).
+lists (`results/raw/2026-10-19-asr-sherpa-v1-s26-android/LOCK.json`).
 `AsrBenchTest`'s engine `sherpa` builds
 `OfflineRecognizer(config = OfflineRecognizerConfig(featConfig = FeatureConfig(sampleRate = 16000,
 featureDim = 80), modelConfig = OfflineModelConfig(transducer = encoder / decoder / joiner

@@ -1,6 +1,6 @@
 # 2026-10-12-catalog-x2-s26-android-e4b-gpu — long-context-2048-gen256-noref, regime warm (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4; this table does not decide admission.
 
 
 ## litert-lm-gpu — litert-community/gemma-4-E4B-it-litert-lm

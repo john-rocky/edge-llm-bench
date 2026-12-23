@@ -1,18 +1,18 @@
 # The instrument: what the decoder-fix build changes in the sample app, and why
 
 App: `google-ai-edge/litert-samples` `samples/litert/speech_recognition/AndroidApp` at upstream
-`d15f8ae9`, plus the sustained-run benchmark commits `89f0c45e` + `289d4672` (asr-litert-app-v1:
+`d15f8ae9`, plus the sustained-run benchmark changes (asr-litert-app-v1:
 `CpuOptions(numThreads = 4)`, the 30 s entry, LiteRT 2.2.0 with the Qualcomm runtime in the APK,
-`AsrBenchTest`), the burst commits `ddbb14c7` + `5f23093f` (asr-burst-v1: the sherpa-onnx AAR, burst
-pacing, the `bench` build type, `BenchFrontActivity`), plus this round's commit `6885e170` on branch
-`asr-bench-s26-fix` (not pushed). `instrument.patch` =
-`git diff 5f23093f -- samples/litert/speech_recognition` (this round's change only, 8 files).
+`AsrBenchTest`), the burst changes (asr-burst-v1: the sherpa-onnx AAR, burst
+pacing, the `bench` build type, `BenchFrontActivity`), plus this round's change,
+given in full as `instrument.patch`
+(this round's change only, 8 files).
 Definition of the task: `docs/asr-fix-v1.md`. Versions and hashes: `LOCK.json`.
 
 ## Not changed
 
 FileAudioSource, MelSpectroProcessor (jLibrosa), LevenshteinTokenMerger, HuggingfaceTokenizer,
-ModelMetadataManager, `model_metadata.json` and MainActivity are as in `5f23093f`; so are the window
+ModelMetadataManager, `model_metadata.json` and MainActivity are as in asr-burst-v1; so are the window
 (30 s), the overlap (2 s), the merger, the mel, the model file and its encoder and decoder
 signatures, the burst pacing, the front window and the bench build route of asr-burst-v1. With
 `tdt_fix=false` the decoder runs the loop it ran before (below) and the test calls the recognizer as
@@ -26,7 +26,7 @@ decode's or decode_1's input, run that signature, read its logits) and `adoptSta
 input and output LSTM state buffers). TdtDecoder implements the two with its CompiledModel buffers
 as before and zeroes the states at the start of each window as before. With the default arguments
 (time limit = maxTimeIndex, no symbol cap) the function is the old loop. JVM test
-`TdtGreedyLoopTest`: a line-for-line copy of the old loop (5f23093f = upstream d15f8ae9, last changed
+`TdtGreedyLoopTest`: a line-for-line copy of the old loop (upstream d15f8ae9, last changed
 by 8a32fa03) on a fake model is the reference; over 1440 random decodes (maxTimeIndex 1 / 7 / 63 /
 375, 1 / 2 / 4 token slots, with and without decode_1, three blank / zero-duration mixes, a different
 prediction at every run, time index and slot) the function yields the same (token, time) pairs and
@@ -77,7 +77,7 @@ compiled for, and ART does not use the app's or the test's compiled code (asr-bu
 `base.vdex` only). The app's Kotlin / Java (FileAudioSource, jLibrosa's mel, TdtGreedyLoop, the
 merger) then run on ART's JIT of a non-debuggable build; every run transcribes W before the timed
 rows, and the summary lists the first and last 10 rows' per-window mel / encode / decode ms
-(`warm_check`). Measured as it is (the lane's choice, LANE §0 amendment 5).
+(`warm_check`). Measured as it is.
 
 ## What a number covers
 

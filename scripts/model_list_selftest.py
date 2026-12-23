@@ -991,9 +991,9 @@ def main() -> int:
              {ml.set_state(x, s) for s in mf.SETS})
     m["not_made"] = ""
     eq(any("not_made" in e for e in ml.validate(c)), True, "an empty not_made is refused")
-    m["not_made"] = "its publisher is not yet checked"
+    m["not_made"] = "mlx-lm 0.32.2 does not know its model type"
     eq(any("not_made" in e for e in ml.validate(c)), False, "a not_made reason is taken")
-    eq(any("No file is made for it: its publisher is not yet checked" in l for l in ml.platform_rows(c, "mac")[0]), True,
+    eq(any("No file is made for it: mlx-lm 0.32.2 does not know its model type" in l for l in ml.platform_rows(c, "mac")[0]), True,
        "the table prints the not_made reason")
     # followed files: rows on the named platforms in the weekly table only, whether the model is in the round or not
     c = copy.deepcopy(d)

@@ -3,10 +3,10 @@
 **Question.** In google-ai-edge/LiteRT#10300
 (https://github.com/google-ai-edge/LiteRT/issues/10300) the 2.2.0 GPU accelerator's
 `CompiledModel` creation dies with SIGSEGV inside the vendor OpenCL driver once an unrolled
-LSTM passes ~85 sequential steps (T=84 compiles, T=88 faults). On 2026-09-28 the LiteRT side
-asked for (1) the complete logcat sequence from the seconds leading up to the SIGSEGV, to look
-for driver-level resource limits, out-of-memory alerts or compilation warnings printed by the
-vendor driver, and (2) whether any configuration options beyond the reported ones are applied
+LSTM passes ~85 sequential steps (T=84 compiles, T=88 faults). Two questions are
+open there: (1) what the complete logcat sequence from the seconds leading up to the SIGSEGV
+shows (driver-level resource limits, out-of-memory alerts or compilation warnings printed by the
+vendor driver), and (2) whether any configuration options beyond the reported ones are applied
 to `GpuOptions` during `CompiledModel` creation. The 2026-09-26 sweep behind the issue kept
 only a pid-filtered logcat and the crash buffer's tombstone, so the fault was re-run here with
 every logcat buffer cleared before each launch and dumped after it.
@@ -30,7 +30,7 @@ every logcat buffer cleared before each launch and dumped after it.
    `LiteRtCreateOptions`; `LiteRtSetOptionsHardwareAccelerators(kLiteRtHwAcceleratorGpu)`;
    one opaque option `runtime_options_string` = `enable_profiling = false` +
    `error_reporter_mode = 1`; one opaque option `gpu_options` = `precision = 2`
-   (`android/round12/gpu_runner.cc` lines 379–387 of the 2026-09-26 run directory, sha256 in
+   (`gpu_runner.cc` in this directory, lines 379–387, sha256 in
    PROVENANCE.md). With the `gpu_options` payload omitted entirely (runner mode `default`) T=88
    faults the same way at the same pc; the delegate then logs `options->kernel_batch_size: 0`
    instead of `-1`, and `hint_waiting_for_completion: false` in both cases.
@@ -87,13 +87,13 @@ in the window was overwritten.
   pressure, thermal state, DVFS / performance HAL or the graphics allocator; any line naming
   the runner. Dropped and counted in the file's header (`redacted: N lines from unrelated
   apps/services`): SystemUI / lock-screen / wallpaper, telephony, sensors, audio, video codecs,
-  Wi-Fi, Bluetooth, package/config persistence — a personal phone's traffic. Every dropped
+  Wi-Fi, Bluetooth, package/config persistence. Every dropped
   line of every window was read once (grouped by tag and message) before the rule was fixed;
   none names the GPU, the driver, memory pressure or the runner. The Mac user name, the
   `/Users/` home prefix, the adb serial and `@gmail`: 0 hits in every public window and runner
   log (`grep -c -i -E` over `logs/*.window.txt`, `logs/*.runner.*`); the user name has 0 hits in
   every committed file of this directory; `logs/commands.log` writes the home directory as
-  `/Users/USER` and carries the adb serial, as the earlier records in this repository do; the
+  `/Users/USER` and the adb serial as `<serial>`; the
   two scripts build their private-marker pattern from the home directory at run time.
 - `logs/<launch>.runner.stderr.log` / `.stdout.log` — the runner's own output (LiteRT INFO /
   VERBOSE lines, `Segmentation fault`, `##EXIT=<code>`).
@@ -101,12 +101,9 @@ in the window was overwritten.
   phone (options as written by the runner, pid, stage, RSS samples).
 - `run.json` — per-launch metadata (device props, pushed-file sha256, device clock at clear /
   start / end, exit codes, window bounds and counts, battery), written by `capture.py`.
-- `private/` (not committed, `.gitignore`) — the full `-b all` dumps, the unscrubbed windows
-  and the pulled output directories; kept on disk as audit trail.
-- `gpu_runner.cc` — verbatim copy of the runner's source (the 2026-09-26 `android/round12/gpu_runner.cc`); the
+- The full `-b all` dumps are not included.
+- `gpu_runner.cc` — verbatim copy of the runner's source of 2026-09-26; the
   options it passes are lines 379–387.
 - `SHA256SUMS` — the pushed files (as on the phone), the public logs and the scripts.
-
-Next: a comment on #10300 with the window excerpt and the options answer.
 
 This directory holds no JSONL, so `scripts/build_summary.py` does not read it.

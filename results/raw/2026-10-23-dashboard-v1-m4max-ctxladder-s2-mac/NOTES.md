@@ -1,15 +1,12 @@
 # 2026-10-23-dashboard-v1-m4max-ctxladder-s2-mac — notes
 
-One dashboard-job sitting on the Mac Studio M4 Max (`Mac16,9`) and, inside the same Mac measurement window (the lane's
-quiet_hold; the job took no window of its own), the context ladder of Qwen3 0.6B's all-composite export E2 on the
-CPU, XNNPACK and YNNPACK, at max_num_tokens 2,048 / 4,096 / 8,192 / 16,384 / 32,768 (lane ctx-ladder, round r1;
-cells `matrices/ctx-ladder-q06-e2-ynnpack-mac.cells`, whose header gives the build, the file and the order).
+One dashboard-job sitting on the Mac Studio M4 Max (`Mac16,9`) and, inside the same Mac measurement window, the context ladder of Qwen3 0.6B's all-composite export E2 on the
+CPU, XNNPACK and YNNPACK, at max_num_tokens 2,048 / 4,096 / 8,192 / 16,384 / 32,768 (cells
+`matrices/ctx-ladder-q06-e2-ynnpack-mac.cells`, whose header gives the build, the file and the order).
 Plan: the five allocations, 4 launches each, no quiet gate (2 s between launches and 3 s before a retake in this session; 5 s and 10 s in session 1).
 
 - The sitting: anchor phase `2026-10-23-dashboard-v1-m4max-ctxladder-s2-anchor-mac`, payload = the platform's session anchor row
-  (SESSION.json: COMPLETED, anchor nominal, ratio 0.994 vs reference (60bd0d7880c82980f9481f8be78862e9b63c58a3)). Driver of the window: the lane's
-  `job_inwindow.py` (the job's own code; its quiet-lock take, Mac preflight and post step replaced: the window was
-  the lane's, the doctor and the yardstick were the shared checkout's, the post is this commit).
+  (SESSION.json: COMPLETED, anchor nominal, ratio 0.994 vs reference (60bd0d7880c82980f9481f8be78862e9b63c58a3)).
 - The ladder: `app-path-cli/` = the CLI's launches as schema-v1 records (`scripts/import_litert_cli.py`; the Android
   route's parsers), `cli/` = each launch's console (`/usr/bin/time -l` lines and `EXIT_CODE=` at its end), the 5-s
   sampler's lines of other processes above 30 % CPU (`*.samp`), the launch's meta (argv, UTC start / end, the cache

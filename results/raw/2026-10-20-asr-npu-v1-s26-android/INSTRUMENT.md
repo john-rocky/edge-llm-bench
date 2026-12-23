@@ -1,17 +1,17 @@
 # The instrument: what the NPU check build changes in the sample app, and why
 
 App: `google-ai-edge/litert-samples` `samples/litert/speech_recognition/AndroidApp` at upstream
-`d15f8ae9`, plus the benchmark commits of asr-litert-app-v1 (`89f0c45e` + `289d4672`), asr-burst-v1
-(`ddbb14c7` + `5f23093f`) and asr-fix-v1 (`6885e170`: `TdtGreedyLoop`, `TdtDecoder(fixDecodeLoop)`),
-plus this round's commit on branch `asr-bench-s26-npu` (not pushed; `LOCK.json` app.bench_commit).
-`instrument.patch` = `git diff 6885e170 0e9b8f10 -- samples/litert/speech_recognition` (this round's change
-only). Definition of the task: `docs/asr-npu-v1.md`. Versions and hashes: `LOCK.json`.
+`d15f8ae9`, plus the benchmark changes of asr-litert-app-v1, asr-burst-v1
+and asr-fix-v1 (`TdtGreedyLoop`, `TdtDecoder(fixDecodeLoop)`),
+plus this round's change (`LOCK.json` app.bench_commit).
+`instrument.patch` = this round's change
+only. Definition of the task: `docs/asr-npu-v1.md`. Versions and hashes: `LOCK.json`.
 
 ## Not changed
 
 FileAudioSource, MelSpectroProcessor (jLibrosa), CtcDecoder, LevenshteinTokenMerger,
 HuggingfaceTokenizer, ModelMetadataManager, `model_metadata.json`, LiteRtRunner and MainActivity are
-as in `6885e170`; so are the 5 s windows and their 2 s overlap, the decoder loop with and without
+as in asr-fix-v1; so are the 5 s windows and their 2 s overlap, the decoder loop with and without
 `tdt_fix`, the bench build type and `BenchFrontActivity`. With `tdt_buffers=shared` (the default)
 `TdtDecoder` uses its buffers as the app does.
 
@@ -52,12 +52,12 @@ float32, with per window the samples up to the last non-zero one and the share o
 −40 dBFS. These files are B's inputs; they are made on the Mac (the JVM's float maths, not ART's) and
 are the same bytes for the CPU and the NPU run.
 
-(f) `DecoderBufferTest` (new, androidTest, commit 01140858, the second hold): builds the CompiledModel
+(f) `DecoderBufferTest` (new, androidTest, the second phone session): builds the CompiledModel
 and the encode buffers as `LiteRtRunner` does (default signature) and `TdtDecoder` with tdt_fix and
 `tdt_buffers` shared or separate; per window it optionally runs the encode signature on an all-zero
 input, writes an encoder output read from a file into the encode output buffer, and lets the decoder
-decode from that buffer; one JSON entry per window (tokens, error, decoder steps). Commit 0e9b8f10
-(the third hold) adds `enc_source seed:<n>` (the encoder output made in the test, N(0, 0.02²) from
+decode from that buffer; one JSON entry per window (tokens, error, decoder steps). The build of the
+third phone session adds `enc_source seed:<n>` (the encoder output made in the test, N(0, 0.02²) from
 `java.util.Random(n + window)`), `mode pattern` (TdtDecoder's buffer handling with fixed token ids:
 one `decode` run, then `decode_1` runs, the state buffers swapped as `adoptStates` swaps them, or
 every signature on its own buffers with the states copied) and the test's own logcat dump.

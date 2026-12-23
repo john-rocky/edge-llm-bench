@@ -3,7 +3,7 @@
 # with QNN (tools/asr-qnn/build.sh), k2-fsa's parakeet-ctc-0.6b SM8850 context binary (30 s window), QAIRT
 # 2.40.0.251030's HTP libraries. Every adb call is short: the measured process runs on the phone under nohup
 # (device_run.sh) and is polled through its done marker. adb steps refuse to run unless the S26 hold names
-# this lane's keeper. DRY=1 prints the adb commands instead of running them.
+# this run's keeper. DRY=1 prints the adb commands instead of running them.
 #
 #   tools/asr-qnn/run_qnn_s26.sh <step> [args]
 #
@@ -77,7 +77,7 @@ import hashlib, json, sys
 src, stage, p, w_id = sys.argv[1:5]
 full = [json.loads(l) for l in open(f"{src}/manifest.jsonl")]
 s4 = [json.loads(l) for l in open(f"{src}/manifest-S4.jsonl")]
-s32 = full[::32]  # the burst set (asr LANE §0 amendment 5: S16 -> S32, every other S16 row)
+s32 = full[::32]  # the burst set (S32: every other S16 row)
 assert full[1]["id"] == w_id and len(s4) == 655 and len(s32) == 82
 assert {r["id"] for r in s32} <= {r["id"] for r in s4}
 w = full[1]

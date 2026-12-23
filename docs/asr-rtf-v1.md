@@ -153,7 +153,7 @@ text view). `scripts/build_asr_bench_ios.sh <worktree>` does the build, stages
 `engineVersion`) and regenerates the Xcode project with xcodegen. The GPU rows work
 the way LiteRT loads accelerators on iOS: the OSS build has no statically linked
 Metal accelerator (`//runtime/executor:default_static_gpu_accelerator` is empty
-outside Google), so `gpu_registry.cc` `dlopen`s `libLiteRtMetalAccelerator.dylib`
+in it), so `gpu_registry.cc` `dlopen`s `libLiteRtMetalAccelerator.dylib`
 by bare name; the app embeds the dylib (signed with the app), `chdir`s to its
 Frameworks folder and `dlopen`s the absolute path first, so the name-only lookup
 resolves there (the same arrangement the 2026-09-17 LiteRT `benchmark_model` iOS

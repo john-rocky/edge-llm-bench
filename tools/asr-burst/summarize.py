@@ -7,7 +7,7 @@
 
 Writes <out>/<tag>.summary.json and <out>/<tag>.score.json (tools/omni-eval/score.py: the Open ASR
 Leaderboard normalizer, corpus WER, S/D/I, over the rows the run covered; S16's WER is a reference,
-the lane's WER comes from S4). The numbers:
+the WER to quote comes from S4). The numbers:
   RTF_burst = sum of processing seconds / sum of audio seconds over the counted rows (no error, last
   attempt's ceiling fall <= the line), the median utterance RTF of those rows, the excluded and
   retaken rows, the waits (first attempt: from the previous utterance's end), each process's load,

@@ -3,7 +3,7 @@
 # speech_recognition benchmark build (package ….npucheck): B = NpuCompareTest (one model file, the CPU
 # or the NPU, fixed encoder inputs, every output written), A and C = AsrBenchTest (the app's file
 # pipeline) on LibriSpeech test-clean S32's first rows. asr-fix-v1's driver (tools/asr-fix/
-# run_fix_s26.sh) with this round's package, files, arms and the compare runs; no cool-down wait
+# run_fix_s26.sh) with its own package, files, arms and the compare runs; no cool-down wait
 # (nothing here is timed: the checks are about the outputs and the text).
 #
 #   run_npu_s26.sh freeze                 # copy the built APKs (debug app, bench app, bench test) + sha256, app commit
@@ -14,7 +14,7 @@
 #   run_npu_s26.sh freeze2                # the decoder-only run's test APK (apk2/) + sha256, app commit
 #   run_npu_s26.sh install-test2          # that test APK over the installed one (the app and its files stay)
 #   run_npu_s26.sh decoder <d-arm>        # DecoderBufferTest on b-tdt-cpu's encoder outputs (on the phone), 3 passes
-#   run_npu_s26.sh cleanup                # uninstall the two packages (their files dir goes too) and round 6's .prcheck pair, /data before / after
+#   run_npu_s26.sh cleanup                # uninstall the two packages (their files dir goes too) and the asr-pr check's .prcheck pair, /data before / after
 #   run_npu_s26.sh freeze3                # the decoder-only run 2's test APK (apk3/)
 #   run_npu_s26.sh setup-min              # after a cleanup: the app with the SM8850 TDT file + its tokenizer, the apk3 test APK
 #   run_npu_s26.sh decoder2 <p|t-arm>     # DecoderBufferTest, seeded encoder outputs: p-npu-shared / p-npu-separate (pattern
@@ -391,7 +391,7 @@ cmd_decoder() {  # DecoderBufferTest on b-tdt-cpu's four encoder outputs, three 
   log "$tag: $(cat "$REC/$tag.done" 2>/dev/null || echo 'no done marker')"
 }
 
-PRCHECK=com.google.ai.edge.examples.asr.prcheck  # the same lane's round 6 (asr-pr), closed; uninstalled here on the supervisor's word
+PRCHECK=com.google.ai.edge.examples.asr.prcheck  # the package of the asr-pr check; cleanup removes it too
 
 cmd_freeze3() {  # the decoder-only run 2's test APK (seeded encoder output, the pattern mode, its own logcat)
   local out="$B/apk3" commit dirty
@@ -478,7 +478,7 @@ cmd_decoder2() {  # DecoderBufferTest on seeded encoder outputs (seed 1..4), one
   log "$tag: $(cat "$REC/$tag.done" 2>/dev/null || echo 'no done marker'); memHandle lines $(grep -c 'Failed to find memHandle' "$REC/$tag.logcat.txt" 2>/dev/null)"
 }
 
-cmd_cleanup() {  # uninstall this round's two packages (their files dir with the 8.0 GB of models goes too) and round 6's two
+cmd_cleanup() {  # uninstall the NPU check's two packages (their files dir with the 8.0 GB of models goes too) and the asr-pr check's two
   need_hold
   local L="$REC/cleanup.log" p
   {

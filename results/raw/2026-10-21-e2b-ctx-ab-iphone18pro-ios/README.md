@@ -1,6 +1,6 @@
 # 2026-10-21 — Gemma 4 E2B on the iPhone 18 Pro GPU: LiteRT-LM v0.18.0's `benchmark()` at 1024 / 256 with four KV allocations (1312, 2048, 4096, 8192), one set of runs
 
-Status: closed. Two holds of the bench iPhone (iPhone 18 Pro, A20 Pro), 14:01:29–14:35:32 and 14:35:47–15:04:05 JST, no
+Status: closed. Two phone sessions of the bench iPhone (iPhone 18 Pro, A20 Pro), 14:01:29–14:35:32 and 14:35:47–15:04:05 JST, no
 reboot, no install. Every number below comes from the records in `app-path-native/` (imported from the console's
 `YARDSTICK_NATIVE_OK` lines by `scripts/import_native_benchmark.py --schema-v1`) and the console itself. A hand-run
 experiment, not a weekly set of runs (the campaign name carries no `dashboard`).
@@ -18,7 +18,7 @@ prefill + decode + 32 = 1312; this repo's protocol rows and the model card use 2
 ## Protocol
 
 - Device: iPhone 18 Pro (iPhone19,2; UDID `<device-id>`), iOS 27.2 (24B5099f), wired USB, unlocked; the
-  battery at its 80 % charge limit throughout, not charging (battery registry at the start, between the holds and at
+  battery at its 80 % charge limit throughout, not charging (battery registry at the start, between the phone sessions and at
   the end: `CurrentCapacity` 80, `ExternalConnected` true, `IsCharging` false; the app stamps `batteryState: charging`).
 - App: BenchmarkApp `com.example.CoreMLLLMChat` 0.2.0, Release, the bench pin (main binary sha256 50eaab37…,
   installed 2026-10-21 07:09 and untouched since); records stamp `engineVersion v0.18.0`,
@@ -30,11 +30,11 @@ prefill + decode + 32 = 1312; this repo's protocol rows and the model card use 2
 - Launch = one app process: `--litert-native-benchmark 1024x256 --runs 4 --native-cool-wait 60 --litert-backend gpu
   --context-tokens N`: four `benchmark()` calls, each after a 60 s pause (every pause ended nominal), call 1 = cold,
   calls 2–4 = warm (same process and on-disk caches; `benchmark()` builds a new engine per call). 300 s between
-  launches. Order 2048 → 4096 → 2048 (hold 1, `matrices/e2b-ctx-ab-ios.cells` + `matrices/e2b-ctx-ab-ios-repeat.cells`),
-  1312 → 8192 → 2048 (hold 2, `matrices/e2b-ctx-ab-ios-more.cells` + the repeat file): every other allocation sits
-  between two 2048 launches. Hold 1 starts with the reference benchmark for the iOS runs (`matrices/anchors.cells` line 18) and one E2B
+  launches. Order 2048 → 4096 → 2048 (phone session 1, `matrices/e2b-ctx-ab-ios.cells` + `matrices/e2b-ctx-ab-ios-repeat.cells`),
+  1312 → 8192 → 2048 (phone session 2, `matrices/e2b-ctx-ab-ios-more.cells` + the repeat file): every other allocation sits
+  between two 2048 launches. Phone session 1 starts with the reference benchmark for the iOS runs (`matrices/anchors.cells` line 18) and one E2B
   short-chat run (the importer's `--like` record and a text check).
-- Drivers: `scripts/bench_matrix_iphone.sh` under the phone's hold, `device-state/hold1.log`, `device-state/hold2.log`.
+- Drivers: `scripts/bench_matrix_iphone.sh`, `device-state/hold1.log`, `device-state/hold2.log`.
 
 ## Results
 
@@ -77,4 +77,4 @@ Reference benchmark (mlx-swift Qwen3-0.6B-4bit short-chat, runs 3): 222.5 / 221.
 - `app-path-native/native_…_{1..24}.json` — the 24 calls, numbered in console order (launch `n` = calls 4n−3..4n);
   `metrics.contextTokensConfigured` carries the allocation.
 - `device-jsonl/` — the anchor's 3 records and the E2B short-chat record (the `--like` of every import).
-- `device-state/hold{1,2}.log` — the keepers' logs (hold JSON, phone checks, runner output).
+- `device-state/hold{1,2}.log` — the phone session logs (phone session JSON, phone checks, runner output).

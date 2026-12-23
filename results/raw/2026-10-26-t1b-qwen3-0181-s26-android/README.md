@@ -1,12 +1,12 @@
 # T1b on LiteRT-LM v0.18.1 — Galaxy S26 column (2026-10-26)
 
-**Terms.** T1b = a series of runs that pre-validated E2, a GPU-composite re-export of Qwen3-0.6B (litert-torch `--apply_gpu_composites=True`, not on Hugging Face), against OWN, the current Hugging Face file (`litert-community/Qwen3-0.6B`, `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`), on LiteRT-LM main@b7c40ea81 (2026-10-14 and 15). The Hub PR = the pull request on Hugging Face that would replace OWN with E2. E2g / OWNg = metadata-only greedy copies of the two files for GSM8K; hold A = the first phone reservation of T1b's plan (speed, text, 8 questions, CPU, peak memory); the column = the Galaxy S26 rows of T1b's matrix. T1b's own files are in notes outside this repo; the lines this README relies on are restated here.
+**Terms.** T1b = a series of runs that tested E2, a GPU-composite re-export of Qwen3-0.6B (litert-torch `--apply_gpu_composites=True`, not on Hugging Face), against OWN, the current Hugging Face file (`litert-community/Qwen3-0.6B`, `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`), on LiteRT-LM main@b7c40ea81 (2026-10-14 and 15). E2g / OWNg = metadata-only greedy copies of the two files for GSM8K; phone session A = the first phone session of T1b's plan (speed, text, 8 questions, CPU, peak memory); the column = the Galaxy S26 rows of T1b's matrix. The lines of T1b this README relies on are restated here.
 
-**Question.** Does the E2 re-export of Qwen3 0.6B (T1b, `litertlm-convert/qwen3_gpuopt_work`) build its GPU engine on the Galaxy S26 with the LiteRT-LM v0.18.1 Android kit? T1b's column on LiteRT-LM main@b7c40ea81 (2026-10-15, the same phone and OS build) did. The v0.18.0 kit did not (`unexpected type name 'float4'`), and v0.18.1 ships the same prebuilt GPU / OpenCL accelerator bytes as v0.18.0 (`libLiteRtGpuAccelerator.so` 75ee49f6…, `libLiteRtOpenClAccelerator.so` dfc714a0…).
+**Question.** Does the E2 re-export of Qwen3 0.6B (T1b) build its GPU engine on the Galaxy S26 with the LiteRT-LM v0.18.1 Android kit? T1b's column on LiteRT-LM main@b7c40ea81 (2026-10-15, the same phone and OS build) did. The v0.18.0 kit did not (`unexpected type name 'float4'`), and v0.18.1 ships the same prebuilt GPU / OpenCL accelerator bytes as v0.18.0 (`libLiteRtGpuAccelerator.so` 75ee49f6…, `libLiteRtOpenClAccelerator.so` dfc714a0…).
 
 **Answer: no.** E2's GPU engine fails at the OpenCL kernel build, as on v0.18.0: `delegate_opencl.cc:341] Failed to create litert::ml_drift::DelegateKernelLiteRt: UNKNOWN: Failed to build program executable - Build program failureBC-src-code:53:17: error: unexpected type name 'float4': expected expression` (`logs/s26/E2_gpu_dash_1.err`, exit 2, no BenchmarkInfo; the benchmark driver flags NOGO_E2_GPU_s26 and skips the other E2 GPU timing runs). The other benchmarks scheduled for reservation A ran.
 
-**How.** A copy of T1b's device scripts (`prevalidate_20261014/device`), changed only as in `t1b-copy.diff`: KIT = `external_weights_work/r6_3986_verify_0181/kit/v0181-bda62485` (tag v0.18.1 = bda624851 built with the WORKSPACE local fix; `kit/KIT.md` beside it), ADV_SHA, DDIR `t1b0181_qwen3_06b`, PLAN_S26 = hold A's 8 groups (no GSM8K: the greedy bundles E2g / OWNg are gone from T1b's dir, and the question is engine creation), OWN = the Hub blob of litert-community/Qwen3-0.6B (sha256 03e7da1e…, = T1b's OWN), the keeper's queue wait 12 h, DEV and `make_results.py`'s KIT_SUMS (re-pointed at the copy and at the v0.18.1 kit), and the results header. Shared S26 hold, ticket `t1b-qwen3-s26-0181`, 13:11:48–13:37:11 JST (1,523 s); the phone dir was removed at the end. The dashboard row uses T1b's copy of the 1K prompt (the text until 2026-10-19, before the repo's commit cc27f490; sha256 f64fb515…, 1,338 tokens), as T1b's column did. `RESULTS.md` was regenerated on 2026-10-27 from the same logs after that phrase of its header was corrected (it read "the text before 2026-10-20"); `t1b-copy.diff` shows the copy of that run, which differs from the 2026-10-26 copy that ran the benchmarks only in that phrase.
+**How.** A copy of T1b's device scripts, changed only as in `t1b-copy.diff`: KIT = the v0.18.1 Android kit (tag v0.18.1 = bda624851 built with the WORKSPACE local fix), ADV_SHA, DDIR `t1b0181_qwen3_06b`, PLAN_S26 = phone session A's 8 groups (no GSM8K: the greedy bundles E2g / OWNg are gone from T1b's dir, and the question is engine creation), OWN = the Hub blob of litert-community/Qwen3-0.6B (sha256 03e7da1e…, = T1b's OWN), DEV and `make_results.py`'s KIT_SUMS (re-pointed at the copy and at the v0.18.1 kit), and the results header. One S26 phone session, 13:11:48–13:37:11 JST (1,523 s); the phone dir was removed at the end. The dashboard row uses T1b's copy of the 1K prompt (the text until 2026-10-19, before the repo's commit cc27f490; sha256 f64fb515…, 1,338 tokens), as T1b's column did. `RESULTS.md` was regenerated on 2026-10-27 from the same logs after that phrase of its header was corrected (it read "the text before 2026-10-20"); `t1b-copy.diff` shows the copy of that run, which differs from the 2026-10-26 copy that ran the benchmarks only in that phrase.
 
 **Numbers** (this set of runs only; not pooled with T1b's 2026-10-15 column):
 
@@ -17,15 +17,15 @@
 | CPU protocol 1024 / 256, median over 2 processes | 231.5 / 22.7 | 215.9 / 21.5 |
 | peak footprint, CPU / GPU (MB) | 2,134.1 / — | 1,680.6 / 634.0 |
 
-**Files.** `RESULTS.md` (generated by the copy's `make_results.py` from `logs/s26/*.json`; regenerated 2026-10-27, the header phrase above only), `logs/s26/` (each run's stderr and parsed JSON, runlog, device props), `run/` (keeper and driver logs), `preflight.txt` (Mac side: kit 8/8, E2, OWN, prompts OK; E2g / OWNg missing and not used), `t1b-copy.diff`.
+**Files.** `RESULTS.md` (generated by the copy's `make_results.py` from `logs/s26/*.json`; regenerated 2026-10-27, the header phrase above only), `logs/s26/` (each run's stderr and parsed JSON, runlog, device props), `run/` (phone session and driver logs), `preflight.txt` (Mac side: kit 8/8, E2, OWN, prompts OK; E2g / OWNg missing and not used), `t1b-copy.diff`.
 
 Nothing here is a schema record: `scripts/build_summary.py` reads only `app-path*/` and `device-jsonl/` JSON and `.jsonl` files, so `results/summary` does not change. The Mac user name in the local paths of `preflight.txt`, `t1b-copy.diff` and `run/*.log` is replaced with `USER` (2026-10-27).
 
-**Next step for the Hub PR:** a LiteRT-LM release whose prebuilt GPU accelerator carries bytes from b7c40ea81 or later.
+**What E2's GPU path needs:** a LiteRT-LM release whose prebuilt GPU accelerator carries bytes from b7c40ea81 or later.
 
 ## The column against T1b's definition (closed 2026-10-27, no further runs)
 
-T1b's matrix (`litertlm-convert/qwen3_gpuopt_work/prevalidate_20261014/MATRIX.md`) gives the Galaxy S26 two rows, OpenCL and CPU, with six columns each. Here is how this set of runs covers them:
+T1b's matrix gives the Galaxy S26 two rows, OpenCL and CPU, with six columns each. Here is how this set of runs covers them:
 
 | row | column | E2 | OWN |
 |---|---|---|---|
@@ -33,7 +33,7 @@ T1b's matrix (`litertlm-convert/qwen3_gpuopt_work/prevalidate_20261014/MATRIX.md
 | OpenCL | short prompt (8 questions; E2 only in T1b's plan) | not run: no engine | not in the plan |
 | OpenCL | long prompt (1,338 tokens) | no engine | on-prompt; decode 64.3 / 68.6 tok/s (iterations 1 / 2) |
 | OpenCL | protocol 1024 / 256 | no engine | 2,328.9 / 68.8 tok/s (median over A / B / C) |
-| OpenCL | GSM8K-100 greedy | not run: the greedy copy E2g carries E2's TFLite section byte for byte (sha256 f94e5e6b…, T1b `greedy/GREEDY.md`), so it meets the same kernel build | not run (below) |
+| OpenCL | GSM8K-100 greedy | not run: the greedy copy E2g carries E2's TFLite section byte for byte (sha256 f94e5e6b…), so it meets the same kernel build | not run (below) |
 | OpenCL | peak memory | no engine | 634.0 MB |
 | CPU | engine | XNNPACK (255/436 nodes per prefill signature, 226/406 decode) | XNNPACK (592/916, 507/830) |
 | CPU | short / long prompt | not in the plan (GPU path only) | not in the plan |
@@ -41,6 +41,6 @@ T1b's matrix (`litertlm-convert/qwen3_gpuopt_work/prevalidate_20261014/MATRIX.md
 | CPU | GSM8K-100 greedy | not run (below) | not run (below) |
 | CPU | peak memory | 2,134.1 MB | 1,680.6 MB |
 
-- **Why the GSM8K benchmarks did not run.** The T1b comparison uses GSM8K as a requirement for the Hugging Face pull request (E2 within 4 points of OWN on each backend, and E2's GPU − CPU within 4 points of OWN's, in one set of runs). Without an E2 GPU run, v0.18.1 cannot be judged against that requirement. It will be checked again on the release that would be used for the pull request, so OWNg's GPU count and the two CPU counts would change no decision. The greedy copies were deleted on 2026-10-16; `greedy/make_greedy.sh` rebuilds them if anyone wants the counts.
+- **Why the GSM8K benchmarks did not run.** The T1b comparison uses GSM8K as a pair test (E2 within 4 points of OWN on each backend, and E2's GPU − CPU within 4 points of OWN's, in one set of runs). Without an E2 GPU run, v0.18.1 cannot be judged by it, so OWNg's GPU count and the two CPU counts were not run. The greedy copies were deleted on 2026-10-16.
 - **The CPU rows are capped during the run.** Prefill drops 36–38 % from iteration 1 to 2 in every CPU process. Each CPU benchmark process started with both CPU clusters' clock ceilings at their maximum, and every CPU run (including the runs that measured peak memory) ended with them at 1.79 of 3.63 GHz and 1.75 of 4.74 GHz (`logs/s26/runlog.txt`, the `pol=` fields), as in the earlier T1b S26 CPU results. The figures describe sustained performance.
 - **GPU engine build failure.** The E2 GPU runs on v0.18.1 hit the OpenCL kernel build failure above, as on v0.18.0. The benchmarks were not retried. The tag's prebuilt GPU and OpenCL accelerators are v0.18.0's bytes (`libLiteRtGpuAccelerator.so` 75ee49f6…, `libLiteRtOpenClAccelerator.so` dfc714a0…); T1b's kit at main@b7c40ea81, whose accelerators are other bytes, built E2's engine on this phone on 2026-10-15.

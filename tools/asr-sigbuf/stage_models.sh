@@ -2,7 +2,7 @@
 # The files of the asr-sigbuf-v1 checks (docs/asr-sigbuf-v1.md) at pinned Hub revisions, into
 # .build/asr-sigbuf/models/ (models) and .build/asr-sigbuf/data/ (the LibriSpeech test-clean parquet),
 # each checked against the Hub's own hash: the LFS sha256 for LFS files, the git blob id for
-# tokenizer.json (not an LFS file). asr-npu-v1's stage_models.sh with this round's files.
+# tokenizer.json (not an LFS file). asr-npu-v1's stage_models.sh with its own files.
 #
 #   tools/asr-sigbuf/stage_models.sh fetch     # download what is missing (network only, no hashing)
 #   tools/asr-sigbuf/stage_models.sh verify    # hash every file, compare with the Hub, write models.lock.json

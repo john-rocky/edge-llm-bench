@@ -394,7 +394,7 @@ job that took one every 5 s while a GPU row's engine ran (none for a run of abou
   catalog ids. None of the three repos (`litert-community/Qwen3-0.6B`, `-1.7B`, `-4B`) lists an Intel bundle (read
   2026-11-07), so the Qwen3 blocks have no `backend=npu` row. Three of their four LiteRT-LM files were replaced on the
   Hub under the same names on 2026-10-31 (`Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`, `Qwen3_1.7B.litertlm`,
-  `qwen3_4b_mixed_int4.litertlm`; the cards: new LiteRT Torch exports with GPU composite ops and external weights). The
+  `qwen3_4b_mixed_int4.litertlm`). The
   runner labels a file by its name, and the names did not change, so by name alone a record would carry the earlier
   content's label. A record of one of those files from that UTC date on takes the replacement's recipe label from
   `REPLACED_FILE_LABELS` in `scripts/bench_common.py` instead, the table the summary corrects the Android rows of the

@@ -15,7 +15,6 @@ measured process starts with them (cached). One cycle per process. Six sessions,
 10:43–11:09 JST, each PASSED at the first try. The gpu path is OpenCL (the binary's log); the cpu path runs 4 threads.
 
 The first table is the one to quote: per backend and process the median over the three sessions with [min–max].
-The other side's numbers are not in this file.
 
 | backend | process | n | prefill tok/s median [min–max] | decode tok/s | TTFT s | init ms | peak mem MB | sessions | device builds |
 |---|---|---:|---|---|---|---|---|---|---|

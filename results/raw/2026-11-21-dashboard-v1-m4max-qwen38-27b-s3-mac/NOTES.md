@@ -50,4 +50,4 @@ launch).
   tokens (`magic_number=32771, target_number=2048`). The records stamp `engineVersion` main-5dcf06020, the tag of the
   Android side build of the same commit.
 - Files: `app-path-cli/` = the four tries as schema-v1 records (`scripts/import_litert_cli.py`; three `.json`, one
-  `.json.attempt1`). In `cli/`, the account name in paths reads USER and the window's lock label `<window>`.
+  `.json.attempt1`). In `cli/`, the account name in paths reads USER and the window's name `<window>`.

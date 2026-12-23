@@ -178,14 +178,14 @@ separately as first use): the warm median — Core AI trials 1..N, LiteRT-LM `be
 page's tooltip and inspector, `cold_tps`; the detail table of `scripts/render_dashboard.py`); a
 session whose launches made one call each (the LiteRT-LM protocol sittings before 2026-10-08)
 headlines its cold median. One rule for both arms and every platform:
-`scripts/render_dashboard.py` `headline_regime`, which the dashboard page's `make_cell` follows.
+`scripts/render_dashboard.py` `headline_regime`, which the dashboard page follows.
 
 ## Gemma 4 E2B on the Mac with LiteRT-LM NPU
 
 Run `scripts/bench_matrix_mac.sh run matrices/dashboard-coreai-v1-mac.cells` to include
 both `litert-lm backend=npu` cells beside `core-ai-ane`. The runner sets `USE_OS_COREAI=1`
-and calls `scripts/litertlm_npu_mac.py` with `$LITERTLM_NPU_PYTHON` (default
-`/Volumes/NVWORK/work/lm021-npu/bin/python`). Use a private venv with `litert-lm==0.21.0`,
+and calls `scripts/litertlm_npu_mac.py` with `$LITERTLM_NPU_PYTHON`: set it to the
+Python of the venv. Use a private venv with `litert-lm==0.21.0`,
 `litert-lm-api==0.21.0`, `ai-edge-litert-sdk-apple-coreai==2.5.0` and `coreai-core==1.0.0`.
 Stage `gemma-4-E2B-it_coreai_4k.litertlm` in the local Hub cache for
 `litert-community/gemma-4-E2B-it-litert-lm` at `c6a1202a829ddd234650c1adaebfa7215c935c8b`.
@@ -282,8 +282,6 @@ the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
   the process's `phys_footprint` (a 4-bit and an unpalettized export of the same model peak at
   about the same footprint), so the figure does not compare with the GPU arms' figures. The
   iPhone figure is the same `phys_footprint` window as every Apple arm's and ranks with them.
-- The phones run beta builds of iOS 27: their numbers stay on the dashboard page, never in a
-  public repo, card or post.
 - The weekly job does not run these cells yet (the arm joins a weekly file
   only after its first sittings).
 - Name a sitting `<date>-dashboard-coreai-v1-<device>`: the dashboard page reads only campaigns
@@ -291,12 +289,12 @@ the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
 
 ## Status (2026-10-08)
 
-Wired, not measured. Round r1 built the app and the yardstick on the pin, exported Gemma 4 E2B
-with Apple's pipeline, and ran one smoke on the Mac Studio M4 Max (not a measurement, not a
+Wired, not measured. The app and the yardstick are built on the pin; Gemma 4 E2B was exported
+with Apple's pipeline and ran one smoke on the Mac Studio M4 Max (not a measurement, not a
 sitting): the bundle loaded on `StaticShapeEngine`, the text task decoded the same text the
-comparison lane's d30b086 export did (byte for byte), the GPU stayed idle during generation, the
+earlier d30b086 export did (byte for byte), the GPU stayed idle during generation, the
 records stamped `core-ai-ane` and `1.0.0-10-gbd3c539`, and the protocol lines imported as
-schema-v1 records. Round r2 exported Gemma 4 E4B and Qwen3 0.6B / 1.7B / 4B the same way and ran
+schema-v1 records. Gemma 4 E4B and Qwen3 0.6B / 1.7B / 4B were exported the same way and ran
 one smoke each on the Mac, again not a measurement: every bundle loaded on `StaticShapeEngine`,
 the text task passed the capture gate, Gemma 4 E4B ended at its end of turn as above, the Qwen3
 replies stayed inside `<think>` for all 256 tokens, and the protocol lines imported. Per GPU

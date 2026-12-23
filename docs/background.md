@@ -53,7 +53,7 @@ cross-runtime rows. The whole Android path also runs with no phone attached
 push.
 
 This is deliberately the half of the eval story that quality harnesses
-don't cover: tools like ai-edge-eval measure what a model answers; this
+don't cover: they measure what a model answers; this
 repo measures what the device and engine do over time. Sustained
 performance on real hardware, with the raw per-turn series stored behind
 every claim.

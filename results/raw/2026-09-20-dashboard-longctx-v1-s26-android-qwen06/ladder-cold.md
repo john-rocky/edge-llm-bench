@@ -1,6 +1,6 @@
 # 2026-09-20-dashboard-longctx-v1-s26-android-qwen06 — long-context-2048-gen256, regime cold (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4,5,6; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4,5,6; this table does not decide admission.
 
 
 ## litert-lm-cpu — litert-community/Qwen3-0.6B

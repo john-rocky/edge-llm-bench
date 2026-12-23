@@ -2,8 +2,8 @@
 
 Task id `omni-asr-wer-librispeech-v1`. The question this answers: what does a
 litert-community ASR bundle score on an Open ASR Leaderboard set when it is run
-the way an app will run it — through `OmniEngine` (LiteRT-LM `omni/`), the
-unified C++ API behind the coming Kotlin and Swift ASR/TTS APIs. The number is
+the way an app will run it — through `OmniEngine` (LiteRT-LM `omni/`), its
+unified C++ API. The number is
 therefore a property of the bundle *and* the engine's streaming path (fixed
 windows, overlap, text merger), which is what an app ships. First capture:
 `results/raw/2026-09-25-omni-asr-wer-v1-m4max-mac/` and

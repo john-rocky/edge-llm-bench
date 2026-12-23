@@ -5,7 +5,7 @@ model item's **Benchmark** button → accelerator GPU or CPU, prefill 1,024, dec
 Continue. The screen's view model calls the LiteRT-LM Kotlin `benchmark()` once per run with a fresh engine; all runs of
 the set share one temporary cache directory, so run 1 starts with no cache files (cold) and runs 2–3 with the files run 1
 wrote, inside one app process (BenchmarkViewModel.kt 153–202 of the 1.0.20 source). The model files were placed at the
-app's download paths (sha256 read back on the phone = the files of the two bugs: `gemma-4-E2B-it.litertlm`
+app's download paths (sha256 read back on the phone: `gemma-4-E2B-it.litertlm`
 18193810…, `gemma3-1b-it-int4.litertlm` 1325ae36…); the app's own allowlist caps Gemma3-1B-IT at max tokens 1,024,
 which disables the screen at 1,024 + 256, so an override list with that one value at 4,096 sat in
 `/data/local/tmp/model_allowlist_test.json` for this set of runs (`../tools/model_allowlist_test.json`; the Gemma-4 entry is the

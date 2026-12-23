@@ -584,10 +584,10 @@ def queue_command(queue, body, label, hold, released=True):
     lane = os.environ.get("WEEKLY_MAC_QUEUE_LANE", "m4max")
     return [sys.executable, str(queue), "add", "--lane", lane, "--kind", "bench",
             "--label", label, "--hold-max", str(hold), "--mem-need", "24",
-            # The queue's status board shows this note as the entry's owner; COMPARE_OWNER names the caller.
+            # The note names who queued the entry: COMPARE_OWNER.
             "--note", f"{os.environ.get('COMPARE_OWNER') or 'compare.py (owner not named: set COMPARE_OWNER)'}"
                       f": same-bits comparison {label}",
-            # The host queue asks every timing which speed work it serves; this one lines up runtimes.
+            # The queue wants a purpose for each entry.
             "--part", f"lineup:same-bits comparison of one model across runtimes ({label})",
             # Arms from the model list are released builds and public files; a --file override is not.
             *(["--released-only", "every arm runs the pinned released engine on a public model-list file"]

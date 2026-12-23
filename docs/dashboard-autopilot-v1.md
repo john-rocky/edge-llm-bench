@@ -1,6 +1,6 @@
 # Dashboard autopilot v1 — what follows a sitting: check, commit, page
 
-Status: written 2026-10-18 (stage 2 of the bench-autopilot lane; stage 3a, the regression
+Status: written 2026-10-18 (stage 3a, the regression
 response, the same day: §8; stage 4, the Developer Device Platform weekly slot, the same day: §9;
 the protocol rules in the checker and the message guard, 2026-10-19: §11; the text screen for
 the Mac and iPhone, the same day: §12; the fast-forward of `main` before the commit, 2026-11-07: §2);
@@ -100,16 +100,16 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 - **The summary is the commit's own.** `results/summary` is rebuilt by the tree's own
   `scripts/build_summary.py` in an export of HEAD + the dirs (a temp index): never from the
   checkout's disk (other sittings' uncommitted dirs) and never from the checkout's index (another
-  lane's staged files). It equals what CI's `summary-fresh` job computes on the commit. The
+  job's staged files). It equals what CI's `summary-fresh` job computes on the commit. The
   rebuilt files are then copied into the checkout (the CLAUDE.md recipe's `cp`), until the next
-  `bench matrix` rebuilds them from the disk. A `results/summary` another lane had staged is
+  `bench matrix` rebuilds them from the disk. A `results/summary` that was staged before is
   replaced by the committed one. During a multi-commit recovery, the intermediate replay commits
   defer the summary rebuild to the final commit.
 - **The commit is the tree that was checked.** It is written from the temp index
   (`git commit-tree`), and the branch moves only if it is still at the HEAD the summary was built
-  on (`git update-ref <branch> <new> <old>`): another lane's commit in between makes it build
+  on (`git update-ref <branch> <new> <old>`): another commit in between makes it build
   again, a `bench matrix` rewriting `results/summary` on disk meanwhile cannot reach the commit.
-  The effect is `git commit -- <dirs> results/summary` without its window: other lanes' staged
+  The effect is `git commit -- <dirs> results/summary` without its window: other staged
   files stay staged, untracked files untracked, unstaged edits unstaged. The pre-commit and
   commit-msg hooks run as `git commit` runs them (`git hook run`).
 - **The message** is one line in the results commits' form: `results <date> <device display>
@@ -146,8 +146,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   and `tools/render_check.py` (`page_checks`; the four people ran before 2026-12-22 —
   check_against_bench_dashboard, check_regression, check_aa, render_check — must be there and run
   first, render_check last). A check the page repo names in `tools/nightly-skip.json` (an object of
-  file name → reason: a check that needs an input the page does not hold, such as
-  `check_e2b_post.py --post`) is not run, and the ledger's page column says so with the reason; a
+  file name → reason: a check that needs an input the page does not hold) is not run, and the ledger's page column says so with the reason; a
   skip list naming one of the four fails the page step. A check the page repo adds is run from the
   next post on, with no change here. `tools/check_independent.py` is the page's second count, by code
   that shares nothing with its builder: while the page repo does not have it, the page column says so and
@@ -171,8 +170,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_host_dir` | a folder there, `~/…` or absolute |
   | `page_clone` | where the job keeps its own clone of the page repo on this machine; it makes it from the origin of the switch's `page_repo` |
   | `page_host_min_gap_minutes` | optional: minutes between two builds, 170 without the key, so that no day has more than 8; 0 for none |
-  | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key; 30 is the recommended value: a whole build took 9 minutes on a host at a load of 30 on 24 cores, and more than 15 when the load rose to 60 |
-  | `page_host_quiet` | optional: a file on the host that says somebody needs the machine to themselves; no build starts while it exists |
+  | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key; 30 is the recommended value |
+  | `page_host_quiet` | optional: a file on the host; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
 
   - **When it builds.** For the newest commit of the bench's `origin/main`, when a path the page reads (`READS` in the
@@ -212,10 +211,10 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 - **A push carries only this step's commits.** With a push switch on, `origin/main` is fetched
   and the commit is pushed as `<sha>:main` only when `origin/main` is its ancestor and every
   commit between is one this step made, one the ledger records, or a member of a recognized linear
-  chain of results-only post commits (a shared checkout's `main` can hold another lane's unpushed
-  commit). Other commits hold the push and are named in the ledger.
+  chain of results-only post commits (a shared checkout's `main` can hold a commit that is not
+  pushed). Other commits hold the push and are named in the ledger.
 - **`main` is fast-forwarded to `origin/main` before the commit** (since 2026-11-07). Another
-  checkout's push moves `origin/main` while a sitting runs (the Windows lane's two commits at
+  checkout's push moves `origin/main` while a sitting runs (two commits from another machine at
   05:40 on 2026-11-07), and a commit on the checkout's older `main` is then no fast-forward of
   `origin/main`: the 08:07 push was refused and a person merged it. So with `push_bench` on and the
   checkout on `main`, the post fetches `origin main` first; when `main` is behind and holds no
@@ -223,7 +222,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   on that tip (ledger note `fast-forwarded main <old>..<new> (<n> commits) before the commit`), and
   the push goes through under the rule above. It moves nothing, and says why in the note (`no
   fast-forward of main <old>..<new> (<n> commits): <why>`), when `main` holds a commit `origin/main`
-  lacks (a lane's local commit, or an earlier post's whose push was refused),
+  lacks (a local commit, or an earlier post's whose push was refused),
   when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
   and its runners, by the process table; the sittings whose posts are running aside — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
@@ -313,7 +312,7 @@ everything is off`.
 carry `not sent out: this checkout has no switch.local.json`, or `not sent out: switch.local.json leaves push_bench off`.
 
 Turning a key on is a person's decision (the owner's), one key at a time; the ledger's `would …` lines are what
-each key would have done on the nights before. `ddp_weekly` goes off when another host runs the weekly DDP set (§9).
+each key would have done on the nights before. Leave `ddp_weekly` off here if another host runs the weekly DDP set (§9).
 Until 2026-12-23 the committed file itself had the pushes, the publication and the weekly slot on.
 
 ## 4. The ledger
@@ -350,7 +349,7 @@ message, as before, or stays uncommitted.
   `protocol-off` FAIL takes none: the pin bump and a re-measurement (§11).
 - The switch: each key is turned on by a person; nothing else turns it on.
 - A refused push: `origin/main` moved and the post could not fast-forward `main` to it (the
-  ledger note's `no fast-forward …: <why>`), or the checkout's `main` holds another lane's commit —
+  ledger note's `no fast-forward …: <why>`), or the checkout's `main` holds a commit the post did not make —
   rebase in a worktree, or push `<sha>:main` by hand once `git log origin/main..<sha>` lists
   only what should go.
 - The page repo with uncommitted changes, a page check FAIL: the page is not committed; the
@@ -358,15 +357,15 @@ message, as before, or stays uncommitted.
   `logs/dashboard-job/autopilot-page/`, cleared at the next post; `checks/<check>.out`).
 - Reading one reply per cell: the checker's proxies screen the replies; a PASS never stands for a
   person reading them (`docs/session-check-v1.md`, "A person reads").
-- The regression response (§8): running a bisect request and posting its draft (the GO), a retake
+- The regression response (§8): running a bisect request and posting its draft, a retake
   that stays red on the same engine build or ends `unjudged` / `abandoned` / `superseded`, a
   `red: mismatch`.
 
 ## 7. Not covered
 
 - The bisect itself and the issue: §8 writes a bisect request and the draft beside it; running the
-  request (`scripts/engine_bisect.py`, stage 3b, billed lab sessions) and posting the draft are a
-  person's GO. The Developer Device Platform weekly slot (stage 4) is §9; a red point of the lab
+  request (`scripts/engine_bisect.py`, billed lab sessions) and posting the draft are
+  done by hand. The Developer Device Platform weekly slot (stage 4) is §9; a red point of the lab
   unit and a retake on it are not covered (its rows are no page red point, §9).
 - A `.gz` log and other binary files are not scrubbed (the checker does not read them either).
 - The job's dry run prints the post command only after a preflight that passes; on a host whose
@@ -469,8 +468,7 @@ entry. Red stays and the engine label differs from the previous point's -> one p
 label, `bad` = the retake's, `verdict` = `speed:decode<=-5%` or `speed:prefill<=-5%`
 (`engine_bisect.py`'s form, with only decode and prefill supported), `route` = the lab unit of the phone's
 model on the Developer Device Platform (Galaxy S26 `ddp:m1q-36`, Pixel 8a `ddp:akita-35`; the
-iPhone and the Mac `none`), and, when `scripts/engine_bisect.py` is in the tree (stage 3b, branch
-`bench-autopilot-bisect`), the command with `--good/--bad/--cells/--row/--verdict/--route`; without
+iPhone and the Mac `none`), and, when `scripts/engine_bisect.py` is in the checkout, the command with `--good/--bad/--cells/--row/--verdict/--route`; without
 it the request says `tooling not on this branch` and stays. A Galaxy S26 CPU row carries a note:
 the m1q-36 lab units started every 2026-10-15 run with a CPU ceiling below the cpu-cap line
 (`android/ddp/devices.json`), so a CPU verdict there may give no number. Beside each request,
@@ -504,8 +502,8 @@ when a run carries a flag no reader knows: that run is in no number until the ta
 does. The state files and drafts are local (`logs/` is ignored); the retake sittings' campaigns are
 committed as any sitting's.
 
-**Where a person is needed.** Running a bisect request (billed lab sessions: the GO, after a look at
-the route and the row); posting a draft (the GO); a retake that stays red on the same engine build,
+**Where a person is needed.** Running a bisect request (billed lab sessions; look at
+the route and the row first); posting a draft; a retake that stays red on the same engine build,
 an `unjudged`, `abandoned` or `superseded` retake (read the sittings), or `red: mismatch` (check
 the page builder's series definitions and use of the shared rule).
 
@@ -539,7 +537,7 @@ firing's attached sitting, so the slot recurs every six to seven days. `--no-ddp
 the same day takes `--suffix`).
 
 **The switch.** `ddp_weekly` true in the checkout's `switch.local.json` turns the slot on (§3).
-When another host runs the weekly DDP set (stage 5's one command), set
+If another host runs the weekly DDP set, set
 it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (0 as committed) caps the sitting: the plan
 of `bench matrix --ddp --dry-run` (no gcloud, no network) counts the Device Run sessions before
 anything is billed, and a plan over the cap starts nothing (exit 2).
@@ -576,7 +574,7 @@ every DDP dir (an execution-level `logcat.txt` fails). A DDP dir without one (a 
 2026-10-16 pass) stays `not-job`. The DDP short-chat records name the budget the route passes
 (`--max_output_tokens=128`, `conditions.outputTokenBudget`) and `litert_lm_main` decodes past it
 (b6ddcb2c on v0.16.0, the same on v0.18.0); the attached route's records name none, so `gen-budget`
-meets the DDP short-chat cells only (ROUND5).
+meets the DDP short-chat cells only.
 
 **The page.** The page's `STAND_IN` puts the lab unit's GPU rows into the Galaxy S26 panel's GPU
 cells while its sitting is the newest (marked lab, the unit on hover); its CPU rows never stand in:
@@ -641,9 +639,8 @@ autopilot.py main()
 **Where it departs from the job.** Each is a wrapper in `scripts/autopilot.py` around the job's
 functions (`job_overrides`); `scripts/dashboard_job.py` is unchanged.
 
-- The switch's `ddp_weekly` is not read: it turns the bench host's nightly lab-unit slot on and off
-  and goes false once another host runs the DDP set, the day this command is the route; a
-  run by hand is its own go. `ddp_max_sessions` still caps the plan before anything is billed. It is 0 as
+- The switch's `ddp_weekly` is not read: it turns the bench host's nightly lab-unit slot on and
+  off. `ddp_max_sessions` still caps the plan before anything is billed. It is 0 as
   committed, so the first run on a host needs it in that checkout's `switch.local.json` (§3).
 - `--project` / `--bucket` reach `bench matrix --ddp` as `BENCH_DDP_PROJECT` / `BENCH_DDP_BUCKET`:
   the job's plan and run pass neither flag, and `bench matrix --ddp` reads the variables when its
@@ -666,14 +663,13 @@ for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and no
 
 **Left out on a host of its own.**
 
-- The private dashboard page: the post builds it only where the switch's `page_repo` holds a `build.py`;
+- The dashboard page: the post builds it only where the switch's `page_repo` holds a `build.py`;
   elsewhere its line reads `skipped: no build.py in <dir>`.
 - The pushes and the publication: off as committed (§3), so the commit stays in the clone and the ledger's
   `push_bench` column says what would have been pushed. A host that sends its results to its own `origin` sets
   `push_bench` true in its `switch.local.json`; with no page repo there is no page commit to push.
 - Retakes: a red point's retake is a sitting of the bench host's attached phone, run by its job.
-- The bisect: a request's command runs `scripts/engine_bisect.py` (stage 3b, branch
-  `bench-autopilot-bisect`, on top of PR #4's LiteRT-LM Android builds from a git ref); without the
+- The bisect: a request's command runs `scripts/engine_bisect.py`; without the
   tool in the checkout the screen says so.
 - Red points of the sitting itself: a lab unit's rows make no series of the page's rule (m1q-36's
   are the page's stand-in rows, which its regression leaves out; akita-35's device is not one of
@@ -681,11 +677,10 @@ for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and no
 
 **From a clean Ubuntu 24.04 container** (2026-10-18, colima's `ubuntu:24.04`, aarch64):
 README steps 1 and 2 (the gcloud CLI by Google's apt
-route, the venv, the release asset), this branch cloned from a bundle of a checkout (GitHub does not hold the
-branch), git's identity set (without it `git commit-tree` stops: "unable to auto-detect email address"), the model's
+route, the venv, the release asset), the repository cloned from a git bundle, git's identity set (without it `git commit-tree` stops: "unable to auto-detect email address"), the model's
 Hugging Face cache entry copied in (huggingface_hub 2.2.0 read the 1.8.0 layout and downloaded nothing);
 `./bench doctor --platform ddp` ready; the selftests with the system python3 and no `huggingface_hub`; the README line
-above as the dry run (no gcloud command); then two billed sittings on `akita-35`, with bench-autopilot's gen-budget
+above as the dry run (no gcloud command); then two billed sittings on `akita-35`, with the gen-budget
 allow-list line (63ec5615) and its `.gitignore` line for an execution's own `logcat.txt` (6e3d5908) applied in the
 clone: the first's job FAILED on its unit before its second run (held FAIL, nothing committed; why the run stopped is
 not known from the pulled files), the second PASSED, was committed in the clone and came out as a bundle.

@@ -1,6 +1,6 @@
 # RESULTS — Galaxy S26, PyPI litert-lm-api 0.19.0 Android wheel (2026-10-29)
 
-Generated on 2026-11-01 by the lane's `summarize.py` from `logs/s26/` of this dir (its only arithmetic: the median over runs and processes, and the new-vs-compared ratio). The output follows as printed, its device header line with this dir's path.
+Generated on 2026-11-01 by the harness's `summarize.py` from `logs/s26/` of this dir (its only arithmetic: the median over runs and processes, and the new-vs-compared ratio). The output follows as printed, its device header line with this dir's path.
 
 ```
 

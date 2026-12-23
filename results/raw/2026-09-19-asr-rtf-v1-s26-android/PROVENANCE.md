@@ -13,8 +13,8 @@ stdout/stderr stream is under `logs/`; the driver's own logs are `logs/driver_si
 Samsung Galaxy S26 `SM-S942Q` (`m1q`, SoC `SM8850`), Android 16, security patch 2026-06-05,
 adb serial `<serial>`, USB, screen on, charging over USB (battery 100 %, status full),
 no CPU frequency cap (`scaling_max_freq` = `cpuinfo_max_freq`: 3,628,800 kHz × 6, 4,742,400 kHz × 2),
-no `taskset`. Hand-over from the Qwen3-TTS session at 06:59 (its phone work ended 06:27, its
-sample app force-stopped): battery 32.6 °C, thermal status 0. Gate before every launch:
+no `taskset`. At 06:59:
+battery 32.6 °C, thermal status 0. Gate before every launch:
 thermal status 0 and battery ≤ 36.0 °C (`dumpsys thermalservice` / `dumpsys battery`), waits
 logged; the temperatures before and after each launch are in `metrics.batteryTemp{Initial,Final}C`
 and `provenance.deviceBefore/After`. No other adb client used the phone (checked before the
@@ -22,8 +22,8 @@ session).
 
 ## Instrument
 
-The same LiteRT-LM `main` commit as the Mac leg, `1dadd00c2a2363f275e713cfebab5fa9b96c6226`
-(`~/code/litert-lm-1dadd00c-wt`), built for the phone:
+The same LiteRT-LM `main` commit as the Mac leg, `1dadd00c2a2363f275e713cfebab5fa9b96c6226`,
+built for the phone:
 `ANDROID_NDK_HOME=~/Library/Android/sdk/ndk/28.2.13676358 bazelisk build --config=android_arm64
 --enable_platform_specific_config //omni/asr:asr_runner`, bazel 7.6.1, 06:53:44–06:55:44 JST,
 2,980 actions, exit 0 (`logs/bazel_asr_runner_android.log`). GPU libraries = the LFS objects of

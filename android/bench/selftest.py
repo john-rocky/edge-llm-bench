@@ -641,8 +641,7 @@ OFF_TASK = ("Please share the document you want summarised and the questions you
             "it, and I will answer each of them in order with short explanations.")
 
 # A llama.cpp side build's consoles, the forms of the 2026-10-07 Galaxy S26 smoke of
-# b11469-snapdragon (Qwen3 0.6B Q4_K_M; the launch logs are outside this repo, in the
-# run notes): llama-bench -o json on HTP0, verbatim from its first line to the JSON's
+# b11469-snapdragon (Qwen3 0.6B Q4_K_M): llama-bench -o json on HTP0, verbatim from its first line to the JSON's
 # end — the Hexagon registry's "FASTRPC_GET_DOMAINS[0]" line comes before the array — and
 # the chat tool's device lines at -lv 4 per device, timestamp prefixes included.
 BENCH_HTP0 = """ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
@@ -780,7 +779,7 @@ SIDE_LINES = {
 # litert_lm_advanced_main (LiteRT-LM main of 2026-08-21) on the Galaxy S26 — the settings echo
 # of its runs with the hardware KV-cache update off (2026-09-08), the registry, dispatch and
 # DispatchDelegate lines of its AOT benchmark runs (2026-08-23), both on Gemma 3 270M bundles
-# (logs outside this repo) — with this model and the runner's engines dir in the
+# — with this model and the runner's engines dir in the
 # paths. LiteRT logs the NPU's registration failure for every environment after the first
 # one: a healthy run has it.
 NPU_ENG = "/data/local/tmp/llmbench/engines/main-20260821-selfbuilt"
@@ -1624,7 +1623,7 @@ def main():
             fh.write(f"android litert-lm fake/model long-context-2048-gen256 backend=gpu "
                      f"context-tokens={ctx} file={litert_model}\n")
     # Wide spread would trigger a legacy retry; round mode must keep the
-    # original rounds intact and leave admission to the session reviewer.
+    # original rounds intact and leave admission undecided.
     schedule([100.0, 25.0, 25.0, 25.0, 5.0, 5.0, 5.0, 100.0])
     # sitting mode sets BENCH_ROUND_WAKEFULNESS from its per-round dumpsys read
     # (it also pins the engine sha, which the fake binaries cannot match); the

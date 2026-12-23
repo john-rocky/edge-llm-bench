@@ -1,6 +1,6 @@
 # Measurement methodology
 
-How every number in [`RESULTS.md`](../RESULTS.md) is defined, sampled, and reported.
+How every number in [`results/summary/`](../results/summary/) is defined, sampled, and reported.
 
 ## Wall clock
 

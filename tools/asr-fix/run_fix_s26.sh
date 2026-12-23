@@ -22,7 +22,7 @@
 #        b-l4f LiteRT CPU 30 s, tdt_fix=true, burst, S32 stride (asr-burst-v1's burst set since 16:1x)
 #        b-l5f LiteRT GPU 30 s, tdt_fix=true, burst, S32 stride
 #        b-l4  LiteRT CPU 30 s, tdt_fix=false, burst, S16 stride (the off control: its first 20 rows)
-#        b-l3f LiteRT NPU 5 s (the card's SM8850 AOT file), tdt_fix=true, burst, S32 stride (LANE §0 amendment 7)
+#        b-l3f LiteRT NPU 5 s (the card's SM8850 AOT file), tdt_fix=true, burst, S32 stride
 # <set>: S4 (l4f) | S32 (b-l4f, b-l5f) | S16 (b-l4) | first<N> (the first N rows of the arm's stride, measured) |
 #        smoke<N> (the same rows, a check run) | warm<N> (the same rows, a later load)
 # [label]: cold | warm for the header; default = cold for the first process of a model and

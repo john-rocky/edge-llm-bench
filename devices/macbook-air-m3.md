@@ -32,5 +32,5 @@ for the Phase-2 macOS app target (tracked in
 
 ## Results
 
-See the runtime/model rows in [`../RESULTS.md`](../RESULTS.md) filtered
+See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered
 to `MacBook Air M3`.

@@ -30,8 +30,7 @@ llama.cpp (b8999 `llama-cli -t 4`) — the control arm, `cold-process`:
 |---|---|---|---|---:|---:|
 | Qwen3-4B Q4_K_M | 7.5 [7.2–7.6] | 7.5 [7.2–7.5] | 7.4 [7.2–7.5] | −0.0 % | −1.3 % |
 
-Prefill 8.8 → 8.8 → 8.9 tok/s; peak RSS (sampled VmHWM) 5,207 → 5,454 → 6,035 MiB. (Per-arm ladders on purpose: the public
-repo carries single-arm facts.)
+Prefill 8.8 → 8.8 → 8.9 tok/s; peak RSS (sampled VmHWM) 5,207 → 5,454 → 6,035 MiB.
 
 ## Reading
 

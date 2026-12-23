@@ -255,7 +255,6 @@ public final class CoreAIRuntime: LLMRuntime, @unchecked Sendable {
     /// in the graph. The `_tbl` decode graph gathers it in-graph from two static inputs
     /// (`ple_table` = int8 rows, `ple_scale` = per-row f32), mmap'd no-copy and bound on every
     /// encode. We side-load them next to the bundle under `ple/`. Returns [:] for non-PLE models.
-    /// Adapted from `~/code/coreai/ondevice/GemmaPLEBench` (the reference that benched E4B on device).
     ///
     /// Requires the patched engine: `StaticInputBuffer` / `EngineOptions.staticInputBuffers` are
     /// not part of Apple's released coreai-models.

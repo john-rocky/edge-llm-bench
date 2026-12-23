@@ -1,21 +1,21 @@
-# Catalog X2, Galaxy S26: Gemma 4 E4B GPU benchmark at three context sizes, second set of runs (2026-10-12, 08:07–08:48 JST)
+# Galaxy S26: Gemma 4 E4B GPU benchmark at three context sizes, second set of runs (2026-10-12, 08:07–08:48 JST)
 
-This second set of E4B runs for the catalog's X2 entry on the S26 used LiteRT-LM v0.16.0 on the OpenCL GPU. It used a
+This second set of E4B runs on the S26 used LiteRT-LM v0.16.0 on the OpenCL GPU. It used a
 ≈2K-token prompt (task `long-context-2048-gen256-noref`, 1,654 prompt tokens) and a fixed
 256-token answer, with key-value (KV) cache capacity set to 2304 / 4096 / 8192 (`--max_num_tokens`). The first set of runs is in
 `../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (06:51–07:31, four complete rounds). The results are shown
 side by side because device performance can drift between sets of runs. Each set has its own reference measurement.
 
-**PARTIAL: 4 complete rounds of the 6 asked.** Round 5 stopped at the deadline for this set of runs (hold start + 2,520 s):
+**PARTIAL: 4 complete rounds of the 6 planned.** Round 5 stopped at the deadline for this set of runs (phone session start + 2,520 s):
 launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a failed launch (see Exclusions).
 
 ## Protocol and environment
 
-- Device: Galaxy S26 SM-S942Q (`<serial>`, SM8850, Android 16), USB, no CPU mask. One hold of the shared phone
-  (`s2_npu_sweep/.device_hold`), 08:06:24–08:48:33. No reboot: `/proc/uptime` 169,082 s at the hold's head,
+- Device: Galaxy S26 SM-S942Q (`<serial>`, SM8850, Android 16), USB, no CPU mask. One phone session,
+  08:06:24–08:48:33. No reboot: `/proc/uptime` 169,082 s at the phone session's start,
   171,592 s at its end (`../2026-10-12-catalog-x2-s26-android/device-state/hold4-{start,end}.txt`, `UPTIME.txt`).
 - Engine: `litert_lm_advanced_main` v0.16.0 (sha256 e5de2d90…, the `android/engine-pins.json` pin; every record's
-  witness), the flat engine directory's eight v0.16.0 files and llama-cli hashed equal to the pins at the hold's head
+  witness), the flat engine directory's eight v0.16.0 files and llama-cli hashed equal to the pins at the phone session's start
   and end. Bundle: `litert-community/gemma-4-E4B-it-litert-lm` `gemma-4-E4B-it.litertlm` (wNa8o8, sha256 0b2a8980ce…,
   3,659,530,240 B; the same bytes as the first set of runs), pushed by the harness at the first E4B launch.
 - Launch: `--backend=gpu --input_prompt_file=… --max_num_tokens=<2304|4096|8192> --max_output_tokens=256
@@ -36,8 +36,8 @@ launch 17 (anchor) and 18 (E4B 2304) are stored, launch 19 (E4B 4096) is a faile
   105.6 tok/s (5 % rule).
 - Screen: off for the whole set of runs (`stay_on_while_plugged_in 0`, KEYCODE_SLEEP; every record `conditions.screen`
   Dozing, every round's mWakefulness Dozing). Restored to stay_on 15 / Awake after the set of runs.
-- Start: the hold's head read Thermal Status 0 with HAL Current BAT 36.2 / SKIN 37.0 / AP 38.1 °C and capped CPU
-  ceilings (policy0 3302.4 / 3628.8, policy6 3648.0 / 4742.4 MHz; the previous holder had just released). After the
+- Start: the phone session's first reading was Thermal Status 0 with HAL Current BAT 36.2 / SKIN 37.0 / AP 38.1 °C and capped CPU
+  ceilings (policy0 3302.4 / 3628.8, policy6 3648.0 / 4742.4 MHz; the phone had just been in use). After the
   screen went off, the cool-start check (Thermal Status 0 and HAL Current BAT ≤ 36.0 °C) passed at its first read,
   08:06:57: BAT 35.9, SKIN 36.8, AP 38.3 °C. run_cell's CPU-cap gate still found the ceilings capped before the first
   launch (the anchor) and waited ≈10 s; that launch ran uncapped.

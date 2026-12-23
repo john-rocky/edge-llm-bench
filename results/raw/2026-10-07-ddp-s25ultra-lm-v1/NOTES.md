@@ -113,8 +113,7 @@ and 24 % in decode, so the cell was run again. Today's session spreads 52 % and 
 
 - `ddp-session/<session>/<backend>-pa3q-35/`: `metrics.pb` (as pulled), `metrics.pb.txt` (`protoc --decode
   litert.lm.proto.LitertLmMetricsList`, protos at LiteRT-LM v0.17.0), `provenance.txt` (as pulled),
-  `logcat-process.txt` (the logcat lines of the binary's two processes; the full logcat stays in
-  `gs://<project bucket>/litert-cli/sessions/<session>/` and in `~/.cache/litert-cli/ddp/`).
+  `logcat-process.txt` (the logcat lines of the binary's two processes).
 - `collected/sessions.jsonl`: `collect_lm.py`'s rows, one per cell with a number (its `measurements-lm.jsonl`,
   renamed). `collected/first-process.jsonl`: `tools/gather.py`'s read of each first process.
   The rows sit one directory down on purpose: `scripts/build_summary.py` reads `results/raw/<campaign>/*.jsonl` as
@@ -136,7 +135,7 @@ decoded text, and these are medians of a benchmark-mode loop without text.
 
 Purpose: the morning's Gemma 4 E2B gpu session (session-0d1cde8d, five iterations) steps down inside the measured
 process (first process 44.62 tok/s decode, then 30.71 → 26.61 → 26.26 → 26.39 → 26.33), and the table's median is
-the lower level. Two more billed sessions of the same cell — same bundle, CLI, binary, device pool and defaults, only
+the lower level. Two more sessions of the same cell — same bundle, CLI, binary, device pool and defaults, only
 `--num-iterations 1` and `--num-iterations 2` — show what one and two cycles report. The 1-iteration session also
 carries `--warmup-runs 0`, which the CLI requires for the pair and which only sets the printed medians' range (the
 binary's arguments in `provenance.txt` are the defaults plus `--num_iterations=1`).
@@ -193,11 +192,11 @@ C −9 %, DDP −25 % at cycle 2), is not established. No error line, all six pr
 `thermal.tsv`, `table-cycle-drop.md`, `tools/`). Not in `table.md`, not in `results/summary`.
 
 Rounds 2 and 3 (same day, 16:30–16:45 JST; `s26-cycle-drop/round2-flags/`, `round3-control5/`): with the phone
-quiet (screen dozing, no other session on it) eight 3-cycle processes of the same arguments — a control, one with
+quiet (screen dozing, no other use of it) eight 3-cycle processes of the same arguments — a control, one with
 `--sampler_backend=cpu`, one with `--max_num_tokens=2048`, and five more controls 60 s apart — all hold 44.3–45.5 in
 cycle 1 and 44.8–47.8 in cycles 2–3 (GPU 1300 MHz, 90–92 % busy; 83–86 % with the CPU sampler). The drop therefore
 is not inherent to the binary and bundle, and the two flags separate nothing because the control did not drop. The
-two round-1 processes that dropped ran while another session drove the phone's screen without the hold
+two round-1 processes that dropped ran while another app was in use on the phone's screen
 (screenshots of a foreground app two to seven times a minute from 16:00 to 16:28 JST, touch events, redraws, screen
 on); that activity is absent from every round-2 and round-3 window. It is a lead (B2 was fast with the same activity
 in its window), not an established cause; the slow cycles' signature — GPU at full clock and 99 % busy against
@@ -216,7 +215,7 @@ against the cached median). A process at 4096 started with the caches written at
 
 ## Gemma 4 E2B at `--max-num-tokens 4096`, one cycle, gpu and cpu (iter-check/table-aligned.md, 2026-10-08 02:37–02:58 JST)
 
-Two billed sessions on pa3q-35 with `--num-iterations 1 --warmup-runs 0 --max-num-tokens 4096` (an app that sets
+Two sessions on pa3q-35 with `--num-iterations 1 --warmup-runs 0 --max-num-tokens 4096` (an app that sets
 no limit gets the engine default, 4096 when the bundle carries none; this binary picks 1280 on its
 own without the flag, round 4). gpu (session-e60522b0, S938U1UEU2AYD9): first process (cold) 2710.0 tok/s prefill /
 45.11 decode / TTFT 0.400 s / init 5720 ms / 746.6 MB; measured process (caches present) 2996.2 / 44.70 / 0.364 s /
@@ -230,5 +229,5 @@ Round 6 (2026-10-08 03:19–03:53 JST): two more gpu and two more cpu sessions a
 cpu; all passed at the first try), so `iter-check/table-aligned.md` now holds three sessions per backend with medians
 and spreads. gpu cold prefill 2710.0 / 2937.3 / 2798.6 (median 2798.6, spread 8.4 %), cached 2996.2 / 3027.8 / 2914.0
 (median 2996.2, spread 3.9 %); gpu decode 44.70–45.57 cold, 43.96–47.07 cached. cpu cold prefill 326.4–339.1 (median
-329.3), cached 305.2–313.5 (median 305.3); cpu decode 34.0–35.4; 4 threads. Sessions session-76bb31e7 and
-session-93c1148a (gpu), session-20550b6d and session-ca7670c5 (cpu). Bucket inputs back to 11,680,278,877 bytes.
+329.3), cached 305.2–313.5 (median 305.3); cpu decode 34.0–35.4; 4 threads. The files of the four
+sessions are in `iter-check/ddp-session/`.

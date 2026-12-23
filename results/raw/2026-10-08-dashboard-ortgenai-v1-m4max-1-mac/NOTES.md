@@ -1,4 +1,4 @@
-# 2026-10-08 ONNX Runtime GenAI dashboard cells, Mac Studio M4 Max — Qwen3 0.6B / 1.7B (round r4-mac, window 1)
+# 2026-10-08 ONNX Runtime GenAI dashboard cells, Mac Studio M4 Max — Qwen3 0.6B / 1.7B (part 1)
 
 The eight Mac rows of `matrices/dashboard-ortgenai-v1.cells` for Qwen3 0.6B and 1.7B (short-chat and
 long-context-1024-gen256, the CPU EP and the WebGPU plugin EP, context-tokens 2048), through
@@ -10,14 +10,14 @@ The Qwen3 4B cells: `../2026-10-08-dashboard-ortgenai-v1-m4max-2-mac` (same wind
 ## Machine and window
 
 - Mac Studio M4 Max (Mac16,9, 16 CPUs, 128 GB), macOS 27.0 (26A428).
-- One Mac quiet window held both ORT campaigns of the sitting: lock label `ortgenai-r4-mac-1 ortgenai-r4-mac-2`,
+- One Mac quiet window held both ORT campaigns of the sitting,
   2026-10-08 23:33:41 – 2026-10-09 00:07:47 JST. This campaign ran 23:35:30–23:43:28; `conditions.hostQuiet` is
   true and `provenance.hostBefore.snapshot.quietWindow` names the window in every record.
 - Machine state: the Xcode GUI app (one process, open since 10:44 that day) used about half a CPU core through
-  the window (48.8–61.4 % at 23:34, 23:48 and 00:07); mediaanalysisd was stopped (state T, 0 % CPU) by another
-  session before the window; load1 6.1 at the window's start. The quiet bar of this sitting left the Xcode
-  process out and counted another process as busy only at ≥ 50 % CPU in two samples 20 s apart (with the lock
-  empty, load1 ≤ 8 and no other capture process, three polls in a row).
+  the window (48.8–61.4 % at 23:34, 23:48 and 00:07); mediaanalysisd was stopped (state T, 0 % CPU)
+  before the window; load1 6.1 at the window's start. The quiet bar of this sitting left the Xcode
+  process out and counted another process as busy only at ≥ 50 % CPU in two samples 20 s apart (with
+  load1 ≤ 8 and no other capture process, three polls in a row).
 
 ## Engine and models
 

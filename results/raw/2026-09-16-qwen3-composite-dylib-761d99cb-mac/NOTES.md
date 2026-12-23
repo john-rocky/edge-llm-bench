@@ -18,7 +18,7 @@ decode tok/s = `Decode Speed` (256 tokens after the prefill), TTFT = `Time to fi
 | Qwen3-4B, 9 flags (`c65779e9…`) | 31,744 / 256, 32768 | 471 / 471 | 43.5 / 44.0 | 67.4 |
 | Qwen3-4B, 9 flags | 1,024 / 256, 1280 | 1,645 / 1,638 | 105.8 / 108.0 | 0.63 |
 
-The rows above are the nine-flag bundles (no `sdpa_transposed`, no `qkv_norm_rope`) on an M4 Max, so they are the protocol check and the "before" for this Mac.
+The rows above are the nine-flag bundles (no `sdpa_transposed`, no `qkv_norm_rope`) on an M4 Max, so they are the baseline for this Mac.
 
 Void rows (11-flag bundles on the release dylib; the same 28 / 108 `gpu_model_builder.cc:3897` shape mismatches as
 09-11 and token-salad output, `logs/rel_*_11_run.log`; recorded, not measurements): 0.6B 1,024/256 prefill 9,777,
@@ -38,7 +38,7 @@ graph runs faster; the kernels at the v0.17.0 pin execute it wrong.
 
 A `libLiteRtMetalAccelerator.dylib` built at LiteRT `761d99cb` (or the ML Drift source archive the WORKSPACE expects). The
 run dir, the tag-built CLI, the bundles and `scripts/leg.sh` are unchanged; drop the dylib in `run-761d99cb/` and re-run
-`scripts/run_all.sh`. LiteRT head is off the table until the exporter change lands (fused FA2 prefill kernel
+`scripts/run_all.sh`. LiteRT head does not work with the exporter used here (fused FA2 prefill kernel
 + old exporter = wrong output without an error).
 
 ## 8-question gate (release dylib, this binary; `logs/gate8q_*.json`, `logs/gates_driver.log`)

@@ -31,7 +31,7 @@ compile inside the first chunk (`logs/…whisper…_cpu_run1.stderr.log`: a seco
 Host: no CPU speed limit at any launch (`pmset -g therm`); foreign processes ≥20 % CPU at
 launch time are in each record (`provenance.hostBefore.others`): a Chrome renderer
 (78–86 %) on 7 of the 24 launches, Spotlight / `mediaanalysisd` indexing the freshly
-written WAVs on 4, a sibling session's Python (42–99 %) on 2. The affected launches sit
+written WAVs on 4, another Python process (42–99 %) on 2. The affected launches sit
 inside their cells' ±1 % — the runs are 4-thread and the host has 16 cores.
 
 ## Findings
@@ -48,7 +48,7 @@ inside their cells' ±1 % — the runs are 4-thread and the host has 16 cores.
    - the **f32 file on GPU aborts** in `CompiledModel::Create` →
      `DelegatePrepare()` → `ReplaceNodeSubsetsWithDelegateKernels` (`probes/ms_f32_gpu.err`,
      twice); the same f32 file on CPU reads 0.31 (better than i8's 0.44 — the
-     i8 encoder costs accuracy on CPU too, as the 2026-08-07 card work found).
+     i8 encoder costs accuracy on CPU too).
    So the i8 file compiles on Metal (its DRQ decoder ops presumably fall back to
    XNNPACK) but the state that crosses windows — the 64-token buffer the decoder
    re-scores each step, or the encoder output buffer — is not what the CPU path sees.

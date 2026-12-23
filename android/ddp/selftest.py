@@ -2620,7 +2620,7 @@ def check_scrub(tmp):
     except ValueError:
         refused = True
     ok(refused and open(f1, "rb").read() == after1, "scrub_file refuses a raw dir that is the file's own directory")
-    # the CLI (./android/ddp/scrub.py --raw-dir <dir> <file>...): the supervisor's route for files outside a pull
+    # the CLI (./android/ddp/scrub.py --raw-dir <dir> <file>...): the route for files outside a pull
     f2 = os.path.join(d, "b", "logcat.txt")
     f3 = os.path.join(d, "b", "run2_logcat.txt")
     write(f2, FAKE_LAB_LOGCAT + FAKE_LAB_EXEC)

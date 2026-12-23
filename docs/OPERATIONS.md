@@ -1,6 +1,6 @@
 # Operations — running this repo as a standing benchmark
 
-The runbooks a team needs to operate this repo continuously: release
+The runbooks to operate this repo continuously: release
 regressions, adding models/arms/devices, and the parts that stay manual. The
 measurement rules live in `methodology/fairness-rules.md` (11 rules + the
 working-rule slug table); this file is only *how to run the machine*.
@@ -132,7 +132,7 @@ loudly instead of rebuilding the summary and looking like a capture.
    it, then run `scripts/parity_gsm8k.py --which int4 --n 100` for the pinned
    checkpoints and diff with `scripts/regression_diff.py quality
    --candidate-dir <fresh reports>` (>2-3 pt drop at n=100 is real;
-   budget/mode mismatches refuse to score — budget-mode-rule). The archive
+   budget/mode mismatches refuse to score). The archive
    repo's `./reproduce mac gsm8k-e2b-yardstick --regress` wraps the same flow
    with the published Gemma-4 baselines.
 5. Commit the new campaign dir + regression report + regenerated summary/
@@ -182,7 +182,7 @@ upstream; evidence in the campaign's records + `diagnostics/`):
   mid-conversation `FAILED_PRECONDITION`. → #3444.
 - Structured think-prefix bundles (granite-4.2-3b): history re-render keeps
   the pre-opened `<think>` unclosed and drops the thought, so coherence
-  collapses silently at ANY turn cap — verified with the cap-1024 probe and
+  collapses silently at ANY turn cap — verified with a run capped at 1,024 tokens and
   `yardstick debug-render`. → #3445. Reproduced on Android (S26, gpu,
   2026-09-01 baseline): degenerate from turn 2, 32 of 46 turns, history
   growing ~29 KV tokens/turn — the collapse is in the shared template
@@ -251,7 +251,7 @@ again; nothing pending exits 0 with no ledger line. `--dry-run` prints the
 choice with every device's state and the chosen device's plan, and is the way
 to see what tonight's firing would do.
 
-The sitting: preflight (attached, unlocked, not held by a sibling lane, no
+The sitting: preflight (attached, unlocked, not held by another process, no
 foreign engine process, storage, host runner idle) → on a phone whose
 schedule entry carries `reboot_before` (the Pixel 8a), a reboot under the
 hold when its uptime is past the limit, with memory figures logged before
@@ -358,7 +358,7 @@ ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/
    the jobs: the platform runs a session's jobs side by side (8 units at once
    on 2026-10-15), so the wall time is near the longest job, not the sum.
    On a fresh host the models show `"uncached"`; the billed run downloads them.
-2. **GO.** The project owner approves the spend before anything is posted:
+2. **Spend.** Look at the spend before anything is posted:
    how many sessions (one POST each), how many jobs, `executionTimeout` per
    job, and the bytes to upload (`uploadBytes`; objects already in the bucket
    are not uploaded again).
@@ -373,7 +373,7 @@ ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/
    The campaign dir is `results/raw/<date>-ddp-<id>-android/`. `bench` starts
    the driver by its full path, so `pgrep -f "$PWD/android/ddp/run_ddp.py"`
    finds this checkout's driver (a bare `bench matrix` pattern also matches
-   other lanes' drivers). The exit code is 0 when every run is clean, 1 when a
+   other drivers). The exit code is 0 when every run is clean, 1 when a
    run is not (`app-path-android/FAILURES.txt`) or the driver stopped on an
    error it prints (a sha mismatch; a 4xx answer, kept in `ddp/error-<n>.json`),
    2 when it refused to start (no android rows in the file, or the campaign
@@ -452,7 +452,7 @@ Cost: the device time is in the session report's job and execution
 in the project's billing. The session's output folder in the Cloud Console is
 `https://console.cloud.google.com/storage/browser/<bucket>/automation/sessions/<session id>/`.
 
-A person decides: the GO for every billed session, a pin bump and the release
+Done by hand: every billed session, a pin bump and the release
 asset that goes with it (the driver pushes the tag `android_pins` names, and
 only after the sha check), and any cleanup of the bucket (the driver never
 deletes; inputs stay under `automation/inputs/edge-llm-bench/`, session
@@ -475,8 +475,7 @@ outputs under `automation/sessions/`).
    with `GSM8K_MODEL_ID=<catalog id>` and `GSM8K_QUANT=<label>` so the report
    carries the join key (quality<->speed joins on model_id + runtime +
    thinking). Validate answer extraction on a few items first — chat-template
-   and thinking-mode defaults differ per arm (budget-mode-rule; checklist in
-   the knowledge repo).
+   and thinking-mode defaults differ per arm.
 5. Android: the cells line IS the registration (HF repo id + `file=` for GGUF
    quant choice). Nothing else to edit. `file=` also accepts a LOCAL PATH for
    side-loaded artifacts (a conversion not published on HF): the driver pushes
@@ -542,8 +541,7 @@ outputs under `automation/sessions/`).
   is dataless, and a process that opens it headlessly gets `EDEADLK` (errno 11,
   surfaced by the engine as "malformed metadata.json … couldn't be opened").
   The 2026-09-21 and 09-22 Mac sittings lost all three Core AI cells this way
-  after the 2026-09-19 disk cleanup evicted the bundle folders and moved the
-  weights to the archive HDD behind symlinks. Since 2026-09-25 the runner's
+  (evicted bundle folders). Since 2026-09-25 the runner's
   default `BENCH_COREAI_MODELS_DIR` is `~/.cache/edge-llm-bench/CoreAIModels`
   (a full local copy, no symlinks); a disk cleanup must leave that folder
   alone — the weekly job reads it.
@@ -560,20 +558,20 @@ outputs under `automation/sessions/`).
   `results/raw/`, and the Mac's next sitting (2026-11-08 02:30) was admitted against its anchor
   and held as `reference-uncommitted`. Move a timed-out sitting's dirs out as well before the
   device's next sitting.
-- **A phone is shared with other lanes.** Before any Android capture, check
-  the campaign flock, the conversion lane's hold file
-  (`~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.<device>`),
+- **A phone can be in use.** Before any Android capture, check
+  the campaign flock, the phone's hold file
+  (`hold` in `ops/dashboard-v1/schedule.json`),
   and the phone's own process list for a foreign `litert_lm*`/`llama*`; a
   concurrent benchmark reads as a collapsed anchor (0.4-2.7 tok/s for 31,
-  2026-09-05) and contaminates the other lane too. Take the hold file for
+  2026-09-05) and contaminates the other run too. Take the hold file for
   the campaign and release it after.
 - **adb can lose a phone that re-enumerated on USB.** After a power or hub
   blip the phone is back in `ioreg -p IOUSB` but not in `adb devices`, and
   the adb server does not recover on its own (Pixel 8a, 2026-09-08 anchor
-  probe: invisible for over two minutes). `adb kill-server && adb start-server`
+  run: invisible for over two minutes). `adb kill-server && adb start-server`
   brings it back at once, but the restart refuses connections for about a
   second ("cannot connect to daemon"): a `run_cell.py` probing adb at that
-  instant dies with a traceback and that cell is lost (the probe's LiteRT
+  instant dies with a traceback and that cell is lost (that run's LiteRT
   anchor lost its third run this way; the campaign moved on and the gate
   and admission judged the real records). Restart only between cells or
   after the current cell has already failed — a cooldown is a safe moment.
@@ -628,18 +626,16 @@ outputs under `automation/sessions/`).
   cell on the Mac completes and records its runs, then yardstick aborts in
   llama.cpp's Metal teardown (`ggml_metal_rsets_free` -> `ggml_abort`, from
   `ggml_metal_device_free` in a static destructor during `exit`): b8999, and
-  b11721 the same (2026-10-19 smoke, crash reports
-  `yardstick-2026-10-19-060022.ips` / `-060518.ips`), and b12359 the same
-  (2026-11-21, `yardstick-2026-11-21-203153.ips`: the same frames); the runner
+  b11721 the same (2026-10-19 smoke), and b12359 the same
+  (2026-11-21, the same frames); the runner
   writes `FAIL` to FAILURES.txt by exit code. The rows stand.
 - **Short-chat prefill is not comparable across arms.** On a ~20-token prompt
   the prefill figure is dominated by fixed per-call overhead and ranks the
   arms differently from decode; the 1024-token task is the prefill
   instrument (methodology/protocol-gemma4.md).
 
-- **Core AI arm**: PLE models (Gemma-4 E2B/E4B) need the unpublished
-  `COREAI_STATIC_INPUTS` engine patch; a clean clone reports `unsupported`
-  and the dashboard rows are `exclude=`. Qwen3 rows run through yardstick's
+- **Core AI arm**: for the PLE models (Gemma-4 E2B/E4B) a clean clone
+  reports `unsupported`, and the dashboard rows are `exclude=`. Qwen3 rows run through yardstick's
   `CoreAIRuntime` on the Mac (since 2026-09-08) and the app on the phone —
   bundles are side-loaded (`BENCH_COREAI_MODELS_DIR`, default
   `~/.cache/edge-llm-bench/CoreAIModels/<folder>/`; staging recipe in

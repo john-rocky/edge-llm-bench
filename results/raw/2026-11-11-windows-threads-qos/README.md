@@ -2,7 +2,7 @@
 
 Engine logs of one set of runs on the PC of `2026-11-05-windows`, 12:56 to 13:11 JST on 2026-11-11. The benchmark job
 (`windows/run_job.ps1`) and the executor of commit f8716b58 started its runs from a plan written for this set of runs, not
-a cells file. Their records are outside this repository, so the summary excludes this set of runs. Each `rNN_run1.log` in `logs/`
+a cells file. The summary excludes this set of runs. Each `rNN_run1.log` in `logs/`
 holds the tool's settings echo and its rates; the engine's INFO lines carry the epoch. `logs/job.log` gives each run's
 command, start, exit and the High QoS the job set on its engine process, and names the set of runs
 `2026-11-11-windows-threads`. Each `rNN_run1.json` is what the job wrote about that run, and

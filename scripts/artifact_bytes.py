@@ -22,8 +22,8 @@ the files that make up the artifact, and where the size comes from:
 
 `bytes` is the sum over `files`. Vision towers and tokenizers are excluded where
 they are separate files (the MLX Gemma-4 optiq_vision.safetensors); a .litertlm
-or .gguf is one file and counts whole — the column is a proxy, and the
-one-pager says so. Stdlib only; no network without --refresh/--check.
+or .gguf is one file and counts whole — the column is a proxy.
+Stdlib only; no network without --refresh/--check.
 """
 import argparse
 import datetime

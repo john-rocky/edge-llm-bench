@@ -53,14 +53,14 @@ One row per launch; both iterations share launch telemetry. Wakefulness comes on
 
 ## Stored per-round environment probes
 
-| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal status before gate | lane CPU samples |
+| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal status before gate | CPU samples of other test apps |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 20:45:36.819988 | 20:45:38.438952 | Awake | 15 | 5528084 | 31.0 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 2 | 21:02:34.613584 | 21:02:36.329930 | Awake | 15 | 6412196 | 39.2 | 1 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 3 | 21:28:25.493334 | 21:28:27.162327 | Awake | 15 | 6324684 | 37.4 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 4 | 21:51:18.778279 | 21:51:20.444420 | Awake | 15 | 6448428 | 39.4 | 1 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 5 | 22:16:39.088765 | 22:16:40.728155 | Awake | 15 | 6612724 | 37.5 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 6 | 22:39:01.032558 | 22:39:02.706615 | Awake | 15 | 6709844 | 39.5 | 1 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 7 | 23:05:27.034316 | 23:05:28.699911 | Awake | 15 | 6521552 | 37.6 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
+| 1 | 20:45:36.819988 | 20:45:38.438952 | Awake | 15 | 5528084 | 31.0 | 0 | one cached app: 0.0, 0.0 % |
+| 2 | 21:02:34.613584 | 21:02:36.329930 | Awake | 15 | 6412196 | 39.2 | 1 | one cached app: 0.0, 0.0 % |
+| 3 | 21:28:25.493334 | 21:28:27.162327 | Awake | 15 | 6324684 | 37.4 | 0 | one cached app: 0.0, 0.0 % |
+| 4 | 21:51:18.778279 | 21:51:20.444420 | Awake | 15 | 6448428 | 39.4 | 1 | one cached app: 0.0, 0.0 % |
+| 5 | 22:16:39.088765 | 22:16:40.728155 | Awake | 15 | 6612724 | 37.5 | 0 | one cached app: 0.0, 0.0 % |
+| 6 | 22:39:01.032558 | 22:39:02.706615 | Awake | 15 | 6709844 | 39.5 | 1 | one cached app: 0.0, 0.0 % |
+| 7 | 23:05:27.034316 | 23:05:28.699911 | Awake | 15 | 6521552 | 37.6 | 0 | one cached app: 0.0, 0.0 % |
 
-These read-only probes were collected before launch 1, then immediately after each round-state entry during the existing 30-second cooldown. A round-start status of 1 precedes the thermal gate; every engine launch started at 0. No settings or display changes were made. Full ps/top/power/memory evidence: `logs/r9/roundNN_*.stdout`; commands and timestamps: `results/r9/round_environment.jsonl`; parsed audit: `results/r9/round_environment_audit.json`. Only cached edgezoo.qa was present in the lane-name samples, at 0.0% CPU in both samples each round. No foreign process was stopped.
+These read-only probes were collected before launch 1, then immediately after each round-state entry during the existing 30-second cooldown. A round-start status of 1 precedes the thermal gate; every engine launch started at 0. No settings or display changes were made. Only one cached test app was present in these samples, at 0.0% CPU in both samples each round. No foreign process was stopped.

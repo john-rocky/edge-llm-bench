@@ -1,7 +1,7 @@
-# 2026-11-04 sitting 3, arm A of one by-hand Pixel 11 Pro A/B (not page rows: the campaign names hold no
-# `dashboard`, so the dashboard page never reads them as a weekly sitting): sitting 2 (results/raw/2026-11-04-cpu-ab-s2-*,
+# 2026-11-04 sitting 3, arm A of one by-hand Pixel 11 Pro A/B (not dashboard rows: the campaign names hold no
+# `dashboard`, so the dashboard never reads them as a weekly sitting): sitting 2 (results/raw/2026-11-04-cpu-ab-s2-*,
 # Pixel 8a) on a second phone, the same form. Every launch of both arms builds its XNNPACK weight cache:
-# qwen306b-cpu-ab_work/slot_p11.sh deletes both arms' caches of this copy and its firstEver markers before each launch.
+# a local script deletes both arms' caches of this copy and its firstEver markers before each launch.
 # The file: litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (Hub main LFS sha256
 # bf1aba9ce8d9..., 343,490,560 B, the file of Hub commit 2670e142, 2026-10-31) as the renamed host copy of sitting 2
 # (an APFS clone of the HF cache blob, sha256 checked), so its phone copy, caches and markers are this sitting's own

@@ -44,4 +44,4 @@ A lexical screen is not a semantic review. Flagged records remain visible and do
 
 ## Full-text integrity review
 
-All 1 distinct full decoded texts were read. Their SHA identities cover all 36 LiteRT records; the per-record mapping is results/r13/text_semantic_review.json. The recorded verdicts apply the session reviewer's coherent-on-task criterion, with no completed-list or answer-correctness claim. The existing per-record lexical screen is retained above.
+All 1 distinct full decoded texts were read. Their SHA identities cover all 36 LiteRT records. The recorded verdicts apply a coherent-on-task criterion, with no completed-list or answer-correctness claim. The existing per-record lexical screen is retained above.

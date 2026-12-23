@@ -152,18 +152,16 @@ opinion says whether a non-zero WER is the seam or the speech.
 ## Fast-graph recipe row (Android, 2026-09-29)
 
 The Hub repo also publishes a second set of MTP and codec graphs, which its card
-calls the fast graphs, and the sample's branch `qwen3-tts-fast-path` (commit
-`50fb1674`, 2026-07-08, "fast MTP + split codec paths (auto-selected when
-present)") teaches the Android app to use them. The second android row of `matrices/tts-rtf-v1.cells`
+calls the fast graphs. The second android row of `matrices/tts-rtf-v1.cells`
 (`recipe=mtp-folded-int8-codec-split`) measures that path; same task id, text,
-voice, language, frame cap, talker and audio check as the default row.
+voice, language, frame cap, talker and audio check as the default row. This row
+needs a change to the sample app that is not published, so it cannot be repeated
+from public sources.
 
-- **Build**: `a1f5edf` + a local cherry-pick of `50fb1674` (it applies cleanly;
-  the `kotlin_cpu/android` tree then equals `50fb1674`'s), plus the same harness
-  and gradle patch as the default row (`android/tts-rtf/README.md`). `50fb1674`
-  lives on a local branch only; the record names the cherry-pick's commit and its
-  `appTree` (`provenance.pipelineCommitDetail`).
-- **What the app does with the files present** (`Qwen3TtsEngine` at `50fb1674`):
+- **Build**: `a1f5edf` with that change, plus the same harness
+  and gradle patch as the default row (`android/tts-rtf/README.md`). The
+  record names the app's source tree, `appTree` (`provenance.pipelineCommitDetail`).
+- **What the app does with the files present** (`Qwen3TtsEngine` with that change):
   `mtp_folded.tflite` in filesDir → the folded MTP graph (`mtp_folded_int8.tflite`
   on the Hub: all 16 inner steps in one graph, in-graph argmax, **4 threads**, one
   invoke per frame instead of 17); `codec_partB.tflite` present → the split codec

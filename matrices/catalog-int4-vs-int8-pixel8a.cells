@@ -1,4 +1,4 @@
-# Catalog §4 X1 / K1 — int4-vs-int8 GPU pairs, Pixel 8a (Mali) copy of
+# int4-vs-int8 GPU pairs, Pixel 8a (Mali) copy of
 # catalog-int4-vs-int8-android.cells (same rows; the device is the runner env).
 # Written 2026-09-13 while the phone was not attached to the bench host (the
 # rows were carried as exclude=device-not-attached for two hours); the phone came

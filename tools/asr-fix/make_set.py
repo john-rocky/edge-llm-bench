@@ -6,7 +6,7 @@ writes only under <out_dir> (and --record).
 S4 = the rows of <set>/manifest.tsv at index 0, 4, 8, ... in the file's order (= the parquet's row
 order, longest first): 655 of LibriSpeech test-clean's 2620 (asr-litert-app-v1 / asr-sherpa-v1's S4).
 S16 = the rows at index 0, 16, 32, ...: 164, every fourth row of S4 (asr-burst-v1's S16). S32 = the
-rows at index 0, 32, 64, ...: 82, every other row of S16 (the burst set since LANE §0 amendment 5). W = the row
+rows at index 0, 32, 64, ...: 82, every other row of S16 (the burst set). W = the row
 with --warmup-id (default 1995-1836-0004 = row 1, outside S4 and S16), transcribed once per process
 outside the timing.
 

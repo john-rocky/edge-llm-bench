@@ -1,10 +1,10 @@
-# Galaxy S26: the other llama.cpp Gemma 4 prompt rows that ran with thinking on (budget-mode-rule, 2026-10-19), listed
-# for a re-measure decision; a list, not a job file. The fix is the runner's (android/bench/run_cell.py: a Gemma 4 GGUF
+# Galaxy S26: the other llama.cpp Gemma 4 prompt rows that ran with thinking on (budget-mode-rule, 2026-10-19):
+# a list, not a job file. The fix is the runner's (android/bench/run_cell.py: a Gemma 4 GGUF
 # row hands its chat template enable_thinking = false; docs/dashboard-cells-v1.md "Android llama.cpp Gemma 4 thinking
-# (2026-10-19)"); the page cells come first in matrices/dashboard-llama-thinkoff-android.cells (Pixel 8a) and
+# (2026-10-19)"); the dashboard cells come first in matrices/dashboard-llama-thinkoff-android.cells (Pixel 8a) and
 # matrices/dashboard-llama-thinkoff-s26-{e2b,e4b,side-e2b,side-e4b}.cells (S26). Every row below is byte-identical to its
 # source line; each group runs by its source file's route:
-#   - the side build's long-context-1024-gen256 rows (page cells llama.cpp-npu / llama.cpp-gpu; E2B measured 2026-10-08
+#   - the side build's long-context-1024-gen256 rows (dashboard cells llama.cpp-npu / llama.cpp-gpu; E2B measured 2026-10-08
 #     with thinking on, E4B not measured): matrices/dashboard-npu-v1-android-s26.cells lines 29, 30, 39, 40. By hand,
 #     as matrices/dashboard-npu-v1-android-s26-short.cells says (a 1K launch raised the battery up to 4.1 C, and the job
 #     has no battery-temperature stop).

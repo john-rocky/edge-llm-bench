@@ -15,7 +15,7 @@
 #
 # <arm>: b-a1 sherpa-onnx CPU | b-l1 LiteRT CPU 5 s | b-l2 GPU 5 s | b-l3 NPU 5 s (AOT SM8850) |
 #        b-l4 CPU 30 s | b-l5 GPU 30 s | b-l6 parakeet-ctc-0.6b NPU 5 s (AOT SM8850, the app's CTC entry)
-# <set>: S32 (the burst set since LANE §0 revision 5) | S16 (the first set) | smoke<N> (the first N rows
+# <set>: S32 (the burst set) | S16 (the first set) | smoke<N> (the first N rows
 #        of S32; SMOKE_EVERY=16 for S16's) | warm<N> (the same rows, a later load) | cfg<N> (the same rows
 #        with sherpa_debug=true: sherpa-onnx logs its config at load; not measured)
 # [label]: cold | warm for the header; default = cold for the first process of an engine, model and

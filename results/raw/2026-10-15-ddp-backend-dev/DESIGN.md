@@ -1,4 +1,4 @@
-# D6 DDP backend — design (round 1)
+# DDP backend — design
 
 `bench matrix <cells> --ddp <device id> [--campaign NAME] [--dry-run]` → `android/ddp/run_ddp.py` (Route C:
 own request body + static wrapper `android/ddp/ddp_cell.sh` + own LiteRT-LM build).
@@ -8,34 +8,34 @@ API facts: SDK 587.0.0 `devicerun_v1alpha_messages.py` (line numbers below).
 
 | file | role |
 |---|---|
-| `android/ddp/devices.json` | DDP id → schedule key (pixel8a / s26 / null), display, product (D8) |
+| `android/ddp/devices.json` | DDP id → schedule key (pixel8a / s26 / null), display, product |
 | `android/ddp/ddp_cell.sh` | the job's `androidNativeBinary`: N runs of one cell, run_once's sampler shell per run |
 | `android/ddp/run_ddp.py` | cells → jobs → sessions; dry-run plan; upload, POST, poll, pull, records |
 | `android/ddp/record.py` | pulled `ddp-out/` + session report → result.v1 records |
 | `android/ddp/selftest.py` | fake gcloud + fake REST + fake bucket; host run of the wrapper; summary in temp |
-| `android/bench/run_cell.py` | `sampler_shell()` taken out of `run_once` (D9); `cpu_conditions(console, mask=None)` |
+| `android/bench/run_cell.py` | `sampler_shell()` taken out of `run_once`; `cpu_conditions(console, mask=None)` |
 | `android/bench/run_campaign.py` | `skip_on_device(..., key=None)`: exclude-on by schedule key |
-| `scripts/build_summary.py` | `device` column of a record with `device.ddp` (D5) |
+| `scripts/build_summary.py` | `device` column of a record with `device.ddp` |
 | `bench` | `matrix --ddp <id> [--dry-run]` |
 
-## cell → job → session (D6, D7, D8)
+## cell → job → session
 
 - Rows: `run_campaign.parse_cells`, android only. Skip reasons, first match wins, printed and in `SKIPPED.txt`:
   runtime ≠ litert-lm (`runtime-not-wired-on-ddp`; llama.cpp needs its b8999 build pushed) → `exclude=` / `manual=`
-  → backend=npu / engine-build= (`side-build-not-wired-on-ddp`) → `anchor=1` (`no-session-anchor-on-ddp`, D6) →
+  → backend=npu / engine-build= (`side-build-not-wired-on-ddp`) → `anchor=1` (`no-session-anchor-on-ddp`) →
   `exclude-on=` naming the id's schedule key (`skip_on_device(device_key=…)`, logged with the key) → on an id
   without a key, any `exclude-on=` (`ddp-device-key-unknown`).
 - One job = one cell = `runs=` launches on one lab unit (default 3, run_campaign's default); one session per ≤ 8
   jobs (`--jobs-per-session`), sessions submitted one after another.
 - `matrices/dashboard-text-v1.cells` (30 android rows): akita-35 (pixel8a) → 8 jobs, 1 session, skip 22 (llama.cpp
   10, exclude-on 12); m1q-36 (s26) → 16 jobs, 2 sessions, skip 14 (llama.cpp 10, exclude-on 4).
-- executionTimeout = `--job-timeout` 3600 s (lane cap; API "Default value: 5 min. Range: [1 min, 3 hours]",
+- executionTimeout = `--job-timeout` 3600 s (this runner's cap; API "Default value: 5 min. Range: [1 min, 3 hours]",
   line 292). Wrapper per-run timeout = min(1800, (executionTimeout − cooldown × (runs − 1) − 120) / runs);
   `--budget` = executionTimeout − 120: the wrapper starts no run (and no cooldown or gate wait) that would end past it.
 - Estimate per job (dry run): E × runs × 1.5 + cooldown × (runs − 1) + 300, E = the largest `elapsedSeconds` of the
   cell's local records at the pinned tag on the schedule key's phone (else any Android phone at the tag, else 600).
 
-## Wrapper `ddp_cell.sh` (D1–D4, D9, D10)
+## Wrapper `ddp_cell.sh`
 
 - `#!/system/bin/sh`, no arrays, no `local`; always exits 0 (run exit codes in `run<i>.exit`).
 - Args: `--runs --cooldown --mask=<hex|none> --env --binname --dir --output_dir --timeout --thermal_wait=600
@@ -51,13 +51,13 @@ API facts: SDK 587.0.0 `devicerun_v1alpha_messages.py` (line numbers below).
   `sh -c "<sampler shell>" > run<i>.log 2> run<i>.err` → `run<i>.exit`, `run<i>.engine.txt` (= run_out.txt),
   `run<i>_logcat.txt` → `run<i>.state` end (epoch, battery, thermal).
 - Sampler shell = `run_cell.sampler_shell(cmd, binname, f"{DEV_DIR}/run_out.txt", env, taskset_prefix,
-  timeout_prefix, sockets=False)` with taskset_prefix `taskset <mask> ` (D3) and timeout_prefix
-  `timeout -k 5 <t> `: run_once calls the same function (D9); the wrapper builds the string from its args and
-  `--print_shell=1` prints it; the selftest checks it byte-equal to `sampler_shell()` for every planned job (D2).
-- Device layout (D4): `/data/local/tmp/llmbench/` = 9 engine files flat, `models/<repo>_<file>`,
+  timeout_prefix, sockets=False)` with taskset_prefix `taskset <mask> ` and timeout_prefix
+  `timeout -k 5 <t> `: run_once calls the same function; the wrapper builds the string from its args and
+  `--print_shell=1` prints it; the selftest checks it byte-equal to `sampler_shell()` for every planned job.
+- Device layout: `/data/local/tmp/llmbench/` = 9 engine files flat, `models/<repo>_<file>`,
   `prompts/<task>.txt`; output `/data/local/tmp/llmbench/ddp-out/` (pulled).
 
-## Push list and bucket (content-addressed, nothing deleted: D11)
+## Push list and bucket (content-addressed, nothing deleted)
 
 - Engine: `<BENCH_ANDROID_BIN_DIR>/<android_pins tag>/` 9 files, each sha256 checked against
   `android/engine-pins.json` (tool fields + `so_files`) before anything else; SHA256SUMS is not read.
@@ -96,12 +96,12 @@ REST: `POST {endpoint}/projects/<p>/locations/global/sessions`, token `gcloud au
 - Witness: provenance sha of the launched tool → pins tag (`run_cell.pin_key` field) and every `so_files` entry
   must match, else `unknown (…)` in observed_engine's wording; `model.sha256` = provenance sha, `modelShaSource`
   "device". `harnessStamp` = `2026-08-android-cli-v1+ddp-route-c`.
-- firstEver (D10, the adb marker rule on a clean unit): every run until the first clean exit; run 1 always.
+- firstEver (the adb marker rule on a clean unit): every run until the first clean exit; run 1 always.
 - Absent value → null, reason in `provenance.ddpMissing` (never estimated). Filename `<stem>_<UTC start>_run<i>
   [_iter<k>].json`, stamp `%Y-%m-%dT%H-%M-%S` (the wrapper's epoch seconds; no sub-second digits invented);
   `timestamp` = the run's start (run_cell stamps a record when it writes it, after the run).
 
-## Summary (D5)
+## Summary
 
 `build_summary.build_device`: `device` = `"<modelIdentifier> (DDP <deviceId>)"` when the record has `device.ddp`;
 `render_leaderboard` / `render_dashboard` untouched — `(platform, device)` tree keys differ from the attached

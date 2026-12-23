@@ -1,4 +1,4 @@
-# Catalog X2, iPhone 18 Pro (2026-10-17): n=1 prompt probe of task long-context-2048-gen256-noref on the
+# iPhone 18 Pro (2026-10-17): n=1 prompt probe of task long-context-2048-gen256-noref on the
 # rebuilt app (LiteRT-LM v0.18.0, output-cap=engine), the first launches of this build on the phone. Never
 # pooled: the records stay in results/raw/2026-10-17-catalog-x2-iphone18pro-ios-prompt-probe/ (outside the
 # ladder campaigns). PASS = both runs 254-256 generated tokens, the outputSample on task, promptTokenCount

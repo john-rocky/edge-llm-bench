@@ -5,7 +5,7 @@ gets the engine's default (the bundle's metadata limit if it carries one, else 4
 This repo's DDP rows
 (`table.md`, `table-iter.md`) are at the CLI default `--max_num_tokens=1280`, and the benchmark binary picks 1280 on
 its own when the flag is absent (round 4, `../s26-cycle-drop/round4-maxtokens/`), so 4096 is passed explicitly here.
-Six billed sessions, three per backend (round 5: one each, 02:37–02:58; round 6: two more each in the order gpu, cpu,
+Six sessions, three per backend (round 5: one each, 02:37–02:58; round 6: two more each in the order gpu, cpu,
 gpu, cpu, 03:19–03:53), `--num-iterations 1 --warmup-runs 0 --max-num-tokens 4096`, every other flag at the CLI default
 (prefill 1024, decode 256). Same CLI (litert-cli-nightly 0.3.0.dev20261006, the morning's venv), bundle (sha256
 18193810…a63c) and binary (adac974b…2d06; both in each `provenance.txt`). `--warmup-runs 0` only sets which iterations
@@ -74,6 +74,5 @@ from `metrics.pb.txt` (measured process) and the process log (first process). Ev
 Files: `ddp-session/<session>/<backend>-pa3q-35/` for the six sessions (`metrics.pb`, `metrics.pb.txt` = `protoc
 --decode litert.lm.proto.LitertLmMetricsList` with the LiteRT-LM v0.17.0 protos, `provenance.txt` as pulled,
 `logcat-process.txt` = the binary's two processes' lines), `run-log-aligned.txt` (every command with its output,
-including the removal of each round's uploaded input dirs from the project bucket; inputs back to 11,680,278,877 bytes
-after each round, session outputs kept), `sessions-aligned.tsv` (the six sessions in order), `tools/` (as run, USER for
+including the removal of each round's uploaded input dirs), `sessions-aligned.tsv` (the six sessions in order), `tools/` (as run, USER for
 the user name). Not rows of `table.md` or `results/summary`; not added to any leaderboard data.

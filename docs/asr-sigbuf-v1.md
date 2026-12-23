@@ -7,8 +7,8 @@ decode signatures. On the S26 NPU (SM8850) decoder runs then fail with QNN's `Fa
 runs each signature on the buffers created for it and copies the encoder output and the LSTM states,
 in two forms: form 1 (`9ca8adad`, `TdtDecoder.kt` only) on every accelerator; form 2 (`035a442e`)
 `TdtDecoder(separateBuffers)`, which MainActivity sets on the NPU only (one line of `MainActivity.kt`),
-upstream main's shared buffers on the CPU and GPU. The commit to send, `b6beaafb`, carries form 2's tree
-(`40fba1f7`) with the final message. Run names start with `f1-` / `f2-`.
+upstream main's shared buffers on the CPU and GPU. Commit `b6beaafb` has form 2's tree
+(`40fba1f7`). Run names start with `f1-` / `f2-`.
 
 - **Builds** (`tools/asr-sigbuf/build_apks.sh`): litert-samples branches `sigbufcheck-main` (upstream
   main + the check build) and `sigbufcheck` (the change + the same check build), differing only in the
@@ -27,7 +27,7 @@ upstream main's shared buffers on the CPU and GPU. The commit to send, `b6beaafb
   fix; form 2: one pair per entry and backend); v3 rows wait until every cpufreq ceiling is back.
   **Identity**: every window's token ids equal between the two builds; a row that stops with an error
   counts as equal only when both builds stop at the same window with the same message after the same
-  token ids (written into the round's lines before the ja GPU pair ran).
+  token ids (fixed before the ja GPU pair ran).
 - **The decoder alone** (`SigbufDecoderTest`): TdtDecoder on asr-npu-v1's four CPU encoder outputs, three
   passes = 12 windows, the f32 file on the CPU and the SM8850 file on the NPU.
 - **The NPU entry through the app's path**: S32's first 3 rows on the SM8850 file, each window read up

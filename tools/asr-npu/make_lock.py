@@ -7,7 +7,7 @@ files (the Hub's hash), the B inputs, the WAV set and the build tools. Reads onl
 
 Usage: make_lock.py --apk-dir .build/asr-npu/apk --models .build/asr-npu/models/models.lock.json
                     --mel .build/asr-npu/mel/MANIFEST --set .build/asr-npu/set
-                    --fix-lock <asr-fix-v1 LOCK.json> --npu-sums <kev_work/npu/libs/SHA256SUMS>
+                    --fix-lock <asr-fix-v1 LOCK.json> --npu-sums <the Qualcomm runtime libraries' SHA256SUMS>
                     --app-dir <AndroidApp dir> --out <record dir>/LOCK.json
 """
 import argparse
@@ -20,7 +20,7 @@ import sys
 import zipfile
 
 APP_CMAKE_LIBS = {"libtokenizer_jni.so"}
-# The LiteRT runtime libraries: the Maven AARs' contents (kev_work/npu/libs/PROVENANCE.md l.7 for the
+# The LiteRT runtime libraries: the Maven AARs' contents (the libraries' PROVENANCE.md for the
 # two the staging dir also holds); the staging SHA256SUMS lists them beside the Qualcomm files.
 LITERT_AAR_LIBS = {"libLiteRt.so", "libLiteRtClGlAccelerator.so", "liblitert_jni.so"}
 

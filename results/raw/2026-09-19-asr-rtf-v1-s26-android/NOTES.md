@@ -40,8 +40,8 @@ except the last Qwen3-ASR GPU launch (ended at status 1, 38.9 °C). No CPU frequ
    same graph), parakeet differs at one chunk boundary.
 3. **On this phone the GPU is slower than the CPU for every ASR model** (moonshine 1.35×,
    whisper 1.45×, parakeet 3.0×, Qwen3-ASR 10×) — the opposite of the Mac, where Metal
-   halved whisper and parakeet. Same direction as the catalog's LLM-decode finding for
-   Android GPU (K17). Parakeet's GPU launch also spends 6.2 s compiling OpenCL kernels
+   halved whisper and parakeet. Same direction as an earlier LLM-decode finding for
+   Android GPU. Parakeet's GPU launch also spends 6.2 s compiling OpenCL kernels
    (no cache dir handed to the runner).
 4. **Phone protocol:** 5 s between launches lets the CPU cells heat run to run (+12–27 %
    by launch 3); 45 s holds them within ±1 %. `scripts/asr_rtf_android.py` now defaults to

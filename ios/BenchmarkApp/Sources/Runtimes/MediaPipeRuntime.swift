@@ -90,7 +90,7 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// context bound after the app's cap (the DRAIN branch in `runGenerate`). The engine's decode
     /// counters then cover exactly the budget, as the Android CLI's `--max_output_tokens` rows do,
     /// and a launch at an 8,192-token allocation does not decode thousands of uncounted tokens
-    /// between run 1 and run 2 (catalog X2's iPhone leg, 2026-10-17). Default on to match Android's
+    /// between run 1 and run 2 (2026-10-17). Default on to match Android's
     /// `--max_output_tokens` single-turn benchmark behavior (`--litert-output-cap drain` restores
     /// the legacy unbounded drain path).
     public nonisolated(unsafe) static var engineOutputCap = true

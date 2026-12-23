@@ -1,4 +1,4 @@
-# Catalog X1 / K1 follow-up on the Pixel 8a GPU — the DTYPE-ONLY int8 / int4 pair, sitting 2: rope inlined (2026-09-14)
+# Follow-up on the Pixel 8a GPU — the DTYPE-ONLY int8 / int4 pair, sitting 2: rope inlined (2026-09-14)
 
 Same day, same method and runtime as sitting 1 (`results/raw/2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-android/NOTES.md`:
 LiteRT-LM v0.16.0 pinned binary, GPU backend = ML Drift OpenCL on Mali, `run_session.py` beside this file, anchors as
@@ -9,7 +9,7 @@ int4 file (and the published wi4b32 build) answered off-prompt on this runtime's
 identical: one litert-torch main (6d4c622) export per recipe, fused qkv / gate_up, `odml.cache_update`, bool mask,
 fixed prefill 1024, cache 4096 (magic 4099, header 4096); the two TFLite graphs (`prefill_1024` 1364 ops / `decode`
 1277 ops) differ only in the FULLY_CONNECTED weight dtype; static weight bytes per token 1720.9 MB (int8) / 968.2 MB
-(int4), as before. Export record and sha256: litertlm-convert `qwen3_gpuopt_work/2026-09-14-int8-int4-dtypeonly.md`.
+(int4), as before.
 Phone rebooted first (uptime 2.2 h), anchors ADMITTED at ratio 0.916 vs the newest b8999 session, payload re-judged
 1.121, every run thermal nominal, 10:05–11:14. Cells `matrices/catalog-int4-vs-int8-pixel8a-dtypeonly-norope.cells`,
 profile pair `…-norope-profile.cells`.
@@ -42,7 +42,7 @@ Per node (decode phase): `fc1x1_int8_weights` 57 × 0.953 ms + `-> add` 56 × 0.
 composite graph's 795; attention/KV 3.6–4.9 ms). Sitting 1's rope-composite graphs read the same (int8 82.4 / int4
 54.6 ms/step), so the rope composite changed the text, not the GEMV time.
 
-## Reading (this pair supersedes the 2026-09-13 Pixel 8a reading of K1 / X1)
+## Reading (this pair supersedes the 2026-09-13 Pixel 8a reading)
 
 1. **Same graph, same phone: int4 wins.** GEMV family 52.2 vs 79.6 ms/step (int4 reads 56 % of the bytes in 66 % of
    the time), whole model 95.0 vs 115.7 ms/step at ctx 1024 (+22 % decode) and 10.27 vs 8.30 tok/s on short-chat at
@@ -56,7 +56,7 @@ composite graph's 795; attention/KV 3.6–4.9 ms). Sitting 1's rope-composite gr
    earlier wording "the same fused or not" claimed a pair that does not exist).
    So "int4 GEMV loses in absolute time on Mali" was the fusion, not the dtype; the dtype-only answer on Mali is
    the same as on Adreno: int4 ahead, small per-byte penalty. The earlier prediction (int8 ~12 % faster
-   once the graph is equal) fails, and K1's "Metal magnitude on Mali" line is withdrawn for the Pixel 8a.
+   once the graph is equal) fails, and the "Metal magnitude on Mali" line is withdrawn for the Pixel 8a.
 3. **Fusion costs int8 on this delegate.** Between the published unfused int8 file and this fused int8 file the
    GEMV family goes 44.9 → 79.6 ms/step for the same 1720.9 MB — an unfused int8 export would very likely be the
    faster int8 file on Mali (not measured as a pair; the 2026-09-13 unfused row is the evidence).

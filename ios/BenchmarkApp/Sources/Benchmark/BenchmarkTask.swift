@@ -60,7 +60,7 @@ public enum BenchmarkTaskCatalog {
                         forceLongOutput: true, blocks: 27),
         // The same 27 blocks with a tail that calls them filler and asks the list from the
         // model's own knowledge (`LongContextTask.norefTail` = scripts/gen_task_prompts.py
-        // NOREF_TAIL; the Android drivers' task since 2026-10-12, catalog X2). Same budget;
+        // NOREF_TAIL; the Android drivers' task since 2026-10-12). Same budget;
         // the tail is part of the task id, so its records never pool with the task above.
         // Its text is unchanged since that day: the version names it (records before
         // 2026-10-19 carry no version and the same text).

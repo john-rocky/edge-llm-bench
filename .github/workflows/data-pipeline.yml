@@ -41,10 +41,8 @@ jobs:
         run: git diff --exit-code results/summary/
 
   leaderboard-check:
-    # LEADERBOARD.md is a LOCAL artifact now (harness-only public framing —
-    # the repo ships the harness + raw records, not cross-runtime standings),
-    # so CI verifies it RENDERS from the shipped raw, not that a committed
-    # copy is fresh.
+    # LEADERBOARD.md is generated and not committed, so CI verifies it RENDERS
+    # from the shipped raw, not that a committed copy is fresh.
     name: leaderboard renders from shipped raw
     runs-on: ubuntu-latest
     steps:
@@ -53,7 +51,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: python scripts/render_leaderboard.py
-      - name: dashboard table renders from shipped raw (local surface, never committed)
+      - name: dashboard table renders from shipped raw (generated, not committed)
         run: python scripts/render_dashboard.py --check
       - run: python scripts/test_render_rules.py
       - run: python scripts/test_run_flags.py
@@ -89,15 +87,15 @@ jobs:
         run: python scripts/test_measured_files.py
       - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
         run: python scripts/night_report_selftest.py
-      - name: phone host waits and transfers (fake window service and fake device commands)
+      - name: phone host waits and transfers (fake wait command and fake device commands)
         run: python scripts/test_phone_host_gate.py
       - name: session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
         run: python scripts/session_check_selftest.py
-      - name: post-sitting step (temp git checkouts, stub page repo, local bare remotes; no device, no network)
+      - name: post-sitting step (temp git checkouts, stub output repo, local bare remotes; no device, no network)
         run: python scripts/dashboard_post_selftest.py
-      - name: page job (temp git repos, stub ssh and page host; no device, no network)
+      - name: page job (temp git repos, stub ssh and stub host; no device, no network)
         run: python scripts/page_job_selftest.py
-      - name: regression response (the page's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
+      - name: regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
         run: python scripts/regression_watch_selftest.py
       - name: release-regression differ's session-anchor rule (synthetic rows; no device, no network)
         run: python scripts/regression_diff_selftest.py
@@ -107,7 +105,7 @@ jobs:
         run: python scripts/test_compare_screen.py
       - name: the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
         run: BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py
-      - name: switches (a fresh clone with a made-up origin, page repo and cloud sends nothing out; stand-ins, no device, no network)
+      - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
         run: python scripts/switches_selftest.py
 
   release-day-selftest:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LOCK.json of asr-sigbuf-v1 (docs/asr-sigbuf-v1.md): the APK sets (sha256, commit, the TdtDecoder.kt blob,
 Gradle properties), every native library in the bench APKs (sha256; the Qualcomm runtime matched against
-kev_work/npu/libs/SHA256SUMS), the LiteRT AARs the builds resolved, the models (models.lock.json: the Hub's
+its libraries' SHA256SUMS), the LiteRT AARs the builds resolved, the models (models.lock.json: the Hub's
 LFS sha256), the encoder outputs of the decoder-only runs, the WAV set, jLibrosa.
 
   make_lock.py --out results/raw/2026-10-22-asr-sigbuf-v1-s26-android/LOCK.json
@@ -96,7 +96,7 @@ def main():
                 if lib in ("libLiteRt.so", "libLiteRtClGlAccelerator.so", "liblitert_jni.so", "libLiteRtGpuAccelerator.so"):
                     rec["origin"] = f"LiteRT {litert} Maven AAR contents"
                     if litert == "2.2.0" and lib in npu:
-                        # kev_work's staging keeps the 2.2.0 core too (not packaged from there; the AAR's copy)
+                        # the staging folder keeps the 2.2.0 core too (not packaged from there; the AAR's copy)
                         rec["same_bytes_as_staging_2_2_0"] = rec["sha256"] == npu[lib]
                 elif lib in npu:
                     rec["origin"] = "Qualcomm runtime (kev_work/npu/libs SHA256SUMS)"

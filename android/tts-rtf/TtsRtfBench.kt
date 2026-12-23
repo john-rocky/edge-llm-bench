@@ -11,7 +11,7 @@
  * can pull them and run the ASR round trip.
  *
  * Which graphs a launch ran is recorded, not assumed: an engine with the
- * fast-path auto-select (litert-samples 50fb1674) picks the folded MTP and the
+ * fast-graph auto-select (a change to the sample app that is not published) picks the folded MTP and the
  * split codec by file presence in filesDir, so the JSON carries the model graphs
  * the launch could see, the engine's own selection flags (read by reflection;
  * "absent" on an engine without the auto-select) and the graph files the

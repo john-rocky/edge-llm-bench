@@ -19,10 +19,10 @@
 # LiteRT tiers per model (recipe in each catalog entry's quantization label,
 # quant-per-arm-rule / quant-label-rule): the public mixed_int4 file (the dashboard
 # row), the public dynamic wi4b32 GPU build (0.6B only — litert-community/Qwen3-4B has
-# none), our litert-torch-main export with 9 of the 11 flags (the two
-# composites whose kernels do not compile on the OSS macOS GPU path are off), the
-# 0.6B variant with use_rope_composite added, and ONE trial of the all-11-flag 0.6B
-# bundle to record how the Swift package's GPU path treats those kernels.
+# none), our litert-torch-main export with its GPU flags on except the two
+# composites whose kernels do not compile on the OSS macOS GPU path, the
+# 0.6B variant with use_rope_composite added, and ONE trial of the 0.6B bundle with
+# those two on as well, to record how the Swift package's GPU path treats those kernels.
 # Both arms run Qwen3's chat template as shipped (thinking on) and are capped at the same
 # total token budget (budget-mode-rule): since 2026-09-10 the LiteRT adapter counts text
 # streamed on a declared `thought` channel like plain content (the 08-04 wi4b32 build and

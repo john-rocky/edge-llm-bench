@@ -65,8 +65,8 @@ not a repo defect; wipe `DD_MAC` when the vendored LiteRT-LM tag changes.
    the published rows; a fresh clone vendored an engine the leaderboard does
    not use. Fixed: default = the lockfile's newest capture pin (v0.16.0),
    bumped together with the lock from now on.
-8. **Bootstrap silently links the owner's patched coreai-models checkout**
-   when present (`~/code/coreai-models-020-bench`). Correct for the owner's
+8. **Bootstrap silently links a patched local coreai-models checkout**
+   when present. Correct for the
    PLE captures, but it means the Core AI arm differs between this machine
    and a clean clone — the per-row engine stamp is what keeps that honest.
    Left as-is, documented here.
@@ -75,9 +75,7 @@ not a repo defect; wipe `DD_MAC` when the vendored LiteRT-LM tag changes.
    upstream LiteRT-LM's Swift `benchmark()` computes maxNumTokens internally
    (both v0.13.1 and v0.16.0 — verified against pristine clones of each),
    and the parameter the harness passes existed only as an uncommitted edit
-   inside a long-gone working `Vendored/` dir. The 2026-07-17 lesson ("two
-   arms referenced APIs that exist only in unpushed local checkouts"),
-   repeated. Fixed: the edit is now a committed patch
+   inside a long-gone working `Vendored/` dir. Fixed: the edit is now a committed patch
    (`ios/BenchmarkApp/patches/litert-lm-swift-benchmark-maxnumtokens.patch`)
    that bootstrap applies idempotently after cloning.
 

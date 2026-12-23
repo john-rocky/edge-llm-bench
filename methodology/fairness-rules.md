@@ -214,7 +214,7 @@ tok/s and the 14 uncapped ones at the cells' 2026-10-02 rates (Qwen3-1.7B 1K: 11
 before the run does not see it: the cap fell during the run and had lifted by the next
 launch 120 s later. LiteRT-LM sets its own affinity to cpu4-8 on this SoC (the X3 core
 included), so the rule reads where the engine was allowed to run instead of assuming the
-launch mask (evidence: notes outside this repo; the capped records are kept as
+launch mask (the capped records are kept as
 `results/raw/2026-10-07-dashboard-v1-pixel8a-a-llama-retake*-android/**/*.json.quarantine-cpu-cap`).
 
 - Before each launch the Android runner (`android/bench/run_cell.py`) waits up to
@@ -270,8 +270,8 @@ launch mask (evidence: notes outside this repo; the capped records are kept as
   and other tasks outside the Android long-context exception below. The runner, the
   flag and the summary columns do not change: an accelerator arm's run is flagged on the CPUs
   its process may run on, as every arm's. Why: on these arms the capped CPUs carry the
-  engine's host side, and the cap on the Galaxy S26 is the phone's, not a setting's. Material
-  (notes outside this repo): two llama-bench runs on the S26 on 2026-10-07,
+  engine's host side, and the cap on the Galaxy S26 is the phone's, not a setting's. Measured:
+  two llama-bench runs on the S26 on 2026-10-07,
   during which the ceilings fell (policy0 to 3187 MHz and policy6 to 3130 MHz on
   the NPU arm; both to 2227 MHz on the GPU arm) — the NPU arm's five tg256 repetitions spread
   1.2 % with no trend, the GPU arm's fell 3.4 % from the first to the last (the cap's

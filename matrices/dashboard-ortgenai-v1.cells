@@ -1,7 +1,7 @@
 # ONNX Runtime GenAI arm, v1 (2026-10-07): the dashboard's Qwen3 0.6B / 1.7B / 4B on the
 # short-chat task and the 1K text task (long-context-1024-gen256), on the published GenAI
 # folders of onnx-community/Qwen3-<size>-ONNX. Gemma 4 E2B / E4B stay as excluded rows.
-# One-pager: docs/ortgenai-arm-v1.md; cells-v1 section "ONNX Runtime GenAI arm (v1, 2026-10-07)".
+# Design: docs/ortgenai-arm-v1.md; cells-v1 section "ONNX Runtime GenAI arm (v1, 2026-10-07)".
 #
 # Arms (backend= is arm identity, as for LiteRT-LM):
 #   mac     backend=cpu    -> onnxruntime-genai-cpu     pip onnxruntime-genai 0.17.1 + onnxruntime 1.30.0
@@ -26,8 +26,7 @@
 # the drivers refuse a folder without an entry, and only the 0.6B folders are registered so far.
 # context-tokens=2048 on every row = the max_length GenAI allocates the KV cache for up front
 # (past_present_share_buffer), the budget of the other arms' 1K rows; greedy, the folder's
-# chat_template.jinja, no system prompt (Qwen3 thinking on). No anchor row: the arm joins the weekly
-# file only by an explicit decision to add it.
+# chat_template.jinja, no system prompt (Qwen3 thinking on). No anchor row.
 #
 #   ./bench matrix matrices/dashboard-ortgenai-v1.cells --platform mac
 #   BENCH_CPU_MASK= ./bench matrix matrices/dashboard-ortgenai-v1.cells --platform android   # Galaxy S26

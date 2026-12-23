@@ -1,4 +1,4 @@
-# Catalog X2, iPhone 18 Pro (iPhone19,2 / A20 Pro, UDID <device-id>; 2026-10-17): Gemma 4 E2B,
+# iPhone 18 Pro (iPhone19,2 / A20 Pro, UDID <device-id>; 2026-10-17): Gemma 4 E2B,
 # LiteRT-LM XNNPACK CPU, filled prompt of task long-context-2048-gen256-noref (the 27 blocks of
 # long-context-2048-gen256 with a tail that calls them filler; LongContextTask.norefTail = NOREF_TAIL), answer
 # cap 256 stopped by the engine (output-cap=engine, as the Android CLI's --max_output_tokens; the dashboard's

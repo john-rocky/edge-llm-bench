@@ -4,9 +4,9 @@ One-line result: at a fixed filled length (≈1,990 Qwen3 / ≈1,640 Gemma-4 pro
 this Mac falls with the **allocated** KV (`maxNumTokens`) on **both** backends — the Metal-backed GPU arm by 9–18 % and the
 XNNPACK CPU arm by 21–60 % from 2,304 to 8,192 — on every dashboard bundle whose KV is allocated at run time; the one bundle
 whose KV is fixed at export (Qwen3-1.7B dynamic INT8) is flat, and the llama.cpp control arm is flat on all five models
-(±3 %). This is catalog row K5 (XNNPACK attention batch-matmul over the allocated KV, measured on gemma-3-270m CPU only)
-extended to the dashboard's models and, new, to the GPU arm (X2's open cell "does GPU decode also track the allocated
-length?" — on the Mac, yes).
+(±3 %). This is the earlier gemma-3-270m CPU finding (XNNPACK attention batch-matmul over the allocated KV)
+extended to the dashboard's models and, new, to the GPU arm (does GPU decode also track the allocated
+length? — on the Mac, yes).
 
 ## What was measured
 
@@ -24,7 +24,7 @@ length?" — on the Mac, yes).
   2 runs per launch (run 1 cold, run 2 warm), order reversed on even rounds, 10 s between launches; 8 rounds 05:15–09:01.
   Numbers below are the warm run's median [min–max] over the 8 rounds; the cold run's ladder (`ladder-cold.md`) reads the
   same within 1 point on every LiteRT cell.
-- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A5416b). Not idle: other agent sessions and a Chrome renderer;
+- Host: Mac Studio M4 Max 128 GB (Mac16,9), macOS 27.0 (26A5416b). Not idle: other processes and a Chrome renderer;
   load 2.4–5.3 at round starts (`host_load.log`), every record thermal-nominal start to end. Admission: the MLX Qwen3-0.6B
   short-chat anchor ran once per round — warm median 527 tok/s over 16 runs [512–557], 0.985 of the 2026-09-14 reference
   (535) — admitted under the dashboard's 5 % rule. Because each allocation pair sits next to its partner in every round,
@@ -60,7 +60,7 @@ llama.cpp (Metal, b8999) — the control arm, KV allocated at `n_ctx`, attention
 | Gemma 4 E2B Q4_K_M | 139.1 [135.9–141.5] | 138.9 [136.3–140.9] | 137.7 [135.3–141.2] | −0.1 % | −1.0 % |
 | Gemma 4 E4B Q4_K_M | 86.3 [85.3–87.8] | 86.8 [86.0–88.1] | 87.2 [86.0–87.7] | +0.6 % | +1.1 % |
 
-(Per-arm ladders on purpose: the public repo carries single-arm facts; the cross-arm standing is read locally.)
+(One ladder per arm.)
 
 ‡ Gemma 4 E2B on the GPU arm answers the forced-output prompt in 77 tokens at ctx 2304 and 93 at ctx 8192 (EOS, all
 16 runs each), but fills the 256 budget at 4096 — greedy output differs with `maxNumTokens` on that path (numerics, not
@@ -73,7 +73,7 @@ E2B 654 → 416 (−36 %), E4B 230 → 178 (−23 %), Qwen3-1.7B INT8 575 → 57
 
 ## Reading
 
-1. **The allocated-KV cost is not CPU-only.** K5 was measured on the XNNPACK CPU path (gemma-3-270m, four devices) and K17 on
+1. **The allocated-KV cost is not CPU-only.** It was first measured on the XNNPACK CPU path (gemma-3-270m, four devices), and an earlier sweep on
    the S26 found the Android GPU flat at 384–32,771 tokens. On this Mac the Metal-backed GPU delegate of the v0.16.0 Swift
    package loses 9–18 % of decode and 12–36 % of prefill from 2,304 to 8,192 allocated tokens at the same filled length — on
    all four bundles that allocate at run time. Smaller than the CPU's 21–60 %, and invisible at 4,096 (≤ 2 %) where the CPU
@@ -87,8 +87,8 @@ E2B 654 → 416 (−36 %), E4B 230 → 178 (−23 %), Qwen3-1.7B INT8 575 → 57
 3. **llama.cpp is the control**: KV is allocated at `n_ctx` but attention runs over the filled length, and every model
    reads flat within its own round-to-round spread (±3 %). So the effect is the runtime's, not the host's.
 4. Between the same two allocations the CPU arm's Δ on the dashboard bundles (−22 % E2B, −21 % E4B, −60 % 0.6B wi4b32 at
-   2304→8192) brackets the K5 gemma-3-270m figure on this host (−35 % at 1280→4096); the 0.6B wi4b32 file, the same export
-   spelling as the S26 sweep in K17 (94.9 → 52.9 → 15.4 tok/s at 384 / 1024 / 4096), pays the most.
+   2304→8192) brackets the gemma-3-270m figure on this host (−35 % at 1280→4096); the 0.6B wi4b32 file, the same export
+   spelling as the earlier S26 sweep (94.9 → 52.9 → 15.4 tok/s at 384 / 1024 / 4096), pays the most.
 
 ## Exclusions and what they are evidence of (`probe-evidence/README.md`)
 
@@ -116,7 +116,7 @@ E2B 654 → 416 (−36 %), E4B 230 → 178 (−23 %), Qwen3-1.7B INT8 575 → 57
   `ROUNDS=N` round mode (gate off, host load logged per round), `gtimeout` around each launch.
 - `validate_cells.py` (task id; `backend=` on mac litert-lm rows; cell identity includes context-tokens),
   `render_dashboard.py` (`litert-lm-cpu` arm on mac), `matrices/README.md`, `scripts/longctx_ab_report.py` (this table).
-- Built with `xcodebuild` directly (no `xcodegen generate`: another session's uncommitted `project.pbxproj` edits stay
+- Built with `xcodebuild` directly (no `xcodegen generate`; `project.pbxproj` left
   untouched, sha256 verified before/after); derived data `.build/dd-mac`, still the v0.16.0 pin.
 
 ## Files
@@ -128,8 +128,8 @@ records per cell (2 per round × 8); `host_load.log`; `session_provenance.txt`; 
 ## Cross-check with the engine's own `--benchmark` (exact 2048 / 256 tokens), 09:02–09:15 — `cli-crosscheck/`
 
 Same host, right after the session, one process per (file, backend, allocation) × two passes (forward, then reversed
-order), `--num_iterations=3` each, `--disable_cache=true`: CPU = the c363e172 XNNPACK build the K5 rows were measured
-with (ynnpack_work `bin/mac/litert_lm_advanced_main.no_ynnpack`), GPU = the v0.17.0-tag CLI with ONLY the WebGPU
+order), `--num_iterations=3` each, `--disable_cache=true`: CPU = the c363e172 XNNPACK build the gemma-3-270m sweep was measured
+with (`litert_lm_advanced_main.no_ynnpack`), GPU = the v0.17.0-tag CLI with ONLY the WebGPU
 accelerator dylibs beside it (`sha256.txt`; the registry logs `GPU WebGPU`, the same delegate family as the Swift package).
 `max_tokens:` in every settings dump equals the requested allocation; 0 `Invalid decode` lines in all 30 logs. Decode tok/s,
 median of 6 [min–max]:

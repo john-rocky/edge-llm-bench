@@ -13,7 +13,7 @@ compared with the HF model card, have to be captured this way or labelled as som
 | **sampler** | defaults, unchanged |
 | **memory** | the card's definitions (`task_vm_info::phys_footprint` on iOS/macOS) |
 | **thermal** | not started throttled — fans or a few minutes between runs |
-| **GPU API** | Android OpenCL · Windows/Linux/Web WebGPU · **iOS Metal** · **macOS WebGPU**, later Metal |
+| **GPU API** | Android OpenCL · Windows/Linux/Web WebGPU · **iOS Metal** · **macOS WebGPU** |
 | **regime** | **warm** for the card-comparable side-by-side; cold is reported separately as first-use |
 
 ## Where the harness deviated, and what was done about it (2026-07-27)
@@ -26,13 +26,13 @@ closing them, and each one is larger than the deviation that led to it.
 | 1 | **decode measured at 128 tokens**, not 256 — `ShortChatTask`, the published ① column | open by design: ① *is* the short-chat column. The 256-token figure is the ④ column, `long-context-1024-gen256`. Two columns, both labelled. |
 | 2 | **context never forced to 2048** — `prepareContext` sized it to `prompt + maxTokens + 512` (≈660 short-chat, ≈1,849 at p=1024) | **fixed**: `--context-tokens`, recorded per run as `contextTokensConfigured`. |
 | 3 | **no warm side-by-side was captured** — every published cell is cold | **addressed by the re-capture**: `--runs 4`, run 1 discarded, median of 2–4. |
-| 4 | **LiteRT-LM's `benchmark()` cannot express the protocol context.** The Swift helper hardcodes `maxNumTokens: max(prefill, decode) + 32` — **1056** at 1024x256, not 2048. So the entry point the protocol names could never produce the configuration the protocol specifies. | **fixed** by a patch to the vendored package (`ios/BenchmarkApp/Vendored-patches/`). `Engine.initializeForBenchmark` is module-internal, so no wrapper could do it. **Worth raising upstream.** |
+| 4 | **LiteRT-LM's `benchmark()` cannot express the protocol context.** The Swift helper hardcodes `maxNumTokens: max(prefill, decode) + 32` — **1056** at 1024x256, not 2048. So the entry point the protocol names could never produce the configuration the protocol specifies. | **fixed** by a patch to the vendored package (`ios/BenchmarkApp/Vendored-patches/`). `Engine.initializeForBenchmark` is module-internal, so no wrapper could do it. |
 | 5 | **`prepareContext` was implemented by exactly one runtime.** LiteRT-LM sized its KV from the task; **llama.cpp was pinned at `n_ctx = 4096`**; MLX is dynamic-KV. The published memory column therefore compared three arms at three different context budgets, in one column, without saying so. | **partly fixed**: llama.cpp now honours it. MLX allocates what it uses and has no budget to force — that has to be *disclosed*, not fixed. |
 | 6 | **The deep-context cells had no cross-arm instrument.** `benchmark()` forces prefill without a prompt and only LiteRT-LM has it, so it cannot produce the other four arms' cells at all. | **fixed**: `long-context-1024-gen256` runs every arm, LiteRT-LM included, on one instrument. The vendor `benchmark()` number is reported as its own row — card-comparable, not column-comparable. |
 
 | 7 | **The Mac CLI could not express the protocol at all.** `yardstick run` accepted only `--task/--runtime/--model/--output/--warm/--runs`: no `--context-tokens`, no `--litert-native-benchmark`, and not even the `--model-id` spelling the iOS driver uses. Every Mac cell therefore ran at whatever `prepareContext` derived from the prompt — deviation #2 above, fixed on iOS and left open here for months — and no Mac row could ever be card-comparable. | **fixed** 2026-07-28 (`-r3`): all three flags parsed, bad values rejected rather than defaulted, and the native path emits the same `YARDSTICK_NATIVE_OK` line the iPhone driver does so one importer handles both. |
 | 8 | **`--runs 4` measured a run it always discards.** The positional rule keeps runs 2–3, so a 4-run launch and a 3-run launch yield the same two usable runs — the 4th is captured, thrown away, and its heat carried into the next cell. | **fixed**: `RUNS` defaults to 3. This is not a cosmetic change: heat is the binding constraint on how many arms fit in a session, and this returns ~25% of it. |
-| 9 | **Two arms were not runnable in this checkout at all.** The MLX-OptiQ E2B catalog entry and the entire Cactus runtime existed only in `~/code/apple-silicon-llm-bench`. An earlier plan explicitly left `CactusRuntime` unported — correct for a memory-only question, wrong for a table. This is why the published table has two MLX rows nine days apart. | **fixed** 2026-07-28: OptiQ catalog entry, `CactusRuntime` + vendored xcframework, `RuntimeKind.cactus`, factory case, and `stage-cactus` all ported. |
+| 9 | **Two arms were not runnable in this checkout at all.** The MLX-OptiQ E2B catalog entry and the entire Cactus runtime existed only in an older checkout of this harness. This is why the published table has two MLX rows nine days apart. | **fixed** 2026-07-28: OptiQ catalog entry, `CactusRuntime` + vendored xcframework, `RuntimeKind.cactus`, factory case, and `stage-cactus` all ported. |
 
 **Deviation 4, measured (2026-10-21).** What the KV allocation alone does to `benchmark()`: iPhone 18 Pro (iPhone19,2), the v0.18.0 app, Gemma 4 E2B on the GPU, 1024x256, one sitting in two holds, warm medians of calls 2–4 against the mean of three 2048 launches (6,092 prefill / 86.85 decode tok/s, each within 0.8 % of it): `maxNumTokens` 1312 → prefill +6.2 % / decode +0.6 %, 4096 → −16.8 % / −2.4 %, 8192 → −37.9 % / −9.3 % (`results/raw/2026-10-21-e2b-ctx-ab-iphone18pro-ios/`, `matrices/e2b-ctx-ab-ios*.cells`). Upstream `benchmark()` no longer derives the KV size from prefill + decode (google-ai-edge/LiteRT-LM eae7821a, 2026-10-19; v0.18.0's Swift helper used prefill + decode + 32 = 1312): with `maxNumTokens` unset, Gemma 4 E2B, whose metadata carries no `max_num_tokens`, gets the engine default of 4096.
 
@@ -40,8 +40,8 @@ Two consequences worth stating plainly:
 
 - **A vendor-`benchmark()` prefill number and a task-prompt prefill number are different
   measurements** and may not share a column. The first is what the model card quotes; the
-  second is what the other arms can produce. `scripts/analyze_comparability.py` prints them
-  separately for this reason.
+  second is what the other arms can produce. Report them separately
+  for this reason.
 - **(Superseded 2026-07-28.)** This section previously said LiteRT-LM reports no prompt-token
   count on the app path and that "there is no configuration in which one instrument gives a
   prefill row for all five arms". That was a fact about **our harness**, not about LiteRT-LM:
@@ -70,10 +70,10 @@ the same thing at 2.6×. **Never quote a prefill number from the first runs afte
 run then reads 13% slower with double the tail latency and half the GPU power (155→135 tok/s,
 ITL p95 6.6→12.3 ms, 22.2→12.4 W). Delete it before any GPU timing.
 
-**The two checkouts behave differently at the token cap.** `~/Downloads/ios-llm-benchmark`
-drains the stream and stamps `cappedAt`; `~/code/apple-silicon-llm-bench` breaks out, which
+**An older version of the harness behaves differently at the token cap.** This one
+drains the stream and stamps `cappedAt`; the older one breaks out, which
 leaves the callback task queued and wedges the *next in-process run* for ~10 minutes
-(`callback_thread_pool DEADLINE_EXCEEDED`). Measure from this checkout.
+(`callback_thread_pool DEADLINE_EXCEEDED`). Measure from this one.
 
 **A `--runs N` launch runs back-to-back, and the protocol does not.** The spec says
 "fans or **a few minutes between runs**". Our launches put ~18 s between runs and 180 s only
@@ -88,8 +88,7 @@ exclusion is asymmetric: on the same round LiteRT-LM's run 4 crossed into `fair`
 dropped while llama.cpp's run 4, degraded by 11%, stayed `nominal` and was kept — which
 flatters the faster arm by ~1.8% purely because it heats up first. The positional rule (drop
 run 1 as cold, drop run 4+ as the degraded tail, for every arm alike) never looks at the
-number, so it cannot do that. `scripts/analyze_comparability.py` applies it and prints a
-RUN POSITION table so the effect being corrected for is visible rather than asserted.
+number, so it cannot do that.
 
 One consequence to plan around: a 4-run launch yields only **2** usable runs, so n≥7 needs
 four launches per cell, not three.
@@ -135,8 +134,8 @@ The dashboards read a `native-benchmark-1024x256` cell by the regime row above (
 2026-10-08): the warm median wherever the session has warm runs (`benchmark()` calls 2..N of a
 `--runs N` launch; the Core AI stock arm's trials 1..N; llama-bench's in-process repeats), the
 session's cold first call reported beside it as first use, and the cold median only for a
-sitting whose launches made one call each (`scripts/render_dashboard.py` `headline_regime`, the
-dashboard page's `make_cell`; `docs/dashboard-cells-v1.md` "Protocol cells: the headline regime").
+sitting whose launches made one call each (`scripts/render_dashboard.py` `headline_regime`;
+`docs/dashboard-cells-v1.md` "Protocol cells: the headline regime").
 On Android a llama-bench run is two launches, each with its own in-process repeats: the prefill
 test in the first, the decode test in the second, timed on a 1024-token context (`-d 1024`;
 `methodology/android.md` "Regimes").
@@ -145,8 +144,7 @@ The drivers that run all of this are the matrix runners, `scripts/bench_matrix_i
 `scripts/bench_matrix_mac.sh` (`./bench matrix`): a `native-benchmark-1024x256` row launches the
 engine's own benchmark (on the iPhone since 2026-10-08; its console lines are imported into
 `app-path-native/`), a `long-context-1024-gen256` row the cross-arm column. Cells:
-`matrices/dashboard-protocol1024-v1.cells`, `matrices/dashboard-longctx1024-v1.cells`. (The
-`scripts/bench_gemma4_e2b_protocol_iphone.sh` named here before is not in this repository.) Since
+`matrices/dashboard-protocol1024-v1.cells`, `matrices/dashboard-longctx1024-v1.cells`. Since
 2026-10-08 the Core AI stock arm has a forced-prefill entry too, Apple's `llm-benchmark`
 measurement (`--coreai-native-benchmark`; `docs/coreai-arm-v1.md`). Since 2026-11-09 the MLX arm
 has one as well: `--mlx-native-benchmark <P>x<D>` (`MLXRuntime.nativeBenchmark`, mlx-lm's own

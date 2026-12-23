@@ -9,8 +9,8 @@ comparison with the Hugging Face card of `litert-community/gemma-4-E2B-it-litert
 Yardstick `.build/dd-mac/Build/Products/Release/yardstick` (built 2026-10-19 10:40, sha256 `5579ae3a…`); `otool -L`
 `@rpath/libCLiteRTLM_mac.dylib`, the dylib beside it sha256 `9526db9ee35e7eb4…` = the dylib inside the GitHub release
 v0.18.0 `CLiteRTLM_mac.xcframework.zip` (zip sha256 `5f6ee68d…` = the vendored Package.swift checksum), fetched and
-compared on 2026-10-20. The sitting ran inside one quiet_hold window (`oct20-r2-mac`); the job took no window of its
-own (the window was the hold's) and its post step held the dir (below).
+compared on 2026-10-20. The sitting ran inside one quiet Mac measurement window; the job's post step
+held the dir (below).
 
 Native rows. The Mac runner writes no schema-v1 record for a `native-benchmark-*` row: `<cell>.jsonl` holds the
 `YARDSTICK_NATIVE_OK` lines (the stored report), one launch per row with `--runs 4` (cache launch: `--runs 1`) =
@@ -42,6 +42,6 @@ every launch's console). The CPU arm runs the engine's default thread count, 4: 
 settings dump. The Mac CLI's native line carries no memory field (`apple/YardstickCLI/Sources/Yardstick.swift`), so
 these records have no memory reading. Speculative decoding is off (the engine's default).
 
-Host load (5 s samples during the window, kept in notes outside this repo): a `du` scan of another session ran during the
+Host load (5 s samples during the window): a `du` scan ran during the
 anchor phase and ended before the payload; during the GPU cell (15:18:10–20) a Chrome renderer read 82.9 % CPU,
 during the CPU cell Chrome renderers 75–78 % twice; no builder passed 100 %, no cell was retaken.

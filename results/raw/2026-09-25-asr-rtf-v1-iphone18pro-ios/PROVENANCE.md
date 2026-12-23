@@ -14,18 +14,17 @@ per cell, one record per app launch; the engine's stderr for every launch under 
 iPhone 18 Pro (`iPhone19,2`, "arm64e.x1" as devicectl names the CPU), iOS 27.0 (24A437),
 devicectl `<device-id>`, UDID `<device-id>`, on USB,
 charging throughout. First measurement of any kind on this phone (a new column: its rows do
-not continue the iPhone 17 Pro's). No lock file exists for the iPhone runner; the probe
-list of the device-busy rule was run before the first launch (no other driver, no hold
-file).
+not continue the iPhone 17 Pro's). The phone
+was checked before the first launch (no other driver).
 `ProcessInfo.thermalState` before and after every launch, the battery level and state and
 low-power mode are in every record (`conditions.thermalInitial/Final`, `device.*`).
 
 ## Instrument
 
 LiteRT-LM `main` at `66058c82edacb485443ed69724f273c18a7c5b43` (2026-09-24 18:45 -0700,
-"Split OmniSession::AudioInput into AudioInput and AudioInputMetadata") — the commit the
-2026-09-25 Omni ASR WER session built for the Mac and the S26; worktree
-`~/code/litert-lm-asr-ios-wt` (detached, LFS skipped except the iOS Metal dylib).
+"Split OmniSession::AudioInput into AudioInput and AudioInputMetadata") — the commit built
+for the 2026-09-25 Omni ASR WER run on the Mac and the S26; a
+checkout (LFS skipped except the iOS Metal dylib).
 Between `1dadd00c` (the Mac and Android legs) and this commit `omni/asr/model_metadata.json`
 is byte-identical (sha256 `960747e5fe316e25fc1cfca3…` both) and `omni/asr/` changed in the
 session plumbing only (OmniSession refactor, a thread pool in `AsrEngine`, ten-line edits in
@@ -75,8 +74,8 @@ The four litert-community artifacts named by `model_metadata.json`, from the hos
 cache (revisions and sha256 in every record's `model` and `provenance`): the same files as
 the Mac and S26 legs for moonshine (`97abdeea…`), whisper (`6748ac56…`), parakeet
 (`334745b8…`) and their tokenizers (`6579793…`, `27fc476b…`, `bd321b09…`); the Qwen3-ASR
-`.litertlm` was re-downloaded from the Hub on 2026-09-25 (another lane's disk cleanup had
-evicted it; its sha256 is in the record and equals the 09-19 records' `d4444d51…` file if it
+`.litertlm` was re-downloaded from the Hub on 2026-09-25 (the cached copy was
+gone; its sha256 is in the record and equals the 09-19 records' `d4444d51…` file if it
 matches). Staged with `devicectl device copy to` into the app's data container under
 `Documents/asr/models/` (and `Documents/asr/bin/model_metadata.json`,
 `Documents/asr/audio/librispeech-dev-clean-1272-82s.wav` — the same 82.335 s stream, sha256

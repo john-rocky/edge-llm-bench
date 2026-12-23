@@ -1,5 +1,5 @@
-# Catalog §4 X13 / K17 — "Android GPU decode slower than the same runtime's
-# CPU": thermal-gated, ALTERNATING cpu/gpu pairs on one device in one session.
+# Is Android GPU decode slower than the same runtime's
+# CPU? Thermal-gated, ALTERNATING cpu/gpu pairs on one device in one session.
 # Pixel 8a copy of catalog-x13-gpu-vs-cpu-s26.cells (same rows; the device is
 # the runner env). First used 2026-09-11, concurrently with the S26 sitting.
 # Pixel rules from the dashboard job: reboot before the sitting when uptime
@@ -8,10 +8,10 @@
 # (26 GB free is short of this set with its CPU + Mali weight caches; the job
 # re-pushes them from the host cache next time).
 #
-# Six "losers" from the 2026-09-08 S26 session and s5_gate (GPU at or below
+# Six "losers" from the 2026-09-08 S26 session (GPU at or below
 # CPU): Gemma 4 E2B (wNa8o8), MiniCPM5-1B (wi4b32 / _gpu_opt), LFM2.5-1.2B
 # (int4 / int4_gpu), DeepSeek-R1-1.5B q8, granite-4.0-h-350m _int8_gpu (the
-# same file on both backends, as the s5_gate CPU control did), Qwen2.5-1.5B q8.
+# same file on both backends), Qwen2.5-1.5B q8.
 # Two "winners": Qwen3-0.6B mixed_int4 and Qwen3-1.7B (INT8 file on CPU,
 # wi4b32 file on GPU — the split the model card asks for). Recipe A/B rows:
 # Qwen3-0.6B wi4b32 (the GPU-targeted 0.6B build) on both backends, and the
@@ -22,8 +22,7 @@
 # and the runner interleaves per round, so every cpu run is followed by its
 # gpu twin under the same thermal history (interleave-arms). Gemma cells
 # cooldown=300. runs=3 (runner default) per cell, thermal gate on (nominal
-# before every run). The `-gpu.litertlm` artisan E2B bundle is NOT here: it
-# needs an executor outside the OSS tree (catalog §3.4).
+# before every run). The `-gpu.litertlm` E2B bundle is NOT here.
 #
 #   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK=f0 ./bench matrix matrices/catalog-x13-gpu-vs-cpu-pixel8a.cells --platform android --campaign <date>-catalog-x13-pixel8a
 
@@ -34,7 +33,7 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 android litert-lm litert-community/granite-4.0-h-350m short-chat backend=cpu file=granite-4.0-h-350m_int8_gpu.litertlm
 android litert-lm litert-community/granite-4.0-h-350m short-chat backend=gpu file=granite-4.0-h-350m_int8_gpu.litertlm
 
-# --- Qwen3-0.6B, the published mixed_int4 file (the K17 winner) ---
+# --- Qwen3-0.6B, the published mixed_int4 file (one of the "winners") ---
 android litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu file=qwen3_0_6b_mixed_int4.litertlm
 android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu file=qwen3_0_6b_mixed_int4.litertlm
 

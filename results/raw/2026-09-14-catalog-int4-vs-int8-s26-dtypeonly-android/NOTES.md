@@ -1,11 +1,10 @@
-# Catalog X1 / K1 follow-up on the Galaxy S26 GPU — the DTYPE-ONLY int8 / int4 pair, rope inlined (2026-09-14)
+# Follow-up on the Galaxy S26 GPU — the DTYPE-ONLY int8 / int4 pair, rope inlined (2026-09-14)
 
 The Adreno copy of the Pixel 8a sitting 2 (`results/raw/2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-norope-android/NOTES.md`):
 the same two bundles — one litert-torch main (6d4c622) export of Qwen3-1.7B per recipe with every other flag identical
 (fused qkv / gate_up, `odml.cache_update`, bool mask, fixed prefill 1024, cache 4096 via the 4099 magic number, rope
 inlined), `dynamic_wi8_afp32` vs `dynamic_wi4b32_afp32`; TFLite graphs differ only in the FULLY_CONNECTED weight dtype;
-static weight bytes per token 1720.9 MB (int8) / 968.2 MB (int4); sha256 in litertlm-convert
-`qwen3_gpuopt_work/2026-09-14-int8-int4-dtypeonly.md`. Same method and runtime as the 2026-09-13 S26 sitting: LiteRT-LM
+static weight bytes per token 1720.9 MB (int8) / 968.2 MB (int4). Same method and runtime as the 2026-09-13 S26 sitting: LiteRT-LM
 v0.16.0 pinned binary, GPU backend (ML Drift, OpenCL on Adreno), unmasked, `run_session.py` beside this file (anchors
 as their own campaign, admission by the engine-version-matched `scripts/dashboard_job.admit`, thermal gate), runs=3
 interleaved per round, 12:03–12:43. No reboot rule on this phone: uptime 2 d 19 h at start (the phone had left the adb
@@ -57,7 +56,7 @@ Per node (decode phase): `fc1x1_int8_weights` 57 × 0.377 ms + `-> add` 56 × 0.
    (S26 18.5 → 19.1, Pixel 54.6/56.7 → 52.2), but every one of them is fused — the published wi4b32 build fuses
    QKV and gate/up too — so no unfused int4 file has been measured and the fusion cost of the int4 kernel is not known
    (corrected 2026-09-15; the earlier wording "the same fused or not" claimed a pair that does not exist). So the three GPU paths now read the same way on a dtype-only pair:
-   int4 ahead in absolute GEMV time with a per-byte penalty of 1.09× (Adreno) / 1.17× (Mali) — the 2.2× of Metal (K1)
+   int4 ahead in absolute GEMV time with a per-byte penalty of 1.09× (Adreno) / 1.17× (Mali) — the 2.2× of Metal
    stays the outlier, and the 2026-09-13 "Mali is Metal-like" line is withdrawn.
 3. The rope-inlined int4 file's short-chat 26.03 is below the published `odml.rope` wi4b32 build's 33.63 of
    2026-09-13 on this phone; at ctx 1024 the profile controls are 28.23 vs 29.25 (−3 %, the inlined rope adds 174

@@ -3,7 +3,7 @@
 Task family definition: `docs/tts-rtf-v1.md` (sections "Android leg" and "Fast-graph recipe row"). Cells:
 both `android` rows of `matrices/tts-rtf-v1.cells` — the default graph set and
 `recipe=mtp-folded-int8-codec-split` — run as one interleaved sitting
-(`TTS_ANDROID_APP_DIR=~/code/litert-samples-qwen3tts-fast-wt/compiled_model_api/text_to_speech_lm/kotlin_cpu/android
+(`TTS_ANDROID_APP_DIR=<checkout>/compiled_model_api/text_to_speech_lm/kotlin_cpu/android
 scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign 2026-09-29-tts-rtf-fast-s26 --serial <serial>
 --pause 120 --interleave --wait-uncapped --warmup-rounds 1`). Numbers and findings: `NOTES.md` here. One JSONL
 per row, one record per process launch; the warm-up launches in `*.jsonl.warmup` (same shape,
@@ -21,29 +21,22 @@ same relative paths).
 Galaxy S26 (`SM-S942Q`, Snapdragon `SM8850`, product `m1q`), Android 16, security patch 2026-06-05, adb
 serial `<serial>`, USB attached, battery 79 % (the phone holds it there), no CPU affinity mask (the S26
 runs unmasked, `devices/galaxy-s26.md`), `stay_on_while_plugged_in = 0` throughout (not changed by this
-lane). Screen state as measured before every launch (`conditions.screen`): `Dozing` for the warm-ups and the
+run). Screen state as measured before every launch (`conditions.screen`): `Dozing` for the warm-ups and the
 first three measured launches, `Awake` from fast run 2 on (it woke between 02:20:31 and 02:24:48 JST; not by
-this sitting's commands, cause not checked). The phone's shared hold
-(`~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold`, `tts-fast-s26`, owner = a keeper
-shell, pid 92756) was held by this lane from 00:40:11 JST, before the first install, to 02:32:10, after the
-output dir on the phone was cleared; the next lane took it at 02:32:23. The recurring dashboard job fired at
-02:00 and re-chose at 02:15 and 02:30; it listed the S26 as done for the week (admitted 2026-09-28 05:26) and
-measured nothing (`logs/dashboard-job/2026-09-29-auto.log`). One other app process sat cached on the phone
+this sitting's commands, cause not checked). The phone was
+reserved for this run from 00:40:11 JST, before the first install, to 02:32:10, after the
+output dir on the phone was cleared. One other app process sat cached on the phone
 all night (`com.google.ai.edge.examples.litert_model_zoo`, `oom_score_adj` 940, no CPU in `top` at 00:39);
 not touched.
 
 ## Instrument
 
 - **App**: the sample's own Android app, `john-rocky/litert-samples`
-  `compiled_model_api/text_to_speech_lm/kotlin_cpu/android`, built at local commit
-  `4dcb1a3765198b9a9a8074deb807a4694cd94823` = `a1f5edf3948e9575824bf6ea568fc90ad6a8fef0` (branch
-  `qwen3-tts-sample`, the 2026-09-27 capture's commit) + a cherry-pick of
-  `50fb167438ab3bb1ff1d6f55d2708aa5cdd5c1b3` ("Qwen3-TTS: fast MTP + split codec paths (auto-selected when
-  present)", 2026-07-08, branch `qwen3-tts-fast-path`, which exists only in
-  `~/Downloads/litert-upstream/litert-samples`; fetched from there, cherry-picked in the detached worktree
-  `~/code/litert-samples-qwen3tts-fast-wt`, not pushed anywhere). `git merge-tree` of the pick is clean, and
-  the `kotlin_cpu/android` tree after it is `50fb1674`'s (`c14e73f4…`; `a1f5edf`'s is `92d157e9…`): the pick
-  changes `Qwen3TtsEngine.kt` (sha256 `452a566b…3534`, was `d3c7e47b…fe85e`) and `install_to_device.sh`;
+  `compiled_model_api/text_to_speech_lm/kotlin_cpu/android`, built from
+  `a1f5edf3948e9575824bf6ea568fc90ad6a8fef0` (branch
+  `qwen3-tts-sample`, the 2026-09-27 capture's commit) and a change to the sample that is not published:
+  fast MTP and split codec paths, selected when their files are present. The change
+  touches `Qwen3TtsEngine.kt` (sha256 `452a566b…3534`, was `d3c7e47b…fe85e`) and `install_to_device.sh`;
   `QwenBpeTokenizer.kt` `77ac64fd…5194`, `Npy.kt` `e8765184…3d3c`, `MainActivity.kt` `64face0a…7ad3` are
   the 2026-09-27 files (`provenance.pipelineSha256`, `provenance.pipelineCommitDetail`). Added beside it, as
   on 2026-09-27 (copies in `android/tts-rtf/`): the harness `app/src/androidTest/.../TtsRtfBench.kt` and the
@@ -125,23 +118,23 @@ command." (27 words), `language: english`, voice `demo_speaker.npy`, seed 1.
 
 | time | what | where |
 |---|---|---|
-| 00:40:11 | hold taken (`tts-fast-s26`, keeper pid 92756) | `hold_keeper.sh` (drafts outside this repo) |
+| 00:40:11 | phone reserved | — |
 | 00:47–00:52 | build, both APKs installed, the three fast files pushed | this file, "Instrument" |
-| 00:52:46–00:53:08 | smoke by hand, fast graphs (RTF 1.79, selection flags true, mapped files the fast set; not a measurement) | drafts outside this repo |
-| 00:59:33–01:03:29 | driver smoke, one launch per row, 20 s pause, warm phone (default 9.22, fast 1.90; not measurements) | drafts outside this repo |
-| 01:06:02–01:16:05 | cool-down to battery 32.0 °C, no CPU cap | drafts outside this repo `chain.log` |
+| 00:52:46–00:53:08 | smoke by hand, fast graphs (RTF 1.79, selection flags true, mapped files the fast set; not a measurement) | not stored here |
+| 00:59:33–01:03:29 | driver smoke, one launch per row, 20 s pause, warm phone (default 9.22, fast 1.90; not measurements) | not stored here |
+| 01:06:02–01:16:05 | cool-down to battery 32.0 °C, no CPU cap | not stored here |
 | 01:16:05–01:26:51 | anchor, unmasked: llama.cpp 105.1 / 105.3 / 107.1 (ratio 1.006 vs 104.7), litert-lm-gpu 53.62 / 52.03 / 52.0 → ADMITTED | `../2026-09-29-tts-rtf-fast-s26-anchor-android/` |
 | 01:26:52–01:44:12 | payload, first pass, D F D F D F, no warm-up: default 8.13 / 8.15 / 8.41, fast 1.80 / 1.68 / 1.66 → thrown out (spread-rule, fast row 8.4 %) | `attempt1/` |
-| 01:48:57–01:53:59 | cool-down to battery 32.0 °C, no CPU cap | `chain2.log` |
+| 01:48:57–01:53:59 | cool-down to battery 32.0 °C, no CPU cap | not stored here |
 | 01:53:59–02:04:46 | anchor retake, unmasked: llama.cpp 107.7 / 109.6 / 108.2 (ratio 1.028 vs this night's first anchor, 1.033 vs 104.7), litert-lm-gpu 57.77 / 52.53 / 52.14 → ADMITTED | `../2026-09-29-tts-rtf-fast-s26-anchor-retake-android/` |
 | 02:04:47–02:31:05 | **the cell**: warm-up round (default 8.32, fast 1.73), then default 8.94 / fast 1.67 / default 9.26 / fast 1.72 / default 9.13 / fast 1.73 | the JSONLs here |
-| 02:31–02:32 | files re-hashed on the phone (13 OK), the app's output dir cleared, hold released 02:32:10 | `runlog.txt`, drafts outside this repo |
+| 02:31–02:32 | files re-hashed on the phone (13 OK), the app's output dir cleared, phone released 02:32:10 | `runlog.txt` |
 
-Deviations from the brief, all recorded here: (1) a warm-up round (one unmeasured launch per row) came before
+Deviations from the plan, all recorded here: (1) a warm-up round (one unmeasured launch per row) came before
 the measured launches of the kept pass — added after the first pass failed the spread-rule on its first fast
 launch, so that every measured launch had the same launch history; (2) the launch gate also waited for
 uncapped CPUs (`--wait-uncapped`); (3) the harness gained the page-fault / CPU-time counters between the
 passes (test APK rebuilt, app APK unchanged); (4) admission was judged by `admit()` against the checkout's
 summary as `./bench matrix` had just rebuilt it — the helper meant to judge against a temp summary did not
 reach `admit()` (`load_rows` binds its CSV path at import); re-judged with the path rebound, both anchors
-give the same reference and ratio (files in the drafts outside this repo).
+give the same reference and ratio.

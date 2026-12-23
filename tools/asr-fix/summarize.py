@@ -21,13 +21,13 @@ Leaderboard normalizer, corpus WER, S/D/I, over the rows the run covered). The n
     past, the valid samples / feature frames counted from the window, the windows stopped early;
   - each process's load, VmHWM (the largest over the processes, footer and sampler), where it ran,
     dexopt / debuggable, the registration lines of the load log, the probes, the witnesses;
-  - warm check (LANE §0 amendment 5, the app's Kotlin / Java run on ART's JIT under instrumentation):
+  - warm check (the app's Kotlin / Java run on ART's JIT under instrumentation):
     the first 10 and the last 10 rows of the run, per window mel / encode / decode ms and decode ms per
     network run (the set is in the manifest's order, longest first, and the fixed decoder's work per
     window follows the audio's length; mel and encode work per 30 s window does not);
   - --text-ref: each row's text against the reference run's row of the same id (exact / after strip);
   - --compare: the reference run scored over exactly the same ids (WER, S/D/I, empty, errors), for
-    this round's line "the fix does not raise the WER or the empty hypotheses of the app's decoder".
+    the line "the fix does not raise the WER or the empty hypotheses of the app's decoder".
 """
 import argparse
 import hashlib

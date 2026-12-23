@@ -2,14 +2,12 @@
 
 Session `session-944b220b`, project `<project>`, location `global`, created by
 `POST https://devicerun.googleapis.com/v1alpha/projects/<project>/locations/global/sessions`
-with `request.json` as the body. Submitted 2026-09-17 15:10:38 JST by the Mac's clock (run log; the operation's
+with `request.json` as the body. Submitted 2026-09-17 15:10:38 JST by the Mac's clock (the operation's
 `createTime` is 06:10:39.88Z = 15:10:39.9 JST) and its `endTime` is 228 s later; the 30-second poll reported "not
 done" eight times and saw `done: true` on its ninth call (15:14:51 JST); result **PASSED**, every run's exit code 0.
 Session 06:10:42–06:14:16 UTC (214 s); job 06:10:44–06:14:15 (211 s, the leading 56 s before the execution hold the
 pushes); execution 06:11:40–06:14:12 (152 s = 4 s before the first run's first log line + 130 s of runs and cooldowns,
-of which the four binary invocations took 38.6 s and the three cooldowns 30 s each + 18 s of logcat and pull). Console:
-https://console.cloud.google.com/storage/browser/<bucket>/automation/sessions/session-944b220b/
-Commands and observed output: a run log not in this repo.
+of which the four binary invocations took 38.6 s and the three cooldowns 30 s each + 18 s of logcat and pull).
 
 ## What ran
 
@@ -19,8 +17,8 @@ Commands and observed output: a run log not in this repo.
   `--runs=cpu,gpu,cpu,gpu --dir=/data/local/tmp --model=gemma3-270m-it-q8.litertlm --output_dir=/data/local/tmp/output
   --prefill_tokens=128 --decode_tokens=256 --max_num_tokens=1024 --cooldown=30`, `executionTimeout` 1200 s.
   Device actions: push the binary, the seven `.so` files and the model into `/data/local/tmp/`, pull
-  `/data/local/tmp/output`, logcat. The wrapper's own stdout (its `Executing:` lines) is not stored on this path, as
-  in the 09-15 run: the per-run command line below is the wrapper plus the args above, corroborated by the flag dump
+  `/data/local/tmp/output`, logcat. The wrapper's own stdout (its `Executing:` lines) is not stored on this path:
+  the per-run command line below is the wrapper plus the args above, corroborated by the flag dump
   each run prints at start (`max_tokens: 1024`, `number_of_threads: 4`, `is_benchmark: true`) and by the protos.
 - Binary: **this repo's own build** of `litert_lm_advanced_main` at LiteRT-LM tag v0.17.0, taken from this repo's
   GitHub release `john-rocky/edge-llm-bench` `android-litert-lm-v0.17.0` (archive sha256 `155edb1c…`); the upstream

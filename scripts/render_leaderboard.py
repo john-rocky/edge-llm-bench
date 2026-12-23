@@ -68,8 +68,8 @@ CPU_CAP_MAX_DROP_PCT = 15
 # holds for other arms outside Android long-context tasks (the CPU arms llama.cpp,
 # litert-lm-cpu, executorch-xnnpack, onnxruntime-genai-cpu, litert-cpu).
 # On accelerator arms the capped CPUs carry the engine's host
-# side. Material, the Galaxy S26 (notes outside this repo,
-# 2026-10-07/08): five llama-bench tg256 repetitions under a cap that set in during the test
+# side. Material, the Galaxy S26
+# (2026-10-07/08): five llama-bench tg256 repetitions under a cap that set in during the test
 # spread 1.2 % with no trend on the NPU arm and fell 3.4 % from the first to the last on the
 # GPU arm (the cap's direction; the cause not established); the cap follows the SoC's
 # temperature, not the skin sensor or charging, so no phone setting removes it; with the line
@@ -111,7 +111,7 @@ def headline_regime(plat, task, a):
     launch, Core AI trials 1..N (the trials llm-benchmark averages), llama-bench's in-process
     repeats — and its cold median only where the session has none (one call per launch, as the
     sittings before 2026-10-08 ran). The one rule for this table, the dashboard page
-    (litert-bench-dashboard make_cell) and arm_row's prefill and TTFT. Reads only a["warm_n"]."""
+    and arm_row's prefill and TTFT. Reads only a["warm_n"]."""
     if task.startswith(PROTOCOL_TASK_PREFIX):
         return "warm" if a["warm_n"] else "cold"
     return REGIME[plat]

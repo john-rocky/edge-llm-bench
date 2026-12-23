@@ -1,14 +1,14 @@
-# 2026-10-08 ONNX Runtime GenAI dashboard cells, Mac Studio M4 Max — Qwen3 4B (round r4-mac, window 2)
+# 2026-10-08 ONNX Runtime GenAI dashboard cells, Mac Studio M4 Max — Qwen3 4B (part 2)
 
 The four Mac rows of `matrices/dashboard-ortgenai-v1.cells` for Qwen3 4B (short-chat and long-context-1024-gen256,
 the CPU EP and the WebGPU plugin EP, context-tokens 2048, the rows' 300 s cooldown), through
 `./bench matrix <cells> --platform mac`: one engine process per cell, run 1 cold and runs 2–4 warm, engine-default
 threads. Same window and session anchor as `../2026-10-08-dashboard-ortgenai-v1-m4max-1-mac` (its NOTES.md has the
 machine, the window's quiet bar, the engine and the folders); this campaign ran 2026-10-08 23:48:29 –
-2026-10-09 00:07:47 JST, after a 300 s cooldown that followed window 1. onnx-community/Qwen3-4B-ONNX @98ddba15.
+2026-10-09 00:07:47 JST, after a 300 s cooldown that followed part 1. onnx-community/Qwen3-4B-ONNX @98ddba15.
 
 - Machine state: the Xcode GUI app used about half a CPU core (56.8 % at 23:48, 48.8 % at 00:07); mediaanalysisd
-  was stopped (state T, 0 % CPU) by another session; load1 4.1 at 23:48.
+  was stopped (state T, 0 % CPU); load1 4.1 at 23:48.
 
 ## Cells
 

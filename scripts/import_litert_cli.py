@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lift LiteRT-LM CLI consoles into schema-v1 records: `litert_lm_advanced_main --benchmark` launches run on the Mac
-outside the Mac runner, by hand or by a lane's driver.
+outside the Mac runner, by hand or by a driver script.
 
     python3 scripts/import_litert_cli.py <manifest.jsonl> --out results/raw/<campaign>/app-path-cli \
         --like <a schema-v1 record of this Mac in this sitting> --device Mac16,9 --model-id <id> \
@@ -16,7 +16,7 @@ console is the one the Android route reads: android/bench/parsers.py parse_liter
 litert_backend_conditions (the build's settings, per-op and positive partition log line counts,
 and backend checks. Unrequested YNNPACK lines require an auto echo, and explicit requests must match
 the log or the launch is flagged backend-not-registered, as on Android). Here those consoles
-become the same records, so the context ladder's Mac numbers are records and not a table in notes outside this repo.
+become the same records, so the context ladder's Mac numbers are records.
 
 What a record says
 ------------------

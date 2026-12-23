@@ -10,10 +10,10 @@ hashes: `LOCK.json`. Each section below states one check's facts, per build.
   process in the top-app cpuset, CPUs 0-7).
 - The change, in two forms (one commit on litert-samples main `367816da` each; the check builds of
   each form are built from the same check-build commit on top of main and on top of the change):
-  - **form 1** (`9ca8adad`, `TdtDecoder.kt` blob `ecee3baa`): every signature on its own buffers on
+  - **form 1** (`TdtDecoder.kt` blob `ecee3baa`): every signature on its own buffers on
     every accelerator. Runs `f1-*`.
-  - **form 2** (`035a442e`, tree `40fba1f7`, `TdtDecoder.kt` blob `7ebe0efc`, `MainActivity.kt` blob `fd555ba1`;
-    the commit to send, `b6beaafb`, has the same tree and the final message):
+  - **form 2** (tree `40fba1f7`, `TdtDecoder.kt` blob `7ebe0efc`, `MainActivity.kt` blob `fd555ba1`;
+    commit `b6beaafb` has the same tree):
     `TdtDecoder(separateBuffers)`, which MainActivity sets on the NPU only; the CPU and GPU keep
     upstream main's shared buffers. Runs `f2-*`. Each run's header names `tdt_separate_buffers`.
   - main = upstream main's `TdtDecoder.kt` (blob `683e118c`), the same check build.
@@ -38,11 +38,11 @@ hashes: `LOCK.json`. Each section below states one check's facts, per build.
 - Logs: `<tag>.log.txt` is each test's own log tap (complete for E / F and memory-handle / 6004 lines;
   counts in the run's end line or JSON). `<tag>.logcat.log` is what the phone's log still held after the
   run; in the three NPU app-path copies the per-step `Graph qnn_partition_N execution finished` lines
-  are left out and counted at the end of the file (the full logs stay outside the record).
+  are left out and counted at the end of the file.
 - `compare-f1.json` / `compare-f2.json` (`tools/asr-sigbuf/compare.py summary`): the identity, decoder-only
   and NPU-path facts per form, and each build's decode times.
 
-## Hold 1 — form 1 (`f1-*`), 12:35:16–13:01:56 JST
+## Phone session 1 — form 1 (`f1-*`), 12:35:16–13:01:56 JST
 
 Setup (`f1-setup.log`): the three debug APKs, the files read back on the phone (sha256 = the lock),
 the bench + test APKs over them; `/data` free 110,619,828 kB before, 104,262,752 kB after.
@@ -96,7 +96,7 @@ The NPU entry through the app's path (`SigbufBenchTest`, S32's first 3 rows, 630
   `QnnMem_deRegister started` each.
 - Cleanup (`f1-cleanup.log`): the `.npu` pair uninstalled; `/data` free 104,274,760 → 108,035,972 kB.
 
-## Hold 2 — form 2 (`f2-*`), 14:09:49–14:28:11 JST
+## Phone session 2 — form 2 (`f2-*`), 14:09:49–14:28:11 JST
 
 The `.main` / `.fix` bench + test APKs of form 2 over the installed ones (`f2-hold2-update-apks.log`),
 the `.npu` package set up again (`f2-hold2-setup.log`).
@@ -128,7 +128,7 @@ the `.npu` package set up again (`f2-hold2-setup.log`).
   rule then counted any row with an error as a difference); the ja GPU pair had not run. Cleanup
   (`f2-hold2-cleanup.log`): the six packages uninstalled; `/data` free 104,195,980 → 110,472,032 kB.
 
-## Hold 3 — form 2: MainActivity's own decoder and the ja GPU pair, 15:23:30–15:32:52 JST
+## Phone session 3 — form 2: MainActivity's own decoder and the ja GPU pair, 15:23:30–15:32:52 JST
 
 The check build with `SigbufMainActivityTest` (commit `53031ee0` on form 2; `f2-hold3-mainact-setup.log`:
 the v3 files into `.fix`, the SM8850 file into `.npu`, read back on the phone), then form 2's `.main`

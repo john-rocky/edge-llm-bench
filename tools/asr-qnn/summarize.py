@@ -127,7 +127,7 @@ def main():
     s = {"record": str(rec), "window_frames": a.window_frames}
     problems = []
 
-    # burst (driver; the set is the list it ran: S32 since LANE §0 amendment 5)
+    # burst (driver; the set is the list it ran: S32)
     if (rec / f"{a.burst}.jsonl").exists():
         b = driver_run(rec, a.burst, a.window_frames)
         rows = b["rows"]

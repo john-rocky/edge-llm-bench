@@ -16,17 +16,15 @@ thermal nominal — inside the band of the last five Mac sessions (527–550 war
 after every launch into the record (`provenance.hostBefore/After.others`): a Chrome
 renderer (23–86 %) during several launches, `syspolicyd` / `spotlightknowledged` /
 `mediaanalysisd` (macOS indexing the freshly written WAVs) on a few — listed per run in
-NOTES.md. `pmset -g therm` reported no CPU speed limit throughout. Another
-session (the Qwen3-TTS usage-recipe work) confirmed at 06:16 that its Mac
-timing runs had ended at 06:12; it ran non-timing work (an ASR round-trip check, a
-phone measurement over adb) during this session.
+NOTES.md. `pmset -g therm` reported no CPU speed limit throughout. The Mac
+was not idle: other programs ran during this session.
 
 ## Instrument
 
 LiteRT-LM `main` at `1dadd00c2a2363f275e713cfebab5fa9b96c6226` (2026-09-17
 15:50 -0700, "Update dependencies of litert_lm") — the commit whose prebuilt Metal
-accelerator the 2026-09-18 Qwen3 session identified; worktree
-`~/code/litert-lm-1dadd00c-wt` (detached, LFS skipped except the macOS Metal dylib).
+accelerator the 2026-09-18 Qwen3 session identified; a
+checkout (LFS skipped except the macOS Metal dylib).
 `omni/asr` is unchanged between `1dadd00c` and `origin/main` on 2026-09-19 (`be31cc65`);
 the only later commit under `omni/` is `506da4b6` (`AsyncStageScheduler::Stop` waits
 for its pool — the runner uses the synchronous `ProcessNextChunk` loop, not the async
@@ -73,7 +71,7 @@ the base repos so no launch had to `curl`): `moonshine-ai/moonshine-tiny`
 `nvidia/parakeet-tdt-0.6b-v3` `541d1f99…` `bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91`.
 Qwen3-ASR's tokenizer is inside the `.litertlm`.
 
-Recipes (quant-label-rule): the moonshine card documents the `i8` file as "f32 encoder +
+Recipes: the moonshine card documents the `i8` file as "f32 encoder +
 dynamic-range int8 decoder"; the whisper / parakeet / Qwen3-ASR cards are front-matter only
 (104 / 31 / 104 bytes), so those rows say "i8 per the file name" and nothing more. The f32
 files (and the per-SoC `_MediaTek_*` / `_Qualcomm_*` variants) are the NPU AOT source and

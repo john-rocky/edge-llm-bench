@@ -38,4 +38,4 @@ day.
   stamp `engineVersion` main-5dcf06020, the tag of the Android side build of the same commit.
 - File: `Qwen3.8-27B_wi4b32_32k.litertlm`, sha256 94867fc29ccf… (the Hub's LFS sha256), on the Mac's internal disk.
 - The anchor rows ran the shared checkout's yardstick (`cli/yardstick-witness.txt`).
-- In `cli/`, the account name in paths reads USER and the window's lock label reads `<window>`.
+- In `cli/`, the account name in paths reads USER and the window's name reads `<window>`.

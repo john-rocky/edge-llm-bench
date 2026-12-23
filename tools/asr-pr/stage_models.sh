@@ -1,6 +1,6 @@
 #!/bin/bash
 # The files asr-pr-v1 needs from the Hugging Face Hub (docs/asr-pr-v1.md), each at the revision the
-# earlier rounds of the lane pinned, downloaded by fetch (curl, no Python) and checked by check: the
+# earlier asr-*-v1 runs pinned, downloaded by fetch (curl, no Python) and checked by check: the
 # 30 s export and the tokenizer (asr-litert-app-v1 LOCK.json `models`) and the LibriSpeech test-clean
 # parquet (asr-sherpa-v1 SET-S4.json `parquet`). check hashes the bytes and compares them with both
 # the earlier record and what the Hub reports for that revision now (paths-info: the LFS sha256, or

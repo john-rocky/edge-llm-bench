@@ -11,7 +11,7 @@ building the C API from the open-source tree, or of the commits between the `v0.
 
 ## Prior report
 
-The mechanism found here was already reported from this side on 2026-09-20 as
+The mechanism found here was already reported on 2026-09-20 as
 [LiteRT-LM #3688](https://github.com/google-ai-edge/LiteRT-LM/issues/3688) (from a `litert-lm-nightly`
 0.18.0.dev20260918 run of the same `qwen3_0_6b_mixed_int4.litertlm`): since `6c6b4582` the template
 receives `content` as a list of parts. The maintainer's answer there (2026-09-20): in 0.18.0 there

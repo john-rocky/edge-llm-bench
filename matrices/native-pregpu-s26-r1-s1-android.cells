@@ -4,7 +4,7 @@
 # (LiteRT-LM v0.19.0 at the Android pin's commit with Google's prebuilt GPU accelerator, loaded at run time;
 # android/engine-pins.json litert-lm.v0.19.0-pregpu, engine_version v0.19.0; on the phone in
 # /data/local/tmp/llmbench/engines/v0.19.0-pregpu/ since 2026-11-03), the weekly Android GPU build since 2026-11-03.
-# The page's five Galaxy S26 GPU protocol rows still came from the v0.18.0 sittings of 2026-10-15 and 2026-10-19
+# The dashboard's five Galaxy S26 GPU protocol rows still came from the v0.18.0 sittings of 2026-10-15 and 2026-10-19
 # (dashboard-0180-s26-s8b, dashboard-q06-dynamic, dashboard-0180-s26-protocol8).
 # First row = the Android session anchor row of matrices/pregpu-s26-s7-android.cells byte for byte (the
 # payload's admission is judged on it, the primary anchor). Then two GPU rows of

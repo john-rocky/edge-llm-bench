@@ -1466,8 +1466,8 @@ def main():
     finally:
         child.kill(); plain.kill(); child.wait(); plain.wait()
     ok(dj.driver_serial(child.pid) is None, "driver_serial of a process that is gone: None")
-    # pgrep(): one record per matched pid; a Claude session's multi-line prompt argument whose later
-    # line starts with a number is not a process (2026-10-19 05:49: "3 asset ..." read as pid 3)
+    # pgrep(): one record per matched pid; a multi-line prompt argument whose later
+    # line starts with a number is not a process ("3 asset ..." is not pid 3)
     real_sh = dj.sh
     fake_fl = ("82049 /Users/USER/.local/bin/claude --session-id x --dangerously-skip-permissions run text\n"
                "## stop\n3 asset lines, bench matrix smoke / run_campaign.py named here\n"
@@ -4241,7 +4241,7 @@ class Job:
             self.rank, self.why = 5, "no key"
 '''
 
-# another lane's keeper: queue_cli.py enqueue + wait as its own owner, then it holds the phone `hold_s` seconds,
+# another process's keeper: queue_cli.py enqueue + wait as its own owner, then it holds the phone `hold_s` seconds,
 # writes "<script> <acquired> <released>" to its marker file and gives the phone back
 OTHER_KEEPER = r'''
 import importlib.util, os, sys, time

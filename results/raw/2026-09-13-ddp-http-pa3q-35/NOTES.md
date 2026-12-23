@@ -4,8 +4,7 @@ Session `session-e1d64576`, project `<project>`, location `global`, created by a
 `POST https://devicerun.googleapis.com/v1alpha/projects/<project>/locations/global/sessions`
 with `request.json` as the body (the only gcloud involvement: `gcloud auth print-access-token`).
 Submitted 2026-09-13 15:40:19 JST; the operation's `endTime` is 60 s later (06:41:18.9 UTC), and the
-30-second poll saw `done: true` on its third call at 15:41:44 JST; result **PASSED**. Console:
-https://console.cloud.google.com/storage/browser/<bucket>/automation/sessions/session-e1d64576/
+30-second poll saw `done: true` on its third call at 15:41:44 JST; result **PASSED**.
 The exact commands, their observed output and the reading: `docs/ddp-integration.md`, section
 "Route C".
 

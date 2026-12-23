@@ -9,8 +9,8 @@
 # android_arm64 libraries, the GPU accelerators among them) in /data/local/tmp/llmbench/engines/main-b7c40ea81/; the
 # flat pinned v0.18.0 build is not touched (v0.18.0's OpenCL kit builds no engine for E2: "unexpected type name
 # 'float4'"). Both tasks launch litert_lm_advanced_main only, so this part runs on the build's advanced_main alone.
-# Not page rows: the Hub file runs under the Mac catalog id of the same file and E2 under an id of its own (the form of
-# the 2026-10-19 candidate, docs/dashboard-cells-v1.md), so the rows stay apart from the page's v0.18.0 rows; file= is a
+# Not dashboard rows: the Hub file runs under the Mac catalog id of the same file and E2 under an id of its own (the form of
+# the 2026-10-19 candidate, docs/dashboard-cells-v1.md), so the rows stay apart from the dashboard's v0.18.0 rows; file= is a
 # host path (pushed as it is, sha256-checked on the phone: the record's model.sha256). First row = the Android session
 # anchor of matrices/dashboard-text-v1.cells.
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/oct20-q06-gpu-a-android.cells --suffix oct20-gpu-a --once --hold-held-by <keeper pid> --no-page-commit

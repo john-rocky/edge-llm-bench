@@ -16,7 +16,7 @@ job's own functions, then what follows a sitting there, in this order:
               SESSION.json, the job's ledger line and log (logs/dashboard-job/<date>-<key>.log)
   2 post      scripts/dashboard_post.py over the sitting's dir: the account name scrubbed,
               scripts/session_check.py, one local commit of the dir and results/summary rebuilt from the
-              git index when it passes (REVIEW.md in the dir when it does not); the private page only
+              git index when it passes (REVIEW.md in the dir when it does not); the dashboard page only
               where the switch's page_repo holds a build.py, else one line; the red segment's retakes and
               bisect requests; push and publish only as this checkout's switch.local.json says (committed: all off)
   3 table     scripts/render_dashboard.py -> DASHBOARD.md and .dashboard/ (local, gitignored)

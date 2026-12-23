@@ -14,7 +14,7 @@ by hand with the same command the agent uses.
 
 Companion pages: the cell set and its open questions
 (`docs/dashboard-cells-v1.md`), the measurement rules
-(`methodology/fairness-rules.md`), the strawman this replaces
+(`methodology/fairness-rules.md`), the design notes this replaces
 (`methodology/continuous-benchmarking-proposal.md` §1–2), the operating
 limits the first pass taught (`docs/OPERATIONS.md`, "Known limits").
 
@@ -33,14 +33,14 @@ stops where a human is needed:
 | step | what | on failure |
 |---|---|---|
 | choose (`auto` only) | the device to measure at this firing (§3): pending this week, attached, unheld, inside its window; oldest last-admitted first | a candidate whose preflight says busy or not ready is passed over for the next; every pending device busy → poll and choose again; nothing pending → exit 0 |
-| preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no sibling-lane hold with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds") | busy → exit 3 and poll; not ready → exit 5, human; a cells file whose side build is missing is skipped by itself and the rest runs (exit 5 only when no file is left, §5) |
-| hold | take the sibling lane's device hold (`hold_cli.py acquire`, owner pid = the job); from then on the hold also says when the sitting expects to release it, rewritten as the sitting moves (`expected_release`, §10) | refused → busy |
+| preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no hold of another process with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds") | busy → exit 3 and poll; not ready → exit 5, human; a cells file whose side build is missing is skipped by itself and the rest runs (exit 5 only when no file is left, §5) |
+| hold | take the phone's hold file (`hold` in `schedule.json`, through `hold_cli.py acquire`, owner pid = the job); from then on the hold also says when the sitting expects to release it, rewritten as the sitting moves (`expected_release`, §10) | refused → busy |
 | reboot (opt-in) | on a phone whose entry carries `reboot_before`: when uptime exceeds `uptime_hours`, `adb reboot`, wait for `sys.boot_completed`, settle `settle_seconds`, `am kill-all`; uptime / MemAvailable / swap in use logged before and after (§3, the Pixel 8a memory finding) | not booted within `boot_timeout_seconds`, or the model directory unreadable (first unlock pending) → exit 5 |
 | phase A | `./bench matrix matrices/anchors.cells --platform P --campaign <base>-anchor` | timeout → exit 6 |
 | admission | the fresh primary anchor against the newest **admitted** session's anchor on the same device and the same engine build (§4) | not admitted → exit 4, retried once after a cooldown |
 | phase B | `./bench matrix matrices/dashboard-text-v1.cells --platform P --campaign <base>` — or one run per storage half on a phone whose free space is below the whole set (§3) — then the device's extra files, one session each (§3, "Per-device extra files") | runner exit codes are recorded, never fatal: failed cells stay (`FAILURES.txt`) |
 | close | `SESSION.json` in every campaign dir it created, one line in `logs/dashboard-job/ledger.tsv`, `DASHBOARD.md` re-rendered, hold released | — |
-| post (exit 0 only) | after the ledger line, outside the hold: `scripts/dashboard_post.py <the dirs with SESSION.json>` (`docs/dashboard-autopilot-v1.md`) — session checker, local commit of the dirs + `results/summary` rebuilt from the git index, the private page and its checks, push / publish behind the switch | held or failed → `REVIEW.md` in the dirs, a line in `logs/dashboard-job/autopilot-ledger.tsv`; the sitting's exit code and ledger line stand |
+| post (exit 0 only) | after the ledger line, outside the hold: `scripts/dashboard_post.py <the dirs with SESSION.json>` (`docs/dashboard-autopilot-v1.md`) — session checker, local commit of the dirs + `results/summary` rebuilt from the git index, the dashboard page and its checks, push / publish behind the switch | held or failed → `REVIEW.md` in the dirs, a line in `logs/dashboard-job/autopilot-ledger.tsv`; the sitting's exit code and ledger line stand |
 
 Campaign names follow the first pass: `<date>-dashboard-v1-<device>[-<half>]-<platform>`
 plus `<date>-dashboard-v1-<device>-anchor-<platform>` for the admission probe.
@@ -53,8 +53,8 @@ The job never edits a cells file and never deletes a raw record. Since
 2026-10-18 a sitting that exits 0 is committed by the post step
 (`scripts/dashboard_post.py`, `docs/dashboard-autopilot-v1.md`) when every one
 of its campaign dirs passes the session checker: one local commit of those dirs
-and `results/summary` rebuilt from the git index, by path (other lanes' staged
-and untracked files stay as they are). Pushing the bench, pushing the private
+and `results/summary` rebuilt from the git index, by path (other staged
+and untracked files stay as they are). Pushing the bench, pushing the dashboard
 page and publishing it are off until the checkout's own
 `ops/autopilot/switch.local.json` turns them on (`docs/dashboard-autopilot-v1.md`
 §3; the page is published only after every page check passed; with the bench push on, `main` is first fast-forwarded to
@@ -74,7 +74,7 @@ session since Monday 00:00 local. Plus **a release-triggered pass** when an
 engine pin is bumped.
 
 Why first-free instead of a fixed weekday per device (the design until
-2026-09-08): a device that was unplugged, held by a sibling lane, throttled
+2026-09-08): a device that was unplugged, held by another process, throttled
 or locked on its weekday lost its whole week, and a device that was free on
 Monday waited for Wednesday. With two firings a night every pending device
 is tried again the next night, the week's order is whatever the devices
@@ -96,7 +96,7 @@ Why weekly and not nightly:
   (Pixel 8a, three halves) of device time — measured, §3 — under USB, phone
   unlocked, the iPhone's screen on (an Android phone's screen may be on or
   off; the runner reads and stamps it per launch); the phones are shared with
-  the conversion lanes; and
+  other processes on this host; and
   every session produces a campaign dir somebody reviews and commits with a
   message that carries no cross-runtime ordering. One device per firing is
   a review load a person actually does.
@@ -137,21 +137,20 @@ llama.cpp rows, byte-identical; the Pixel 8a skips the four 4B-class rows by the
 session anchor is itself a llama.cpp row, so each phone's first sitting on b11721 is the build's first
 session there (§4: no same-build reference; a hot start is refused).
 
-A lane's coverage sitting takes the same route outside the weekly firings (2026-10-15, the Pixel 8a
+A coverage sitting takes the same route outside the weekly firings (2026-10-15, the Pixel 8a
 ONNX Runtime GenAI cells, `results/raw/2026-10-15-dashboard-v1-pixel8a-ortgenai-*`). Each slot is a
 cells file with the session anchor row and one or two payload rows, each byte-identical to its
 source (`matrices/dashboard-ortgenai-v1-android-ort.cells` line 7 for the anchor,
 `matrices/dashboard-ortgenai-v1.cells` for the payload), sized so that one hold lasts 45 minutes or
-less. The lane's keeper queues first (`queue_cli.py enqueue`, then `wait`), takes the hold, pushes
+less. Its keeper queues first (`queue_cli.py enqueue`, then `wait`), takes the hold, pushes
 the arm's runtime directory when the arm needs one, and runs
-`BENCH_SITTING=1 python3 scripts/dashboard_job.py <device> --cells <slot file> --suffix <lane>-<slot> --once --hold-held-by <keeper pid>`
+`BENCH_SITTING=1 python3 scripts/dashboard_job.py <device> --cells <slot file> --suffix <name>-<slot> --once --hold-held-by <keeper pid>`
 inside the hold; it releases the hold when the job ends and removes what it pushed. The job does
 not set `BENCH_SITTING` itself; with it set, `run_cell` checks every launch against `android_pins`
 and stops a build that is not the pin (`PIN MISMATCH before launch`). The job's `reboot_before`
 runs as in a weekly sitting. Before it queues, the keeper reads the CPU clock ceilings only to log
-them: on a phone that sessions use back to back, that reading is often another sitting's load
-(three of the six keeper starts on 2026-10-15 read capped there, each while another sitting ran or
-right after one), so a keeper that waits there for full clocks stays out of line. It waits inside
+them: on a phone that runs use back to back, that reading is often another run's load,
+so a keeper that waits there for full clocks stays out of line. It waits inside
 the hold instead: idle, one read a minute for up to 10 minutes against the cpu-cap-rule's 15 %
 line, then it releases, waits 15 minutes and queues again. On 2026-10-15 the cap had lifted when
 the hold came or one minute into it. The job's own preflight line (a ceiling under 0.6 × the
@@ -173,9 +172,9 @@ the DDP slot's growth (16 jobs in 2 sessions to 20 in 3) are in docs/dashboard-c
 LiteRT-LM file (2026-10-19)".
 
 Host-only checks (no device): `./bench release-watch` is already a one-shot
-command and can ride the morning report; an artifact-identity watch (sha256
-of the pinned files on the Hub — the proposal's "alert on hash change even
-when numbers look stable") is a follow-up, not built here.
+command; an artifact-identity watch (sha256
+of the pinned files on the Hub, to see a hash change even
+when the numbers look stable) is a follow-up, not built here.
 
 Not in v1, deliberately: a nightly anchor-only heartbeat. It needs the
 phones attached and unlocked every night for a drift point the weekly
@@ -202,18 +201,17 @@ devices and their per-device conditions are `devices` in the same file.
    parts" and "The iPhone 18 Pro set in two parts" below) is pending while one
    of its parts has no such session.
 2. **Available now.** Attached (adb state `device`; `devicectl` lists the
-   iPhone as available), no sibling-lane hold with a live pid (the same files
+   iPhone as available), no hold of another process with a live pid (the same files
    preflight checks), and per device: the Mac only while no capture and no
    heavy export pipeline runs (the runner's own guard, replicated); the
    iPhone only inside `auto_window` (05:00–08:00 local, so only the 05:30
    firing) and only after `auto_idle_hours` (4) since its last record from
    the phone in the accumulation layer — the all-nominal sittings so far
-   came after that much idle. Use of the phone by a sibling lane that leaves
+   came after that much idle. Use of the phone by another process that leaves
    no record here is invisible beyond its hold file. An entry with
    `auto: false` is never a candidate (its report line reads `by-hand`): it
-   is measured only by `./bench dashboard-job <key>`, by hand, in a window
-   the owner offers. The iPhone 17 Pro is that entry since 2026-10-18 (a
-   daily-use phone, not a bench device; the bench iPhone is the 18 Pro).
+   is measured only by `./bench dashboard-job <key>`, by hand. The iPhone 17
+   Pro is that entry since 2026-10-18 (the bench iPhone is the 18 Pro).
 3. **Oldest first.** Among the available pending devices, the one whose last
    admitted session is oldest; a device never measured is oldest of all;
    ties fall to `schedule.json` order (m4max, s26, pixel8a, iphone18pro;
@@ -252,7 +250,7 @@ When every pending device is busy the firing waits `retry.busy_poll_minutes`
 firing with nothing pending — every device measured this week, or only the
 iPhone pending outside its window — exits 0 and leaves no ledger line; a
 firing whose pending devices are all held or detached leaves one under
-device `auto` (BUSY / DEVICE with the reasons) so the morning brief shows
+device `auto` (BUSY / DEVICE with the reasons), which shows
 what to plug in. One device per firing (since 2026-12-23 each phone has its
 own firing, §12); one sitting per device
 (`logs/dashboard-job/.job.lock.<device>` — a second run on a device that is
@@ -272,29 +270,28 @@ bench host's):
 
 | device | when it is a candidate | first-pass wall time | preconditions the job checks | sharing |
 |---|---|---|---|---|
-| Mac Studio (M4 Max) | any firing with no export pipeline running (the runner refuses while one runs; the job passes the Mac over until it is quiet); since 2026-11-10 also not while the USB HDD that holds model files of the sitting carries 3 or more data streams (`hdd_gate`: the hub-cache files the cells read that resolve to `/Volumes/HD-SGDA`, counted by `hdd_streams.sh -q` (outside this repo); Busy, and not ready while the HDD is gone) | 1 h 13 min (15 cells × 4 runs, 1 gate retry); v2 set 1 h 04 min (18 cells × 4 runs, 1 gate retry, 2026-09-08) | `bench doctor --platform mac` green, no yardstick running; Core AI bundles staged (advisory, `doctor` warns) | none (host); side by side with a phone sitting since 2026-09-08 (§3) |
-| Galaxy S26 | any firing; USB, screen on or off (read and stamped per launch), unmasked (`BENCH_CPU_MASK=`) | 3 h 23 min (15 cells × 3 runs, one session) | attached, campaign lock free, no foreign engine process, no frequency cap, ≥28 GB free or it falls back to halves | hold `s2_npu_sweep/.device_hold` |
+| Mac Studio (M4 Max) | any firing with no export pipeline running (the runner refuses while one runs; the job passes the Mac over until it is quiet); since 2026-11-10 also not while the USB HDD that holds model files of the sitting carries 3 or more data streams (`hdd_gate`: the hub-cache files the cells read that resolve to that disk; Busy, and not ready while the HDD is gone) | 1 h 13 min (15 cells × 4 runs, 1 gate retry); v2 set 1 h 04 min (18 cells × 4 runs, 1 gate retry, 2026-09-08) | `bench doctor --platform mac` green, no yardstick running; Core AI bundles staged (advisory, `doctor` warns) | none (host); side by side with a phone sitting since 2026-09-08 (§3) |
+| Galaxy S26 | any firing; USB, screen on or off (read and stamped per launch), unmasked (`BENCH_CPU_MASK=`) | 3 h 23 min (15 cells × 3 runs, one session) | attached, campaign lock free, no foreign engine process, no frequency cap, ≥28 GB free or it falls back to halves | hold `.device_hold` |
 | Pixel 8a | any firing; USB, screen on or off (read and stamped per launch), `taskset f0` | 4 h 02 min as three sessions (a 1 h 41, b1 1 h 15, b2 1 h 06) + pushes | as S26; free space below 28 GB → halves with rotation | hold `.device_hold.pixel8a` (+ `.device_hold.<serial>`) |
-| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), `taskset 7c` on every launch (chosen on llama.cpp's anchor row, `devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`), the sibling lanes' hold for this phone too (since 2026-10-31) |
-| iPhone 17 Pro | never by `auto` (`auto: false` since 2026-10-18: a daily-use phone, not a bench device); by hand, `./bench dashboard-job iphone17pro`, in a window the owner offers — plugged, unlocked (Auto-Lock Never), one hold at a time | 1 h 53 min for 12 cells with every cell HOT-retried; about 25 min more for the E4B cells | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running | hold `community_accel_work/.iphone_hold` (+ `.device_hold.iphone`) |
-| iPhone 18 Pro (entry since 2026-10-06; the bench iPhone, kept on USB) | the 05:30 firing only (`auto_window` 05:00–08:00), after ≥4 h without a record; unlocked (Auto-Lock Never); since 2026-11-04 one part of its set per firing, given back by 08:00 (`release_by`, §11) | the whole set 4.1 h (2026-11-04) and 4.7 h (2026-10-29), its runs in the job logs; since 2026-11-04 two parts of about 2.2 and 2.0 h ("The iPhone 18 Pro set in two parts", below) | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running; `udid` is the UDID `devicectl list devices` prints | hold `~/code/coreai/ondevice/.device_hold` (the iPhone lanes' lockfile) + the iPhone 17 Pro's two names |
+| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), `taskset 7c` on every launch (chosen on llama.cpp's anchor row, `devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`) |
+| iPhone 17 Pro | never by `auto` (`auto: false` since 2026-10-18); by hand, `./bench dashboard-job iphone17pro` — plugged, unlocked (Auto-Lock Never), one hold at a time | 1 h 53 min for 12 cells with every cell HOT-retried; about 25 min more for the E4B cells | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running | hold `.iphone_hold` (+ `.device_hold.iphone`) |
+| iPhone 18 Pro (entry since 2026-10-06; the bench iPhone, kept on USB) | the 05:30 firing only (`auto_window` 05:00–08:00), after ≥4 h without a record; unlocked (Auto-Lock Never); since 2026-11-04 one part of its set per firing, given back by 08:00 (`release_by`, §11) | the whole set 4.1 h (2026-11-04) and 4.7 h (2026-10-29), its runs in the job logs; since 2026-11-04 two parts of about 2.2 and 2.0 h ("The iPhone 18 Pro set in two parts", below) | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running; `udid` is the UDID `devicectl list devices` prints | its `hold` in `schedule.json` + the iPhone 17 Pro's two names |
 | Galaxy S26 lab unit on the Developer Device Platform (`s26-ddp`, pool m1q-36 of SM-S942U1, since 2026-10-18) | never the firing's device: after its attached sitting (or a firing with none), while `ddp_weekly` is true in the checkout's `ops/autopilot/switch.local.json`, at most once in `interval_days` (6) | 2026-10-16 by hand: 12 of its 16 jobs in 151 device-min, 92 min wall in three streams; first job sitting 2026-10-18: 42.9 min, 2 sessions (15.3 + 25.2 min), 193.0 device-min | doctor.py `check_ddp` (gcloud signed in, huggingface_hub, the pinned engine files); the plan's Device Run sessions within `ddp_max_sessions`; no phone of this host listed or touched | none on the host |
 
 The Mac sitting holds the machine's measurement window for its whole length (2026-10-19): it flocks the lock
-`schedule.json` names in `quiet_lock` (`~/code/coreai/_GPU_LOCK`) and writes the `timing` label every other lane's
-heavy job waits on (`quiet_wait.py`, the guard hook); a lock another lane holds is busy (exit 3, the auto firing polls).
-Before that the runner's name-based guard only refused to start, and an export from another lane ran on top of a
+`schedule.json` names in `quiet_lock` and writes the `timing` label every other
+heavy job on this host waits on; a lock another process holds is busy (exit 3, the auto firing polls).
+Before that the runner's name-based guard only refused to start, and an export ran on top of a
 sitting on 2026-10-19 12:39.
 
 Bench work goes last (in the job since 2026-10-28): a free window that any other job wants is busy
 the same way. With the flock taken, before writing its label, the sitting counts the jobs `quiet_rank.py` counts for
 a window: a window waiter registered in `<lock>.waiters/<pid>` (`quiet_hold.py`), a job registered in
 `<lock>.yield_waiters/<pid>` while it waits for a build slot, and the job a held `<lock>.yield_slots/<i>` names
-(`quiet_yield.py`: a lane's build or export that runs outside the windows and stops while one is open). A
-registration counts while its process lives, is not stopped, and started before the file was written. The Mac
-priority of 2026-10-28 ranks the nightly dashboard last, so every such job counts, the other bench work's too. Any
-one, and it lets the lock go untouched (its line, and the mtime the lanes' build gap reads). On 2026-10-28 a sitting
-took the free window at 02:47 while lane builds ran outside the windows, and they stood stopped for its length. A
+(a build or export that runs outside the windows and stops while one is open). A
+registration counts while its process lives, is not stopped, and started before the file was written. Every
+such job counts. Any
+one, and it lets the lock go untouched (its line, and the mtime the build gap reads). A
 firing whose jobs want the window past its busy window (`retry.busy_window_minutes`) leaves the Mac to the next one.
 
 On the Galaxy S26, the Pixel 8a and the Pixel 11 Pro the job installs nothing on the phone: the flat engine build in
@@ -336,12 +333,11 @@ the 5 h timeout ("The Mac set in two parts", below). The iPhone 18 Pro's whole s
 2026-11-04 and 4.7 h on 2026-10-29; since 2026-11-04 it is two sittings, part b 2.2 and part a 2.0,
 each given back by 08:00 ("The iPhone 18 Pro set in two parts", below).
 
-Hold-file names differ between the sibling lanes (S26 `s2_npu_sweep/.device_hold`,
-iPhone `community_accel_work/.iphone_hold` and `.device_hold.iphone`, Pixel 8a
-`.device_hold.pixel8a` / `.device_hold.<serial>`, iPhone 18 Pro
-`~/code/coreai/ondevice/.device_hold`), so each device checks every
-name its lanes use (`hold_also_check`). The iPhone 18 Pro's lockfile is written
-by its lanes with noclobber, as a JSON line with a keeper pid or as a plain text
+The jobs on this host do not all use one name for a phone's hold file
+(iPhone 17 Pro `.iphone_hold` and `.device_hold.iphone`, Pixel 8a
+`.device_hold.pixel8a` / `.device_hold.<serial>`), so each device checks every
+name in use (`hold_also_check`). The iPhone 18 Pro's lockfile is written
+by other processes with noclobber, as a JSON line with a keeper pid or as a plain text
 line; the job reads a text line as an unowned hold and passes the phone over,
 and it takes the hold (a JSON line, through `hold_cli.py`) only after
 preflight found the file absent or its pid dead. That JSON line says
@@ -387,10 +383,9 @@ nine minutes after a reboot plus `am kill-all` the same cell read 5.1 / 5.0 /
 5.4. The mechanism is not measured (the records carry no page-fault
 counter); the remedy is. A device entry may therefore carry `reboot_before`
 (no entry does now; the Pixel 8a's did from 2026-09-09 to 2026-10-17 —
-`uptime_hours` 2, `settle_seconds` 300 — and lost it because the phone has a
-PIN: after an unattended reboot it stays RUNNING_LOCKED, the model directory
-unreadable, until a person types the PIN, which cost a day each on
-2026-10-15 and 2026-10-16): after the hold
+`uptime_hours` 2, `settle_seconds` 300 — and lost it because a phone with a
+screen lock stays RUNNING_LOCKED after an unattended reboot, the model directory
+unreadable, until a person unlocks it): after the hold
 is taken and before the anchor probe, a phone past the uptime limit is
 rebooted, waited for, settled, and its background apps dropped, with the
 memory figures logged before and after so every sitting adds a data point.
@@ -407,21 +402,20 @@ The iPhone is the device that stays half manual: a headless launch needs
 the phone unlocked, and an unlocked phone left overnight is either charging
 (then it reports "fair" in a warm room and is admitted only through the
 anchor rule, §4) or draining. The job passes over a locked phone (not ready)
-and the morning brief shows it in the ledger; the operator decides whether
-to unlock it for the next 05:30 firing or run it by hand.
+and the ledger shows it; unlock it for the next 05:30 firing or run it by hand.
 
 The iPhone 18 Pro's app is a pin. The job installs nothing: a sitting measures whatever
 build of `com.example.CoreMLLLMChat` is on the phone, and every record stamps that build's
 engines (`engineVersion`). The pin is kept on the bench host in the main checkout at
 `.build/dd-ios-pin/BenchmarkApp.app`, next to `PIN.txt`: the main binary's sha256 on its first
-line, then where the build came from and when it went onto the phone. The bench lane replaces
-both whenever it installs a new build. The pin of 2026-10-19 is a Release build from the side
+line, then where the build came from and when it went onto the phone. Both are replaced
+whenever a new build is installed. The pin of 2026-10-19 is a Release build from the side
 tree `.build/dd-ios-0180-18pro/src` with LiteRT-LM v0.18.0 and llama.cpp b11721, signed with the
 team profile of `com.example.CoreMLLLMChat` and its increased-memory-limit and
-extended-virtual-addressing entitlements. A lane that installs its
-own app under this bundle id shares the bench's data container (`Documents/`: models, results,
+extended-virtual-addressing entitlements. Another app installed
+under this bundle id shares the bench's data container (`Documents/`: models, results,
 side-loaded files; `Library/Caches/`: the Hub cache, ONNX Runtime GenAI's cache; `tmp/`:
-LiteRT-LM's cache). Such a lane takes
+LiteRT-LM's cache). Such a job takes
 the iPhone hold through the queue, removes only the files it added, and puts the pin back
 without uninstalling (an uninstall deletes the container's models). It checks the main binary
 against `PIN.txt` before the install, and makes one throwaway launch after it: the first launch
@@ -437,8 +431,7 @@ arm had measured them with: the app's specialization cache pointed at compiled N
 programs the phone no longer had (`No model at modelFilePath … existsInCache=0` in the device log).
 The phone's first LiteRT-LM v0.18.0 records are from 2026-10-17.
 
-What the job does about the two devices it cannot manage: the iPhone 15 is
-never a bench device (no schedule entry, no way to select it); the Galaxy S26
+What the job does about a device it cannot attach: the Galaxy S26
 must be attached by a person — while it is not, every firing reports it not
 ready and measures the other pending devices; it is measured the first night
 it is attached and free.
@@ -494,7 +487,7 @@ Gemma 4 PTQ rows joined that day), 31 of them with a 300 s cooldown before them.
 cells (24 gate re-runs, 159.5 min of cooldowns): no session admitted, so `auto` takes the Mac again
 the next night. The whole set had taken 232 and 224 min on 2026-10-19 (57 cells, 12 and 10 gate
 re-runs), and the 2026-10-16 sitting was cut the same way (44 cells, 27 re-runs). A sitting of 4 to
-5.5 h against a 5 h timeout fails on a noisy night, and it holds the Mac's window from the lanes
+5.5 h against a 5 h timeout fails on a noisy night, and it holds the Mac's window
 into the morning.
 
 So the m4max entry of `schedule.json` carries `parts`, one sitting each, in this order:
@@ -542,10 +535,8 @@ the 2.5 h from 05:30 to 08:00, so no night could start it and the parts behind i
 4 E2B took 2.0 h and Qwen3 4B 1.6 h, each with an anchor phase. The week's order is t, b1, b2, a, then the
 tracked models. The text below is the plan of 2026-11-04.
 
-Since 2026-11-04 the iPhone 18 Pro gives its hold back by 08:00 (`release_by`, §11): the sibling
-lanes queue for it in the morning. That morning a lane's ticket waited in its queue
-(`~/code/coreai/ondevice/.device_hold.queue`) from 09:04, and a lane took the hold at 09:38:58, when
-the 05:30 sitting of the whole set gave it back. The whole set does not fit between the 05:30
+Since 2026-11-04 the iPhone 18 Pro gives its hold back by 08:00 (`release_by`, §11). That day
+the 05:30 sitting of the whole set gave it back at 09:38:58. The whole set does not fit between the 05:30
 firing and 08:00: its run took 4.10 h on 2026-11-04 and 4.72 h on 2026-10-29 (the job logs, as
 `hold_eta.history` reads them).
 
@@ -621,11 +612,11 @@ the build's baseline. Rows without a stamp (pre-v1) never match; a session
 whose own anchor rows carry no stamp is judged against any build and its
 reason says so. `SESSION.json` also keeps the build-blind choice, as
 `reference_any_version`, so an excluded session can be read back. Why
-(2026-09-13, Pixel 8a): another lane had run the llama.cpp anchor on
+(2026-09-13, Pixel 8a): the llama.cpp anchor had run on
 b10903 (55 tok/s) two days earlier; the sitting ran the pin b8999 (22–31
 tok/s in every other Pixel session, 28.2 that day), read 0.513 against that
 session and passed the collapse bar by 0.013, where the build-matched
-reference reads 0.95. The phone is shared with lanes that run newer
+reference reads 0.95. The phone is shared with jobs that run newer
 builds, so the same pairing recurs; the fix is in the job, not in the rows.
 
 The verdict, the anchor medians, the reference session and the ratio go to
@@ -721,7 +712,7 @@ it), and `model.sha256` is the sha checked on the phone
 | raw records, console logs, gate quarantine | `results/raw/<campaign>/` (unchanged layout) | yes: by the post step when every dir of the sitting passes the session checker, else by a person |
 | session record | `results/raw/<campaign>/SESSION.json` (`schema: dashboard-job-session.v1`: device, cells, times, `admitted`, `verdict`, `reason`, anchor medians + engine build + reference (same build) + `reference_any_version` + ratio, runner exit, failures / flagged / skipped lines, cells expected vs with records, `part` on a device whose set is in parts) | yes, with the campaign |
 | accumulation layer, leaderboard | `results/summary/*.csv` (regenerated by `bench matrix`), `LEADERBOARD.md` (local) | csv yes; leaderboard no |
-| dashboard table | `DASHBOARD.md` + `.dashboard/dashboard-v1.{csv,json}` (`./bench dashboard`) | **no** — cross-runtime standings stay local; paste where it is needed |
+| dashboard table | `DASHBOARD.md` + `.dashboard/dashboard-v1.{csv,json}` (`./bench dashboard`) | **no** |
 | job log + ledger | `logs/dashboard-job/<date>-auto.log` (the firing's device choice), `<date>-<device>.log` (the sitting, and the post step's output), `logs/dashboard-job/ledger.tsv`, `logs/dashboard-job/autopilot-ledger.tsv` (one line per post) | no |
 | regression response state | `logs/dashboard-job/retakes.json` (pending / done / expired / abandoned / superseded retakes, their verdicts), `bisect-requests.json` (requests: engine labels, row, verdict, route, command), `regression-<date>-<slug>.md` (issue drafts, EN + JA, never posted by the job), `retake-<date>-<device>.cells` (each retake sitting's generated cells file; its rows are also in the payload's `SESSION.json` `retake`) | no |
 
@@ -751,7 +742,7 @@ Operator requirements before the first automated firing:
    runner reads and stamps it per launch); the iPhone unlocked with Auto-Lock
    Never for its window; the S26 plugged in (it is not attached today).
 2. The Mac stays awake at the firing times (the bench host runs with sleep 0).
-3. Sibling lanes keep using the device-hold protocol — the job takes the
+3. Whatever else uses a phone on this host takes its hold file too — the job takes the
    hold and refuses while another live pid holds it.
 4. `./bench dashboard-job <device> --dry-run` for each device passes
    preflight (it prints the exact commands and env the sitting would run).
@@ -763,7 +754,7 @@ Operator requirements before the first automated firing:
    template; `~/code/edge-llm-bench` on the bench host) and never pulls: a
    change to the cells files, `schedule.json` or the job's scripts reaches the
    job only once that checkout is updated (`git pull --rebase --autostash`
-   there, after reading its uncommitted files — other lanes work in it). On
+   there, after reading its uncommitted files). On
    2026-10-10 it was fourteen commits behind main, three of them changes to
    the weekly set.
 
@@ -815,8 +806,8 @@ What v2 changed, and why it fits the job without special-casing:
   while a Mac capture runs.
 - A missing bundle is a `SKIPPED` line (Mac) or a load failure (iPhone),
   never a refused sitting: admission is judged on the MLX anchor, so the
-  arm cannot block a week. The morning review reads the line and stages
-  the folder, or leaves the row "not yet measured".
+  arm cannot block a week. Stage
+  the folder, or the row stays "not yet measured".
 - The bandwidth-utilization column in the rendered table normalizes each
   cell by its artifact's bytes and the device's cited ceiling, so an
   own-export arm is read next to published-artifact arms with the recipe
@@ -870,10 +861,9 @@ was not); the 1.7B / 4B Core AI cells fell inside the unreachable window.
   in the weekly set"; estimated device time per sitting: §3). It roughly
   doubles a sitting; `expected_hours` / `timeout_hours` in `schedule.json`
   carry the estimate until the first sittings replace it.
-- The iPhone 17 Pro is `auto: false` since 2026-10-18 (a daily-use
-  phone, not a bench device; the bench iPhone is the 18 Pro). Its entry stays
-  for the by-hand route (`./bench dashboard-job iphone17pro` in a window the
-  owner offers), its `udid` now the UDID `devicectl list devices` prints;
+- The iPhone 17 Pro is `auto: false` since 2026-10-18 (the bench
+  iPhone is the 18 Pro). Its entry stays
+  for the by-hand route (`./bench dashboard-job iphone17pro`), its `udid` now the UDID `devicectl list devices` prints;
   until then the entry carried the CoreDevice identifier, which
   `iphone_attached` never matched (found 2026-10-06), so every 05:30 firing
   reported the phone "not available to devicectl", attached or not.
@@ -898,7 +888,7 @@ carries three more keys beside `pid` / `script` / `device` / `started`
 | `release_basis` | what that time adds up: the run under way and its progress, then each run still to come with its minutes; it says when the gate may still add re-runs |
 | `release_updated` | `YYYY-MM-DD HH:MM:SS`: when the job last wrote them |
 
-Read them with `queue_cli.py list <hold file>` (the sibling lane's tool: the
+Read them with `queue_cli.py list <hold file>` (the tool beside `hold_cli.py`: the
 holder line ends in `expected release …`, the basis under it) or `cat` the
 hold. The job rewrites them at each run's start and end, each round, each
 gate line, when the time moves 10 min, and at least every 30 min; it stops
@@ -953,11 +943,11 @@ Safety: the job writes only while the hold names its own pid, in one write
 into the very file it read, on one line with the hold's own keys first
 (`scripts/phone_line.py update_hold`, since 2026-12-23). Until then it
 replaced the file (`os.replace` of a temp file): a hold given back and taken
-by another lane between the read and the replace was overwritten by the
+by another process between the read and the replace was overwritten by the
 sitting's. Every reader of these files read them by key or
 print them whole and ignore a key they do not know (checked 2026-10-26:
 `device_hold.py`, `queue_cli.py`, `hold_cli.py read`, `check_holds`, the
-lanes' drivers that `json.load` the hold, the iPhone gate scripts that read
+drivers that `json.load` the hold, the iPhone gate scripts that read
 its first line).
 
 The 2026-10-26 S26 log replayed with the lengths of the logs before that day
@@ -992,17 +982,11 @@ hold back by the first such time after the firing began. Set on the Galaxy
 S26, the Pixel 8a, the Pixel 11 Pro and, since 2026-11-04, the iPhone 18 Pro,
 all 08:00; the reasons are in `_release_by_doc` in schedule.json.
 
-Why: on 2026-10-26 a sibling lane queued for the S26 at 07:30 and got it at
-12:48, 317 min later, when the 02:00 sitting (10.8 h) gave the hold back.
-The sibling lanes' keeper logs of 2026-10-23..31 (303 keeper runs, 182 on
-the S26's hold, 121 on the Pixel 8a's) show the morning lanes arriving from
-about 07:30; that was the one wait behind a dashboard sitting. The Pixel 11
-Pro got the same time later on 2026-10-31, when the sibling lanes took it as
-a development phone: their hold for it is the file the job takes (`hold`),
-and its first weekly sitting ran 13:46–23:33 (2026-10-27), a lane's whole
-day. The iPhone 18 Pro got it on 2026-11-04: a sibling lane's ticket waited in
-its queue from 09:04 that morning, and a lane took the hold at 09:38:58, when
-the 05:30 sitting of the whole set (4.1 h) gave it back. Its set runs in two
+Why: on 2026-10-26 the 02:00 sitting of the S26 (10.8 h) gave the hold back at 12:48.
+The Pixel 11 Pro got the same time later on 2026-10-31
+(its first weekly sitting ran 13:46–23:33, 2026-10-27),
+the iPhone 18 Pro on 2026-11-04 (that day
+the 05:30 sitting of the whole set, 4.1 h, gave it back at 09:38:58). Its set runs in two
 parts, one per 05:30 firing (§3, "The iPhone 18 Pro set in two parts"); since
 2026-11-07 its runner takes the gate deadline below too.
 
@@ -1156,8 +1140,8 @@ simulation ran the iPhone 18 Pro's set as one sitting and was not run again
 for its two parts (2026-11-04): they need both Mac nights' 05:30 firings, so
 such a lab unit's sitting leaves one part for a later week (§3, "The iPhone
 18 Pro set in two parts"). A
-night that fails is taken again by hand, once, in the day (decided
-2026-10-31). Not covered: the Mac (no device hold; its window is
+night that fails is taken again by hand, once, in the day.
+Not covered: the Mac (no hold file; its window is
 `quiet_lock`), the lab units (no hold), and the iPhone 17 Pro (by hand
 only). The iPhone 18 Pro is covered since 2026-11-04, in two parts. A row its
 gate defers keeps its week open as on Android: the next sitting runs the rerun
@@ -1172,16 +1156,15 @@ min from 05:33, four deferred rows and the anchor row at 10 min a row
 (2026-11-06's part b, replayed: one deferred). The two-week simulation above
 was not run again for this.
 
-Where a row that part a defers goes (decided 2026-11-07). Part a is the week's
+Where a row that part a defers goes. Part a is the week's
 last iPhone sitting, and the planned week above leaves the iPhone no third
 05:30 firing (it takes the two Mac nights'); real weeks leave some idle (the
 week of 2026-10-26: `no device to measure now` at 05:30 on 10-30, 10-31 and
 11-01). In this order: an idle 05:30 firing later that week runs the rerun run
 alone (`auto` lists the iPhone `rerun pending this week`, and the sitting gets
-no part); without one, the one sitting by hand of the 2026-10-31 decision (the
+no part); without one, one sitting by hand (the
 rerun run alone, as every part is admitted) or the next week's part a, which
-runs the row anyway. Which of the two is chosen by hand on the Sunday morning read of
-the week; the job takes neither by itself. A hot morning can defer one or two
+runs the row anyway. Which of the two is chosen by hand; the job takes neither by itself. A hot morning can defer one or two
 rows a part (replayed: 2026-11-06's part b one, 2026-11-07's part a two), and
 on 2026-11-07 seven of part a's eight re-runs were flagged again (each retry
 kept with a `FLAGGED.txt` line), so a deferral loses little that the re-run
@@ -1285,16 +1268,16 @@ and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
   with the lock held.
   An `auto` invocation no longer probes every device before its first choice:
   that probe took and let go of each device lock outside the choice lock;
-- the device hold through `hold_cli.py`, created exclusively, so a sibling
-  lane and a sitting never hold a phone together. Each of a phone's hold
+- the phone's hold through `hold_cli.py`, created exclusively, so another
+  process and a sitting never hold a phone together. Each of a phone's hold
   names is created apart, so the sitting also takes the phone's other names
   (`hold_also_check`) that are its alone: no other device of the schedule
-  names them, and no id is missing. A lane that holds the phone by such a
+  names them, and no id is missing. A process that holds the phone by such a
   name then waits for the sitting. A name another phone shares (the two
   iPhones' `.device_hold.iphone`) is only read. With its holds taken, the sitting reads the
   other names again. When a live process took one meanwhile, the sitting gives
   its holds back and polls as for any busy device;
-- the phone's line (since 2026-12-23): the sibling lanes queue for a phone in
+- the phone's line (since 2026-12-23): a process that wants a phone waits in
   a line beside its hold (`queue_cli.py`, next to `hold_cli.py`:
   `<hold>.queue`). A keeper waiting there takes the hold within seconds of its
   release. A sitting that would take the hold itself reads the phone busy
@@ -1386,7 +1369,7 @@ phone's other hold names as in §12.
 its own (`run_on_phone`). Its process groups are written into the hold before
 it starts and while it runs, those a nested `timeout` opens too. A job killed
 hard leaves its hold behind, and `device_hold.dead_hold` keeps the phone from
-other lanes until the last process of those groups is over; then the next
+other processes until the last process of those groups is over; then the next
 keeper takes it. The job itself gives the phone back once, whatever ended the
 sitting (an error, a TERM, a stop between two names), and only after nothing of
 the run is left on this host: its processes, and its adb connections through
@@ -1396,8 +1379,8 @@ an adb shell on this host does not end it. The engine gets 3 seconds to end by
 itself, then a TERM, then a KILL; what still runs after that is named in the
 log. If the hold stops naming the job while a run is on the
 phone, the run is stopped, its campaign is marked `LOST` and is not posted, and
-the other lane's hold is left as it is. The release estimate (§10) is written
-into the file that was read, so it can never land on a hold another lane has
+the other process's hold is left as it is. The release estimate (§10) is written
+into the file that was read, so it can never land on a hold another process has
 taken meanwhile.
 
 **Which run can start.** `part_state` answers for one run: it can start, or it
@@ -1480,8 +1463,8 @@ to start by its `release_by`. Never deleted: the part's own copies and the
 anchors', in the evening the copies of every part expected tonight and of every
 pending retake, at night the copies sent ahead for tonight or for a retake and,
 in the no-send window, those of every later part of the sitting. The evening
-step names only files of the phone's own weekly parts, so nothing another lane
-put on the phone goes. Every deletion is a log line with its size, and each is
+step names only files of the phone's own weekly parts, so nothing else on
+the phone goes. Every deletion is a log line with its size, and each is
 made with the phone held.
 
 Step 2 of the evening is what gets a phone from one week into the next: on a
@@ -1667,7 +1650,7 @@ lines in the same session, and the nights count them:
 line", "the phone's hold under a run", "a timing run on this computer", "the runs
 of a night", "the evening", "the side builds of the night's lists", "a newer release
 beside the pinned rows", "the room on the phone", "the evening before a retake",
-"whole weeks", "the night"). The line cases need the sibling lanes' `queue_cli.py`,
+"whole weeks", "the night"). The line cases need the host's `queue_cli.py`,
 `device_hold.py` and `hold_cli.py`: the folder `EDGE_LLM_BENCH_LINE_TOOLS`
 names, or the one of `schedule.json`'s `hold_cli`. They run on macOS and Linux
 and are skipped where neither has the tools.

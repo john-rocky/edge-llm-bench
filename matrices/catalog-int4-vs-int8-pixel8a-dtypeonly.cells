@@ -1,12 +1,11 @@
-# Catalog §4 X1 / K1 follow-up — the DTYPE-ONLY Qwen3-1.7B pair on the Pixel 8a (Mali).
+# The DTYPE-ONLY Qwen3-1.7B pair on the Pixel 8a (Mali).
 # The 2026-09-13 pair (catalog-int4-vs-int8-pixel8a.cells) set the published CPU-recipe
 # INT8 file against the published GPU-graph wi4b32 file, so its whole-model difference
 # mixed the attention/KV graph into the weight dtype. These two bundles were exported
 # from one litert-torch main checkout (6d4c622) with one flag set — fused qkv / gate_up,
 # odml.rope + odml.cache_update composites, bool mask, fixed prefill 1024, cache 4096
 # (magic 4099, header max_num_tokens 4096) — and only the quantization recipe changed:
-# dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Export record, flags, sha256 and sizes:
-# kept with the export, outside this repo. Side-loaded
+# dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Side-loaded
 # (local=1); the litert-local ids never pool with the published files' rows.
 # Reboot first when uptime exceeds 2 h (devices/pixel-8a.md; the sitting driver does it
 # under the hold):

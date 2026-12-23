@@ -26,8 +26,8 @@ android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=
 android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_K_M.gguf
 ```
 
-Hold (`community_accel_work/s2_npu_sweep/.device_hold`, taken through `queue_cli.py`) 20:43:18–21:19:07 JST.
-Preflight under the hold: free 18.6 GB, battery 27.8 C, thermal status 0, caps none, uptime 96.75 h, MemAvailable 7.07 GB, swap 2.26 GB, mWakefulness=Dozing.
+Phone reserved 20:43:18–21:19:07 JST.
+Preflight: free 18.6 GB, battery 27.8 C, thermal status 0, caps none, uptime 96.75 h, MemAvailable 7.07 GB, swap 2.26 GB, mWakefulness=Dozing.
 Records 11 / expected 11; payload prompt / generated token counts [(1024, 256)]; firstEver
 0; thermal start->end ['nominal->light', 'nominal->nominal']; engines ['litert-lm-cpu v0.16.0', 'litert-lm-gpu v0.16.0', 'llama.cpp b8999'].
 Gate retries: 1

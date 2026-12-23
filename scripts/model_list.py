@@ -62,8 +62,8 @@ MAC_COOLDOWN_SECONDS = 30  # bench_matrix_mac.sh's default; each payload row fol
 WEEKLY = ROOT / "matrices" / "dashboard-text-v1.cells"
 PLATFORMS = ("mac", "ios", "android")
 WHY = {"weekly-v1", "core", "aa-phone", "aa-desktop", "named", "pipeline"}
-# the models whose same-bits files the bench makes and hosts (user 2026-12-20: only models of interest): every why but
-# `pipeline`; `named` = a model asked for by name
+# the models whose same-bits files the bench makes and hosts, since 2026-12-20: every why but `pipeline`;
+# `named` = a model added by name
 INTEREST = WHY - {"pipeline"}
 # the text row first: its answer is read before the rate of the forced-length row is used
 TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),

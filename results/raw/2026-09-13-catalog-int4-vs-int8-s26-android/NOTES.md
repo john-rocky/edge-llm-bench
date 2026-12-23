@@ -1,7 +1,7 @@
-# Catalog X1 / K1 on the Galaxy S26 GPU — int4 vs int8 weight GEMV (2026-09-13)
+# Galaxy S26 GPU — int4 vs int8 weight GEMV (2026-09-13)
 
-Question (op-level-catalog §4 X1): the M4 Max Metal path pays a 2.2× per-byte penalty on the
-int4×int8 blockwise-gs32 weight GEMV (K1). Does the Android GPU (ML Drift, OpenCL, LiteRT-LM
+Question: the M4 Max Metal path pays a 2.2× per-byte penalty on the
+int4×int8 blockwise-gs32 weight GEMV. Does the Android GPU (ML Drift, OpenCL, LiteRT-LM
 v0.16.0 pinned binary) show it too?
 
 One sitting, 18:18–19:09, thermal-gated, every run nominal, interleaved per round, runs=3 per cell;
@@ -43,7 +43,7 @@ the rows is the comparable quantity; the absolute GB/s figures carry that cost.
 ## Reading
 
 1. **The per-byte penalty exists on the Adreno/OpenCL path but is small: 1.22×** (64.0 vs 52.4 GB/s
-   inside the GEMV family), against 2.2× on Metal (K1). The int4 GEMVs read 56% of the bytes and take
+   inside the GEMV family), against 2.2× on Metal. The int4 GEMVs read 56% of the bytes and take
    69% of the time, so at the kernel level int4 is a net win here (18.5 vs 26.9 ms per step), where
    on the M4 Max it was a loss in absolute time.
 2. **The whole-model 2.2× (15.15 → 33.63 tok/s) is mostly not the GEMV.** The INT8 file is the CPU
@@ -59,4 +59,4 @@ the rows is the comparable quantity; the absolute GB/s figures carry that cost.
 The same pair ran on the Pixel 8a (Mali) the same evening — `results/raw/2026-09-13-catalog-int4-vs-int8-pixel8a-android/NOTES.md`:
 there the int4 GEMV loses in absolute time (56.7 vs 44.9 ms/step, per-byte 2.24×, the Metal
 magnitude), so the small penalty above is Adreno's, not Android's. Not settled: a DeepSeek q8 /
-int4-gs32 pair (the K1 artifacts) on Android, and an int8 file exported with the GPU graph flags.
+int4-gs32 pair (the files measured on Metal) on Android, and an int8 file exported with the GPU graph flags.

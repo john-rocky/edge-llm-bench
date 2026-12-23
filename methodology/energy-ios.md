@@ -16,8 +16,7 @@ never one device to another.
 >
 > Rows from the three generations carry different `energySource` /
 > harness-stamp values and **must never be pooled or ranked against each
-> other**. The audited record of the retirement evidence and the first full
-> `-r4` capture is `results/raw/2026-07-30-gemma4-e2b-protocol/README.md`.
+> other**.
 
 ## The instrument finding that forced the rebuild
 
@@ -79,8 +78,7 @@ Energy cells must start `nominal`. The gate lives **in the app**: at launch it
 checks `ProcessInfo.thermalState` and, if not nominal, prints
 `YARDSTICK_THERMAL_DEFER` and exits code 7 **before loading a model** —
 battery-temperature telemetry lags ~30 min (07-20 lesson), so the app's own
-thermal state is the only trustworthy gate. The driver
-(`bench_gemma4_e2b_protocol_iphone.sh`, `launch_gated`) retries a deferred
+thermal state is the only trustworthy gate. The driver retries a deferred
 cell up to 3× with 600 s cools; three deferrals = record the skip, never
 substitute a number. In production the gate fired repeatedly (4 of 6 first
 attempts in the 07-30 block) — cells that would previously have been recorded

@@ -28,7 +28,7 @@ Recipe rows (cells `recipe=`; docs/tts-rtf-v1.md "Fast-graph recipe row"): no
 `recipe=` = the sample's default graph set; `recipe=mtp-folded-int8-codec-split`
 = the repo's fast graphs (`mtp_folded_int8.tflite` + `codec_partA.tflite` /
 `codec_partB.tflite`), which an app built with the fast-path auto-select picks by
-file presence in its filesDir (the 50fb1674 build looks for the folded graph as
+file presence in its filesDir (the build measured here looks for the folded graph as
 `mtp_folded.tflite`, the upstream port as `mtp_folded_int8.tflite`; the name is
 read from the engine source, see adopt_engine_names), with its own MTP thread count (4) and in-graph greedy
 residual codebooks. One build serves both rows: before every launch this script
@@ -118,7 +118,7 @@ FOLDED_DEVICE_NAMES = ("mtp_folded.tflite", "mtp_folded_int8.tflite")
 
 def adopt_engine_names(engine_src):
     """Reads which filesDir name the app's engine looks for the folded MTP graph under
-    (`mtp_folded.tflite` on the 50fb1674 build, `mtp_folded_int8.tflite` on the upstream
+    (`mtp_folded.tflite` on the build measured here, `mtp_folded_int8.tflite` on the upstream
     port) and points the fast recipe row at it. -> the name, or None when the engine has
     no auto-select branch."""
     text = open(engine_src).read()
@@ -591,7 +591,7 @@ def main():
             sys.exit(f"recipe={recipe}: the Android leg knows {sorted(RECIPES)}")
         if recipe == FAST_RECIPE and not auto_select:
             sys.exit(f"recipe={recipe} needs an app whose Qwen3TtsEngine auto-selects the fast graphs "
-                     f"(litert-samples 50fb1674 or its upstream port); {engine_src} has no folded-MTP branch")
+                     f"(a change to litert-samples that is not published); {engine_src} has no folded-MTP branch")
         base = f"{rt}_{mid}_{task}".replace("/", "_").replace(".", "_")
         cells.append({"runtime": rt, "model_id": mid, "task": task, "file": opts["file"], "recipe": recipe,
                       "runs": int(opts.get("runs", 3)), "cooldown": float(opts.get("cooldown", args.base_cooldown)),

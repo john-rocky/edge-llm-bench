@@ -100,9 +100,9 @@ this id keep their recorded values and are read with this note.
 |---|---|---|---|---|---|
 | Qwen3 0.6B | `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (`litert-community/Qwen3-0.6B` until 2026-10-19 and for the LiteRT-LM session anchor, section "Qwen3 0.6B LiteRT-LM file (2026-10-19)") | `mlx-community/Qwen3-0.6B-4bit` (session anchor) | `unsloth/Qwen3-0.6B-GGUF/Q4_K_M` (new catalog entry) | `core-ai/qwen3-0.6b-4bit-gpu` — INT4 dynamic, macOS-27-era export (the 26-era one decodes garbage; below) | LiteRT, MLX / LiteRT, MLX |
 | Qwen3 1.7B | `litert-community/Qwen3-1.7B` (new catalog entry) | `mlx-community/Qwen3-1.7B-4bit` | `unsloth/Qwen3-1.7B-GGUF/Q4_K_M` (new catalog entry) | `core-ai/qwen3-1.7b-gpu` — INT4 dynamic | none |
-| Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-unpublished-engine-patch` | LiteRT / LiteRT |
+| Gemma 4 E2B | `litert-community/gemma-4-E2B-it-litert-lm` | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E2B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e2b-gpu` — `exclude=ple-bundle-needs-engine-patch` | LiteRT / LiteRT |
 | Qwen3 4B | `litert-community/Qwen3-4B` | `mlx-community/Qwen3-4B-4bit` | `unsloth/Qwen3-4B-GGUF/Q4_K_M` | `core-ai/qwen3-4b-gpu` — INT4 dynamic | LiteRT / none |
-| Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-unpublished-engine-patch` | none |
+| Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` | none |
 
 11 of the 45 cells already have rows in this repo; the other 34 had not
 run when this list was made, and their first run is their gate (a cell that fails
@@ -147,7 +147,7 @@ exactly the three new ids — expected until the Apple binaries are rebuilt.
 3. Keep the phones attached and, on the iPhone, Auto-Lock off: a locked
    phone refuses the headless launch (it cost the E4B LiteRT cell on
    2026-09-05). Set `BENCH_UDID` (`./bench doctor` warns that 7 devices are
-   visible). Check the sibling lanes' device holds before starting.
+   visible). Check the devices' hold files before starting.
 4. Storage is the binding constraint on phones, not memory: the full set
    needs about 28 GB on an Android device (models plus LiteRT's XNNPACK
    caches) and about 35 GB of app storage on the iPhone (staged files plus
@@ -213,11 +213,10 @@ Pixel 8a, afternoon and evening, as three sessions because the phone had
 each with its own anchor; my pushes were removed between sessions): all 15
 cells, 3 runs each, every run at thermal nominal, no gate flags. Both
 4B-class models fit the 8 GB phone on every arm, so the memory-risk cells
-listed above became ordinary rows. A first attempt at 12:07 was aborted: a sibling lane's
+listed above became ordinary rows. A first attempt at 12:07 was aborted: another
 benchmark was running on the phone at the same time (its quarantined
 captures and note stay in `2026-09-05-dashboard-v1-pixel8a-a-android/`);
-the phone is now shared through that lane's hold file (`device-busy` note
-in the operating memory).
+the phone is now shared through a hold file.
 
 Two reading notes for the Android rows, both properties of the harness, not
 of the engines: run 1 of a fresh (model, backend) is the engine-cache build
@@ -250,7 +249,7 @@ Per-cell medians are in `results/summary/device-runs.csv` (campaigns
 render locally (`LEADERBOARD.md`) and are not published in this repo by
 design.
 
-## Competitor arms
+## Status of each arm
 
 | Arm | Platforms | In v1 | Status |
 |---|---|---|---|
@@ -264,7 +263,7 @@ design.
 
 ### A newer release beside the pinned row (`beside=`, 2026-12-19)
 
-A competitor's rows stay on the release they are compared at; a newer release is added beside them, not in their
+Another runtime's rows stay on the release they are compared at; a newer release is added beside them, not in their
 place. A cells line with `beside=<tag>` (a release tag such as `v1.6.0` or `b13368`) is its own slot, `<arm> <tag>`,
 and takes only the records stamped `engineVersion` = `<tag>`; the standing cell of the same platform, arm and model
 leaves those records out. Without such a line nothing changes: a cell that holds several release tags still shows the
@@ -374,7 +373,7 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   re-export — see the finding below), `mlboydaisuke/qwen3-4b-CoreAI-official`
   (`macos/`), and for 1.7B the phone bundle
   (`mlboydaisuke/qwen3-1.7b-CoreAI-official` `ios-gpu/`, an h18p compile);
-  the Mac 1.7B row runs a local 2026-08-18 export that is not published yet
+  the Mac 1.7B row runs a local 2026-08-18 export (not published)
   (its `main.hash` and byte size go to every session's
   `session_provenance.txt`, and `models/artifact-bytes.json` names it).
 - Finding while staging (2026-09-08): the macOS-26-era 0.6B export behind
@@ -406,7 +405,7 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   that is not staged renders "not yet measured" (the Mac runner logs
   `SKIPPED … reason=coreai-bundle-not-staged`), never a number.
 - The Gemma 4 rows stay in the file as
-  `exclude=ple-bundle-needs-unpublished-engine-patch`. The reason is the
+  `exclude=ple-bundle-needs-engine-patch`. The reason is the
   datum (`failed-runs-stay`); when Apple publishes the static-input API or
   the patch lands upstream, the two rows per platform flip to active with
   no redesign of the set.
@@ -491,7 +490,7 @@ To finish the retake from any session, with the phone on USB and idle:
 UDID=<device-id>; APP=com.daisukemajima.llmbench
 # 1. the 1.7B phone bundle = h18p compile of the Mac row's export (replaces the HF ios-gpu folder)
 xcrun devicectl device copy to --device $UDID --domain-type appDataContainer --domain-identifier $APP \
-  --source ~/bench-coreai-staging/ready/qwen3_1_7b_gpu_from-mac-export --destination Documents/CoreAIModels/qwen3_1_7b_gpu
+  --source <staging folder>/qwen3_1_7b_gpu_from-mac-export --destination Documents/CoreAIModels/qwen3_1_7b_gpu
 # 2. the MLX Gemma 4 E2B repo from the host's Hub cache (HFDownloader short-circuits on a non-empty dir)
 xcrun devicectl device copy to --device $UDID --domain-type appDataContainer --domain-identifier $APP \
   --source ~/.cache/huggingface/hub/models--mlx-community--gemma-4-e2b-it-qat-OptiQ-4bit/snapshots/b7a34a6d76bbebebe700ffe68b57c97a4e3c3622 \
@@ -508,7 +507,7 @@ xcrun devicectl device copy to --device $UDID --domain-type appDataContainer --d
 | Row | Bundle (engine `coreai-pipelined`, dynamic export) | Weight bytes | On the Mac | On the iPhone |
 |---|---|---|---|---|
 | `core-ai/qwen3-0.6b-4bit-gpu` | `mlboydaisuke/qwen3-0.6b-CoreAI-official` `macos/qwen3_0_6b_4bit_dynamic.aimodel` (the 27-era re-export, `main.hash` `9752caf7…`; "INT4 (dynamic, 4bit; macOS-27-era export)") | 335,678,144 | `~/Documents/CoreAIModels/qwen3_0_6b_4bit_gpu/`, AOT h16c | not staged — an h18p compile of the same `.aimodel`; the folder on the phone (`qwen3_0_6b_gpu`) is the retired macOS-26-era export that decodes garbage |
-| `core-ai/qwen3-1.7b-gpu` | Mac: local export `~/code/coreai/coreai-models/exports/qwen3_17b_gpu_dyn` (2026-08-18, `main.hash` `5f58dce7…`); phone: `mlboydaisuke/qwen3-1.7b-CoreAI-official` `ios-gpu/qwen3_1_7b_dynamic.h18p.aimodelc` | 968,606,951 (Mac export) | `qwen3_1_7b_gpu/`, AOT h16c | not staged — a human step |
+| `core-ai/qwen3-1.7b-gpu` | Mac: local export `qwen3_17b_gpu_dyn` (2026-08-18, `main.hash` `5f58dce7…`); phone: `mlboydaisuke/qwen3-1.7b-CoreAI-official` `ios-gpu/qwen3_1_7b_dynamic.h18p.aimodelc` | 968,606,951 (Mac export) | `qwen3_1_7b_gpu/`, AOT h16c | not staged — a human step |
 | `core-ai/qwen3-4b-gpu` | `mlboydaisuke/qwen3-4b-CoreAI-official` `macos/qwen3_4b_4bit_dynamic.aimodel` (compiled 2026-06-11) | 2,263,457,254 | `qwen3_4b_gpu/`, AOT h16c | not staged — needs an h18p compile of the same export (about 1.6× the Mac size on device) |
 | `core-ai/gemma4-e2b-gpu`, `core-ai/gemma4-e4b-gpu` | `mlboydaisuke/gemma-4-E2B-CoreAI`, `-E4B-CoreAI` (`_tbl` decode graph + PLE tables) | — | excluded | excluded |
 
@@ -539,9 +538,8 @@ xcrun devicectl device copy to --device <udid> --domain-type appDataContainer \
 The 1.7B phone bundle is the published `ios-gpu/` folder as is; the 0.6B and
 4B ones are `xcrun coreai-build compile … --platform iOS --preferred-compute
 gpu --architecture h18p` of the `macos/` exports with `assets.main` repointed.
-All three folders were prepared on the bench host on 2026-09-08 under
-`~/bench-coreai-staging/ready/{qwen3_0_6b_4bit_gpu,qwen3_1_7b_gpu,qwen3_4b_gpu}`
-(the same layout the 2026-08-26 staging used), so staging is one `copy to`
+All three folders were prepared on the bench host on 2026-09-08
+(`qwen3_0_6b_4bit_gpu`, `qwen3_1_7b_gpu`, `qwen3_4b_gpu`; the same layout the 2026-08-26 staging used), so staging is one `copy to`
 per folder over USB. Until a folder is staged its row fails at load on the
 phone and stays in the table as the datum.
 
@@ -565,12 +563,12 @@ Facts, read from the repositories and model cards:
   Nothing for Gemma 4 or Qwen3.
 - Model cards carry the base model's license (Apache-2.0 for the Qwen ones).
 
-What a Mirai column would take: artifacts for the five models (convert with
-`lalamo` ourselves as disclosed own-conversion rows, or ask Mirai to
-publish), a new arm (Mac first through the CLI, the external-binary pattern
+What a Mirai column would take: artifacts for the five models (converted with
+`lalamo` as disclosed own-conversion rows, or published
+ones), a new arm (Mac first through the CLI, the external-binary pattern
 Core AI uses; iPhone through the Swift package), and a check of what `bench`
-actually measures before any of its numbers sit next to ours. Apple-only, so
-no Android column. Row status: investigate.
+actually measures before any of its numbers sit next to the other arms'. Apple-only, so
+no Android column.
 
 ## Long-context column, Mac leg (2026-09-18)
 
@@ -604,11 +602,11 @@ the campaign's per-arm ladders):
 | LiteRT-LM cpu (XNNPACK) | −25 % / −60 % (wi4b32 file) | +1 % / +1 % (INT8 file) | — | −8 % / −22 % | −6 % / −21 % |
 | llama.cpp (Metal) | +0 % / +3 % | +1 % / +0 % | +1 % / +0 % | −0 % / −1 % | +1 % / +1 % |
 
-Reading (single-arm facts; the cross-arm standing stays local):
+Reading (single-arm facts):
 
 - LiteRT-LM decode at a fixed filled length falls with the *allocated* KV on
-  both backends of this Mac — catalog row K5 (measured on gemma-3-270m CPU)
-  holds on the dashboard bundles, and the GPU arm pays too (X2's open cell);
+  both backends of this Mac — what gemma-3-270m showed on the CPU
+  holds on the dashboard bundles, and the GPU pays too;
   at 4,096 the GPU is within 2 % of 2,304 while the CPU already loses 6–25 %.
   Prefill follows the same shape (GPU −12 to −36 %, CPU −23 to −50 % at 8,192).
 - Which bundle pays is an export property: the Qwen3-1.7B dynamic INT8 file
@@ -653,7 +651,7 @@ two LiteRT-LM cells open; both were measured on 2026-10-12 with v0.16.0
   beside it; the weight GEMVs stay flat to 4,096. `--max_num_tokens=1280`
   with the 1,024-token prefill is refused at prepare (exit 13).
 - Every GPU launch is `cpu-capped` and pools, marked ◇ (fairness rules §13;
-  `scripts/longctx_ab_report.py` keeps such records since this lane); the
+  `scripts/longctx_ab_report.py` keeps such records); the
   three sittings' anchors were admitted (1.003 / 1.000 / 1.015).
 
 ## Second task in the weekly set: p1024 / d256 / ctx 2048 (2026-10-06)
@@ -813,7 +811,7 @@ phone has read from 0.9 to 5.4 tok/s across four sittings (2026-09-05 to
 September level (6.9 / 7.4 against 6.6–6.7); the row goes as a whole because
 the phone's memory state, not one arm, moved. The records stay in raw for
 audit; Qwen3 0.6B / 1.7B and Gemma 4 E2B keep running on the Pixel 8a, and
-every row keeps running on the Galaxy S26. Source: notes outside this repo and that sitting's records.
+every row keeps running on the Galaxy S26. Source: that sitting's records.
 
 ## CPU frequency cap line (2026-10-08, updated 2026-12-20)
 
@@ -917,8 +915,7 @@ not text-checked, as before.
 Memory. `memoryMedianResidentMB` / `memoryPeakResidentMB` are the host
 process's VmRSS / VmHWM; the device's buffers (weights, KV cache and compute
 in HTP0 or OpenCL memory) are outside them, and the records' `rssBasis` says
-so. On the 2026-10-07 smoke (Qwen3 0.6B short-chat, notes outside this
-repo) the NPU launch's VmHWM was 217 MiB while llama.cpp's own breakdown put
+so. On the 2026-10-07 smoke (Qwen3 0.6B short-chat) the NPU launch's VmHWM was 217 MiB while llama.cpp's own breakdown put
 880 MiB in HTP0 (406 weights, 448 KV, 26 compute).
 
 Cache build (GPU). The first chat launch on a build's empty OpenCL program
@@ -1216,7 +1213,7 @@ text task at `context-tokens=2048`, the Mac runner's regime (run 1 cold, runs 2-
 `llama_main --warmup`). 12 rows run; the 8 Gemma 4 rows are `exclude=` with their reasons
 (the XNNPACK runner `gemma4_e2e_runner` has no warm regime; the exporter has no MLX path).
 The Mac sitting grows by about one hour (`expected_hours` 2.2 → 3.2, `timeout_hours` 4 → 5,
-`ops/dashboard-v1/schedule.json`; derivation in notes outside this repo, two measured sittings
+`ops/dashboard-v1/schedule.json`; two measured sittings
 of 36 and 22 minutes). The Android and iPhone ExecuTorch rows are not in the weekly set: the
 Android rows wait on the Galaxy S26's CPU cap line and on keeping the runner directory on the
 phones; the iPhone rows need the ExecuTorch build of the app, which replaces the Core AI build
@@ -1237,7 +1234,7 @@ where the session has none — the LiteRT-LM protocol sittings before 2026-10-08
 launch. The text tasks keep their platform's regime (warm on the Apple lanes, cold on Android).
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
-than its device's header says `(cold)` / `(warm)`), followed by the dashboard page's `make_cell`.
+than its device's header says `(cold)` / `(warm)`), followed by the dashboard page.
 Before this, the bench table read protocol cells by the platform's regime (an Apple cell with
 cold runs only showed no number, an Android llama-bench cell likewise) and the dashboard page by
 "cold where the cold pool has runs".
@@ -1309,7 +1306,7 @@ The rows took the wi4b32 file: it keeps them at INT4 and is the family of the Qw
   `dashboard-protocol1024-v1-android.cells` and `dashboard-ddp-v1-android-s26.cells`.
 - The Android LiteRT-LM session anchor moved with them (`anchors.cells` and the `anchor=1` rows of the
   1K and protocol files). A page cell and its series select rows by device, arm, model id, task and
-  context, not by file (`scripts/render_dashboard.py` `build`, the dashboard page's `build.py`), so an anchor
+  context, not by file (`scripts/render_dashboard.py` `build`, the dashboard page's build), so an anchor
   on the old file would put that file's number into the GPU short-chat page cell whenever an anchors
   phase is newer than that cell's payload, and the series would alternate between two files. The
   LiteRT-LM anchor does not gate admission: `dashboard_job.anchor_cells` sorts the non-litert arm first
@@ -1354,7 +1351,7 @@ turn arrives; moving back is the same edit in reverse and a re-measurement.
 On the iPhone 18 Pro the dynamic INT4 bundle fails at engine creation on the Metal GPU under LiteRT-LM v0.18.0
 (`Failed to create engine … Failed to modify graph with delegate`, 4 of 4 launches in three tasks,
 `results/raw/2026-10-19-dashboard-v1-iphone18pro-q06-dynamic-ios/`; the same bytes load on the Mac's Metal GPU and on
-Android's OpenCL GPU the same day; hazard `ios-metal-dynamic-int4-engine-fails`). With
+Android's OpenCL GPU the same day). With
 the mixed-INT4 bundle dropping the user turn on 0.18.0 (#3688), no INT4 Qwen3 0.6B bundle runs on the iPhone's GPU. Smokes
 of 12:22 (short-chat, 19 prompt tokens, one launch each): the repo's dynamic INT8 bundle `Qwen3-0.6B.litertlm`
 (`dynamic_int8`, LlmMetadata for 0.18.0 since 2026-10-12) on the GPU 46.5 tok/s decode, 158 prefill, 1,515 MB peak; the
@@ -1366,8 +1363,7 @@ shows; the recipe label says INT8), and the weekly set gains a `backend=cpu` pai
 `litert-lm-cpu`, as Android shows its CPU arm) so the 4-bit class stays measurable on the phone. Neither row claims the
 other's class: the quantization travels in the row (quant-per-arm-rule). The Mac and Android rows keep the INT4 bundle.
 First values: `matrices/dashboard-q06-int8-ios.cells`, one sitting on 2026-10-19. Revert = the ios rows back to
-`dynamic_wi4b32_afp32`, the cpu pair out. Open items: whether the iPhone page should carry the INT8 row at all while
-the other arms are 4-bit, and the upstream issue.
+`dynamic_wi4b32_afp32`, the cpu pair out.
 
 **2026-12-01.** The weekly iOS GPU rows again use
 `Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm`, the file replaced on Hugging Face on 2026-10-31.
@@ -1391,7 +1387,7 @@ files, under their own model id.
   the TFLite graph are byte-identical to the 2026-08-05 file, the LlmMetadata section is byte-identical to the current
   file's, the header's format version is the 0.18.0 builder's 1.7.0 (both Hub files carry 1.6.0). File
   `Qwen3-0.6B_dynamic_wi4b32_afp32.r0805meta018.litertlm`, sha256 `e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91`,
-  344,437,808 B, kept outside every repo in `~/.cache/edge-llm-bench/litert-candidates/out/`.
+  344,437,808 B, kept outside every repo.
 - The graphs: both have the signatures prefill_128 / prefill_1024 / decode, a 32,771-entry KV cache in 28 layers, a bool
   mask and INT4 block-32 FC weights, so the current LlmMetadata (max_num_tokens 4096) fits the old graph unchanged. The
   2026-08-05 graph has no `odml.swiglu` composite (the current one has 28 per signature) and its prefill signatures output
@@ -1445,7 +1441,7 @@ one CPU and one GPU sitting per phone; no page row moves.
   v0.18.0's OpenCL kit builds no engine for E2 (`unexpected type name 'float4'`), so E2 has no v0.18.0 row; nor a
   v0.18.1 one: the v0.18.1 tag (bda624851) ships v0.18.0's prebuilt GPU and OpenCL accelerators byte for byte, and a
   kit of them with `litert_lm_advanced_main` built at the tag (its WORKSPACE patched so that it evaluates) fails E2
-  the same way on the Galaxy S26 (2026-10-26, `results/raw/2026-10-26-t1b-qwen3-0181-s26-android/`, lane logs, no
+  the same way on the Galaxy S26 (2026-10-26, `results/raw/2026-10-26-t1b-qwen3-0181-s26-android/`, console logs only, no
   records). Model ids:
   the Hub file under `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` (the Mac catalog id of the same file), E2 under
   `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_gpucomposites_e2` (the candidate's form above), both with a host
@@ -1456,7 +1452,7 @@ one CPU and one GPU sitting per phone; no page row moves.
   launch `litert_lm_advanced_main` only), `matrices/oct20-q06-gpu-b-android.cells` (the same pairs on short-chat, which
   launches `litert_lm_main`) and `matrices/oct20-q06-cpu-android.cells` (the Hub file on the CPU: the protocol and the
   1K task, XNNPACK and `ynnpack=1` interleaved per round, one binary). The GPU side build's `litert_lm_advanced_main`
-  is the one the T1b lane built at b7c40ea81 on 2026-10-14 (sha256 `ce1f25dc…5234`), the seven libraries the
+  is the one built at b7c40ea81 on 2026-10-14 (sha256 `ce1f25dc…5234`), the seven libraries the
   commit's prebuilt ones, byte for byte; its `litert_lm_main` (for part b) is built at the same commit. `ynnpack=1` is the arm `litert-lm-cpu-ynnpack` (android/README.md,
   "Side builds"): a toggle in the conditions only would pool the two into one cell.
 - Reading: E2 against the Hub file only within one sitting on one build; YNNPACK on against off only within one
@@ -1536,8 +1532,7 @@ llama.cpp prompt record now says which: `conditions.thinking` `false` (Gemma 4) 
 
 Cells re-measured, page cells first, one job-route sitting per file: the Pixel 8a's E2B short-chat and
 1K from `matrices/dashboard-llama-thinkoff-android.cells` (its E4B rows keep their exclude-on); the
-S26's from four files of one model each, so that each sitting fits a slot of the S26 queue the phone
-shares with other lanes: `-s26-e2b` and `-s26-e4b` (llama.cpp, short-chat and 1K), `-s26-side-e2b` and
+S26's from four files of one model each, so that each sitting stays short: `-s26-e2b` and `-s26-e4b` (llama.cpp, short-chat and 1K), `-s26-side-e2b` and
 `-s26-side-e4b` (`llama.cpp-npu` / `llama.cpp-gpu` short-chat), all `matrices/dashboard-llama-thinkoff-*.cells`
 with the Android anchor row first. `matrices/dashboard-llama-thinkoff-ladder-android.cells` lists the
 rest: the side build's E2B / E4B 1K rows (page cells, by hand as in the weekly set) and the S26's 2K
@@ -1707,14 +1702,14 @@ budget (a prompt of about 1,024 tokens, decode 256, context 2048) and every cell
 becomes the 2K ladder's `-noref` sentence on every arm at once. The protocol cell
 (`native-benchmark-1024x256`: forced prefill, no prompt) does not change.
 
-Why. The task is the house's instrument for the arms with no forced-prefill entry point, and its old
+Why. The task is this repository's instrument for the arms with no forced-prefill entry point, and its old
 tail asked the model to use the lorem blocks. With the model's own chat template applied, Gemma 4
 declines them: llama.cpp b11721 E2B and E4B (1,106 prompt tokens) and MLX OptiQ E4B, 4bit E2B and
 4bit E4B answer that the passage is placeholder text (`results/raw/2026-10-19-llama-template-probe-mac/`,
 "MLX Gemma 4 file (2026-10-19)" above), so the column timed the decode of a refusal on some arms and
 of a list on others. The `-noref` tail calls the blocks filler and asks for the same list from the
 model's own knowledge; on the Galaxy S26 GPU both Gemma 4 bundles then filled the 256-token budget
-(catalog X2, `results/raw/2026-10-12-catalog-x2-s26-android/`). The fix is the same for every arm.
+(`results/raw/2026-10-12-catalog-x2-s26-android/`). The fix is the same for every arm.
 
 | | tail (after the 18 blocks and a blank line) | `prompts/text/long-context-1024-gen256.txt` |
 |---|---|---|
@@ -1726,14 +1721,13 @@ ran: `conditions.promptVersion` = `noref-2026-10-19` on the 1K records from the 
 on the records before. The Apple records get it from `BenchmarkTask.promptVersion` through
 `RunConditions` (`BenchmarkRunner`); the Android runner, the DDP records and the Mac ONNX Runtime GenAI,
 uzu and ExecuTorch drivers from `prompts/text/versions.tsv`, which the generator writes with the prompt
-files. `long-context-2048-gen256-noref` is named `noref-2026-10-12`, its text since its first records
-(catalog X2): its records before 2026-10-19 carry no version and the same text. `results/summary/device-runs.csv`
+files. `long-context-2048-gen256-noref` is named `noref-2026-10-12`, its text since its first records:
+its records before 2026-10-19 carry no version and the same text. `results/summary/device-runs.csv`
 carries the version as `prompt_version` (after `task`; empty where the record names none). Readers:
 - the session checker keys the prompt-token history by it, beside `model_file`: the first sitting on the
   new text reads "prompt history: none … at prompt version noref-2026-10-19", a note, not a HOLD against
   the old text's counts;
-- `scripts/regression_watch.py` and the dashboard page (`build.py`, `tools/check_regression.py`,
-  `tools/render_check.py` in the page repo) compare a point only with points of its own version, as decode
+- `scripts/regression_watch.py` and the dashboard page compare a point only with points of its own version, as decode
   compares only within its regime: the first point on the new text is compared with nothing
   (`prompt_changed`, "prompt changed from the previous point (none → noref-2026-10-19): not compared", the
   line broken there), so the change never reads as a regression and queues no retake; later sittings compare
@@ -1829,7 +1823,7 @@ same text); the page marks the break back.
 ## Qwen3 1.7B and 4B GPU-composite files on LiteRT-LM 0.19.0 (2026-10-29)
 
 On the Galaxy S26 with the PyPI litert-lm-api 0.19.0 Android wheel on the phone's CPython (not this repo's Android
-build; lane logs, no records: `results/raw/2026-10-29-t1c-qwen3-0190-s26-android/`), litert-community's
+build; console logs only, no records: `results/raw/2026-10-29-t1c-qwen3-0190-s26-android/`), litert-community's
 `Qwen3-1.7B_dynamic_wi8_afp32_gpu_composites.litertlm` and `Qwen3-4B_dynamic_wi4b32_afp32_gpu_composites.litertlm`
 built the OpenCL engine with every node on the GPU and ran the protocol 1024 / 256 at 2,063.7 / 29.69 and
 525.6 / 19.54 tok/s (prefill / decode, median over 3 processes), against 516.1 / 15.39 for `Qwen3_1.7B.litertlm` and
@@ -1841,15 +1835,15 @@ that day).
 
 ## Qwen3 1.7B and 4B GPU-composite files on LiteRT-LM 0.19.0, Pixel 8a (2026-10-29, 2026-11-02, 2026-11-03, 2026-11-05)
 
-On the Pixel 8a with the wheel and harness of the S26 section above (lane logs, no records:
+On the Pixel 8a with the wheel and harness of the S26 section above (console logs only, no records:
 `results/raw/2026-10-29-t1c-qwen3-0190-p8a-android/`), `Qwen3-1.7B_dynamic_wi8_afp32_gpu_composites.litertlm` built
 the OpenCL engine with every node on the GPU and ran the protocol 1024 / 256 at 753.9 / 14.83 tok/s (prefill /
 decode, median over 3 processes), against 251.8 / 9.01 for `Qwen3_1.7B.litertlm` in the same hold;
 `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm`, the file of this phone's 1.7B GPU cells, ran 271.3 / 19.46 that day.
-`Qwen3-4B_dynamic_wi4b32_afp32_gpu_composites.litertlm` reaches the lane's memory guard there (MemAvailable under
+`Qwen3-4B_dynamic_wi4b32_afp32_gpu_composites.litertlm` reaches the run's memory limit there (MemAvailable under
 400,000 kB): the lowest read was under that line in three of its five GPU processes and just above it in two, and
 every GPU process built its engine. The guard stopped the process on 2026-11-02 2 s after the benchmark's session was
-created (as on a lab Pixel 8a in a 2026-10-16 run with a GPU-composite 4B export), and on 2026-11-03, with background
+created (as on a Developer Device Platform Pixel 8a in a 2026-10-16 run with a GPU-composite 4B export), and on 2026-11-03, with background
 apps stopped first, after one finished run, 3 s after the second run's session was created. On 2026-11-05
 (`results/raw/2026-11-05-t1c-qwen3-0190-p8a-4b-cached-android/`), with background apps stopped before each process, one
 cold process and one reading its caches ran their 3 runs, median 104.6 / 8.74 tok/s, and the guard stopped a second

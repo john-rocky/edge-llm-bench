@@ -16,7 +16,7 @@
 #              e6687177, lfs sha256 c5f39b41…, 613,722,264 B) under its catalog id litert-community/Qwen3-0.6B/dynamic_int8
 #              (the iOS and Mac id of the same file): does YNNPACK take the FULLY_CONNECTED weights of an INT8 file,
 #              which it refuses in the block-32 INT4 file (dot.cc IsTensorSupported(weights), 339 lines per launch)?
-# The payload runs round-robin (run_campaign: each round runs the six rows once, in this order). Not page rows; the
+# The payload runs round-robin (run_campaign: each round runs the six rows once, in this order). Not dashboard rows; the
 # records tell the builds apart by conditions.engineBuild / engineVersion. First row = the Android session anchor.
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/oct20-q06-cpu-ctl-android.cells --suffix oct20-ctl --once --hold-held-by <keeper pid> --no-page-commit
 

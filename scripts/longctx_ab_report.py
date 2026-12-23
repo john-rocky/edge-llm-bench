@@ -11,7 +11,7 @@ regime (warm = runs 2..N, cold = run 1, cold-process = Android control), the med
 decode tok/s, prefill tok/s and TTFT over the rounds, plus the prompt / output
 token counts and how many runs stopped short of the budget. The delta column
 is each allocation against the smallest one of the same (arm, model) — the
-"does decode track the allocated KV" reading of catalog row K5 / X2. Nothing
+"does decode track the allocated KV" reading. Nothing
 here pools across campaigns (one sitting per call).
 """
 import argparse, csv, glob, json, os, statistics, sys
@@ -47,7 +47,7 @@ def load(campaign, task, review=None):
             regime = c.get("regime") or ("cold-process" if android and m.get("coldRun")
                                          else "cold" if m.get("coldRun") else "warm")
             # Invalid engine evidence never becomes a reported rate. Keep the
-            # row and its flags visible for the session reviewer's round admission.
+            # row and its flags visible for the round admission.
             reviewed = set((review or {}).get(d.get("id"), []))
             own = set(run_flags.flags_of(d))
             flags = sorted(own | reviewed)
@@ -127,7 +127,7 @@ def main():
     out = []
     print(f"# {os.path.basename(a.campaign)} — {a.task}, regime {a.regime} (median [min–max] over rounds)\n")
     if rounds is not None:
-        print(f"Selected rounds: {','.join(map(str, sorted(rounds)))}; admission remains the session reviewer's decision.\n")
+        print(f"Selected rounds: {','.join(map(str, sorted(rounds)))}; this table does not decide admission.\n")
     if a.regime == "first-ever":
         print("First-ever cache-build observations only; these are not engine-speed estimates.\n")
     for arm, model, artifact in cells:

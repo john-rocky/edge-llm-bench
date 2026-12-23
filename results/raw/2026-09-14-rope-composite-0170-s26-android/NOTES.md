@@ -37,7 +37,7 @@ first APK pass), `diag/driver_control_v0160.log` (7–8), `diag/driver_apk.log` 
 - Same phone (SM-S942Q, Android 16, patch 2026-06-05, SM8850), same files by sha256, same prompt file, same harness
   command line (`run_cell.py … --runs 1`), fresh on-device copy and fresh ML Drift / XNNPACK caches for every cell
   (each bundle pushed under a new `litert-local/…-e0170` or `…-e0160` id, removed with its caches after its cell, so
-  the v0.16.0 lane's own copies and caches were never read or written). The one variable between cells 1/4 and
+  the v0.16.0 runs' own copies and caches were never read or written). The one variable between cells 1/4 and
   7/8 is the engine binary + its `.so` set: `v0.17.0` (`litert_lm_main` sha256 `9a3f5abd…`, vendoring LiteRT
   `9fe5be45564c868408e6514c8aabb83e211a0911`) vs `v0.16.0` (`37d6b9d6…`, LiteRT `0ff28117f1cb5556d0e015bf80b773f74e2bee51`).
 - The CPU backend answers on both engines (cell 2 here; v0.16.0 CPU on the Pixel in the sitting-1 `diag/`), so the
@@ -50,13 +50,13 @@ first APK pass), `diag/driver_control_v0160.log` (7–8), `diag/driver_apk.log` 
 ## Engine provenance (0.17.0)
 
 - **The v0.17.0 GitHub release ships no Android binary** (assets 2026-09-09: `CLiteRTLM.xcframework.zip`,
-  `CLiteRTLM_mac.xcframework.zip`, `litert_lm_main.macos_arm64`) — the planned "release android_arm64 binary" did
-  not exist. So: `LITERTLM_TAG=v0.17.0 android/scripts/build_litert_lm_main.sh` (bazel 7.6.1 via bazelisk, NDK
+  `CLiteRTLM_mac.xcframework.zip`, `litert_lm_main.macos_arm64`) — there is
+  no release android_arm64 binary. So: `LITERTLM_TAG=v0.17.0 android/scripts/build_litert_lm_main.sh` (bazel 7.6.1 via bazelisk, NDK
   29.0.13113456, `--config=android_arm64 --enable_platform_specific_config`, ~7 min on the M4 Max from the existing
   `~/.cache/apple-silicon-llm-bench/litert-lm-v0.17.0` clone at `git describe` = `v0.17.0`, commit 945edf3) →
   `android/bin/v0.17.0/` = `litert_lm_main` + `litert_lm_advanced_main` + the 7 `.so` from the tag's
   `prebuilt/android_arm64/` (Git LFS; byte-identical to the checkout's files). Pins entry added to
-  `android/engine-pins.json` by the script. Build log: session scratchpad `build_v0170_android.log` (not kept).
+  `android/engine-pins.json` by the script. The build log was not kept.
 - Swapped into `/data/local/tmp/llmbench/` for cells 1–6 (binary + `.so` set, every sha256 verified against the
   pins after the push) and swapped back to v0.16.0 before the APK cells and the controls (verified the same way;
   `37d6b9d6…` on the device at close). `run_cell.py` stamps `engineVersion` from the on-device sha, so the records
@@ -88,5 +88,5 @@ first APK pass), `diag/driver_control_v0160.log` (7–8), `diag/driver_apk.log` 
 ## Device state at close
 
 v0.16.0 engine restored and sha-verified; every `…-e0170` / `…-e0160` copy, cache and marker removed; the APK's
-`/data/local/tmp/edge-llm-bench/` back to the MiniCPM5 file that was there; hold released (`.device_hold.s26`
-removed); 80 GB free.
+`/data/local/tmp/edge-llm-bench/` back to the MiniCPM5 file that was there; phone
+released; 80 GB free.

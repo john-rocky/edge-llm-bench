@@ -17,7 +17,7 @@ isolates the **gen-over-gen** step on the volume tier (A19 vs A18).
 
 - **Why it's interesting:** base A18 vs base A19 (the iPhone 17) is the clean **generational**
   delta on the volume tier — how much one year of silicon buys for on-device decode, and (via
-  the bandwidth roofline in the [LiteRT-LM package](../docs/litert-lm/)) how much of it is memory.
+  the bandwidth roofline) how much of it is memory.
 - Same **8 GB / no-vapor-chamber** caveats as the iPhone 17 (see that page): LiteRT-LM fits
   comfortably; the GPU-heavy runtimes sit near the jetsam edge under sustained load.
 - Energy Wh constant is already wired; run **unplugged** from `nominal` per
@@ -25,5 +25,4 @@ isolates the **gen-over-gen** step on the volume tier (A19 vs A18).
 
 ## Results
 
-See the runtime/model rows in [`../RESULTS.md`](../RESULTS.md) filtered to `iPhone 16`, and the
-LiteRT-LM per-device package in [`../docs/litert-lm/`](../docs/litert-lm/).
+See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 16`.

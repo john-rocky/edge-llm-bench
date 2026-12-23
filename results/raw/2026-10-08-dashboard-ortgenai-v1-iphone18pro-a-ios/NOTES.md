@@ -9,8 +9,8 @@ ios onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 ba
 ```
 
 Phone: iPhone 18 Pro (iPhone19,2), iOS 27.2 (24B5099f), UDID `<device-id>`, USB.
-App `com.example.CoreMLLLMChat` 0.2.0 (1): the BenchmarkApp Release build of commit a9fa7b5 (branch
-ortgenai-arm; its iOS sources are ddd7e42's), main binary sha256 `4b95fa387c3fb277…`, installed at
+App `com.example.CoreMLLLMChat` 0.2.0 (1): the BenchmarkApp Release build of commit a9fa7b5 (its
+iOS sources are ddd7e42's), main binary sha256 `4b95fa387c3fb277…`, installed at
 17:14:46 JST. Engine: `onnxruntime-genai 0.17.0 (release ios xcframework)` (CPU EP, engine-default
 threads; the framework's own ONNX Runtime reports 1.26.0), telemetry off (`ORT_DISABLE_TELEMETRY=1`
 before the first model + `OgaSetTelemetryEnabled(false)`; the app container's `Library/Application
@@ -21,7 +21,7 @@ The app fetched the folder at commit da1453100cf3 into its hub cache in a smoke 
 (one short-chat run, 17:14:46–17:15:12, not a record of this campaign); every record's `modelRevision` is
 that commit. Command, inside the iPhone hold: `CAMPAIGN=2026-10-08-dashboard-ortgenai-v1-iphone18pro-a-ios
 BENCH_UDID=<device-id> APP=com.example.CoreMLLLMChat CELL_TIMEOUT=1200
-scripts/bench_matrix_iphone.sh run r5-a.cells` (runs 4: run 1 cold, runs 2–4 warm; 17:21:22–17:28:36).
+scripts/bench_matrix_iphone.sh run <cells file with the rows above>` (runs 4: run 1 cold, runs 2–4 warm; 17:21:22–17:28:36).
 
 - short-chat: gate OK.
 - long-context-1024-gen256: the first capture's warm spread was 8.5 % (moved to

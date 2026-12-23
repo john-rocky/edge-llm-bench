@@ -1,6 +1,6 @@
-# Catalog §4 X1 / K1 — "int4 GEMV reads fewer bytes than int8 but is not
-# proportionally faster": on the M4 Max Metal path the int4×int8 blockwise-gs32
-# weight GEMV streams ~54% of int8's bytes per token and takes longer (K1). Is
+# int4 GEMV reads fewer bytes than int8 but is not
+# proportionally faster: on the M4 Max Metal path the int4×int8 blockwise-gs32
+# weight GEMV streams ~54% of int8's bytes per token and takes longer. Is
 # that penalty the Metal kernel's, or does the Android GPU (ML Drift, OpenCL)
 # show it too? Two int4-vs-int8 pairs, GPU backend, one device, one session:
 # thermal-gated, interleaved per round, runs=3 (runner default) per cell.

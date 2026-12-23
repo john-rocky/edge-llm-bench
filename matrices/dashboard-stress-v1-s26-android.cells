@@ -4,7 +4,7 @@
 # weekly rows' file); Qwen3.5-0.8B_int8.litertlm before. A change of file starts new series.
 #   - the protocol row, native-benchmark-1024x256 (methodology/protocol-gemma4.md "The spec"), LiteRT-LM GPU on the
 #     pinned release's GPU side build and CPU on the flat pinned build: the two payload rows of
-#     matrices/qwen35-protocol-s26-android.cells with the current GPU build and file (the file the dashboard page defines this phone's Qwen3.5-0.8B
+#     matrices/qwen35-protocol-s26-android.cells with the current GPU build and file (the file the dashboard defines this phone's Qwen3.5-0.8B
 #     protocol cells from), so each weekly session measures those cells again (the CPU row's six records of 2026-11-04 all
 #     fell past the 15 % line of cpu-cap-rule, 43.7-53.0 %, and pool into no number);
 #   - the CPU protocol row again on the pinned release's own binary, pushed as a side build, with YNNPACK

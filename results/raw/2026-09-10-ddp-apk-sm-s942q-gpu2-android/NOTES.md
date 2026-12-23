@@ -13,7 +13,7 @@ The three speed records are therefore quarantined as `*.json.gate-fail` and stay
 
 ## Cross-check: the bundle, not the APK
 
-`native-gpu-crosscheck/` (not an `app-path*` dir, so never ingested): the native lane's
+`native-gpu-crosscheck/` (not an `app-path*` dir, so never ingested): the native
 `litert_lm_main` v0.16.0 on the same phone, same file, `--backend=gpu`, one run — decode 41.85 tok/s,
 4076 generated tokens, and the whole response is `<pad><pad><pad>…` (the Kotlin API returns the same
 stream as an empty string). The model card of `litert-community/gemma-3-270m-it` states it itself:

@@ -77,8 +77,8 @@ framework registers its own accelerator first — see
    the prompt. (Erratum 2026-09-26: the sentence that stood here — "the OSS CLI answered
    prompts correctly on 2026-09-18 at this commit" — was wrong; that CLI was built from the
    `v0.17.0` tag, see `../2026-09-18-qwen3-composite-prebuilt-1dadd00c-mac/PROVENANCE.md`.
-   The cause was found the next day by calling the C API directly, see the Reading below; it is the mechanism of LiteRT-LM #3688, filed from this side on 2026-09-20.) An iOS xcframework at `66058c82` was also built
-   (`bazel-bin/swift/CLiteRTLM.xcframework.zip` in `~/code/litert-lm-asr-ios-wt`) but not
+   The cause was found the next day by calling the C API directly, see the Reading below; it is the mechanism of LiteRT-LM #3688, filed on 2026-09-20.) An iOS xcframework at `66058c82` was also built
+   (`bazel-bin/swift/CLiteRTLM.xcframework.zip`) but not
    installed, since the prompt loss reproduces at that commit on the Mac.
 
 5. **Where the text goes: the rendered user turn is empty.** Asking the OSS engine to render

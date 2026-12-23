@@ -10,11 +10,11 @@
                                            every line's verdict into .build/asr-sigbuf/verdicts-f1.json / -f2.json
                                            (not in the record), printed
 
-Lines (copied from the round's 線 before any number):
+Lines (fixed before any number):
 - identity: per entry and backend, every window's token ids equal between the main and the fix APKs (every
   run of the sitting, the warm-up row left out).
 - cost: the median of the windows' decode times of each build's v3 runs (CPU and GPU each, the warm-up
-  row left out); the round's limit (COST_LIMIT_PCT) is applied in verdicts.json only.
+  row left out); the limit (COST_LIMIT_PCT) is applied in verdicts.json only.
 - NPU decoder only: dec-npu-fix has 0 of 12 windows failing, no `Failed to find memHandle` line in its log
   tap, and every window's token ids equal to dec-cpu-f32-fix's.
 - NPU app path: v3-npu-app-fix has no `Failed to find memHandle` / err 6004 line in its log tap and the
@@ -72,8 +72,8 @@ def compare_runs(a_rows, b_rows):
         elif x["time_indices"] != y["time_indices"]:
             diffs.append({"row": key[0], "window": key[1], "what": "time indices"})
     # A row with an error counts as identical in both builds only when both stop at the same window with the
-    # same message and every window before it has the same token ids (the supervisor's rule of 14:3x, written
-    # into the round's lines before the ja GPU pair ran); any other error is a difference.
+    # same message and every window before it has the same token ids (fixed before the ja GPU pair ran);
+    # any other error is a difference.
     ra = {r["id"]: r for r in a_rows if r.get("error")}
     rb = {r["id"]: r for r in b_rows if r.get("error")}
     def same_stop(i):
@@ -161,7 +161,7 @@ def cmd_summary(rec, private_path, prefix=""):
                             wa, wb = windows_of(runs[("main", n)][1]), windows_of(runs[("fix", n)][1])
                             ratios += [wb[k]["decode_ms"] / wa[k]["decode_ms"] for k in wa if k in wb and wa[k]["decode_ms"] > 0]
                     # The public record keeps each build's own numbers; the ratio and the verdict go to the
-                    # private verdict file only (no arm-to-arm ratio in public text).
+                    # verdict file under .build/ only.
                     out["cost"][key] = {"decode_median_main_runs_ms": ma, "decode_median_fix_runs_ms": mb,
                                         "windows_main": len(da), "windows_fix": len(db), "per_run": per_run}
                     private["cost"][key] = {"fix_vs_main_pct": pct(mb, ma),

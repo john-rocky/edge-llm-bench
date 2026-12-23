@@ -1,6 +1,6 @@
 # 2026-09-20-dashboard-longctx-v1-s26-android-gemmae2b — long-context-2048-gen256, regime cold-process (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4,5; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4,5; this table does not decide admission.
 
 
 ## llama.cpp — unsloth/gemma-4-E2B-it-GGUF

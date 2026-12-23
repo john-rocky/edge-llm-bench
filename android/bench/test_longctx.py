@@ -293,7 +293,7 @@ class LongContextTests(unittest.TestCase):
 
     def test_two_records_regimes_temperature_and_thermal_timeout(self):
         rc, rows = self.run_mocked_cell(TWO, hot=True)
-        self.assertEqual(rc, 0)  # thermal admission is the session reviewer's decision
+        self.assertEqual(rc, 0)  # the table does not decide thermal admission
         self.assertEqual([r["conditions"]["regime"] for r in rows], ["cold", "warm"])
         self.assertEqual([r["metrics"]["generatedTokenCount"] for r in rows], [256, 93])
         self.assertEqual([r["metrics"]["coldRun"] for r in rows], [True, False])

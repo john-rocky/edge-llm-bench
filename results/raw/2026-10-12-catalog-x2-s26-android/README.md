@@ -1,14 +1,13 @@
-# 2026-10-12 — Catalog X2 on the Galaxy S26: LiteRT-LM GPU decode across the allocated KV at a constant 256-token answer (Gemma 4 E4B, E2B), and a per-op profile of the CPU path across the allocation (Gemma 4 E2B)
+# 2026-10-12 — Galaxy S26: LiteRT-LM GPU decode across the allocated KV at a constant 256-token answer (Gemma 4 E4B, E2B), and a per-op profile of the CPU path across the allocation (Gemma 4 E2B)
 
-Status: closed. Four holds of the shared phone, 06:12–08:48 JST (no reboot). E2B GPU ladder: 6 of 6 rounds. E4B GPU
-ladder: two sets of runs of 4 complete rounds each (6 asked; the hold deadline came first, see Conditions), read side by
+Status: closed. Four phone sessions, 06:12–08:48 JST (no reboot). E2B GPU ladder: 6 of 6 rounds. E4B GPU
+ladder: two sets of runs of 4 complete rounds each (6 planned; the phone session deadline came first, see Conditions), read side by
 side and never pooled. CPU per-op profile: allocations 2304 / 4096 / 8192 (the planned 1280 is refused by the
 engine). Every number below comes from the stored records; every table names the records it reads.
 
 ## What this answers
 
-Catalog row X2 (`litert-knowledge/06-recommendations/op-level-catalog.md`) kept two cells open on the S26 after
-catalog K5's S26 leg (2026-09-20..24):
+Two cells were still open on the S26 after the context ladders of 2026-09-20..24:
 
 - (a) the GPU decode change across `max_num_tokens` 2304 / 4096 / 8192 **at a constant 256-token answer**. In the
   2026-09-24 GPU re-take (`results/raw/2026-09-24-dashboard-longctx-v1-s26-android-gpu-retake/`) E4B refused the
@@ -44,15 +43,15 @@ catalog K5's S26 leg (2026-09-20..24):
 - Env: `ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> BENCH_SITTING=1
   BENCH_DRIVER_START_EPOCH=<hold start> BENCH_SESSION_DEADLINE=<hold start + 2400>` (E4B set of runs 2: + 2520);
   drivers under `nice -n 19`.
-- Holds (`s2_npu_sweep/.device_hold`, one keeper each): 1 = 06:12:38–06:51:04 (probes 06:13–06:19, E2B ladder
+- Phone sessions: 1 = 06:12:38–06:51:04 (probes 06:13–06:19, E2B ladder
   06:20:04–06:50:45); 2 = 06:51:22–07:31:34 (E4B set of runs 1, 06:51:38–07:31:22); 3 = 07:31:35–07:46:05 (CPU profile,
   07:31:51–07:45:26); 4 = 08:06:24–08:48:33 (E4B set of runs 2, 08:07:03–08:48:24).
-- Screen off for every GPU hold (`stay_on_while_plugged_in 0`, `input keyevent 223`, `mWakefulness` Dozing), as in
+- Screen off for every GPU phone session (`stay_on_while_plugged_in 0`, `input keyevent 223`, `mWakefulness` Dozing), as in
   the 2026-09-24 re-take; restored at the end (`device-state/SCREEN.md`). Every GPU ladder record reads `Dozing`.
 - Files: `gemma-4-E4B-it.litertlm` (3,659,530,240 B, sha256
   0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0) and `gemma-4-E2B-it.litertlm`
   (2,588,147,712 B, sha256 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c), the standard
-  litert-community files (wNa8o8), the bytes of the K5 leg.
+  litert-community files (wNa8o8), the bytes of the 2026-09-20..24 ladders.
 - Admission: anchor median within 5 % of the admitted 2026-09-14 S26 reference, 105.6 tok/s
   (`results/raw/2026-09-14-dashboard-v1-s26-android/SESSION.json`).
 - Acceptance per model: ≥ 5 complete rounds; every LiteRT record 254–256 output tokens; 0 × `Invalid decode`;
@@ -62,7 +61,7 @@ catalog K5's S26 leg (2026-09-20..24):
 
 - `android/bench/run_profile.py matrices/catalog-x2-s26-cpu-profile.cells --max-num-tokens 1280,4096,8192`, then the
   same with `--max-num-tokens 2304` (1280 is refused, below): Gemma 4 E2B, `native-benchmark-1024x256` (prefill 1024 /
-  decode 256, as K5's own profile), one unprofiled control + one `--enable_profiling` twin per allocation; env
+  decode 256, as the 2026-09-02 context sweep's own profile), one unprofiled control + one `--enable_profiling` twin per allocation; env
   `BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK= COOLDOWN=60 THERMAL_WAIT=600`. Controls in
   `profiles/controls-ctx<N>/` (outside the summary layer); a profiled run's rate is never a speed row. Screen Dozing.
 - Readout: `scripts/profile/profile_report.py profiles` → `profiles/PROFILE.md`, `profile-table.csv`;
@@ -74,7 +73,7 @@ catalog K5's S26 leg (2026-09-20..24):
 
 ## Results
 
-### (a) Gemma 4 E2B, GPU, hold 1 — `../2026-10-12-catalog-x2-s26-android-e2b-gpu/` (6 of 6 rounds, 42 records)
+### (a) Gemma 4 E2B, GPU, phone session 1 — `../2026-10-12-catalog-x2-s26-android-e2b-gpu/` (6 of 6 rounds, 42 records)
 
 Median [min–max] over rounds, tok/s; spread = max/min − 1; Δ = change of the median from 2304.
 
@@ -93,8 +92,8 @@ launches; battery 35.1–37.0 °C.
 
 ### (a) Gemma 4 E4B, GPU — two sets of runs side by side (never pooled)
 
-Set of runs 1 = `../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (hold 2, rounds 1–4 of 6, 31 records); set of runs 2 =
-`../2026-10-12-catalog-x2-s26-android-e4b-gpu-retake/` (hold 4, rounds 1–4 of 6, 33 records; its `README.md`,
+Set of runs 1 = `../2026-10-12-catalog-x2-s26-android-e4b-gpu/` (phone session 2, rounds 1–4 of 6, 31 records); set of runs 2 =
+`../2026-10-12-catalog-x2-s26-android-e4b-gpu-retake/` (phone session 4, rounds 1–4 of 6, 33 records; its `README.md`,
 `rounds.md`). Decode tok/s median [min–max], n, spread, Δ from the 2304 result in the same set of runs.
 
 | regime | ctx | set of runs 1 | set of runs 2 |
@@ -146,9 +145,9 @@ same cache shapes.
 Not run: `--max_num_tokens=1280` (the planned smallest size) with this bundle's 1024-token prefill stops before the
 first token on the v0.16.0 CPU path — `dynamic_update_slice.cc:70 SizeOfDimension(update, i) <= SizeOfDimension(operand,
 i) was not true`, `Node number 1164 (DYNAMIC_UPDATE_SLICE) failed to prepare`, `Failed to allocate tensors`, exit 13,
-twice (`profiles/controls-ctx1280/`, `profiles/FAILURES.txt`); 2304, the smallest allocation of the K5 S26 ladders,
-was taken in its place. The optional Qwen3-0.6B wi4b32 pair (`matrices/catalog-x2-s26-cpu-profile-qwen06.cells`, not
-committed) did not run (hold time).
+twice (`profiles/controls-ctx1280/`, `profiles/FAILURES.txt`); 2304, the smallest allocation of the 2026-09-20..24 S26 ladders,
+was taken in its place. The optional Qwen3-0.6B wi4b32 pair did not
+run (out of phone time).
 
 ## Reading (measured facts, one per line)
 
@@ -174,8 +173,8 @@ committed) did not run (hold time).
   every flagged record's rates).
 - Anchors: in the E2B set of runs, rounds 3 and 6 read 90.4 (uncapped, status 0; not explained); the other twelve anchors of
   the three sets of context-size runs read 103.9–109.5.
-- The four holds' drivers ran on the Mac while the Mac's own set of dashboard runs `2026-10-12-dashboard-v1-m4max-mac`
-  measured (05:30:11–08:34:06; hold 4 overlapped it until 08:34).
+- The four phone sessions' drivers ran on the Mac while the Mac's own set of dashboard runs `2026-10-12-dashboard-v1-m4max-mac`
+  measured (05:30:11–08:34:06; phone session 4 overlapped it until 08:34).
 
 ## Not measured
 
@@ -188,11 +187,11 @@ committed) did not run (hold time).
 
 Thermal, battery °C, screen, CPU clock ceiling per launch: each campaign's `temperature_log.md`; set of runs 2 also per
 round and launch in `rounds.md`. Anchors: `anchor.md`; spreads: `spread.md`; per-record table: `records.md|csv`;
-text: `text_check.md`. Device state at the head and tail of every hold: `device-state/` (`UPTIME.txt` =
+text: `text_check.md`. Device state at the head and tail of every phone session: `device-state/` (`UPTIME.txt` =
 `/proc/uptime` at each: 162,247 → 171,593 s over the eight reads, monotonic = no reboot).
 
 E4B rounds took 6–12 min (`rounds.md`; set of runs 1 by the same script): a launch (≈ 45 s, two 256-token answers) ended at thermal status 1 or 2 and the
-thermal gate waited for status 0 (30–121 s) before the next launch, so the hold deadline (start + 40 / 42 min) stopped
+thermal gate waited for status 0 (30–121 s) before the next launch, so the phone session deadline (start + 40 / 42 min) stopped
 both sets of runs in round 5. Round 5 of each set of runs is outside every table; in set of runs 2 its launch 19 cleared the gate
 10 s before the deadline and was cut by the deadline's `timeout` after 1.6 s (exit 124, `app-path-android/FAILURES.txt`;
 not an engine failure).
@@ -232,7 +231,7 @@ tie). The e2b-gpu and e4b-gpu dirs carry no `ladder-first-ever.md` (their first-
 
 - `README.md` — this file.
 - `tools/prof_ctx_ladder.py`, `tools/text_check.py`, `tools/session_tables.py`, `tools/round_table.py`,
-  `tools/kv_inputs.py` — the readout scripts (`prof_ctx_ladder.py` checked offline against the K5 M4 Max profile sums
+  `tools/kv_inputs.py` — the readout scripts (`prof_ctx_ladder.py` checked offline against the M4 Max profile sums
   of `results/raw/2026-09-11-catalog-x13-s26-android/profiles/context-sweep-4devices-2026-09-02/prof_m4`;
   `text_check.py` reproduces the columns of the 2026-09-24 re-take's `text_check.md`).
 - `device-state/` — `hold<1-4>-<start|end>.txt`, `UPTIME.txt`, `SCREEN.md`.

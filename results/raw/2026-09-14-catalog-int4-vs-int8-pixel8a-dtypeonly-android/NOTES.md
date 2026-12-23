@@ -1,4 +1,4 @@
-# Catalog X1 / K1 follow-up on the Pixel 8a GPU — a DTYPE-ONLY int8 / int4 pair, sitting 1 (2026-09-14)
+# Follow-up on the Pixel 8a GPU — a DTYPE-ONLY int8 / int4 pair, sitting 1 (2026-09-14)
 
 The 2026-09-13 pair (`results/raw/2026-09-13-catalog-int4-vs-int8-pixel8a-android/NOTES.md`) compared the
 published CPU-recipe INT8 file with the published GPU-graph wi4b32 file, so its whole-model difference mixed the
@@ -6,8 +6,7 @@ attention/KV graph into the weight dtype. Today's pair is one litert-torch main 
 recipe with every other flag identical (fused qkv / gate_up, `odml.rope` + `odml.cache_update` composites, bool
 mask, fixed prefill 1024, cache 4096 through the 4099 magic number, header max_num_tokens 4096) —
 `dynamic_wi8_afp32` vs `dynamic_wi4b32_afp32`; the two TFLite graphs differ only in the FULLY_CONNECTED weight
-dtype (inventories and export record: litertlm-convert `qwen3_gpuopt_work/2026-09-14-int8-int4-dtypeonly.md`,
-`evidence/ops_dtypeonly_*.txt`). Static weight bytes per token are the same two figures as on 2026-09-13:
+dtype. Static weight bytes per token are the same two figures as on 2026-09-13:
 1720.9 MB (int8) / 968.2 MB (int4). Same runtime and method as 2026-09-13: LiteRT-LM v0.16.0 pinned binary, GPU
 backend (ML Drift, OpenCL on Mali), rebooted first (uptime 11.3 h), `run_session.py` beside this file (anchors as
 their own campaign, admission by `scripts/dashboard_job.admit` — now the engine-version-matched reference,
@@ -50,7 +49,7 @@ Per node (decode phase): `fc1x1_int8_weights` 57 × 1.031 ms + `-> add` 56 × 0.
    was the published CPU-recipe file's 197 unfused `fc1x1_int8_weights` nodes at 0.16–0.33 ms each; the fused int8
    matrices of the GPU-graph file (`[12288,2048]` gate_up, `[4096,2048]` qkv) run at 1.03 ms per node, while the int4
    kernel is unchanged between the fused files (0.697 vs 0.675 ms/node). So "int4 GEMV loses in absolute time on
-   Mali" (K1, 2026-09-13) was a property of comparing unfused int8 against fused int4, not of the dtype; on the same
+   Mali" (2026-09-13) was a property of comparing unfused int8 against fused int4, not of the dtype; on the same
    graph Mali reads like Adreno (int4 ahead, small per-byte penalty). Sitting 2 re-measures on a pair whose text is
    right.
 2. **The int8 file collapses on this runtime's GPU path, and the cause is the `odml.rope` composite** — established
@@ -62,8 +61,8 @@ Per node (decode phase): `fc1x1_int8_weights` 57 × 1.031 ms + `-> add` 56 × 0.
    int4 twin re-exported the same way answers on-topic too (670 tokens, 10.11 tok/s). The published wi4b32 file
    (`odml.rope` ×55) and today's rope-composite int4 twin answer the off-prompt sentence on this phone and on the
    S26; the published CPU-recipe INT8 file (inline rope) and the 0.6B wi4b32 file on the Pixel **CPU** (2026-09-11)
-   answer on-topic. On the Mac 0.17.0 (WebGPU and CPU) every one of these files thinks and answers on-topic
-   (litertlm-convert `qwen3_gpuopt_work/evidence/thinkon_*`). So: on the LiteRT-LM v0.16.0 Android GPU path
+   answer on-topic. On the Mac 0.17.0 (WebGPU and CPU) every one of these files thinks and answers on-topic.
+   So: on the LiteRT-LM v0.16.0 Android GPU path
    (ML Drift, OpenCL; Mali and Adreno) the `odml.rope` composite does not apply the positions the graph intends —
    the model behaves as if the prompt had no word order (thinking skipped, fluent, off-prompt), and int8 weights
    turn that into an early stop. The 2026-09-13 GPU-graph rows (`Qwen3-1.7B_dynamic_wi4b32_afp32`,

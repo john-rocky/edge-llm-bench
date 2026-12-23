@@ -6,11 +6,11 @@ it on `main`). Fires on the day a LiteRT-LM release carries
 "Grow the NPU dynamic KV cache on demand during prefill and decode" (2026-09-26).
 Three parts: ① re-measure the long-context column on the new tag with its stored
 sittings as the baseline, ② one NPU cell that decides whether the `cache_length` 896
-recommendation (litert-torch PR #1226, LiteRT-LM #3508) still applies, ③ the follow-up
-comments. Nothing here touches a phone before the day; the S26 and the iPhones are not
+recommendation (litert-torch PR #1226, LiteRT-LM #3508) still applies, ③ the probes of
+LiteRT-LM #3444 again. Nothing here touches a phone before the day; the S26 and the iPhones are not
 used in preparation.
 
-## What the commit actually changes (read 2026-10-02, the premise the plan line got wrong)
+## What the commit actually changes (read 2026-10-02)
 
 | fact | where it is read |
 |---|---|
@@ -98,7 +98,7 @@ the WebGPU dylibs if the Metal arm is what is being compared (the 09-18 arm regi
 `GPU WebGPU` — the accelerator line of the log is the arm's identity). Before an S26
 leg: `LITERTLM_TAG=<tag> android/scripts/build_litert_lm_main.sh`, push per
 `android/README.md`, add the observed sha256s to `android/engine-pins.json`; read
-`logs/dashboard-job/ledger.tsv` and the sibling hold first — the night job owns the
+`logs/dashboard-job/ledger.tsv` and the phone's hold file first — the night job owns the
 device on its night.
 
 ## ② The one NPU cell, and the number that decides
@@ -127,7 +127,7 @@ source), the answer to "is 896 still needed?" is **yes, by construction** — th
 code never runs for a static graph — and no phone time is spent.
 
 The cell (only when all four gates pass) — two arms on the same new prompt row, same
-sitting, the `#3508` chunk-probe harness (`litertlm-convert/npu_g270_ship/3508_chunk_probe`):
+sitting, the `#3508` chunk-probe harness:
 
 ```
 # 1. a prompt row that forces growth across the line: rows a–i are ≤ 245 tokens (2 chunks) and
@@ -141,7 +141,7 @@ cat > <stage>/bin/litert_lm_advanced_main_dyn <<'SH'
 export LITERT_LM_NPU_DYNAMIC_KV_CACHE_INITIAL_SIZE=512 LITERT_LM_NPU_DYNAMIC_KV_CACHE_GROWTH_STEP=512
 exec "$(dirname "$0")/litert_lm_advanced_main" "$@"
 SH
-# 3. the two arms (S26, SM8850 / V81, QAIRT 2.47 libs as FINDINGS.md), 20 prompts each
+# 3. the two arms (S26, SM8850 / V81, QAIRT 2.47 libs), 20 prompts each
 P3508_STAGE=<stage> python3 run_probe.py run g270_dyn_i512_j <dynamic gemma-3-270m-it bundle> npu /data/local/tmp/litertlm_npu/jit \
   --bin ../litert_lm_advanced_main_dyn --rows j --maxtok 96 --extra "--max_num_tokens=2048"
 P3508_STAGE=<stage> python3 run_probe.py run g270_c896_j     g270_c896_srq.litertlm             npu /data/local/tmp/litertlm_npu/jit \
@@ -160,32 +160,26 @@ prefill; the 09-08 static pair on row b was 896 → 18/20, 1024 → 2/20):
 
 | dynamic (row j) vs static-896 control (row j) | reading | consequence |
 |---|---|---|
-| dynamic ≥ control − 2 and control ≥ 15/20 | the grown graph at capacity 1024 does not hit the 1 MiB line | the 896 recommendation is scoped to **static exports** in #1226 and #3508; for dynamic bundles the line moves to "initial size, not `max_num_tokens`" |
+| dynamic ≥ control − 2 and control ≥ 15/20 | the grown graph at capacity 1024 does not hit the 1 MiB line | the 896 recommendation holds for **static exports** only; for dynamic bundles the line moves to "initial size, not `max_num_tokens`" |
 | dynamic ≤ 2/20 and control ≥ 15/20 | the line is hit at the grown capacity exactly as for a static 1024 graph | 896 stands for every bundle; dynamic growth only lets a prompt ≤ initial size stay under the line |
-| anything else | not decided (control itself failing = the row, not the line) | re-run with rows j + b and the thermal log; do not post |
+| anything else | not decided (control itself failing = the row, not the line) | re-run with rows j + b and the thermal log |
 
-Both outcomes are posted as one sentence in #1226 (draft C below) — the numbers above
-are the only ones a reader needs. For a 16-query-head model (Qwen3-0.6B) the question
-is moot either way: its mask operand is 2 copies, 0.56 MiB at 1024 (own #3508 comment,
+For a 16-query-head model (Qwen3-0.6B) the question
+is moot either way: its mask operand is 2 copies, 0.56 MiB at 1024 (#3508,
 2026-10-02), and its NPU garbage has a different cause (litert-torch#1290).
 
-## ③ Follow-up comments (drafts, GO after the day's numbers)
+## ③ The probes of LiteRT-LM #3444
 
-Three comments follow the day's numbers: A = LiteRT-LM #2568 (re-run table + the S26 CPU baseline, never posted there), B =
-LiteRT-LM #3444 (re-verification of the three probes p9 / p7 / p5 against the two
-clamp/error fixes 91a926c16 + dc911c3db, also unreleased today), C = litert-torch PR
-#1226 (scope line, with the ② result or "not run"). Each takes its values from the day-0
-records.
+The three probes p9 / p7 / p5 are run again against the two clamp/error fixes
+91a926c16 + dc911c3db, which no release carried on 2026-10-02.
 
-## Day-0 run order (one sitting; GO list at the end)
+## Day-0 run order (one sitting)
 
 1. `gh release view <tag> --repo google-ai-edge/LiteRT-LM` → `scripts/npu_dynamic_kv_preflight.sh <tag>` (gate 1), and confirm 91a926c16 / dc911c3db are in the tag too (`gh api …/compare/<tag>...main`).
 2. Builds: Android `android/scripts/build_litert_lm_main.sh` at the tag (pinned) + the `-DLITERT_ENABLE_FABRIC_INTEGRATION` variant; Mac bootstrap + yardstick. Preflight gates 2–3 on both Android binaries.
 3. `scripts/longctx_day0.sh mac <tag>` (≈4 h, Mac idle). In parallel on the S26 only if the night job's ledger shows the device free: `scripts/longctx_day0.sh s26-gemmae2b <tag>` first (the sitting with both backends), the other S26 legs on following days.
 4. #3444 probes p9 / p7 / p5 on the Mac GPU path (`results/raw/2026-09-18-dashboard-longctx-v1-m4max-mac/probe-evidence/`, same commands, new tag).
-5. ② only if gate 4 is met (a dynamic bundle exists) — otherwise write "not run" in draft C.
-6. Fill the three drafts, regenerate `comments.facts.md` from the final sentences, lint, GO.
+5. ② only if gate 4 is met (a dynamic bundle exists).
 
-GO is needed for: posting A / B / C; committing the day-0 campaign dirs + summary
-(rebuilt from the git index); any pin bump (`environment.lock.json`,
-`android/engine-pins.json`) — release-watch informs, a person decides.
+A pin bump (`environment.lock.json`, `android/engine-pins.json`) is done by hand:
+release-watch only informs.

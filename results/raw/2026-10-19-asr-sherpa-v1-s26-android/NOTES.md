@@ -1,6 +1,6 @@
 # 2026-10-19 asr-sherpa v1: Galaxy S26 (SM-S942Q, SM8850, Android 16), sherpa-onnx v1.13.8, parakeet-tdt-0.6b-v3 int8, CPU, 4 threads
 
-Definition: `docs/asr-sherpa-v1.md`. Tools: `tools/asr-sherpa/`. One hold of the phone, 13:21:26 to 13:47:49 JST.
+Definition: `docs/asr-sherpa-v1.md`. Tools: `tools/asr-sherpa/`. One phone session, 13:21:26 to 13:47:49 JST.
 
 ## Result (S4, 655 utterances, 4875.78 s)
 
@@ -14,11 +14,11 @@ Definition: `docs/asr-sherpa-v1.md`. Tools: `tools/asr-sherpa/`. One hold of the
 - **Peak memory**: VmHWM 1,274,588 kB (retake), 1,275,028 kB (attempt 1). It rises during the run: 1,221,016 kB after the first files, 1,272,664 kB at the end of attempt 1. Threads: 11.
 - **Model load** (the binary's `recognizer init time`): cold 0.982 s (`a1-sherpa-cpu-int8-smoke`, the first process after the push), warm 1.050 s (`a1-sherpa-cpu-int8-warm`, a one-file process right after attempt 1, on the hot phone with its ceilings down). The S4 processes' own: 1.165 s (attempt 1), 1.101 s (retake). Process walls are reference values only (they include the binary's two 10 s sleeps): smoke 26.7 s, S4 343.1 s / 354.2 s.
 - Timing cross-check: the stamped spans sum to 330.42 s (retake) and 319.25 s (attempt 1). The binary's own `Elapsed seconds`, 331.172 s and 320.005 s, also includes W's timed decode. The small difference points to no stall and no suspend of the phone.
-- HANG: none. Uptime ran on through the hold (no reboot).
+- HANG: none. Uptime ran on through the phone session (no reboot).
 
 ## Conditions
 
-- Phone: SM-S942Q, Android 16 (build BP4A.251205.006.S942QOPS1AZH9, patch 2026-08-05), USB powered and not charging (battery status 4, 79 % at the start), screen awake (`stay_on_while_plugged_in` 15). The hold was taken right after another lane's sitting on the same phone: battery 35.2 °C, HAL AP 36.5 °C, both ceilings at their maximum (`probe-hold-start.json`).
+- Phone: SM-S942Q, Android 16 (build BP4A.251205.006.S942QOPS1AZH9, patch 2026-08-05), USB powered and not charging (battery status 4, 79 % at the start), screen awake (`stay_on_while_plugged_in` 15). The runs began right after other runs on the same phone: battery 35.2 °C, HAL AP 36.5 °C, both ceilings at their maximum (`probe-hold-start.json`).
 - Runtime: sherpa-onnx v1.13.8 (`sherpa-onnx-version`: Git SHA1 11afbd00, onnxruntime 1.28.2), release asset `sherpa-onnx-v1.13.8-android-aarch64-termux-static.tar.bz2`, binary `sherpa-onnx-offline-parallel`, unmodified. The ONNX Runtime in the binary is 1.28.2, build info git-commit-id 33ca96282. The app build's jniLibs `libonnxruntime.so` (`sherpa-onnx-v1.13.8-android.tar.bz2`) reports the same version and commit (`LOCK.json` `onnxruntime`).
 - The termux binaries list `libc++_shared.so` in DT_NEEDED. A stock Android shell does not have it, and no v1.13.8 Android asset ships it. Without it the binary stops with `CANNOT LINK EXECUTABLE "./bin/sherpa-onnx-offline-parallel": library "libc++_shared.so" not found: needed by main executable` (`sherpa-onnx-offline-parallel.nolib.txt`). The Android NDK 28.2.13676358 aarch64 `libc++_shared.so` (sha256 ab4e6c71…, `LOCK.json` `cxx_runtime`) sits in `asr-sherpa/lib/` and is passed with `LD_LIBRARY_PATH` (the binary's RUNPATH `$ORIGIN/../lib` resolves the same file).
 - Model: `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` (release `asr-models`, updated 2025-08-16): `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`. Every pushed file was read back with `sha256sum` on the phone, and the S4 WAVs were hashed there as one chain, c83c07ed… (`SHA256SUMS`).
@@ -38,7 +38,7 @@ Definition: `docs/asr-sherpa-v1.md`. Tools: `tools/asr-sherpa/`. One hold of the
 
 ## Not run
 
-- The full test-clean set (2620 utterances): after the retake the hold had about 19 min left, with the phone at 42.3 °C and Thermal Status 2. The protocol starts the full set only with 22 min or more left after the expected cooldown.
+- The full test-clean set (2620 utterances): after the retake the phone session had about 19 min left, with the phone at 42.3 °C and Thermal Status 2. The protocol starts the full set only with 22 min or more left after the expected cooldown.
 - Energy (energy cells are manual).
 
 ## Files

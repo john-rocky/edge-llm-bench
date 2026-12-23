@@ -13,7 +13,7 @@ failed (it stays in the table as a FAIL row); `SKIPPED.txt` is empty (both bundl
 These rows complete the Mac leg of 2026-09-24 (`results/raw/2026-09-24-vl-response-v1-m4max-mac/`,
 where both models were SKIPPED: bundle not staged). Same instrument, image, prompt, budget,
 flags, arm identity, run count, cooldowns and driver as that leg; the differences are the date,
-the checkout (`~/code/edge-llm-bench`, main at `d14b6fe`, instead of the vltts worktree) and a
+the checkout (main at `d14b6fe`) and a
 fresh `--cache_dir` for these two bundles (they had never run on this Mac).
 
 ## Host
@@ -24,7 +24,7 @@ Mac Studio M4 Max 128 GB (`Mac16,9`), macOS 27.0 (26A428), 16 cores. Session anc
 (warm median 552.6), thermal nominal. Against the 2026-09-24 VL leg's anchor (warm 559.6 / 559.0)
 that is 0.988, and 0.981 against the reference the dashboard job's admission uses for this Mac
 (563.2, `results/raw/2026-09-24-tts-rtf-v1-m4max-mac`) — the machine was not throttled.
-Before the pass a home-directory `bfs` scan of another session held one core at 70–75 % for
+Before the pass a `bfs` file scan held one core at 70–75 % for
 about a minute; the pass started after it ended (19:24:42). Every launch samples foreign
 processes ≥ 20 % CPU before and after into `provenance.hostBefore/After.others`; NOTES.md lists
 them per cell. `pmset -g therm` reported no CPU speed limit at any launch.
@@ -32,7 +32,7 @@ them per cell. `pmset -g therm` reported no CPU speed limit at any launch.
 ## Instrument
 
 LiteRT-LM `main` at `1dadd00c2a2363f275e713cfebab5fa9b96c6226`, `litert_lm_advanced_main`, the
-same staged runner dir as 2026-09-24: `~/code/edge-llm-bench-vltts-wt/.build/litert-lm-advanced-main-1dadd00c/`
+same staged runner dir as 2026-09-24,
 copied to this checkout's `.build/litert-lm-advanced-main-1dadd00c/` (the driver's default
 `VL_RUNNER_DIR`); its `SHA256SUMS` equals the 2026-09-24 campaign's `SHA256SUMS` byte for byte and
 `shasum -c` passes on all 8 files after the copy (`SHA256SUMS` here). Binary sha256

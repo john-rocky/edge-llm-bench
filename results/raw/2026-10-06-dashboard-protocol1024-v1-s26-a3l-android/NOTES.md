@@ -25,8 +25,8 @@ android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-102
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
 ```
 
-Hold (`community_accel_work/s2_npu_sweep/.device_hold`, taken through `queue_cli.py`) 22:10:12–22:55:52 JST.
-Preflight under the hold: free 18.6 GB, battery 32.9 C, thermal status 0, caps none, uptime 98.40 h, MemAvailable 7.00 GB, swap 2.44 GB, mWakefulness=Dozing (waited 12 min for battery <= 33.0 C and no CPU cap).
+Phone reserved 22:10:12–22:55:52 JST.
+Preflight: free 18.6 GB, battery 32.9 C, thermal status 0, caps none, uptime 98.40 h, MemAvailable 7.00 GB, swap 2.44 GB, mWakefulness=Dozing (waited 12 min for battery <= 33.0 C and no CPU cap).
 Records 8 / expected 8; payload prompt / generated token counts [(1024, 256)]; firstEver
 0; thermal start->end ['nominal->nominal']; engines ['litert-lm-cpu v0.16.0', 'litert-lm-gpu v0.16.0', 'llama.cpp b8999'].
 Gate retries: 0

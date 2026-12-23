@@ -22,7 +22,7 @@ Definition: `docs/asr-npu-v1.md`. The app build and what it changes: `INSTRUMENT
 - Set: LibriSpeech test-clean (`hf-audio/open-asr-leaderboard`@de79e57a parquet, unpacked by
   `tools/omni-eval/prep_librispeech.py`). S32 = rows 0, 32, 64, …; F20 / F10 = its first 20 / 10
   rows; W = `1995-1836-0004` (`SET-*.json`).
-- Sitting: one hold, 12:01:41–12:12:02 JST (`setup.log`, the probes): setup (the seven files copied
+- Sitting: one phone session, 12:01:41–12:12:02 JST (`setup.log`, the probes): setup (the seven files copied
   into the app's files dir with run-as and read back with sha256, the B inputs, F20 + W), then the
   ten runs in the order below. Battery 33.7 °C / thermal status 0 at the first run, 41.7 °C / 2 at
   the last. Every run had `BenchFrontActivity` RESUMED and the process in the top-app cpuset.
@@ -80,10 +80,10 @@ buffers.
 - `c-npu-shared-smoke10` (the app's buffers): every row has the error `LiteRtException: Failed to
   invoke the compiled model` (10 of 10), and W too. W's first window ran 630 decoder steps (token 0
   at every step, the symbol cap moving past all 63 frames); its second window and the first window
-  of every row failed. The kept log (`.logcat.log`, per-step lines trimmed with their counts; the
-  full log stays outside the record) has `QnnDsp <E> Failed to find memHandle 0x6`,
+  of every row failed. The kept log (`.logcat.log`, per-step lines trimmed with their counts)
+  has `QnnDsp <E> Failed to find memHandle 0x6`,
   `Failed to get HTP memHandle info for tensor`, `graphExecuteRpcMemWrite failed for inputs` and
-  `Graph qnn_partition_1 failed in execution with err 6004`; over the run the full log counts 21
+  `Graph qnn_partition_1 failed in execution with err 6004`; over the run the log before trimming counts 21
   `Failed to find memHandle` lines (handles 0x2, 0x4, 0x5, 0x6, 0x7; 0x6 in 12), 643 finished graph executions (qnn_partition_0 / _1 / _2 = 12 / 5 /
   626), 11 failed ones, 1,202 `QnnMem_register started` and 1,251 `QnnMem_deRegister started`.
 - `c-npu-separate-smoke10` (`tdt_buffers=separate`): no error in any row or in W; no
@@ -98,9 +98,9 @@ buffers.
 - For reference, the asr-litert-app-v1 L1 run (CPU, the 5 s int8 file, the app's decoder) over the
   same ten ids: WER 26.25 % (`summary/runs.json`).
 
-## The decoder alone with a finite encoder output (`d-*`, a second hold)
+## The decoder alone with a finite encoder output (`d-*`, a second phone session)
 
-A second hold, 14:11:53–14:12:43 JST (`setup-decoder.log`, `cleanup.log`): the bench test APK
+A second phone session, 14:11:53–14:12:43 JST (`setup-decoder.log`, `cleanup.log`): the bench test APK
 rebuilt with `DecoderBufferTest` (app commit 01140858, test APK sha256 21201e67…; the app APK on the
 phone unchanged), then four runs, then the round's packages uninstalled. `DecoderBufferTest` runs the
 app's `TdtDecoder` (tdt_fix on) without the encoder: before each window it writes an encoder output
@@ -127,14 +127,14 @@ and the all-zero input, f32 file on the CPU: no NaN); each run decodes them thre
   test's report. The same holds for `b-tdt-npu` / `b-ctc-npu`'s `.logcat.log`; their
   `.load-logcat.txt` (written by the test itself after the load) has the load lines.
 - Cleanup (`cleanup.log`): `….npucheck.test`, `….npucheck`, `….prcheck.test` and `….prcheck`
-  uninstalled (Success × 4; the last two are the same lane's asr-pr round's); `/data` free
+  uninstalled (Success × 4; the last two are from asr-pr-v1); `/data` free
   16,194,464 kB before, 24,982,356 kB after.
 
-## The decoder alone, run 2: a seeded encoder output, the SM8850 file only (`p-*`, `t-*`, a third hold)
+## The decoder alone, run 2: a seeded encoder output, the SM8850 file only (`p-*`, `t-*`, a third phone session)
 
-A third hold, 16:00:46–16:02:06 JST (`setup-decoder2.log`, `cleanup.log`): the app reinstalled
+A third phone session, 16:00:46–16:02:06 JST (`setup-decoder2.log`, `cleanup.log`): the app reinstalled
 with the SM8850 TDT file and its tokenizer only (sha256 read back on the phone: e9edabe4… and
-bd321b09…), the bench test APK rebuilt (app commit 0e9b8f10, sha256 d68601f5…), four runs, then
+bd321b09…), the bench test APK rebuilt (sha256 d68601f5…), four runs, then
 the packages uninstalled. The encoder output is made in the test: window w is
 `java.util.Random(1 + w)`'s Gaussian times 0.02 (N(0, 0.02²), `[1, 1024, 63]`), four windows,
 one pass, no encode run; it goes into the encode signature's output buffer, as before. Each run

@@ -1,4 +1,4 @@
-# Catalog §4 X1 / K1 follow-up — the DTYPE-ONLY Qwen3-1.7B pair on the Galaxy S26 (Adreno): the
+# The DTYPE-ONLY Qwen3-1.7B pair on the Galaxy S26 (Adreno): the
 # rope-inlined pair of 2026-09-14 (use_rope_composite off in both files — the odml.rope composite
 # breaks the int8 file and de-orders the prompt for both dtypes on the v0.16.0 Android GPU path;
 # results/raw/2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-android/NOTES.md). Written with
@@ -11,8 +11,7 @@
 # from one litert-torch main checkout (6d4c622) with one flag set — fused qkv / gate_up,
 # odml.rope + odml.cache_update composites, bool mask, fixed prefill 1024, cache 4096
 # (magic 4099, header max_num_tokens 4096; rope inlined) — and only the quantization recipe changed:
-# dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Export record, flags, sha256 and sizes:
-# kept with the export, outside this repo. Side-loaded
+# dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Side-loaded
 # (local=1); the litert-local ids never pool with the published files' rows.
 # S26: (devices/galaxy-s26.md has no reboot rule; read uptime by hand
 # under the hold):

@@ -78,9 +78,7 @@ public struct EnduranceTurnRecord: Codable, Sendable {
     }
 }
 
-/// Per-turn degeneracy heuristic — the litertlm-convert
-/// `verify_quality.degenerate()` rules ported verbatim, so a turn flagged here
-/// means the same thing a publish-gate flag means there: looping 5-grams,
+/// Per-turn degeneracy heuristic: looping 5-grams,
 /// vocabulary collapse, character collapse, or special-token spam.
 public enum DegeneracyCheck {
     public static func isDegenerate(_ text: String) -> Bool {

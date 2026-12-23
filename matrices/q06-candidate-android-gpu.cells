@@ -3,7 +3,7 @@
 # 63 min on the Pixel 8a). The current Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (Hub a3c5d805) beside a local
 # candidate (the same file's 2026-08-05 revision, Hub 8414150f, with the current file's LlmMetadata; sha256
 # e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91), same options row by row, the current file first in
-# each pair (docs/dashboard-cells-v1.md "Qwen3 0.6B candidate (2026-10-19)"). Not a page file: the candidate is not
+# each pair (docs/dashboard-cells-v1.md "Qwen3 0.6B candidate (2026-10-19)"). Not a dashboard file: the candidate is not
 # published, so its rows give it its own model id and file= is its host path (android/bench/run_cell.py pushes a host
 # path as it is and records the pushed bytes' sha256). First row = the Android session anchor of
 # matrices/dashboard-text-v1.cells; the current file's rows are byte-identical to matrices/dashboard-text-v1.cells

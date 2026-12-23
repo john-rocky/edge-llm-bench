@@ -1,4 +1,4 @@
-# Catalog §4 X1 / K1 follow-up — the DTYPE-ONLY Qwen3-1.7B pair on the Pixel 8a (Mali), SECOND
+# The DTYPE-ONLY Qwen3-1.7B pair on the Pixel 8a (Mali), SECOND
 # pair with the rope composite inlined (use_rope_composite off in BOTH files). The first pair
 # (catalog-int4-vs-int8-pixel8a-dtypeonly.cells, odml.rope on) decoded 5 garbage tokens on the
 # int8 file and answered off-prompt on the int4 file on this phone's v0.16.0 GPU path; the bisect
@@ -10,8 +10,7 @@
 # from one litert-torch main checkout (6d4c622) with one flag set — fused qkv / gate_up,
 # odml.rope + odml.cache_update composites, bool mask, fixed prefill 1024, cache 4096
 # (magic 4099, header max_num_tokens 4096; rope inlined) — and only the quantization recipe changed:
-# dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Export record, flags, sha256 and sizes:
-# kept with the export, outside this repo. Side-loaded
+# dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Side-loaded
 # (local=1); the litert-local ids never pool with the published files' rows.
 # Reboot first when uptime exceeds 2 h (devices/pixel-8a.md; the sitting driver does it
 # under the hold):

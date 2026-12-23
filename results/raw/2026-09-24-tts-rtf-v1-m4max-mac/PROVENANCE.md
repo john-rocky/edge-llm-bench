@@ -11,8 +11,7 @@ record per process launch; per launch under `logs/`: the worker's stderr, its ti
 
 Mac Studio M4 Max 128 GB (`Mac16,9`), macOS 27.0 (26A428), 16 cores. Session anchor (`mlx-swift`
 Qwen3-0.6B-4bit short-chat, runs=3): warm 561.2 / 565.2 tok/s, cold 560.0, thermal nominal — 2 %
-above the last five Mac sessions' band (527–550 warm). The sitting ran inside a window kept free of
-Xcode builds (14:00–14:15); the
+above the last five Mac sessions' band (527–550 warm). The
 per-launch foreign-process samples (`provenance.hostBefore/After.others`) show only `cmux`
 (31–35 %), the system `Storage` extension (92 % at launch 2) and a Chrome renderer (23 %).
 `pmset -g therm` reported no CPU speed limit.
@@ -38,7 +37,7 @@ per-launch foreign-process samples (`provenance.hostBefore/After.others`) show o
 
 | file | sha256 | where it came from |
 |---|---|---|
-| `talker_int4.tflite` (256 MB) | `e03df54e…848db` | local archive copy (`/Volumes/HD-SGDA/archive/litertlm-convert/out/qwen3tts-day0/folder/`), verified against the Hub API |
+| `talker_int4.tflite` (256 MB) | `e03df54e…848db` | local copy, verified against the Hub API |
 | `mtp_fp32.tflite` (441 MB) | `7cc01b40…adf03` | same |
 | `codec_decoder_fp32.tflite` (457 MB) | `491e10c2…da39d` | same |
 | `tokenizer.json` (11 MB) | `a7d41145…1fab` | the Hub, 2026-09-24 (24 parallel range requests — the Hub served ~0.2 MB/s per connection from this host all afternoon) |
@@ -46,7 +45,7 @@ per-launch foreign-process samples (`provenance.hostBefore/After.others`) show o
 | `tables/mtp_embeddings_fp16.npy` (63 MB) | `fea581b6…6706` | the Hub, same way |
 | `tables/text_embedding_fp16.npy` (622 MB) | `6fab9de0…441e` | the Hub, same way (two stalled chunks refetched, whole-file sha256 verified) |
 | `tables/text_projection_fp32.npz` (25 MB) | `ebb0f6a7…c100` | the Hub, same way |
-| `voices/demo_speaker.npy` (4 KB) | `b1527f54…1c3c` | local copy (`flutter_gemma/…/test/golden/qwen3/voices/`), verified against the Hub API |
+| `voices/demo_speaker.npy` (4 KB) | `b1527f54…1c3c` | local copy, verified against the Hub API |
 
 Repo revision on the Hub at fetch time: `528cca7d` (litert-community/Qwen3-TTS-12Hz-0.6B-Base,
 created 2026-07-07). `HF_SHA256SUMS` (the Hub's per-file sha256 as fetched from
@@ -55,7 +54,7 @@ created 2026-07-07). `HF_SHA256SUMS` (the Hub's per-file sha256 as fetched from
 ## Round-trip ASR (the audio check)
 
 LiteRT-LM `omni/asr` `asr_runner` at `main@1dadd00c` — the asr-rtf-v1 build of 2026-09-19
-(`~/code/edge-llm-bench/.build/asr-runner-1dadd00c`, sha256 in that campaign's `SHA256SUMS`) —
+(sha256 in that campaign's `SHA256SUMS`) —
 with `parakeet_tdt_0.6b_v3_5s_i8_stateful.tflite` (sha256 `334745b8…d16b`, re-downloaded
 from the Hub this afternoon, verified; the asr-rtf-v1 record carries the same sha256),
 `--backend cpu --num_threads 4 --overlap_ratio 0.4 --text_merger_type timestamp` (the asr-rtf-v1

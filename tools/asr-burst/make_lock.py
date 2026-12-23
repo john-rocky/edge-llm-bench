@@ -6,7 +6,7 @@ artifacts, the eight model files, the WAV set and the build tools. Reads only.
 
 Usage: make_lock.py --apk-dir .build/asr-burst/apk --aar <sherpa-onnx-1.13.8.aar> --aar-x <unzipped AAR dir>
                     --models .build/asr-burst/models/models.lock.json --set .build/asr-burst/set
-                    --litert-lock <asr-litert-app-v1 LOCK.json> --npu-sums <kev_work/npu/libs/SHA256SUMS>
+                    --litert-lock <asr-litert-app-v1 LOCK.json> --npu-sums <the Qualcomm runtime libraries' SHA256SUMS>
                     --app-dir <AndroidApp dir> --out <record dir>/LOCK.json
 """
 import argparse

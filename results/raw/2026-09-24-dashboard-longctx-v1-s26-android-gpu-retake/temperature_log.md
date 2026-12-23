@@ -50,13 +50,13 @@ One row per launch; both iterations share launch telemetry. Wakefulness comes on
 
 ## Stored per-round environment probes
 
-| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal before gate | lane CPU samples % |
+| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal before gate | CPU samples of other test apps, % |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 2026-09-24T12:39:19.980199 | 2026-09-24T12:39:21.609680 | Dozing | 0 | 7099632 | 38.0 | 1 | no lane process |
-| 2 | 2026-09-24T12:58:06.079367 | 2026-09-24T12:58:07.702417 | Dozing | 0 | 7211932 | 37.8 | 1 | no lane process |
-| 3 | 2026-09-24T13:09:20.562930 | 2026-09-24T13:09:22.143609 | Dozing | 0 | 7484056 | 37.4 | 0 | no lane process |
-| 4 | 2026-09-24T13:17:45.490348 | 2026-09-24T13:17:47.253732 | Dozing | 0 | 7711368 | 38.2 | 0 | no lane process |
-| 5 | 2026-09-24T13:29:49.621951 | 2026-09-24T13:29:51.185076 | Dozing | 0 | 7446608 | 37.3 | 0 | no lane process |
-| 6 | 2026-09-24T13:39:28.621304 | 2026-09-24T13:39:30.183725 | Dozing | 0 | 7670016 | 37.6 | 1 | no lane process |
+| 1 | 2026-09-24T12:39:19.980199 | 2026-09-24T12:39:21.609680 | Dozing | 0 | 7099632 | 38.0 | 1 | none |
+| 2 | 2026-09-24T12:58:06.079367 | 2026-09-24T12:58:07.702417 | Dozing | 0 | 7211932 | 37.8 | 1 | none |
+| 3 | 2026-09-24T13:09:20.562930 | 2026-09-24T13:09:22.143609 | Dozing | 0 | 7484056 | 37.4 | 0 | none |
+| 4 | 2026-09-24T13:17:45.490348 | 2026-09-24T13:17:47.253732 | Dozing | 0 | 7711368 | 38.2 | 0 | none |
+| 5 | 2026-09-24T13:29:49.621951 | 2026-09-24T13:29:51.185076 | Dozing | 0 | 7446608 | 37.3 | 0 | none |
+| 6 | 2026-09-24T13:39:28.621304 | 2026-09-24T13:39:30.183725 | Dozing | 0 | 7670016 | 37.6 | 1 | none |
 
-Round 1 was sampled before launch 1. Later samples follow round-state entries during the existing cooldown. Probe thermal status precedes the launch gate. No display, setting or foreign process was changed. Raw paths are retained in results/r16/round_environment_audit.json.
+Round 1 was sampled before launch 1. Later samples follow round-state entries during the existing cooldown. Probe thermal status precedes the launch gate. No display, setting or foreign process was changed.

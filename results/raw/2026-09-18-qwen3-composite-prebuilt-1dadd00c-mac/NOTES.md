@@ -7,7 +7,7 @@ as the 09-17 prebuilt did (same speed within 0.4 %, zero shape mismatches), and 
 Qwen3-0.6B (+45 %) and from 478 to 644 on Qwen3-4B (+35 %), with zero shape mismatches, correct output, and decode unchanged
 (within 1 %). At 1,024 tokens the prefill gain is +19 % / +7 %. The same new exports on the 09-17 dylib (one LiteRT commit before the
 kernel) produce garbage text with no shape mismatch and no error — consistent with a GQA query-packing mismatch, though the mechanism is not
-established from this side — so the new files need the new prebuilt, and that failure is the closest thing to a positive control that
+established by these runs — so the new files need the new prebuilt, and that failure is the closest thing to a positive control that
 the new kernel is what runs the prefill composite.
 Provenance (host, binary, the three dylibs, ancestry of the pin, exporter commits, models, flags): `PROVENANCE.md`. The decision rule
 written before the run: `PREREG.md`. Every command with load and other-process samples: `logs/runlog.txt`; per leg: `logs/driver.log`.
@@ -51,9 +51,8 @@ Reading, against the rule pre-registered in `PREREG.md`:
   in decode; 9-flag within 0.3 % / 1.4 %. The exporter drift alone (11 flags @1e2d37f vs the published 11-flag file, both on 1dadd00c)
   is within 0.6 % (prefill) and 1.5 % (decode).
 - (d) TTFT at 31,744 drops 22.6 → 15.6 s (0.6B) and 66.5 → 49.3 s (4B) — prefill time only; the decode of 256 tokens is unchanged.
-- Host: idle at the start (the other session's 8-round matrix and the leaderboard session's benchmark_model had ended; both sessions
-  held further launches until this run's "done"). From 10:2x the leaderboard session ran a DDP upload driver (python, network;
-  as non-compute) during the B round: the B-round legs of the 4B published/control files read 1–3 % below their A-round in prefill
+- Host: idle at the start. From 10:2x a python program
+  (network, no compute) ran during the B round: the B-round legs of the 4B published/control files read 1–3 % below their A-round in prefill
   (ctl_4b_11 472.7 vs 479.2; ctl_4b_9 463.8 vs 479.8) and up to 5 % in decode (ctl_4b_9 42.9 vs 45.2), while the 12-flag arm's B process
   equals its A (643.9 / 643.9). `logs/runlog.txt` samples 1-min load, GPU utilization and any process above 20 % CPU before every leg:
   `other=[none]` on every leg. The arm-vs-control deltas are 10–30× that spread.
@@ -74,13 +73,13 @@ Reading, against the rule pre-registered in `PREREG.md`:
   this 0.6B int4 file on every path (Hachioji on CPU for both graphs, Tokyo / 东京 on Metal), and the one token that moves with the
   prefill composite on Metal (Tokyo → 东京, the same city in Chinese script) cannot be separated from that margin by a one-process greedy run
   — the fused prefill kernel's numerics (fp16 activations on the GPU path) are the only thing that differs between the two Metal rows.
-  It is reported as 6/8 vs 7/8, not hidden behind the regex. No run logs a mismatch or an error. Per `PREREG.md` §3 the 6/8 vs 7/8 is stated in
-  the write-up as such, with what the control runs showed.
+  It is reported as 6/8 vs 7/8, not hidden behind the regex. No run logs a mismatch or an error. Per `PREREG.md` §3 the 6/8 vs 7/8 is stated
+  here as such, with what the control runs showed.
 - **The 12-flag exports on the 09-17 dylib** (`4453b286`, LiteRT `1901301f` = one commit before `89116780`; `logs/ctl_*_12_run.log`,
   `logs/ctl_*_12_answer.txt`): exit 0, 0 shape mismatches, 0 errors, and garbage text — 0.6B "ittめめるمق�most中文中文中文…", 4B "ations to
   9000000000…" — where the same files answer the passage on `1dadd00c`. This is consistent with a GQA query-packing mismatch: the 09-17 prebuilt stops one commit short of
   the fused kernel (an exporter with the packing skip meeting a dylib without the fused prefill kernel — that dylib's `strings` carry no
-  prefill SDPA kernel name at all), but the mechanism is not established from this side: the failure is silent and nothing in the log names
+  prefill SDPA kernel name at all), but the mechanism is not established by these runs: the failure is silent and nothing in the log names
   a kernel. It is the operational fact that matters — the new files need the new prebuilt — and the closest thing to positive evidence
   that the new dylib's prefill kernel is what runs the prefill composite: the runtime log names no kernel at any verbosity (`logs/new_06b_12_runv.log` with
   `--min_log_severity=0`, `logs/new_06b_12_runp.log` with `--enable_profiling=true` — neither adds a line naming an op or a kernel; the
@@ -92,7 +91,7 @@ Reading, against the rule pre-registered in `PREREG.md`:
 `--use_sdpa_composite_for_prefill=True` (litert-torch `9f8a33f`, 2026-08-31) is read from `extra_kwargs` in the prefill
 exportable module and turns on `use_sdpa_composite` for the prefill signature; the fused-prefill kernel needs the query heads un-packed,
 which `75370b9` (2026-09-15, "Skip query head packing when using SDPA composite.") does. Neither commit is in `6d4c622` (2026-09-08), the
-exporter behind the published files, so the published files were re-exported from `main` at `731ef0a` (2026-09-17) with the lane's pinned
+exporter behind the published files, so the published files were re-exported from `main` at `731ef0a` (2026-09-17) with the pinned
 deps (`PROVENANCE.md`). Op inventories (`logs/ops_*.txt`, `scripts/inventory_gate.py`; three pairs per model, all PASS before any leg ran):
 
 | signature | published 11 flags (`6d4c622`) | 11 flags @`1e2d37f` (control) | 12 flags (`731ef0a`) |
@@ -114,5 +113,5 @@ pip-installable without a source checkout (not used here).
 
 The published bundles in `mlboydaisuke/Qwen3-{0.6B,4B}-LiteRT-gpu-composites` are the 11-flag files; the 12-flag files exist only in
 this run's `models/` (sha256 in `sha256.txt`) and need a prebuilt at or after LiteRT-LM `1dadd00c` — on the v0.17.0 or 09-17 dylibs
-they produce garbage silently. Whether to publish them (and how the card states the runtime requirement) is a separate decision.
+they produce garbage silently.
 Phones (Adreno / Mali) are not measured here.

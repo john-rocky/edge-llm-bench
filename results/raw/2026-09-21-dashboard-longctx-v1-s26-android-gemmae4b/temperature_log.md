@@ -53,12 +53,12 @@ One row per launch; both iterations share launch telemetry. Wakefulness comes on
 
 ## Stored per-round environment probes
 
-| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal status before gate | lane CPU samples |
+| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal status before gate | CPU samples of other test apps |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 09:25:49.392772 | 09:25:51.011361 | Awake | 15 | 7319560 | 31.7 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 2 | 09:49:33.528531 | 09:49:35.231928 | Awake | 15 | 7610532 | 39.8 | 2 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 3 | 10:22:16.731366 | 10:22:18.312956 | Awake | 15 | 7418360 | 37.2 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 4 | 10:49:09.833708 | 10:49:11.551673 | Awake | 15 | 7822908 | 40.7 | 2 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
-| 5 | 11:22:59.725187 | 11:23:01.305115 | Awake | 15 | 7288568 | 37.2 | 0 | com.mlboydaisuke.edgezoo.qa: 0.0, 0.0 % |
+| 1 | 09:25:49.392772 | 09:25:51.011361 | Awake | 15 | 7319560 | 31.7 | 0 | one cached app: 0.0, 0.0 % |
+| 2 | 09:49:33.528531 | 09:49:35.231928 | Awake | 15 | 7610532 | 39.8 | 2 | one cached app: 0.0, 0.0 % |
+| 3 | 10:22:16.731366 | 10:22:18.312956 | Awake | 15 | 7418360 | 37.2 | 0 | one cached app: 0.0, 0.0 % |
+| 4 | 10:49:09.833708 | 10:49:11.551673 | Awake | 15 | 7822908 | 40.7 | 2 | one cached app: 0.0, 0.0 % |
+| 5 | 11:22:59.725187 | 11:23:01.305115 | Awake | 15 | 7288568 | 37.2 | 0 | one cached app: 0.0, 0.0 % |
 
-The first sample precedes sitting launch 1; later read-only samples follow each round-state entry during the existing 30-second cooldown. Round-start thermal status is measured before the gate. Engine start/end status remains in the per-launch table. No setting, display or foreign process was changed. Raw commands and timestamps: `results/r10/round_environment.jsonl`; raw evidence: `logs/r10/roundNN_*.stdout`.
+The first sample precedes sitting launch 1; later read-only samples follow each round-state entry during the existing 30-second cooldown. Round-start thermal status is measured before the gate. Engine start/end status remains in the per-launch table. No setting, display or foreign process was changed.

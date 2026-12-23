@@ -1,4 +1,4 @@
-# Catalog X2, Galaxy S26 <serial> (2026-10-12): Gemma 4 E2B, LiteRT-LM GPU (OpenCL), filled prompt of
+# Galaxy S26 <serial> (2026-10-12): Gemma 4 E2B, LiteRT-LM GPU (OpenCL), filled prompt of
 # task long-context-2048-gen256-noref (the 27 blocks of long-context-2048-gen256 with a tail that calls them
 # filler), answer cap 256, allocated KV 2304 / 4096 / 8192. Own session; never pooled with other sittings.
 # CAMPAIGN=2026-10-12-catalog-x2-s26-android-e2b-gpu ROUNDS=6 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK=

@@ -71,7 +71,7 @@ summaries: `summary/<tag>.summary.json` (and `.score.json`).
 - Text against the CLI arm's S4 run (asr-sherpa-v1, `sherpa-onnx-offline-parallel`, same model and
   ONNX Runtime): 79 of 82 rows identical; 3 differ in one word each — `5105-28241-0001` "Count" /
   "count", `1284-1180-0017` "At" / "at", `5639-40744-0015` "Rodolfo," / "Rodolpho," (this run / the
-  CLI). The cause was not traced. WER over S32 (a reference; the lane's WER is S4's): 1.59 %.
+  CLI). The cause was not traced. WER over S32 (a reference; the reported WER is S4's): 1.59 %.
 - Runtime witnesses: `VersionInfo` = sherpa-onnx 1.13.8, Git 11afbd00, ONNX Runtime 1.28.2; the
   process mapped `libonnxruntime.so` and `libsherpa-onnx-jni.so` only (no LiteRT library).
 

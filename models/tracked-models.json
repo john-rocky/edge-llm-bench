@@ -38,7 +38,7 @@
   "google/gemma-4-26B-A4B-it-qat-q4_0-unquantized": "google/gemma-4-26B-A4B-it is followed under its own name"
  },
  "make_skip": {
-  "XHToken/Spark-X2.6-4B": "no file of it is made or hosted here (a person decided, 2026-12-17)",
+  "XHToken/Spark-X2.6-4B": "no file of it is made or hosted here",
   "tiiuae/Falcon-H1R-7B": "a made file's card must carry TII's statement (TII Falcon License): a person writes that card",
   "LiquidAI/LFM2.5-230M w4h8 llama.cpp": "a made w4h8 GGUF (Q4_0 body) answered two of four questions wrong (2026-12-20)",
   "LiquidAI/LFM2.5-230M w4h8 mlx-swift": "not made, as the 4-bit GGUF of the same set answered wrong (2026-12-20); a person may undo this",
@@ -8380,7 +8380,6 @@
    "id": "spark-x2.6-4b",
    "name": "Spark-X2.6-4B (Q4_K_M)",
    "base": "XHToken/Spark-X2.6-4B",
-   "not_made": "its publisher is not yet checked",
    "released": "2026-10-19",
    "params_b": 4.11,
    "why": [

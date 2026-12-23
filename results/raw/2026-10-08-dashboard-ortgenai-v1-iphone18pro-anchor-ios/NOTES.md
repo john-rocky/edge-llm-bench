@@ -6,7 +6,7 @@ The session anchors of the iPhone 18 Pro sitting of the ONNX Runtime GenAI arm (
 
 Phone: iPhone 18 Pro (iPhone19,2), iOS 27.2 (24B5099f), UDID `<device-id>`, USB.
 App `com.example.CoreMLLLMChat` 0.2.0 (1): the BenchmarkApp Release build of commit a9fa7b5
-(branch ortgenai-arm; its iOS sources are ddd7e42's), main binary sha256 `4b95fa387c3fb277…`, installed
+(its iOS sources are ddd7e42's), main binary sha256 `4b95fa387c3fb277…`, installed
 at 17:14:46 JST. The anchors' engines in it are the pinned ones the phone's installed build carries:
 LiteRT-LM v0.16.0 (`CLiteRTLM.xcframework.zip@v0.16.0 sha256:4e0f683d…`; the embedded framework is
 byte-identical, signature aside, to the pinned build's) and mlx-swift 60bd0d78. After the sitting the

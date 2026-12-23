@@ -1,4 +1,4 @@
-# Catalog X1 / K1 on the Pixel 8a GPU (Mali) — int4 vs int8 weight GEMV (2026-09-13)
+# Pixel 8a GPU (Mali) — int4 vs int8 weight GEMV (2026-09-13)
 
 The Pixel copy of the Galaxy S26 sitting run earlier the same day
 (`results/raw/2026-09-13-catalog-int4-vs-int8-s26-android/NOTES.md`): same four files, same cells
@@ -8,7 +8,7 @@ for the llama.cpp anchor, thermal gate on: every run started nominal; the 1.7B I
 light/moderate and the gate waited 12–18 min after each. Sitting 20:37–22:40, admitted on its anchors.
 
 **Admission note.** The anchor phase read ratio 0.513 against "the newest admitted session with this
-cell" — that reference (`2026-09-11-minicpm5-2b-crossarm-pixel8a-android`, another lane) ran the
+cell" — that reference (`2026-09-11-minicpm5-2b-crossarm-pixel8a-android`, a separate campaign) ran the
 llama.cpp anchor on a newer build, b10903 (55.0 tok/s), where the pin b8999 reads 22–31 in every other
 Pixel session (today 28.2; the last b8999 session, `2026-09-11-catalog-x13-pixel8a-android`, 29.7 →
 0.95). Same mask, same conditions; the secondary LiteRT GPU anchor read 1.023. The phone was sound;
@@ -43,8 +43,8 @@ delegate's own timers, not the host stall; the ratio between the rows is the com
 
 1. **On Mali the int4 GEMV loses in absolute time, exactly as on Metal.** 56.7 vs 44.9 ms per step
    while reading 56% of the bytes: per-byte penalty **2.24×** (38.3 vs 17.1 GB/s), the same magnitude
-   as the M4 Max (2.2×, K1) — and the opposite of the Galaxy S26's Adreno, where the same pair gave
-   1.22× and an absolute win for int4 (18.5 vs 26.9 ms). The K1 penalty is therefore not a
+   as the M4 Max (2.2×) — and the opposite of the Galaxy S26's Adreno, where the same pair gave
+   1.22× and an absolute win for int4 (18.5 vs 26.9 ms). The penalty is therefore not a
    WebGPU/Metal peculiarity; it is the property of two of the three GPU paths measured, and Adreno's
    OpenCL int4 kernel is the exception.
 2. **The whole-model gain of the wi4b32 file on this phone (7.53 → 10.47) is entirely the graph.**
@@ -57,5 +57,5 @@ delegate's own timers, not the host stall; the ratio between the rows is the com
 4. Effective whole-token bandwidth on the Pixel 8a GPU is 5–13 GB/s; the GEMV family alone reaches
    17–38 GB/s under profiling. Weights-over-time; no DRAM counters.
 
-Not settled here: the DeepSeek q8 / int4-gs32 pair (the K1 artifacts) on Android, and the int8 file
+Not settled here: the DeepSeek q8 / int4-gs32 pair (the files measured on Metal) on Android, and the int8 file
 with the GPU graph flags that would hold the attention/KV graph constant.

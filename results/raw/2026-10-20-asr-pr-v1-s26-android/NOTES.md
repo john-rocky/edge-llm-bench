@@ -1,22 +1,21 @@
 # 2026-10-20 asr-pr-v1 — Galaxy S26, the speech_recognition sample app's TDT decoder change as a branch on upstream main (LiteRT 2.3.0): CPU with 30 s windows
 
-Definition: `docs/asr-pr-v1.md`. The app: the PR branch and the benchmark commit on top
+Definition: `docs/asr-pr-v1.md`. The app: the PR branch and the benchmark change on top
 (`INSTRUMENT.md`, `instrument.patch`). Versions and hashes: `LOCK.json`. Sets: `SET-S32.json`,
 `SET-edge.json`. Driver: `tools/asr-pr/run_pr_s26.sh`.
 
 ## Conditions
 
 - Phone: Galaxy S26 SM-S942Q (`<serial>`), SM8850, Android 16, on USB power, the screen kept on
-  (`svc power stayon usb`, the setting put back after the sitting), under the shared S26 hold
-  (keeper `asr_pr_s26`).
+  (`svc power stayon usb`, the setting put back after the sitting).
 - App: google-ai-edge/litert-samples `speech_recognition`, branch `speech-recognition-tdt-decode-stop`
-  (upstream `e3be1469` + `67415211` + `fb3fb51f`, tree `6389b2c4…`) with the benchmark commit
-  `8b9f5590` (branch `asr-bench-s26-pr`): package `com.google.ai.edge.examples.asr.prcheck`, the
+  (upstream `e3be1469` + `67415211` + `fb3fb51f`, tree `6389b2c4…`) with the benchmark change
+  on top: package `com.google.ai.edge.examples.asr.prcheck`, the
   `bench` build type (not debuggable, `cmd package compile -m speed -f` after install). LiteRT 2.3.0
   and litert-gpu 2.3.0 as the app pins them: in the APK `libLiteRt.so` = `litert-2.3.0.aar`,
   `libLiteRtClGlAccelerator.so` = `litert-gpu-2.3.0.aar`, `liblitert_jni.so` = `litert-api-2.3.0.aar`,
   byte for byte (`LOCK.json` `native_libs_in_bench_apk`). CPU = 4 threads (`CpuOptions`).
-- Model: the app's `parakeet-tdt-0.6b-v3-30s` entry (benchmark commit) =
+- Model: the app's `parakeet-tdt-0.6b-v3-30s` entry (benchmark change) =
   `mlboydaisuke/Parakeet-TDT-0.6B-v3-LiteRT@af580dff` `parakeet_tdt_0.6b_v3_30s_i8_stateful.tflite`
   (629,689,824 B, sha256 `378935f8…`, the Hub's LFS sha256), tokenizer
   `nvidia/parakeet-tdt-0.6b-v3@541d1f99` `tokenizer.json` (sha256 `bd321b09…`); 30 s windows, 2 s
@@ -33,8 +32,8 @@ Definition: `docs/asr-pr-v1.md`. The app: the PR branch and the benchmark commit
 
 ## Sittings
 
-One hold of the S26 on 2026-10-20 (JST): 13:00:02–13:28:47 (setup, e-l4p, b-l4p). At the hold the
-phone was warm from the sitting before it (battery 42.1 °C, thermal status 2, CPU ceilings −50.8 %
+One phone session of the S26 on 2026-10-20 (JST): 13:00:02–13:28:47 (setup, e-l4p, b-l4p). The
+phone was warm from earlier use (battery 42.1 °C, thermal status 2, CPU ceilings −50.8 %
 and −63.2 %; uptime 396,742 s); e-l4p's `cool` reached its line after 652 s, b-l4p's after 83 s
 (each run's `.cmd`).
 

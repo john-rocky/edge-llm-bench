@@ -4,7 +4,7 @@
 # (litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018: the same file's 2026-08-05 revision, Hub 8414150f,
 # with the current file's LlmMetadata; sha256 e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91), same
 # options row by row, the current file first in each pair (docs/dashboard-cells-v1.md "Qwen3 0.6B candidate (2026-10-19)").
-# Not a page file: the candidate is not published. First row = the iPhone session anchor of matrices/dashboard-text-v1.cells;
+# Not a dashboard file: the candidate is not published. First row = the iPhone session anchor of matrices/dashboard-text-v1.cells;
 # the current file's rows are byte-identical to matrices/dashboard-q06-dynamic-ios.cells (GPU) and
 # matrices/dashboard-text-v1.cells (CPU); the task rows come before the native row of the same model (the native import
 # takes this campaign's task record of that arm and model as --like).

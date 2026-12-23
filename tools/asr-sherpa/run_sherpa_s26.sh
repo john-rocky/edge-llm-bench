@@ -3,7 +3,7 @@
 # (android-aarch64-termux-static), parakeet-tdt-0.6b-v3 int8, CPU, 4 threads, greedy search.
 # Every adb call is short: the measured process runs on the phone under nohup
 # (device_run.sh) and is polled through its done marker. adb steps refuse to run unless the
-# S26 hold names this lane's keeper. DRY=1 prints the adb commands instead of running them.
+# S26 hold names this run's keeper. DRY=1 prints the adb commands instead of running them.
 #
 #   tools/asr-sherpa/run_sherpa_s26.sh <step> [args]
 #

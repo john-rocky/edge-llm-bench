@@ -43,7 +43,7 @@ lazy second compile inside the first chunk, as on the Mac.
    (WER 1.53, 219 insertions) — deterministically across three launches, where the Mac
    drifted differently each launch; Qwen3-ASR `.litertlm` on Metal returns no text at all
    (as on the Mac's Metal and on the S26's OpenCL). Issues #3685 and #3684 gain an iPhone
-   reproduction each (no new issue; a comment when they have an owner).
+   reproduction each.
 3. **Where Metal helps on this phone:** moonshine only on paper (its text is wrong);
    whisper-tiny and parakeet run slower on Metal than on the CPU here (0.0469 vs 0.0453,
    0.0381 vs 0.0305) — the Mac halved both on Metal, the S26's OpenCL was 1.4–3.0× slower.

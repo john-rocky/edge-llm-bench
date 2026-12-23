@@ -23,8 +23,7 @@ measured process's two cycles are the two `metrics {}` blocks of metrics.pb (cro
 equal). Three sessions, 20:44–20:53 JST, each PASSED at the first try, both processes exit 0, no error line, 4 threads.
 
 The first table is the one to quote: per process and cycle the median over the three sessions with [min–max]. The
-row "first, cycle 2" is the same-process warm measurement after a cold start. The other side's numbers are not in
-this file.
+row "first, cycle 2" is the same-process warm measurement after a cold start.
 
 | backend | process | cycle | n | prefill tok/s median [min–max] | decode tok/s | TTFT s | init ms | peak mem MB | sessions | device builds |
 |---|---|---|---:|---|---|---|---|---|---|---|
@@ -61,7 +60,7 @@ this file.
 | cpu | first (cold, no caches) | 3 | 381.2 [380.7–383.8] | 56.68 [56.56–56.68] | 2.700 [2.690–2.710] | 1528 [1484–1588] | 1585.9 [1408.7–1591.1] | session-416669e7, session-4afc8fc2, session-b315a4d7 | S938U1UEU2AYD9, S938U1UEU1AYB3, S938U1UEU1AYB3 |
 | cpu | measured (cached) | 3 | 365.4 [362.7–368.5] | 56.23 [55.66–56.81] | 2.820 [2.797–2.841] | 302 [296–302] | 1175.0 [1173.5–1176.2] | session-416669e7, session-4afc8fc2, session-b315a4d7 | S938U1UEU2AYD9, S938U1UEU1AYB3, S938U1UEU1AYB3 |
 
-## Reading (this side's numbers only)
+## Reading
 
 - The cold cycle (first process, cycle 1) repeats the morning's cold row: prefill 378.0 against 381.2 (−0.8 %), decode
   56.13 against 56.68 (−1.0 %), init 1510 against 1528 ms. The same-day control holds.
@@ -77,7 +76,7 @@ this file.
   builds, the back-to-back cycles); no thermal reading exists for the pool.
 - The pool answered with three firmware builds this time (AYB3, AYH2, AYD9; the morning saw AYB3 and AYD9). The
   session on AYH2 (session-aa0cf5c4) sits in the middle of the three in every row.
-- Not aligned: the pause between the warm-up cycle and the measured cycle. The binary has no flag for it, and none was
+- No pause between the warm-up cycle and the measured cycle: the binary has no flag for it, and none was
   inserted. The cycles here run back to back.
 
 Files: `ddp-session/<session>/cpu-pa3q-35/` (metrics.pb, metrics.pb.txt, provenance.txt, logcat-process.txt),

@@ -191,9 +191,8 @@ COREAI_TAG="${COREAI_TAG:-0.2.0}"
 # "cannot find type 'StaticInputBuffer' in scope".
 # Prefer a local patched checkout (what project.yml's comment assumes); fall back to the public
 # tag so the other arms still build, and say so loudly rather than failing 200 lines later.
-# Default = the dedicated 0.2.0+patch checkout, NOT ~/code/coreai/coreai-models — that one is a
-# shared working checkout other sessions move under us (observed 2026-08-05 at 0.2.1-zoo while
-# the lockfile pins 0.2.0; see CLAUDE.md "Arms").
+# Default = a checkout for this repo alone at 0.2.0 plus the patch: a working checkout used for other
+# things may stand at another version (the lockfile pins 0.2.0; see docs/coreai-arm-v1.md).
 COREAI_LOCAL="${COREAI_LOCAL:-$HOME/code/coreai-models-020-bench}"
 if [ "${SKIP_COREAI:-0}" = "1" ]; then
     echo "SKIP_COREAI=1: skipping coreai-models."

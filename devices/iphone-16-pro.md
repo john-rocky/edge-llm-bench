@@ -14,4 +14,4 @@
 
 ## Results
 
-See the runtime/model rows in [`../RESULTS.md`](../RESULTS.md) filtered to `iPhone 16 Pro`.
+See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 16 Pro`.

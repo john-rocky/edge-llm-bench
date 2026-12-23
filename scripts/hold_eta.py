@@ -5,7 +5,7 @@
   python3 scripts/hold_eta.py replay <job log> <device-key> [--before YYYY-MM-DD] [--halves]
                                      [--skip CELLS]... [--history JSON] [--cells-dir DIR]
 
-While a sitting of scripts/dashboard_job.py holds a device through the sibling lane's hold tools
+While a sitting of scripts/dashboard_job.py holds a device through the host's device-lock tools
 (hold_cli.py's one-line JSON: pid, script, device, started), the job keeps three more keys in that
 file (docs/dashboard-recurring-job-v1.md §10):
 
@@ -14,8 +14,7 @@ file (docs/dashboard-recurring-job-v1.md §10):
                      still to run with its minutes (the gate's block re-runs, the extra sessions)
   release_updated    "YYYY-MM-DD HH:MM:SS": when the job last wrote them
 
-Why: on 2026-10-26 the Galaxy S26 was read as free early four times (the decision window three
-times, a lane once): in the 09:40s and at 09:30, the end of the main matrix's round 3/3 taken for the
+Why: on 2026-10-26 the Galaxy S26 was read as free early four times: in the 09:40s and at 09:30, the end of the main matrix's round 3/3 taken for the
 sitting's end, then twice at about 12:00, with the ONNX Runtime (20 min) and NPU (2 h 06 min)
 sessions after it but not the gate's re-runs of four collapsed cells (09:27-10:22). The hold was
 released at 12:47:58. The sitting knows its own stages: a waiter reads the hold (`queue_cli.py
@@ -46,9 +45,9 @@ gate's lines):
   deferred`), so the gate's re-runs are counted up to that time and no further.
 
 The job writes the keys only into a hold it took itself (never a keeper's) and only while it still
-names the job's pid, in one write into the file it read (phone_line.update_hold: a hold another lane
+names the job's pid, in one write into the file it read (phone_line.update_hold: a hold another process
 has taken since is another file, and is not touched). Every reader of these files (device_hold.py, queue_cli.py,
-hold_cli.py, dashboard_job.check_holds, the lanes' drivers and gate scripts) reads them as JSON
+hold_cli.py, dashboard_job.check_holds, other processes' drivers and gate scripts) reads them as JSON
 by key or prints them whole: a key they do not know is ignored.
 """
 import argparse

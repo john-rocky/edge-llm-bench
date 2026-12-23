@@ -34,4 +34,4 @@ could then reach 2 runs at most, so it was stopped at 17:55:07 local, in the coo
   registered `name=GPU WebGPU` with "Statically linked GPU accelerator registered." and allocated the KV for 2,048
   tokens. `pmset -g therm` recorded no thermal warning. Prefill's two levels across the day: sitting 3's NOTES.
 - Engine and files as in sitting 1 (`cli/engine/`, `app-path-cli/`, `cli/`); in `cli/`, the account name in paths
-  reads USER and the window's lock label `<window>`.
+  reads USER and the window's name `<window>`.

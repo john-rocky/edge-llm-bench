@@ -30,7 +30,7 @@ android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-ge
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048
 
-# the five models added to the weekly set on 2026-12-19: their long-context rows byte for byte from matrices/dashboard-text-v1.cells, so the page plans the cells the weekly parts measure
+# the five models added to the weekly set on 2026-12-19: their long-context rows byte for byte from matrices/dashboard-text-v1.cells, so the dashboard plans the cells the weekly parts measure
 android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=cpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android litert-lm litert-community/Qwen3.5-0.8B long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
 android llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf context-tokens=2048

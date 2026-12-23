@@ -1,6 +1,6 @@
 # 2026-09-24-dashboard-longctx-v1-s26-android-gpu-retake — long-context-2048-gen256, regime warm (median [min–max] over rounds)
 
-Selected rounds: 1,2,3,4,5,6; admission remains the session reviewer's decision.
+Selected rounds: 1,2,3,4,5,6; this table does not decide admission.
 
 
 ## litert-lm-gpu — litert-community/gemma-4-E2B-it-litert-lm

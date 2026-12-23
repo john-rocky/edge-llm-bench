@@ -15,11 +15,11 @@ changes no LiteRT-LM source: it moves the LiteRT that LiteRT-LM builds against f
 LiteRT commits, linear on LiteRT main — GitHub compare), bumps `TENSORFLOW_REF` and pins `rules_ml_toolchain` back
 to an older version, and replaces every prebuilt under `prebuilt/` (android_arm64: `libLiteRtGpuAccelerator.so`
 `1287e5ae…` → `9d7ae75e…`, plus the OpenCL/WebGPU accelerators, the two TopK samplers and dawn). **The two halves
-cannot be separated from outside**: a runtime built at one LiteRT with the accelerator `.so` of the other does not
+cannot be separated with the public sources and binaries**: a runtime built at one LiteRT with the accelerator `.so` of the other does not
 load the accelerator in either direction (the split cells below, and the v0.16.0/v0.17.0 mixes in phase 1), and the
-accelerator's source (ML Drift) is not in the OSS tree (litertlm-convert `qwen3_gpuopt_work/FINDINGS.md` §15). The
+accelerator's source (ML Drift) is not in the OSS tree. The
 other two changes in the commit are excluded: the parent built with only `TENSORFLOW_REF` and `rules_ml_toolchain`
-changed (LiteRT and the `.so` set left old) still answers off the prompt ("Exclusion" below). So the outside answer
+changed (LiteRT and the `.so` set left old) still answers off the prompt ("Exclusion" below). So the answer
 is: one of LiteRT `0ff28117..b0f6c120`, or the accelerator build that shipped with it.
 
 Not measured: the Pixel 8a (Mali) — not on the adb bus today; the flag bisect of 2026-09-14 was on that phone, so
@@ -42,13 +42,13 @@ the same verdicts for the int8 export and the 0.6B build on the two release engi
   moved at the same three "Update dependencies of litert_lm" commits — four accelerator versions across the range
   (GpuAccelerator sha256 `1287e5ae…` / `9d7ae75e…` / `60c45f6c…` / `da48520a…`). ML Drift's source is not in the OSS
   tree (the `@ml_drift` `http_archive` in LiteRT's `WORKSPACE` has no url; OSS LiteRT consumes the accelerator as a
-  prebuilt), so the accelerator half cannot be bisected below those binaries from outside.
+  prebuilt), so the accelerator half cannot be bisected below those binaries.
 - LiteRT commits `0ff28117...b0f6c120` whose subject touches the GPU side (no subject mentions rope): "Add ABI
   headers to LiteRT accelerator and dispatch structs" (`5c752aef`), "ml_drift: Hash backend ID and configuration
   options in cache fingerprint" (`089a9497`), "New SDPA composite op implemented with compositing with existing
   ops" (`0093228d`), "Support float32 precision for new SDPA composite op" (`60e524d1`), "Make LiteRT Accelerator
-  APIs const-correct" (`6be2d72a`), "Add gpu_module_plugin_test…" (`3cc77c1f`). Listed for the bug report, not as a
-  diagnosis — the accelerator binary's own changes are not visible from outside.
+  APIs const-correct" (`6be2d72a`), "Add gpu_module_plugin_test…" (`3cc77c1f`). Listed as context, not as a
+  diagnosis — the accelerator binary's own changes are not visible in the public sources.
 
 ## Phase 1 — does the accelerator .so set swap independently of the CLI? No.
 
@@ -74,7 +74,7 @@ afterwards), `git bisect start --term-old=broken --term-new=fixed; git bisect fi
 8cd9c91e`, then `git bisect run` with the judge in `diag/bisect_run.log` (per step: `git lfs pull -I
 "prebuilt/android_arm64/*"`, `bazelisk build --config=android_arm64 --enable_platform_specific_config --jobs=8
 --local_cpu_resources=8 //runtime/engine:litert_lm_main` — NDK 29.0.13113456, bazel 7.6.1, `--jobs=8` because
-another session was measuring on this Mac's GPU at the same time; then `diag/run_swap.py cell-dir` = binary + its 7
+this Mac was not idle; then `diag/run_swap.py cell-dir` = binary + its 7
 `.so` pushed and sha256-verified, one GPU short-chat run). The judge marks *fixed* only on an "on-device AI" answer
 with the accelerator registered and all three "Replacing N out of N node(s)" lines, *broken* only on the "explain"
 definition with the same GPU lines, anything else *skip*. The first pass masked one build failure (`cd3ef227`,
@@ -99,7 +99,7 @@ builds; the binary and `.so` sha256 are in the driver log).
 `WORKSPACE` (`LITERT_REF` `0ff28117` → `b0f6c120` with its sha256, `TENSORFLOW_REF` `9e1afa4e` → `9445166b`,
 `rules_ml_toolchain` pinned back to `2eddbc59`) and 36 LFS pointers under `prebuilt/` — no other file.
 
-## Split — is it the LiteRT source or the accelerator binary? Not separable from outside.
+## Split — is it the LiteRT source or the accelerator binary? Not separable with the public sources and binaries.
 
 Two cells with the builds from steps 6 and 7 (no new build), `diag/run_swap.py cell-mix`, `diag/driver_split.log`:
 
@@ -109,7 +109,7 @@ Two cells with the builds from steps 6 and 7 (no new build), `diag/run_swap.py c
 | mixB | `fa814c1b` build (`aff4b726…`, LiteRT `0ff28117`) | the bump's (Gpu `9d7ae75e…`) | same: not loaded, exit 134 |
 
 A 51-commit LiteRT gap is already enough for the accelerator to refuse the runtime, in both directions. Which of the
-two carries the change is therefore a question for a build of the accelerator, i.e. inside.
+two carries the change cannot be told from the public sources and binaries.
 
 ## Exclusion — the TensorFlow ref and the toolchain pin alone: not the fix.
 
@@ -134,4 +134,4 @@ conclusion and was not run.
 v0.16.0 engine restored after every cell and at close (binary + 7 `.so`, every sha256 matches
 `android/engine-pins.json`; `37d6b9d6…` / `1287e5ae…` on the device at 05:37 and again at 08:48 after the exclusion
 cell); every `…-<label>` copy, cache and marker removed; hold released. The warm clone is back at `945edf3` with a
-clean tree; the per-commit builds live only in the session scratchpad (sha256 in the driver logs).
+clean tree; the per-commit builds are not included (sha256 in the driver logs).

@@ -2,17 +2,17 @@
 
 App: `google-ai-edge/litert-samples` `samples/litert/speech_recognition/AndroidApp` at upstream main
 `367816da`. The change under test is one commit on top of it (branch
-`speech-recognition-tdt-separate-buffers`; not pushed), in two forms: form 1 `9ca8adad` (`TdtDecoder.kt`
-only, the copies on every accelerator) and form 2 `035a442e` (`TdtDecoder(separateBuffers)` and the one
-line of `MainActivity.kt` that sets it on the NPU; tree `40fba1f7`, the tree of the commit to send,
-`b6beaafb`, which differs only in its message). The check build is one more commit, applied
-unchanged on top of main (branch `sigbufcheck-main`) and on top of the change (branch `sigbufcheck`),
+[`speech-recognition-tdt-separate-buffers`](https://github.com/john-rocky/litert-samples/tree/speech-recognition-tdt-separate-buffers)), in two forms: form 1 (`TdtDecoder.kt`
+only, the copies on every accelerator) and form 2 (`TdtDecoder(separateBuffers)` and the one
+line of `MainActivity.kt` that sets it on the NPU; tree `40fba1f7`, the tree of that branch's commit
+`b6beaafb`). The check build is one more commit, applied
+unchanged on top of main and on top of the change,
 so the two APKs of a pair differ only in the change's files; every run's header names the git blob of
 the `TdtDecoder.kt` its APK was built from (`tdt_decoder_blob`: `683e118c` = main, `ecee3baa` = form 1,
 `7ebe0efc` = form 2). The check-build commit was revised twice, each time before the APKs of the next
-hold were built (`LOCK.json` apk_sets: the commit of each set): for form 2 it builds TdtDecoder as
-MainActivity does (`SigbufIo.tdtDecoder`, (h)); for hold 3 it adds `SigbufMainActivityTest` ((i)).
-`instrument.patch` = the last revision (form 2's branch, `git format-patch`). Definition of the task:
+phone session were built (`LOCK.json` apk_sets: the commit of each set): for form 2 it builds TdtDecoder as
+MainActivity does (`SigbufIo.tdtDecoder`, (h)); for phone session 3 it adds `SigbufMainActivityTest` ((i)).
+`instrument.patch` = the last revision (on form 2, `git format-patch`). Definition of the task:
 `docs/asr-sigbuf-v1.md`. Versions and hashes: `LOCK.json`.
 
 ## Not changed
@@ -66,12 +66,12 @@ all lines, E lines, `Failed to find memHandle`, 6004, `QnnMem_register started`,
 `QnnMem_deRegister started` and `QnnGraph_execute done` (the run's end line / JSON `log`).
 
 (h) `SigbufIo.tdtDecoder` (form 2's check build): the TdtDecoder MainActivity builds for the
-accelerator. On the change's branch the test finds TdtDecoder's three-argument constructor (reflection)
-and passes `separateBuffers = (accelerator == NPU)`, the rule of form 2's `MainActivity.kt`; on main's
-branch there is no such constructor and the test builds `TdtDecoder(model, config)`, as main's
+accelerator. In the change's build the test finds TdtDecoder's three-argument constructor (reflection)
+and passes `separateBuffers = (accelerator == NPU)`, the rule of form 2's `MainActivity.kt`; in main's
+build there is no such constructor and the test builds `TdtDecoder(model, config)`, as main's
 MainActivity does. The header's `tdt_separate_buffers` says which (null = main).
 
-(i) `SigbufMainActivityTest` (hold 3): MainActivity itself builds the decoder. The test launches
+(i) `SigbufMainActivityTest` (phone session 3): MainActivity itself builds the decoder. The test launches
 MainActivity, writes the entry and the backend into its `model_selector` / `backend_selector` and
 calls its private `preparePipeline` through reflection (what picking an item calls), waits until the
 activity's `speechRecognizer` is a new one, and reads `LiteRtRunner.decoder` and its `separateBuffers`

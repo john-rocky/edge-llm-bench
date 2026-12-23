@@ -1,6 +1,6 @@
 #!/bin/bash
 # One device probe over adb, printed as one JSON line (asr-litert-app-v1's probe; the same fields as the
-# lane's sherpa arm): battery temperature and level, thermal status, the "Current temperatures from
+# asr-sherpa-v1 arm): battery temperature and level, thermal status, the "Current temperatures from
 # HAL" block of dumpsys thermalservice (the "Cached" block is stale), every cpufreq policy's
 # hardware maximum / current ceiling / CPUs, MemAvailable, uptime, wakefulness.
 #

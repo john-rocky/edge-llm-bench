@@ -47,9 +47,6 @@ results/raw/local-*
 # Logs
 *.log
 
-# The Windows column lane's working notes (not part of the harness)
-/winpc_work/
-
 # Python
 __pycache__/
 *.pyc
@@ -76,14 +73,12 @@ results/raw/*/ddp-raw/
 # logcat (run<i>_logcat.txt, scrubbed) is committed with the records
 results/raw/*/ddp/*/*/execution-*/logcat.txt
 
-# Harness-only public framing: rendered cross-runtime standings and comparison
-# charts stay LOCAL (render any time from the shipped raw). The public repo
-# ships the harness + raw records, not runtime-vs-runtime presentation.
+# Generated tables and charts: render them from results/raw; not committed.
 /LEADERBOARD.md
 /docs/charts/crossarm_table.png
 /docs/charts/demo_models_table.png
 /docs/charts/pixel8a_model_demo.png
-# the dashboard table (scripts/render_dashboard.py) is the same kind of surface
+# the dashboard table (scripts/render_dashboard.py), generated too
 /DASHBOARD.md
 /.dashboard/
 
@@ -113,6 +108,6 @@ ios/AsrBench/Frameworks/
 # what this one checkout may push, publish or spend (scripts/switches.py, docs/dashboard-autopilot-v1.md section 3); never commit
 /ops/autopilot/switch.local.json
 
-# Local cross-runtime comparisons
+# Local pair files and their output (scripts/pair.py)
 /results/pairs/
 /pairs/local/

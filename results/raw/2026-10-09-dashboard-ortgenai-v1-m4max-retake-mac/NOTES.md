@@ -1,4 +1,4 @@
-# 2026-10-09 ONNX Runtime GenAI dashboard cells, Mac Studio M4 Max — Qwen3 4B WebGPU retake (round r4-mac)
+# 2026-10-09 ONNX Runtime GenAI dashboard cells, Mac Studio M4 Max — Qwen3 4B WebGPU retake
 
 The two Qwen3 4B WebGPU rows of `matrices/dashboard-ortgenai-v1.cells` (short-chat and long-context-1024-gen256,
 context-tokens 2048, cooldown 300 s), retaken after they failed in `../2026-10-08-dashboard-ortgenai-v1-m4max-2-mac`
@@ -10,10 +10,10 @@ bcaf3e1f…, model.onnx.data sha256 18bef605…), driver and runner settings as 
 
 ## Machine and window
 
-- Mac quiet window `ortgenai-r4-mac-retake`, 2026-10-09 02:25:37–02:37:33 JST (anchor 02:26:18–02:26:56, 300 s
+- Mac quiet window, 2026-10-09 02:25:37–02:37:33 JST (anchor 02:26:18–02:26:56, 300 s
   cooldown, the cells 02:31:56–02:37:33); `conditions.hostQuiet` is true and the window is named in every record.
 - Machine state: the Xcode GUI app used about half a CPU core (42.1 % at 02:26, 44.0 % at 02:37); mediaanalysisd
-  was stopped (state T, 0 % CPU) by another session; load1 4.8 at 02:26. The quiet bar: as in
+  was stopped (state T, 0 % CPU); load1 4.8 at 02:26. The quiet bar: as in
   `../2026-10-08-dashboard-ortgenai-v1-m4max-1-mac/NOTES.md`.
 - WebGPU witness in every run: the plugin EP library is loaded and the GPU time during the generation is above 0.
 

@@ -579,13 +579,13 @@ guard(){
   # a session.
   # Every pattern is anchored at the program the process runs: its argv[0] (the
   # coreai venv's python, llm-benchmark, coreai-build), or the module / script a
-  # python argv[0] runs. Unanchored, a name anywhere in an argv matched: on
-  # 2026-10-08 the guard refused an idle Mac because two coding-agent CLI sessions'
-  # argv (their prompt text) named coreai-models/.venv/bin/python.
+  # python argv[0] runs. Unanchored, a name anywhere in an argv would match:
+  # a prompt text in an agent CLI's argv that names
+  # coreai-models/.venv/bin/python would make an idle Mac busy.
   # A process that is stopped (state T: a timing window pauses the other jobs) uses no CPU or GPU and does not
   # count (2026-12-19); a live one gets 3 minutes to end, and the refusal names it.
-  # python's own flags only before the module or script (2026-12-21: a python wrapper whose later operands, a
-  # coding agent's prompt, named scripts/convert.py held two sittings)
+  # python's own flags only before the module or script (a python wrapper whose later
+  # operands name scripts/convert.py is not the export)
   local py='^[^ ]*[Pp]ython[0-9.]*( -[A-Za-z]*[IBEsSuOqbdRv][A-Za-z]*| -[XW] [^ ]+)* ' pat found t=0
   pat='^[^ ]*coreai-models/\.venv/bin/python|^[^ ]*release/llm-benchmark( |$)|^[^ ]*coreai-build compile'
   pat="$pat|$py"'(-m coreai\.llm\.export|[^ ]*export_simple_template\.py|[^ ]*scratchpad/export_[A-Za-z0-9_]*\.py|[^ ]*scripts/(convert|verify_lock)\.py)'
@@ -1026,8 +1026,8 @@ cmd_run(){
 
   # ROUNDS=N (default 1): the whole cell list N times, one launch of `runs`
   # runs per cell per round, order reversed on even rounds (ROUND_ALTERNATE=1,
-  # the default) so a slow drift hits every cell from both sides — the paired
-  # A/B shape of litertlm-convert/ynnpack_work/bench_ab.py, on the matrix
+  # the default) so a slow drift hits every cell from both sides — a paired
+  # A/B on the matrix
   # runner. Records accumulate in the cell's JSONL across rounds; the
   # per-launch gate is off in round mode (its quarantine would move a file
   # holding earlier rounds) and the spread is judged over the rounds afterwards.

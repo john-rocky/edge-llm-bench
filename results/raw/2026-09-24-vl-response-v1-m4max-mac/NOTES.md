@@ -52,7 +52,7 @@ a Chrome renderer at 79 % plus five processes at 20–33 %). Gemma 4 GPU launch 
 attempts (0.654 / 0.913 vs 0.40): its TTFT is 0.16–0.18 vs 0.07 and prefill 1,600–1,900 vs 4,400
 tok/s — the first process after the model is (re)loaded pays a GPU program/warm-up cost the
 later launches do not; the median stands, the first-launch number is what a cold app would see.
-The Gemma 4 pair was re-taken because the first attempt ran under another session's Xcode build
+The Gemma 4 pair was re-taken because the Mac was under load in the first attempt
 (`swift-frontend` / `clang` at 100 % on three cores; kept as `.jsonl.attempt1`); the re-take's runs
 2–3 agree with the first attempt's clean launches within 3 % on both arms. The host was never
 quiet in the strict sense this afternoon (`Storage` extension and Chrome renderer bursts on most
@@ -68,8 +68,8 @@ launches; PROVENANCE.md "Host") — every launch's foreign-process list is in it
    on Metal (the CLI's WebGPU path) fails identically, so the vision encoder is the single failing component; the released
    pip CLI 0.17.1 reproduces it with `--vision-backend gpu` and, with no vision flag, silently runs
    the vision encoder on the CPU (the bundle's configured value) — which is what the card's macOS
-   "GPU" rows and the Android GPU rows measured (litertlm-convert `lfm25vl_work/RESULTS.md`,
-   2026-08-13: the same encoder refused the Pixel 8a OpenCL delegate, Mac Metal 2.1.6 and the
+   "GPU" rows and the Android GPU rows measured (2026-08-13:
+   the same encoder refused the Pixel 8a OpenCL delegate, Mac Metal 2.1.6 and the
    CLiteRTLM-mac runtime; "text-GPU + vision-CPU cascade"). The op: litert-torch's
    `model_ext/lfm2_vl/patch.py` `resize_positional_embeddings` bilinear-interpolates the SigLIP2
    position-embedding table to the fixed 512-pixel patch grid inside the traced graph, so the
@@ -106,7 +106,7 @@ launches; PROVENANCE.md "Host") — every launch's foreign-process list is in it
    delegate miscompute as google-ai-edge/LiteRT#10231 (repro assets:
    github.com/john-rocky/edge-llm-bench/releases/tag/metal-add-repro-2026-09-24; the script's
    random input reads cosine 0.59, the image input 0.818). A post-export RESHAPE insertion is the
-   convert lane's interim for the published bundles.
+   interim fix for the published bundles.
 
 2. **SmolVLM2-500M on Metal (the CLI's WebGPU path) returns only end-of-text tokens** — the same failure the card reports
    for litert-lm 0.15.0, still present on `main@1dadd00c`: the engine runs (TTFT 0.00 s, 46,000
@@ -126,7 +126,7 @@ launches; PROVENANCE.md "Host") — every launch's foreign-process list is in it
    app feels for a VLM of this size on this Mac.
 
 Not run this sitting: InternVL3-1B and Qwen2-VL-2B (the Hub throttled downloads to ~0.2 MB/s
-from this host all afternoon; the archived local copies were earlier exports and did not match
+from this host all afternoon; the local copies did not match
 the published sha256, so they were not used), MiniCPM-V-4 (4.2 GB, not downloaded), the `int8`
 recipes, multi-image. `probes/` holds the four vision-backend controls and the three pip-CLI
 runs behind finding 1 (n=1 each, not cells).

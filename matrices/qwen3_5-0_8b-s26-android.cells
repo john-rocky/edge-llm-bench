@@ -1,10 +1,10 @@
 # Qwen3.5-0.8B competitive benchmark matrix for Samsung Galaxy S26 (DDP m1q-36), CPU & GPU
 # The side builds named here (engine-build= / --engine-build / BENCH_EXECUTORCH_TAG) are not in
-# android/engine-pins.json: another harness registers them and passes its registry with
+# android/engine-pins.json: pass a second registry that holds them in
 # BENCH_EXTRA_PINS (android/bench/run_cell.load_pins).
 # - litert-lm (CPU YNNPACK & GPU OpenCL): a source build, src-630752d0-ynnpack, run with
 #   `run_ddp.py --engine-build src-630752d0-ynnpack`; XNNPACK hangs on this model's prefill.
-#   The export is not on the Hub yet (litert-local id, local=1; models/litert/<file>).
+#   The export is not on the Hub (litert-local id, local=1; models/litert/<file>).
 # - llama.cpp: CPU = the pinned flat build; GPU = src-ff5a23376725-snapdragon (OpenCL, a source
 #   build of b11721): unsloth/Qwen3.5-0.8B-GGUF Qwen3.5-0.8B-Q4_0.gguf
 # - executorch (CPU XNNPACK & GPU Vulkan; BENCH_EXECUTORCH_TAG=v1.5.1-rebuild-648bad71 for the

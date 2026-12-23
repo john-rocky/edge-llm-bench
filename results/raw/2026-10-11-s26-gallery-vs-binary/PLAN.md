@@ -1,7 +1,7 @@
 # Galaxy S26 (SM-S942Q): the Google AI Edge Gallery app's benchmark beside the LiteRT-LM benchmark binary — plan, 2026-10-11
 
-Question: on one phone, in one sitting, what does the Gallery app's Benchmark screen read for the two bundles of the
-2026-10-10 line-ups (Gemma 4 E2B on GPU, Gemma 3 1B int4 on CPU) at prefill 1,024 / decode 256, and what does the
+Question: on one phone, in one set of runs, what does the Gallery app's Benchmark screen read for two bundles
+(Gemma 4 E2B on GPU, Gemma 3 1B int4 on CPU) at prefill 1,024 / decode 256, and what does the
 public `litert_lm_advanced_main` read for the same files at the same token counts in cold and cached processes?
 
 ## The two sides

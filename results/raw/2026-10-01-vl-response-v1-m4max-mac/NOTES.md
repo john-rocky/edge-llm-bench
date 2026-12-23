@@ -30,7 +30,7 @@ Qwen2.5-0.5B int4 blockwise-32 OCTAV, int8 embedding (externalized), vision enco
 int8, int8 externalized embedder.
 
 Check: vision enc + prefill + decode equals the response seconds minus 5.6–7.7 ms in all 9 passing
-launches (and in the 2 probe launches), as on 2026-09-24 (6–9 ms; catalog X29).
+launches (and in the 2 probe launches), as on 2026-09-24 (6–9 ms).
 
 Spread: both CPU cells repeat within ±3 % (InternVL3-1B launch 3 +2.5 %). The Qwen2-VL GPU cell's launch 1 is +61 % (1.719 vs
 1.061 / 1.070); finding 3. Foreign load: InternVL3-1B GPU launches had `mds_stores` 88 %,
@@ -58,7 +58,7 @@ other launch saw no foreign process ≥ 20 %. Thermal nominal and no CPU speed l
    tok/s, decode 31.1 → 115.5 tok/s, response 4.557 → 1.070 s; the replies differ (14 vs 19
    tokens, both pass). The bundle's vision executor reports `num_tokens_per_image: 576` on both
    arms. On the S26's OpenCL path the same bundle's vision encoder was slower on the GPU than on
-   the CPU (S26 NOTES finding 5, catalog X30); on this Mac's WebGPU path it is not.
+   the CPU (S26 NOTES finding 5); on this Mac's WebGPU path it is not.
 3. **The Qwen2-VL GPU cell's launch 1 is slow in the encoder and in decode, and only on a cold cache
    dir.** Launch 1 (the first launch of this bundle on this Mac, `--cache_dir` empty; load 1.95 s,
    `Init Executor` 1,287 ms): vision encoder 771 ms and decode 30.2 tok/s, against 581 / 593 ms

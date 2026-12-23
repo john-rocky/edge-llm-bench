@@ -22,9 +22,9 @@ launches were driven directly, one launch per call:
 No `--runs` = one `benchmark()` call per process (the app prints `run=1 runs=1 cold=1`): every launch is a cold
 measurement (fresh process, engine built by the call, on-disk caches present). Four launches per model, in cells-file
 order; between launches the row's cooldown (300 s for Gemma 4 E2B / Qwen3-4B / Gemma 4 E4B, the runner default 100 s
-for Qwen3-0.6B / Qwen3-1.7B). The phone was held (`~/code/coreai/ondevice/.device_hold`) per model group:
+for Qwen3-0.6B / Qwen3-1.7B). The phone was reserved per model group:
 Qwen3-0.6B + Qwen3-1.7B 05:12:11-05:24:54, Gemma 4 E2B 05:29:54-05:45:23, Qwen3-4B 05:50:23-06:06:41,
-Gemma 4 E4B 06:11:41-06:27:40 JST, at least 300 s without the hold between groups.
+Gemma 4 E4B 06:11:41-06:27:40 JST, at least 300 s between groups.
 
 Thermal: the line's `thermal_initial` (ProcessInfo.thermalState before the call) decided each launch: a launch not
 starting `nominal` would have been set aside and taken once more after 240 s (the runner's gate rule). All 20 launches
@@ -42,10 +42,10 @@ the GPU cache files written); `cache_evidence.txt` = the model's `tmp/*_mldrift_
 `app-path-native/` = the schema-v1 records (below); `session_provenance.txt`.
 
 First-ever (fairness-rules §2: the first launch after an install, which builds compilation / weight caches; never the
-engine's speed), rule fixed in the round log before the Gemma 4 E2B, Qwen3-4B and Gemma 4 E4B launches were seen:
+engine's speed), rule fixed before the Gemma 4 E2B, Qwen3-4B and Gemma 4 E4B launches were seen:
 (i) a launch during which the model's `tmp/*_mldrift_*_cache.bin` was written, or (ii) launch 1 of a model run for the
-first time on this app install (the install's LiteRT-LM launches before this sitting, 02:48-03:43 JST by another lane's
-round 9 driver, ran only Gemma 4 E2B and Gemma 4 E4B) whose wall time (`wall_s`, the call including engine init) is more than 5 % above the longest of launches
+first time on this app install (the install's LiteRT-LM launches before this sitting, 02:48-03:43 JST,
+ran only Gemma 4 E2B and Gemma 4 E4B) whose wall time (`wall_s`, the call including engine init) is more than 5 % above the longest of launches
 2-4. Marked: Qwen3-0.6B launch 1 (ii: no cache file written, wall 3.649 s against 3.140-3.161 s, init 2.24 s against
 1.57-1.61 s, decode 128.98 against 141.29-141.39 tok/s), Qwen3-1.7B launch 1 (i: weight cache rewritten,
 init 10.14 s) and Qwen3-4B launch 1 (i: weight cache rewritten, init 18.42 s). Not marked: launch 1 of Gemma 4 E2B and
@@ -97,7 +97,7 @@ LiteRT-LM native launches (from `launches.tsv`; the same numbers are in the cons
 | Gemma 4 E4B | 4 | 2026-10-06T21:27:23Z | 34.24 | 447.69 | 2316.5 | 2.49 | 11.255 | 986 | nominal → nominal | — |  |
 
 Per model, through `render_leaderboard.arm_row` (the one aggregation; firstEver launches out of every pool) on a summary
-built from the git index plus this round's five campaign dirs (`git checkout-index -a` into a temp tree,
+built from the git index plus the five campaign dirs (`git checkout-index -a` into a temp tree,
 `scripts/build_summary.py`, 3,296 rows): every record is `coldRun: true`, so the cold median is the row's decode figure.
 `render_dashboard.py --cells matrices/dashboard-protocol1024-v1.cells` shows these five cells as `no-decode` (the
 iPhone headline regime is warm and there are no warm records); its prefill / TTFT / memory columns equal the ones below.

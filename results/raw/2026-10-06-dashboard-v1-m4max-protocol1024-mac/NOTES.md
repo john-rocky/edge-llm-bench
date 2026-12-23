@@ -7,7 +7,7 @@ yardstick flavor=full, harness `2026-07-30-protocol-r4`, vendored LiteRT-LM v0.1
 (`CLiteRTLM_mac.xcframework.zip@v0.16.0 sha256:3ae6c876…`), GPU backend (the yardstick default),
 `--litert-native-benchmark 1024x256 --context-tokens 2048`.
 
-One sitting inside one quiet window (`~/code/coreai/_GPU_LOCK` through `quiet_hold.py`):
+One sitting inside one quiet window:
 
 1. the dashboard job, `./bench dashboard-job m4max --once --cells
    matrices/dashboard-protocol1024-v1.cells --suffix protocol1024`: anchor phase

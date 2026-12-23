@@ -275,7 +275,7 @@ def device_keys(schedule):
 def exclusion(c, keys):
     """Why cell `c` is not a measurement on the device with these schedule keys,
     or None: its exclude= (every device), else the exclude-on= reason of one of
-    the keys. The one rule for this table and the dashboard page (litert-bench-dashboard)."""
+    the keys. The one rule for this table and the dashboard page."""
     if c.get("exclude"):
         return c["exclude"]
     on = c.get("exclude_on") or {}

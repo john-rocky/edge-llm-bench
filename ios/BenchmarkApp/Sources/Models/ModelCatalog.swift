@@ -749,8 +749,7 @@ public enum ModelCatalog {
         // path (WebGPU delegate on Metal; litert-lm 0.17.0 PyPI, bisected one flag at a time),
         // so the measured entries carry the other nine ("gpuopt9"); the all-eleven bundle
         // ("gpuopt11") is in the catalog for the single trial that records how the Swift
-        // package's GPU path treats those kernels. Export record, graph inventories and CLI
-        // numbers: litertlm-convert qwen3_gpuopt_work/FINDINGS.md. Side-loaded (no HF file):
+        // package's GPU path treats those kernels. Side-loaded (no HF file):
         // ~/Documents/models/litert-lm/<hfRepoId with "/" -> "__">/model.litertlm; the bundle
         // sha256 travels in the campaign's session_provenance.txt.
         ModelInfo(
@@ -783,8 +782,8 @@ public enum ModelCatalog {
             hfFilePatterns: ["*.litertlm"],
             primaryFile: "model.litertlm"
         ),
-        // 2026-09-18 exports for the LiteRT-LM prebuilt at main@1dadd00c (litertlm-convert
-        // qwen3_gpuopt_work/FINDINGS.md §17): the published 11-flag recipe plus
+        // 2026-09-18 exports for the LiteRT-LM prebuilt at main@1dadd00c:
+        // the flags listed above plus
         // use_sdpa_composite_for_prefill (odml.sdpa_transposed in the prefill signature too)
         // ("gpuopt12"), and the 4B counterpart of the all-eleven bundle. Side-loaded like the
         // entries above; they need a runtime whose Metal accelerator carries the fused prefill
@@ -897,8 +896,8 @@ public enum ModelCatalog {
             primaryFile: "Qwen3_1.7B.litertlm"
         ),
         // granite-4.2-3b — IBM dense THINKING model; our own conversion, shipped to
-        // litert-community 2026-08-31 (litertlm-convert granite42_work/FINDINGS.md;
-        // toolchain litert-torch 0.9.3 / litert-lm-builder 0.16.1). int4 recipe is
+        // litert-community 2026-08-31 (toolchain
+        // litert-torch 0.9.3 / litert-lm-builder 0.16.1). int4 recipe is
         // BOCTAV4 block32 with the embedder externalized at int8 and the HF
         // tokenizer.json section embedded — a recipe, not a bit-width
         // (quant-label-rule). The bundle's chat template opens a <think> channel on
@@ -942,9 +941,8 @@ public enum ModelCatalog {
             hfFilePatterns: ["minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm"],
             primaryFile: "minicpm_wi4b32_wi8_afp32_gpu_opt.litertlm"
         ),
-        // MiniCPM5-2B — the two litert-community files (our conversion, litertlm-convert
-        // minicpm52b_work/FINDINGS.md; copied into the org repo on
-        // 2026-09-09). The same repo also holds OpenBMB's two weight-only files, which
+        // MiniCPM5-2B — two files of litert-community.
+        // The same repo also holds OpenBMB's two weight-only files, which
         // the card marks CPU-only; they are not catalogued. One repo, two ids —
         // `primaryFile` picks the file; the labels are the manifest's own recipe text
         // (quant-label-rule). Recipes per litertlm_manifest.json in the repo.
@@ -1003,8 +1001,8 @@ public enum ModelCatalog {
         // litert-community 1.7B (that repo has shipped an INT8 file since 2026-06-25 and the
         // wi4b32 GPU build since 2026-08-05; it is the `litert-community/Qwen3-1.7B` entry
         // above). These stay as the disclosed own-recipe rows
-        // (scripts/export_coreai_qwen3.sh has the Core AI side; the
-        // LiteRT side is `litertlm-convert/export_simple_template.py`). Two LiteRT rows:
+        // (scripts/export_coreai_qwen3.sh has the Core AI side).
+        // Two LiteRT rows:
         //   • int8 (safe baseline, `dynamic_wi8_afp32`)
         //   • int4 mixed (`MIXED4`: int4 body + int8 tied-embedding/lm_head). The earlier
         //     "PTQ int4 collapses sub-2B" was specifically the EMBEDDING at int4 — keep it
@@ -1889,7 +1887,7 @@ public enum ModelCatalog {
             parameterCountB: 1.5, onDiskSizeMB: 900, hfRepoId: ""
         ),
         // 2026-08-26: b2-refreshed canonical bundles (mlboydaisuke, 08-25) compiled
-        // h18p/GPU for the cross-runtime demo pairs — staging: ~/bench-coreai-staging.
+        // h18p/GPU for the cross-runtime demo pairs.
         ModelInfo(
             id: "core-ai/lfm2.5-1.2b-gpu",
             displayName: "LFM2.5-1.2B (Core AI, GPU)",

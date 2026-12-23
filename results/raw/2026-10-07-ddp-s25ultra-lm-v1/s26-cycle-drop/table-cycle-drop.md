@@ -156,7 +156,7 @@ binary and bundle; it is not the phone's temperature and, in A, not the GPU cloc
 starts at the first-cycle level. What inside the process changes after the first conversation is not visible in the
 log (below).
 
-## What the log says between two cycles (step 5: the lines, not a reading)
+## What the log says between two cycles (the lines, not a reading)
 
 The binary logs nothing about the KV cache, token counts or a reset between cycles. Between A's cycle 1 and cycle 2
 (pid 8218, `A.logcat-process.txt`) every line is:
@@ -234,8 +234,8 @@ What this adds:
   slightly faster than the first in seven of the eight.
 - So D and F separate nothing: the control did not drop either. The sampler backend and the KV allocation are not
   shown to matter, and not shown not to.
-- The two processes that did drop (A −42 %, C −9 %, round 1) ran while another session was driving the phone's
-  screen without the hold: from 16:00 to 16:28 JST SurfaceFlinger logged a screenshot of the foreground app
+- The two processes that did drop (A −42 %, C −9 %, round 1) ran while another app was in use on the phone's
+  screen: from 16:00 to 16:28 JST SurfaceFlinger logged a screenshot of the foreground app
   `android.template/.ui.MainActivity` two to seven times a minute (`Capture layer list`), with touch events
   (`Touch Boost … choose 120.00 Hz`) and the app redrawing (`VRI[MainActivity]`); the screen was on (`previousDisplayState
   = ON` at 16:10:09, `animateScreenStateChange: target=ON` at 16:14:19). None of that appears in any round-2 or round-3
@@ -249,7 +249,7 @@ What this adds:
 | B3 | 46.2 | 0 | 0 | 0 | 1 |
 | C (3 cycles) | 43.3 → 39.5 → 36.7 | 67 | 0 | 2 | 28 |
 
-  The slow cycles coincide with the other session's screen activity in A and C and the quiet windows B1 and B3 are
+  The slow cycles coincide with that screen activity in A and C and the quiet windows B1 and B3 are
   fast; B2 is fast with the same activity in its window, so the activity is a lead, not an established cause. The
   signature of the slow cycles — GPU at full clock and 99 % busy, 91–92 % when fast, prefill and TTFT intact — fits a
   second GPU client better than throttling, and the compositor is one.

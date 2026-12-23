@@ -61,7 +61,7 @@ llama.cpp (b8999 `llama-cli -t 4`) — the control arm, `cold-process`, 256-toke
 | Gemma 4 E4B Q4_K_M | 8.3 [6.6–8.5] | 8.4 [7.7–8.5] | 8.4 [8.3–8.4] | +1.2 % | +1.2 % |
 
 (2,304 has two low rounds — 7.7 in round 1 and 6.6 in round 5, 23 % spread — the other three read 8.3–8.5; the control
-launches of every allocation end at thermal status 2 in most rounds.) (Per-arm ladders on purpose: the public repo carries single-arm facts.)
+launches of every allocation end at thermal status 2 in most rounds.)
 
 Re-take (2026-09-24, `results/raw/2026-09-24-dashboard-longctx-v1-s26-android-gpu-retake/`): the GPU ladder measured again in its
 own session of 6 paired rounds reads warm 14.9 / 14.8 / 14.5 tok/s (−0.8 % / −3.0 %) with 4–6 % spreads — the 52 %-spread warm
@@ -72,7 +72,7 @@ own session of 6 paired rounds reads warm 14.9 / 14.8 / 14.5 tok/s (−0.8 % / �
 1. **CPU: the allocated-KV cost is there at 4,096** (−11 % warm, −15 % cold, every round), the Mac leg's E4B CPU read −6 %
    at the same step and −21 % at 8,192; the 8,192 step could not be taken on this phone's RAM. Resident memory 4.0 → 4.7 GiB.
 2. **GPU: flat on the cold ladder, unreadable on the warm one.** The cold iteration — five or four rounds within 5–11 % —
-   reads −3 % / −1 %, the same picture as E2B's GPU (−0 % / −4 %) and K17's empty-cache S26 sweep; GPU prefill falls with
+   reads −3 % / −1 %, the same picture as E2B's GPU (−0 % / −4 %) and an earlier empty-cache S26 sweep; GPU prefill falls with
    the allocation (−24 % at 8,192), as it did for E2B (−32 %) and on the Mac. What this bundle adds is a caveat, not a
    number: a 50–61-token answer makes the per-record rate fragile, and the warm 4,096 cell's 52 % spread is that fragility.
    A GPU Δ for E4B at the 256-token length needs a prompt the model does not refuse.

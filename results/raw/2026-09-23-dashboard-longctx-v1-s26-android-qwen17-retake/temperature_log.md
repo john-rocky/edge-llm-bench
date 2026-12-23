@@ -50,13 +50,13 @@ One row per launch; both iterations share launch telemetry. Wakefulness comes on
 
 ## Stored per-round environment probes
 
-| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal before gate | lane CPU samples |
+| round | probe start JST | probe end JST | mWakefulness | stay_on_while_plugged_in | MemAvailable KiB | battery °C | thermal before gate | CPU samples of other test apps |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 2026-09-23T23:50:20.700200 | 2026-09-23T23:50:22.355623 | Dozing | 0 | 7389708 | 36.0 | 0 | no lane process |
-| 2 | 2026-09-24T00:12:58.242702 | 2026-09-24T00:12:59.996571 | Dozing | 0 | 7422208 | 39.7 | 1 | no lane process |
-| 3 | 2026-09-24T00:38:33.913199 | 2026-09-24T00:38:35.514397 | Dozing | 0 | 7128744 | 37.8 | 0 | no lane process |
-| 4 | 2026-09-24T01:01:02.964053 | 2026-09-24T01:01:04.618663 | Dozing | 0 | 7069688 | 39.8 | 1 | no lane process |
-| 5 | 2026-09-24T01:27:05.015590 | 2026-09-24T01:27:06.556917 | Dozing | 0 | 6834124 | 37.6 | 0 | no lane process |
-| 6 | 2026-09-24T01:50:03.855686 | 2026-09-24T01:50:05.528853 | Dozing | 0 | 7018840 | 40.0 | 1 | no lane process |
+| 1 | 2026-09-23T23:50:20.700200 | 2026-09-23T23:50:22.355623 | Dozing | 0 | 7389708 | 36.0 | 0 | none |
+| 2 | 2026-09-24T00:12:58.242702 | 2026-09-24T00:12:59.996571 | Dozing | 0 | 7422208 | 39.7 | 1 | none |
+| 3 | 2026-09-24T00:38:33.913199 | 2026-09-24T00:38:35.514397 | Dozing | 0 | 7128744 | 37.8 | 0 | none |
+| 4 | 2026-09-24T01:01:02.964053 | 2026-09-24T01:01:04.618663 | Dozing | 0 | 7069688 | 39.8 | 1 | none |
+| 5 | 2026-09-24T01:27:05.015590 | 2026-09-24T01:27:06.556917 | Dozing | 0 | 6834124 | 37.6 | 0 | none |
+| 6 | 2026-09-24T01:50:03.855686 | 2026-09-24T01:50:05.528853 | Dozing | 0 | 7018840 | 40.0 | 1 | none |
 
-Round 1 was sampled before launch 1. Later samples follow round-state entries during the existing 30-second cooldown. A nonzero round-probe thermal status precedes the nominal gate; engine start/end statuses are in the launch table. No display, setting or foreign process was changed. Commands/timestamps: results/r13/round_environment.jsonl; raw files: logs/r13/roundNN_*.stdout.
+Round 1 was sampled before launch 1. Later samples follow round-state entries during the existing 30-second cooldown. A nonzero round-probe thermal status precedes the nominal gate; engine start/end statuses are in the launch table. No display, setting or foreign process was changed.

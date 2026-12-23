@@ -81,7 +81,7 @@ llama.cpp (b8999 `llama-cli -t 4`) — the control arm, `cold-process`:
 |---|---|---|---|---:|---:|
 | Gemma 4 E2B Q4_K_M | 14.2 [12.0–14.3] | 14.3 [13.9–14.7] | 14.4 [14.3–14.4] | +0.7 % | +1.4 % |
 
-(Per-arm ladders on purpose: the public repo carries single-arm facts.)
+(One ladder per arm.)
 
 Re-take (2026-09-24, `results/raw/2026-09-24-dashboard-longctx-v1-s26-android-gpu-retake/`): the GPU ladder measured again in its
 own session of 6 paired rounds reads warm 26.1 / 26.8 / 25.5 tok/s (+2.6 % / −2.6 %) with 6 % / 16 % / 3 % spreads — the two
@@ -91,11 +91,11 @@ cells owed a re-take above are settled there; the reading (no fall beyond spread
 
 1. **The CPU arm pays for the allocated KV on the S26 as it does on the Mac.** Same bundle, same prompt, same 256 output
    tokens: −11 % at 4,096 and −33 % at 8,192 warm (−21 % / −47 % cold), in every round. The Mac leg read −8 % / −22 % for
-   this bundle; catalog row K5 (gemma-3-270m, `--benchmark`) read −43 % on the S26 at 1,280 → 4,096. Resident memory grows
+   this bundle; an earlier sweep (gemma-3-270m, `--benchmark`) read −43 % on the S26 at 1,280 → 4,096. Resident memory grows
    with the allocation here too (2.1 → 4.8 GiB).
 2. **The GPU decode does not show the Mac's fall.** Warm decode is 26.0 / 26.0 / 25.0. The −4 % at 8,192 is inside what this
    session can resolve: two of the three cells have an outlying round, and the 8,192 answers are 93 tokens long, so that
-   rate is taken at a shallower average depth. On the Mac the Metal-backed delegate lost 12 % on this bundle. K17's S26
+   rate is taken at a shallower average depth. On the Mac the Metal-backed delegate lost 12 % on this bundle. An earlier S26
    sweep read the OpenCL GPU flat with an empty cache; this session repeats that reading with a filled ≈1.6K-token prompt.
    GPU **prefill** does track the allocation (−12 % / −32 %), as on the Mac (−18 % at 8,192).
 3. **llama.cpp is the control**: flat within ±1.4 %, so the CPU arm's fall is the runtime's, not the phone's state during

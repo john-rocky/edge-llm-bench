@@ -18,8 +18,8 @@ settings:
 packages:
   mlx-swift-lm:
     url: https://github.com/ml-explore/mlx-swift-lm
-    # Pinned by revision, not `branch: main`. A floating branch is why this checkout and
-    # ~/code/apple-silicon-llm-bench ended up on different loaders (2026-06-09 vs 2026-07-16)
+    # Pinned by revision, not `branch: main`. A floating branch is why two checkouts
+    # ended up on different loaders (2026-06-09 vs 2026-07-16)
     # and why Gemma-4-E2B loaded in one and not the other: only the July revision gives
     # Gemma4Attention the `isKvSharedLayer` branch that skips kProj/vProj/kNorm on the 20
     # KV-shared layers, which is what the shipped checkpoints expect. A benchmark harness
@@ -52,13 +52,12 @@ packages:
   Anemll:
     path: Vendored/Anemll/anemll-swift-cli
   # CoreML-LLM (the CoreML/ANE arm) is OFF by default as of 2026-07-17.
-  #   * It is not one of the engines this tool is being asked to track
+  #   * It is not one of the engines this tool tracks
   #     (LiteRT-LM, llama.cpp, Core AI, MLX, Cactus).
   #   * It is this repo author's own library, which sits badly in a benchmark that
   #     presents itself as neutral.
   #   * Core AI is Apple's successor and covers both the GPU and ANE paths.
-  #   * It only ever built from an unpushed local checkout (the comment this replaces
-  #     pointed at ~/Downloads/CoreML-LLM for an in-tree `.qwen3_06b` preset), which is
+  #   * It only ever built from a local checkout, which is
   #     why a clean clone could not build the app at all.
   # CoreMLRuntime.swift is guarded by `#if canImport(CoreMLLLM)`, so dropping the
   # dependency compiles the arm out; past results in results/raw/ are unaffected.

@@ -48,4 +48,4 @@ A lexical screen is not a semantic review. Flagged records remain visible and do
 
 ## Full-text integrity review
 
-Both distinct full decoded texts were inspected and judged coherent on-task thinking under the session reviewer's ruling. They consume the 256-token budget; a completed capability list is not claimed. SHA identity covers all 40 records (36 in completed rounds, four in incomplete round 7). The per-record lexical screen above remains visible; `results/r9/text_semantic_review.json` maps every record ID to its inspected full-text SHA. The two texts have 814 and 761 alphanumeric characters, respectively.
+Both distinct full decoded texts were inspected and judged coherent on-task thinking. They consume the 256-token budget; a completed capability list is not claimed. SHA identity covers all 40 records (36 in completed rounds, four in incomplete round 7). The per-record lexical screen above remains visible. The two texts have 814 and 761 alphanumeric characters, respectively.

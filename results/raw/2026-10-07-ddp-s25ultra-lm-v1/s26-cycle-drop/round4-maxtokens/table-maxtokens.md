@@ -3,7 +3,7 @@
 Why: an app that does not set a max token count gets the engine's default, not the CLI's; the DDP row
 of this repo (`table.md`, session-0d1cde8d) reports 3689 in its measured process's first cycle at the CLI default
 `--max_num_tokens=1280`. This round measures, on the Galaxy S26 (SM-S942Q, SoC SM8850, Android 16), how the same
-binary's prefill moves with the allocated context and with the cache files, so that the difference can be read.
+binary's prefill moves with the allocated context and with the cache files.
 One cycle per process, not a measurement of the S26.
 
 What ran (`tools/s26_cycle_drop_4.sh`, `steps.log`): hold 02:00:29–02:07:41 JST; screen `mWakefulness=Dozing` before and
@@ -16,8 +16,8 @@ Every process: `--backend=gpu --benchmark=true --benchmark_prefill_tokens=1024 -
 |---|---|---|
 | A | none | the binary left to its default |
 | B | `--max_num_tokens=1280` | the DDP sessions' value (the CLI default) |
-| C | `--max_num_tokens=4096` | the engine's default size when an app sets nothing and the bundle carries no limit (per the launch note; not verified here) |
-| D | none, the two ML Drift cache files removed first | cold start, the shape of the Kotlin test's first run; D1 opened the round and wrote the caches A–C used, D2 closed it |
+| C | `--max_num_tokens=4096` | the engine's default size when an app sets nothing and the bundle carries no limit (not verified here) |
+| D | none, the two ML Drift cache files removed first | cold start; D1 opened the round and wrote the caches A–C used, D2 closed it |
 
 ## Every process (`tools/make_table_maxtokens.py`)
 
@@ -44,7 +44,7 @@ Every process: `--backend=gpu --benchmark=true --benchmark_prefill_tokens=1024 -
 
 ## What the eleven processes show
 
-- **A is not the app's condition.** Without `--max_num_tokens` the binary's settings dump says `max_tokens: 1280` in
+- **A does not reproduce an app that sets no limit.** Without `--max_num_tokens` the binary's settings dump says `max_tokens: 1280` in
   all three A processes and both D processes: in benchmark mode the binary sets the value from the token counts
   (1024 + 256), as its help text says:
 
@@ -57,7 +57,7 @@ Every process: `--backend=gpu --benchmark=true --benchmark_prefill_tokens=1024 -
 ```
 
   So A and B are the same setting here (prefill medians 3991.4 and 3991.1), and the engine default an app gets
-  (the bundle's metadata limit, else 4096 per the launch note) is not reached through this binary; C is the stand-in
+  (the bundle's metadata limit, else 4096, not verified here) is not reached through this binary; C is the stand-in
   for the 4096 case. Whether this bundle's metadata carries a max token count was not read.
 - **1280 → 4096: prefill −20 %, decode flat.** B 3991 → C 3195 tok/s median (−19.9 %), spreads 0.4 % and 1.5 %;
   decode 45.46 → 45.00; TTFT 0.28 → 0.34 s; peak memory 691–697 → 717–761 MB.

@@ -35,7 +35,7 @@ the strings the APK produced on the phone — "Paris", "2", "Blue", "1", "Cold",
 "100". So the APK's conversation path reproduces the reference implementation, and the gate's 6/8
 threshold — fixed before any model ran — conflated *knowledge* (arithmetic, counting, a fact) with
 *garbage detection*, which is what the gate is for (docs/ddp-integration.md). Whether the gate is
-redefined as a coherence check or kept as is (and this model stays red) is an owner decision; the
+redefined as a coherence check or kept as is (and this model stays red) is left open here; the
 threshold was not touched after seeing this data.
 
 ## Later the same day

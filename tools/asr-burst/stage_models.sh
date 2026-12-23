@@ -1,13 +1,13 @@
 #!/bin/bash
 # Put the ten model files of the asr-burst-v1 arms (docs/asr-burst-v1.md) into .build/asr-burst/models/
-# as hardlinks of the copies the lane's earlier rounds downloaded and verified (nothing is downloaded,
+# as hardlinks of the copies the earlier asr-*-v1 runs downloaded and verified (nothing is downloaded,
 # the sources are only read), and write models.lock.json with each file's expected sha256 from the
-# record of that round:
+# record of that run:
 #   LiteRT (B-L1..B-L5): ../edge-llm-bench-wt-asr-litert/.build/asr-litert-app/models/ + models.lock.json
 #     (bytes hashed there = the Hub's LFS sha256 / git blob id, asr-litert-app-v1 stage.sh)
 #   sherpa-onnx (B-A1): the k2-fsa model tar unpacked by asr-sherpa-v1 fetch.sh, files listed with their
 #     sha256 in ../edge-llm-bench-wt-asr-sherpa/.build/sherpa-onnx/LOCK.json (model_files)
-#   parakeet-ctc-0.6b (B-L6): this round's fetch_ctc.sh download + ctc.lock.json (Hub LFS sha256 / git blob id)
+#   parakeet-ctc-0.6b (B-L6): the fetch_ctc.sh download + ctc.lock.json (Hub LFS sha256 / git blob id)
 # A link is the source's own inode: the check here is that the size matches the record and the file
 # was not modified after the record was written; HASH=1 also hashes every file (a few GB: keep it out
 # of a Mac measurement window). The phone checks the pushed bytes against the expected sha256 (setup).

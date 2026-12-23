@@ -14,12 +14,12 @@ Mac Studio M4 Max 128 GB (`Mac16,9`), macOS 27.0 (26A428), 16 cores. Session anc
 (`mlx-swift` Qwen3-0.6B-4bit short-chat, runs=3): warm 559.6 / 559.0 tok/s, cold 560.2,
 thermal nominal — 2 % above the last five Mac sessions' band (527–550 warm; 539.9 on
 2026-09-19), i.e. the machine was not throttled. The Mac was **shared** this afternoon:
-another session ran Xcode builds (`swift-frontend` / `clang` / `xcodebuild` at 100 % on
-3–4 cores) in bursts, a third drove Chrome (renderer bursts of 20–90 %), and the system's
+Xcode builds (`swift-frontend` / `clang` / `xcodebuild` at 100 % on
+3–4 cores) ran in bursts, Chrome ran (renderer bursts of 20–90 %), and the system's
 `Storage` extension ran 20–90 % bursts throughout. Every launch samples foreign processes
 ≥ 20 % CPU before and after into `provenance.hostBefore/After.others`; NOTES.md lists them
 per cell and says which cells were re-taken because of them. `pmset -g therm` reported no
-CPU speed limit at any launch. A background download of this session's own (24 threads,
+CPU speed limit at any launch. A background download (24 threads,
 `Python:63%` at the first SmolVLM2 CPU launch) was paused for the rest of the pass.
 
 ## Instrument
@@ -55,7 +55,7 @@ wheel's own `libLiteRtMetalAccelerator.dylib` and logs `Initializing Metal-based
 
 LiteRT-LM `main` at `1dadd00c2a2363f275e713cfebab5fa9b96c6226` (2026-09-17
 15:50 -0700, "Update dependencies of litert_lm") — the same worktree as the asr-rtf-v1
-runner (`~/code/litert-lm-1dadd00c-wt`, detached). Build:
+runner (detached). Build:
 `bazelisk build //runtime/engine:litert_lm_advanced_main`, bazel 7.6.1 (`.bazelversion`
 via bazelisk 9.2.0), Xcode 27.0 (27A266a), `.bazelrc` defaults (`-c opt`, macOS config),
 12:41–12:44 JST, 5,384 actions; the first link failed on the LFS pointer files under
@@ -80,11 +80,11 @@ text cells is untouched. Every record stamps
 
 | repo | file | sha256 (= the Hub's LFS sha256) | where it came from |
 |---|---|---|---|
-| `litert-community/SmolVLM2-500M` | `SmolVLM2-500M.litertlm` | `b808b328…60ad0` | local archive copy (`/Volumes/HD-SGDA/…/tokenizer_parity_20260830/fixed/`), sha256 verified against the Hub API before use (`hfRevision: local`) |
-| `litert-community/LFM2.5-VL-450M` | `LFM2.5-VL-450M_int4_fixB.litertlm` | `6854cd96…bf6033` | local archive copy (`…/lfm25vl_work/out_fixb/`), verified the same way |
-| `litert-community/LFM2.5-VL-1.6B` | `LFM2.5-VL-1.6B_int4_fixB.litertlm` | `79ca9db8…bd565c` | local archive copy (`…/lfm25vl_work/out_fixb/`), verified the same way |
+| `litert-community/SmolVLM2-500M` | `SmolVLM2-500M.litertlm` | `b808b328…60ad0` | local copy, sha256 verified against the Hub API before use (`hfRevision: local`) |
+| `litert-community/LFM2.5-VL-450M` | `LFM2.5-VL-450M_int4_fixB.litertlm` | `6854cd96…bf6033` | local copy, verified the same way |
+| `litert-community/LFM2.5-VL-1.6B` | `LFM2.5-VL-1.6B_int4_fixB.litertlm` | `79ca9db8…bd565c` | local copy, verified the same way |
 | `litert-community/gemma-4-E2B-it-litert-lm` | `gemma-4-E2B-it.litertlm` | `18193810…9a63c` | HF cache snapshot `b3ca0d2f` (the dashboard's file) |
-| `litert-community/InternVL3-1B` | `InternVL3-1B.litertlm` | — | **not staged**: the Hub was throttled to 0.2 MB/s from this host all afternoon and no local copy matched the published sha256 (four archived copies are earlier exports) — SKIPPED |
+| `litert-community/InternVL3-1B` | `InternVL3-1B.litertlm` | — | **not staged**: the Hub was throttled to 0.2 MB/s from this host all afternoon and no local copy matched the published sha256 — SKIPPED |
 | `litert-community/Qwen2-VL-2B` | `Qwen2-VL-2B.litertlm` | — | not staged, same reason — SKIPPED |
 
 The `HF_SHA256SUMS` used for the verification (`sha256  repo  file` from

@@ -25,7 +25,7 @@ The program cache file grows by about 530 MB per call in process 2 (the weight c
 each subgraph: prefill_1024 … prefill_2 (16,775–25,703 delegated nodes) fail at `ml_drift/cl/inference_context.cc:297`,
 prefill_1 (2,070 nodes) and decode (2,124 nodes) load. The iPhone 17 Pro (Metal) consoles are linked from #4178.
 
-\* Another lane's SwiftPM clone (git pack indexing, CPU) may have overlapped 20:47:08–20:47:45, the first 37 s of 0.18.0's
-process 1 (it started before the window, without the quiet wait; reported by that lane at 21:0x). Only that wall time can be
-affected; every later run fell in 20:47:45–20:53:23, when that lane only downloaded (git-lfs, about 1 % CPU). The counts and
+\* A SwiftPM clone on the same Mac (git pack indexing, CPU) may have overlapped 20:47:08–20:47:45, the first 37 s of 0.18.0's
+process 1 (it started before the window). Only that wall time can be
+affected; every later run fell in 20:47:45–20:53:23, when the clone only downloaded (git-lfs, about 1 % CPU). The counts and
 file sizes do not depend on CPU load.

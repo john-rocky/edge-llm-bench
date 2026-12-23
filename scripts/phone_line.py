@@ -10,8 +10,8 @@ here, so each question has one answer:
 - keeper_waits(): is a line entry's keeper alive and waiting;
 - names_pid(): does a hold name this pid;
 - update_hold(): write keys into a hold, only while it names this pid, in the file that was read (never a new file: a
-  hold another lane has taken meanwhile is not touched);
-- job_record(): the `job` record a hold carries, from which the lanes' hold tool (device_hold.dead_hold) tells whether
+  hold another process has taken meanwhile is not touched);
+- job_record(): the `job` record a hold carries, from which the hold tool (device_hold.dead_hold) tells whether
   anything of a sitting that died still runs;
 - Run: a command that uses the phone, in a session of its own, which starts only once its process group is in the hold
   and of which nothing is left when the run is over.
@@ -142,8 +142,8 @@ def keeper_waits(entry, hold, written=None):
 # ---------------------------------------------------------------- the hold
 
 def read_hold(path):
-    """None = no hold; {} = a hold no pid can be read from (an unowned legacy hold); dict = an owned hold (the sibling
-    lanes' device_hold.py format: {pid, script, device, started, job})."""
+    """None = no hold; {} = a hold no pid can be read from (an unowned legacy hold); dict = an owned hold (the
+    device_hold.py format: {pid, script, device, started, job})."""
     if not path or not os.path.exists(path):
         return None
     try:
@@ -166,7 +166,7 @@ def update_hold(path, pid, fields, drop=()):
     gone, is not a JSON object or names another pid is left as it is.
 
     The write goes into the very file that was read, in one write (padded with spaces to the old length): between the
-    read and the write the hold may have been removed and taken by another lane, whose hold is another file at the same
+    read and the write the hold may have been removed and taken by another process, whose hold is another file at the same
     path. Replacing the path (a temp file and os.replace) would put this sitting's hold back over theirs."""
     try:
         fd = os.open(path, os.O_RDWR)

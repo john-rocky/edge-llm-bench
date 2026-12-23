@@ -17,7 +17,7 @@ writing; sets the ceiling for what is possible on iPhone today.
 
 - Newest A-series silicon — sets the ceiling for what is possible on iPhone today.
 - Largest RAM budget in the iPhone lineup at release — most permissive jetsam threshold.
-- Apple Intelligence-capable: `PrivateFoundationModelsApple` / Apple FM
+- Apple Intelligence-capable: the Foundation Models arm
   runs through the same harness once iOS 26.x ships the relevant API.
 
 ## Build
@@ -31,7 +31,7 @@ open BenchmarkApp.xcodeproj
 
 ## Results
 
-See the runtime/model rows in [`../RESULTS.md`](../RESULTS.md) filtered to `iPhone 17 Pro`.
+See the runtime/model rows in [`../results/summary/`](../results/summary/) filtered to `iPhone 17 Pro`.
 
 ## Thermal admission for charts (2026-08-26)
 

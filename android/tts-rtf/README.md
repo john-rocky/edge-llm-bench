@@ -38,24 +38,19 @@ the records.
 
 ## Fast-graph recipe row (`recipe=mtp-folded-int8-codec-split`, docs/tts-rtf-v1.md)
 
-Repeat the build steps on `a1f5edf` with the sample's fast-path commit `50fb1674`. The commit comes from
-a local clone with the `qwen3-tts-fast-path` branch. Set `FAST_SOURCE` to the absolute path to that clone.
-The cherry-pick stays local. Push the three fast graphs to the device next to the
-default set, following that branch's `install_to_device.sh`
-(`mtp_folded_int8.tflite` goes to filesDir as `mtp_folded.tflite`). The same build runs
-both Android configurations. The driver moves the fast files aside for the default configuration.
+This row needs a change to the sample app that is not published, so it cannot be
+repeated from public sources. With that change in the app, the build steps are the
+ones above, and the same build runs both Android configurations: the driver moves the
+fast files aside for the default configuration. The three fast graphs are on the Hub;
+they go next to the default set (`mtp_folded_int8.tflite` goes to filesDir as
+`mtp_folded.tflite`). The driver ran with
+`--pause 120 --interleave --wait-uncapped --warmup-rounds 1`.
 
 ```bash
-git -C "$LITERT_SAMPLES" fetch "$FAST_SOURCE" qwen3-tts-fast-path
-git -C "$LITERT_SAMPLES" worktree add --detach "$WORKTREE_ROOT/litert-samples-qwen3tts-fast-wt" a1f5edf3948e9575824bf6ea568fc90ad6a8fef0
-cd "$WORKTREE_ROOT/litert-samples-qwen3tts-fast-wt" && git cherry-pick 50fb167438ab3bb1ff1d6f55d2708aa5cdd5c1b3
-cd compiled_model_api/text_to_speech_lm/kotlin_cpu/android   # then the patch / harness copy / build / install lines above
 M="$BENCH/.build/tts-models/Qwen3-TTS-12Hz-0.6B-Base"
 HF_HUB_DISABLE_XET=1 hf download litert-community/Qwen3-TTS-12Hz-0.6B-Base codec_partA.tflite mtp_folded_int8.tflite codec_partB.tflite --revision 528cca7d2ddf6f5c1e1127f24a7f8786f80fa6e8 --local-dir "$M"
 for p in "mtp_folded_int8.tflite mtp_folded.tflite" "codec_partA.tflite codec_partA.tflite" "codec_partB.tflite codec_partB.tflite"; do
   adb -s <serial> push "$M/${p%% *}" /data/local/tmp/${p##* }; adb -s <serial> shell chmod 644 /data/local/tmp/${p##* }
   adb -s <serial> shell run-as com.google.ai.edge.examples.text_to_speech_lm cp /data/local/tmp/${p##* } files/${p##* }
   adb -s <serial> shell rm /data/local/tmp/${p##* }; done
-cd "$BENCH" && TTS_ANDROID_APP_DIR="$WORKTREE_ROOT/litert-samples-qwen3tts-fast-wt/compiled_model_api/text_to_speech_lm/kotlin_cpu/android" \
-  scripts/tts_rtf_android.py matrices/tts-rtf-v1.cells --campaign <campaign> --serial <serial> --pause 120 --interleave --wait-uncapped --warmup-rounds 1
 ```

@@ -19,7 +19,7 @@
 # Text check before the sitting: these two files' rows of matrices/lfm2-qwen35-s26-textcheck-pregpu-current-android.cells.
 # Run from the repo root with the phone reserved for the whole run (the job does not reserve or free it):
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/lfm2-qwen35-s26-pregpu-current-lfm2-26b-exp-android.cells --suffix lfm2-26b-exp --once --hold-held-by <pid that reserved the phone> --no-post
-# The campaign name holds `dashboard`; the page reads this file's rows only once the dashboard lists this file.
+# The campaign name holds `dashboard`; the dashboard reads this file's rows only once it lists this file.
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 # litert-community/LFM2-2.6B-Exp at 55c4a709012ca47675015c7e8c97bf8f40693a1e:
 #   LFM2-2.6B-Exp_int4.litertlm 1,529,692,160 B, sha256 9937e371bdc57fc57086de63f4d4cce93473a4d2991f095a6badeeb5fda5d8ca

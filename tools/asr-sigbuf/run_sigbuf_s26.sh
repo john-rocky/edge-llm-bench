@@ -1,6 +1,6 @@
 #!/bin/bash
 # Galaxy S26 driver of asr-sigbuf-v1 (docs/asr-sigbuf-v1.md): the litert-samples speech_recognition check
-# builds of the TdtDecoder change. asr-npu-v1's driver (tools/asr-npu/run_npu_s26.sh) with this round's
+# builds of the TdtDecoder change. asr-npu-v1's driver (tools/asr-npu/run_npu_s26.sh) with its own
 # packages, files and runs; nothing here waits for a cool-down beyond the test's own ceiling wait.
 #
 #   run_sigbuf_s26.sh setup [npu]       # the three debug APKs (or the .npu one); models, WAVs and encoder outputs into

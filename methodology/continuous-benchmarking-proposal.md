@@ -1,7 +1,6 @@
-# Continuous competitive benchmarking — a strawman
+# Continuous benchmarking
 
-Status: PROPOSAL (2026-07-20). Nothing here is built; it exists so the design conversation
-starts from something concrete. The measurement layer it schedules is real and shipped
+Status: design notes (2026-07-20). The measurement layer they schedule is real and shipped
 (see README + `results/raw/*/SUMMARY.txt` audit trails).
 
 ## What exists today vs. what "continuous" adds
@@ -30,7 +29,7 @@ The scheduler's job is to encode the rules we currently enforce by hand:
 - **Serialized device access**: one queue per device; deep-context / sustained tasks
   block the queue for their full duration (the LiteRT teardown-hang and jetsam-spin
   lessons say never overlap).
-- Cadence strawman: anchors + a small rotating payload nightly per device; the full
+- Cadence: anchors + a small rotating payload nightly per device; the full
   7-arm × 5-axis matrix weekly; energy (battery-limited) weekly on a rotation.
 
 Runner hardware: one Mac (self-hosted runner) per device pool, devices on Wi-Fi
@@ -73,16 +72,4 @@ thermal gating, battery-delta energy, pinned artifacts, one-harness quality) tra
 the driver layer (`devicectl`, `phys_footprint`, battery API) does not — Android needs
 `adb`-based equivalents and its own memory/energy semantics. Proposal: keep this repo
 Apple-native, stand up a sibling harness for Android sharing the JSONL schema +
-render/chart layer, and let the dashboard merge the two. Sizing that is its own
-conversation — flagging it now so the gap is a decision, not a surprise.
-
-## Open questions (the actual agenda)
-
-1. Where does the runner live — our hardware, a device lab, or both (cross-lab anchors
-   would also measure lab-to-lab variance)?
-2. Cadence/cost envelope per device per week (battery cycles are the scarce resource).
-3. Alert routing: who gets the weekly digest; what threshold pages a human.
-4. Android: sibling harness owner and its first engine trio.
-5. Model set governance: who decides which models/builds enter the matrix (the
-   best-usable-build rule needs an owner once vendors start shipping swaps like the
-   07-09 CQ4 replacement).
+render/chart layer, and let the dashboard merge the two.

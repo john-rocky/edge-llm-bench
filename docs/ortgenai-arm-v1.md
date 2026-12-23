@@ -19,11 +19,11 @@ of `onnx-community/Qwen3-{0.6B,1.7B,4B}-ONNX`, the dashboard's two text tasks
 "Regime" below): warm runs headline on the Mac, cold on Android. Gemma 4 E2B / E4B rows stay in
 the cells file as `exclude=no-published-genai-model-official-builder-routes-gemma4-to-moe`:
 no published GenAI folder for them, and the official model builder routes Gemma
-4 to its MoE path (the lane's check, 2026-10-07).
+4 to its MoE path (checked 2026-10-07).
 
 Not run in v1: the Android and iPhone GPU / NPU. The release AAR and XCFramework
-are CPU builds and the published folders are CPU, WebGPU and CUDA builds; the
-lane found no published route for them (not verified beyond that check).
+are CPU builds and the published folders are CPU, WebGPU and CUDA builds; no
+published route for them was found (not verified beyond that check).
 
 ## Pins and sources
 
@@ -333,7 +333,7 @@ BENCH_CPU_MASK= ./bench matrix matrices/dashboard-ortgenai-v1.cells --platform a
 `ORTGENAI_SMOKE=<note>` stamps a Mac run as a smoke instead of a measurement;
 `--dry-run` on the driver shows each run, the folder's cache state and its label.
 
-Lever runs (speed ladder, not dashboard cells): `--overlay '<JSON object>'` on the Mac driver
+Tuning runs (not dashboard cells): `--overlay '<JSON object>'` on the Mac driver
 merges the object into the folder's `genai_config.json` (a dict merges key by key, any other
 value replaces, e.g. `{"model": {"decoder": {"session_options": {"intra_op_num_threads": 12}}}}`
 or a whole `provider_options` list) in a copy of the folder — every file an APFS clone of its
@@ -356,7 +356,7 @@ published, at the engine's default threads.
 ## Android CPU prefill: the GQA flash path (2026-10-08)
 
 On the Galaxy S26 the CPU EP's 1K prefill is 50 s for 1,338 tokens (26.6 tok/s)
-against 362 tok/s on the 19-token short-chat prompt (round r2 / r2b / r2c records,
+against 362 tok/s on the 19-token short-chat prompt (records:
 `results/raw/2026-10-07-ortgenai-{smoke,diag}-s26-android/`,
 `results/raw/2026-10-08-ortgenai-l2probe-s26-android/`). Cause, measured on the
 device: bionic's `sysconf(_SC_LEVEL2_CACHE_SIZE)` returns 0, the Android build of
