@@ -462,7 +462,7 @@
           "url": "https://github.com/microsoft/onnxruntime-genai/releases/download/v0.17.0/onnxruntime-genai-ios-0.17.0.zip",
           "sha256": "699697a1cf0699978083478a028857c188814f027a41b100dad1116cf45ce6cb"
         },
-        "status": "not wired: the app adapter and catalog entries come with the iPhone round; the matrices/dashboard-ortgenai-v1.cells ios rows are disabled until then"
+        "status": "wired since 2026-10-08: the app's adapter and catalog entries run the ios rows of matrices/dashboard-ortgenai-v1.cells"
       },
       "release": "v0.17.0 published 2026-09-28T06:15:36Z (GitHub release digests, checked 2026-10-08); PyPI onnxruntime-genai 0.17.1 is the Mac package",
       "models": {
@@ -487,7 +487,7 @@
         "mlx-lm"
       ],
       "doc": "docs/dashboard-cells-v1.md, \"MLX in two versions in one session (mlx-lm, 2026-12-23)\"",
-      "note": "Python MLX on the Mac GPU (Metal), the arm a newer MLX core release is measured with beside the pinned one in the same session (cells beside=<version>; the newer release's entry is in ops/beside-pins.json). engine_version is the MLX core release (the mlx and mlx-metal packages); mlx-lm stays 0.32.2 in both environments, so the two rows differ in the core alone. The Swift arm (mlx-swift-lm above) is a separate arm: mlx-swift 0.33.0 carries MLX core 0.32.5. scripts/mlxlm_mac.py refuses to run unless the interpreter's mlx, mlx-metal and mlx-lm versions and the sha256 of every engine_libraries file equal this entry.",
+      "note": "Python MLX on the Mac GPU (Metal), the arm a newer MLX core release is measured with beside the pinned one in the same session (cells beside=<version>; the newer release's entry is in ops/beside-pins.json). engine_version is the MLX core release (the mlx and mlx-metal packages); mlx-lm stays 0.32.2 in both environments, so the two rows differ in the core alone. The Swift arm (mlx-swift-lm above) is a separate arm: mlx-swift 0.33.0 carries MLX core 0.32.4. scripts/mlxlm_mac.py refuses to run unless the interpreter's mlx, mlx-metal and mlx-lm versions and the sha256 of every engine_libraries file equal this entry.",
       "mac": {
         "engine_version": "0.32.5",
         "runner": "scripts/mlxlm_mac.py (the venv's interpreter; MLXLM_PYTHON names another)",
