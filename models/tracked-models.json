@@ -7132,6 +7132,7 @@
      "answers": {
       "cpu": {
        "result": "fail",
+       "note": "made for a GPU and asked on a CPU: this says nothing about the file, which waits for its answer check on a GPU",
        "right": 4,
        "usable": false,
        "on": "Linux x86_64",

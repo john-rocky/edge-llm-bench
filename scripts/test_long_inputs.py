@@ -67,7 +67,28 @@ class Lists(unittest.TestCase):
             arm = {t: sorted((r[1], r[2], opts(r).get("backend", ""), opts(r).get("engine-build", "")) for r in runs_of(text)
                              if r[3].startswith(t)) for t in ("native-benchmark-", "long-context-")}
             self.assertEqual(arm["native-benchmark-"], arm["long-context-"], name)
-            self.assertGreaterEqual(len({a[0] for a in arm["long-context-"]}), 3 if "-mac-" in name else 2, name)
+            # a file that is too short for a length keeps its row, excluded
+            short = {r[1] for r in rows_of(text) if opts(r).get("exclude", "").startswith("bundle-kv-")}
+            self.assertGreaterEqual(len({a[0] for a in arm["long-context-"]} | short), 3 if "-mac-" in name else 2, name)
+
+    def test_a_newer_file_that_waits_for_its_answers(self):
+        """The phone's rows keep the older file, by its commit, as the weekly ones do; once the newer one passed, they run that."""
+        d = copy.deepcopy(self.d)
+        m = next(m for m in d["models"] if m["id"] == li.MODELS[0][0])
+        m.pop("beside", None)
+        f = li.arms(m, li.MODELS[0][1], "android", ml)[0][2]
+        f = next(x for x in m["files"] if ml.ref_of(x) == ml.ref_of(f))
+        old, answers = copy.deepcopy(f), f["answers"]
+        f.update(sha256="b" * 64, revision="c" * 40, answers={})
+        m["beside"] = [{"old": old, "new": ml.ref_of(f), "since": "2026-12-24"}]
+        with patch.object(li, "FILES", {**li.FILES, "b" * 64: li.FILES.get(old["sha256"], (32770, 1, (1,))), old["sha256"]: (32770, 1, (1,))}):
+            for passed, revision in ((False, old["revision"]), (True, "c" * 40)):
+                f["answers"] = answers if passed else {}
+                with self.subTest(passed=passed):
+                    text = "\n".join(t for p, t in li.lists(d, ml).items() if p.name.endswith(f"s26-4k-{m['id']}.cells"))
+                    mine = [r for r in runs_of(text) if r[1] == "litert-lm"]
+                    self.assertTrue(mine)
+                    self.assertEqual({(opts(r)["file"], opts(r)["revision"]) for r in mine}, {(old["file"], revision)})
 
     def test_every_long_row_of_a_phone_has_the_battery_stop_and_no_other_list_has(self):
         for name, text in self.lists.items():

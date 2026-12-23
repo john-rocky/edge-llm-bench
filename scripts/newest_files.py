@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""The newest file of a tracked model gets measured without a person. For a daily job:
+
+    python3 scripts/newest_files.py [--dry-run]
+
+It asks Hugging Face for the content (sha256) of each file the Android phones run; a name alone says nothing. For a file
+with new content, or a new name with the same bits in the same repository, and for a file made for a Mac's GPU (its name says
+so: model_list.gpu_form) that has no speed from a Mac yet, new or not, it
+
+  1. gets the answer check of that file going: here, or in the queue of the machine that a setting names;
+  2. once the check has passed, writes the file's rows beside those of the older one, for the next week of the cloud phones
+     and the next night of the attached ones (scripts/newer_files.py says when the older one leaves); a file for a Mac's GPU
+     gets rows in the Mac's week alone, until it has its first speed;
+  3. prints one line for each of found, passed and did not pass, and adds it to newest-files-news.txt. Only "did not pass",
+     "not judged", "no answer" and "no speed" need a person.
+
+A second start tells and queues nothing twice (newest-files.json remembers). When Hugging Face does not answer it says so, and
+ends with 1. It commits nothing: `git status` shows the changed lists and the new answer records.
+
+Two settings, in ops/local-paths.json or as environment variables. Without them the check runs here.
+
+  answer_queue    BENCH_ANSWER_QUEUE     the command that puts a check into a queue. {command} is the check, to run in a clone
+                                         of this repository; {name}, {memory_gb} and {disk_gb} describe it
+  answer_collect  BENCH_ANSWER_COLLECT   the command that brings the finished records into the folder {folder}
+
+    python3 scripts/newest_files.py ask RUNTIME ORG/REPO/FILE --revision COMMIT --sha256 SHA256
+
+is that check for one file: download, ask, delete. The record goes to results/answer-check/<today>. It needs the runtime of
+the check (litert-lm-api from PyPI, or llama-server) in the version that environment.lock.json names.
+
+docs/model-list.md, "Every day, without a person".
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import datetime
+import fcntl
+import hashlib
+import http.client
+import importlib.metadata
+import json
+import math
+import os
+import re
+import shlex
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answer_check
+import litertlm_context
+import long_inputs
+import model_bits
+import model_files
+import model_list as ml
+import newer_files
+
+ROOT = ml.ROOT
+SETTINGS = ROOT / "ops" / "local-paths.json"
+ANSWERS = ROOT / "results" / "answer-check"
+CHECK_MINUTES = 40  # for the check of one file here, in a daily start: a large file on a busy computer takes hours
+NO_SPEED_DAYS = 14  # a file whose rows gave no speed for so long leaves its place in the Mac's week to the next one
+LATE_DAYS = 3       # a check that gave no answer for so long needs a look at its machine
+REF = re.compile(r"[\w-][\w.-]*(/[\w-][\w.-]*){2,}")     # a Hub name goes into a command line: nothing else may be in it
+
+
+class Failed(Exception):
+    """A step did not work; the next start tries it again."""
+
+
+def setting(key: str) -> str:
+    if value := os.environ.get("BENCH_" + key.upper()):
+        return value
+    try:
+        value = json.loads(SETTINGS.read_text()).get(key, "")
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError, AttributeError) as e:
+        raise Failed(f"{SETTINGS} cannot be read ({type(e).__name__})") from None
+    return value if isinstance(value, str) else ""
+
+
+def run(template: str, what: str, **values) -> None:
+    """A command of the settings, without a shell: each {word} stays inside the argument it stands in."""
+    argv = [re.sub(r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), x) for x in shlex.split(template)]
+    try:
+        r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=1800)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Failed(f"{what}: {type(e).__name__}: {str(e)[:200]}") from None
+    if r.returncode:
+        raise Failed(f"{what} ended with {r.returncode}: {' | '.join(r.stdout.strip().splitlines()[-3:])[-300:]}")
+
+
+# ---------------------------------------------------------------- the check of one file
+def engine_missing(runtime: str, server: str) -> str:
+    """Why this computer cannot ask a file of this runtime, "" when it can. Asked before the download: a check without its
+    engine would leave a record that says the file failed."""
+    lock = json.loads((ROOT / "environment.lock.json").read_text())["arms"]
+    if runtime == "litert-lm":
+        want = lock["litert-lm"]["android"]["tag"].removeprefix("v")
+        try:
+            have = importlib.metadata.version("litert-lm-api")
+        except importlib.metadata.PackageNotFoundError:
+            have = "not installed"
+        return "" if have == want else f"litert-lm-api is {have}, the list's files are asked with {want}: pip install litert-lm-api=={want}"
+    if runtime == "llama.cpp":
+        want = lock["llama.cpp"]["tag"].removeprefix("b")
+        try:
+            said = subprocess.run([server, "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            said = ""
+        have = re.search(r"\b(?:build:? |b)(\d+)", said)
+        return "" if have and have[1] == want else (f"llama-server is {'build ' + have[1] if have else 'not here'}, the list's files are "
+                                                    f"asked with b{want}: github.com/ggml-org/llama.cpp/releases, then --llama-server PATH")
+    return f"no check of a {runtime} file from here: scripts/answer_check.py"
+
+
+def download(ref: str, revision: str, sha256: str, to: Path) -> Path:
+    org, repo, name = ref.split("/", 2)
+    path, digest = to / name.rsplit("/", 1)[-1], hashlib.sha256()
+    with model_bits.open_hub(f"{model_bits.HUB}/{org}/{repo}/resolve/{revision}/{urllib.parse.quote(name)}") as r, open(path, "wb") as out:
+        size = int(r.headers.get("Content-Length") or 0)
+        if size and shutil.disk_usage(to).free < 2.3 * size:    # the file and the caches the engine writes beside it
+            raise Failed(f"{to} has no room for {ref} ({size / 1e9:.1f} GB and as much again for the engine's caches)")
+        while block := r.read(1 << 22):
+            digest.update(block)
+            out.write(block)
+    if digest.hexdigest() != sha256:
+        raise Failed(f"{ref} at {revision[:12]}: the download has sha256 {digest.hexdigest()[:12]}, not {sha256[:12]}")
+    return path
+
+
+def answers(argv: list[str], minutes: float | None) -> tuple[int, str]:
+    """Run a check -> its exit code and text. Past `minutes` it is stopped with all it started: llama-server is a program of its own."""
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
+    try:
+        said = p.communicate(timeout=minutes and minutes * 60)[0]
+    except BaseException as e:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise Failed(f"no end after {minutes:g} minutes here: `answer_queue` gives the check to another computer") from None
+        raise
+    return p.returncode, said
+
+
+def ask(runtime: str, ref: str, revision: str, sha256: str, server: str, backend: str = "cpu", minutes: float | None = None) -> Path:
+    """Download the file, ask it the four questions, delete it -> the record's path. Failed when there is no record: a computer
+    that could not ask says nothing about the file."""
+    if why := engine_missing(runtime, server):
+        raise Failed(why)
+    out = ANSWERS / datetime.date.today().isoformat()
+    before = set(out.glob("*.json"))
+    with tempfile.TemporaryDirectory(prefix="newest-file-") as tmp:
+        try:
+            path = download(ref, revision, sha256, Path(tmp))
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            raise Failed(f"{ref}: not downloaded ({type(e).__name__}: {str(e)[:160]})") from None
+        code, said = answers([sys.executable, str(ROOT / "scripts" / "answer_check.py"), runtime, str(path), "--ref", ref, "--out", str(out),
+                              "--llama-server", server, "--backend", backend], minutes)
+    made = [p for p in out.glob("*.json") if p not in before and json.loads(p.read_text()).get("sha256") == sha256]
+    if not made:
+        raise Failed(f"{ref}: the check ended with {code} and left no record: {' | '.join(said.strip().splitlines()[-2:])[-300:]}")
+    return made[0]
+
+
+# ---------------------------------------------------------------- the day
+def bring(pending: dict[str, dict]) -> int:
+    """Take the finished records of the files that wait for one into results/answer-check -> how many."""
+    command = setting("answer_collect")
+    if not command or not pending:
+        return 0
+    count = 0
+    with tempfile.TemporaryDirectory(prefix="newest-files-") as tmp:
+        run(command, "answer_collect", folder=tmp)
+        for path in sorted(Path(tmp).rglob("*.json")):
+            try:
+                r = json.loads(path.read_text())
+                waits = pending.get(r["sha256"])
+                day = datetime.date.fromisoformat(r["date"]).isoformat()
+                if not waits or (r["ref"], r["runtime"]) != (waits["ref"], waits["runtime"]) or answer_check.verdict(r) == "not loaded":
+                    continue
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                continue    # not a record of a check
+            to = ANSWERS / day / re.sub(r"[^\w.-]+", "_", path.name)
+            if not to.exists():
+                to.parent.mkdir(parents=True, exist_ok=True)
+                to.write_text(path.read_text())
+                count += 1
+    return count
+
+
+def save(path: Path, state: dict) -> None:
+    new = path.with_name(path.name + ".new")
+    new.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+    os.replace(new, path)
+
+
+def words(f: dict) -> str:
+    return f"{newer_files.ref_of(f)} (commit {f['revision'][:12]}, sha256 {f['sha256'][:12]}, {f['bytes'] / 1e9:.2f} GB)"
+
+
+def where(d: dict, m: dict, ref: str) -> str:
+    """Where a newer file that passed runs beside the older one."""
+    job = next((j for j in ml.week("android", d)["jobs"] if j["model"] == m["id"]), {})
+    places = [x for x, runs in (("the next week of the cloud phones", any(x["new"] == ref and x["room"] for x in job.get("newer", []))),
+                                ("the next night of the attached phones", ref in ml.night_pairs(d, m))) if runs]
+    return f"it runs beside the older file in {' and in '.join(places)}" if places else "no phone has rows or room for both files"
+
+
+def where_first(d: dict, m: dict, f: dict) -> str:
+    if newer_files.ref_of(f) not in [x["ref"] for x in m.get("first_run", [])]:
+        return "the Mac's week runs it"
+    return "it runs in the next week of the Mac" if newer_files.ref_of(f) in ml.first_rows(d).get(m["id"], []) else \
+        f"the Mac's week has {ml.FIRST_RUNS} such files already, it runs after them"
+
+
+def unended(f: dict) -> str:
+    """How many answers of a file the token limit ended."""
+    def cut(path: Path) -> int:
+        r = json.loads(path.read_text()) if path.is_file() else {}
+        return sum(answer_check.was_cut(r, x, want) for x, (_, want) in zip(r.get("answers") or [], answer_check.QUESTIONS))
+    count = max(cut(ROOT / a["record"]) for a in f["answers"].values())
+    return f", {'one answer was' if count == 1 else f'{count} answers were'} cut at the limit of {answer_check.LIMIT} tokens" if count else ""
+
+
+def start_check(f: dict, one: dict, today: str, server: str) -> None:
+    """Queue the check of a file, or run it here."""
+    ref, queue = newer_files.ref_of(f), setting("answer_queue")
+    if not REF.fullmatch(ref):
+        raise Failed(f"{ref!r}: a name with other signs than letters, digits, '.', '_' and '-' goes into no command: ask it by hand")
+    if len(ml.shards(f)) > 1:
+        raise Failed(f"{ref}: a file in {len(ml.shards(f))} parts is asked by hand: scripts/answer_check.py")
+    if not queue:
+        print(f"asks {ref} here", flush=True)
+        ask(f["runtime"], ref, f["revision"], f["sha256"], server, minutes=CHECK_MINUTES)
+        return
+    gb = f["bytes"] / 1e9
+    run(queue, "answer_queue", name=f"answer-check-{f['sha256'][:12]}", memory_gb=math.ceil(1.5 * gb + 4), disk_gb=math.ceil(2.3 * gb + 1),
+        command=shlex.join(["python3", "scripts/newest_files.py", "ask", f["runtime"], ref, "--revision", f["revision"], "--sha256", f["sha256"]]))
+    one["asked"] = today
+
+
+def context_of(f: dict) -> tuple[int, int, tuple[int, ...]]:
+    """What models/context-lengths.json holds of a LiteRT-LM file, read from the Hub at the file's commit without a full download."""
+    r = litertlm_context.summary(litertlm_context.read(model_bits.HubFile(f["repo"], f["file"], f["revision"], f["bytes"])))
+    if not r["limit"]:
+        raise ValueError("it states no length")
+    return r["limit"], r["kv_bytes_per_token"], tuple(r["prefill"])
+
+
+def day(a, today: str) -> int:
+    kept = json.loads(a.state.read_text()) if a.state.exists() else {}
+    state = copy.deepcopy(kept)
+    known, d = json.loads(model_files.BITS_FILE.read_text()), ml.load()
+    try:
+        model_bits.hub_json(f"models/{next(m for m in d['models'] if not m.get('retired'))['base']}")
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        print(f"Hugging Face did not answer ({type(e).__name__}: {str(e)[:160]}). Nothing was read and nothing changed; the next start asks again.")
+        return 1
+    well, news = True, []
+
+    def stopped(why) -> None:
+        nonlocal well
+        print(f"not done: {why}")
+        well = False
+
+    if not a.dry_run:
+        try:
+            answered = {sha for _, sha, _ in ml.records()}      # and not what was told: a list that was not committed lost its records
+            if n := bring({sha: x for sha, x in state.items() if x.get("asked") and sha not in answered}):
+                print(f"{n} answer record{'s' if n > 1 else ''} came in")
+                ml.records.cache_clear()
+        except Failed as e:
+            stopped(e)
+    ml.read_answers(d)
+    d, said, read = ml.newer(d, today, known, a.raw)
+    print("\n".join(said) or "no newer file")
+    listed = {newer_files.ref_of(f): f["sha256"] for m in ml.load()["models"] for f in m["files"]}
+    files = {newer_files.ref_of(f): f["sha256"] for m in d["models"] for f in m["files"]}
+    renewed = {ref for ref, sha in listed.items() if files.get(ref, sha) != sha}
+    followed = {x["ref"] for m in d["models"] if not m.get("retired") for x in m.get("follow", []) if "mac" in x["on"]}
+    shas, ids = ml.mac_speeds()
+
+    def first_runs() -> None:
+        ml.first_runs(d, lambda f, day: f["sha256"] in shas or ids.get(ml.follow_id(newer_files.ref_of(f)), "") > day, today,
+                      files.keys() - listed.keys(), renewed)
+    first_runs()
+    if not read:
+        stopped("Hugging Face did not give every model; the next start asks for them again")
+
+    pairs = [(m, p, next(f for f in m["files"] if newer_files.ref_of(f) == p["new"])) for m in d["models"] for p in m.get("beside", [])]
+    seen = {f["sha256"] for _, _, f in pairs}
+    firsts = [(m, x, f) for m in d["models"] for x in m.get("first_run", []) for f in m["files"]
+              if newer_files.ref_of(f) == x["ref"] and f["sha256"] not in seen]
+    pairs += sorted(firsts, key=lambda x: (not x[1]["new"], x[2]["bytes"]))
+    seen |= {f["sha256"] for _, _, f in firsts}
+    # a file that the Mac's week follows: its rows run what the Hub has under the name, before its answers are checked and after
+    pairs += [(m, {"new": True, "follow": True}, f) for m in d["models"] for f in m["files"]
+              if newer_files.ref_of(f) in renewed & followed and f["sha256"] not in seen]
+    seen |= {f["sha256"] for _, _, f in pairs}
+    # a file that has its usual rows again since its new content passed: its answer was not told yet
+    pairs += [(m, {"new": True}, f) for m in d["models"] if not m.get("retired") for f in m["files"]
+              if f["sha256"] not in seen and state.get(f["sha256"], {}).get("found") and "answer" not in state[f["sha256"]]]
+    asks = 0
+    for m, p, f in pairs:
+        one = state.setdefault(f["sha256"], {"ref": newer_files.ref_of(f), "runtime": f["runtime"], "revision": f["revision"], "found": None})
+        if not one["found"]:
+            one["found"] = today
+            news.append(f"found: {m['name']}: {words(f)} " + (
+                f"is newer than {newer_files.ref_of(p['old'])} at {p['old']['revision'][:12]}" if "old" in p else
+                "has new content under its old name; the Mac's week follows this file and runs the new content while its answers are checked"
+                if p.get("follow") else
+                "has new content under its old name, and no speed of it from a Mac's GPU, which it is made for by its name; the Mac runs it once its answers are checked"
+                if p.get("renewed") else
+                f"{'is new' if p['new'] else 'is in the list'} and has no speed from a Mac's GPU, which it is made for by its name; it gets rows for a Mac's GPU alone"
+                + "".join(f". The phones run {newer_files.ref_of(x)} as this model's own file: a person gives the new one that place with `week`"
+                          for x in ml.own_files(m) if p["new"] and x is not f and newer_files.kind(x["file"]) == newer_files.kind(f["file"]))))
+        if a.dry_run or not ml.not_asked([f]) or one.get("asked"):
+            continue
+        if "old" not in p:      # the Mac's week takes no more of these at once, and one can be 20 GB: the others wait for the next start
+            if asks == ml.FIRST_RUNS:
+                continue
+            asks += 1
+        try:
+            start_check(f, one, today, a.llama_server)
+            if one.get("asked"):    # remembered at once: whatever happens below, it is not queued a second time
+                kept[f["sha256"]] = {**one, "found": kept.get(f["sha256"], {}).get("found")}
+                save(a.state, kept)
+        except Failed as e:
+            stopped(f"the answer check of {newer_files.ref_of(f)}: {e}")
+    ml.records.cache_clear()
+    ml.read_answers(d)
+    first_runs()    # a file whose new content passed has its usual rows again, and needs none of these
+    for m in d["models"]:
+        for x in m.get("first_run", []):
+            if x.get("rows") and not x.get("late") and (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(x["rows"])).days >= NO_SPEED_DAYS:
+                x["late"] = today
+                one = state.setdefault(files[x["ref"]], {"ref": x["ref"], "found": x["since"]})
+                if not one.get("no_speed"):
+                    one["no_speed"] = today
+                    news.append(f"no speed: {m['name']}: {x['ref']}: it has rows in the Mac's week since {x['rows']}, and no run gave a speed: a person "
+                                "looks at the Mac's runs; its place goes to the next file")
+    rows = ml.first_rows(d)
+    for m in d["models"]:
+        for x in m.get("first_run", []):
+            if x["ref"] in rows.get(m["id"], []):
+                x.setdefault("rows", today)
+    for m, p, f in pairs:
+        one, name = state[f["sha256"]], f"{m['name']}: {newer_files.ref_of(f)}"
+        if ml.not_asked([f]):
+            late = one.get("asked") and (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(one["asked"])).days
+            if late and late >= LATE_DAYS and not one.get("late"):
+                one["late"] = today
+                news.append(f"no answer: {name}: its check was queued on {one['asked']} and gave no record: a person looks at the machine that runs it")
+            continue
+        passed = ml.usable_in(m)(f)
+        if one.get("answer") == passed:
+            continue
+        one["answer"] = passed
+        right = min(x["right"] for x in f["answers"].values())
+        stays, cut = "the older file runs on" if "old" in p else "it gets no row", unended(f)
+        until = " until it was asked"
+        if "old" not in p and newer_files.ref_of(f) in followed:
+            stays, until = "the Mac's week follows this file and runs it all the same", ". To ask it"
+        if not passed and any("note" in x for x in f["answers"].values()) and "gpu" not in f["answers"]:
+            news.append(f"not judged: {name}: it is made for a GPU and was asked on a CPU, where {right} of {len(answer_check.QUESTIONS)} answers were right{cut}: "
+                        f"that says nothing about the file; {stays}{until} on a computer with that GPU: python3 scripts/newest_files.py ask "
+                        f"{f['runtime']} {newer_files.ref_of(f)} --revision {f['revision']} --sha256 {f['sha256']} --backend gpu")
+            continue
+        news.append(f"passed: {name}: {right} of {len(answer_check.QUESTIONS)} answers right{cut}; {where(d, m, newer_files.ref_of(f)) if 'old' in p else where_first(d, m, f)}"
+                    if passed else f"did not pass: {name}: {right} of {len(answer_check.QUESTIONS)} answers right{cut}; {stays}. A person looks at "
+                    + ", ".join(x["record"] for x in f["answers"].values()))
+    if a.dry_run:
+        print("\n".join(news))
+        return 0 if well else 1
+    lengths = 0
+    for f in long_inputs.unread(d, ml):     # a file of the long-input lists: without its length its rows there would run nothing
+        try:
+            long_inputs.FILES[f["sha256"]] = context_of(f)
+            lengths += 1
+        except (OSError, ValueError, struct.error, IndexError, http.client.HTTPException) as e:
+            stopped(f"the context length of {newer_files.ref_of(f)} was not read ({type(e).__name__}: {str(e)[:160]}): the long-input lists leave it out")
+    if errors := ml.store(d, known):
+        print("\n".join(["not done: the list was not written, and nothing below is told as news yet:", *errors, *news]))
+        return 1
+    if lengths:
+        long_inputs.write_files()
+    if news:
+        with open(a.news, "a", encoding="utf-8") as out:
+            out.write("".join(f"{today} {x}\n" for x in news))
+        print("\n".join(news))
+    save(a.state, state)
+    return 0 if well else 1
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dry-run", action="store_true", help="say what is new; ask, queue and write nothing")
+    ap.add_argument("--raw", type=Path, default=ROOT / "results" / "raw", help="the folder of the stored runs (default: results/raw)")
+    ap.add_argument("--state", type=Path, default=ROOT / "newest-files.json", help="what earlier starts did")
+    ap.add_argument("--news", type=Path, default=ROOT / "newest-files-news.txt", help="the file the lines for a person are added to")
+    ap.add_argument("--llama-server", default=os.environ.get("BENCH_LLAMA_SERVER", "llama-server"))
+    sub = ap.add_subparsers(dest="cmd")
+    p = sub.add_parser("ask", help="the answer check of one file: download, ask, delete")
+    p.add_argument("runtime", choices=("litert-lm", "llama.cpp"))
+    p.add_argument("ref", help="ORG/REPO/FILE")
+    p.add_argument("--revision", required=True)
+    p.add_argument("--sha256", required=True)
+    p.add_argument("--backend", choices=("cpu", "gpu"), default="cpu", help="where the file runs (default: cpu)")
+    a = ap.parse_args()
+    if a.cmd == "ask":
+        try:
+            path = ask(a.runtime, a.ref, a.revision, a.sha256, a.llama_server, a.backend)
+        except Failed as e:
+            print(f"no answer: {e}", file=sys.stderr)
+            return 1
+        print(f"{json.loads(path.read_text())['result']}: {path}")
+        return 0
+    with open(a.state.with_name(a.state.name + ".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("another start of this command is at work: this one did nothing")
+            return 1
+        return day(a, datetime.datetime.now(datetime.timezone.utc).date().isoformat())  # the Hub's day
+
+
+if __name__ == "__main__":
+    sys.exit(main())

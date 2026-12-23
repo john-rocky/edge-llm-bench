@@ -26,13 +26,14 @@ FORCED = "native-benchmark-1024x256"
 PASS = {"result": "pass", "right": 4, "usable": True, "on": "m4max", "date": "2026-12-24", "record": "made up"}
 
 
-class NewerFiles(unittest.TestCase):
+class MadeUpHub(unittest.TestCase):
+    """One model of the list, and a Hub, answers and stored runs that a test makes up."""
     maxDiff = None
 
     def setUp(self):
         full = ml.load()
         self.known = json.loads(model_files.BITS_FILE.read_text())
-        self.m = next(m for m in full["models"] if m["id"] == "qwen3.5-0.8b")
+        self.m = newer_files.before(next(m for m in full["models"] if m["id"] == "qwen3.5-0.8b"))
         self.m["files"] = [f for f in self.m["files"] if f["runtime"] in ("litert-lm", "llama.cpp")]
         self.m["week"] = {k: v for k, v in ml.week_plan(self.m).items() if k not in ("own", "pair")}   # the first job alone
         self.d = {**full, "models": [self.m]}
@@ -117,6 +118,8 @@ class NewerFiles(unittest.TestCase):
                     (out / log).write_text("XNNPack weight cache: written to /data/local/tmp/x\n")
                 (out / f"{sha[:6]}-{backend}-{job}-{n}.json").write_text(json.dumps(r))
 
+
+class NewerFiles(MadeUpHub):
     # ------------------------------------------------------------ the way of a file
     def test_nothing_new(self):
         before = copy.deepcopy(self.d)
@@ -273,7 +276,7 @@ class NewerFiles(unittest.TestCase):
         new, old = self.both()
         self.runs("2026-12-28-cloud-week-m1q-36-android", [(new, "cpu", 4), (old, "cpu", 4), (old, "gpu", 4)])
         self.runs("2026-12-28-cloud-week-m1q-36-android", [(new, "gpu", 4)], exitCode=1)
-        self.assertIn("until both have 3 counted runs from one job; 2026-12-28-cloud-week-m1q-36-android, counted runs on the GPU: "
+        self.assertIn("until both have 3 counted runs from one job of the cloud phones; 2026-12-28-cloud-week-m1q-36-android, counted runs on the GPU: "
                       "0 of the newer file, 3 of the older one", self.newer())
 
     def test_a_processor_on_which_neither_file_runs(self):

@@ -17,7 +17,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
 import model_files  # noqa: E402
-import model_list  # noqa: E402
+import model_list
+import newer_files  # noqa: E402
 import track  # noqa: E402
 
 PASS = {"cpu": {"result": "pass", "usable": True, "right": 4}}
@@ -49,7 +50,8 @@ FIRST = ("qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7
 class Case(unittest.TestCase):
     """The checked-in list with these six models in its first places, whoever has a place there today and whoever was stopped."""
     def setUp(self):
-        self.d = model_list.load()
+        self.d = model_list.load()      # with one file a model and platform: a newer one beside it has rows of its own
+        self.d["models"] = [{k: v for k, v in newer_files.before(m).items() if k != "first_run"} for m in self.d["models"]]
         for m in self.d["models"]:
             model_list.leave_place(self.d, m)
         for n, i in enumerate(FIRST, 1):

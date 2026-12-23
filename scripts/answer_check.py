@@ -301,12 +301,14 @@ def main() -> int:
     except Exception as e:  # a file that does not load is a result, kept like any other
         record["error"] = f"{type(e).__name__}: {e}"[:2000]
     record["result"] = verdict(record)
+    import model_list    # it reads this module
+    record.update(model_list.not_judged(record))
     a.out.mkdir(parents=True, exist_ok=True)
     name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{a.runtime}__{a.ref}__{a.backend}") + f"__{record['date']}T{record['time']}.json"
     with open(a.out / name, "x", encoding="utf-8") as out:  # a record is never replaced: the list points at it
         out.write(json.dumps(record, indent=1, ensure_ascii=False) + "\n")
     print(f"{record['result']} {a.ref} " + (record.get("error") or " | ".join(
-        x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])))
+        x["text"].strip().replace("\n", " ")[:60] for x in record["answers"])) + (f" ({record['note']})" if "note" in record else ""))
     return record["result"] != "pass"
 
 

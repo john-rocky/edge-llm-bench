@@ -35,9 +35,11 @@ from __future__ import annotations
 
 import argparse
 import copy
+import csv
 import datetime
 import difflib
 import functools
+import http.client
 import hashlib
 import json
 import math
@@ -204,6 +206,13 @@ def read_licence(base: str, today: str, info: dict | None = None) -> dict:
     return {**out, "note": "not a standard Apache-2.0 or MIT text: a person reads it first"}
 
 
+def not_judged(r: dict) -> dict[str, str]:
+    """What stands beside a record's result when a file made for a GPU by its name was asked on a CPU and could not be used by its answers there."""
+    if r.get("runtime") != "litert-lm" or r.get("backend") != "cpu" or gpu_form(str(r.get("ref")).rsplit("/", 1)[-1]) is None or answer_check.usable(r):
+        return {}
+    return {"note": "made for a GPU and asked on a CPU: this says nothing about the file, which waits for its answer check on a GPU"}
+
+
 @functools.lru_cache(None)
 def records() -> dict:
     """{(ref, content, runtime): {backend: answer}} from results/answer-check; the newest record of a backend counts."""
@@ -213,7 +222,7 @@ def records() -> dict:
         if answer_check.verdict(r) == "not loaded":
             continue
         out.setdefault((r.get("ref"), r.get("sha256"), r.get("runtime")), {})[r.get("backend")] = {
-            "result": answer_check.verdict(r), "right": answer_check.right(r), "usable": answer_check.usable(r),
+            "result": answer_check.verdict(r), **not_judged(r), "right": answer_check.right(r), "usable": answer_check.usable(r),
             "on": r.get("on"), "date": r.get("date"),
             "record": str(path.relative_to(ROOT))}
     return out
@@ -264,7 +273,7 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     hub_info = model_bits.hub_json(f"models/{base}")
     base = hub_info["id"]  # the Hub's own spelling, also after a rename
     entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
-    ran = [] if entry is None else week_ran(d, entry)
+    ran = [] if entry is None else phones_ran(d, entry)
     listed = set() if entry is None else {*map(ref_of, entry["files"]), *(u["ref"] for u in entry.get("unread", []))}
     params_now = (hub_info.get("safetensors") or {}).get("total")
     if entry is not None and params_now:
@@ -477,17 +486,25 @@ def nearest(d: dict, name: str, count: int = 3) -> list[dict]:
     return list({names[known]["id"]: names[known] for known in close}.values())[:count]
 
 
-def on_hub_now(m: dict, ran: list[dict]) -> list[str]:
+def on_hub_now(m: dict, ran: list[dict], hub_files=None) -> list[str]:
     """What the Hub has now for the files the week runs of a model, where it is not what the list says: a sentence each. Reads
     listings only, no file."""
-    found = {f"{repo}/{name}".rstrip("/") for v in model_files.candidates(m["base"], m.get("litert_repos", []), m.get("mlx_repos", [])).values()
+    hub_files = hub_files or model_bits.hub_files
+    found = {f"{repo}/{name}".rstrip("/") for v in model_files.candidates(m["base"], m.get("litert_repos", []), m.get("mlx_repos", []), hub_files).values()
              for repo, name in v}
     pairs, out = m.get("beside", []), []
+    for repo in sorted({f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} - {model_files.MADE_REPO}):
+        commit, files = hub_files(repo)
+        out += [f"{ref_of(f)} has other content at {commit[:12]}" for f in m["files"]
+                if made_for_gpu(f) and f["repo"] == repo and files.get(f["file"], {}).get("sha256", f["sha256"]) != f["sha256"]]
+        out += [f"{repo}/{name} is new at {commit[:12]}" for name, x in sorted(files.items())
+                if gpu_form(name) is not None and f"{repo}/{name}" in found and f"{repo}/{name}" not in {*map(ref_of, m["files"]), *(u["ref"] for u in m.get("unread", []))}
+                and name.endswith(".litertlm") and x["sha256"]]
     known = {*map(ref_of, m["files"]), *(u["ref"] for u in m.get("unread", []))}
     shas = {f["sha256"] for f in m["files"]}
     now = {ref_of(f): f for f in m["files"]}
     for f in ran:
-        commit, files = model_bits.hub_files(f["repo"])
+        commit, files = hub_files(f["repo"])
         ref, here = ref_of(f), files.get(f["file"])
         at = now.get(ref, f)  # the older file of an open pair runs under the name of the newer one: that one is compared
         if here is None:
@@ -499,7 +516,7 @@ def on_hub_now(m: dict, ran: list[dict]) -> list[str]:
     for p in pairs:  # a newer file under a name of its own, while the older one still runs alone
         f = now.get(p["new"])
         if f and p["new"] not in map(ref_of, ran):
-            commit, files = model_bits.hub_files(f["repo"])
+            commit, files = hub_files(f["repo"])
             if files.get(f["file"], {}).get("sha256") != f["sha256"]:
                 out.append(f"{p['new']} has other content at {commit[:12]}")
     return list(dict.fromkeys(out))
@@ -510,17 +527,18 @@ def newer(d: dict, today: str, known: dict, raw: Path, take=()) -> tuple[dict, l
     the Hub did not give stays as it is; the next call tries again. `take`: refs of newer files that a person takes although
     they read lower."""
     said, well = [], True
+    once = functools.lru_cache(None)(lambda repo: model_bits.hub_files(repo))     # one listing a repository and run: the Hub counts requests
     for m in [m for m in d["models"] if not m.get("retired")]:
-        base, ran = m["base"], week_ran(d, m)
-        if not ran:
+        base, ran = m["base"], phones_ran(d, m)
+        if not ran and not any(f["runtime"] == "litert-lm" for f in m["files"]):
             continue
         try:
-            changes = on_hub_now(m, ran)
+            changes = on_hub_now(m, ran, once)
             if not changes:
                 continue
             trial, bits = copy.deepcopy(d), copy.deepcopy(known)
             told = add(trial, base, [], None, today, quiet=True, known=bits)
-        except (OSError, ValueError) as e:
+        except (OSError, ValueError, http.client.HTTPException) as e:
             said.append(f"{m['name']}: not read ({type(e).__name__}: {str(e)[:160]}): it stays as it is")
             well = False
             continue
@@ -530,27 +548,48 @@ def newer(d: dict, today: str, known: dict, raw: Path, take=()) -> tuple[dict, l
             said.append(f"{m['name']}: the newer file could not be read: {', '.join(lost)}: it stays as it is")
             well = False
             continue
+        if lost := [f"{ref_of(f)} ({unread[ref_of(f)][:120]})" for f in m["files"] if made_for_gpu(f) and ref_of(f) in unread]:
+            said.append(f"{m['name']}: {', '.join(lost)}: the new content could not be read, and the file leaves the list")
+            well = False
+        # another program's file with new content would lose its answers, and its set its rows: it stays as it is. A file made
+        # for a GPU does not: the Mac's rows run what the Hub has under the name, so they wait for the new content's answers
+        before, seen = {ref_of(f): f for f in m["files"]}, {*map(ref_of, ran), *(p["new"] for p in told.get("beside", []))}
+        for i, f in enumerate(told["files"]):
+            old = before.get(ref_of(f))
+            if old and old["sha256"] != f["sha256"] and ref_of(f) not in seen and not made_for_gpu(f) and passed(old) and not_asked([f]) and old["set"] == f["set"]:
+                told["files"][i] = old
+                said.append(f"{m['name']}: {ref_of(f)} has other content at {f['revision'][:12]} and no answer check of it: the list keeps the "
+                            f"one it has (add reads it anew)")
         d, known_now = trial, bits
         known.update(known_now)
     for m in d["models"]:
         usable = usable_in(m)
         jobs = {j["model"]: j for j in week("android", d)["jobs"]} if m.get("beside") else {}
+        nights = night_pairs(d, m)
         for p in list(m.get("beside", [])):
             new, old = next(f for f in m["files"] if ref_of(f) == p["new"]), ref_of(p["old"])
+            if new["sha256"] == p["old"]["sha256"]:
+                said.append(f"{m['name']}: {p['new']} has the content of the older file again: there is nothing to compare")
+                newer_files.keep(m, [x for x in m["beside"] if x is not p], {**m.get("replaced", {}), **({old: p["new"]} if old != p["new"] else {})})
+                continue
             mine = next((x for x in jobs.get(m["id"], {}).get("newer", []) if x["new"] == p["new"]), None)
-            if mine is None:
-                said.append(f"{m['name']}: {p['new']}: " + ("the week runs neither file now" if usable(new) else
+            both = {newer_files.CLOUD: bool(mine and mine["room"]), newer_files.NIGHT: p["new"] in nights}
+            if mine is None and not any(both.values()):
+                said.append(f"{m['name']}: {p['new']}: " + ("no phone runs both files now" if usable(new) else
                             "its answer check has not run yet" if not_asked([new]) else "it did not pass the answer check")
                             + (": the older one runs alone" if not usable(new) else ""))
                 continue
             compared, lacks = newer_files.measured(p, new, raw, WEEK_FORCED)
             said += [f"{m['name']}: {newer_files.numbers(x)}" for x in compared]
-            if mine["room"] and not compared:
-                said.append(f"{m['name']}: {p['new']} runs beside the older one until both have {newer_files.COUNTED} counted runs from one job"
-                            + "".join(f"; {x}" for x in lacks))
+            if nightly := [x["folder"][:10] for x in compared if x["place"] == newer_files.NIGHT]:
+                p["night"] = max(nightly)
+            waits = [k for k, v in both.items() if v and not any(x["place"] == k for x in compared)]
+            if waits and not (compared and newer_files.waited(new, p, today)):
+                said.append(f"{m['name']}: {p['new']} runs beside the older one until both have {newer_files.COUNTED} counted runs from one job "
+                            f"of {' and one of '.join(waits)}" + "".join(f"; {x}" for x in lacks))
                 continue
             low = [x["phone"] for x in compared if newer_files.lower(x)]
-            if low and mine["room"] and p["new"] not in take:
+            if low and any(both.values()) and p["new"] not in take:
                 said.append(f"{m['name']}: {p['new']} reads lower than the older one in the newest job on {', '.join(map(str, low))}: both stay "
                             f"in the list. To take it all the same: newer --take {p['new']}")
                 continue
@@ -593,10 +632,18 @@ def can_use(answer: dict) -> bool:
     return answer.get("usable", answer["result"] == "pass")
 
 
+def that_count(ref: str, runtime: str, answers: dict) -> dict:
+    """The answers that speak about a file. One made for a GPU by its name (gpu_form) may fail on a CPU: that says nothing, and
+    only a GPU's answers do."""
+    if runtime == "litert-lm" and gpu_form(ref.rsplit("/", 1)[-1]) is not None and "cpu" in answers and not can_use(answers["cpu"]):
+        return {k: a for k, a in answers.items() if k != "cpu"}
+    return answers
+
+
 def passed(f: dict) -> bool:
-    """Its answers can be read on every backend it was asked on (answer_check.usable). A wrong answer does not keep a file
-    out: `right` of its answers says how many of the four are right."""
-    answers = f.get("answers") or {}
+    """Its answers can be read on every backend it was asked on (answer_check.usable, that_count). A wrong answer does not keep a
+    file out: `right` of its answers says how many of the four are right."""
+    answers = that_count(ref_of(f), f["runtime"], f.get("answers") or {})
     if f["runtime"] in model_files.EXTRA_RUNTIMES and "cpu" not in answers:
         return False
     return bool(answers) and all(can_use(a) for a in answers.values())
@@ -613,7 +660,7 @@ def all_right(f: dict) -> bool:
 
 def broken_contents(m: dict) -> set[str]:
     """Contents with an answer that cannot be used, under any name."""
-    return {f["sha256"] for f in m["files"] if not all(can_use(a) for a in f["answers"].values())} \
+    return {f["sha256"] for f in m["files"] if not all(can_use(a) for a in that_count(ref_of(f), f["runtime"], f.get("answers") or {}).values())} \
         | broken_records()
 
 
@@ -623,7 +670,7 @@ _BROKEN: list = [None, set()]  # the records last looked through, and what was f
 def broken_records() -> set[str]:
     got = records()
     if _BROKEN[0] is not got:
-        _BROKEN[:] = [got, {sha for (_, sha, _), a in got.items() if not all(can_use(x) for x in a.values())}]
+        _BROKEN[:] = [got, {sha for (ref, sha, runtime), a in got.items() if not all(can_use(x) for x in that_count(ref or "", runtime, a).values())}]
     return _BROKEN[1]
 
 
@@ -631,6 +678,89 @@ def broken_records() -> set[str]:
 # GPU, and it was loaded and timed on the Mac GPU with 0.21.0 (2026-12-21). A platform joins once it was seen to load there.
 GPU_FORM = {"mac": ("_gpu_composite_v0200", "_v0200")}  # the forms made for this engine's GPU path, the first one first
 OLD_GPU_FORM = "_gpu_composite_v0190"  # does not load on the pinned engine: no row runs it, whatever else failed
+
+
+FIRST_RUNS = 3  # files that wait for their first speed on a Mac and are in its week at once
+
+
+def mac_form(name: str) -> int | None:
+    """The place of a file name among the forms made for the pinned engine's GPU path on a Mac, None for another file."""
+    return next((i for i, x in enumerate(GPU_FORM["mac"]) if x in name), None) if OLD_GPU_FORM not in name else None
+
+
+def gpu_form(name: str) -> int | None:
+    """mac_form, and behind it every other name that says GPU without a version."""
+    n = mac_form(name)
+    return len(GPU_FORM["mac"]) if n is None and "gpu" in newer_files.kind(name) and not re.search(r"_v\d{4}(?!\d)", name) else n
+
+
+def own_files(m: dict) -> list[dict]:
+    """The LiteRT-LM files a person named for the rows with the model's own published files."""
+    own = week_plan(m).get("own")
+    refs = {*(own.get("files", []) if isinstance(own, dict) else []), *week_plan(m).get("pair", [])}
+    return [f for f in m["files"] if f["runtime"] == "litert-lm" and ref_of(f) in refs]
+
+
+def made_for_gpu(f: dict) -> bool:
+    return f["runtime"] == "litert-lm" and gpu_form(f["file"]) is not None
+
+
+def first_runs(d: dict, measured, today: str, new=frozenset(), renewed=frozenset()) -> None:
+    """Keep `first_run` of each model: the files made for a Mac's GPU that no Mac table runs and that have no speed from one, the
+    best form of each set first. measured(file, day): it has a speed, by its content, or under its name from a run after that
+    day ("": any run). `new`: refs that came to the Hub just now. `renewed`: refs with other content than before: a speed under
+    the name counts only from the next day on."""
+    for m in d["models"]:
+        kept = {x["ref"]: x for x in m.pop("first_run", [])}
+        if m.get("retired") or not licence_ok(m):
+            continue
+        rows = {line.split()[2] for line in platform_rows({**d, "models": [m]}, "mac")[0] if line.startswith("mac ")}
+        out = []
+        for f in sorted(filter(made_for_gpu, m["files"]), key=lambda f: (f["set"] or "", gpu_form(f["file"]), f["file"])):
+            ref = ref_of(f)
+            x = kept.get(ref) or {"ref": ref, "since": today, "new": ref in new}
+            if ref in renewed:
+                x = {"ref": ref, "since": today, "new": True, "renewed": True}
+            if follow_id(ref) not in rows and not measured(f, x["since"] if x.get("renewed") else "") \
+                    and f["bytes"] <= d["devices"].get("m4max", {}).get("max_file_bytes", math.inf):
+                out.append(x)
+        if out:
+            m["first_run"] = out
+
+
+def first_rows(d: dict) -> dict[str, list[str]]:
+    """{model id: refs} of `first_run` whose rows the Mac's week has now: files that passed the answer check, new ones first, then
+    one of each set before the second of any. One marked `late` had its rows for long and got no speed: its place is free."""
+    waits = []
+    for n, m in enumerate(d["models"]):
+        usable, files, behind = usable_in(m), {ref_of(f): f for f in m["files"]}, {}
+        for x in m.get("first_run", []) if not m.get("retired") else []:
+            f = files.get(x["ref"])
+            if f and not x.get("late") and usable(f):
+                behind[f["set"]] = behind.get(f["set"], -1) + 1
+                waits.append((not x["new"], behind[f["set"]], x["since"], n, m, x["ref"]))
+    out: dict[str, list[str]] = {}
+    for *_, m, ref in sorted(waits, key=lambda x: x[:4])[:FIRST_RUNS]:
+        out.setdefault(m["id"], []).append(ref)
+    return out
+
+
+def mac_speeds() -> tuple[set[str], dict[str, str]]:
+    """(sha256, {model id: day of the newest run} of runs without one) of the LiteRT-LM files with a speed from a Mac's GPU, from
+    results/summary. An id of the app's own catalog is given as follow_id would write its file."""
+    import prefetch_models
+    shas, ids = set(), {}
+    files = {i: follow_id(f"{x['hfRepoId']}/{x['primaryFile']}") for (runtime, i), x in prefetch_models.catalogs().items()
+             if runtime == "litert-lm" and x.get("primaryFile")}
+    with open(ROOT / "results" / "summary" / "device-runs.csv", encoding="utf-8", newline="") as table:
+        for r in csv.DictReader(table):
+            if r["platform"] == "mac" and r["runtime"] == "litert-lm" and r["decode_tps"]:
+                if r["model_sha256"]:
+                    shas.add(r["model_sha256"])
+                else:
+                    i = files.get(r["model_id"], r["model_id"])
+                    ids[i] = max(ids.get(i, ""), r["timestamp"][:10])
+    return shas, ids
 
 
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | None = None) -> dict | None:
@@ -644,7 +774,7 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     failed = broken_contents(m)
     files = [f for f in candidates if passed(f) and f["sha256"] not in failed]  # also under another name
     if runtime == "litert-lm":
-        files = [f for f in files if OLD_GPU_FORM not in f["file"]]
+        files = [f for f in files if OLD_GPU_FORM not in f["file"] and (backend != "cpu" or "cpu" not in (f.get("answers") or {}) or can_use(f["answers"]["cpu"]))]
         forms = GPU_FORM.get(platform, ()) if backend == "gpu" else ()
         place = newer_files.place(m)
         files.sort(key=lambda f: (next((i for i, x in enumerate(forms) if x in f["file"]), len(forms)),
@@ -781,22 +911,27 @@ def extra_arms(m: dict, s: str, platform: str):
 
 
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
-                  by_model: dict[str, list[str]] | None = None) -> tuple[list[str], list[dict]]:
+                  by_model: dict[str, list[str]] | None = None, every_pair: bool = False) -> tuple[list[str], list[dict]]:
     """(the lines of one platform's table, the files they run). `weekly`: only the models in, or not in, the weekly
     round; None takes both. A retired model has no rows; its results stay in results/.
-    `by_model` receives the same table lines grouped by model id, for the Mac rungs."""
+    `by_model` receives the same table lines grouped by model id, for the Mac rungs. On Android a newer file and the one it is
+    about to replace both have rows (beside_rows): in the weekly table one such pair at a time (night_turn), or `every_pair`."""
     devices = [k for k, v in d["devices"].items() if v["platform"] == platform]
     compiled = compiled_ids()
     runtimes = [r for r in model_files.RUNTIMES if platform != "android" or r != "mlx-swift"]
     lines, used = [], []
-    for m in d["models"]:
-        if m.get("retired"):
+    firsts = first_rows(d) if platform == "mac" and weekly is not False else {}
+    turn = night_turn(d) if platform == "android" and weekly is not False and not every_pair else None
+    for whole in d["models"]:
+        if whole.get("retired"):
             continue
+        m, older = newer_files.in_turns(whole, usable_in(whole)) if platform == "android" else (whole, {})
+        older = {ref: old for ref, old in older.items() if turn is None or ref in turn}
         native = platform in m.get("native_rows", []) and weekly is not False
         rounds = weekly is None or m["weekly_round"] == weekly  # the table's own tasks; native_rows adds to them
         if not rounds and not native:
             if weekly:  # a followed file runs each round, the model in the weekly round or not
-                followed = follow_rows(m, platform, devices=d["devices"])
+                followed = beside_rows(d, whole, m, older, follow_rows(m, platform, devices=d["devices"])) + first_lines(m, firsts.get(m["id"], []))
                 lines += followed
                 if by_model is not None:
                     by_model[m["id"]] = followed
@@ -885,9 +1020,110 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                         text_refs.add(ref_of(f))
         if weekly is not False:
             lines += follow_rows(m, platform, text_refs, d["devices"])
+            lines += first_lines(m, [ref for ref in firsts.get(m["id"], []) if ref not in text_refs])
+        if platform == "android" and whole.get("beside"):
+            lines[start:] = beside_rows(d, whole, m, older, lines[start:])
         if by_model is not None:
             by_model[m["id"]] = lines[start:]
     return lines, used
+
+
+def first_lines(m: dict, refs: list[str]) -> list[str]:
+    """The Mac's rows of files that have no speed from a Mac yet. No other runtime runs beside them."""
+    if not refs:
+        return []
+    rest = ["cooldown=60"] if (m["params_b"] or 0) >= 3 else []
+    return ["", f"# --- {m['name']}: a LiteRT-LM file for a Mac's GPU, until it has its first speed ---",
+            *(" ".join(["mac", "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048"]) for task in TASKS["mac"] for ref in refs)]
+
+
+def beside_rows(d: dict, whole: dict, m: dict, older: dict[str, dict], lines: list[str]) -> list[str]:
+    """The Android table lines of a model while a newer file of it stands beside an older one (newer_files.in_turns gave `m` and
+    `older`). A row of either file names its commit, so what the Hub has under the name later is not measured in its place. Each
+    row of the newer file in the forced task, or in its first task where it has no forced row, is followed by the same row of
+    the older file. A phone whose part has no room for both runs the newer one alone."""
+    if not whole.get("beside"):
+        return lines
+    names = {x for p in whole["beside"] for x in (ref_of(p["old"]), p["new"])}
+    pinned = {ref_of(f): f["revision"] for f in m["files"] if ref_of(f) in names}
+    aside = {ref: newer_files.aside(old, ref) for ref, old in older.items()}
+    sizes, room = row_sizes({**d, "models": [whole]}), part_room(d)
+    blocks: list[list[str]] = [[]]
+    for line in lines:
+        if line.startswith("# --- "):
+            blocks.append([])
+        blocks[-1].append(line)
+    out = []
+    for block in blocks:
+        rows = [(n, line.split()) for n, line in enumerate(block) if line.startswith("android ")]
+        ref = {n: f"{w[2]}/{next(x for x in w if x.startswith('file='))[5:]}" for n, w in rows if w[1] in model_files.RUNTIMES}
+        tasks = {r: [w[3] for n, w in rows if ref.get(n) == r] for r in aside}
+        pairs = {}      # {line number: the older file's row}
+        for n, w in rows:
+            if (r := ref.get(n)) in pinned:
+                block[n] = " ".join(f"{x} revision={pinned[r]}" if x.startswith("file=") else x for x in w)
+            if r in aside and w[3] == (WEEK_FORCED if WEEK_FORCED in tasks[r] else tasks[r][0]):
+                pairs[n] = " ".join(f"file={aside[r]['file']} revision={aside[r]['revision']}" if x.startswith("file=") else x for x in w)
+        phones = {k: v for k, v in d["devices"].items() if v["platform"] == "android"}
+        big = [f["bytes"] for r, f in aside.items() if any(ref[n] == r for n in pairs)]
+        full = [k for k, v in phones.items() if pairs and (max(big) > v["max_file_bytes"] or k in room and row_gb(
+            [block[n] for n, _ in rows] + [*pairs.values()], sizes, k) + ANCHOR_BYTES / 1e9 > room[k])]
+        if pairs:
+            # the comments of a block stand before its rows; the older file's line comes after the others
+            at = min(n for n, _ in rows)
+            said = [f"#   beside it the older {ref_of(aside[r])} revision {aside[r]['revision'][:12]} content {aside[r]['sha256'][:12]}"
+                    + (f", not on {', '.join(full)}: no room for both" if full else "") for r in tasks if any(ref[n] == r for n in pairs)]
+        for n, line in enumerate(block):
+            if pairs and n == at:
+                out += said
+            out.append(line)
+            if n in pairs and len(full) < len(phones):
+                out.append(without(pairs[n], full))
+    return out
+
+
+def row_ref(line: str) -> str | None:
+    """MODEL/FILE of an Android row, None for another line."""
+    words = line.split() if line.startswith("android ") else []
+    return next((f"{words[2]}/{x[5:]}" for x in words if x.startswith("file=")), None)
+
+
+def without(row: str, phones: list[str]) -> str:
+    """The row, not on these phones."""
+    words = row.split()
+    now = next((x for x in words if x.startswith("exclude-on=")), None)
+    if not phones:
+        return row
+    names, _, why = (now or "exclude-on=:no-room-for-an-older-file-beside-the-newer-one")[len("exclude-on="):].partition(":")
+    return " ".join([*(x for x in words if x != now), f"exclude-on={','.join(sorted({*filter(None, names.split(',')), *phones}))}:{why}"])
+
+
+def night_turn(d: dict) -> set[str]:
+    """The newer file whose older one has rows in the attached phones' weekly table: one at a time, for a week of nights has no
+    hours for more. A pair that no night has compared goes first, then the one compared longest ago."""
+    pairs = sorted(((p.get("night", ""), p["since"], n, p, m) for n, m in enumerate(d["models"]) if not m.get("retired")
+                    for p in m.get("beside", [])), key=lambda x: x[:3])
+    for *_, p, m in pairs:
+        old = newer_files.in_turns(m, usable_in(m))[1].get(p["new"])
+        if old and ref_of(newer_files.aside(old, p["new"])) in map(row_ref, platform_rows({**d, "models": [m]}, "android", True, every_pair=True)[0]):
+            return {p["new"]}
+    return set()
+
+
+def part_room(d: dict) -> dict[str, float]:
+    """{phone: GB one part of the Android table may take there}, for the phones that run it in parts."""
+    return {k: v["part_gb"] for k, v in d["devices"].items() if v["platform"] == "android" and v.get("part_gb")}
+
+
+def row_sizes(d: dict) -> dict[str, int]:
+    """{MODEL/FILE of an Android row: bytes}."""
+    sizes = {}
+    for whole in d["models"]:
+        m, older = newer_files.in_turns(whole, usable_in(whole))
+        for f in m["files"] + [newer_files.aside(old, ref) for ref, old in older.items()]:
+            sizes[f"{catalog_id(f, {})}/{f['file']}" if f["runtime"] == "executorch" else ref_of(f)] = f["bytes"]
+        sizes.update({x["ref"]: x["bytes"] for x in m.get("follow", []) if x.get("bytes")})
+    return sizes
 
 
 def follow_id(ref: str) -> str:
@@ -901,7 +1137,10 @@ def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices:
     rows. `taken`: refs a same-bits row of the table already runs, left out here so no cell is written twice. A model
     of 3B parameters or more rests before each row (matrices/README.md, Conventions). `devices`: the list's devices; an Android
     row stays off each phone whose limit its file is above."""
-    refs = [x["ref"] for x in m.get("follow", []) if platform in x["on"] and x["ref"] not in taken]
+    named = [x["ref"] for x in m.get("follow", []) if platform in x["on"]]
+    for _ in m.get("replaced", {}) if platform == "android" else ():     # a rebuilt file under a new name is followed too
+        named = [m["replaced"].get(ref, ref) for ref in named]
+    refs = [ref for ref in dict.fromkeys(named) if ref not in taken]
     if not refs:
         return []
     rest = ["cooldown=300"] if (m["params_b"] or 0) >= 3 else []
@@ -922,6 +1161,9 @@ def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices:
 
 def table(d: dict, platform: str, weekly: bool) -> str:
     lines, _ = platform_rows(d, platform, weekly)
+    if platform == "android" and weekly:
+        fitted = android_parts(d)[1]
+        lines = [x for x in (fitted.get(line, line) for line in lines) if x is not None]
     name = {"ios": "iphone"}.get(platform, platform)
     when = [f"# Same-bits rows, {platform}: the weekly round."] if weekly else [
         f"# Same-bits rows, {platform}: the followed models that are not in the weekly round. No schedule runs this list. A person",
@@ -964,7 +1206,7 @@ def catalog(d: dict, known: dict | None = None) -> str:
                 e["chatTemplateThinking"] = m["thinking"]
             out.setdefault(f["runtime"], []).append(e)
     for m in d["models"]:
-        for x in m.get("follow", []):
+        for x in m.get("follow", []) + [{"ref": x["ref"], "on": ["mac"]} for x in m.get("first_run", [])]:
             i = follow_id(x["ref"])
             if m.get("retired") or not set(x["on"]) & {"mac", "ios"} or i in seen or i in compiled.values():
                 continue
@@ -1032,25 +1274,32 @@ def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
     return (sum(files.values()) + sum(files[r] for r in cached)) / 1e9
 
 
-def android_cuts(d: dict) -> dict[Path, str]:
+def android_parts(d: dict) -> tuple[list[list[list[str]]], dict[str, str | None]]:
     """The Android weekly table in parts, for the phones that cannot hold all of its files at once: the blocks of the
     table (a same-bits set, the files a model follows) in its order, a new part where the next block would take a phone
     over its part_gb. A set is never cut: its rows are compared with each other, so they run in one session. Each part
-    starts with the session anchor. No part_gb in the list: no parts."""
-    room = {k: v["part_gb"] for k, v in d["devices"].items() if v["platform"] == "android" and v.get("part_gb")}
+    starts with the session anchor. No part_gb in the list: no parts.
+    With the blocks of each part comes {a row of an older file: the row as its part has it, None without room on any phone}.
+    An older file that runs beside a newer one changes no cut: ops/dashboard-v1/schedule.json names the parts by hand. It gets
+    its rows on the phones whose part still has room."""
+    room = part_room(d)
     if not room:
-        return {}
-    sizes = {(f"{catalog_id(f, {})}/{f['file']}" if f["runtime"] == "executorch" else ref_of(f)): f["bytes"]
-             for m in d["models"] for f in m["files"]}
-    sizes.update({x["ref"]: x["bytes"] for m in d["models"] for x in m.get("follow", []) if x.get("bytes")})
+        return [], {}
+    sizes, fitted = row_sizes(d), {}
     blocks = []
     for line in platform_rows(d, "android", True)[0]:
         if line.startswith("# --- "):
             blocks.append([])
         if line:
             blocks[-1].append(line)
-    parts = []
+    olders = {ref_of(newer_files.aside(old, ref)) for m in d["models"] if m.get("beside") and not m.get("retired")
+              for ref, old in newer_files.in_turns(m, usable_in(m))[1].items()}
+    parts, beside = [], {}      # {the row a row of an older file stands after, in its block: that row}
     for block in blocks:
+        for n, x in enumerate(block):
+            if row_ref(x) in olders:
+                beside[id(block), block[n - 1]] = x
+        block[:] = [x for x in block if row_ref(x) not in olders]
         rows = [x for x in block if x.startswith("android ")]
         if not rows:
             continue
@@ -1061,6 +1310,27 @@ def android_cuts(d: dict) -> dict[Path, str]:
         if not parts or any(row_gb(last + rows, sizes, k) + ANCHOR_BYTES / 1e9 > gb for k, gb in room.items()):
             parts.append([])
         parts[-1].append(block)
+    for blocks in parts:
+        rows = [x for b in blocks for x in b if x.startswith("android ")]
+        older: dict[str, list] = {}
+        for b in blocks:
+            for x in b:
+                if row := beside.get((id(b), x)):
+                    older.setdefault(row_ref(row), []).append((b, x, row))
+        for group in older.values():
+            full = [k for k, gb in room.items() if row_gb(rows + [row for _, _, row in group], sizes, k) + ANCHOR_BYTES / 1e9 > gb]
+            nowhere = len(full) == sum(v["platform"] == "android" for v in d["devices"].values())
+            for b, x, row in group:
+                fitted[row] = None if nowhere else without(row, full)
+                if not nowhere:
+                    rows.append(fitted[row])
+                    b.insert(b.index(x) + 1, fitted[row])
+    return parts, fitted
+
+
+def android_cuts(d: dict) -> dict[Path, str]:
+    """The files of android_parts."""
+    parts, sizes, room = android_parts(d)[0], row_sizes(d), part_room(d)
     out = {}
     for n, blocks in enumerate(parts, 1):
         rows = [x for b in blocks for x in b if x.startswith("android ")]
@@ -1379,6 +1649,31 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
     for r, why in missing.items():
         out.append(" ".join([where, r, base, WEEK_FORCED, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
     return out
+
+
+def phones_ran(d: dict, m: dict) -> list[dict]:
+    """The files the Android phones run of a model now, each once: in the cloud phones' week, in the tables of the attached ones,
+    and those the model follows."""
+    if m.get("retired"):
+        return []
+    run = newer_files.in_turns(m, usable_in(m))[0]
+    rows = platform_rows({**d, "models": [m]}, "android") if d.get("devices") else ([], [])
+    followed = {row_ref(line) for line in rows[0]}
+    ran = [*week_ran(d, m), *(f for f in rows[1] if f["runtime"] in model_files.RUNTIMES), *(f for f in run["files"] if ref_of(f) in followed)]
+    return list({ref_of(f): f for f in ran}.values())
+
+
+def night_pairs(d: dict, m: dict) -> set[str]:
+    """Refs of the newer files whose older one has rows in a table of the attached phones."""
+    if not m.get("beside"):
+        return set()
+    try:
+        lines = table(d, "android", True).splitlines()
+    except ValueError:      # `write` stops at the same error and says it
+        lines = []
+    lines += platform_rows({**d, "models": [m]}, "android", False)[0]
+    files, older = {row_ref(line) for line in lines}, newer_files.in_turns(m, usable_in(m))[1]
+    return {ref for ref, old in older.items() if ref_of(newer_files.aside(old, ref)) in files}
 
 
 def fits_together(d: dict, rows: list[str], files: list[dict]) -> bool:
@@ -1887,6 +2182,13 @@ def twice(values) -> list[str]:
     return sorted({v for v in values if values.count(v) > 1})
 
 
+def first_errors(m: dict) -> list[str]:
+    refs = {ref_of(f) for f in m["files"] if f["runtime"] == "litert-lm"}
+    return [f"{m['id']}: first_run needs ref (a LiteRT-LM file of this model), since (a day) and new; renewed, rows (a day) and late (a day) can stand beside them"
+            for x in m.get("first_run", []) if set(x) - {"renewed", "rows", "late"} != {"ref", "since", "new"} or x["ref"] not in refs
+            or not all(re.fullmatch(r"\d{4}-\d\d-\d\d", str(x[k])) for k in ("since", "rows", "late") if k in x)]
+
+
 def validate(d: dict, known: dict | None = None) -> list[str]:
     """The list against itself, the read bits and the answer records. Nothing is generated from a list that fails."""
     errors = []
@@ -1968,6 +2270,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             if not any("/".join(x.split()[2].split("/")[:2]) in repos for x in rows if len(x.split()) > 2):
                 errors.append(f"{where}: rows_in {m['rows_in']}: no row there runs a file of this model")
         errors += [f"{where}: {e}" for e in newer_files.errors(m, known)]
+        errors += first_errors(m)
         errors += [f"{where}: follows {r} twice" for r in twice(x.get("ref") for x in m.get("follow", []))]
         agreed = model_files.agreed(m["files"], known)
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
@@ -2157,6 +2460,27 @@ def say(m: dict) -> None:
           + f"; licence {'ok' if licence_ok(m) else 'NOT READ'}: {m['licence']['note']}")
 
 
+def read_answers(d: dict) -> None:
+    """Each file's answers as the stored records give them."""
+    for m in d["models"]:
+        for f in m["files"]:
+            f["answers"] = stored_answers(f)
+        for p in m.get("beside", []):
+            p["old"]["answers"] = stored_answers(p["old"])
+        prune_extras(m)
+
+
+def store(d: dict, known: dict | None) -> list[str]:
+    """Write the list and all that is made from it. What is wrong with it, and then nothing is written."""
+    if errors := validate(d, known):
+        return errors
+    try:
+        write(d, known)
+    except ValueError as e:
+        return [str(e)]
+    return []
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -2268,20 +2592,9 @@ def main() -> int:
                 print(f"{path}: {r['ref']} with content {r['sha256'][:12]}: not a listed file, or not under "
                       f"results/answer-check", file=sys.stderr)
                 return 2
-    for m in d["models"]:
-        for f in m["files"]:
-            f["answers"] = stored_answers(f)
-        for p in m.get("beside", []):
-            p["old"]["answers"] = stored_answers(p["old"])
-        prune_extras(m)
-    errors = validate(d, known)
-    if errors:
+    read_answers(d)
+    if errors := store(d, known):
         print("\n".join(["nothing written:", *errors]), file=sys.stderr)
-        return 1
-    try:
-        write(d, known)
-    except ValueError as e:
-        print(f"nothing written: {e}", file=sys.stderr)
         return 1
     return 0 if well else 1
 

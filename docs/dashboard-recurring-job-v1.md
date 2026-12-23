@@ -464,7 +464,8 @@ writes under one token a second after a long input), then ExecuTorch, then ONNX 
 Pixel 8a, whose free space it would take from other runs), then what the phone ran before, and on the S26 last the per-model NPU and Adreno lists of the same task (`-npu1k-<model>`). The iPhone
 18 Pro takes it, for the files the tracked list does not carry, as one more part (`native`, before `k`). By the estimates
 in `schedule.json` each phone needs a start of its own every night (§12, §13); one shared start does not hold these weeks.
-When a night is lost, that week leaves out the runs at the end of the phone's order. Until a log holds the length of one of these
+When a night is lost, that week leaves out the runs at the end of the phone's order. While a newer model file runs beside the older
+one, a week may leave out one list too, for want of time or room; it comes the week after. Until a log holds the length of one of these
 runs, the job takes its entry's `expected_hours` for it (`scripts/hold_eta.py`), so that it starts none that
 would end past `release_by`. The hours are those of the pinned rows: the lines of a newer release are counted on top (§13),
 so nobody writes them into the schedule.
