@@ -65,6 +65,7 @@ QUESTIONS = re.compile(r"=== QUESTIONS (.+) ===$")
 ANSWERS = re.compile(r"answers: (.+)")
 LEFT_OUT = re.compile(r"=== LEFT OUT (\S+) / (\S+) / (\S+): (.+) ===$")
 NO_ANSWERS = re.compile(r"no usable answers: (.+)")
+TOO_SLOW = re.compile(r"((?:LiteRT-LM did not answer|llama\.cpp gave no answer)(?: .+)? in \d+ minutes?): this machine is too slow for the file")
 NOT_A_RESULT = "not a result: the machine was busy"
 PROGRAMS_OWN = re.compile(r"\s*$|=== |load average |\{'systemName'")  # lines of the log that say nothing to a reader when a step fails
 ERROR = re.compile(r"(?:^|\W)error: *(.+)", re.I)
@@ -560,6 +561,10 @@ class Screen:
         if wrong := next(filter(None, map(NO_ANSWERS.search, reversed(lines))), None):
             return (f"No comparison, and nothing was measured. {wrong[1]}\nThe speed of a file that does not answer as it should "
                     "says nothing. Choose another file for this engine with --file, or other bits with --set.\n"
+                    f"The whole log: {shown(self.log_path)}")
+        if slow := next(filter(None, map(TOO_SLOW.search, reversed(lines))), None):
+            return (f"No comparison: {slow[1]}. This computer is too slow for the file, or other programs keep it busy.\nClose the other "
+                    "programs and run the command again. If nothing else was running, choose a smaller model: ./bench compare --list\n"
                     f"The whole log: {shown(self.log_path)}")
         busy = next((line for line in lines if line.startswith("refusing to start:")), None)
         what = "The check before the measurement" if step == "dry run" else "The measurement"

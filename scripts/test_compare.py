@@ -4061,6 +4061,23 @@ class CompareTest(unittest.TestCase):
                                 r".*/compare\.log\n$")
         self.assert_plain(output + error)
 
+    def test_a_machine_that_is_too_slow_for_the_file(self):
+        """The same command would stop there again on the same machine, so the advice is another one."""
+        self.on_linux()
+        rest = "this machine is too slow for the file, or other programs keep it busy"
+        for said in ("LiteRT-LM did not answer four short questions in 10 minutes", "llama.cpp gave no answer in 10 minutes"):
+            def step(screen, _name, _command, _cwd):
+                screen.write(f"=== QUESTIONS LiteRT-LM ===\nrun_linux_cpu: {said}: {rest}\n".encode())
+                return 2
+
+            with self.subTest(said=said), patch.object(compare_screen.Screen, "step", step):
+                rc, output, error = self.cli("test/toy")
+                self.assertEqual(rc, 2)
+                self.assertRegex(error, rf"^compare: No comparison: {re.escape(said)}\. This computer is too slow for the file, or other programs keep "
+                                        r"it busy\.\nClose the other programs and run the command again\. If nothing else was running, choose a "
+                                        r"smaller model: \./bench compare --list\nThe whole log: .*/compare\.log\n$")
+                self.assert_plain(output + error)
+
     def own_files(self):
         """Two files of the reader's own with the same 8-bit weights."""
         paths = [self.work / "mine.litertlm", self.work / "mine.gguf"]
