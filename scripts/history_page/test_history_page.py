@@ -1641,6 +1641,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(heads(self.page()), [["Decode", "Prompt speed", "First token", "Memory"]])
         self.results.session("2026-12-24", rows + [("executorch-vulkan", "v1.6.0", 60, 600)], run="0002")
         page = self.page()
+        self.assertIn("thead a { overflow-wrap: normal; }", page)       # the head that is a link: "Mem / ory" on a phone's width
         self.assertEqual(heads(page), [["Decode", "Prompt speed"], ["First token", "Memory"]])
         self.assertEqual(page.count('<p class="soft">LiteRT-LM v0.21.0; ExecuTorch v1.6.0; llama.cpp b13500.</p>'), 1)
 
