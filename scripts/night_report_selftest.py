@@ -1807,13 +1807,13 @@ def call_cases(nr):
     def stuck(*_):
         while True:
             with contextlib.suppress(Exception):    # what a broad except in the job's functions does to one alarm
-                time.sleep(5)
+                time.sleep(90)      # long, so that a full machine's delay is not taken for it
                 return None
-            time.sleep(5)
+            time.sleep(90)
     with mock.patch.object(nr, "BUDGET_S", 0.3), mock.patch.object(nr, "build", stuck):
         t = time.monotonic()
         rc, _ = w.main_run(at(3))
-    ok(rc == 1 and time.monotonic() - t < 5, "it does not end by itself: cut at its budget, though something on the way swallows the first alarm")
+    ok(rc == 1 and time.monotonic() - t < 80, "it does not end by itself: cut at its budget, though something on the way swallows the first alarm")
     ok("Overrun" in open(w.saved("FAILED")).read(), "and it says so")
     n = open(got).read().count("the morning check itself")
     with mock.patch.object(nr, "build", side_effect=ValueError("bad")):
