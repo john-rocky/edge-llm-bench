@@ -14,8 +14,9 @@ repo it commits to. In this order:
   scrub    the account name -> USER in the dirs' text files, in the forms session_check.py's
            user-name rule reads (/Users/<name>, /home/<name>, -Users-<name>-, _bazel_<name>, ls
            owner columns), as people did before each commit (d25a9985..ceeaa362), and this host's
-           device ids -> <serial> / <device-id> (scripts/device_ids.py); in a file named logcat
-           a short link -> <link>; nothing else changes, and a JSON file must parse to the same values
+           device ids -> <serial> / <device-id> (scripts/device_ids.py); the builder's part of
+           our own apps' ids -> USER (com.USER.llmbench), as the stored logs have it; in a file
+           named logcat a short link -> <link>; nothing else changes, and a JSON file must parse to the same values
            with only those strings changed
   check    scripts/session_check.py over the dirs; it writes text_screen.json in a dir with Mac /
            iPhone text cells (the reply proxies' verdict per run, which the commit carries and the
@@ -466,6 +467,12 @@ def device_forms():
             sorted(device_ids.placeholders().items(), key=lambda x: -len(x[0]))]
 
 
+def app_forms():
+    """(pattern, replacement) for the ids of our own apps: com.<who built it>.llmbench -> com.USER.llmbench, the form the
+    stored logs have. No program reads the id from a log."""
+    return [(re.compile(r"\bcom\.(?!(?:USER|example)\.)[A-Za-z0-9_-]+(?=\.(?:llmbench|asrbench|litertbenchmark)\b)"), "com.USER")]
+
+
 # a system service's log line can end in a short link that opens for nobody outside the vendor; only in a phone's logcat,
 # where no record is read from it (a reply or a record may hold the same letters)
 LOGCAT_FORMS = [(re.compile(r"(?<![\w/.:-])(?:https?://)?go/[\w./-]*\w"), "<link>")]
@@ -509,10 +516,10 @@ def names_only(old, new, forms):
 
 def scrub(top, dirs, user, dry):
     """Replace the account name by USER, this host's device ids by <serial> / <device-id>
-    (device_forms) and a logcat's short links by <link> (LOGCAT_FORMS) in the dirs' text files (a binary file — NUL in its
+    (device_forms), the builder's part of our apps' ids by USER (app_forms) and a logcat's short links by <link> (LOGCAT_FORMS) in the dirs' text files (a binary file — NUL in its
     first 8 KB — or one over 20 MB is left as it is; a symlink is never followed). -> (files
     changed, places, files left as they were because the change was not names-only)."""
-    forms = (name_forms(user) if user and user != "USER" else []) + device_forms()
+    forms = (name_forms(user) if user and user != "USER" else []) + device_forms() + app_forms()
     changed, places, refused = 0, 0, []
     for d in dirs:
         for rel in files_of(top, d):
@@ -2926,7 +2933,7 @@ def decide(top, eid, let_out, why, sw, args, row, tmp):
 def post(top, dirs, sw, args, row, tmp):
     notes = []
     changed, places, refused = scrub(top, dirs, args.user, args.dry_run)
-    log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id>, logcat links -> <link> in {changed} files ({places} places)"
+    log(f"scrub: the account name -> USER, device ids -> <serial> / <device-id>, app ids -> com.USER, logcat links -> <link> in {changed} files ({places} places)"
         + (" [dry-run: not written]" if args.dry_run else "")
         + (f"; left as they were (not names-only): {', '.join(refused)}" if refused else ""))
     if changed:

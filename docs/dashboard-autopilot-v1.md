@@ -151,7 +151,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
 - **The name scrub** replaces the account name by `USER` in the forms the checker's `user-name`
   rule reads (`/Users/<name>`, `/home/<name>`, `-Users-<name>-`, `_bazel_<name>`, an `ls` owner
   column), as people did before each commit (d25a9985, 8208edff, dde2149e, ceeaa362), and this
-  host's device ids by `<serial>` / `<device-id>` (`scripts/device_ids.py`). Text files
+  host's device ids by `<serial>` / `<device-id>` (`scripts/device_ids.py`). The id of our own
+  app reads `com.USER.llmbench` in the logs, whoever built it. Text files
   only (no NUL in the first 8 KB, under 20 MB, not a symlink), files the commit would carry only;
   a JSON file is rewritten only when it parses to the same values with only those strings changed.
   A binary file keeps the name (the checker does not read binaries either; a gzip log is one).

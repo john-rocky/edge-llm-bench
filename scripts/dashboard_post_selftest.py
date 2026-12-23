@@ -378,6 +378,15 @@ def device_id_scrub_cases(tmp):
         ok(got[:2] == (1, 2) and open(reply).read() == f"See {link}\n"
            and open(log).read() == f"E Flags: not registered. See <link>. path /data/{link} car{link} <link>\n",
            f"a logcat's short link becomes <link>; a path, a longer word and a reply keep theirs ({got[:2]})")
+        # the id of our own app in a launch log and in a record; an example's id and another app's id stay
+        run, rec2 = (os.path.join(top, d, n) for n in ("run2.txt", "run2.json"))
+        write(run, "Launched application with com.somebody.llmbench bundle identifier. com.example.llmbench com.somebody.notes\n")
+        write(rec2, json.dumps({"app": "com.somebody.asrbench", "tok_s": 7.25}))
+        got = dp.scrub(top, [d], "USER", False)
+        ok(got == (2, 2, []) and json.load(open(rec2)) == {"app": "com.USER.asrbench", "tok_s": 7.25} and open(run).read()
+           == "Launched application with com.USER.llmbench bundle identifier. com.example.llmbench com.somebody.notes\n",
+           f"our own app's id reads com.USER.<app>; an example's and another app's id stay ({got})")
+        ok(dp.scrub(top, [d], "USER", False) == (0, 0, []), "a second scrub finds nothing to change")
     finally:
         if old_env is None:
             os.environ.pop("EDGE_LLM_BENCH_DEVICE_IDS", None)
