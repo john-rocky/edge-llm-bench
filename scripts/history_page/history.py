@@ -66,6 +66,9 @@ def main(argv=None):
         return stop(f"there is no folder {results}")
     if not os.path.isdir(os.path.join(results, "raw")):
         return stop(f"{results} has no raw/ folder. Give the folder that holds raw/, the one a bench run writes")
+    if mine and left_out_records(records.ROOT):
+        print(f"bench: this clone leaves out records of results/raw; ./bench {args.command} reads only those that are on the disk. "
+              f"For all of them: {GET_ALL_RECORDS}.", file=sys.stderr)
     subject = names.runtime_named(args.subject) if args.subject else None
     if args.subject and not subject:
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")

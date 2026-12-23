@@ -2708,7 +2708,8 @@ class HistoryPage(unittest.TestCase):
             out = io.StringIO()
             with unittest.mock.patch.object(records, "ROOT", small), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                 return history.main([name, *more]), out.getvalue()
-        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
+        for day, run in (("2026-12-16", "0001"), ("2026-12-23", "0002")):
+            self.results.session(day, [("litert-lm-cpu", "v0.21.0", 20, 100)], run=run)
         full = os.path.dirname(self.results.path)
         small, line = os.path.join(full, "small"), "git sparse-checkout disable"
         os.makedirs(os.path.join(self.results.path, "summary"))
@@ -2727,8 +2728,14 @@ class HistoryPage(unittest.TestCase):
         os.makedirs(os.path.join(full, "mine"))
         code, said = command("page", "--results", os.path.join(full, "mine"))
         self.assertEqual((code, line in said, "has no raw/ folder" in said), (2, False, True), said)
-        git(*line.split()[1:], cwd=small)
-        self.assertEqual([command(name)[0] for name in ("page", "digest")], [0, 0])
+        # one folder fetched: both work on it and say that it is not everything
+        git("sparse-checkout", "add", "/results/raw/2026-12-23-cloud-week-m1q-36-android/", cwd=small)
+        for fetched, said_so in ((1, True), (2, False)):
+            self.assertEqual(len(os.listdir(os.path.join(small, "results", "raw"))), fetched)
+            for name in ("page", "digest"):
+                code, said = command(name)
+                self.assertEqual((code, "leaves out records" in said and line in said), (0, said_so), said)
+            git(*line.split()[1:], cwd=small)
 
 
 if __name__ == "__main__":
