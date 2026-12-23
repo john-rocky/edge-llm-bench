@@ -1,0 +1,1127 @@
+"""The page: one self-contained HTML file, readable without JavaScript, on a phone and in dark mode.
+
+standings.py and news.py say what is true; this file only says it in HTML. Every text on the page is written here or in
+words.py. Without a subject (--subject) it takes no side: no runtime is marked, and none is the one the others are
+compared with.
+"""
+import collections
+import datetime
+import html
+import json
+import os
+import re
+
+import digest
+import records
+import render_leaderboard as judge
+from bench_common import KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD
+import standings as S
+from names import COLOURS, OTHER_COLOUR, device_name, version_key, version_name
+from news import CALLED, FIRST_ANSWERS
+from regression_rule import SPREAD_FLAG
+from words import (METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number,
+                   pass_words, plural, processor_of, rule_sentences, sentence, task_name, task_words, why_no_order, with_version)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RIVALS_PER_TABLE = 3
+CHANGES_SHOWN = 12
+BOARD_ROWS = 4    # the numbers a side that the board at the top draws
+STALE_WEEKS = 8
+SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS"}
+MARKED = None   # the runtime whose columns and lines stand out (--subject); None = none does
+
+
+def esc(text):
+    """Text as HTML. A number stays on one line with its % sign and with the word run."""
+    text = re.sub(r"(?<=\d) (?=%|runs?\b)", "\u00a0", "" if text is None else str(text))
+    return html.escape(text, quote=True)
+
+
+def slug(*parts):
+    return re.sub(r"[^a-z0-9]+", "-", " ".join(str(p) for p in parts).lower()).strip("-")
+
+
+def title(data):
+    return f"{data['subject']} beside other runtimes: speed on real devices" if data["subject"] else \
+        "Language models on real devices: how fast each runtime is"
+
+
+def render(data, extra=""):
+    """The whole document. extra = an HTML fragment for its own section before the foot."""
+    global MARKED
+    MARKED = data["subject"]
+    for (_, device, processor, task), rows in data["tables"].items():
+        for count, row in enumerate(rows, 1):
+            row["id"] = slug(device, processor, task, count)   # the anchor of its commands and records
+    body = [top(data)]
+    if data["lines"]:
+        body += [stand(data), changed(data)]
+        body += [device_section(data, *key) for key in devices_of(data)]
+    body.append(not_measured(data))
+    if extra:
+        body.append(f"<section>{extra}</section>")
+    body.append(foot(data))
+    css, js = (open_text(name) for name in ("style.css", "script.js"))
+    return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+            f"<title>{esc(title(data))}</title>\n<style>\n{css}</style>\n</head>\n<body>\n<main>\n"
+            + "\n".join(part for part in body if part) + f"\n</main>\n<script>\n{js}</script>\n</body>\n</html>\n")
+
+
+def open_text(name):
+    with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def device_words(data, device):
+    name, note = device_name(device, data["folder"].sessions.values())
+    return f"{name} ({note})" if note else name
+
+
+def devices_of(data):
+    """The devices of the page, the ones of the last run first."""
+    found = {}
+    for (platform, device, _, _), rows in data["tables"].items():
+        fresh = any(line["current"]["sitting"] in data["last"] for row in rows for line in row["cells"].values())
+        found[(platform, device)] = found.get((platform, device), False) or fresh
+    return sorted(found, key=lambda k: (not found[k], device_words(data, k[1])))
+
+
+def processor_order(processor):
+    return {"CPU": 0, "GPU": 1, "NPU": 2}.get(processor, 3)
+
+
+def row_label(row):
+    return f"{row['model']} {row['label']}".strip()
+
+
+def where_words(data, row):
+    """'Galaxy S26 (SM-S942Q), CPU; 1,024 tokens in, 256 tokens out'."""
+    return f"{device_words(data, row['device'])}, {row['processor']}; {lower(task_words(row['task'], [row])[0])}"
+
+
+def marked(runtime, *classes):
+    """The class of a runtime's heading: the one the page was asked to mark (--subject) stands out."""
+    classes = [c for c in (*classes, "ours" if MARKED and runtime.startswith(MARKED) else "") if c]
+    return f' class="{" ".join(classes)}"' if classes else ""
+
+
+def name_html(runtime):
+    """A runtime's name that breaks between its words only, not at the hyphen of LiteRT-LM."""
+    return " ".join(f'<span class="nb">{esc(word)}</span>' for word in runtime.split(" "))
+
+
+def colour(runtime):
+    """The class of a runtime's colour: its own, whichever runtime the page is about."""
+    return next((css for name, css in COLOURS.items() if runtime.startswith(name)), OTHER_COLOUR)
+
+
+class Notes:
+    """The numbered notes under one table. The same text keeps its number; `about` is a heading several notes share."""
+
+    def __init__(self):
+        self.found = []
+
+    def mark(self, text, about=""):
+        if (about, text) not in self.found:
+            self.found.append((about, text))
+        return f"<sup>{self.found.index((about, text)) + 1}</sup>"
+
+    def no_order(self, row, runtime, metric):
+        """The mark at a number that has no order with that of the runtime it would be compared with, or ''. The note gives
+        the first reason; the entry of the model has them all (reasons_block)."""
+        why = S.no_order(row, runtime, metric)
+        if not why:
+            return ""
+        more = "" if len(why) == 1 else ", and other reasons: see the model's entry below"
+        return self.mark(sentence(why_no_order(why[:1], row["against"], runtime) + more), f"{row['against']} and {runtime} are not ranked")
+
+    def html(self):
+        groups = {}
+        for count, (about, text) in enumerate(self.found, 1):
+            groups.setdefault(about, []).append(f"<li><sup>{count}</sup> {esc(text)}</li>")
+        return "".join(f'<div class="notes">{f"<p>{esc(about)}:</p>" if about else ""}<ul>{"".join(found)}</ul></div>'
+                       for about, found in groups.items())
+
+
+# ---------------------------------------------------------------- the top
+
+def top(data):
+    out = [f"<h1>{esc(title(data))}</h1>"]
+    if not data["lines"]:
+        return "\n".join(out + [f"<p>{esc(empty_reason(data))}</p>"])
+    out.append(board(data))
+    fresh = [line for line in data["lines"] if line["current"]["sitting"] in data["last"]]
+    families = sorted({line["family"] for line in fresh}, key=lambda name: (name != data["subject"], name))
+    names = [f'<a href="#{slug(device)}">{esc(device_words(data, device))}</a>' for _, device in devices_of(data)
+             if any(line["device"] == device for line in fresh)]
+    several = len(families) > 1
+    if families:
+        out.append(f"<p>{esc(listing(families))}: {'programs that run' if several else 'a program that runs'} a language model on the device "
+                   f"itself{', each one with the same models on the same device' if several else ''}. Last run: "
+                   f"<b>{esc(days(data['first_day'], data['last_day']))}</b> on {listing(names)}.</p>")
+    if data["folder"].note:
+        out.append(f'<p>{esc(data["folder"].note)}</p>')
+    few = digest.cases(data)
+    if 1 < len(few) <= digest.FEW:
+        out.append(f"<p>With {esc(task_words(S.HEAD_TASK)[0])}:</p><ul>" + "".join(f"<li>{esc(digest.case_words(data, row))}.</li>" for row in few) + "</ul>")
+    else:
+        out.append(f"<p>{esc(digest.headline(data))}</p>")
+    same = [c for c in data["changes"]["new"] if c["same"]]
+    found, unlike = [c for c in data["changes"]["new"] if not c["line"]["own"] and not c["same"]], len(data["changes"]["unlike"])
+    undecided, own = data["changes"]["open"], [c for c in data["changes"]["new"] if c["line"]["own"] and not c["same"]]
+    more = f' <a href="#changed">{plural(unlike, "number")} could not be compared with the version before</a>.' if unlike else ""
+    if undecided:
+        down, up = (digest.numbers([c for c in undecided if (c["pct"] < 0) is side]) for side in (True, False))
+        more += (f' <a href="#changed">{plural(digest.numbers(undecided), "number")} moved by more than {SPREAD_FLAG:g} %, but cannot be decided yet</a>: '
+                 f"{down} for the worse, {up} for the better.")
+    if same:
+        more += f' <a href="#changed">{plural(len(same), "number")} fell with the same version</a>, in more than one run in a row.'
+    still, sure = [c for c in data["changes"]["still"] if not c["tell"]], digest.numbers(digest.confirmed(data))
+    than = {"" if c["same"] else f" than {version_name(c['prev_engine'])}" for c in still}
+    for items, words in ((still, f"still worse{than.pop() if len(than) == 1 else ''}, as an earlier run said"),
+                         (data["changes"]["back"], "no longer what an earlier run said")):
+        if count := digest.numbers(items):
+            more += f' <a href="#changed">{plural(count, "number")} {"is" if count == 1 else "are"} {words}</a>.'
+    sure = f'<a href="#changed"><b>{plural(sure, "number")} worse, confirmed on a second night</b></a>' if sure else ""
+    if own:
+        down, up = (digest.numbers([c for c in own if (c["pct"] < 0) is side]) for side in (True, False))
+        more += f' <a href="#changed">Your own build against the release beside it</a>: {plural(down, "number")} worse, {up} better.'
+    if found:
+        worse, better = (digest.numbers([c for c in found if (c["pct"] < 0) is side]) for side in (True, False))
+        beside = digest.numbers([c for c in found if c["beside"]])
+        how = ("all with both versions side by side" if all(c["beside"] for c in found) else
+               "none of them with both versions side by side yet" if not beside else f"{beside} of them with both versions side by side")
+        memory = worse and all(c["metric"] == "mem_peak_mb" for c in found if c["pct"] < 0)
+        of_what = (", of memory" if worse == 1 else ", all of them memory") if memory else ""
+        out.append(f'<p>Against older versions: <a href="#changed"><b>{plural(worse, "number")} worse</b>{of_what}, {better} better</a>, {how}.'
+                   f'{f" Known before: {sure}." if sure else ""}{more}</p>')
+    else:
+        out.append(f'<p>Against older versions: {f"{sure}; " if sure else ""}<a href="#changed">{esc(digest.state(data)[0])}</a>.{more}</p>')
+    entries = (("Decode", "how fast the answer is written, in tokens per second. A token is about three quarters of a word. Higher is better."),
+               ("Prompt speed", "how fast the question is read, in tokens per second. Higher is better."),
+               ("First token", "the time from the question to the first piece of the answer, in milliseconds. Lower is better."),
+               ("Memory", "the most memory the program held, in MB. Lower is better."),
+               ("Bits", "how finely the model file stores each weight. Fewer bits: a smaller file, usually faster, less exact."))
+    out.append('<dl class="words">' + "".join(f"<div><dt>{esc(a)}:</dt> <dd>{esc(b)}</dd></div>" for a, b in entries) + "</dl>")
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- the changes of speed, as a picture
+
+# how a row of the board is drawn: how sure it is, under its percentage, and in the key
+BOARD_KINDS = {"called": ("", "a change: both versions side by side, or the same version again"),
+               "between": ("on another day", "a change from an earlier day: the day may be the reason"),
+               "open": ("not decided yet", "not decided yet: it waits for a second night")}
+
+
+def board(data):
+    """What got slower and faster, before anything else: a row a number with the two values as bars, their days, the device
+    and by how much. Drawn are the changes that count, the falls an earlier run said that still stand, and the falls that
+    wait for a second night; the rest is counted. With a subject the board is the subject's own: another runtime's fall there reads as bad news for it. Speeds only, no memory."""
+    found, subject = data["changes"], data["subject"]
+    def of_subject(changes):
+        return [c for c in changes if c["metric"] in S.SPEEDS and (not subject or c["line"]["family"] == subject)]
+
+    items, still = of_subject((*found["new"], *found["open"])), of_subject(found["still"])
+    if not items and not still:
+        return ""
+    sides, kinds = [], []
+    for worse, way in ((True, "down"), (False, "up")):
+        side = [c for c in items if (c["pct"] < 0) == worse]
+        called = [c for c in side if c["verdict"] in CALLED]
+        # a fall that an earlier run said and that still stands; one number is taken once
+        before = digest.others([c for c in still if (c["pct"] < 0) == worse], called)
+        rest = digest.others([c for c in side if c["verdict"] not in CALLED], called + before)
+        waiting = [c for c in rest if c.get("tell")]
+        drawn = board_numbers(called + [dict(c, before=True) for c in before] + waiting)
+        shown = drawn[:BOARD_ROWS]
+        kinds += [board_kind(c) for c in shown]
+        certain, said_before, undecided = digest.numbers(called), digest.numbers(before), digest.numbers(rest)
+        count = (f"{certain}, and {said_before} said before" if certain and said_before else str(certain) if certain else
+                 f"{said_before}, said before" if said_before else "")
+        if undecided:
+            count = f"{count}, and {undecided} not decided" if count else f"none certain, {undecided} not decided"
+        count = count or "none"
+        name = f"{subject} speed {way}" if subject else f"Speed {way}"
+        said = f"<ol>{''.join(board_row(data, c) for c in shown)}</ol>" if shown else ""
+        if len(drawn) > len(shown):
+            said += f'<p class="more"><a href="#changed">{len(drawn) - len(shown)} more</a></p>'
+        left = digest.others(rest, waiting)
+        first = digest.numbers([c for c in left if FIRST_ANSWERS in c["why"]])
+        other = digest.numbers(digest.others(left, [c for c in left if FIRST_ANSWERS in c["why"]]))
+        parts = []
+        if first:
+            parts.append(f"{plural(first, 'number')} of first answers after the program starts, which decide nothing")
+        if other:
+            parts.append(f"{other}{' more' if first else ' numbers' if other > 1 else ' number'} that the runs do not decide")
+        if parts:
+            said += f'<p class="more"><a href="#changed">Not drawn: {esc("; ".join(parts))}</a>.</p>'
+        sides.append(f'<div class="side {way}"><h2><span aria-hidden="true">{"▼" if worse else "▲"}</span> {esc(name)}: {count}</h2>{said}</div>')
+    key = " &nbsp; ".join(f'<span class="swatch {kind}"></span>{esc(words)}' for kind, (_, words) in BOARD_KINDS.items() if kind in kinds)
+    return (f'<div class="board">{"".join(sides)}<p class="soft">{key}{". " if key else ""}Speed in tokens per second; memory is not drawn here. '
+            f'<a href="#changed">All changes and the rule</a>.</p></div>')
+
+
+def board_kind(c):
+    return "open" if c["verdict"] not in CALLED else "called" if c["beside"] or c["same"] else "between"
+
+
+def board_numbers(items):
+    """One change a number, the surest and against the latest older version, and in the order the board draws them: what
+    counts and was seen side by side, what counts from another day, what waits; in each the largest first."""
+    best = {}
+    for c in items:
+        rank = (c["verdict"] in CALLED, bool(c["beside"] or c["same"]), c["prev"]["captured"], version_key(c["prev_engine"]) or ())
+        key = (id(c["line"]), c["metric"])
+        if key not in best or rank > best[key][0]:
+            best[key] = rank, c
+    order = {"called": 0, "between": 1, "open": 2}
+    return sorted((c for _, c in best.values()), key=lambda c: (order[board_kind(c)], bool(c.get("before")), -abs(c["pct"])))
+
+
+def board_row(data, c):
+    row, metric, kind, own = c["row"], c["metric"], board_kind(c), c["line"]["own"]
+    old, new = c["prev_value"], c["value"]
+    by = f"{new / old:.1f}×" if new >= 2 * old else f"{abs(new / old - 1) * 100:.0f}\u00a0%"
+    where = f"{digest.device(data, row['device'])}, {row['processor']}, {task_name(row['task']) or '1,024 tokens'}"
+    was, now = version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
+    versions = f"{was}, same version" if c["same"] and not own else f"{was} → {now}"
+    bars = "".join(f'<span class="d">{esc(day(point["captured"], short=True))}</span>'
+                   f'<span class="track"><span class="bar {when}" style="width:{100 * value / max(old, new):.1f}%"></span></span>'
+                   f'<span class="n">{number(metric, value)}</span>'
+                   for point, value, when in ((c["prev"], old, "then"), (c["point"], new, "now")))
+    said = ("confirmed" if c.get("tell") else "said before") if c.get("before") else ""     # as the text says it
+    state = ", ".join(filter(None, (said, BOARD_KINDS[kind][0])))
+    return (f'<li class="{kind}"><a href="#{row["id"]}">'
+            f'<span class="by">{by}{f"<span class=state>{state}</span>" if state else ""}</span>'
+            f'<span class="what"><b>{esc(row_label(row))}</b> {esc(METRIC[metric][0].lower())}<small>{esc(where)}</small>'
+            f'<small>{esc(c["runtime"])} {esc(versions)}</small></span>'
+            f'<span class="bars">{bars}</span></a></li>')
+
+
+def empty_reason(data):
+    folder = data["folder"]
+    if folder.broken or folder.unusable:
+        return digest.empty_reason(data) + " They are listed below with the reason."
+    return digest.empty_reason(data) + (" The reasons are below." if not folder.other_tasks and (folder.skipped or folder.failed or data["missing"]) else "")
+
+
+# ---------------------------------------------------------------- where the runtimes stand
+
+def stand(data):
+    """The first table of every device and processor: every runtime's own number in its newest version, one line per model."""
+    parts, subject, shown, without = [], data["subject"], [], []
+    for platform, device in devices_of(data):
+        for processor in sorted({key[2] for key in data["tables"] if key[:2] == (platform, device)}, key=processor_order):
+            task = S.head_task(data["tables"], platform, device, processor)
+            rows = data["tables"].get((platform, device, processor, task), [])
+            both = S.side_by_side(rows)
+            if both:
+                shown += both
+                rest = [r for r in rows if r["id"] not in {b["id"] for b in both}]
+                before = [r for r in rest if S.shows(r) and S.rivals(r)]
+                alone = [r for r in rest if r not in before and (S.now(r) and S.shows(S.now(r)))]
+                parts.append(f"<h3>{esc(device_words(data, device))}, {esc(processor)}</h3>"
+                             + stand_tables(data, task, both, alone, before, data["tables"].get((platform, device, processor, S.HEAD_TASK), [])))
+            else:
+                without.append(f'<a href="#{slug(device)}">{esc(device_words(data, device))}</a>, {esc(processor)}')
+    if not parts:
+        return ""
+    if without:
+        parts.append(f"<p>Not in this list, because no model there has a number of {f'{esc(subject)} and of another runtime' if subject else 'two runtimes'} "
+                     f"in their newest versions: {'; '.join(without)}. What was measured there stands in the sections below.</p>")
+    return "\n".join(["<section>", f"<h2>{f'Where {esc(subject)} stands' if subject else 'Which runtime is the fastest'}</h2>",
+                      stand_legend(shown) + cap_legend(shown), *parts, "</section>"])
+
+
+def stand_legend(rows):
+    """How to read the first tables: the colours only where one occurs."""
+    out = "<p>Every number is the measured speed. "
+    if any(S.ranking(r, m) for r in rows for m in S.SPEEDS):
+        out += ('<span class="best">&nbsp;Green&nbsp;</span> is the fastest and <span class="worst">&nbsp;red&nbsp;</span> the slowest of the numbers '
+                "that can be ranked in a line: no run of one reaches the runs of the other, and their middle values are more than "
+                f"{judge.APART} % apart ({judge.APART_SITTINGS} % when they were not measured in one session). ")
+    return out + ("Two numbers are ranked only when they were measured in the same way and with files of the same bits. Where they are not, "
+                  "a note says why.</p>")
+
+
+def no_head_number(rows, subject):
+    """Why a device's first table is of another task (S.head_task): the subject, or without one any runtime, was not measured with
+    HEAD_TASK there, or was measured and no run counts."""
+    task, of = f"exactly {task_words(S.HEAD_TASK)[0]}", f" of {subject}" if subject else ""
+    points = [line["current"] for row in rows for rt, line in row["cells"].items() if not subject or rt == subject]
+    if not points:
+        return f"There is no measurement{of if rows else ''} with {task} here yet."
+    if any(p["decode_tps"] for p in points):
+        return f"With {task}, no model has a number of {f'{subject} and of another runtime' if subject else 'two runtimes'} in their newest versions here yet."
+    whys = collections.Counter(S.why_empty(p, "decode_tps") for p in points)
+    runs = sum(len(p["rows"]) for p in points)
+    return (f"With {task}, {plural(runs, 'run')}{of} {'was' if runs == 1 else 'were'} made here, the last on {day(max(p['captured'] for p in points))}. "
+            f"None counts: {'; '.join(why for why, _ in whys.most_common())}.")
+
+
+def stand_tables(data, task, rows, alone, before, head_rows=()):
+    """Decode and prompt speed of one task, a table each: first the lines that have an order, then the others. All of these are of
+    the newest versions. Folded below: the models with one runtime's number only, and those with a number of another version."""
+    subject, last = data["subject"], data["last"]
+    heading, note = task_words(task, rows)
+    out = f"<p>{esc(heading)}. {esc(note)}"
+    if task != S.HEAD_TASK:
+        out += f" {esc(no_head_number(head_rows, subject))}"
+    out += "</p>"
+    ordered = [r for r in rows if any(S.against_fastest(r, m) for m in S.SPEEDS)]
+    if len(ordered) > 1:
+        out += f"<p>{esc(count_sentence(ordered, subject))}</p>"
+    groups = [("", ordered), ("Not ranked, for the reason in the note" if ordered else "",
+                              [r for r in rows if r not in ordered])]
+    runtimes, notes = runtimes_of(rows, first_table=True), Notes()
+    out += '<div class="pair">' + "".join(small_table(groups, runtimes, metric, notes, last) for metric in S.SPEEDS) + "</div>" + notes.html()
+    if alone:
+        out += (f'<details><summary>{plural(len(alone), "more model")} with a number of {f"{esc(subject)} only" if subject else "one runtime only"} '
+                f'in this test</summary><p>{", ".join(f"""<a href="#{r["id"]}">{esc(row_label(r))}</a>""" for r in alone)}</p></details>')
+    if before:
+        runtimes, notes = runtimes_of(before, first_table=True), Notes()
+        out += (f'<details><summary>{plural(len(before), "more model")} with a number of another version</summary><p>{OTHER}</p><div class="pair">'
+                + "".join(small_table([("", before)], runtimes, metric, notes, last, dated=True) for metric in S.SPEEDS) + "</div>" + notes.html() + "</details>")
+    return out
+
+
+OTHER = ("At least one of these runtimes stands in the first tables of this device with another version, which was not measured with these models. "
+         "Each number stands with its version and day.")
+
+
+def count_sentence(rows, subject):
+    """'LiteRT-LM against the fastest other runtime with a file of the same bits, 3 models: decode faster on 2, slower on 1; ...';
+    without a subject 'The fastest runtime among files of the same bits, 3 models: decode LiteRT-LM on 2, llama.cpp on 1; ...'."""
+    parts = []
+    for metric in S.SPEEDS:
+        count = collections.Counter(digest.place(r, metric) for r in rows)
+        named = [("ahead", "faster"), ("behind", "slower"), ("level", "level")] if subject else [
+            (rt, rt) for rt in sorted(filter(None, count), key=lambda rt: (-count[rt], rt))]
+        words = [f"{word} on {count[key]}" for key, word in named if count[key]]
+        words += [f"not ranked on {count[None]}"] if count[None] else []
+        parts.append(f"{METRIC[metric][0].lower()} {', '.join(words)}")
+    return sentence(f"{digest.who_counts(subject)}, {plural(len(rows), 'model')}: {'; '.join(parts)}")
+
+
+def small_table(groups, runtimes, metric, notes, last, dated=False):
+    """dated: every number with its version and day, because the columns hold several."""
+    rows = [row for _, found in groups for row in found]
+    versions = {} if dated else newest_versions(rows, runtimes)
+    head = "".join(f'<th scope="col"{marked(rt)}>{name_html(rt)}{"" if dated else f"<small>{esc(version_name(versions[rt]))}</small>"}</th>' for rt in runtimes)
+    body = ""
+    for text, found in groups:
+        if text and found:
+            body += f'<tr class="group"><th colspan="{len(runtimes) + 1}">{esc(text)}</th></tr>'
+        for row in found:
+            ranks = S.ranking(row, metric)
+            cells = "".join(small_cell(row, rt, metric, versions, ranks, notes, last) for rt in runtimes)
+            body += f'<tr><th scope="row">{row_name(row)}</th>{cells}</tr>'
+    name, unit, _ = METRIC[metric]
+    return (f'<div class="card scroll"><table class="small"><caption><b>{esc(name)}</b>, {esc(unit)}</caption>'
+            f'<thead><tr><th scope="col">Model</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
+
+
+def small_cell(row, rt, metric, versions, ranks, notes, last):
+    line = row["cells"].get(rt)
+    value = line and S.regression_value(line["current"], metric)
+    if not value:
+        return '<td class="soft">—</td>'
+    point = line["current"]
+    when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
+    several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
+    when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
+    small = [", ".join(when), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    return (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
+        + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t) + "</td>"
+
+
+def own_bits(row, line):
+    """The bits of one file, where the files of a row do not agree."""
+    texts = {x["current"]["bits"]["text"] for x in row["cells"].values()}
+    return [line["current"]["bits"]["text"]] if len(texts) > 1 else []
+
+
+def rank_word(rank):
+    return f'<span class="sr"> {"fastest" if rank == "best" else "slowest"} of the numbers that can be ranked</span>' if rank else ""
+
+
+def cap_mark(point):
+    """The mark of runs under a lowered CPU clock, with the largest fall, readable without a pointer."""
+    count, drop, _ = point["capped"]
+    return f' <span class="cap">◇{"" if drop is None else f" {drop:.0f} %"}</span>' if count else ""
+
+
+def cap_legend(rows):
+    if not any(line["current"]["capped"][0] for row in rows for line in row["cells"].values()):
+        return ""
+    return ("<p>◇ with a percentage: the phone held its CPU clock below the maximum while this was measured, by up to this much. The runs "
+            "count, but the number may be lower than at the full clock.</p>")
+
+
+# ---------------------------------------------------------------- what changed
+
+def changed(data):
+    found = data["changes"]
+    out = ['<section id="changed">', f"<h2>What changed in the last run, {esc(days(data['first_day'], data['last_day']))}</h2>"]
+    if found["versions"]:
+        out.append(f"<p>{esc(digest.versions(data, everyone=True))}</p>")
+    rules = "".join(f"<li>{esc(text)}</li>" for text in rule_sentences())
+    out.append(f"<p>{esc(SHORT_RULE)}</p><details><summary>The exact rule</summary><ul>{rules}</ul></details>")
+    told = digest.told(data)
+    if sure := digest.confirmed(data):
+        out.append(change_block(data, f"Confirmed on a second night: {digest.numbers(sure)}", sure))
+    if not found["new"] and not told:
+        words, basis = digest.state(data)
+        out.append(f"<p><b>{esc(sentence(words))}</b> {esc(basis)}</p>")
+    if found["unlike"]:
+        said = "".join(f"<li>Not comparable {esc(what)}: {esc(why)}. {plural(len(items), 'number')}: "
+                       f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, found["unlike"]))
+        out.append(f"<h3>Not comparable with the version before: {len(found['unlike'])}</h3><ul>{said}</ul>")
+    if told:
+        out.append(change_block(data, f"Not decided yet, a second night is missing: {digest.numbers(told)}", told))
+    if found["back"]:
+        out.append(change_block(data, f"An earlier run said it, and the last one does not show it any more: {digest.numbers(found['back'])}", found["back"]))
+    headings = {(True, True): "Slower, or more memory", (True, False): "Faster, or less memory",
+                (False, True): "Lower than on an earlier day, or more memory", (False, False): "Higher than on an earlier day, or less memory"}
+    said = False
+    for (beside, worse), words in headings.items():
+        items = [c for c in found["new"] if (c["beside"], c["pct"] < 0) == (beside, worse) and not c["same"]]
+        if items and not beside and not said:
+            out.append("<p>The versions below did not run side by side, so the day or the state of the device may be the reason. Only a run with "
+                       "both versions side by side confirms it.</p>")
+            said = True
+        if items:
+            out.append(change_block(data, f"{words}: {digest.numbers(items)}", items))
+    if same := [c for c in found["new"] if c["same"]]:
+        out.append(change_block(data, f"Slower than before with the same version: {len(same)}", same)
+                   + "<p>The version and the model file did not change. What is left: the phone, its system, the bench, or a program that was built "
+                     "again under the same version.</p>")
+    if found["gaps"]:
+        out.append(f"<h3>{f'Distance to the other runtimes, where it moved' if data['subject'] else 'Another runtime is ahead now'}: "
+                   f"{len(found['gaps'])}</h3>{gap_table(data, found['gaps'])}")
+    rest = [c for c in found["open"] if not c["tell"]]
+    if rest:
+        down, up = (digest.numbers([c for c in rest if (c["pct"] < 0) is side]) for side in (True, False))
+        out.append(f"<details><summary>Not decided: {digest.numbers(rest)}. More than {SPREAD_FLAG:g} % apart, but the runs do not allow a verdict; "
+                   f"{down} for the worse, {up} for the better</summary>" + change_table(data, rest) + "</details>")
+    if still := [c for c in found["still"] if not c["tell"]]:
+        out.append(f"<details><summary>Still worse, as an earlier run said, with no newer version measured: {digest.numbers(still)}</summary>"
+                   + change_table(data, still) + "</details>")
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def change_block(data, heading, items):
+    items = sorted(items, key=lambda c: c["line"]["family"] != data["subject"])   # the subject's own first
+    shown, rest = items[:CHANGES_SHOWN], items[CHANGES_SHOWN:]
+    out = f"<h3>{esc(heading)}</h3>{change_table(data, shown)}"
+    if rest:
+        out += f"<details><summary>{plural(len(rest), 'more change')}</summary>{change_table(data, rest)}</details>"
+    return out
+
+
+def arrow(worse):
+    return (f'<span class="{"icon-bad" if worse else "icon-good"}" aria-hidden="true">{"▼" if worse else "▲"}</span>'
+            f'<span class="sr">{"worse" if worse else "better"}: </span>')
+
+
+def change_table(data, items):
+    rows = []
+    for c in items:
+        row, metric, called = c["row"], c["metric"], c["verdict"] in CALLED
+        name, unit, _ = METRIC[metric]
+        rows.append(
+            f'<tr class="{"bad" if c["pct"] < 0 and called else ""}"><td>{arrow(c["pct"] < 0) if called else ""} <b>{esc(c["runtime"])}</b> '
+            f'{esc(change_words(metric, c["prev_value"], c["value"], beside=called and (c["beside"] or c["same"])))}'
+            f'<small>{esc(name)}, {esc(how_measured(c))}; {esc(limit_words(data, c))}</small></td>'
+            f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'
+            f'<td>{number(metric, c["prev_value"])} → <b>{number(metric, c["value"])}</b> {esc(unit)}'
+            f'<small>{esc(version_name(c["prev_engine"]))}, {day(c["prev"]["captured"], short=True)}{esc(few_runs(c["runs"][0]))} → '
+            f'{esc(version_name(c["point"]["engine"]))}, {day(c["point"]["captured"], short=True)}{esc(few_runs(c["runs"][1]))}</small></td></tr>')
+    return ('<div class="scroll"><table class="changes"><thead><tr><th>Change</th><th>Model and device</th><th>Before and now</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
+
+
+def limit_words(data, c):
+    if "back" in c:
+        return digest.was_words(c)
+    if c["tell"] and c["verdict"] == "open":
+        return not_decided_yet(c, data["next_session"])
+    return "; ".join(c["why"]) if c["why"] or c["limit"] is None else f"a change counts from {c['limit']:.0f} %"
+
+
+def gap_table(data, items):
+    rows = []
+    for g in items:
+        row, metric = g["row"], g["metric"]
+        sides = [f"{esc(g['one'])} {number(metric, a[metric])}, {esc(g['other'])} {number(metric, b[metric])}" for a, b in (g["before"], g["now"])]
+        rows.append(
+            f'<tr><td>{esc(standing_words(g))}<small>{esc(METRIC[metric][0])}, {esc(METRIC[metric][1])}</small></td>'
+            f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'
+            f'<td><small>before</small>{sides[0]}</td><td><small>now</small><b>{sides[1]}</b></td></tr>')
+    return ('<div class="scroll"><table class="changes"><thead><tr><th>Distance</th><th>Model and device</th><th>Before</th><th>Now</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
+
+
+def standing_words(g):
+    """'LiteRT-LM is now ahead of llama.cpp', 'LiteRT-LM is still ahead of llama.cpp, by less', ..."""
+    before, now, one, other = g["was"], g["is"], g["one"], g["other"]
+    if now == "level":
+        return f"{one} and {other} are " + ("still" if before == "level" else "now") + " level"
+    side = "ahead of" if now == "ahead" else "behind"
+    if before != now:
+        return f"{one} is now {side} {other}"
+    return f"{one} is further {side} {other}" if g["grew"] == (now == "behind") else f"{one} is still {side} {other}, by less"
+
+
+# ---------------------------------------------------------------- one device
+
+def device_section(data, platform, device):
+    tables = {(processor, task): rows for (p, d, processor, task), rows in data["tables"].items() if (p, d) == (platform, device)}
+    points = [p for rows in tables.values() for row in rows for line in row["cells"].values() for p in line["points"]]
+    fresh = [p for p in points if p["sitting"] in data["last"]]
+    newest = max(points, key=lambda p: p["time"])
+    systems = sorted({system_name(platform, o) for p in (fresh or [newest]) for o in p["os"]})
+    units = {u for p in fresh for u in p["units"]}
+    note = f"Last measured {day(newest['captured'])}" + ("." if fresh else ", not in the last run.")
+    if systems:
+        note += f" System: {', '.join(systems)}."
+    if " (DDP " in device:
+        note += (" A phone in a test lab, not the phone of the same name elsewhere on this page"
+                 + (f"; the last run used {len(units)} units of it." if len(units) > 1 else "."))
+    out = [f'<section id="{slug(device)}">', f"<h2>{esc(device_words(data, device))}</h2>", f'<p class="soft">{esc(note)}</p>']
+    for processor in sorted({p for p, _ in tables}, key=processor_order):
+        out.append(f"<h3>{esc(device_name(device, data['folder'].sessions.values())[0])}, {esc(processor)}</h3>")
+        wrong = [re.sub("`([^`]*)`", r"<code>\1</code>", esc(line))
+                 for at, line in zip(KNOWN_WRONG_AT, KNOWN_WRONG) if at == (device, processor)]
+        out += [f'<p class="soft">{esc(KNOWN_WRONG_HEAD)} {line}</p>' for line in wrong]
+        tasks = sorted((t for p, t in tables if p == processor),
+                       key=lambda t: (S.TASK_ORDER.index(t) if t in S.TASK_ORDER else len(S.TASK_ORDER), t))
+        for count, task in enumerate(tasks):
+            rows = tables[(processor, task)]
+            heading, task_note = task_words(task, rows)
+            live = [r for r in rows if not stale(r, data)]
+            old = [r for r in rows if stale(r, data)]
+            content = f'<p class="soft">{esc(task_note)}</p>' if task_note else ""
+            content += task_block(data, live) if live else ""
+            if old:
+                content += (f"<details><summary>{plural(len(old), 'model')} last measured more than {STALE_WEEKS} weeks before the last run"
+                            f"</summary>{task_block(data, old)}</details>")
+            if count == 0:
+                out.append(f"<h4>{esc(heading)}</h4>{content}")
+            else:
+                out.append(f'<details class="task"><summary>{esc(heading)}: {plural(len(rows), "model")}</summary>{content}</details>')
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def system_name(platform, version):
+    """'Android 16': a record gives the number alone on most systems."""
+    version = re.sub(r"^Version ", "", version)
+    return f"{SYSTEMS[platform]} {version}" if platform in SYSTEMS and version[:1].isdigit() else version
+
+
+def stale(row, data):
+    newest = max(line["current"]["captured"] for line in row["cells"].values())
+    gap = datetime.date.fromisoformat(data["last_day"]) - datetime.date.fromisoformat(newest)
+    return gap.days > 7 * STALE_WEEKS
+
+
+def runtimes_of(rows, first_table=False):
+    """The columns: the subject first, then the others, the one with the most models first. The first table leaves the
+    second settings of the subject out (one engine, set differently); they stand in the device's own tables."""
+    subject = MARKED
+    count = collections.Counter(rt for row in rows for rt, line in row["cells"].items()
+                                if not (first_table and line["family"] == subject and rt != subject and not line["own"]))
+    return sorted(count, key=lambda rt: (rt != subject, -count[rt], rt))
+
+
+def newest_versions(rows, runtimes):
+    """The version at the head of a column: the newest one in it. A cell with another one names it."""
+    out = {}
+    for rt in runtimes:
+        found = [row["cells"][rt]["current"] for row in rows if rt in row["cells"]]
+        out[rt] = max(found, key=lambda p: (version_key(p["engine"]) or (), p["time"]))["engine"] if found else ""
+    return out
+
+
+def task_block(data, rows):
+    """The numbers of one task: a table of the newest versions, one of the others, the charts, then each model's own entry."""
+    fresh, before = [r for r in map(S.now, rows) if r], [r for r in rows if not all(line["newest"] for line in r["cells"].values())]
+    out = [number_tables(data, fresh)] if fresh else []
+    if before:
+        out += [f"<p><b>Other versions.</b> {OTHER}</p>", number_tables(data, before, dated=True)]
+    drawn = [c for c in (chart(row, data["last"]) for row in rows) if c]
+    if drawn:
+        shown = dict.fromkeys(rt for row in rows for rt in chart_pair(row, data["last"]))
+        keys = " &nbsp; ".join(f'<span class="key {colour(rt)}"></span>{esc(rt)}' for rt in shown)
+        first = esc(data["subject"]) if data["subject"] else "the fastest runtime"
+        said = [f"Each chart shows {first} and, of the other runtimes in the last run, the one measured on the most days: "
+                "decode, tokens per second, by date. A version is written at the large dot where it starts."]
+        said += [words for mark, words in (('class="value end', "A number stands at the newest point of its line, with its day when that was not the last run."),
+                                           ('class="break', "A line stops where the numbers before and after cannot be compared: another model file, test text or way of running."),
+                                           ('class="fell', "\u25bc: lower than the version before."))
+                 if any(mark in c for c in drawn)]
+        out.append(f'<p class="soft">{keys}. {" ".join(said)}</p>')
+        out.append(f'<div class="charts">{"".join(drawn)}</div>')
+    if len(drawn) < len(rows):
+        out.append(f'<p class="soft">{plural(len(rows) - len(drawn), "model")} without a chart: not measured a second time yet.</p>')
+    out += [run_details(data, row) for row in rows]
+    return "\n".join(out)
+
+
+def number_tables(data, rows, dated=False):
+    """The same numbers as one wide table and, for a narrow screen, as a card a model. dated: with the version and day of each."""
+    runtimes = runtimes_of(rows)
+    notes, out = Notes(), []
+    lead = [rt for rt in runtimes if rt == data["subject"]]
+    others = [rt for rt in runtimes if rt != data["subject"]]
+    size = RIVALS_PER_TABLE + (not lead)
+    groups = [lead + others[i:i + size] for i in range(0, len(others), size)] or [lead]
+    for group in groups:
+        out.append(f'<div class="wide-only">{wide_table(data, rows, group, notes, dated)}</div>')
+    out.append(f'<div class="narrow">{"".join(narrow_card(data, row, runtimes, notes, dated) for row in rows)}</div>')
+    out.append(legend(data, rows, notes))
+    return "\n".join(out)
+
+
+def cell(data, row, rt, metric, versions, notes, ranks):
+    """-> (css class, inner HTML) of one number."""
+    line = row["cells"].get(rt)
+    if line is None:
+        return "soft", f"—{notes.mark(why_missing(data, row, rt))}" if metric == "decode_tps" else "—"
+    point = line["current"]
+    value = S.regression_value(point, metric)
+    old = point["sitting"] not in data["last"]
+    classes = ["old"] if old else []
+    if value is None:
+        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric)))
+    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "")
+             + rank_word(ranks.get(rt)))
+    classes += [ranks[rt]] if rt in ranks else []
+    small = [step_words(step) for step in (*line["steps"].get(metric, []), line["again"].get(metric)) if step and step["verdict"] in CALLED]
+    if metric == "decode_tps":
+        if point["engine"] != versions.get(rt):
+            small.append(esc(version_name(point["engine"])))
+        if old or not versions:
+            small.append(esc(day(point["captured"], short=True)))
+        if cap_mark(point):
+            small.append(cap_mark(point).strip())
+        small += filter(None, [esc(point["reply_note"])])
+        small += [esc(text) for text in own_bits(row, line)]
+    return " ".join(classes), inner + "".join(f"<small>{s}</small>" for s in small)
+
+
+def step_words(step):
+    """'▼ 25 % vs v1.4.0' for a version measured side by side, '▼ 12 % vs 1 Oct' for one of another day."""
+    than = f"vs {version_name(step['prev_engine']) if step['beside'] else day(step['prev']['captured'], short=True)}"
+    return (arrow(step["verdict"] == "slower") + " "
+            + esc(f"{change_words(step['metric'], step['prev_value'], step['value'], short=True)} {than}{', same version' if step['same'] else ''}"))
+
+
+def why_missing(data, row, rt):
+    for m in data["missing"]:
+        if (m["device"], m["processor"], m["model"], m["task"], m["runtime"]) == (row["device"], row["processor"], row["model"], row["task"], rt):
+            return f"{rt}: {m['why']}."
+    if older := row.get("before", {}).get(rt):
+        point = older["current"]
+        return f"{rt}: only another version was measured with this model ({version_name(point['engine'])}, {day(point['captured'], short=True)}); it stands under Other versions."
+    return f"No run of {rt} with this model and task could be used."
+
+
+def wide_table(data, rows, runtimes, notes, dated=False):
+    versions = {} if dated else newest_versions(rows, runtimes)
+    head = "" if dated else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
+    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{esc(METRIC[m][0])}<small>{esc(METRIC[m][1])}</small></th>' for m in S.METRICS)
+    second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in S.METRICS for i, rt in enumerate(runtimes))
+    body = []
+    for row in rows:
+        ranks = {m: S.ranking(row, m) for m in S.METRICS}
+        cells = []
+        for metric in S.METRICS:
+            for i, rt in enumerate(runtimes):
+                classes, inner = cell(data, row, rt, metric, versions, notes, ranks[metric])
+                classes = " ".join(c for c in ("first" if i == 0 else "", classes) if c)
+                cells.append(f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>")
+        body.append(f'<tr><th scope="row">{row_name(row)}</th>{"".join(cells)}</tr>')
+    return (f'{head}<div class="scroll"><table class="wide"><thead><tr><th rowspan="2">Model</th>{first}</tr><tr>{second}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>')
+
+
+def row_name(row):
+    """The model and, when all files agree, their bits; files that differ say so in their own cells."""
+    texts = {line["current"]["bits"]["text"] for line in row["cells"].values()}
+    return f'<a href="#{row["id"]}">{esc(row_label(row))}</a>' + (f"<small>{esc(texts.pop())}</small>" if len(texts) == 1 else "")
+
+
+def narrow_card(data, row, runtimes, notes, dated=False):
+    here = [rt for rt in runtimes if rt in row["cells"]]
+    versions, ranks = newest_versions([row], here), {m: S.ranking(row, m) for m in S.METRICS}
+    lines = []
+    for rt in here:
+        cells = []
+        for metric in S.METRICS:
+            classes, inner = cell(data, row, rt, metric, versions, notes, ranks[metric])
+            cells.append(f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>")
+        when = f"{version_name(versions[rt])}{', ' + day(row['cells'][rt]['current']['captured'], short=True) if dated and row['cells'][rt]['current']['sitting'] in data['last'] else ''}"
+        lines.append(f'<tr><th scope="row"{marked(rt)}>{name_html(rt)}<small>{esc(when)}</small></th>{"".join(cells)}</tr>')
+    head = "".join(f"<th>{esc(METRIC[m][0])}<small>{esc(METRIC[m][2])}</small></th>" for m in S.METRICS)
+    return (f'<div class="card"><h4>{row_name(row)}</h4><table><thead><tr><th></th>{head}</tr></thead>'
+            f'<tbody>{"".join(lines)}</tbody></table></div>')
+
+
+def legend(data, rows, notes):
+    """What the marks under a table mean, only the ones that occur."""
+    text = []
+    points = [line["current"] for row in rows for line in row["cells"].values()]
+    steps = [step for row in rows for line in row["cells"].values() for found in line["steps"].values() for step in found if step["verdict"] in CALLED]
+    steps += [step for row in rows for line in row["cells"].values() for step in line["again"].values() if step and step["verdict"] in CALLED]
+    if any(S.ranking(row, m) for row in rows for m in S.METRICS):
+        text.append('<span class="best">&nbsp;Green&nbsp;</span> the fastest, <span class="worst">&nbsp;red&nbsp;</span> the slowest of the numbers of a line '
+                    "that can be ranked. A number with a note is not one of them.")
+    if steps:
+        how = [words for words, kind in (("vs a version: that older version was measured side by side", (True, False)),
+                                         ("vs a day: the older version ran on that day, so the day may be the reason", (False, False)),
+                                         ("same version: its own number of that day", (False, True)))
+               if any((step["beside"], step["same"]) == kind for step in steps)]
+        text.append(f'<span class="icon-bad">▼</span> worse, <span class="icon-good">▲</span> better, by this much. {sentence("; ".join(how))}')
+    if any(p["sitting"] not in data["last"] for p in points):
+        text.append("Grey with a date: not measured in the last run; the number is from that day.")
+    if any(p["capped"][0] for p in points):
+        text.append("◇: the phone held its CPU clock below the maximum during the runs, by up to this much. The runs count.")
+    text.append("Memory has no colour: the programs do not all count the model file in the same way"
+                + (f", and what the {rows[0]['processor']} holds is left out here." if rows[0]["platform"] == "android" and rows[0]["processor"] != "CPU" else "."))
+    return f'<p class="soft">{" ".join(text)}</p>' + notes.html()
+
+
+# ---------------------------------------------------------------- the chart of one row
+
+W, H = 340, 168
+LEFT, RIGHT, TOP, BOTTOM = 34, 44, 22, 22
+GAP = 13   # two points of one line stand at least this far apart, also on one day
+
+
+def chart_pair(row, last=()):
+    """The runtimes a chart shows: the subject (without one the fastest in decode) and, of the other families, the one of the
+    last run with the most days of its own; among equals the faster."""
+    numbers = sorted(((line["current"]["decode_tps"], rt) for rt, line in row["cells"].items() if line["current"]["decode_tps"]), reverse=True)
+    first = row["subject"] if row["subject"] in row["cells"] else numbers[0][1] if numbers else None
+    others = [rt for _, rt in numbers if first and row["cells"][rt]["family"] != row["cells"][first]["family"]]
+
+    def history(rt):
+        line = row["cells"][rt]
+        return line["current"]["sitting"] in last, sum(1 for point in line["points"] if point["decode_tps"])
+
+    return [first, *sorted(others, key=history, reverse=True)[:1]] if first else []
+
+
+class Room:
+    """What is drawn in a chart already, so that no two texts and no text and dot lie on each other."""
+
+    def __init__(self):
+        self.taken = []
+
+    def take(self, left, top, right, bottom):
+        self.taken.append((left, top, right, bottom))
+
+    def text(self, places, words, css, wide=6.7, anyway=False):
+        """The first of `places` (x, y of the baseline, anchor) where `words` lie free and inside the chart, as SVG; ""
+        when there is none, or with anyway the first place."""
+        width = wide * len(words)
+        for x, y, anchor in places:
+            left = x - {"start": 0, "middle": width / 2, "end": width}[anchor]
+            box = (left, y - 9, left + width, y + 2)
+            if box[0] >= 1 and box[2] <= W - 1 and box[1] >= 0 and box[3] <= H and all(
+                    box[2] + 3 <= t[0] or box[0] >= t[2] + 3 or box[3] <= t[1] or box[1] >= t[3] for t in self.taken):
+                break
+        else:
+            if not anyway:
+                return ""
+            x, y, anchor = places[0]
+            left = x - {"start": 0, "middle": width / 2, "end": width}[anchor]
+            box = (left, y - 9, left + width, y + 2)
+        self.take(*box)
+        return f'<text class="{css}" x="{x:.1f}" y="{y:.1f}" text-anchor="{anchor}">{esc(words)}</text>'
+
+
+def chart(row, last=()):
+    pair = chart_pair(row, last)
+    series = [(rt, row["cells"][rt], colour(rt)) for rt in pair]
+    series = [(rt, line, css, [p for p in line["points"] if p["decode_tps"]]) for rt, line, css in series]
+    series = [x for x in series if x[3]]
+    if not any(len(x[3]) > 1 for x in series):
+        return ""
+    dates = [ordinal(p["captured"]) for _, _, _, points in series for p in points]
+    end = max(dates)
+    start = min(min(dates), end - 7)
+    highest = nice(max(p["decode_tps"] for _, _, _, points in series for p in points) * 1.12)
+
+    def places(points):
+        xs = apart([LEFT + (ordinal(p["captured"]) - start) / (end - start) * (W - LEFT - RIGHT) for p in points])
+        return [((round(x, 1), round(TOP + (1 - p["decode_tps"] / highest) * (H - TOP - BOTTOM), 1)), p) for x, p in zip(xs, points)]
+
+    out, room = [], Room()
+    for part in (0, 0.5, 1):
+        y = round(TOP + (1 - part) * (H - TOP - BOTTOM), 1)
+        label = axis_number(highest * part)
+        out.append(f'<line x1="{LEFT}" x2="{W - RIGHT}" y1="{y}" y2="{y}" stroke="var(--{"axis" if part == 0 else "grid"})"/>'
+                   f'<text x="{LEFT - 6}" y="{y + 4}" text-anchor="end">{label}</text>')
+        room.take(0, y - 6, LEFT - 4, y + 6)
+    out += [f'<text x="{x}" y="{H - 5}" text-anchor="{anchor}">{esc(label)}</text>' for x, anchor, label in date_labels(start, end)]
+    room.take(0, H - BOTTOM + 4, W, H)
+    hover, ends, versions = [], [], []
+    for count, (rt, line, css, points) in enumerate(series):
+        spots = places(points)
+        # the first line lies under the others, wider and with larger dots: where two run together, both are still seen
+        width, size = (4, 5) if count == 0 else (2, 3.2)
+        out += [f'<path d="{path}" fill="none" stroke="var(--{css})" stroke-width="{width}" stroke-linejoin="round" stroke-linecap="round"/>'
+                for path in segments(spots)]
+        if any(breaks(a, b) for a, b in zip(points, points[1:])):
+            out.append('<g class="break"></g>')
+        dots, labels = markers(spots, css, size, count == 0, room)
+        out += dots
+        versions += [(x, y, text, count == 0) for x, y, text in labels]
+        hover += [[x, y, f"{day(p['captured'])}", f"{rt} {version_name(p['engine'])}", f"{number('decode_tps', p['decode_tps'])} tokens per second",
+                   *mark_lines(p)] for (x, y), p in spots]
+        ends.append((spots[-1], css, count == 0))
+    # the numbers first, since every line must have its own; the version names take what room is left, the newest first
+    for ((x, y), point), css, first in ends:
+        words = number("decode_tps", point["decode_tps"])
+        if point["sitting"] not in last:
+            words += f", {day(point['captured'], short=True)}"
+        up = -1 if first else 1
+        out.append(room.text([(x + 8, y + 4, "start"), (x + 8, y + 4 + 11 * up, "start"), (x, y - 9, "end"), (x, y + 17, "end"),
+                              (x + 8, y + 4 - 11 * up, "start"), (x, y - 21, "end"), (x, y + 29, "end"), (x - 8, y + 4, "end")],
+                             words, f"value end {css}", wide=6.8, anyway=True))
+    for x, y, text, first in sorted(versions, key=lambda v: -v[0]):
+        middle = min(max(x, LEFT + 3 * len(text)), W - 3.2 * len(text) - 1)
+        above, below = (middle, y - 9, "middle"), (middle, y + 17, "middle")
+        out.append(room.text([above, below] if first else [below, above], text, "version"))
+    hover.sort(key=lambda h: (h[0], h[1]))
+    names = " and ".join(rt for rt, *_ in series)
+    return (f'<figure class="chart"><figcaption><b>{esc(row_label(row))}</b> <span class="soft">{esc(names)}</span></figcaption>'
+            f'<svg viewBox="0 0 {W} {H}" role="img" tabindex="0" aria-label="{esc(row_label(row))}: decode of {esc(names)} by date. The numbers are in the table below." '
+            f"data-points='{esc(json.dumps(hover, ensure_ascii=False, separators=(',', ':')))}'>{''.join(out)}"
+            '<circle class="ring" r="8" fill="none" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/></svg></figure>')
+
+
+def apart(xs):
+    """The places of one line's points, moved so that two of them are GAP apart where there is room."""
+    gap = min(GAP, (W - LEFT - RIGHT) / max(len(xs) - 1, 1))
+    for i in range(1, len(xs)):
+        xs[i] = max(xs[i], xs[i - 1] + gap)
+    over = W - RIGHT
+    for i in range(len(xs) - 1, -1, -1):
+        xs[i] = min(xs[i], over)
+        over = xs[i] - gap
+    return xs
+
+
+def ordinal(date):
+    return datetime.date.fromisoformat(date).toordinal()
+
+
+def nice(value):
+    """The end of an axis: 1, 1.5, 2, 3, 4, 5, 6 or 8 times a power of ten."""
+    power = 10 ** (len(str(int(max(value, 1)))) - 1)
+    return next(step * power for step in (1, 1.5, 2, 3, 4, 5, 6, 8, 10) if step * power >= value)
+
+
+def axis_number(value):
+    return f"{value:,.0f}" if value == int(value) else f"{value:.1f}"
+
+
+def date_labels(start, end):
+    a, b = datetime.date.fromordinal(start), datetime.date.fromordinal(end)
+    out = [(LEFT, "start", f"{a.day} {a:%b}"), (W - RIGHT, "end", f"{b.day} {b:%b}")]
+    if a.year != b.year:
+        out = [(x, anchor, f"{label} {d.year}") for (x, anchor, label), d in zip(out, (a, b))]
+    return out
+
+
+def breaks(before, p):
+    """Whether a number may not be compared with the one before it (new test text, new clock, another way of running, other
+    model file)."""
+    mark = p["mark"].get("decode_tps") or {}
+    return bool(mark.get("prompt_changed") or mark.get("harness_changed") or mark.get("regime_changed")
+                or (p["sha256"] and before["sha256"] and p["sha256"] != before["sha256"]))
+
+
+def segments(spots):
+    """The line of a series, cut where breaks() says."""
+    paths, current, before = [], [], None
+    for (x, y), p in spots:
+        if before is not None and breaks(before, p) and current:
+            paths.append(current)
+            current = []
+        current.append(f"{x} {y}")
+        before = p
+    paths.append(current)
+    return ["M" + "L".join(path) for path in paths if len(path) > 1]
+
+
+def markers(spots, css, size, above, room):
+    """A dot per version, small dots for its repeats, a red triangle where the number got worse -> (SVG, the version names to
+    place: (x, y, text) of the point each version starts at)."""
+    out, dense, before = [], len(spots) > 26, None
+    labels = []
+    for (x, y), p in spots:
+        new = before is None or p["engine"] != before
+        last = p is spots[-1][1]
+        if new or last or not dense:
+            r = size if new or last else size * 0.6
+            out.append(f'<circle cx="{x}" cy="{y}" r="{r:g}" fill="var(--{css})" stroke="var(--card)" stroke-width="{2 if new or last else 1}"/>')
+            room.take(x - r, y - r, x + r, y + r)
+        if new:
+            labels.append((x, y, version_name(p["engine"])))
+        if (p["mark"].get("decode_tps") or {}).get("verdict") == "slower":
+            up = -14 if above else 14
+            out.append(f'<path class="fell" d="M{x - 5} {y + up - 4}h10l-5 8z" fill="var(--bad)" stroke="var(--card)" stroke-width="1"/>')
+            room.take(x - 5, y + up - 4, x + 5, y + up + 4)
+        before = p["engine"]
+    return out, labels
+
+
+def mark_lines(p):
+    """What stands beside an earlier number, in the chart and in the table: what changed, and what the replies say of it."""
+    return change_lines(p["mark"].get("decode_tps") or {}) + list(filter(None, [p["reply_note"]]))
+
+
+def change_lines(mark):
+    if mark.get("verdict") in CALLED:
+        words = change_words("decode_tps", mark["prev_value"], mark["value"], beside=bool(mark.get("beside")))
+        return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"]
+    if mark.get("engine_changed") is False and mark.get("build_changed"):
+        return ["the same version, built anew"]
+    return []
+
+
+# ---------------------------------------------------------------- how each number was made
+
+def reasons_block(row):
+    """Every reason why two numbers of this row have no order, for each speed once."""
+    out = []
+    for rt in S.named(row)[1:]:
+        whys = {}
+        for metric in S.SPEEDS:
+            why = why_no_order(S.no_order(row, rt, metric), row["against"], rt)
+            if why:
+                whys.setdefault(why, []).append(METRIC[metric][0].lower())
+        said = "; for ".join(f"{listing(metrics)}: {why}" for why, metrics in whys.items())
+        if said:
+            out.append(f"<p>{esc(row['against'])} and {esc(rt)} are not ranked for {esc(said)}.</p>")
+    return "".join(out)
+
+
+def run_details(data, row):
+    parts = [reasons_block(row)]
+    parts += [run_block(data, rt, line) for rt, line in sorted(row["cells"].items(), key=lambda kv: (kv[0] != data["subject"], kv[0]))]
+    parts += [run_block(data, line["runtime"], line, older=True) for line in row["older"]]
+    return (f'<details class="runs" id="{row["id"]}"><summary>{esc(row_label(row))}: commands, runs and earlier numbers</summary>'
+            + "".join(parts) + "</details>")
+
+
+def run_block(data, rt, line, older=False):
+    p = line["current"]
+    out = [f"<h4>{esc(rt)} {esc(version_name(p['engine']))}{' (another model file)' if older else ''}</h4>"]
+    facts = [f"File: <code>{esc(p['file'] or p['model_id'])}</code> from <code>{esc(line['repo'])}</code>, {esc(p['bits']['text'])}.",
+             esc(f"Measured {day(p['captured'])}, {plural(len(p['runs']), 'run')} counted of {len(p['rows'])}.")]
+    if p["build"] and p["build"] != p["engine"]:
+        facts.append(f"Program: build <code>{esc(p['build'])}</code>.")
+    facts += [esc(pass_words(text)) for text in dict.fromkeys(r.get("bench_pass") for r in p["rows"]) if text]
+    if S.cap_text(p):
+        facts.append(esc(S.cap_text(p)))
+    if p["status"] != "measured":
+        facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
+    out.append(f"<p>{' '.join(facts)}</p>")
+    out.append(command_block(data, p))
+    out.append(runs_table(p))
+    if len(line["points"]) > 1:
+        out.append(history_table(line))
+    return "".join(out)
+
+
+def command_block(data, p):
+    """The command of the last run as its record holds it, and the line of the list that made it. A command for the whole list only
+    where it runs as it stands: the list lies in this checkout, and the device is one that can hang on the reader's computer."""
+    commands = [r["_command"] for r in p["rows"] if r["_command"]]
+    listed = [c for c in data["folder"].commands.get(p["sitting"], []) if c["arm"] == p["arm"] and c["model_id"] == p["model_id"]
+              and c["task"] == p["task"] and os.path.basename(c["opts"].get("file", p["file"])) == os.path.basename(p["file"])]
+    listed.sort(key=lambda c: c["opts"].get("context-tokens") != p["rows"][-1]["context_tokens"])
+    out = ""
+    if commands:
+        out += f"<p>The command, as the device ran it:</p><pre>{esc(commands[-1])}</pre>"
+    if listed:
+        file, option = listed[0]["file"], {"ios": "iphone", "mac": "mac", "android": "android"}.get(p["platform"])
+        out += f"<p>The line of the list <code>{esc(file)}</code>:</p><pre>{esc(listed[0]['line'])}</pre>"
+        if option and " (DDP " not in p["device"] and os.path.isfile(os.path.join(records.ROOT, file)):
+            out += f"<p>To run the whole list again:</p><pre>./bench matrix {esc(file)} --platform {option}</pre>"
+        elif p["sitting"] in data["folder"].copied:
+            out += f"<p>The whole list lies beside the records: <code>raw/{esc(p['sitting'])}/list.cells</code>.</p>"
+    return out or "<p>The records of this run do not hold the command.</p>"
+
+
+def runs_table(p):
+    if not p["runs"]:
+        files = "".join(f"<li><code>{esc(r['_record'])}</code></li>" for r in p["rows"])
+        return f"<p>Records:</p><ul>{files}</ul>"
+    rows = []
+    for i, run in enumerate(p["all_runs"], 1):
+        cells = "".join(f"<td>{number(m, run[m])}</td>" for m in S.METRICS)
+        rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code></td></tr>')
+    folder = os.path.dirname(p["all_runs"][0]["record"])
+    head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS)
+    note = "" if len(p["runs"]) == len(p["all_runs"]) else (
+        '<p class="soft">A run with memory only: the first answer after the program starts and the later ones are two kinds of speed. '
+        "The speeds here are of one kind; the memory is the middle value of all the runs.</p>")
+    return (f'<div class="scroll"><table class="log"><thead><tr><th>Run</th>{head}<th class="left">Record in <code>{esc(folder)}</code></th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>{note}')
+
+
+def history_table(line):
+    rows = []
+    for p in reversed(line["points"]):
+        cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS)
+        note = "; ".join(mark_lines(p) if p["status"] == "measured" else ["no number: " + S.why_empty(p, "decode_tps")])
+        rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}</td>{cells}'
+                    f'<td class="left"><code>{esc(p["sitting"])}</code>{f"<small>{esc(note)}</small>" if note else ""}</td></tr>')
+    head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS)
+    return ('<p>All measurements of this file:</p><div class="scroll"><table class="log"><thead><tr><th class="left">Date</th><th class="left">Version</th>'
+            f'{head}<th class="left">Folder in <code>raw</code></th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+
+
+# ---------------------------------------------------------------- what has no number, and the foot
+
+def not_measured(data):
+    nothing = f"<p>{esc(digest.absent_line(data))}</p>" if data["absent"] else ""
+    if not data["missing"]:
+        return f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}</section>' if nothing else ""
+    rows = "".join(f'<tr><td>{esc(m["model"])}<small>{esc(device_words(data, m["device"]))}, {esc(processor_of(m))}</small></td>'
+                   f'<td>{esc(with_version(m))}<small>{esc(lower(task_words(m["task"])[0]))}</small></td><td>{esc(sentence(m["why"]))}</td></tr>'
+                   for m in data["missing"])
+    return (f'<section id="not-measured"><h2>No number in the last run</h2>{nothing}<div class="scroll"><table class="changes"><thead><tr><th>Model and device</th>'
+            f'<th>Runtime and task</th><th>Why</th></tr></thead><tbody>{rows}</tbody></table></div></section>')
+
+
+def foot(data):
+    folder = data["folder"]
+    out = ["<footer>"]
+    if folder.rejected:
+        out.append(f"<details><summary>{plural(len(folder.rejected), 'session')} left out: the check before it failed</summary><ul>"
+                   + "".join(f"<li><code>{esc(n)}</code>: {esc(why)}</li>" for n, why in sorted(folder.rejected.items())) + "</ul></details>")
+    for files, what in ((folder.unusable, "without a usable number"), (folder.broken, "not readable")):
+        if files:
+            out.append(f"<details><summary>{plural(len(files), 'record file')} left out: {what}</summary><ul>"
+                       + "".join(f"<li><code>{esc(n)}</code>: {esc(why)}</li>" for n, why in files) + "</ul></details>")
+    if folder.other_tasks:
+        out.append(f"<p class=\"soft\">{plural(sum(folder.other_tasks.values()), 'run')} of other tasks in this folder "
+                   f"are not shown: {esc(', '.join(sorted(folder.other_tasks)))}.</p>")
+    if data["lines"]:
+        first = min(p["captured"] for line in data["lines"] for p in line["points"])
+        out.append(f"<p>{plural(len(folder.rows), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day. "
+                   "The first run after an install is left out.</p>")
+    out.append('<p>Made with <a href="https://github.com/john-rocky/edge-llm-bench">edge-llm-bench</a>, <code>./bench page</code>, '
+               f"{esc(day(datetime.date.today().isoformat()))}.</p></footer>")
+    return "\n".join(out)

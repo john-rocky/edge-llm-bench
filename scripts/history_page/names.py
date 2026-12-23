@@ -1,0 +1,224 @@
+"""The names on the page: runtimes, processors, versions, devices, models, and the number of bits a model file stores.
+
+They come from the record and from the lists of this repository (environment.lock.json, android/ddp/devices.json,
+models/tracked-models.json, models/file-bits.json); a name no list knows is shown as the record has it.
+"""
+import json
+import os
+import re
+
+from records import ROOT
+from bench_common import DEVICE_DISPLAY, LOGICAL_MODELS
+from render_dashboard import model_row
+
+PIVOT = "LiteRT-LM"   # where a runtime ran several files of a model, the rows are laid out around this one's
+
+# arm id of the records -> the runtime's name. MLX has two packages, and both are never called by one name.
+RUNTIMES = (("litert-lm", PIVOT), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX (Swift package)"),
+            ("mlx-lm", "MLX (Python package)"), ("executorch", "ExecuTorch"), ("onnxruntime-genai", "ONNX Runtime"),
+            ("core-ai", "Core AI"), ("uzu", "uzu"))
+PROCESSORS = {"cpu": "CPU", "xnnpack": "CPU", "ynnpack": "CPU", "gpu": "GPU", "igpu": "GPU", "vulkan": "GPU",
+              "webgpu": "GPU", "cuda": "GPU", "mlx": "GPU", "npu": "NPU", "ane": "NPU", "qnn": "NPU", "coreml": "Core ML"}
+EXTRA_WORDS = {"ynnpack": "YNNPACK", "xnnpack": "XNNPACK", "igpu": "integrated GPU", "cuda": "CUDA"}
+
+
+# One colour for each runtime (style.css), whichever runtime the page is about.
+COLOURS = {PIVOT: "s1", "llama.cpp": "s2", "MLX (Swift package)": "s3", "MLX (Python package)": "s3", "ExecuTorch": "s5",
+           "ONNX Runtime": "s7"}
+OTHER_COLOUR = "s4"
+
+
+def runtime_of(platform, arm):
+    """An arm id -> (name, processor, variant): 'litert-lm-gpu' -> ('LiteRT-LM', 'GPU', ''), 'litert-lm-cpu-xnnpack' ->
+    ('LiteRT-LM', 'CPU', 'XNNPACK'). A bare arm runs on the CPU on Android, Windows and Linux and on the GPU on a Mac or
+    an iPhone (render_dashboard.arm_of)."""
+    base, name = next(((b, n) for b, n in RUNTIMES if arm == b or arm.startswith(b + "-")), (arm, arm))
+    words = arm[len(base) + 1:].split("-") if arm != base else []
+    processor = next((PROCESSORS[w] for w in words if w in PROCESSORS), None)
+    if processor is None:
+        processor = "GPU" if platform in ("mac", "ios") else "CPU"
+    # the first word is the processor itself, but for llama.cpp-cuda, which stands beside llama.cpp-gpu
+    extra = [EXTRA_WORDS[w] for i, w in enumerate(words) if w in EXTRA_WORDS and (i or base == "llama.cpp")]
+    return name, processor, ", ".join(extra)
+
+
+def _registry(path):
+    try:
+        with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def _tags(node, out):
+    """revision -> release tag, wherever environment.lock.json names both."""
+    if isinstance(node, dict):
+        if isinstance(node.get("tag"), str) and isinstance(node.get("revision"), str):
+            out[node["revision"]] = node["tag"]
+        for child in node.values():
+            _tags(child, out)
+    return out
+
+
+_TAGS = _tags(_registry("environment.lock.json"), {})
+
+
+OWN_BUILD = re.compile(r"own-(.+)-([0-9a-f]{8})")   # an engine build of the person who measures, beside the release
+
+
+def own_build(engine):
+    """The label of a build of one's own ("own-<label>-<8 digits of the archive's sha256>"), else ''."""
+    match = OWN_BUILD.fullmatch(engine or "")
+    return match.group(1) if match else ""
+
+
+def runtime_named(text):
+    """'litert-lm' or 'LiteRT-LM' -> 'LiteRT-LM'; None for a runtime this bench does not know."""
+    return next((name for arm, name in RUNTIMES if text.lower() in (arm, name.lower())), None)
+
+
+def version_name(engine):
+    """The one name a version has on the page: the tag as recorded, the release of a recorded commit, else its
+    first 8 digits; of a text with several programs in it, the first version."""
+    if own_build(engine):
+        return OWN_BUILD.fullmatch(engine).group(2)
+    if re.fullmatch(r"[0-9a-f]{40}", engine or ""):
+        return _TAGS.get(engine, engine[:8])
+    first = re.search(r"\d+(?:\.\d+)+", engine or "") if " " in (engine or "") else None
+    return first.group() if first else engine or "version not recorded"
+
+
+def version_key(engine):
+    """Sortable form of a release name (v0.21.0, 0.33.0, b13368, b11469-snapdragon); None for any other build."""
+    engine = _TAGS.get(engine, engine or "")
+    match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", engine) or re.fullmatch(r"b(\d+)(?:-[a-z]+)?", engine)
+    return tuple(int(x) for x in match.group(1).split(".")) if match else None
+
+
+def same_version(one, other):
+    """Do two names stand for one version? A release tag, a build's label, what a record says."""
+    return one == other or version_key(one) is not None and version_key(one) == version_key(other)
+
+
+def device_name(ident, sessions):
+    """-> (name, note). A cloud phone says so: another unit of the same phone may stand elsewhere on the page."""
+    match = re.fullmatch(r"(.+) \(DDP (.+)\)", ident)
+    catalog = match.group(2) if match else None
+    name = None
+    for s in sessions:
+        if s.get("device_identifier") == ident or (catalog and s.get("device") == catalog):
+            name = s.get("device_name") or s.get("device_display") or name
+    if name is None and catalog:
+        name = (_registry("android/ddp/devices.json").get(catalog) or {}).get("display")
+    name = re.sub(r" \(DDP .+\)$", "", name or DEVICE_DISPLAY.get(ident) or (match.group(1) if match else ident))
+    if catalog:
+        return name, f"cloud phone {catalog}"
+    return name, "" if name == ident else ident
+
+
+# ---------------------------------------------------------------- models
+
+_FORMAT_WORDS = re.compile(r"[-_](gguf|mlx|litert|litert-lm|onnx|pure|int[248]|w[48]|[2-8]bit|q[2-8](_\w+)*|qat|optiq|\d+-?bit)$", re.I)
+
+
+def _without_format(name):
+    while _FORMAT_WORDS.search(name):
+        name = _FORMAT_WORDS.sub("", name)
+    return name
+
+
+def _model_lists():
+    """What models/ knows about files: repo, (repo, file) and the words of a repo's name -> model name, None where several models fit;
+    model name -> size; (repo, file) and sha256 -> bits. The list calls some models "Tiny 1B (Q4_K_M)" and has files with other bits for
+    them: the name stands without the bits."""
+    names, sizes, bits = {}, {}, {}
+    by_sha = _registry("models/file-bits.json")
+    for model in _registry("models/tracked-models.json").get("models", []):
+        name = re.sub(r" \([QF]\d\w*\)$", "", model["name"])
+        for f in model.get("files", []):
+            repo = f["repo"].lower()
+            for key in (repo, (repo, os.path.basename(f["file"]).lower()), _without_format(repo.split("/")[-1])):
+                names[key] = name if names.get(key, name) == name else None
+            found = by_sha.get(f.get("sha256"))
+            if found:
+                bits[(f["repo"].lower(), os.path.basename(f["file"]))] = found
+        sizes[name] = model.get("params_b")
+    return names, sizes, by_sha, bits
+
+
+MODEL_NAMES, MODEL_SIZES, BITS_BY_SHA, BITS_BY_FILE = _model_lists()
+
+
+def repo_of(model_id):
+    return "/".join(model_id.split("/")[:2])
+
+
+def model_name(model_id, file=""):
+    """One name for one model, whichever publisher's file a runtime runs. A repository with several models says nothing about the
+    model: there the folder and the file do. Where no name fits, or more than one, the file's own name stands: no guess."""
+    repo = repo_of(model_id)
+    several, path = MODEL_NAMES.get(repo.lower(), "") is None, "/".join(filter(None, (model_id[len(repo) + 1:], file)))
+    said, base = (path if several else model_id).lower(), os.path.basename(path)
+    fits = {model_row(pattern) for pattern, _ in LOGICAL_MODELS if pattern in said}
+    if len(fits) == 1:
+        return fits.pop()
+    listed = MODEL_NAMES.get((repo.lower(), base.lower())) or MODEL_NAMES.get(repo.lower())
+    if listed and not fits:
+        return listed
+    name = _without_format(re.sub(r"\.(gguf|litertlm|pte|onnx)$", "", base) if base and (several or fits) else repo.split("/")[-1])
+    return MODEL_NAMES.get(name.lower()) or name       # a repository that is not in the list, called like one that is
+
+
+def model_size(name):
+    """Billions of weights as the name gives them (0.6B, 270M, E2B), for the order light to heavy."""
+    size = MODEL_SIZES.get(name)
+    if size:
+        return size
+    match = re.search(r"(\d+(?:\.\d+)?)\s*([BM])\b", name, re.I)
+    return float(match.group(1)) / (1000 if match.group(2).upper() == "M" else 1) if match else 1e9
+
+
+def file_name(row):
+    """The model file as its publisher names it (the Android runner puts the repo in front)."""
+    name = row["model_file"]
+    prefix = row["model_id"].replace("/", "_") + "_"
+    if name.startswith(prefix) and len(name) > len(prefix):
+        name = name[len(prefix):]
+    return name or "/".join(row["model_id"].split("/")[2:])
+
+
+# ---------------------------------------------------------------- bits
+
+def bits_of(row):
+    """The words for the bits a file stores the model at, and the class its rows are sorted by: {class: 4 / 8 / 16 / 'mixed' /
+    None, text}. Read from the file itself where models/file-bits.json has it, else from the label in the record. Whether two
+    files have the same bits is not said here (render_leaderboard.same_bits)."""
+    found = BITS_BY_SHA.get(row["_sha256"]) or BITS_BY_FILE.get((repo_of(row["model_id"]).lower(), file_name(row)))
+    if found:
+        groups = found.get("groups", {})
+        body, table = groups.get("body") or {}, groups.get("embedding") or {}
+        head = groups.get("head") or table
+        parts = tuple(str(g.get("width") or "?") for g in (body, table, head))
+        average = body.get("bpw")
+        cls = (int(parts[0]) if parts[0] in ("2", "3", "4", "8", "16") else
+               4 if average and average < 5.6 else 8 if average and 7.4 <= average < 9.6 else "mixed")
+        if parts[0].isdigit():
+            text = f"{parts[0]}-bit"
+            other = sorted({p for p in parts[1:] if p != parts[0] and p.isdigit()}, key=int)
+            text += f", tables {' and '.join(other)}-bit" if other else ""
+        else:
+            text = f"{average:.1f} bits on average" if average else "mixed bits"
+        return {"class": cls, "text": text}
+    label = row["quantization"].lower()
+    four = bool(re.search(r"int4|\bq4|4-?bit|w4|8da4w", label))
+    eight = bool(re.search(r"int8|q8|8-?bit|w8", label.replace("8da4w", "")))
+    if "unrecorded" in label or "as the file name says" in label or not (four or eight):
+        name = file_name(row).lower()
+        four, eight = bool(re.search(r"int4|q4|4bit|w4|i4", name)), bool(re.search(r"int8|q8|8bit|w8|i8", name))
+    if four and eight and re.search(r"mixed|na8o8|\+", label):
+        return {"class": "mixed", "text": "mixed 4 and 8-bit"}
+    if four:
+        return {"class": 4, "text": "about 4-bit (Q4_K)" if re.search(r"q4_k", label) else "4-bit"}
+    if eight:
+        return {"class": 8, "text": "8-bit"}
+    return {"class": None, "text": "bits not recorded"}

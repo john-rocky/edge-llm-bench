@@ -1,0 +1,558 @@
+"""The short text for a chat (at most five lines) and changes.json, the same content for a program.
+
+Only changed.py says "slower" or "faster" of two versions. Every other number is "lower" or "higher", with what is missing."""
+import collections
+
+import standings as S
+from changed import MIN_RUNS
+from names import device_name, own_build, same_version, version_key, version_name
+from news import CALLED, FIRST_ANSWERS, list_row
+from regression_rule import SPREAD_FLAG
+from words import (METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, sentence,
+                   shorter, task_name, task_words, why_no_order, processor_of, with_version)
+
+LINES = 5
+FEW = 2   # so many cases at most are told with their numbers, more are counted
+
+
+def text(data, link=""):
+    """At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
+    no build of one's own has something to say."""
+    if not data["lines"]:
+        lost = [m for m in data["missing"] if not m["never"]]
+        return _with_link(" ".join([empty_reason(data), *([lost_line(data, lost)] if lost else [])]), link) + "\n"
+    found, own = data["changes"], own_lines(data)
+    released = [c for c in found["new"] if not c["line"]["own"]]
+    if not released and not found["versions"]:
+        first = list(filter(None, (confirmed_line(data), " ".join(own))))
+        return "\n".join(filter(None, (*first, quiet_line(data), link))) + "\n" if first else _with_link(quiet_line(data), link) + "\n"
+    worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
+    changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data)), change_line(data, better, "better")]
+    waits, back = told(data), back_line(data)
+    open_, rest = _joined(open_line(data), still_line(data, short=True)), [unlike_line(data), versions(data), not_run(data)]
+    standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
+
+    def lines():
+        news = [changes_[0], open_ if waits else "", back, *changes_[1:], *own]
+        return list(filter(None, [*news, standing, "" if waits else open_, *rest, link]))
+    if len(lines()) > LINES:        # what is open for another reason than a second night is counted only: the page has it
+        open_ = _joined(open_line(data, short=True), still_line(data, short=True))
+    if len(lines()) > LINES and all(changes_):      # the good news shares the line of the bad news
+        changes_ = [f"{changes_[0]} {plural(numbers(better), 'number')} got better ({by_runtime(data, better)})."]
+    own = [" ".join(own)] if len(lines()) > LINES else own
+    for first in (1, 0):
+        if len(lines()) > LINES:
+            rest[first:] = [" ".join(filter(None, rest[first:]))]
+    if len(lines()) > LINES:
+        open_, back, own = _joined(open_, back, *own), "", []
+    return "\n".join(lines()) + "\n"
+
+
+def _with_link(line, link):
+    return f"{line} {link}" if link else line
+
+
+def quiet_line(data):
+    """A run without a new version and without a new change."""
+    words, basis = state(data)
+    numbered = any(line["current"]["sitting"] in data["last"] and S.regression_value(line["current"], "decode_tps") for line in data["lines"]
+                   if line["family"] == (data["subject"] or line["family"]))
+    line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
+            f"{opening(data)}: {_joined(words, basis)}.")
+    return _joined(line, back_line(data), open_line(data), still_line(data), unlike_line(data), not_run(data))
+
+
+# ---------------------------------------------------------------- the lines
+
+FIRST_RUN = "there is no older version to compare with yet"
+
+
+def state(data):
+    """What the last run says of the versions where nothing new is certain, in the words that the text and the page share: (words, what they
+    rest on). "Nothing changed" takes numbers that were compared, and every one of them came out equal. What is open, still worse or
+    back is named after these words."""
+    found, whose = data["changes"], f" of {data['subject']}" if data["subject"] else ""
+    if not found["checked"]:
+        earlier = any(p["sitting"] not in data["last"] for line in data["lines"] for p in line["points"])
+        return f"no number{whose} could be compared with an earlier one" if earlier else FIRST_RUN, ""
+    older = f"{plural(found['compared'], 'comparison')} with an older version" if found["compared"] else ""
+    again = f"{found['again']} with earlier runs of the same version" if older else f"{plural(found['again'], 'comparison')} with earlier runs of the same version"
+    known, sure = found["still"] or found["back"], confirmed(data)
+    words = ("nothing else is certain yet" if sure else "nothing new is certain yet" if known else "no change is certain yet") if found["open"] else (
+        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] else "nothing changed")
+    return words, f"({', '.join(filter(None, (older, again if found['again'] else '')))})"
+
+
+def _joined(*parts):
+    return " ".join(filter(None, parts))
+
+
+def opening(data):
+    """'LiteRT-LM v0.21.0 (before: v0.20.2) on Galaxy S26 and v0.20.1 on iPhone 17 Pro, 19 to 23 December 2026': the devices with a
+    number of the subject in the last run, each with the newest version that has one. Without a subject the names of all runtimes
+    and devices with a number."""
+    fresh = [line for line in data["lines"] if line["current"]["sitting"] in data["last"] and S.regression_value(line["current"], "decode_tps")]
+    if data["subject"]:
+        said = f"{data['subject']} {_versions_on_devices(data, fresh)}"
+    elif fresh:
+        said = f"{listing(sorted({line['family'] for line in fresh}))} on {listing(dict.fromkeys(device(data, line['device']) for line in fresh))}"
+    else:
+        said = "No number"
+    return f"{said}, {days(data['first_day'], data['last_day'])}"
+
+
+def _versions_on_devices(data, fresh):
+    engines = collections.defaultdict(set)
+    for line in fresh:
+        if line["family"] == data["subject"] and not line["own"]:
+            engines[device(data, line["device"])].add(line["current"]["engine"])
+    where = collections.defaultdict(list)       # one version may be written in two ways: the names of all devices tell the one to show
+    for name, found in engines.items():
+        newest = max(found, key=lambda e: (version_key(e) or (), e))
+        where[version_key(newest) or newest].append((name, version_name(newest)))
+    parts = []
+    for _, found in sorted(where.items(), key=lambda kv: (isinstance(kv[0], tuple), kv[0]), reverse=True):
+        version = max(name for _, name in found)
+        before = next((old for (rt, new), old in data["changes"]["versions"].items() if rt == data["subject"] and same_version(new, version)), ())
+        parts.append(f"{version}{f' (before: {listing(_in_order(before))})' if before else ''} on {listing(name for name, _ in found)}")
+    return listing(parts) if parts else "(no new number)"
+
+
+def device(data, ident):
+    name, note = device_name(ident, data["folder"].sessions.values())
+    return f"{name} (cloud)" if note.startswith("cloud") else name
+
+
+def cases(data):
+    """The rows of the head task of the last run in which two runtimes can be held against each other, in their newest versions."""
+    return [row for (_, _, _, task), rows in data["tables"].items() if task == S.HEAD_TASK for row in S.side_by_side(rows)
+            if row["cells"][row["against"]]["current"]["sitting"] in data["last"]]
+
+
+def headline(data):
+    """Where the runtimes stand in the head task: the numbers of a few cases, or how many cases each way."""
+    rows, subject, task = cases(data), data["subject"], task_words(S.HEAD_TASK)[0]
+    if not rows:
+        return (f"With {task}, the last run has no number of {subject} that stands beside another runtime's." if subject else
+                f"With {task}, the last run has no two runtimes side by side.")
+    if len(rows) <= FEW:
+        return f"With {task}: {' '.join(case_words(data, row) + '.' for row in rows)}"
+    places = {m: [place(row, m) for row in rows] for m in S.SPEEDS}
+    if not any(filter(None, places["decode_tps"] + places["prefill_tps"])):
+        return (f"With {task} the runtimes cannot be ranked in any of {plural(len(rows), 'case')} (model and processor), "
+                f"most often for this reason: {common_reason(rows)}.")
+    parts = []
+    for metric, found in places.items():
+        count = collections.Counter(found)
+        named = ([(key, word) for key, word in (("ahead", "faster in"), ("behind", "slower in"), ("level", "level in")) if count[key]] if subject
+                 else [(rt, rt) for rt in sorted(filter(None, count), key=lambda rt: (-count[rt], rt))])
+        words = [f"{word} {count[key]}" for key, word in named] + ([f"not ranked in {count[None]}"] if count[None] else [])
+        parts.append(f"{METRIC[metric][0].lower()} {', '.join(words)}")
+    return f"With {task}, {who_counts(subject)} in {plural(len(rows), 'case')} (model and processor): {'; '.join(parts)}.{left_out(rows)}"
+
+
+def who_counts(subject):
+    """What a count of cases is about. Only files of the same bits have an order."""
+    return f"{subject} against the fastest other runtime with a file of the same bits" if subject else "the fastest runtime among files of the same bits"
+
+
+def left_out(rows):
+    """' ExecuTorch's decode number is higher in 3 of them, but it is not ranked: ...': the runtimes that a count leaves out because of
+    the bits of their file, where their number is higher than the one the count calls ahead, or than the subject's."""
+    found = collections.defaultdict(list)
+    for row in rows:
+        for metric in S.SPEEDS:
+            for rt, why in S.higher_unranked(row, metric, place(row, metric)).items():
+                found[rt, metric].append(why)
+    out = ""
+    for (rt, metric), whys in sorted(found.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        why = listing(dict.fromkeys(map(shorter, whys))).replace(" and the files", ", or")
+        out += f" {rt}'s {METRIC[metric][0].lower()} number is higher in {len(whys)} of them, but it is not ranked: {why}."
+    return out
+
+
+def place(row, metric):
+    """Where the subject stands against the fastest other runtime; without a subject, which runtime is the fastest."""
+    if row["subject"]:
+        return S.against_fastest(row, metric)
+    return next((rt for rt, rank in S.ranking(row, metric).items() if rank == "best"), None)
+
+
+def case_words(data, row):
+    """'Qwen 3 0.6B on the Galaxy S26, GPU: decode LiteRT-LM 40.0 and llama.cpp 30.0, prompt speed 1,000 and 800 tokens per
+    second; not ranked: files of different bits'. One reason is enough here, the page has them all."""
+    names = S.named(row)
+    parts, reasons = [], []
+    for count, metric in enumerate(S.SPEEDS):
+        have = [(rt, S.regression_value(row["cells"][rt]["current"], metric)) for rt in names]
+        have = [(rt, value) for rt, value in have if value]
+        if not have:
+            continue
+        said = listing(f"{rt} {number(metric, v)}" if count == 0 or len(have) < len(names) else number(metric, v) for rt, v in have)
+        reasons.append(_without_order(row, metric, [rt for rt, _ in have if rt != row["against"]]))
+        parts.append(f"{METRIC[metric][0].lower()} {said}")
+    same = len(set(reasons)) == 1
+    if not same:
+        parts = [part + (f" ({why})" if why else "") for part, why in zip(parts, reasons)]
+    drop = max((line["current"]["capped"][1] or 0 for line in row["cells"].values() if row["processor"] == "CPU"), default=0)
+    return (f"{(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}: {', '.join(parts)}"
+            + " tokens per second" + (f" (CPU clock up to {drop:.0f} % down)" if drop else "")
+            + (f"; {reasons[0]}" if same and reasons[0] else ""))
+
+
+def _without_order(row, metric, others):
+    """Which of these runtimes have no order with the row's reference, each with its reason, or that their numbers are too near each
+    other: 'not ranked: ...', 'no clear difference to llama.cpp; ExecuTorch not ranked: ...'. '' where all have an order."""
+    level, unranked = [], collections.defaultdict(list)
+    for rt in others:
+        if why := S.no_order(row, rt, metric):
+            unranked[why_no_order(why[:1], row["against"], rt, own_files=False)].append(rt)
+        elif _level(row, rt, metric):
+            level.append(rt)
+    if len(level) == len(others) or [others] == list(unranked.values()):
+        return NO_DIFFERENCE if level else f"not ranked: {next(iter(unranked))}" if unranked else ""
+    parts = [f"{NO_DIFFERENCE} to {listing(level)}"] if level else []
+    return "; ".join(parts + [f"{listing(names)} not ranked: {why}" for why, names in unranked.items()])
+
+
+NO_DIFFERENCE = "no clear difference"
+
+
+def _level(row, runtime, metric):
+    return S.order(row["cells"][row["against"]]["current"], row["cells"][runtime]["current"], metric)[0] == "level"
+
+
+def common_reason(rows):
+    """What stands in the way of an order most often, in short words."""
+    count = collections.Counter()
+    for row in rows:
+        for metric in S.SPEEDS:
+            for rt in S.named(row)[1:]:
+                count.update([why for why, _, _ in S.no_order(row, rt, metric)] or [f"their numbers show {NO_DIFFERENCE}"] * _level(row, rt, metric))
+    return shorter(count.most_common(1)[0][0]) if count else "a number is missing on one side"
+
+
+def _by_number(items):
+    """{number: its runtime}. A number that differs from several older versions is one number, with a change for each of them."""
+    return {(id(c["line"]), c["metric"]): c["runtime"] for c in items}
+
+
+def numbers(items):
+    return len(_by_number(items))
+
+
+def others(items, said):
+    """The changes of the numbers that these ones, already said, are not about."""
+    return [c for c in items if (id(c["line"]), c["metric"]) not in _by_number(said)]
+
+
+def by_runtime(data, items):
+    count = collections.Counter(_by_number(items).values())
+    return ", ".join(f"{rt} {count[rt]}" for rt in sorted(count, key=lambda rt: (not rt.startswith(data["subject"] or rt), rt)))
+
+
+def change_line(data, items, word):
+    """The largest change of one kind with the old and the new number: the subject's own changes before those of the others, versions
+    measured side by side before others, speed before memory, enough runs before few, and the head task first."""
+    if not items:
+        return ""
+    c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], c["beside"] or c["same"], c["metric"] != "mem_peak_mb",
+                                  min(c["runs"]) >= MIN_RUNS, c["row"]["task"] == S.HEAD_TASK, abs(c["pct"])))
+    kinds = {"worse": ("Slower" if c["beside"] or c["same"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
+    more = others(items, [c])
+    days_ = numbers([x for x in more if not x["beside"] and not x["same"]]) if c["beside"] or c["same"] else 0
+    return (f"{kinds[word][c['metric'] == 'mem_peak_mb']}: {change_sentence(data, c)}"
+            + (f" {plural(numbers(more), 'more number')} got {word} ({by_runtime(data, more)}){f', {days_} of them between two days' if days_ else ''}." if more else ""))
+
+
+def change_sentence(data, c):
+    """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other."""
+    metric, row, own = c["metric"], c["row"], c["line"]["own"]     # a build of one's own has its label in the runtime's name
+    (name, unit, _), old, new = METRIC[metric], version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
+    sure = c["beside"] and c["verdict"] in CALLED
+    what = change_words(metric, c["prev_value"], c["value"], beside=sure)
+    task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
+    where = f"with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}"
+    before, now = number(metric, c["prev_value"]), number(metric, c["value"])
+    if c["same"] and c["verdict"] in CALLED:
+        what = change_words(metric, c["prev_value"], c["value"])
+        return (f"{c['runtime']}{'' if own else ' ' + new} {name.lower()} {where}: {before} on {day(c['prev']['captured'], short=True)}, {now} {unit} "
+                f"now, {what} with the same {'build' if own else 'version'} in {c['times']} runs in a row.")
+    if not sure:
+        then, today = ("" if c["beside"] else f" ({day(p['captured'], short=True)}{few_runs(n)})" for p, n in zip((c["prev"], c["point"]), c["runs"]))
+        rest = "; " + "; ".join(c["why"]) if c["why"] else ", not confirmed side by side yet"
+        return f"{c['runtime']} {name.lower()} {where}: {before} with {old}{then}, {now} {unit} with {new}{today}, {what}{rest}."
+    verb = f"needs {what} than" if metric == "mem_peak_mb" else f"is {what} in {name.lower()} {'as' if what.endswith('as fast') else 'than'}"
+    return f"{c['runtime']}{'' if own else ' ' + new} {verb} {old} {where}: {before} to {now} {unit}, {how_measured(c)}."
+
+
+def _largest(data, items):
+    return max(items, key=lambda c: (c["line"]["family"] == data["subject"], not c["line"]["own"], c["metric"] != "mem_peak_mb", abs(c["pct"])))
+
+
+def told(data):
+    """The falls that wait for a second night only: they are told now."""
+    return [c for c in data["changes"]["open"] if c["tell"]]
+
+
+def told_line(data, items):
+    c = _largest(data, items)
+    (name, unit, _), row = METRIC[c["metric"]], c["row"]
+    new = "the own build" if c["line"]["own"] else version_name(c["point"]["engine"])
+    task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
+    more, rest = numbers(items) - 1, numbers(others([x for x in data["changes"]["open"] if x["beside"]], items))
+    old, now = number(c["metric"], c["prev_value"]), number(c["metric"], c["value"])
+    values = (f" read {now} {unit}, the run before ({day(c['prev']['captured'], short=True)}) {old}" if c["same"] else
+              f": {old} with {version_name(c['prev_engine'])}, {now} {unit} with {new}")
+    who = f"{c['runtime']} {new}" if c["same"] and not c["line"]["own"] else c["runtime"]
+    return (f"{sentence(not_decided_yet(c, data['next_session']))} {who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} "
+            f"on the {device(data, row['device'])}, {row['processor']}{task}{values}."
+            + (f" {plural(more, 'more number')} like this." if more else "")
+            + (f" Not decided for another reason: {plural(rest, 'number')}; the page says why." if rest else ""))
+
+
+def open_line(data, short=False):
+    """What nobody can call yet. A fall that waits for a second night comes first. Without one: the largest fall that the runs do not allow
+    to call, or else the largest rise of two versions side by side, with its numbers. The others are counted, and with `short` all of
+    them. A number that differs between two days and rests on first answers is counted, never named: a first answer decides nothing."""
+    waits, found = told(data), [c for c in data["changes"]["open"] if not c["tell"]]
+    beside, worse = [c for c in found if c["beside"]], [c for c in data["changes"]["new"] if c["pct"] < 0]
+    between = others([c for c in found if not c["beside"] and c["pct"] < 0], [*waits, *beside, *worse])
+    falls = [c for c in beside if c["pct"] < 0] + [c for c in between if FIRST_ANSWERS not in c["why"]]
+    one = [] if waits or short or not (falls or beside) else [_largest(data, falls or beside)]
+    out = [told_line(data, waits)] if waits else [f"Not decided: {change_sentence(data, c)}" for c in one]
+    between, beside = others(between, one), [] if waits else others(beside, one)
+    if beside:
+        more = " more" if one else ""
+        out.append(f"Not decided: {numbers(beside)}{more} number{'' if numbers(beside) == 1 else 's'} of versions side by side ({by_runtime(data, beside)}); the page says why.")
+    if between:
+        more = " more" if waits or one or beside or worse else ""
+        memory = numbers([c for c in between if c["metric"] == "mem_peak_mb"])
+        speeds = numbers(between) - memory
+        fell = [f"{speeds}{more} number{'' if speeds == 1 else 's'} fell"] if speeds else []
+        rose = [f"{memory}{more if not fell else ''} needed more memory"] if memory else []
+        out.append(f"{' and '.join(fell + rose)} on another day, not decided yet ({by_runtime(data, between)}).")
+    return " ".join(out)
+
+
+def was_words(c):
+    """What an earlier run said and this one takes back: 'the 20 % fall of 9 Dec did not come back' where one session said it, else
+    'on 9 Dec it was 20 % slower'."""
+    if c["back"]["times"] == 1:
+        pct, now = (natural_change(x["prev_value"], x["value"]) for x in (c["back"], c))
+        fall = f"the {abs(pct):.0f} % {'rise' if pct > 0 else 'fall'} of {day(c['back']['day'], short=True)}"
+        return f"of {fall} {abs(now):.0f} % is left" if (now > 0) == (pct > 0) and round(abs(now)) else f"{fall} did not come back"
+    said = change_words(c["metric"], c["back"]["prev_value"], c["back"]["value"], beside=(c["beside"] or c["same"]) and c["back"]["called"])
+    return f"on {day(c['back']['day'], short=True)} it {'needed' if c['metric'] == 'mem_peak_mb' else 'was'} {said}"
+
+
+def back_line(data):
+    """What an earlier run told and this one does not show any more: whoever heard it hears its end."""
+    items = data["changes"]["back"]
+    if not items:
+        return ""
+    c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], not c["line"]["own"], c["metric"] != "mem_peak_mb",
+                                  abs(natural_change(c["back"]["prev_value"], c["back"]["value"]))))
+    (name, unit, _), row, own = METRIC[c["metric"]], c["row"], c["line"]["own"]
+    new = "the own build" if own else version_name(c["point"]["engine"])
+    up, called = c["back"]["value"] > c["back"]["prev_value"], (c["beside"] or c["same"]) and c["back"]["called"]
+    head = ("more memory" if up else "less memory") if c["metric"] == "mem_peak_mb" else ("faster" if up else "slower") if called else "higher" if up else "lower"
+    task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
+    before, now = number(c["metric"], c["prev_value"]), number(c["metric"], c["value"])
+    if before != now and (c["value"] > c["prev_value"]) == up:      # on the same side as before, and not far enough to say so
+        head = f"clearly {head}"
+    then, today = ("" if c["prev"]["sitting"] == c["point"]["sitting"] else f" ({day(p['captured'], short=True)})" for p in (c["prev"], c["point"]))
+    values = f" read {now} {unit}" if c["same"] else f": {before} with {version_name(c['prev_engine'])}{then}, {now} {unit} with {new}{today}"
+    who = f"{c['runtime']} {new}" if c["same"] and not own else c["runtime"]
+    more, once = others(items, [c]), c["back"]["times"] == 1
+    if c["verdict"] == "open":
+        values += f"; {'; '.join(c['why'])}"
+    number_ = f"{who} {name.lower()} with {(row['model'] + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
+    return (f"Not confirmed: {was_words(c)}. {number_}." if once else f"No longer {head}: {number_}; {was_words(c)}.") + (
+        f" {plural(numbers(more), 'more number')} like this." if more else "")
+
+
+def confirmed(data):
+    """The falls that an earlier run called after one night and that a second night shows now."""
+    return [c for c in data["changes"]["still"] if c["tell"]]
+
+
+def confirmed_words(c):
+    return f"{change_words(c['metric'], c['prev_value'], c['value'])}, confirmed on a second night"
+
+
+def confirmed_line(data):
+    """The answer of the second night, said once: whoever was told after the first one waits for it."""
+    items = confirmed(data)
+    if not items:
+        return ""
+    c = _largest(data, items)
+    more, was = numbers(others(items, [c])), c["confirmed"]
+    before, now = (natural_change(x["prev_value"], x["value"]) for x in (was, c))
+    said = f" On {day(was['day'], short=True)} it was {abs(before):.0f} %." if abs(before - now) > SPREAD_FLAG else ""      # nights of different size
+    return f"Confirmed on a second night: {change_sentence(data, c)}{said}" + (f" {plural(more, 'more number')} like this." if more else "")
+
+
+def still_line(data, short=False):
+    """What an earlier run said already and what holds in this one too, with no newer version out. short: counted only."""
+    items = [c for c in data["changes"]["still"] if not c["tell"]]
+    if not items:
+        return ""
+    if short:
+        return f"Still worse, as an earlier run said: {plural(numbers(items), 'number')} ({by_runtime(data, items)})."
+    c = _largest(data, items)
+    head, more = "more memory" if c["metric"] == "mem_peak_mb" else "slower" if c["beside"] or c["same"] else "lower", others(items, [c])
+    return (f"Still {head}: {change_sentence(data, c)}"
+            + (f" {plural(numbers(more), 'more number')} {'is' if numbers(more) == 1 else 'are'} still worse ({by_runtime(data, more)})." if more else ""))
+
+
+def own_lines(data):
+    """A line for each build of one's own that got faster or slower than the release beside it, or that gave no number."""
+    builds = collections.defaultdict(lambda: ([], []))
+    for c in data["changes"]["new"]:
+        if c["line"]["own"]:
+            builds[c["line"]["own"]][0].append(c)
+    for m in data["missing"]:
+        if own_build(m["version"]):
+            builds[own_build(m["version"])][1].append(m)
+    out = []
+    for _, (items, lost) in sorted(builds.items()):
+        worse, better = ([c for c in items if (c["pct"] < 0) is side] for side in (True, False))
+        parts = [lost_line(data, lost)] if lost else []
+        parts.append(change_line(data, worse, "worse"))
+        parts.append(f"{plural(numbers(better), 'number')} got better." if worse and better else change_line(data, better, "better"))
+        out.append(" ".join(filter(None, parts)))
+    return out
+
+
+def unlike_groups(data, items):
+    """The numbers of new versions that cannot be compared with the version before, put together by version, device and reason:
+    [(what, why, items)], the subject's own first, of these the newest version."""
+    groups = collections.defaultdict(list)
+    for c in items:
+        what = (f"with {version_name(c['prev_engine'])}: {c['runtime']} {version_name(c['point']['engine'])} on the "
+                f"{device(data, c['row']['device'])}, {c['row']['processor']}")
+        groups[what, c["why"][0]].append(c)
+    return sorted(((what, why, items) for (what, why), items in groups.items()),
+                  key=lambda g: (g[2][0]["line"]["family"] != data["subject"],
+                                 [-n for n in version_key(g[2][0]["point"]["engine"]) or ()], -len(g[2]), g[0]))
+
+
+def unlike_line(data):
+    """A new version that nothing can be said about is named: silence would read as "nothing changed"."""
+    groups = unlike_groups(data, [c for c in data["changes"]["unlike"] if c["news"]])
+    if not groups:
+        return ""
+    what, why, items = groups[0]
+    rest = sum(len(found) for _, _, found in groups[1:])
+    return (f"Not comparable {what}, {plural(len(items), 'number')}: {why}."
+            + (f" The same goes for {plural(rest, 'more number')}; the page says why." if rest else ""))
+
+
+def versions(data, everyone=False):
+    """The runtimes with a new version. In the text the subject's own stands in the first line already."""
+    found, named = data["changes"]["versions"], []
+    for rt in sorted({rt for rt, _ in found if everyone or rt != data["subject"]}, key=lambda rt: (rt != data["subject"], rt)):
+        new = [version for r, version in found if r == rt]
+        old = {v for r, version in found if r == rt for v in found[r, version]} - set(new)
+        named.append(f"{rt} {listing(_in_order(new))}" + (f" (before: {listing(_in_order(old))})" if old else ""))
+    return f"New versions: {'; '.join(named)}." if named else ""
+
+
+def _in_order(names):
+    return sorted(names, key=lambda v: (version_key(v) or (), v))
+
+
+def absent_line(data):
+    """A device that the run before had and this one has not. Its part may still come: "yet"."""
+    if not data["absent"]:
+        return ""
+    names = [f"the {device(data, ident)}" if whole else f"the list {listed} on the {device(data, ident)}" for ident, listed, _, _, whole in data["absent"]]
+    return f"Nothing yet in this run from {listing(dict.fromkeys(names))}, unlike the run of {day(max(seen for _, _, _, seen, _ in data['absent']))}."
+
+
+def not_run(data):
+    """What gave no number: a whole device, then the rows, one of them with its reason: a version that stopped where another one
+    has a number comes first, the subject's own before others, else the reason that stands there most often. A build of one's own has
+    its own line (own_lines), and a row that the device can never run is on the page only."""
+    missing = [m for m in data["missing"] if not m["never"] and not own_build(m["version"])]
+    return " ".join(filter(None, (absent_line(data), lost_line(data, missing) if missing else "")))
+
+
+def lost_line(data, missing):
+    reasons = collections.defaultdict(list)
+    for m in missing:
+        reasons[bool(m["version"]), bool(m["version"]) and m["family"] == data["subject"], m["why"]].append(m)
+    (_, _, why), rows = max(reasons.items(), key=lambda kv: (*kv[0][:2], len(kv[1])))
+    first = rows[0]
+    task = f" ({task_name(first['task'])})" if task_name(first["task"]) else ""
+    return (f"No number for {plural(len(missing), 'row')}: {with_version(first)} with {first['model']} on the "
+            f"{device(data, first['device'])}, {processor_of(first)}{task}: {why}" + (f", and {len(missing) - 1} more." if len(missing) > 1 else "."))
+
+
+def empty_reason(data):
+    """Why there is no number at all, for the text and the page."""
+    folder = data["folder"]
+    if files := len(folder.broken) + len(folder.unusable):
+        return f"No number yet: none of the {files} record files in this folder has a number that can be used."
+    if folder.other_tasks:
+        return "No number yet: the records in this folder are of tasks this page does not show."
+    if folder.skipped or folder.failed or data["missing"]:
+        return "No number yet: every row was skipped or stopped."
+    return "No number yet: this folder has no records."
+
+
+# ---------------------------------------------------------------- changes.json
+
+def changes(data):
+    found = data["changes"] if data["lines"] else {"new": [], "still": [], "back": [], "open": [], "unlike": [], "gaps": [], "versions": {}}
+    runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
+    return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
+            "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
+            "next_session": data["next_session"] or None, "tell": any(c["tell"] for key in ("open", "still", "back") for c in found[key]),
+            "changed": bool(found["new"]), "cells": [_cell(data, c) for c in found["new"]],
+            "open": [{**_cell(data, c), "tell": c["tell"], **({"said": not_decided_yet(c, data["next_session"])} if c["tell"] else {})}
+                     for c in found["open"]], "gaps": [_gap(data, g) for g in found["gaps"]],
+            "still": [{**_cell(data, c), "tell": c["tell"], **({"said": confirmed_words(c)} if c["tell"] else {})} for c in found["still"]],
+            "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
+            "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
+            "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
+            "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),
+                                "processor": m["processor"] or None, "model": m["model"], "task": m["task"], "runtime": m["runtime"],
+                                "version": version_name(m["version"]) if m["version"] else None, "own_build": own_build(m["version"]) or None,
+                                "sitting": m["sitting"], "reason": m["why"], "never": m["never"]} for m in data["missing"]],
+            "absent": [{"device": ident, "device_name": _plain_name(data, ident), "list": listed, "seen_in_run": run, "seen_on": seen}
+                       for ident, listed, run, seen, _ in data["absent"]]}
+
+
+def _plain_name(data, ident):
+    return device_name(ident, data["folder"].sessions.values())[0]
+
+
+def _where(data, row):
+    return {"device": row["device"], "device_name": _plain_name(data, row["device"]),
+            "processor": row["processor"], "model": (row["model"] + " " + row["label"]).strip(), "task": row["task"]}
+
+
+def _cell(data, c):
+    def side(point, runs):
+        return {"value": round(point[c["metric"]], 2), "version": version_name(point["engine"]), "engine": point["engine"],
+                "day": point["captured"], "sitting": point["sitting"], "runs": runs}
+    apart = "on different days" if c["prev"]["captured"] != c["point"]["captured"] else "on one day, not side by side"
+    words = ("more memory", "less memory") if c["metric"] == "mem_peak_mb" else (
+        ("slower", "faster") if (c["beside"] or c["same"]) and c["verdict"] in CALLED else ("lower", "higher"))
+    return {**_where(data, c["row"]), "runtime": c["runtime"], "metric": c["metric"], "direction": words[c["pct"] > 0],
+            "worse": c["worse"], "before": side(c["prev"], c["runs"][0]), "now": side(c["point"], c["runs"][1]),
+            "change_pct": round((c["value"] / c["prev_value"] - 1) * 100, 1),
+            "measured": "side by side" if c["beside"] else "one version, run after run" if c["same"] else apart, "times": c["times"],
+            "limit_pct": None if c["limit"] is None else round(c["limit"], 1),
+            "usual_spread_pct": None if c["spread"] is None else round(c["spread"], 1), "why_open": c["why"],
+            "own_build": c["line"]["own"] or None, "cell": list_row(data["folder"], c["line"], c["point"])}
+
+
+def _gap(data, g):
+    def side(points):
+        return dict(zip((g["one"], g["other"]), (round(p[g["metric"]], 2) for p in points)))
+    return {**_where(data, g["row"]), "runtime": g["one"], "rival": g["other"], "metric": g["metric"], "was": g["was"], "is": g["is"],
+            "before_pct": round(g["before_pct"], 1), "now_pct": round(g["now_pct"], 1), "before": side(g["before"]),
+            "now": side(g["now"]), "grew": g["grew"], "moved": g["moved"]}

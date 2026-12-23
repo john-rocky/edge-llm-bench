@@ -1,0 +1,476 @@
+"""From the runs of one results folder to the tables: which number stands where, and which numbers have an order.
+
+Nothing here decides which sitting or run counts or which number is ahead. That stays where the bench has it:
+  render_leaderboard.latest_session       which sitting stands behind a number, of all with one version of the runtime
+  render_leaderboard.arm_row              which runs of a sitting count, their medians and their ranges
+  render_leaderboard.order, ranks         which of two numbers is better, which of a row is the fastest and the slowest
+  render_leaderboard.not_ranked           why two numbers have no order
+
+The words used here:
+  line      one runtime with one model file on one device and processor, for one task: a series of points
+  point     one line in one set of runs with one version of the runtime
+  row       one model of a table: the lines of all runtimes for it
+  subject   the runtime the page is about (--subject), or None: then the page takes no side
+  last run  the sittings of the newest weekly run (its number in SESSION.json, else the newest week)
+"""
+import collections
+import datetime
+import re
+
+import changed
+import render_leaderboard as judge
+import run_flags
+from bench_common import launch_rows
+from names import PIVOT, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
+from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
+from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone
+
+WEEK = 6   # days: a sitting at most this many days older than the newest one belongs to the same weekly run
+BETTER = {"decode_tps": "higher", "prefill_tps": "higher", "ttft_ms": "lower", "mem_peak_mb": "lower"}
+METRICS = tuple(BETTER)
+SPEEDS = ("decode_tps", "prefill_tps")
+HEAD_TASK = "native-benchmark-1024x256"   # 1,024 tokens in, 256 out, in the program's own benchmark: the first table
+TASK_ORDER = (HEAD_TASK, "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
+HIGHER = "the higher number"   # in a reason of order(): the side whose number is better, each runtime with its own file
+
+
+# ---------------------------------------------------------------- points
+
+def make_point(sitting, engine, rows):
+    """One line in one set of runs with one version, its numbers by render_leaderboard.arm_row, which also counts the builds under
+    that version. A lab phone's capped CPU runs count: the page shows the mark with the fall beside the number."""
+    first = rows[0]
+    a = arm_row(rows, include_cpu_capped=on_lab_phone(first))
+    regime, decode, spread, n = headline(first["platform"], first["task"], a)
+    point = {
+        "campaign": f"{sitting}|{engine}", "sitting": sitting, "engine": engine, "captured": a["date"], "shown": True,
+        "time": max(r["timestamp"] for r in rows), "began": min(instant(r["timestamp"]) for r in rows), "regime": regime, "status": headline_status(a, decode), "n": n,
+        "spread_pct": spread, "prompt": prompt_of(rows), "harness": harness_of(rows),
+        "engine_artifact": sorted({r["engine_artifact"] for r in rows}),
+        "build": " / ".join(sorted({r["_build"] for r in rows} - {""})),
+        "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})),
+        "units": sorted({r["_unit"] for r in rows} - {""}), "os": sorted({r["os_version"] for r in rows} - {""}),
+        "decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"], "mem_peak_mb": a["mem_peak"],
+        "bits": bits_of(rows[-1]), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],
+        "arm": first["runtime"], "platform": first["platform"], "device": first["device"], "task": first["task"],
+        "tokens": sorted({(r["prompt_tokens"], r["gen_tokens"]) for r in rows}),
+        "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
+        "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
+    point["all_runs"] = _runs(rows, regime)
+    point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
+    return point
+
+
+def behind(points):
+    """The one of these points, all of one version, that stands behind a number: the bench's own choice of the sitting. A
+    shorter check run never replaces a full sitting."""
+    rows = [r for p in points for r in p["rows"]]
+    chosen = {r["campaign"] for r in judge.latest_session(rows, on_lab_phone(rows[0]))[0]}
+    return max((p for p in points if p["sitting"] in chosen), key=lambda p: p["time"])
+
+
+def instant(stamp):
+    """A record's time without the fraction of a second: Python 3.9 reads fractions of two lengths only."""
+    return re.sub(r"\.\d+", "", stamp)
+
+
+def _runs(rows, regime):
+    """The runs behind a point's numbers, each read by the same rule: arm_row on the one run. The speeds are of one kind of
+    run, the first of a process or the later ones; the memory is of both, so a run of the other kind has only that. A launch
+    that names its passes gives one number, the middle of them, and is one run here: launch_rows puts them together, as for
+    the point itself, because a pass alone has no number."""
+    out = []
+    for row in sorted(launch_rows(rows), key=lambda r: r["timestamp"]):
+        one = arm_row([row], include_cpu_capped=on_lab_phone(row))
+        kind, decode, _, _ = headline(row["platform"], row["task"], one)
+        same = bool(decode) and kind == regime
+        if one["n"] and (same or one["mem_peak"]):
+            out.append({"decode_tps": decode if same else None, "prefill_tps": one["prefill"] if same else None,
+                        "ttft_ms": one["ttft"] if same else None, "mem_peak_mb": one["mem_peak"], "record": row["_record"],
+                        "time": row["timestamp"]})
+    return out
+
+
+def build_lines(folder):
+    """The runs that count -> lines, each with its points in time order. A build of one's own beside the release is a
+    line of its own: it is neither newer nor older than any release."""
+    groups = collections.defaultdict(lambda: collections.defaultdict(list))
+    keyed = [((r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"])), r)
+             for r in folder.rows if r["campaign"] not in folder.rejected]
+    sizes = collections.defaultdict(set)
+    for key, r in keyed:
+        sizes[(key, r["campaign"])].add(r["context_tokens"])
+    # a short question does not fill the context, so its size makes no line of its own, unless one sitting ran it with two sizes
+    apart = {key for (key, _), found in sizes.items() if len(found) > 1}
+    for key, r in keyed:
+        context = r["context_tokens"] if r["task"] != "short-chat" or key in apart else ""
+        groups[(*key, context)][(r["campaign"], r["engine_version"])].append(r)
+    lines = []
+    for (platform, device, arm, repo, name, task, own, context), sittings in groups.items():
+        family, processor, variant = runtime_of(platform, arm)
+        variant = ", ".join(filter(None, (variant, own and f"own build {own}")))
+        points = [make_point(sitting, engine, rows) for (sitting, engine), rows in sittings.items()]
+        # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
+        if any(version_key(p["engine"]) for p in points):
+            points = [p for p in points if version_key(p["engine"])]
+        # one point a night and build; a UTC day can hold two nights (changed.nights)
+        nights, first_seen = collections.defaultdict(list), {}
+        for p, night in zip(points, changed.nights([p["began"] for p in points])):
+            p["night"] = night
+            nights[(night, p["engine"], *p["engine_artifact"])].append(p)
+        shown = {key: behind(found) for key, found in nights.items()}
+        for p in sorted(shown.values(), key=lambda p: p["time"]):
+            first_seen.setdefault(p["engine"], p["captured"])
+        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own,
+                "runtime": f"{family} ({variant})" if variant else family, "processor": processor, "backend": processor,
+                "repo": repo, "file": name, "task": task, "context": context, "first_seen": first_seen}
+        every = sorted(points, key=lambda p: p["time"])   # all sittings: a pair stays one when a later sitting has half of it
+        line.update(points=list(shown.values()), every=every)
+        # the newest release first: latest_session does not read the numbers of llama.cpp (b13500) as versions
+        newest = max(version_key(p["engine"]) or () for p in points)
+        _stand(line, [p for p in points if (version_key(p["engine"]) or ()) == newest])
+        line["model"] = model_name(line["points"][-1]["model_id"], name)
+        lines.append(line)
+    _tell_arms_apart(lines)
+    return lines
+
+
+def stand_in(lines, last):
+    """A line that the last run measured stands with the newest version the last run has a number of. A newer one that only an
+    earlier run measured, or whose runs do not count, stays among the line's points."""
+    def version(point):
+        return version_key(point["engine"]) or point["engine"]
+    for line in lines:
+        here = [p for p in line["every"] if p["sitting"] in last]
+        counted = [p for p in here if regression_value(p, "decode_tps")]
+        if here:
+            newest = max(counted or here, key=lambda p: (order_of(line, p["engine"]), p["time"]))
+            _stand(line, [p for p in line["every"] if version(p) == version(newest)])
+
+
+def _stand(line, points):
+    """line["current"]: the one of these points, all of one version, that stands for the line. It is also the point of its night."""
+    current = behind(points)
+    same = [current[key] for key in ("night", "engine", "engine_artifact")]
+    shown = [p for p in line["points"] if [p[key] for key in ("night", "engine", "engine_artifact")] != same]
+    line["current"] = current
+    line["points"] = sorted([*shown, current], key=lambda p: (p["night"], order_of(line, p["engine"]), p["time"]))
+
+
+def order_of(line, engine):
+    """Newer versions sort later: by number where the name has one, else by the day this line first measured them."""
+    return (version_key(engine) or (), line["first_seen"].get(engine, ""))
+
+
+def _tell_arms_apart(lines):
+    """Two arms that would share a column (the app and the command line of one runtime) get their arm id as a note."""
+    arms = collections.defaultdict(set)
+    for line in lines:
+        arms[(line["device"], line["processor"], line["runtime"])].add(line["arm"])
+    for line in lines:
+        same = arms[(line["device"], line["processor"], line["runtime"])]
+        if len(same) > 1 and line["arm"] != min(same, key=len):
+            line["variant"] = line["arm"]
+            line["runtime"] = f"{line['runtime']} ({line['arm']})"
+
+
+def mark_newest(lines, last):
+    """line["newest"]: is its number of the version that stands for its runtime on that device and processor, with any model and
+    task: the newest one the last run has a number of there, or, where it has none, the newest one with a number? A table names one
+    version a column, so it holds these; the others stand in a table of their own, each with its version and day. A build of one's
+    own has no newer one: was it measured in the last run?"""
+    def place(line):
+        p = line["current"]
+        return (line["platform"], line["device"], line["processor"], line["runtime"]), (p["sitting"] in last, version_key(p["engine"]) or (), p["time"])
+    newest = {}
+    for line in lines:
+        column, order = place(line)
+        if line["current"]["decode_tps"] and (column not in newest or order > newest[column][0]):
+            newest[column] = order, line["current"]["engine"]
+    for line in lines:
+        column, order = place(line)
+        found = newest.get(column)
+        line["newest"] = (line["current"]["sitting"] in last if line["own"] else
+                          not found or order > found[0] or same_version(line["current"]["engine"], found[1]))
+
+
+# ---------------------------------------------------------------- the last run
+
+def last_run(folder, lines):
+    """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
+    its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
+    run that a new release started has a name, not the next number."""
+    days = {}
+    for line in lines:
+        for p in line["points"]:
+            days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
+    for name, session in folder.sessions.items():
+        started = str(session.get("started") or "")[:10]
+        if name not in days and re.fullmatch(r"\d{4}-\d{2}-\d{2}", started):
+            days[name] = started
+    if not days:
+        return set(), None, None
+    newest = max(days, key=lambda n: (str(folder.sessions.get(n, {}).get("started") or days[n]), n))
+    numbers = {n: str(s["run"]) for n, s in folder.sessions.items() if s.get("run") and n in days}
+    if newest in numbers:
+        last = {n for n, number in numbers.items() if number == numbers[newest]}
+    else:
+        day = datetime.date.fromisoformat(max(days.values()))
+        last = {n for n, d in days.items() if (day - datetime.date.fromisoformat(d)).days <= WEEK}
+    return last, min(days[n] for n in last), max(days[n] for n in last)
+
+
+# ---------------------------------------------------------------- which number is ahead
+
+def _asked(point):
+    """A number in the form the judge reads."""
+    return point["arm"], point["a"]
+
+
+def decimals(points, metric):
+    """How many decimals the page shows of these numbers: a difference it does not show is none."""
+    return 0 if metric == "ttft_ms" or min((p[metric] for p in points if p[metric]), default=0) >= 100 else 1
+
+
+def reference(row):
+    """The runtime that the other numbers of a row are held against: the page's subject. Without one it comes from the largest
+    group of runtimes whose files have the same bits, for that group gets an order: the fastest in decode there of those that
+    run as they come, without a special setting."""
+    if row["subject"]:
+        return row["subject"] if row["subject"] in row["cells"] else None
+    numbers = {rt: line for rt, line in row["cells"].items() if line["current"]["decode_tps"]}
+
+    def key(rt):
+        alike = {line["family"] for line in numbers.values() if judge.same_bits(line["current"]["a"], numbers[rt]["current"]["a"])}
+        return len(alike), not numbers[rt]["variant"], numbers[rt]["current"]["decode_tps"], rt
+    return max(numbers, default=None, key=key)
+
+
+def compared(row, line):
+    """Is this line held against the row's reference? With a subject only another runtime is, for a second setting of the
+    subject is not one. Without a subject every column stands for itself. A build of one's own never is: it is no release."""
+    mine = row["cells"].get(row["against"])
+    return bool(mine) and line is not mine and not line["own"] and (not row["subject"] or line["family"] != mine["family"])
+
+
+def settled(row):
+    """{runtime: point} of a row, as its orders are read (render_leaderboard.settled): whether the replies of every runtime
+    repeat themselves is said by the whole row, not by two of its numbers."""
+    points = {rt: line["current"] for rt, line in row["cells"].items()}
+    judged = judge.settled(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items() if p["decode_tps"]})
+    return {rt: dict(p, a=judged[rt][1]) if rt in judged else p for rt, p in points.items()}
+
+
+def equals(row):
+    """{runtime: point} of the row's reference and of every number held against it whose file has the same bits
+    (judge.same_bits): only between these may a runtime be called the fastest."""
+    mine, points = row["cells"].get(row["against"]), settled(row)
+    return {rt: points[rt] for rt, line in row["cells"].items()
+            if mine and (line is mine or (compared(row, line) and judge.same_bits(line["current"]["a"], mine["current"]["a"])))}
+
+
+def ranking(row, metric):
+    """{runtime: 'best' or 'worst'} of the numbers of one row (render_leaderboard.ranks). Memory has no order here: the
+    programs do not hold their files in the same kind of memory (methodology/memory.md)."""
+    points = {rt: p for rt, p in equals(row).items() if regression_value(p, metric)}
+    if metric == "mem_peak_mb" or len(points) < 2:
+        return {}
+    return judge.ranks(row["platform"], row["task"], {rt: _asked(p) for rt, p in points.items()}, metric, decimals(points.values(), metric))
+
+
+def order(one, other, metric):
+    """-> ('ahead' / 'behind' / 'level' of `one` against `other`, []), or (None, reasons) where neither runtime may be called
+    faster, or (None, []) when one of them has no number. A reason is (why, the words of one, the words of the other). An order
+    of the judge's second kind (AS_PUBLISHED) says which number is better, each runtime with its own file, and nothing about the
+    runtimes: it colours and counts nothing, and its reason has HIGHER on the side of that number."""
+    if not regression_value(one, metric) or not regression_value(other, metric):
+        return None, []
+    pair = one["platform"], one["task"], _asked(one), _asked(other), metric
+    digits = decimals((one, other), metric)
+    better = judge.order(*pair, digits)
+    if better and better[1] == judge.SAME_BITS:
+        return ("ahead", "behind")[better[0]], []
+    unalike = judge.unlike(*pair)      # these come with the words of each side, which not_ranked adds in brackets
+    why = [next((found for found in unalike if words == found[0] or words.startswith(found[0] + " (")), (words, "", ""))
+           for words in judge.not_ranked(*pair, digits)]
+    if better:
+        why = [(words, *(HIGHER if side == better[0] else "" for side in (0, 1))) for words, _, _ in why]
+    return (None, why) if why else ("level", [])
+
+
+def against_fastest(row, metric):
+    """The row's reference against the fastest other runtime with a file of the same number of bits: 'ahead', 'behind',
+    'level', or None where no order may be named."""
+    points = equals(row)
+    others = [p for rt, p in points.items() if rt != row["against"] and regression_value(p, metric)]
+    return order(points[row["against"]], max(others, key=lambda p: p[metric]), metric)[0] if others else None
+
+
+def higher_unranked(row, metric, stands):
+    """{runtime: why} of the numbers that no order counts because of the bits of their file, and that are higher than the subject's
+    or, without a subject, than the fastest one's. stands: digest.place; where it names no order, nothing is said to be ahead."""
+    leader = stands and row["cells"][row["against"] if row["subject"] else stands]["current"]
+    alike, out = equals(row), {}
+    for rt, line in row["cells"].items() if leader else ():
+        value = regression_value(line["current"], metric)
+        if rt not in alike and compared(row, line) and value and value > leader[metric]:
+            apart = judge.bits_apart(leader["a"], line["current"]["a"])
+            out[rt] = "the model files are not known to have the same bits" if apart is None else "the model files have different bits"
+    return out
+
+
+def no_order(row, runtime, metric):
+    """Why the reference's number and this runtime's have no order: [(why, the reference's words, the other's)]; [] =
+    they have one, or there is nothing to compare."""
+    points = settled(row)
+    return order(points[row["against"]], points[runtime], metric)[1] if compared(row, row["cells"][runtime]) else []
+
+
+# ---------------------------------------------------------------- rows and tables
+
+def build_rows(lines, last, subject=None):
+    """Lines -> {(platform, device, processor, task): [row]}. A row holds one line per runtime; the files of one model
+    get rows of their own when a runtime ran it at two sizes."""
+    tables = collections.defaultdict(list)
+    slots = collections.defaultdict(lambda: collections.defaultdict(list))
+    for line in lines:
+        slots[(line["platform"], line["device"], line["processor"], line["task"], line["model"])][line["runtime"]].append(line)
+    for (platform, device, processor, task, model), columns in slots.items():
+        live, older = {}, []
+        for runtime, found in columns.items():
+            found.sort(key=lambda x: x["current"]["time"], reverse=True)
+            live[runtime] = []
+            for size in {x["current"]["bits"]["class"] for x in found}:
+                same = [x for x in found if x["current"]["bits"]["class"] == size]
+                live[runtime] += [x for x in same if x["current"]["sitting"] in last] or same[:1]
+            older += [x for x in found if not any(x is y for y in live[runtime])]
+        for number, (label, cells, spare) in enumerate(_split(live, subject or PIVOT)):
+            row = {"model": model, "label": label, "cells": cells, "older": (spare + older) if number == 0 else spare,
+                   "platform": platform, "device": device, "processor": processor, "task": task, "subject": subject}
+            row["against"] = reference(row)
+            tables[(platform, device, processor, task)].append(row)
+    for rows in tables.values():
+        rows.sort(key=lambda r: (model_size(r["model"]), r["model"], r["label"]))
+    return dict(tables)
+
+
+def _split(live, pivot):
+    """The live lines of one model -> [(label, {runtime: line}, lines left over)]. Where a runtime ran several files, they
+    are laid out around those of `pivot`."""
+    classes = {line["current"]["bits"]["class"] for found in live.values() for line in found}
+    if all(len(found) == 1 for found in live.values()):
+        return [("", {runtime: found[0] for runtime, found in live.items()}, [])]
+    out = []
+    for cls in sorted(classes, key=str):
+        part = {rt: [x for x in found if x["current"]["bits"]["class"] == cls] for rt, found in live.items()}
+        part = {rt: found for rt, found in part.items() if found}
+        label = f"{cls}-bit" if isinstance(cls, int) else str(cls or "bits not recorded")
+        mains = part.get(pivot) or [None]
+        contexts = {main["context"] for main in mains if main}
+        for number, main in enumerate(mains):
+            cells = {rt: _closest(found, main) for rt, found in part.items() if rt != pivot}
+            if main:
+                cells[pivot] = main
+            used = {id(x) for x in cells.values()} | {id(x) for x in part.get(pivot) or []}
+            name = f"{label}, {main['file']}" if number and main["file"] != mains[0]["file"] else label
+            if len(contexts) > 1:
+                name += f", context of {int(main['context']):,} tokens" if main["context"] else ", context not recorded"
+            out.append((name, cells, [x for found in part.values() for x in found if id(x) not in used] if not number else []))
+    # one size only the pivot has and one it has not: the same model at the nearest size, shown side by side
+    alone = [x for x in out if set(x[1]) == {pivot}]
+    without = [x for x in out if pivot not in x[1]]
+    if len(alone) == 1 and len(without) == 1:
+        out = [x for x in out if x is not alone[0] and x is not without[0]]
+        out.append((alone[0][0], {**without[0][1], **alone[0][1]}, alone[0][2] + without[0][2]))
+    return out
+
+
+def _closest(found, main):
+    """The other runtime's line for the pivot's: one with the bits of its file, then one with its context size, then the newest."""
+    return min(found, key=lambda line: (not judge.same_bits(line["current"]["a"], main["current"]["a"]), line["context"] != main["context"])
+               ) if main else found[0]
+
+
+def rivals(row):
+    """The other runtimes of a row, beside its reference, that have a decode number now."""
+    mine = row["cells"].get(row["against"])
+    return [(rt, line) for rt, line in row["cells"].items()
+            if (not mine or line["family"] != mine["family"]) and line["current"]["decode_tps"]]
+
+
+def named(row):
+    """The runtimes a sentence about a row names: its reference, then every number held against it, the fastest first."""
+    held = [rt for rt, line in row["cells"].items() if compared(row, line) and line["current"]["decode_tps"]]
+    return [row["against"], *sorted(held, key=lambda rt: -row["cells"][rt]["current"]["decode_tps"])]
+
+
+def shows(row):
+    """Has the runtime this row is read from a decode number: the subject, or without one any runtime?"""
+    mine = row["cells"].get(row["against"])
+    return bool(mine and mine["current"]["decode_tps"])
+
+
+def now(row):
+    """The row with the numbers of the newest versions only (mark_newest), None where it has none. "before" holds the others."""
+    cells = {rt: line for rt, line in row["cells"].items() if line["newest"]}
+    if len(cells) == len(row["cells"]):
+        return row
+    part = {**row, "cells": cells, "before": {rt: line for rt, line in row["cells"].items() if rt not in cells}}
+    part["against"] = reference(part)
+    return part if cells else None
+
+
+def side_by_side(rows):
+    """The rows in which the runtime they are read from has a number beside another runtime's, both of the newest versions."""
+    return [row for row in map(now, rows) if row and shows(row) and rivals(row)]
+
+
+def head_task(tables, platform, device, processor):
+    """The task of the first table on a device: the first of TASK_ORDER with a number of two runtimes in their newest versions."""
+    return next((task for task in TASK_ORDER if side_by_side(tables.get((platform, device, processor, task), []))), None)
+
+
+# ---------------------------------------------------------------- numbers that are not there, and the clock mark
+
+def why_empty(point, metric):
+    """Why a point has no number for a metric, in words."""
+    kind, _, detail = point["status"].partition(":")
+    lost = [r for r in point["rows"] if run_flags.lost_question(r)]
+    if kind == "text-fail" and lost:
+        read = " or ".join(str(n) for n in sorted({int(float(r["prompt_tokens"])) for r in lost}))
+        return f"the question did not reach the model, which read {read} tokens ({len(lost)} of {len(point['rows'])} runs)"
+    if kind == "text-fail":
+        return f"the answers failed the text check ({detail.split(': ', 1)[-1]})"
+    if kind == "cpu-capped":
+        return f"the phone lowered its CPU clock by more than {CPU_CAP_MAX_DROP_PCT:g} % during the runs"
+    if kind == "run-ended" or point["a"].get("run_ended_n"):
+        return f"the runs ended early ({detail or point['a']['run_ended_flags']})"
+    if metric == "prefill_tps" and point["clock_early"]:
+        return "the test app measured this number wrongly until 5 December 2026"
+    return run_kind_words(point["rows"], metric, point["regime"]) or "the records do not have this number"
+
+
+def run_kind_words(rows, metric, regime):
+    """Why no run that holds this number stands behind it: none of them counts, or all are of the kind it is not read from (regime:
+    warm = later runs, cold = the first one after a start). '' where no run holds one."""
+    names = ("mem_footprint_peak_mb", "mem_resident_peak_mb") if metric == "mem_peak_mb" else (metric,)
+    held = [r for r in rows if any(judge.fnum(r.get(name)) for name in names)]
+    whys = [judge.why_not_counted(r, on_lab_phone(r)) for r in held]
+    if not held:
+        return ""
+    if all(whys):
+        return (f"the only run with a number does not count: {whys[0]}" if len(held) == 1 else
+                f"none of the {len(held)} runs with a number counts (the first of them: {whys[0]})")
+    return ("only a first run after a start gave a number, and the page reads it from later runs here" if regime == "warm" else
+            "only later runs gave a number, and the page reads it from the first run after a start here")
+
+
+def cap_text(point):
+    """The mark of a number that includes runs under a lowered CPU clock, in words, or ''."""
+    count, drop, static = point["capped"]
+    if not count:
+        return ""
+    how = f"up to {drop:.0f} % below its maximum" if drop is not None else "below its maximum"
+    side = " The model ran on another processor; the CPU only feeds it." if point["arm"] in CPU_CAP_EXEMPT_ARMS else ""
+    return (f"The phone held its CPU clock {how}" + (" from the start" if static else "")
+            + f" in {count} of {len(point['rows'])} runs.{side}")

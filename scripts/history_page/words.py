@@ -1,0 +1,233 @@
+"""The words the page and the short text share: numbers, dates, comparisons, reasons, tasks."""
+import datetime
+import re
+import statistics
+
+import changed
+from names import own_build, version_name
+from regression_rule import MIN_SPREAD_SAMPLES, SPREAD_FLAG
+from standings import HEAD_TASK, HIGHER
+
+# metric: name, unit, unit in a narrow column
+METRIC = {"decode_tps": ("Decode", "tokens per second", "tok/s"), "prefill_tps": ("Prompt speed", "tokens per second", "tok/s"),
+          "ttft_ms": ("First token", "ms", "ms"), "mem_peak_mb": ("Memory", "MB", "MB")}
+
+
+def number(metric, value):
+    if value is None:
+        return "—"
+    if metric in ("ttft_ms", "mem_peak_mb") or value >= 100:
+        return f"{value:,.0f}"
+    return f"{value:.1f}"
+
+
+def plural(count, noun):
+    return f"{count:,} {noun}" + ("" if count == 1 else "s")
+
+
+def listing(names):
+    names = list(names)
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def sentence(text):
+    return text[:1].upper() + text[1:] + ("" if text.endswith(".") else ".")
+
+
+def lower(text):
+    return text[:1].lower() + text[1:]
+
+
+def day(date, short=False):
+    d = datetime.date.fromisoformat(date[:10])
+    return f"{d.day} {d:%b}" if short else f"{d.day} {d:%B} {d.year}"
+
+
+def days(first, last):
+    """One day or a range, each part of the date said once."""
+    a, b = datetime.date.fromisoformat(first), datetime.date.fromisoformat(last)
+    if a == b:
+        return day(last)
+    if a.year != b.year:
+        return f"{day(first)} to {day(last)}"
+    return f"{a.day}{'' if a.month == b.month else f' {a:%B}'} to {day(last)}"
+
+
+# ---------------------------------------------------------------- comparisons
+
+def natural_change(before, now):
+    return (now / before - 1) * 100
+
+
+def change_words(metric, before, now, short=False, beside=True):
+    """'21 % slower', '1.9 times as fast', '17 % more memory'; short for a cell. A version is called slower or faster only
+    when both were measured side by side; else its number is lower or higher."""
+    pct = natural_change(before, now)
+    if metric == "mem_peak_mb":
+        word = "more" if pct > 0 else "less"
+        return f"{abs(pct):.0f} % {word}" + ("" if short else " memory")
+    if metric == "ttft_ms":
+        return f"{abs(pct):.0f} % {'later' if pct > 0 else 'sooner'}"
+    if pct >= 100:
+        return f"{1 + pct / 100:.1f}×" if short else f"{1 + pct / 100:.1f} times as {'fast' if beside else 'high'}"
+    return f"{abs(pct):.0f} %" if short else f"{abs(pct):.0f} % {('faster' if beside else 'higher') if pct > 0 else 'slower' if beside else 'lower'}"
+
+
+def when(moment):
+    """'30 December 2026', with the hour where one is given: '30 December 2026, 09:05 UTC'."""
+    if "T" not in moment:
+        return day(moment)
+    at = datetime.datetime.fromisoformat(moment.replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+    return f"{day(at.date().isoformat())}, {at:%H:%M} UTC"
+
+
+def not_decided_yet(c, next_session):
+    """A fall that only a second night can decide. It is told at once, and never called slower."""
+    return (f"not decided yet: {change_words(c['metric'], c['prev_value'], c['value'], beside=False)} in one {'session' if c['waits'] == 1 else 'night'}; "
+            + (f"the next session is {when(next_session)}" if next_session else "no session is planned"))
+
+
+def how_measured(step):
+    """How the two versions of a step met."""
+    if step["same"]:
+        return f"the same version, {plural(step['times'], 'run')} in a row"
+    if not step["beside"]:
+        return "measured on different days" if step["prev"]["captured"] != step["point"]["captured"] else "measured on one day, but not side by side"
+    if step["why"]:    # it says itself how many nights there are
+        return "measured side by side"
+    return f"measured side by side, {changed.ONE_NIGHT_WORDS if step['times'] == 1 else 'on ' + str(step['times']) + ' nights'}"
+
+
+def processor_of(m):
+    """The processor of a row without a number; the line about it may name the runtime alone (news._arms)."""
+    return m["processor"] or "processor not recorded"
+
+
+def with_version(m):
+    """The runtime of a row without a number, with its version where news.missing names one."""
+    if own_build(m["version"]):
+        return f"{m['runtime']} (own build {own_build(m['version'])})"
+    return f"{m['runtime']} {version_name(m['version'])}" if m["version"] else m["runtime"]
+
+
+def few_runs(count):
+    """', 1 run' beside a number that rests on fewer runs than a verdict takes, else ''. 0 = its single runs are not known."""
+    return "" if count >= changed.MIN_RUNS or not count else f", {plural(count, 'run')}"
+
+
+SHORT_RULE = f"A number counts as changed when it moved by more than {SPREAD_FLAG:g} % and by more than one version alone moves there."
+
+
+def rule_sentences():
+    """How it is decided that a version changed a number, one sentence for each way of measuring."""
+    return (f"Two versions measured side by side, in turns on one device: every run of one is faster than every run of the other, and the "
+            f"middle values are more than {changed.ONE_NIGHT:g} % apart, or more where one version alone moves more on that device; after "
+            f"two nights or more, {changed.NEW_NIGHT} hours or more apart, {changed.MORE_NIGHTS:g} % on each of them are enough. A device "
+            f"without enough history takes the largest limit of the others. A rise and the fall that takes it back are the same move, so a "
+            f"fall counts from a smaller percentage than a rise. Where one version alone has doubled or halved, one night decides nothing. "
+            f"A fall of more than {SPREAD_FLAG:g} % that only a second night can decide is told at once, as not decided yet.",
+            f"Two versions measured on different days: the number moved by more than {SPREAD_FLAG:g} % and by more than repeats of one version "
+            f"usually differ on that row (of 4 to 9 repeats the second-largest difference, of 10 or more the one that 90 % stay under; with "
+            f"fewer than {MIN_SPREAD_SAMPLES}, the repeats of the same device and task). Both versions have {changed.MIN_RUNS} runs or more, the runs "
+            f"of the two do not overlap, and the new number is more than {SPREAD_FLAG:g} % away from every day of the older version. The day "
+            f"may still be the reason, so only a run with both versions side by side confirms it.",
+            f"One version against its own earlier runs: a speed has fallen when it lies below more than half of them, by more than one version "
+            f"moves on that device by itself, or by a third; each run with two launches or more, and none of them overlapping. The first such run "
+            f"is told as not decided yet; the second one, on another night and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
+            f"version is not told.",
+            "The first answer after a program starts decides nothing, whichever way it was measured: it holds work that is done once per start. "
+            "Where the records have no later answer, its number stands in the tables, and a change of it is listed as not decided.")
+
+
+def pass_words(text):
+    """bench_pass of a record in a sentence: a program's own speed test repeats itself within one run, and one repetition
+    is the number (build_summary). The record itself holds the means, so a reader who opens it finds other values."""
+    found = dict(re.findall(r"(prefill|decode) (\d+ of \d+)", text))
+    if len(found) < 2:
+        return f"The program repeats its test within a run; read here: {text.replace('prefill', 'prompt speed')}."
+    return (f"The program repeats its test within a run. The prompt speed here is repetition {found['prefill']}, decode is repetition "
+            f"{found['decode']}; the two speeds in the record are the means of all of them.")
+
+
+# ---------------------------------------------------------------- why two numbers have no order
+
+STATES = {   # render_leaderboard.unlike says how a program was measured in these words; a reader gets plainer ones
+    "first pass": "its first run", "after a start-up run": "its first run after a short warm-up",
+    "after a full pass": "a later run", "new engine in a used process": "its first run after loading the model again",
+    "state not recorded": "a run that does not say what ran before it"}
+SHORTER = {   # its reasons in plain words; one that is not here is shown as it is
+    "not timed in the same state": "timed at different points after the start of the program",
+    "the reply did not start at the same place": "only one reply was timed after a prompt",
+    "the prompt had not the same number of tokens": "the prompts had different lengths",
+    "the reply had not the same number of tokens": "the answers had different lengths",
+    "not the same context length": "set to different context lengths",
+    "not measured in turns that change direction": "the runs did not take turns in both orders",
+    "a model of 12 GB or more heats the machine, and these were not measured in turns that change direction":
+        "a model this large heats the machine, and the runs did not take turns in both orders",
+    "measured in different sittings, and how far two of them differ here by themselves is not known":
+        "measured in different sessions, and how far two sessions differ here is not known",
+    "measured in different sittings, one side with two builds of its engine": "measured in different sessions, with two builds on one side",
+    "the launches of one side are not one build": "the runs of one side are not all of one build",
+    "the clock's ceiling fell by more than 15 % during the launches of one side":
+        "the phone lowered its CPU clock by more than 15 % during the runs of one side",
+    "each of the launches of one side also built the engine's file cache": "every run of one side also built the engine's cache files",
+    "not known to be measured inside one job on one phone of the lab": "not known to have run on the same phone of the lab",
+    "one side has a single launch": "a single run on one side",
+    "one side has a single launch, and here one launch a side gave false orders": "the program was started only once on one side, which is not enough here",
+    "a launch did not start at the heat state nominal": "the phone was not cool at the start of every run",
+    "the prompt timers stop at different places": "the programs stop the clock for the prompt at different places",
+    "too few prompt tokens for a speed": "the question is too short for a speed",
+    "not the same kind of number": "the two numbers do not count the same repetition",
+    "an older export of this model": "one file is an older export of this model",
+    "the processor's clock at the start was not recorded": "the CPU clock at the start was not recorded",
+    "the processor's clock was already lowered at the start": "the phone had lowered its CPU clock before the start",
+    "the lab phone did not hold the processor's clock alike": "the CPU clock was not the same for both",
+    "the model files are not known to have the same bits": "the files are not known to have the same bits",
+    "the model files have different bits": "the files have different bits"}
+
+
+def shorter(why):
+    """One reason in plain words, without what the judge adds in brackets: the bits stand beside the numbers already, and the words
+    of each side come from why_no_order."""
+    plain = re.sub(r" \(.*\)$", "", why)
+    plain = re.sub(r"^one side has fewer than (\d+) (?:counted passes|launches)$", r"fewer than \1 runs on one side", SHORTER.get(plain, plain))
+    return plain.replace("sittings", "sessions").replace("a single launch", "a single run")
+
+
+def why_no_order(reasons, one, other, own_files=True):
+    """The reasons of standings.order in one line: "files of different bits; LiteRT-LM timed on its first run, ...". own_files: also
+    which number is higher, each runtime with its own file; never in a sentence that says how runtimes stand."""
+    parts = []
+    for why, mine, theirs in reasons:
+        if mine in STATES or theirs in STATES:
+            why = f"{one} timed on {STATES.get(mine, mine)}, {other} on {STATES.get(theirs, theirs)}"
+        parts.append(shorter(why))
+    if own_files and reasons and HIGHER in reasons[0]:
+        parts.append(f"each with its own file, {one if reasons[0][1] == HIGHER else other} has the higher number")
+    return "; ".join(parts)
+
+
+# ---------------------------------------------------------------- tasks
+
+def task_words(task, rows=()):
+    """-> (what the task is, how it is run). The lengths of a real text are the middle values of the records."""
+    forced = re.match(r"native-benchmark-(\d+)x(\d+)$", task)
+    if forced:
+        return (f"{int(forced.group(1)):,} tokens in, {int(forced.group(2)):,} tokens out",
+                "The speed test each program brings along, with exactly these lengths.")
+    tokens = [t for row in rows for line in row["cells"].values() for t in line["current"]["tokens"]]
+    asked, given = ([float(t[i]) for t in tokens if t[i]] for i in (0, 1))
+    size = f"about {statistics.median(asked):,.0f} tokens in, about {statistics.median(given):,.0f} out" if asked and given else ""
+    if task == "short-chat":
+        return f"Short question{': ' + size if size else ''}", "A real question; the answer is checked for sense."
+    long = re.match(r"long-context-(\d+)", task)
+    return (f"Long text: {size or f'about {int(long.group(1)):,} tokens in'}" if long else task,
+            "A real text with a question about it; the answer is checked for sense.")
+
+
+def task_name(task):
+    """The task in a few words, for a sentence: '' for the head task, which every text is about."""
+    if task == HEAD_TASK:
+        return ""
+    return {"short-chat": "a short question", "native-benchmark-20x128": "20 tokens in, 128 out"}.get(task) or (
+        "a long text" if task.startswith("long-context") else lower(task_words(task)[0]))

@@ -1,0 +1,267 @@
+"""Read one results folder: its records, the sittings they came from, and what was skipped, failed or unreadable.
+
+The folder is the one every bench command fills: raw/<sitting>/ with one JSON record per run, SESSION.json,
+SKIPPED.txt and FAILURES.txt. The records are read by build_summary.py, so a run is here what it is in
+results/summary/device-runs.csv. Stdlib only, no network.
+"""
+import collections
+import glob
+import json
+import os
+import re
+import sys
+
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(SCRIPTS)
+sys.path.insert(0, SCRIPTS)
+import build_summary  # noqa: E402
+import run_flags  # noqa: E402
+from render_dashboard import arm_of, load_admission  # noqa: E402
+from validate_cells import parse_exclude_on, parse_line  # noqa: E402
+
+# the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
+SPEED_TASK = re.compile(r"^(short-chat|long-context(-.+)?|native-benchmark-\d+x\d+)$")
+PLATFORMS = ("android", "ios", "mac", "windows", "linux")   # the first word of a line of a cells file
+
+
+class Folder:
+    """What one results folder holds. rows = device-runs.csv rows (strings), each with the record's own details
+    under keys that start with "_"."""
+
+    def __init__(self, results):
+        self.results = os.path.abspath(results)
+        self.raw = os.path.join(self.results, "raw")
+        self.rows, self.skipped, self.failed = [], [], []
+        self.broken = []                           # [(file that is not JSON, why)]
+        self.unusable = []                         # [(readable file without a number for this page, why)]
+        self.sessions = {}                         # sitting -> its SESSION.json
+        self.rejected = {}                         # sitting -> why its runs do not count
+        self.other_tasks = collections.Counter()   # tasks this page does not show -> runs
+        self.commands = {}                         # sitting -> [(cells file, line number, parsed line)]
+        self.planned = {}                          # sitting -> the lines it had to run, where they are known for certain
+        self.copied = set()                        # the sittings that keep a copy of their list beside the records
+        # what a reader has to know of this folder, for example that some runs are not in it: it stands at the head of the page
+        self.note = " ".join(_lines(os.path.join(self.results, "page-note.txt")))
+
+
+def read(results):
+    """-> Folder. A record that cannot be read or used is listed in .broken or .unusable and never stops the rest."""
+    folder = Folder(results)
+    if not os.path.isdir(folder.raw):
+        return folder
+    admitted = load_admission(raw_dirs=[folder.raw])
+    for path in sorted(glob.glob(os.path.join(folder.raw, "*", "SESSION.json"))):
+        name = os.path.basename(os.path.dirname(path))
+        session = read_json(path)
+        if not isinstance(session, dict):
+            folder.broken.append((_rel(folder, path), "not a readable JSON object"))
+            continue
+        folder.sessions[name] = session
+        if not admitted.get(name, True):
+            folder.rejected[name] = str(session.get("reason") or session.get("verdict") or "no reason given")
+    seen, screens = set(), {}
+    for path, record, key in build_summary.iter_device_records(raw_dirs=[folder.raw], with_source_key=True,
+                                                               exclude_comparisons=True):
+        seen.add(path)
+        try:
+            row = build_summary.device_row(path, record, screens, raw_dirs=[folder.raw])
+            if row is None:
+                folder.unusable.append((_rel(folder, path), "it has no measurements"))
+                continue
+            row = build_summary.as_csv_row(row)
+            row.update(_details(folder, path, record, key))
+            # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
+            # a device lab and the whole reply stand in no column
+            row.update(source=path, source_record=key)
+        except (AttributeError, TypeError, ValueError, LookupError) as error:
+            folder.unusable.append((_rel(folder, path), f"its fields do not have the expected form ({error})"))
+            continue
+        if not all(row[k] for k in ("device", "runtime", "model_id", "task", "timestamp")):
+            folder.unusable.append((_rel(folder, path), "it does not name its device, runtime, model, task and time"))
+        elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?", row["timestamp"]):
+            folder.unusable.append((_rel(folder, path), f"its time is {row['timestamp'][:30]!r}"))
+        elif not SPEED_TASK.match(row["task"]):
+            folder.other_tasks[row["task"]] += 1
+        else:
+            row["campaign"] = os.path.normpath(row["campaign"]).split(os.sep)[0]
+            if run_flags.lost_question(row) and not row["text_check"].startswith("FAIL"):
+                row["text_check"] = "FAIL:" + run_flags.NO_QUESTION     # the text check rule then leaves the run out
+            folder.rows.append(row)
+    build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
+    folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
+    for name in sorted(set(os.listdir(folder.raw))):
+        if os.path.isdir(os.path.join(folder.raw, name)):
+            _read_notes(folder, name)
+    return folder
+
+
+def _rel(folder, path):
+    return os.path.relpath(path, folder.results)
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _details(folder, path, record, key):
+    """What the page says about one run besides its numbers."""
+    conditions = record.get("conditions") if isinstance(record.get("conditions"), dict) else {}
+    model = record.get("model") or {}
+    device = record.get("device") or {}
+    return {"_record": _rel(folder, path) + (f" ({'record ' + key if not key.startswith('line:') else key})" if key else ""),
+            "_command": str(conditions.get("engineCommand") or ""),
+            "_build": str(conditions.get("engineBuild") or ""),
+            "_sha256": str(model.get("sha256") or ""),
+            "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
+            "_unit": str(device.get("serialSha256") or "")[:8],
+            "_input_file": str(model.get("file") or model.get("primaryFile") or "")}
+
+
+def _unreadable(raw, seen):
+    """Record files that iter_device_records passed over without a word, with the reason. A file it dropped as a
+    copy of a record it had read is not one of them."""
+    out = []
+    patterns = (("**", "app-path*", "*.json"), ("**", "device-jsonl", "*.json"), ("*.jsonl",), ("*", "*.jsonl"))
+    for pattern in patterns:
+        for path in sorted(glob.glob(os.path.join(raw, *pattern), recursive=True)):
+            if path in seen or build_summary.comparison_campaign_of(path, {}) is not None:
+                continue
+            try:
+                if path.endswith(".jsonl"):
+                    build_summary.keyed_jsonl(path)
+                    continue
+                with open(path, encoding="utf-8") as fh:
+                    if not isinstance(json.load(fh), dict):
+                        raise ValueError("not a JSON object")
+            except AttributeError:
+                out.append((path, "a line in it is not a JSON object"))
+            except (OSError, ValueError) as error:
+                out.append((path, f"not readable as JSON ({str(error)[:80]})"))
+    return out
+
+
+def _stopped(line, code):
+    """What a line of FAILURES.txt says of its row. Only a code of 128 or more is the runtime's own: a signal ended it. A smaller one can
+    be the bench's, which stops before a run too (another build on the phone, a file that did not get there)."""
+    if "no-job-report" in line:
+        return "the device lab gave no report of its job"
+    if re.search(r"\bpreflight\b", line):
+        return "the check before the run stopped it" + (f" ({found[1]})" if (found := re.search(r"\((exit -?\d+)\)", line)) else "")
+    said = "the runtime stopped with an error" if (code or 0) >= 128 else "a run of it ended with an error"
+    return said + (f" (exit code {code})" if code else "")
+
+
+def _read_notes(folder, name):
+    """SKIPPED.txt and FAILURES.txt of a sitting, and the lines of the cells file it ran."""
+    base = os.path.join(folder.raw, name)
+    for sub in ("", "app-path-android"):
+        for line in _lines(os.path.join(base, sub, "SKIPPED.txt")):
+            words = line.split()
+            if len(words) < 4 or not words[0].endswith(("SKIP", "SKIPPED")):
+                continue
+            reason = re.search(r"reason=(.+)$", line)
+            backend = re.search(r"\bbackend=(\S+)", line)
+            folder.skipped.append({"sitting": name, "arm": _with_backend(words[1], backend), "model_id": words[2], "file": file_of(line),
+                                   "task": words[3], "reason": reason.group(1).strip() if reason else "", "beside": beside_of(line)})
+        failures = collections.Counter()
+        for line in _lines(os.path.join(base, sub, "FAILURES.txt")):
+            words = line.split()
+            words = words[1:] if words and words[0] == "FAIL" else words
+            if len(words) < 3:
+                continue
+            backend = re.search(r"\bbackend=(\S+)", line)
+            code = re.search(r"\brc=(-?\d+)", line)
+            failures[(_with_backend(words[0], backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
+                      _stopped(line, code and int(code.group(1))))] += 1
+        for (arm, model_id, file, task, code, beside, why), times in failures.items():
+            folder.failed.append({"sitting": name, "arm": arm, "model_id": model_id, "file": file, "task": task,
+                                  "code": code, "times": times, "beside": beside, "why": why})
+    session = folder.sessions.get(name, {})
+    listed = session.get("list")
+    cells = session.get("cells") or (listed.get("file") if isinstance(listed, dict) else None)
+    if isinstance(cells, str) and re.fullmatch(r"[\w./-]+\.cells", cells) and ".." not in cells:
+        copy = os.path.join(base, "list.cells")   # the list as it was run; the one of the checkout may be newer
+        own = os.path.isfile(copy)
+        folder.copied.update([name] if own else [])
+        shown = os.path.basename(cells) if os.path.isabs(cells) else cells      # a place on somebody's computer is not for a page
+        folder.commands[name] = _cells(copy if own else os.path.join(ROOT, cells), shown)
+        planned = [c for c in folder.commands[name] if c["platform"] == platform_of(session)
+                   and session.get("device_key") not in c["exclude_on"]]
+        if own or (planned and len(planned) == session.get("cells_expected")):
+            folder.planned[name] = planned
+
+
+def platform_of(session):
+    """android, ios, mac or windows, as the lists name it; '' where the sitting does not say."""
+    said = str(session.get("platform") or "")
+    return {"ddp": "android", "iphone": "ios"}.get(said, said)
+
+
+def file_of(line):
+    """The file= of a cells line or of a line about one, else ''."""
+    found = re.search(r"\bfile=(\S+)", line)
+    return found.group(1) if found else ""
+
+
+def beside_of(line):
+    """The version that a line names because it runs beside the pinned one (beside=), None where it names none."""
+    found = re.search(r"\bbeside=(\S+)", line)
+    return found.group(1) if found else None
+
+
+def _with_backend(runtime, backend):
+    """SKIPPED.txt and FAILURES.txt name a runtime with its processor (litert-lm-gpu) or as runtime plus backend=."""
+    return f"{runtime}-{backend.group(1)}" if backend and not runtime.endswith("-" + backend.group(1)) else runtime
+
+
+def _lines(path, blank=False):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return [line.strip() for line in fh if blank or line.strip()]
+    except OSError:
+        return []
+
+
+def _parse(text):
+    try:
+        return parse_line(text)
+    except ValueError:
+        platform, runtime, model_id, task, *more = text.split()
+        if platform not in PLATFORMS:
+            raise
+        return platform, runtime, model_id, task, dict(option.split("=", 1) for option in more)
+
+
+def row_of(text):
+    """(arm, model id, task) of a line of a cells file, None when it is none. An option this checkout does not know is no obstacle."""
+    try:
+        platform, runtime, model_id, task, opts = _parse(text)
+    except ValueError:
+        return None
+    return arm_of(platform, runtime, opts), model_id, task
+
+
+_CELLS = {}
+
+
+def _cells(path, name):
+    """The lines of a cells file as (file, line text, its number, arm, model id, task, options); [] when it is not in this checkout.
+    A line with an option this checkout does not know (the list came from another one) is read by its words."""
+    if path not in _CELLS:
+        out = []
+        for count, raw in enumerate(_lines(path, blank=True), 1):
+            text = raw.split("#", 1)[0].strip()
+            try:
+                platform, runtime, model_id, task, opts = _parse(text) if text else (None,) * 5
+                if platform:
+                    out.append({"file": name, "line": text, "number": count, "platform": platform, "arm": arm_of(platform, runtime, opts),
+                                "model_id": model_id, "task": task, "opts": opts,
+                                "exclude_on": parse_exclude_on(opts["exclude-on"]) if opts.get("exclude-on") else {}})
+            except ValueError:
+                continue
+        _CELLS[path] = out
+    return _CELLS[path]
