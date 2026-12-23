@@ -1688,6 +1688,26 @@ def worst(pair):
     return min((("known" if n.known else n.verdict) for n in pair.numbers), key=ORDER.get, default="none")
 
 
+def closeness(pairs):
+    """How near the speeds of two sets lie of which no row could be compared: a list of one line, or of none without a speed on both
+    sides. 5 % and 10 % are fixed: --tolerance belongs to numbers that were compared."""
+    rows = [found for found in ([abs(n.diff) for n in p.numbers if n.name in ("prefill", "decode")] for p in pairs) if found]
+    speeds = [x for found in rows for x in found]
+    if not speeds:
+        return []
+    five, ten = (sum(x <= limit + 1e-9 for x in speeds) for limit in (5, 10))
+    most, m = math.ceil(max(speeds) - 1e-9), len(speeds)
+    if m == 1:
+        text = f"the one speed lies within {5 if five else most} % of theirs"
+    elif five == m:
+        text = f"all {m} speeds lie within 5 % of theirs"
+    else:
+        text = (f"{five or 'none'} of {m} speeds {'lie' if five > 1 else 'lies'} within 5 % of theirs"
+                + ("" if ten == m else f", {ten or 'none'} within 10 %") + f", all within {most} %")
+    return [f"Not compared, and no proof of agreement: in the {'one row' if len(rows) == 1 else f'{len(rows)} rows'} with numbers on both sides, {text}. "
+            f"In {'this row' if len(rows) == 1 else 'each of these rows'} at least one condition differs or is not known."]
+
+
 def summary(result):
     """The lines on top: what was compared and how it ended."""
     compared = [p for p in result.pairs if p.comparable and p.numbers]
@@ -1702,6 +1722,8 @@ def summary(result):
              f"{count['known']} {'differs and is' if count['known'] == 1 else 'differ and are'} known, {count['close']} close, {count['agree']} agree (within {within})."
              if compared else f"Nothing to compare: {'their one row does not have' if rows == 1 else f'none of their {rows} rows has'} all conditions in "
               "common with a row of ours."]
+    if not compared:
+        lines += closeness(result.pairs)
     apart = [p for p in result.pairs if not p.comparable]
     if apart:
         differ = sum(bool(p.differs) for p in apart)
@@ -2075,12 +2097,16 @@ def check(theirs, ours, tolerance, max_spread=REPEATS_APART_PCT, known=(), known
     for o in ours.rows:
         by_key[o.key].append(o)
     result = SimpleNamespace(theirs=theirs, ours=ours, pairs=[], alone=[], tolerance=tolerance, older=theirs.older)
-    # A measurement always agrees with itself, so a sitting of theirs is not compared with a sitting of ours that holds
-    # one of the same records. The name of a sitting is no sign: two people can run the same list on the same day.
-    holder = {record: t.sitting for t in theirs.rows for record in t.origin}
-    shared = {(holder[record], o.sitting) for o in ours.rows for record in o.origin if record in holder}
+    # A measurement always agrees with itself, so what one build did in a sitting of theirs is not compared with what it did in
+    # a sitting of ours that holds one of the same records, or the same line of the same file. The name of a sitting is no sign:
+    # two people can run the same list on the same day.
+    def held(r):
+        return r.origin | ({("line", n) for n in r.lines} if r.side is theirs or id(r.side) in same_file else set())
+
+    holder = {record: (t.sitting, t.version) for t in theirs.rows for record in held(t)}
+    shared = {(holder[record], (o.sitting, o.version)) for o in ours.rows for record in held(o) if record in holder}
     for t in theirs.rows:
-        rows = [o for o in by_key[t.key] if not (id(o.side) in same_file and o.sitting == t.sitting) and (t.sitting, o.sitting) not in shared]
+        rows = [o for o in by_key[t.key] if ((t.sitting, t.version), (o.sitting, o.version)) not in shared]
         candidates = [o for o in rows if lengths_match(t, o)]
         t.result, t.group = "no row of ours", "none"
         o, apart = choose(t, candidates) if candidates and not t.met else (None, None)

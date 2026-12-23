@@ -1386,6 +1386,81 @@ class SeveralSets(Case):
         self.assertEqual(len(ours.rows) + len(ours.uncounted) // 2, len(alone.rows) + len(alone.uncounted))
 
 
+class Closeness(Case):
+    """How near the speeds lie when no row could be compared. The line claims nothing: a condition differs or is not known in every row."""
+
+    MODELS = ("Qwen3 0.6B", "LFM3 1.7B", "Gemma 4 E2B", "Qwen3.5 0.8B")
+
+    def said(self, *rows, **change):
+        """The line for rows of (prompt speed, reply speed) in per cent of theirs; ours ran with twice the threads."""
+        sheets = ["".join(line(model=m, prefill="" if p is None else at(200, p), decode="" if d is None else at(100, d), **more) for m, (p, d) in zip(self.MODELS, rows))
+                  for at, more in ((lambda full, pct: full, {}), (lambda full, pct: round(full * (1 + pct / 100), 6), {"threads": 8, **change}))]
+        code, text, _ = self.pair(*sheets)
+        lines = text.splitlines()
+        found = [i for i, x in enumerate(lines) if x.startswith("Not compared, and no proof")]
+        if not found:
+            return None
+        self.assertEqual((code, len(found), lines[found[0] - 1].split(":")[0]), (3, 1, "Nothing to compare"), text)
+        return lines[found[0]]
+
+    def test_the_line(self):
+        start, end = "Not compared, and no proof of agreement: in the ", " In each of these rows at least one condition differs or is not known."
+        for rows, want in ((((1, -4), (7, 9), (-12, 15.2)), "3 rows with numbers on both sides, 2 of 6 speeds lie within 5 % of theirs, 4 within 10 %, all within 16 %."),
+                           (((1, -4), (5, -5)), "2 rows with numbers on both sides, all 4 speeds lie within 5 % of theirs."),
+                           (((1, 5.01), (10, 2)), "2 rows with numbers on both sides, 2 of 4 speeds lie within 5 % of theirs, all within 10 %."),
+                           (((6, 7), (8, 30)), "2 rows with numbers on both sides, none of 4 speeds lies within 5 % of theirs, 3 within 10 %, all within 30 %."),
+                           (((16, None), (None, -20)), "2 rows with numbers on both sides, none of 2 speeds lies within 5 % of theirs, none within 10 %, all within 20 %."),
+                           (((1, 20), (30, None)), "2 rows with numbers on both sides, 1 of 3 speeds lies within 5 % of theirs, 1 within 10 %, all within 30 %."),
+                           (((1, 2), (None, None)), "one row with numbers on both sides, all 2 speeds lie within 5 % of theirs.")):
+            end_of = end.replace("each of these rows", "this row") if want.startswith("one row") else end
+            self.assertEqual(self.said(*rows), start + want + end_of, rows)
+        for speed, want in ((3, "the one speed lies within 5 % of theirs."), (6.5, "the one speed lies within 7 % of theirs.")):
+            self.assertIn("in the one row with numbers on both sides, " + want + " In this row", self.said((speed, None)))
+
+    def test_only_speeds_and_only_when_nothing_was_compared(self):
+        self.assertIsNone(self.said((None, None)))                      # the first token alone is no speed
+        self.assertIsNone(self.said((1, 2), (3, 4), threads=4))         # these rows are compared
+        code, text, _ = self.pair(line() + line(model="LFM3 1.7B"), line(threads=8) + line(model="LFM3 1.7B"))
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("no proof of agreement", text)
+
+    def test_the_tolerance_does_not_move_it(self):
+        sheets = self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line(threads=8, decode=21.4, prefill=101))
+        lines = [[x for x in self.bench(*sheets, *more)[1].splitlines() if "no proof of agreement" in x] for more in ((), ("--tolerance", "20"))]
+        self.assertEqual(lines[0], lines[1])
+        self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
+
+
+class OneTable(Case):
+    """Both sides out of one table: a run is not set beside itself, and two builds or two settings are."""
+
+    def rows(self):
+        one = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["decode_tps"] and r["cold_run"] == "True")
+        return [dict(one, engine_version=v, decode_tps=d, source=f"results/raw/x/{v}.json", campaign="x") for v, d in (("own-first-0123abc4", 30), ("own-second-567def89", 25))]
+
+    def test_two_builds_of_one_sitting(self):
+        both = self.table("both.csv", self.rows())
+        one, two = "engine_version=own-first-0123abc4", "engine_version=own-second-567def89"
+        for more in (("--where", one, "--ours-where", two), ("--where", one)):
+            code, text, rows = self.bench(both, "--ours", both, *more)
+            found = [r for r in rows if r["number"] == "decode"]
+            self.assertEqual([(r["result"], r["theirs"], r["ours"]) for r in found], [("not compared", "30.0", "25.0")], (more, text))
+            self.assertIn("version: own-first-0123abc4 theirs, own-second-567def89 ours", text)
+            self.assertNotIn("the same measurement", text)
+        code, text, _ = self.bench(both, "--ours", both, "--where", one, "--ours-where", one)
+        self.assertEqual(code, 3)
+        self.assertIn("ours holds only the same measurement", text)
+
+    def test_a_sheet_without_records(self):
+        sheet = self.file("s.csv", SHEET + line() + line(version="0.20.0", decode=30) + line(threads=8, decode=40))
+        for where, want in (("version=0.20.0", "version"), ("threads=8", "threads")):
+            column, value = where.split("=")
+            _, text, rows = self.bench(sheet, "--ours", sheet, "--where", f"{column.title()}={value}", "--ours-where", "Version=0.21.0", "--ours-where", "Threads=4")
+            self.assertEqual([r["first_difference"].split(":")[0] for r in rows if r["number"] == "decode"], [want], text)
+        _, text, _ = self.bench(sheet, "--ours", sheet, "--where", "Threads=8", "--ours-where", "Threads=8")
+        self.assertIn("ours holds only the same measurement", text)
+
+
 class Launches(Case):
     """Which launches a number is taken over: ours are all that count, unless theirs says that it leaves out the first."""
 
