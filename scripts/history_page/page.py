@@ -15,7 +15,7 @@ import cpu_library
 import digest
 import records
 import render_leaderboard as judge
-from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, artifact_bytes, bandwidth_ceiling, bandwidth_utilization,
+from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 from names import COLOURS, OTHER_COLOUR, device_name, version_key, version_name
@@ -167,7 +167,6 @@ def share_of_bandwidth(point, notes):
         notes.say("A mixture-of-experts model reads only a part of its file for one token, so no share is given for it.")
     elif not bandwidth_ceiling(point["device"])[0]:
         notes.say("The memory bandwidth of this device is not known, so no share of it is given.")
-        notes.size(which, artifact_bytes(*what) is not None)
     else:
         notes.size(which, False)
     return ""
@@ -194,6 +193,9 @@ class Notes:
         count = ""
         if known < files == 1:
             count = "The size of the model file here is not recorded, so its speeds stand without a share of the memory's bandwidth."
+        elif not known and files:
+            count = (f"A share of the memory's bandwidth needs the size of the model file, which is not recorded for any of the "
+                     f"{files} files here, so their speeds stand without one.")
         elif known < files:
             count = (f"A share of the memory's bandwidth needs the size of the model file, which is recorded for {known} of the "
                      f"{files} files here; a speed of another file stands without one.")

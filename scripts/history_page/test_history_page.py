@@ -3548,6 +3548,8 @@ class HistoryPage(unittest.TestCase):
                 self.assertIn(said, page)
                 self.assertNotIn('class="share"', page)
                 self.assertNotIn("<small></small>", page)
+                if "this device" in said:     # no size of a file helps there, so no count of them stands beside it
+                    self.assertNotIn("size of the model file", page)
                 # no head that explains a share where no share stands
                 self.assertNotIn("Far below 100 %", page)
 
@@ -3557,6 +3559,12 @@ class HistoryPage(unittest.TestCase):
         page = html.unescape(self.page())
         self.assertIn("is recorded for 1 of the 2 files here; a speed of another file stands without one.", page)
         self.assertIn('class="share">bandwidth ', page)
+
+    def test_the_line_below_a_table_without_any_recorded_size_says_so(self):
+        notes = page_module.Notes()
+        for name in ("one", "two"):
+            notes.size((name, name), False)
+        self.assertIn("is not recorded for any of the 2 files here, so their speeds stand without one.", notes.share_line())
 
     def test_a_helper_models_speed_has_no_share_and_is_not_counted_as_a_missing_size(self):
         notes = page_module.Notes()
