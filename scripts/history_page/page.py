@@ -688,7 +688,7 @@ def change_table(data, items):
         unit = METRIC[metric][1]
         rows.append(
             f'<tr class="{"bad" if c["pct"] < 0 and called else ""}"><td>{arrow(c["pct"] < 0) if called else ""} <b>{esc(who(c))}</b> '
-            f'{esc(change_words(metric, c["prev_value"], c["value"], beside=called and (c["beside"] or c["same"])))}'
+            f'{esc(change_words(metric, c["prev_value"], c["value"], beside=called and (c["beside"] or c["same"]), few=bool(c.get("need"))))}'
             f'<small>{esc(speed_name(c))}, {esc(how_measured(c))}; {esc(limit_words(data, c))}</small></td>'
             f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'
             f'<td>{number(metric, c["prev_value"])} → <b>{number(metric, c["value"])}</b> {esc(unit)}'

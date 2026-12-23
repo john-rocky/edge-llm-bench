@@ -90,7 +90,7 @@ def state(data):
         "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] or any(c["tell"] for c in found["files"]) else nothing)
     but = ["first answers"] * bool(found["first_only"]) + ["model files"] * (bool(found["files"]) and not any(c["tell"] for c in found["files"]))
     words += f" except {listing(but)}" if but and not found["open"] else ""
-    if found["few"] and not found["open"]:      # "nothing changed" takes runs enough everywhere
+    if (found["few"] or any(c["news"] for c in found["unlike"])) and not found["open"]:      # "nothing changed" takes rows that could all be told
         other = found["new"] or found["moved"] or any(c["tell"] for c in found["files"])
         words = f"{'nothing else' if sure or other else 'nothing new' if known else 'no change'} is certain"
     basis = ", ".join(filter(None, (older, again if found["again"] else "")))
@@ -105,8 +105,10 @@ def few_line(data, short=False):
     c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], c["need"], min(c["runs"])))
     same = [x for x in items if (id(x["line"]), x["why"]) == (id(c["line"]), c["why"])]
     more = numbers(others(items, same))
-    what = c["runtime"] if c["line"]["own"] else f"{c['runtime']} {version_name(c['point']['engine'])}"
-    return (f"Cannot tell for {plural(numbers(same), 'number')} of {what} {_row_where(data, c['row'])}: {c['why'][0].removeprefix('cannot tell: ')}."
+    what, where = c["runtime"] if c["line"]["own"] else f"{c['runtime']} {version_name(c['point']['engine'])}", _row_where(data, c["row"])
+    if "of" in c["point"]:      # two model files, on one version (news._files)
+        what, where = f"{c['runtime']} with {c['point']['engine']}", _row_where(data, c["row"], c["row"]["label"].replace(f", {c['line']['file']}", "")).replace("with ", "for ", 1)
+    return (f"Cannot tell for {plural(numbers(same), 'number')} of {what} {where}: {c['why'][0].removeprefix('cannot tell: ')}."
             + (f" Too few runs for {plural(more, 'more number')}." if more else ""))
 
 
@@ -317,7 +319,7 @@ def change_sentence(data, c):
     name, unit, old, new = speed_name(c), METRIC[metric][1], version_name(c["prev_engine"]), version_name(c["point"]["engine"])
     new = "the own build" if own and not own_build(c["prev_engine"]) else new
     sure = c["beside"] and c["verdict"] in CALLED
-    what = change_words(metric, c["prev_value"], c["value"], beside=sure)
+    what = change_words(metric, c["prev_value"], c["value"], beside=sure, few=bool(c.get("need")))
     label = row["label"].replace(f", {c['line']['file']}", "") if c.get("file") else row["label"]     # the sentence names both files itself
     where = _row_where(data, row, label)
     before, now = number(metric, c["prev_value"]), number(metric, c["value"])
@@ -792,7 +794,7 @@ def changes(data):
             "still": [{**_cell(data, c), "tell": c["tell"], **({"said": confirmed_words(c)} if c["tell"] else {})} for c in found["still"]],
             "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
             "moved": [{**_cell(data, c), "tell": c["tell"]} for c in found["moved"]],
-            "cannot_tell": [{**_cell(data, c), "runs_needed": c["need"]} for c in found["few"]],
+            "cannot_tell": [{**{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse")}, "runs_needed": c["need"]} for c in found["few"]],
             "first_answer_only": [_cell(data, c) for c in found["first_only"]],
             "other_files": [{**_cell(data, c), "tell": c["tell"]} for c in found["files"]],
             "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],

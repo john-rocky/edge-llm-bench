@@ -485,6 +485,7 @@ class HistoryPage(unittest.TestCase):
             self.assertIn(words, text)
             self.assertEqual((len(changes["open"]), len(changes["cannot_tell"]), changes["changed"], changes["tell"]), (*counts, False, False))
             self.assertEqual("othing changed" in text + page, runs == 3)
+            self.assertEqual((" about the same<small>Decode, " in page, "</b> no change<small>" in page), (runs < 3 and speeds[0] == speeds[1], False))
             self.assertEqual(f"Cannot tell for {counts[1]} numbers</a>: too few runs." in page.split('<section id="changed">')[0], runs < 3)
             self.assertEqual(f"<summary>Cannot tell: {counts[1]}. Too few runs to say that a number changed, or that it did not</summary>" in page, runs < 3)
 
@@ -534,6 +535,40 @@ class HistoryPage(unittest.TestCase):
         text, changes = self.digest()
         self.assertEqual([(c["change_pct"], c["why_open"], c["in_this_run"]) for c in changes["open"]], [(-30.0, ["cannot tell: 2 runs a side, 3 are needed"], False)])
         self.assertIn(": no change is certain (2 comparisons with earlier runs of the same version). Not decided: LiteRT-LM decode with ", text)
+
+    def test_a_run_too_short_to_replace_the_one_before_it(self):
+        """The row keeps the number of the full run, and the text said that nothing changed."""
+        self.place(5.0, True)
+        gpu, cpu = ([(f"litert-lm-{processor}", version, speed, 10 * speed) for version in ("v1.4.0", "v1.5.0")] for processor, speed in (("gpu", 100), ("cpu", 20)))
+        self.results.session("2026-12-02", [*gpu, *cpu], run="0001")
+        self.results.session("2026-12-09", gpu, run="0002")
+        self.results.session("2026-12-09", [cpu[0], ("litert-lm-cpu", "v1.5.0", 12, 200)], run="0002", runs=1, tag="second", at="11:00")
+        text, changes = self.digest()
+        self.assertIn(": no change is certain (3 comparisons with an older version, 2 with earlier runs of the same version). Cannot tell for 3 numbers of LiteRT-LM v1.5.0 with "
+                      "Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 3 and 1 run, 3 a side are needed.", text)
+        self.assertEqual({(c["processor"], c["metric"], c["change_pct"], c["before"]["runs"], c["now"]["runs"]) for c in changes["cannot_tell"]},
+                         {("CPU", "decode_tps", -40.0, 3, 1), ("CPU", "prefill_tps", 0.0, 3, 1), ("CPU", "mem_peak_mb", 0.0, 3, 1)})
+        self.results.session("2026-12-16", gpu, run="0003", runs=2)      # every row of the run is that short
+        self.assertIn("No change is certain. Cannot tell for 3 numbers of LiteRT-LM v1.5.0 with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 3 and 2 runs, 3 a side are needed.",
+                      self.digest()[0])
+
+    def test_two_model_files_with_too_few_runs(self):
+        text, changes = self.files({"a": 100}, {"a": 100, "b": 100}, runs=2)
+        self.assertIn("100 with file aaaaaaaa, 100 tokens per second with file bbbbbbbb, about the same; cannot tell: 2 runs a side, 3 are needed.", text)
+        self.assertEqual((len(changes["other_files"]), changes["cannot_tell"]), (3, []), "said once")
+        text, changes = self.files({"a": 100}, {"a": 100, "b": 100}, {"a": 100, "b": 100}, runs=2)     # said in the first run of the two; it is as open in the next one
+        self.assertIn(": no change is certain (", text)
+        self.assertIn("Cannot tell for 3 numbers of LiteRT-LM with file bbbbbbbb for Qwen 3 0.6B 4-bit on the Galaxy S26 (cloud), GPU: 2 runs a side, 3 are needed.", text)
+        self.assertEqual({(c["before"]["sha256"][0], c["now"]["sha256"][0], "worse" in c) for c in changes["cannot_tell"]}, {("a", "b", False)})
+        text = self.files({"a": 100}, {"b": 100}, runs=1)[0]
+        self.assertIn("about the same; cannot tell: 1 run a side, 2 are needed; the two files were not measured side by side.", text)
+        self.assertIn(", no change; the two files were not measured side by side.", self.files({"a": 100}, {"b": 100}, runs=2)[0])
+
+    def test_nothing_changed_is_not_said_beside_a_row_that_cannot_be_compared(self):
+        self.results.session("2026-12-02", [("litert-lm-cpu", "v1.4.0", 20, 200, {"sha": "a" * 64})], run="0001")
+        self.results.session("2026-12-09", [("litert-lm-gpu", version, 100, 1000) for version in ("v1.4.0", "v1.5.0")] + [("litert-lm-cpu", "v1.5.0", 20, 200, {"sha": "b" * 64})], run="0002")
+        self.assertIn("No change is certain (3 comparisons with an older version).\nNot comparable with v1.4.0: LiteRT-LM v1.5.0 on the Galaxy S26 (cloud), CPU, 3 numbers: "
+                      "the model file is another one.", self.digest()[0])
 
     def test_one_version_with_one_launch_says_nothing(self):
         self.place(5.0, True)
@@ -895,7 +930,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("Not comparable", self.digest()[0])       # it stays another file: said once in the text
         self.assertIn("Not comparable with v0.20.0", self.page())
 
-    def files(self, *weeks, limit=5.0, names=()):
+    def files(self, *weeks, limit=5.0, names=(), runs=3):
         """One runtime version with a model file that changes: weeks = ({the first letter of a file: decode}). Of two in one week the older one has
         its commit in its name. names: {letter: a name of its own}."""
         self.results, (repo, name) = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), FILES["litert-lm"][:2]
@@ -904,7 +939,7 @@ class HistoryPage(unittest.TestCase):
             rows = [("litert-lm-gpu", "v0.21.0", speed, 1000, {"sha": sha * 64, "source": (repo, dict(names).get(sha) or (
                 name if sha == max(found) else name.replace(".litertlm", "_at-1234567.litertlm")))}) for sha, speed in found.items()]
             rows.append(("litert-lm-cpu", "v0.21.0", 50, 500))       # its file stays what it is
-            self.results.session(str(datetime.date(2026, 12, 2) + datetime.timedelta(days=7 * n)), rows, run=f"{n:04d}")
+            self.results.session(str(datetime.date(2026, 12, 2) + datetime.timedelta(days=7 * n)), rows, run=f"{n:04d}", runs=runs)
         return self.digest()
 
     def test_another_model_file_on_another_day(self):
@@ -972,7 +1007,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((cell["before"]["sha256"][0], cell["now"]["sha256"][0], cell["now"]["version"], changes["new_versions"]), ("a", "b", "v0.21.0", []))
         page = self.page()
         self.assertIn("40\u00a0% vs file aaaaaaaa", page)
-        self.assertRegex(page, "Against older versions and model files: <a href=.#changed.><b>1 number worse</b>, 0 better</a>, all with both versions side by side\.</p>")
+        self.assertRegex(page, r"Against older versions and model files: <a href=.#changed.><b>1 number worse</b>, 0 better</a>, all with both versions side by side\.</p>")
         self.assertNotIn("The model file changed", text)     # its other numbers stand in changes.json
         self.assertEqual({c["metric"] for c in changes["other_files"]}, {"prefill_tps", "mem_peak_mb"})
         text = self.files({"a": 100}, {"a": 100, "b": 60}, {"a": 100, "b": 60})[0]

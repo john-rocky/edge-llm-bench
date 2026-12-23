@@ -68,12 +68,12 @@ def natural_change(before, now):
     return (now / before - 1) * 100
 
 
-def change_words(metric, before, now, short=False, beside=True):
+def change_words(metric, before, now, short=False, beside=True, few=False):
     """'21 % slower', '1.9 times as fast', '17 % more memory'; short for a cell. A version is called slower or faster only
-    when both were measured side by side; else its number is lower or higher."""
+    when both were measured side by side; else its number is lower or higher. few: too few runs to say that nothing changed."""
     pct = natural_change(before, now)
     if not short and not round(pct):
-        return "no change"
+        return "about the same" if few else "no change"
     if metric == "mem_peak_mb":
         word = "more" if pct > 0 else "less"
         return f"{abs(pct):.0f} % {word}" + ("" if short else " memory")

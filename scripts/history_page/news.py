@@ -197,7 +197,7 @@ def _file_step(line, metric, last):
         old = next((p for p in reversed(before) if regression_value(p, metric)), new)
         step = old.get("of") != new["of"] and (_moved(line, None, metric, last)
                                                    or _step(old, new, metric, beside=False, times=1, verdict="small", news=True, limit=None))
-        step = step and dict(step, why=[*step["why"], "the two files were not measured side by side"])
+        step = step and dict(step, why=[*step["why"], "the two files were not measured side by side"], few=_too_few(old, new, metric, FALL_RUNS, beside=False))
     return dict(step, file=True, fresh=fresh) if step else None
 
 
@@ -315,6 +315,13 @@ def _too_few(old, new, metric, need, **more):
     """The step of two numbers that say nothing, for one of them has fewer runs than the rule needs, else None."""
     runs = tuple(len(_runs(p, metric)) for p in (old, new))
     return None if min(runs) >= need else _step(old, new, metric, times=1, verdict="small", news=True, limit=None, need=need, why=[too_few(runs, need)], **more)
+
+
+def _short_run(line, metric, last):
+    """The step of a line whose last run was too short to give its number, so that an earlier one still does (standings.behind), else None."""
+    old = line["current"]
+    new = max((p for p in line["every"] if p["sitting"] in last and p["engine"] == old["engine"] and regression_value(p, metric)), key=lambda p: p["time"], default=None)
+    return _too_few(old, new, metric, changed.MIN_RUNS, beside=False, same=True) if new and old["sitting"] not in last and regression_value(old, metric) else None
 
 
 def _side_by_side(line, engine, metric, last):
@@ -703,11 +710,14 @@ def changes(tables, last, subject=None):
         for row in rows:
             # a line of which the last run measured an older version only: what that version did is told, too
             for runtime, line in [(runtime, line["older"] or line) for runtime, line in row["cells"].items()]:
-                current = line["current"]
-                if id(line) in seen or current["sitting"] not in last:
+                current, own = line["current"], subject is None or line["family"] == subject
+                if id(line) in seen:
                     continue
                 seen.add(id(line))
-                own = subject is None or line["family"] == subject
+                if current["sitting"] not in last:
+                    out["few"] += [{**step, "row": row, "runtime": runtime, "line": line, "worse": step["pct"] < 0, "tell": False}
+                                   for step in (_short_run(line, metric, last) for metric in (JUDGED if own else SPEEDS)) if step]
+                    continue
                 for metric in JUDGED if own else SPEEDS:   # another runtime's memory is no news for the subject
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
                     before = [p for p in own_sessions(line, metric) if p is not current] if own and not line["own"] and metric in line["again"] else []
@@ -731,7 +741,7 @@ def changes(tables, last, subject=None):
                             out["unlike"].append(item)
                             continue
                         met = not line["own"] and step is not fall and step is not file and step.get("judged", True) and not step["past"] and not step.get("few")
-                        if (few := step.get("few")) and step is not file and (step["past"] or step["verdict"] == "small"):
+                        if (few := step.get("few")) and not (step is file and file["fresh"]) and (step["past"] or step["verdict"] == "small"):
                             far = few["beside"] and abs(few["pct"]) > SPREAD_FLAG and step["verdict"] not in CALLED      # an earlier run found them level
                             out["open" if far else "few"].append({**few, "verdict": "open" if far else "small", "row": row, "runtime": runtime, "line": line,
                                                                   "worse": (few["pct"] < 0) == own, "tell": False})
@@ -747,7 +757,9 @@ def changes(tables, last, subject=None):
                         elif step["verdict"] == "open" and abs(step["pct"]) > SPREAD_FLAG:
                             out["open"].append(item)
                     if file and file["fresh"] and not (file["beside"] and (file["verdict"] in CALLED or abs(file["pct"]) > SPREAD_FLAG)):
-                        out["files"].append({**file, "why": (file.get("few") or file)["why"], "row": row, "runtime": runtime, "line": line, "worse": (file["pct"] < 0) == own,
+                        few = file.get("few") or {}
+                        out["files"].append({**file, "why": [*few.get("why", ()), *file["why"]], "need": few.get("need"), "row": row, "runtime": runtime, "line": line,
+                                             "worse": (file["pct"] < 0) == own,
                                              "tell": own and not file["beside"] and bool(file.get("waits")) and file["pct"] < 0})
                     step = line["moved"].get(metric) if own else None
                     if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0)
