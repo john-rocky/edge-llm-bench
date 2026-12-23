@@ -73,7 +73,7 @@ python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
 
 `./bench memory <record>` says where one stored run's memory goes: the load, the prompt or the reply ([docs/memory-of-one-run.md](docs/memory-of-one-run.md)).
 
-`./bench page` writes one HTML file with the newest numbers, their history and what changed. `./bench digest --print` shows what changed in at most five lines. Both read the raw records, so they need a full clone, or a results folder of your own: `--results <folder>` ([what they write](docs/cloud-week.md#where-the-results-are)).
+`./bench page` writes one HTML file with the newest numbers, their history and what changed. `./bench digest --print` shows what changed in at most five lines, and the commands that look into it: [from a lower number to the commits behind it](docs/from-a-change-to-its-commits.md). Both read the raw records, so they need a full clone, or a results folder of your own: `--results <folder>` ([what they write](docs/cloud-week.md#where-the-results-are)).
 
 ## Setup
 

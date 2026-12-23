@@ -11,6 +11,7 @@ on after a break; how often noise makes it name a wrong commit; then the phone s
 the dry run. Every number is made up.
 """
 import argparse
+import fcntl
 import glob
 import io
 import json
@@ -715,7 +716,7 @@ class FakeRow(routes.Row):
 class FakeJob:
     """The parts of scripts/dashboard_job.py the attached phone's route uses."""
     Busy, NotReady = type("Busy", (Exception,), {}), type("NotReady", (Exception,), {})
-    holds, held = [], False
+    holds, held, no_hold = [], False, False
     at_release = staticmethod(lambda: None)     # what a test wants to know at the moment the phone goes back
 
     @staticmethod
@@ -733,6 +734,8 @@ class FakeJob:
 
     @classmethod
     def hold_acquire(cls, schedule, dev):
+        if cls.no_hold:
+            return None
         cls.holds.append("taken")
         return "h"
 
@@ -742,7 +745,35 @@ class FakeJob:
         cls.holds.append("released")
 
 
+def test_fetch():
+    """A model file that is not here is downloaded before a session, and the plan is read again: its sha256 is known only then."""
+    import run_ddp
+    here, asked = [None], []
+
+    def plan(text, device):
+        return {"jobs": [{"binname": builds.TOOL, "cell": {"model_id": "a/b", "opts": {"file": "m.litertlm", "revision": "c0"}},
+                          "push": [{"kind": "model", "local": here[0], "sha256": here[0] and "f"}]}], "skips": [], "device": {}}
+
+    def download(*what):
+        asked.append(what)
+        here[0] = "/m"
+    row = routes.Row("a row", "x", plan)
+    with patch.object(run_ddp, "model_file", download), redirect_stdout(io.StringIO()) as said:
+        row.fetch("local")
+        row.fetch("sha256")
+    check("a model file that is not here is downloaded once, said, and the plan knows it", asked == [("a/b", "m.litertlm", False, "c0")]
+          and row.push()[0]["sha256"] == "f" and "a/b m.litertlm is not on this computer" in said.getvalue(), f"{asked} {said.getvalue()}")
+    here[0] = None
+    with patch.object(run_ddp, "model_file", side_effect=SystemExit("a/b m.litertlm: download failed: no network")), redirect_stdout(io.StringIO()):
+        try:
+            routes.Row("a row", "x", plan).fetch("sha256")
+            check("... a download that fails ends the search with its reason", False)
+        except walk.Halt as h:
+            check("... a download that fails ends the search with its reason", "no network" in h.words, h.words)
+
+
 def test_routes(root):
+    test_fetch()
     row = FakeRow("/data/local/tmp/llmbench/models/m.litertlm", "/p.txt")
     row.job["push"] = [{"kind": "model", "name": "m", "local": None, "bytes": 1, "sha256": "f", "device": "/m", "object": "o/m"},
                        {"kind": "engine", "name": "old", "object": "o/old"}]
@@ -886,6 +917,27 @@ case "$1" in shell) shift; exec sh -c "$*" ;; push) cp "$2" "$3" ;; pull) cp -r 
         except walk.Halt as h:
             check("adb: a held phone is left alone", "held by another" in h.words and len(FakeJob.holds) == 2)
         FakeJob.held = False
+        # a computer without a hold program: the lock of every other command on this phone, free again afterwards
+        os.environ["BENCH_LOCK_DIR"] = root
+        lock, taken = os.path.join(root, "edge-llm-bench-android-S.lock"), []
+        FakeJob.no_hold, sessions = True, len(FakeJob.holds)
+        with open(lock, "w") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            try:
+                adb.sessions("q", sets, order, False, 0, os.path.join(root, "adb-locked"))
+                check("adb, no hold program: a phone another command drives is left alone", False)
+            except walk.Halt as h:
+                check("adb, no hold program: a phone another command drives is left alone", "another driver is on phone x" in h.words, h.words)
+        s, = adb.sessions("q", sets, order, False, 0, os.path.join(root, "adb-no-hold"))
+        with open(lock, "w") as other:
+            try:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                taken.append("free")
+            except OSError:
+                pass
+        check("adb, no hold program: the launches run under the lock, and it is free afterwards",
+              [x["arm"] for x in launches.measured(s)] == order and taken == ["free"] and len(FakeJob.holds) == sessions, f"{taken} {FakeJob.holds}")
+        FakeJob.no_hold = False
         test_phone_goes_back(root, adb, sets, order)
     finally:
         routes.DEVICE_ROOT, routes.DEVICE_OUT, time.sleep = saved[:3]
@@ -1305,6 +1357,14 @@ def test_command(world, root):
           and out.count("lower, not decided yet") == 3 and "llama" not in out, f"{code} {out}")
     check("... with the list and the line of each: one row can stand in two lists, for two phones", out.count("(t.cells:9)") == 3
           and out.count("(its row is not named)") == 1, out)
+    check("... and what is left out is said", "Not listed" not in out, out)
+    changes([*kept_changes[0], fall("mem_peak_mb", 18.5, worse=True)], kept_changes[1])
+    code, out = run(found, phone=Phone(world, slow))
+    check("... more memory: not in the list, and said so", code == 2 and "lists 4 falls" in out and "Not listed: LiteRT-LM needed more memory in 1 row." in out, out)
+    changes([fall("mem_peak_mb", 18.5, worse=True)])
+    code, out = run(found, phone=Phone(world, slow))
+    check("... more memory only", code == 2 and "fell\nNot listed" in out and "./bench memory" in out, out)
+    changes(*kept_changes)
     not_on = ROW + " exclude-on=pixel8a:too-big-for-its-memory"
 
     def on(route):

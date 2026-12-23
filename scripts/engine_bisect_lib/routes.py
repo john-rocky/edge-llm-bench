@@ -145,6 +145,23 @@ class Row:
         return [f for f in self.read()["push"] if f["kind"] in ("model", "prompt")]
 
 
+    def fetch(self, need):
+        """Before a session: a model file this computer does not hold is downloaded, the very one that was measured. A plan does without.
+        need: "local" for an attached phone, "sha256" for the lab, whose bucket may have the file by that name already."""
+        if all(f[need] for f in self.push()):
+            return
+        import run_ddp
+        model, opts = self.job["cell"]["model_id"], self.job["cell"]["opts"]
+        print(f"  {model} {opts['file']} is not on this computer: downloading it", flush=True)
+        try:
+            run_ddp.model_file(model, opts["file"], False, opts.get("revision"))
+        except SystemExit as exc:
+            raise Halt("usage", str(exc))
+        self.job = None
+        if not all(f[need] for f in self.push()):
+            raise Halt("usage", f"{model} {opts['file']} was downloaded, and the plan still does not find it")
+
+
 def legs_of(order):
     """The launches of a session: every build writes its caches once, then the measured ones in turns."""
     first = []
@@ -263,6 +280,7 @@ class Ddp(Phone):
         if not args.project:
             raise Halt("usage", "no Cloud project: --project, BENCH_DDP_PROJECT or `gcloud config set project <id>`")
         args.bucket = (args.bucket or f"gs://{args.project}-devicerun").rstrip("/")
+        self.row.fetch("sha256")
         name = f"{self.case['name']}-{os.path.basename(out)}"
         ddp = os.path.join(out, "ddp")
         if ended_in_error(ddp):  # nothing to take up: what is left of it goes aside, and this start asks for a new one
@@ -385,6 +403,19 @@ class Adb(Phone):
                 return False
             time.sleep(2 if left else 20)
 
+    def cable_lock(self):
+        """The one-driver-a-phone lock of android/bench/run_campaign.py, on a computer without a hold program (hold_cli of the schedule)."""
+        import fcntl    # not on Windows, where this module is still read
+        path = os.path.join(os.environ.get("BENCH_LOCK_DIR") or "/tmp", f"edge-llm-bench-android-{self.dev['serial']}.lock")
+        lock = open(path, "w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            lock.close()
+            raise Halt("route", f"another driver is on phone {self.key}")
+        print(f"  no other command of this bench can use the phone meanwhile ({path})", flush=True)
+        return lock
+
     def own_end(self, legs, leg):
         """When a session that starts now has ended by its own budget, whatever happens to this process."""
         return time.time() + unit_budget(legs, leg, CAPWAIT_S) + CAPWAIT_S + LAUNCH_S + self.row.cool + 60
@@ -393,6 +424,7 @@ class Adb(Phone):
         missing = self.j.missing_id(self.dev)
         if missing:
             raise Halt("usage", missing)
+        self.row.fetch("local")
         leg = self.leg(out)
         legs, argv = unit_args(self.row, order, fresh, CAPWAIT_S, leg)
         token = f"{self.case['name']}-{os.path.basename(out)}"
@@ -400,12 +432,12 @@ class Adb(Phone):
         back = self.j.release_deadline(self.dev, datetime.datetime.now(), self.release_by)
         if back and end > back:
             raise Halt("route", f"the session would end about {end:%H:%M}, after the phone's release_by {back:%H:%M}")
-        hold, at_work, ends = None, False, Ends()
+        hold, lock, at_work, ends = None, None, False, Ends()
         try:
             self.j.check_holds(self.dev, False)
             hold = self.j.hold_acquire(self.schedule, self.dev)
             if not hold:
-                raise Halt("route", "the device hold cannot be taken on this host")
+                lock = self.cable_lock()
             mine = self.adb("shell", f"cat {DEVICE_OUT}/token 2>/dev/null || true").strip() == token
             if not mine:
                 # the script of a search that was killed measures on after its hold is gone
@@ -442,6 +474,8 @@ class Adb(Phone):
                     self.adb("shell", f"rm -f {DEVICE_OUT}/token", check=False)     # stopped: nothing to pick up
                 if hold:
                     self.j.hold_release(hold)
+                if lock:
+                    lock.close()
         return self.session_of(out)
 
 

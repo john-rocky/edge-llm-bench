@@ -98,9 +98,16 @@ def prepare(sides, args, pins, mask):
             raise legs_mod.CannotProfile(f"two different files for {entry['device']}")
 
     given = dict(zip((s["key"] for s in sides), args.model_file or []))
+    missing = []
     for side in sides:
-        for entry in legs_mod.engine_files(side, args.bin_dir, pins):
-            add(entry)
+        try:
+            for entry in legs_mod.engine_files(side, args.bin_dir, pins):
+                add(entry)
+        except legs_mod.NoBuild as e:       # said for every side at once
+            missing.append(str(e))
+    if missing:
+        raise legs_mod.CannotProfile("\n".join(missing))
+    for side in sides:
         name = f"{side['modelId'].replace('/', '_')}_{side['file']}"
         local = own_model(side, given.get(side["key"]))
         sha = side["modelSha256"] or (run_ddp.sha256_file(local) if local else None)

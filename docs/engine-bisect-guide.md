@@ -16,7 +16,7 @@ As of 2026-12-23 it was checked with made-up phones only: no session on a real p
 | for | you need |
 |---|---|
 | the plan | this repository and python3; two clones, below |
-| a session | a cloud phone, billed to your project: steps 1 and 2 of [ddp-phone.md](ddp-phone.md). An attached phone (`--route adb:<key>`) also needs a phone-lock program of your own, named under `hold_cli` in `ops/dashboard-v1/schedule.json` |
+| a session | a cloud phone, billed to your project: steps 1 and 2 of [ddp-phone.md](ddp-phone.md). Or a Galaxy S26, a Pixel 8a or a Pixel 11 Pro on a USB cable (`--route adb:s26`, `adb:pixel8a`, `adb:pixel11pro`): it needs `adb`, and the first try says which file wants the phone's serial number |
 | the search for a commit | a Linux machine you reach by ssh, with git, git-lfs, bazelisk, python3 and an Android NDK |
 
 ```bash
@@ -28,7 +28,8 @@ git clone --filter=blob:none --no-checkout https://github.com/google/XNNPACK ~/s
 
 **1. The plan.** Nothing is measured, built or billed. `:74` is the line of the row in the cells file; `--metric` is
 `prefill` (prompt speed) or `decode` (reply speed). If `./bench digest` found the fall, name its file instead of the row and the
-versions: `./bench bisect <results>/page/changes.json`; with several falls it lists them, and `changes.json:2` takes the second.
+versions: `./bench bisect .dashboard/history/changes.json`; with several falls it lists them, and `changes.json:2` takes the second. After
+`./bench digest --results <folder>` the file is `<folder>/page/changes.json`.
 
 ```bash
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric decode \

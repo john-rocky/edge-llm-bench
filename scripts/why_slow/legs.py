@@ -98,6 +98,10 @@ def how_to_get(runtime, tag, bin_dir):
             f"mv {where}/{archive.removesuffix('.tar.gz')} {where}/{tag}")
 
 
+class NoBuild(CannotProfile):
+    """One side's build is not on this computer."""
+
+
 def engine_files(side, bin_dir, pins):
     """The build's files, each checked against its pin (run_ddp.cell_engine_files), under this side's folder."""
     pins = copy.deepcopy(pins)
@@ -115,7 +119,7 @@ def engine_files(side, bin_dir, pins):
         if "missing" not in str(e):
             raise CannotProfile(f"{side['label']}: its build cannot be used: {e}") from None
         command = how_to_get(side["runtime"], side["engine"], bin_dir)
-        raise CannotProfile(f"{side['label']}: its build is not on this computer. " +
+        raise NoBuild(f"{side['label']}: its build is not on this computer. " +
                             (f"This gets it, from the repository's folder:\n  {command}\nOr --bin-dir names the folder it is in" if command
                              else f"It is not published ({e}); android/README.md says how to build one, --bin-dir names the folder it is in")) from None
     folder = f"{DEVICE_ROOT}/{side['key']}"

@@ -769,6 +769,20 @@ class Launches(unittest.TestCase):
                 self.assertIn(f"{label}: its build is not on this computer. This gets it", said.getvalue())
                 self.assertIn(f"BENCH_BIN_ROOT={empty} android/scripts/fetch_llama_android.sh" if "llama" in label else f"mv {empty}/litert-lm-v0.21.0", said.getvalue())
 
+    def test_two_missing_builds_are_named_at_once(self):
+        import contextlib
+        import io
+        import why
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory() as empty:
+            path = os.path.join(empty, "row.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(record(), fh)
+            with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(why.main([path, "--beside", "v0.20.2", "--dry-run", "--bin-dir", empty, "--ddp", "akita-35"]), 2)
+        for version in ("v0.21.0", "v0.20.2"):
+            self.assertIn(f"litert-lm-cpu {version}: its build is not on this computer. This gets it", said.getvalue())
+
     def test_the_command_that_gets_a_build(self):
         here = os.path.join(legs_mod.ROOT, "android", "bin")
         self.assertEqual(legs_mod.how_to_get("litert-lm", "v0.20.2", here), "mkdir -p android/bin && curl -fL https://github.com/john-rocky/edge-llm-bench/"

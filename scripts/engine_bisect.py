@@ -1870,10 +1870,14 @@ def listed_fall(path, number):
               f"{c['now']['version']}: {-c['change_pct']:.1f} % " + ("slower" if c["decided"] else "lower, not decided yet")
               + (f" ({c['cell'].get('list')}:{c['cell'].get('line')})" if (c.get("cell") or {}).get("row") else " (its row is not named)")
               for n, c in enumerate(falls, 1)]
+    memory = sum(c.get("runtime") == "LiteRT-LM" and c.get("metric") == "mem_peak_mb" and c.get("worse") is True for kind in ("cells", "still", "open")
+                 for c in data.get(kind, ()))
+    left_out = (f"\nNot listed: LiteRT-LM needed more memory in {memory} row{'' if memory == 1 else 's'}. A search goes by speed; ./bench memory <record> "
+                "shows where the memory of one run went" if memory else "")
     if not falls:
-        raise Stop("usage", f"{path}: no prompt or reply speed of LiteRT-LM fell")
+        raise Stop("usage", f"{path}: no prompt or reply speed of LiteRT-LM fell{left_out}")
     if number is None and len(falls) > 1 or number is not None and not 1 <= number <= len(falls):
-        raise Stop("usage", f"{path} lists {len(falls)} falls of LiteRT-LM; name one, {path}:<number>:\n" + "\n".join(listed))
+        raise Stop("usage", f"{path} lists {len(falls)} falls of LiteRT-LM; name one, {path}:<number>:\n" + "\n".join(listed) + left_out)
     c = falls[(number or 1) - 1]
     cell = c.get("cell") or {}
     if not cell.get("row"):
@@ -2003,7 +2007,8 @@ def walk_main(args, parts=None):
                 ids = load_json(os.path.join(ROOT, "android", "ddp", "devices.json"))
                 unit = next((k for k, v in ids.items() if isinstance(v, dict) and v.get("scheduleKey") == ident), None)
                 if not unit:
-                    raise Stop("usage", f"--route adb:{ident}: android/ddp/devices.json has no phone with that key")
+                    keys = sorted({v["scheduleKey"] for v in ids.values() if isinstance(v, dict) and v.get("scheduleKey")})
+                    raise Stop("usage", f"--route adb:{ident}: no phone with that key; there are {', '.join(keys)} (scheduleKey in android/ddp/devices.json)")
             near = registry.labels(good, bad)
             the_row = routes.Row(row, unit, ddp_plan(args, sorted({v for x in near for v in (x, re.sub(r"-pregpu.*", "", x))})))
             route = (routes.Ddp(ident, case, the_row, bin_dir, args.project, args.bucket, args.endpoint) if kind == "ddp"

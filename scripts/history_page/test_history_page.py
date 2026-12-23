@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 
@@ -200,6 +201,80 @@ class HistoryPage(unittest.TestCase):
         return tuple(re.findall(rf'<td class="{rank}">([\d,.]+)', tables) for rank in ("best", "worst"))
 
     # ---------------------------------------------------------------- a version against another
+
+    LIST_ROW = "android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu regime=warm file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048"
+
+    def look_into(self, **new):
+        """The commands of the page and of the terminal, for a fall between two versions."""
+        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": new.pop("speeds", (92.0, 1000.0))})
+        last = max(os.listdir(os.path.join(self.results.path, "raw")))
+        with open(os.path.join(self.results.path, "raw", last, "list.cells"), "w") as fh:
+            fh.write(f"# a list\n{self.LIST_ROW}\n")
+        with open(os.path.join(self.results.path, "raw", last, "SESSION.json"), "r+") as fh:
+            session = json.load(fh)
+            fh.seek(0)
+            json.dump({**session, "cells": "matrices/not-in-this-checkout.cells"}, fh)
+        page = self.page()
+        shown = [html.unescape(c) for block in re.findall(r'<tr class="steps">.*?</tr>', page, re.S) for c in re.findall("<pre>(.*?)</pre>", block)]
+        with unittest.mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            printed = self.run_command("digest", *self.subject, "--print")[1]
+        with open(os.path.join(self.results.path, "page", "digest.txt")) as fh:
+            self.assertNotIn("./bench", fh.read())     # the text for a chat stays as short as it is
+        return shown, re.findall(r"^  (\./bench .*|sed .*)$", printed, re.M), last
+
+    def test_a_fall_comes_with_the_commands_that_look_into_it(self):
+        shown, printed, last = self.look_into()
+        self.assertEqual(shown, printed)
+        versions, bisect, profile = shown
+        self.assertEqual(versions, "./bench versions v0.20.0 v0.21.0 --model litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --backend gpu")
+        self.assertEqual(bisect, f"./bench bisect '<results>/raw/{last}/list.cells':2 --good v0.20.0 --bad v0.21.0 --metric decode --route adb:s26 --dry-run")
+        record = re.fullmatch(rf"\./bench profile '<results>/(raw/{last}/app-path-android/\S+\.json)' --beside v0\.20\.0 --controls 3", profile)
+        self.assertTrue(os.path.isfile(os.path.join(self.results.path, record[1])), profile)
+        self.assertNotIn(self.results.path, " ".join(shown))       # the page may lie where others read it
+
+    def test_a_rise_has_no_commands(self):
+        self.assertEqual(self.look_into(speeds=(130.0, 1000.0))[:2], ([], []))
+
+    def test_the_terminal_of_a_public_log_shows_no_commands(self):
+        self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1000.0)})
+        with unittest.mock.patch.dict(os.environ, CI="true"):
+            self.assertNotIn("./bench profile", self.run_command("digest", *self.subject, "--print")[1])
+
+    def test_the_line_of_a_list_is_the_one_that_holds_the_row_today(self):
+        """The list has grown since the run: the number the run knew is another row now."""
+        import steps
+        folder = types.SimpleNamespace(copied=set(), results=self.results.path)
+        change = {"line": {}, "point": {"sitting": "s"}}
+        with tempfile.TemporaryDirectory(dir=records.ROOT) as here:
+            path = os.path.relpath(os.path.join(here, "a.cells"), records.ROOT)
+            with open(os.path.join(records.ROOT, path), "w") as fh:
+                fh.write(f"# new\nandroid litert-lm a/b short-chat\n{self.LIST_ROW}   # why\n")
+            with unittest.mock.patch.object(news, "list_row", lambda *_: {"list": path, "line": 2, "row": self.LIST_ROW}):
+                self.assertEqual(steps.place({"folder": folder}, change), f"{path}:3")
+            with unittest.mock.patch.object(news, "list_row", lambda *_: {"list": path, "line": 2, "row": self.LIST_ROW + " ynnpack=0"}):
+                self.assertIsNone(steps.place({"folder": folder}, change))      # no such row any more, and no copy: no command
+                folder.copied.add("s")
+                self.assertEqual(steps.place({"folder": folder}, change), "'<results>/raw/s/list.cells':2")
+
+    def test_the_line_for_two_versions_names_the_file_of_the_row(self):
+        import steps
+        change = lambda arm, file="m.gguf", repo="a/b": {"point": {"arm": arm, "file": file}, "line": {"repo": repo}}  # noqa: E731
+        for arm, versions, processor, said in (
+                ("litert-lm-cpu", ("v0.19.0", "v0.21.0"), "CPU", "./bench versions v0.19.0 v0.21.0 --model a/b/m.gguf --backend cpu"),
+                ("litert-lm-gpu", ("v0.19.0-pregpu", "v0.21.0-pregpu"), "GPU", "./bench versions v0.19.0 v0.21.0 --model a/b/m.gguf --backend gpu"),
+                ("llama.cpp-gpu", ("b9", "b13368-snapdragon"), "GPU", "./bench versions b9 b13368 --model a/b/m.gguf --backend gpu"),
+                ("llama.cpp", ("b13368", "b9"), "CPU", None),        # the older version comes first there
+                ("litert-lm-cpu-xnnpack", ("v0.19.0", "v0.21.0"), "CPU", None),
+                ("executorch", ("v1.5.1", "v1.6.0"), "CPU", None)):
+            with self.subTest(arm):
+                self.assertEqual(steps.again(change(arm), versions, processor), said)
+        self.assertIsNone(steps.again(change("litert-lm-cpu", repo="litert-local/b"), ("v0.19.0", "v0.21.0"), "CPU"))     # on nobody else's computer
+
+    def test_the_phone_of_a_command(self):
+        import steps
+        self.assertEqual([steps.route(d) for d in ("SM-S942Q", "SM-S942U1 (DDP m1q-36)", "Pixel 9 Pro (DDP caiman-35)", "SM-A000")],
+                         ["adb:s26", "adb:s26", "ddp:caiman-35", None])
 
     def test_a_slowdown_of_8_percent_is_reported(self):
         self.results.weeks(["v0.20.0"] * 6 + ["v0.21.0"], **{"v0.21.0": (92.0, 1000.0)})

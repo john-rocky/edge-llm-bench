@@ -19,6 +19,7 @@ import render_leaderboard as judge
 from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
+import steps
 from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
@@ -711,6 +712,15 @@ def arrow(worse):
             f'<span class="sr">{"worse" if worse else "better"}: </span>')
 
 
+def change_steps(data, c):
+    """The next commands for a change for the worse, folded under its line."""
+    found = steps.commands(data, c) if c["pct"] < 0 else []
+    if not found:
+        return ""
+    said = "".join(f"<p>{esc(what)}</p><pre>{esc(command)}</pre>" for what, command in found)
+    return f'<tr class="steps"><td colspan="3"><details><summary>Look into it: {plural(len(found), "command")} to paste</summary>{said}</details></td></tr>'
+
+
 def change_table(data, items):
     rows = []
     for c in items:
@@ -724,7 +734,8 @@ def change_table(data, items):
             f'<td>{number(metric, c["prev_value"])} → <b>{number(metric, c["value"])}</b> {esc(unit)}'
             f'<small>{esc(version_name(c["prev_engine"]))}, {day(c["prev"]["captured"], short=True)}{esc(few_runs(c["runs"][0]))} → '
             f'{esc(version_name(c["point"]["engine"]))}, {day(c["point"]["captured"], short=True)}{esc(few_runs(c["runs"][1]))}</small>'
-            + (f"<small>{esc(sentence(said))}</small>" if (said := digest.library_changed(c)) else "") + "</td></tr>")
+            + (f"<small>{esc(sentence(said))}</small>" if (said := digest.library_changed(c)) else "") + "</td></tr>"
+            + change_steps(data, c))
     return ('<div class="scroll"><table class="changes"><thead><tr><th>Change</th><th>Model and device</th><th>Before and now</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
 

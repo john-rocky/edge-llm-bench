@@ -5,6 +5,7 @@ import collections
 
 import cpu_library
 import standings as S
+import steps
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_here
@@ -367,13 +368,32 @@ def by_runtime(data, items):
     return ", ".join(f"{rt} {count[rt]}" for rt in sorted(count, key=lambda rt: (not rt.startswith(data["subject"] or rt), rt)))
 
 
+def weight(data, c):
+    return (c["line"]["family"] == data["subject"], c["beside"] or c["same"], c["metric"] != "mem_peak_mb", min(c["runs"]) >= MIN_RUNS,
+            c["row"]["task"] == S.HEAD_TASK, abs(c["pct"]))
+
+
+def next_steps(data):
+    """For the terminal, never in the text for a chat: the commands that look into the first change for the worse that has any."""
+    if not data["lines"]:
+        return ""
+    found, first = data["changes"], lambda items: sorted((c for c in items if c["pct"] < 0), key=lambda c: weight(data, c), reverse=True)
+    for c in (*first(found["new"]), *first(told(data)), *first(found["open"])):
+        if commands := steps.commands(data, c):
+            row, task = c["row"], task_name(c["row"]["task"])
+            what = (f"{c['runtime']}, {(row['model'] + ' ' + row['label']).strip()}, {device(data, row['device'])}, {row['processor']}{', ' + task if task else ''}: "
+                    f"{METRIC[c['metric']][0].lower()}")
+            return (f"\nTo look into one of them ({what}):\n" + "".join(f"\n  # {why}\n  {command}\n" for why, command in commands)
+                    + "\nThe page has such commands under every change for the worse on an Android phone: ./bench page\n")
+    return ""
+
+
 def change_line(data, items, word):
     """The largest change of one kind with the old and the new number: the subject's own changes before those of the others, versions
     measured side by side before others, speed before memory, enough runs before few, and the head task first."""
     if not items:
         return ""
-    c = max(items, key=lambda c: (c["line"]["family"] == data["subject"], c["beside"] or c["same"], c["metric"] != "mem_peak_mb",
-                                  min(c["runs"]) >= MIN_RUNS, c["row"]["task"] == S.HEAD_TASK, abs(c["pct"])))
+    c = max(items, key=lambda c: weight(data, c))
     kinds = {"worse": ("Slower" if c["beside"] or c["same"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
     more = others(items, [c])
     days_ = numbers([x for x in more if not x["beside"] and not x["same"]]) if c["beside"] or c["same"] else 0

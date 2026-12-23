@@ -13,7 +13,7 @@ New here? [engine-bisect-guide.md](engine-bisect-guide.md) is the one page to st
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --route ddp:m1q-36 \
     --clone XNNPACK="$HOME/src/XNNPACK" --build-host builder --build-work /data/bisect --build-ndk /opt/android-ndk-r29
 # from a fall in the change file of ./bench digest: the row, the versions and the speed are read from it (:2 = the second it lists)
-./bench bisect <results>/page/changes.json:2 --route ddp:m1q-36 --dry-run
+./bench bisect .dashboard/history/changes.json:2 --route ddp:m1q-36 --dry-run
 # the same questions asked of records that are on disk already: nothing is measured or built
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --replay results/raw/<campaign>
 ```
@@ -98,7 +98,8 @@ None called a wrong commit shown; the walks that did not reach the commit said s
 
 - **A phone.** `ddp:<id>`: one Device Run job per session, all builds in it (billed). `adb:<key of
   ops/dashboard-v1/schedule.json>`: an attached phone, only one that is entered in that file (the phones this repository
-  measures at night), under the same hold and `release_by` as every other driver. Both run
+  measures at night), under the same hold and `release_by` as every other driver. A computer without the hold program
+  (`hold_cli` of that file) takes the lock file of `android/bench/run_campaign.py` instead. Both run
   `android/ddp/turns_unit.sh`. That script works on the phone by itself. When the walk ends in the middle of a session
   (Ctrl-C, a TERM, the session's time is over), it stops the script first and gives the phone back then; while the phone
   does not answer it stays held, which is printed. Only `kill -9` leaves the script at work with no hold: the next
