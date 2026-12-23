@@ -184,6 +184,7 @@ KEYS = {"morning_call": "a call reaches nobody", "mac_timing_lock": "nothing wai
 CLOUD_SILENT_H = 3      # a run on rented phones says something at every job
 CLOUD_END = "cloud-week: "      # its last line begins with this, whatever happened
 CLOUD_GOOD = re.compile(r"(run \w+ (is|goes on|was cut off|stopped)|run \w+:|another start|nothing (due|to do|runs))")
+week_news = optional("week_news")     # the same week as its bucket has it
 LOSS_STEPS = (1, 2, 4, 6)      # a phone's lost runs of a week are told at the first, and again when they have grown to these
 RETURN_DAYS = 2         # a finding that was gone for less than this and comes back unchanged is the same one
 SAME_CAUSE = 3          # the first try and its two retries: after that a person looks (the job retries by itself until then)
@@ -291,7 +292,8 @@ class Probes:
     """launchd, git, the phones, the holds, the disk and upstream's releases. Each answer is None when it could not be
     read. `given` (--probes FILE) answers in their place: {"launchd": {label: bool}, "phones": {key: {"state": word,
     "free_gb": number}}, "on_main": {campaign dir name: epoch or true}, "page_at": epoch, "main_at": epoch,
-    "mac_free_gb": number, "releases": {repo: {"tag": .., "at": epoch}}, "running": [device keys], "pins": text}."""
+    "mac_free_gb": number, "releases": {repo: {"tag": .., "at": epoch}}, "running": [device keys], "pins": text,
+    "cloud_bucket": a copy of the cloud week's folder}."""
 
     def __init__(self, given=None):
         self.given, self.tree, self.lists, self.spent, self.silent = given, None, {}, 0, []
@@ -1759,11 +1761,19 @@ def written(path):
         return None
 
 
+def older_cloud_runs(schedule, now):
+    """When the dashboard job's own runs on rented phones of the last seven days began, while its switch lets them begin."""
+    if not switch_state(ROOT)[0].get("ddp_weekly"):
+        return []
+    return [r["started"] for r in ledger_rows(now - datetime.timedelta(days=7), now)
+            if (schedule["devices"].get(r["device"]) or {}).get("platform") == "ddp" and r["campaign"] and not no_sitting(r)]
+
+
 def cloud_week(now, probes):
     """(line or None, [Finding]): the week on rented phones (./bench cloud-week): whether its timer started it, whether it
     ended, what it cost. It is read from what the run leaves on this computer: the log of its launchd agent, whose last
     line begins with CLOUD_END, and the SESSION.json files of its results folder. Without the agent there is nothing to say:
-    a week that another computer starts leaves its state in the bucket alone, which is not asked."""
+    a week that another computer starts leaves its state in the bucket alone, which week_news asks."""
     agent = probes.agent(CLOUD)
     if not agent:
         return None, []
@@ -1908,6 +1918,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     local_keys()
     schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
+    news = week_news.ask(now, probes, MORNING, older_cloud_runs(schedule, now)) if week_news else lambda: ([], [])      # first of all: the sign-in alone may take five seconds
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
     last_week = monday - datetime.timedelta(days=7)
     since = now - datetime.timedelta(days=LOOKBACK_DAYS)
@@ -2045,6 +2056,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
     line, f = each("the week on rented phones", cloud_week, now, probes, other=("", []))
     ran, findings = ran + ([line] if line else []), findings + f
+    more, told = news()      # the same week as its bucket has it, whichever computer ran it
+    ran, findings = ran + more, findings + [Finding(*x) for x in told if not f or x[0] in week_news.RESULTS]
 
     # 3. pages
     page = switch_state(ROOT)[0].get("page_repo")

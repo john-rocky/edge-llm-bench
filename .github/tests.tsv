@@ -64,6 +64,7 @@ weekly-job-selftest	2	python scripts/test_sitting_facts.py	whether the records o
 weekly-job-selftest	9	python scripts/night_report_selftest.py	morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
 weekly-job-selftest	10	python scripts/test_still_measuring.py	the look from outside whether the computer that measures is alive (a small web server in the place of GitHub; no network)
 weekly-job-selftest	5	python scripts/test_heartbeat.py	the sign of life of the computer that measures (a temp git repo; no network)
+weekly-job-selftest	5	python scripts/test_week_news.py	the cloud week in the morning check (a folder and a local server for the bucket, a stand-in gcloud; no account, no network)
 weekly-job-selftest	6	python scripts/regression_watch_selftest.py	regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
 weekly-job-selftest	1	python scripts/regression_diff_selftest.py	two sets of accuracy scores side by side (made-up scores; no device, no network)
 weekly-job-selftest	2	python scripts/test_changed.py	the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)

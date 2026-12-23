@@ -132,8 +132,46 @@ called, unless the night's own firing did not find it either. A phone under its 
 is short even without the model copies the job takes off itself.
 
 The week on rented phones (`./bench cloud-week`) is read from what it leaves on this computer: the launchd agent of its
-timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars). A week that another
-computer starts leaves its state in the bucket alone, and nothing is said about it.
+timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars).
+
+### The news of the week on rented phones
+
+Whichever computer ran the week, it leaves its state and its results in the bucket. `scripts/week_news.py` reads them there and
+puts at most seven lines into the sheet, under "Ran":
+
+- One line says how the week stands: over, under way, not finished, or not begun, with its hour, what it cost, how many
+  numbers changed and how many are not decided yet. It stands in every sheet.
+- The short text of the newest run (at most five lines) stands in the first sheet after it, and in the next one again when that
+  sheet was not written or the text did not come in time. Later sheets name the day of the sheet that holds it.
+- While the dashboard job's own weekly run on rented phones (`ddp_weekly`) goes on beside the week, one line says that both are
+  paid.
+
+A person is called for
+
+- a week no daily start has begun in its time,
+- a run no daily start has gone on with for 27 hours, or one that is not over 51 hours after it began though they go on with it,
+- three tries in a row without a number,
+- a list its limit has cut three weeks in a row: the rows at its end are never measured,
+- a week that ended without one of its parts three weeks in a row,
+- a run that is over and has no page or no text,
+- a week that could not be read on three mornings in a row.
+
+Where this computer's own timer starts the week and its log is a finding already, there is no second call that a week does not
+begin or get on.
+
+A week is due as many days after the last one as its settings say (7). The daily start that begins it may come 3 hours late,
+and up to 12 hours more when the last two weeks did not begin at the same hour, because a week may begin half a day before
+its time. Until then the line says that it is due and by when a person is called.
+
+It asks with the key `gcloud` has on this computer, the one `android/ddp/run_ddp.py` uses, and only reads. No key, no network, no
+right or no week in the bucket is one line and no call. Three mornings in a row on which the week was not read are a call,
+because one that never begins would go unseen: once for each cause, with the command to type. The sheets of the days before are
+counted, and one good morning begins the count again. The check starts it first and goes on; when it comes to this part, it
+waits 5 seconds at most, whatever hangs. The numbers go into the sheet alone. The call holds none, and where `CI` is set
+the bucket is not asked.
+
+`python3 scripts/week_news.py` prints the lines of now, `--fetch DIR` copies the state and the results of every run into a folder:
+`./bench page --results DIR` builds the page from it.
 
 ## Set up
 
@@ -159,6 +197,11 @@ In `ops/local-paths.json` (untracked):
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The
   phones fire by themselves from this checkout alone, so a phone's sitting there counts as one by hand.
 - `page_clone`: the page job's own clone of the page, when there is one: the page's age is read there.
+- `cloud_week`: `{"bucket": "gs://...", "name", "first", "start"}`, each of them optional. `bucket` (default:
+  `gs://<gcloud's project>-devicerun`) and `name` (`week`) are those of the week's own settings. `first` is the day of the first week
+  (`YYYY-MM-DD` or `YYYY-MM-DD HH:MM`): without it a first week that never begins is a line and no call. `start` is the command
+  a person types when no daily start begins the week (default: the one that switches the workflow
+  `weekly-phones.yml` on and starts it, or the timer of this computer where there is one).
 - `morning_marks`: files another program leaves when it stands still and says no more about, as a list of
   `{"name", "files": a pattern, "hours", "step"}`. Each file older than its hours (24) is a finding: since when, its first
   line, and the command `step` (`{file}` is the path); without one, the file to look at.
@@ -177,6 +220,7 @@ Each of these may be missing; the check then says what it knows without it.
 | from | what |
 |---|---|
 | `scripts/switches.py` | whether a checkout's own switch file is valid |
+| `scripts/week_news.py` | how the week on rented phones stands, and its short text |
 | `logs/dashboard-job/page-job.json` | the last run of the page's own job |
 | `logs/rehearsal/passes.tsv` | the whole rehearsals that passed, one line each |
 
