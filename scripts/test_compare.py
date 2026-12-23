@@ -3849,13 +3849,18 @@ class CompareTest(unittest.TestCase):
         """Three starts of each, in turns: apart in every start and by more than 5 %, or nobody is called faster."""
         self.on_linux()
         same = dict(llama=(2, 2, 2))  # 600 and 60 for both
-        _, lines = self.linux_order(**same)
+        comparable = "Within one table, the speeds can be compared with each other.\n"
+        output, lines = self.linux_order(**same)
+        self.assertIn(comparable, output)
+        self.assertIn(linux.compare_starts.TO_THE_FIRST_TOKEN, output)     # the table says 600 where the line says 599
         self.assertEqual(lines, ["On the CPU, no order at reading the prompt: too near each other (LiteRT-LM 599 to 599, llama.cpp 600 to 600 tok/s).",
                                  "On the CPU, no order at writing the answer: too near each other (LiteRT-LM 60 to 60, llama.cpp 60 to 60 tok/s)."])
         # An older package does not count the time to the first token, and LiteRT-LM's own prompt speed stops before it.
         with patch.object(self, "first_token", False):
-            self.assertEqual(self.linux_order()[1][0], "On the CPU, no order at reading the prompt: LiteRT-LM's first output token was not "
-                                                       "timed, and nothing on record says how long it took.")
+            output, lines = self.linux_order()
+            self.assertEqual(lines[0], "On the CPU, no order at reading the prompt: LiteRT-LM's first output token was not timed, and nothing on "
+                                       "record says how long it took.")
+            self.assertNotIn(comparable, output)
         # The rule is the leaderboard's own (render_leaderboard.order), the same as on a Mac and a phone.
         with patch.object(render_leaderboard, "order", return_value=None) as rule, \
                 patch.object(render_leaderboard, "order_words", return_value="no order: the rule says so"):
@@ -3888,6 +3893,7 @@ class CompareTest(unittest.TestCase):
             output, lines = self.linux_order(quiet=quiet)
             self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 |", output)
             self.assertEqual(lines[1], said)
+            self.assertIs(comparable in output, "no order" not in said)
         # llama.cpp says that it is faster than it is, and its requests take their true time. Up to a tenth is the engine's own way to count: a
         # wide estimate. More is no result (render_leaderboard._second_clock), and it takes no other speed with it.
         for field, times, code, said in (

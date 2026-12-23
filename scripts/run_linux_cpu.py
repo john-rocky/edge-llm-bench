@@ -1262,7 +1262,8 @@ def order_of(found, one, other, cells):
     if apart := model_bits.differences(a.file["bits"], b.file["bits"]):
         which = f"The files of {' and '.join(names)}" if len(cells) > 2 else "The two files"
         lines.append(f"{which} do not store all weights with the same bits: {'; '.join(apart)}.")
-    return True, lines
+    kept_apart = any(" no order at " in line and f": {compare.NEAR} (" not in line for line in lines)   # by more than the numbers themselves
+    return not kept_apart, lines
 
 
 def orders(found):
@@ -1346,7 +1347,7 @@ def report(directory, manifest):
             said = list(dict.fromkeys(line for lines in pairs for line in lines))
             answer = tuple(pairs[0]) if pairs else ()     # the last line says no more than what was asked: which of the two files is faster
             print("\n".join(said))
-            if any(compare_screen.DOING["prefill_tps"] in line and "no order" not in line for line in said):
+            if any(compare_screen.DOING["prefill_tps"] in line and ("no order" not in line or f": {compare.NEAR} (" in line) for line in said):
                 print(compare_starts.TO_THE_FIRST_TOKEN)
     print()
     notes(directory, found)
