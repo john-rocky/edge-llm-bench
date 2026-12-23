@@ -7,6 +7,7 @@ gets an entry in a file of the run (BENCH_EXTRA_PINS), never in the repository's
 import collections
 import hashlib
 import http.client
+import itertools
 import json
 import os
 from pathlib import Path
@@ -107,6 +108,21 @@ def is_second(line):
     return options(line).get("turns", "").endswith(OWN)
 
 
+def own_build(line):
+    """The label of the build of one's own that this row runs, as the setting engines names it; "" for every other row."""
+    named = re.fullmatch(r"own-(.+)-[0-9a-f]{8}", options(line).get("beside", ""))
+    return named[1] if named else ""
+
+
+NEITHER = "neither the release nor your build {}"
+WITHOUT = "without the new release, because your build {} comes first"
+
+
+def own_builds(lines):
+    """The builds of one's own in these rows, in words."""
+    return " and ".join(dict.fromkeys(filter(None, map(own_build, lines))))
+
+
 def first_models(lines, count):
     """(the rows of the first models of a list, the names of the others)"""
     names = list(dict.fromkeys(map(label_of, lines)))
@@ -116,13 +132,15 @@ def first_models(lines, count):
 def affordable(lines, dollars, limit, phones):
     """How many models of a list one phone can pay for, from its front and by estimate; dollars = {name: its job}. The files
     of the others are not even copied. A phone may take a quarter more than its even part, since phones differ; what the
-    week really spends is held by the limit itself (cloud.py)."""
-    left = 1.25 * limit / phones
-    for n, name in enumerate(dict.fromkeys(map(label_of, lines))):
+    week really spends is held by the limit itself (cloud.py). It is one model at least, and all up to the first one with each build of one's
+    own: whether the money reaches that far is for the whole week to say (week.without_a_job)."""
+    names, left = list(dict.fromkeys(map(label_of, lines))), 1.25 * limit / phones
+    first = {build: names.index(label_of(line)) + 1 for line in reversed(lines) if (build := own_build(line))}
+    for n, name in enumerate(names):
         left -= dollars.get(name, 0)
         if left < 0:
-            return max(1, n)
-    return len(set(map(label_of, lines)))
+            return max(1, n, *first.values())
+    return len(names)
 
 
 def as_pinned(lines, pins, log):
@@ -326,9 +344,16 @@ def runs_more(line, more):
 
 
 def alone(lines):
-    """The list without the rows beside the pinned ones, and those as they are written there."""
-    beside = ["beside" in options(line) for line in lines] + [False]
-    return [runs_more(line, -1) if beside[n + 1] else line for n, line in enumerate(lines) if not beside[n]]
+    """The list without the rows of a new release, and the pinned ones as they are written there. A build of one's own stays, and so do the
+    starts of the row it stands beside: who names a build wants its number, so a new release is left out before it."""
+    out = []
+    for n, line in enumerate(lines):
+        twins = list(itertools.takewhile(lambda row: "beside" in options(row), lines[n + 1:]))
+        if "beside" not in options(line):
+            out.append(runs_more(line, -1) if twins and not any(map(own_build, twins)) else line)
+        elif own_build(line):
+            out.append(line)
+    return out
 
 
 def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False):

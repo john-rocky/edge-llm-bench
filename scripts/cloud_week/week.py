@@ -22,6 +22,7 @@ import importlib
 import io
 import itertools
 import json
+import math
 import os
 import re
 import shlex
@@ -184,6 +185,8 @@ class Week:
         self.older = {device: p["list"]["older"] for device, p in plans.items() if p.get("list", {}).get("older")}
         jobs = in_order({d: p["parts"] for d, p in plans.items() if "parts" in p and settings.in_cloud(d)})
         if jobs:
+            if not (self.cloud.shut or self.stopped() or self.store.list(f"state/{self.run}/jobs/")) and (words := without_a_job(self.cloud, jobs)):
+                raise SystemExit(words)         # the limit in the settings is lower now than when the run began
             with self.aside():
                 self.cloud.run_all(jobs)
         answers = {device: self.answer(device, plans[device] if "state" in plans[device] else
@@ -231,7 +234,8 @@ class Week:
         for name, _ in self.store.list("raw/") if self.s["cloud"] else []:
             folder = os.path.join(raw, os.path.basename(name).removesuffix(".tar.gz"))
             if name.endswith(".tar.gz") and not os.path.isdir(folder):
-                self.lease.keep()
+                if self.lease:
+                    self.lease.keep()
                 os.makedirs(raw, exist_ok=True)
                 try:
                     with tempfile.TemporaryDirectory(dir=raw, prefix=".fetch-") as scratch:
@@ -502,6 +506,10 @@ class Week:
         missing = [] if stopped or code not in (1, 4) else [*missing_of(answers), *(words for words, needs in less.items() if needs)]
         less = [words for words in less if words not in missing]
         ended = [("stopped" if stopped else WORDS[code]) + (f": {in_short(missing)}" if missing else "")] if code or stopped or not less else []
+        fell = {}
+        for words, names in (one for a in answers.values() for one in (a.get("fell") or {}).items()):
+            fell.setdefault(words, []).extend(names)
+        ended += [f"over the limit, {words}: {', '.join(names)}" for words, names in fell.items()]
         ended += [f"less than was asked: {in_short(less)}"] if less else []
         return code, f"run {self.run}: {'; '.join(ended)}{paid}{page}{session.bench_age(self.store.now())}"
 
@@ -725,6 +733,8 @@ def choose(store, s, runs, index, first=None):
         claim = {"kind": kind, "started": session.iso(now), "epoch": round(now), "nonce": uuid.uuid4().hex,
                  "devices": given["devices"], "lists": given["lists"], "due": due and round(due),
                  "limit": settings.limit_of(given, bool(releases)), "releases": releases, "newer": newer}
+        if given["engines"] and (words := no_room(given, store, run, claim, runs, index)):
+            raise SystemExit(words)
         if not write_doc(store, f"state/{run}/claim.json", claim):
             return None, f"another start has just begun run {run}"
         runs[run] = {**claim, "end": None}
@@ -776,6 +786,43 @@ def cut_of(week, paid):
     """(the jobs that the limit leaves out, those that it leaves without their new version)"""
     pairs = list(zip(in_order(paid), within_the_limit(week, paid)[0]))
     return [job["name"] for job, form in pairs if not form], [job["name"] for job, form in pairs if form and form is not job]
+
+
+def without_a_job(money, jobs):
+    """What to say when the limit leaves a build of the setting engines without any job, else "". Such a week drops new releases, and then whole
+    models from the end of the list, so a build has its numbers from the first model on, or the money buys none of it: nothing is handed in then. The smallest limit is exact for a
+    build that runs on the first model; for one that comes later, a higher limit can also plan more models before it."""
+    spent, need, none = money.paid + sum(money.open.values()), 0, []
+    left = [{*map(release.own_build, form["rows"])} if form else set() for form in money.forms(jobs, spent)]
+    jobs = [job.get("pinned_only", job) for job in jobs]        # no new release takes the money of a build
+    for build in dict.fromkeys(name for job in jobs for row in job["rows"] if (name := release.own_build(row))):
+        if not any(build in names for names in left):
+            none.append(build)
+            before = spent
+            for job in jobs:        # up to its first one: each has to fit when those before it took their estimated time
+                need = max(need, before + money.most(job))
+                before += job["minutes"] * money.price
+                if build in map(release.own_build, job["rows"]):
+                    break
+    paid = f", {spent:.2f} dollars of it for what other runs of the last seven days cost" if spent else ""
+    return none and (f"a limit of {money.limit:g} dollars leaves no job for your build {' and '.join(none)}; the smallest limit that is enough is "
+                     f"{math.ceil(need * 100 - 1e-6) / 100:.2f} dollars (dollars_per_week){paid}") or ""
+
+
+def no_room(s, store, run, claim, runs, index):
+    """without_a_job() for a run that is about to begin, from the plan of its phones. It comes before the claim: with a higher limit the
+    next start begins at once. What else is wrong with a phone or a list the run itself finds and tells."""
+    silent = Log(s)
+    silent.out, plans = io.StringIO(), {}
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        week = Week(s, silent, store, run, claim, None, runs, index, True)
+        week.fetch_earlier()        # they say which rows need the pinned release beside a new one no longer
+        for device in filter(settings.in_cloud, claim["devices"]):
+            ctx = Context(week, device)
+            ctx.patient = False
+            with contextlib.suppress(ValueError, SystemExit):
+                plans[device] = week.driver(device).plan(ctx)["parts"]
+        return without_a_job(week.cloud, in_order(plans)) if plans else ""
 
 
 def other_way(s, scratch, paid, over):
@@ -842,7 +889,8 @@ def show(s, log, first):
                 print(f"  not in this week, further down in the list: {', '.join(planned['list']['later'])}")
             if models := planned["list"].get("over_limit"):
                 print(f"  not in this week, over the limit by the estimate: {', '.join(models)}")
-                over += [cloud.slug(f"{device}-{model}") for model in models]
+                own = release.own_builds(row for part in planned["parts"] for row in part["rows"])
+                over += [(cloud.slug(f"{device}-{model}"), own) for model in models]
             left = {}
             for skip in planned["skips"]:
                 if not models or skip["reason"] != cloud.OVER_BEFORE.format(week.cloud.limit):      # else a row of these models
@@ -857,10 +905,15 @@ def show(s, log, first):
             forms, minutes = within_the_limit(week, paid)
             print(f"\nabout {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars at {week.cloud.price:g} a minute, "
                   f"limit {limit:g}; nothing was billed")
-            if not first and (line := other_way(s, scratch, paid, over)):
+            if not first and (line := other_way(s, scratch, paid, [name for name, _ in over])):
                 print(line)
-            fell = {"without the new version": [job["name"] for job, form in zip(jobs, forms) if form and form is not job],
-                    "not measured": [*(job["name"] for job, form in zip(jobs, forms) if not form), *over]}
+            builds = {job["name"]: release.own_builds(job["rows"]) for job in jobs}
+            fell = {}
+            for job in (job for job, form in zip(jobs, forms) if form and form is not job):
+                build = builds[job["name"]]
+                fell.setdefault(release.WITHOUT.format(build) if build else "without the new version", []).append(job["name"])
+            for name, build in [*((job["name"], builds[job["name"]]) for job, form in zip(jobs, forms) if not form), *over]:
+                fell.setdefault(f"not measured, {release.NEITHER.format(build)}" if build else "not measured", []).append(name)
             for what in filter(fell.get, fell):
                 print(f"over the limit, {what}: {', '.join(fell[what])}")
             if forms == jobs and not over:
@@ -873,6 +926,9 @@ def show(s, log, first):
         less = week.without(plans)
         if less:
             print("\nless than was asked" + ", so this plan ends with exit code 1" * any(less.values()) + "".join(f"\n  {words}" for words in less))
+        if week.cloud and (words := without_a_job(week.cloud, in_order(paid))):
+            print(f"\ncloud-week: nothing was billed: {words}")
+            return 2
     return 1 if lost or any(less.values()) else 0
 
 

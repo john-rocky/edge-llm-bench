@@ -9,6 +9,7 @@ from settings import ROOT
 
 import build_summary
 import cloud
+import release
 import render_leaderboard as judge
 
 SCHEMA = "cloud-week-session.v1"
@@ -95,6 +96,10 @@ def finish(ctx, folder, planned, results, numbers, records, started):
     minutes = sum(r["minutes_billed"] for r in results)
     line = (f"{ctx.device}: {state}, {len(ran)} of {len(planned['rows'])} rows have a number, "
             f"{minutes:.1f} minutes, {doc['money']['billed']:.2f} dollars")
+    # with a build of one's own the limit takes a new release first, then the pinned one and the build together: the last line names what fell
+    build = release.own_builds(row for part in planned["parts"] for row in part["rows"])
+    names = {release.WITHOUT: [r["name"] for r in fell],
+             release.NEITHER: [r["name"] for r in cut if release.own_builds(r["rows"])] + [cloud.slug(f"{ctx.device}-{model}") for model in over]}
     if cut:
         line += f"; {len(cut)} jobs left out, over the limit"
     if fell:
@@ -104,4 +109,5 @@ def finish(ctx, folder, planned, results, numbers, records, started):
     line = "; ".join([line, *lost])
     why = "" if ran else next((r["reason"] for r in [*failed, *cut] if r["reason"]), "") or next(iter(missing), {}).get("reason", "")
     return {"state": state, "folders": [folder], "line": line, "cut": len(cut) + len(fell), "over": len(over), "why": why, "lost": lost,
-            "silent": len(silent - {row for r in failed for row in r["rows"]})}      # the rows of a failed job are told with it
+            "silent": len(silent - {row for r in failed for row in r["rows"]}),      # the rows of a failed job are told with it
+            "fell": {words.format(build): of for words, of in names.items() if build and of}}

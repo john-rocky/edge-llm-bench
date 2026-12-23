@@ -6,6 +6,7 @@
     python3 scripts/cloud_week/test_week.py -k name         as unittest does, with its names and options
 """
 import concurrent.futures
+import contextlib
 import hashlib
 import io
 import itertools
@@ -34,7 +35,7 @@ import release
 import run_ddp
 import session
 import settings
-from store import Folder
+from store import Folder, write_doc
 import week
 from validate_cells import parse_line
 
@@ -387,6 +388,9 @@ class WeekTest(unittest.TestCase):
         own = LITERT.format(CPU, "own") + " turns=a-own"
         self.assertEqual(release.first_models([*rows, own], 1), ([*rows[:2], own], ["b", "other"]), "a second job is no model")
         self.assertEqual(release.affordable([*rows, own], {"a": 1, "b": 1, "other": 1}, 9, 3), 3)
+        named = [*rows[:3], f"{rows[2]} beside=own-one-0123abcd", rows[3], f"{rows[3]} beside=own-one-0123abcd"]
+        self.assertEqual(release.affordable(named, {"a": 1, "b": 1, "other": 1}, 0.1, 3), 2, "up to the first model with a build of one's own")
+        self.assertEqual(release.affordable([*named, f"{rows[3]} beside=own-two-0123abcd"], {"a": 1, "b": 1, "other": 1}, 0.1, 3), 3, "with each of them")
 
     def test_a_short_limit_takes_new_versions_before_models(self):
         jobs = [{"name": name.upper(), "minutes": 2, "pinned_only": {"name": name, "minutes": 1}} for name in "abc"]
@@ -1240,7 +1244,9 @@ class WeekTest(unittest.TestCase):
                             ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": digit * 64} for digit in "ab"]},
                              "engines: two builds are called head"),
                             ({"engines": [{"label": label, "archive": "gs://x/y", "sha256": "a" * 64} for label in ("head", "again")]},
-                             "engines: two builds have the same archive")):
+                             "engines: two builds have the same archive"),
+                            ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": "a" * 64}], "devices": ["iphone16pro-18-3"]},
+                             "engines: a build of your own runs on Android phones alone")):
             self.settings(**more)
             self.assertIn(words, self.week(code=2))
         with mock.patch.object(settings, "HERE", "/nowhere"), self.assertRaisesRegex(SystemExit, "cannot measure on m1q-36"):
@@ -1719,6 +1725,145 @@ class WeekTest(unittest.TestCase):
         self.assertIn(f"own-main-0a1b2c3-{sha[:8]}", doc["engines"]["litert-lm"])
         self.assertEqual((doc["rows_with_records"], doc["rows_without_number"]), (5, []))
         self.assertEqual(self.lines("told.txt"), [])
+
+    def own(self, label, *speeds):
+        """One build for the setting engines, in its bucket."""
+        folder, packed = self.fake.litert(f"own-{label}", *speeds, pinned=False), io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(folder, "build")
+        self.fake.objects[f"builds/{label}.tar.gz"] = packed.getvalue()
+        return {"label": label, "archive": f"gs://made-up-builds/builds/{label}.tar.gz", "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}
+
+    def dry(self):
+        """(exit code, the text, {job: the most dollars it can cost}, {job: its estimated dollars}) of --dry-run"""
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        jobs = re.findall(r"(?m)^  (m1q-36-\S+|tokay-35-\S+) +\d+ +\S+ +(\S+) +(\S+)", text)
+        return code, text, {name: float(most) for name, _, most in jobs}, {name: float(cost) for name, cost, _ in jobs}
+
+    def test_the_limit_takes_no_own_build_from_a_model(self):
+        """The pinned release and the build of one's own are measured together or not at all; the last model falls whole, and is told by the
+        build's name."""
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(GPU, "tiny") + " turns=gpu"])
+        engine = self.own("main-0a1b2c3", 451.25, 35.75)
+        self.settings(devices=["m1q-36"], engines=[engine])
+        _, _, most, cost = self.dry()
+        self.settings(devices=["m1q-36"], engines=[engine], dollars_per_week=round(cost["m1q-36-cpu"] + most["m1q-36-gpu"] - 0.02, 2))
+        code, text, _, _ = self.dry()
+        self.assertIn("\nover the limit, not measured, neither the release nor your build main-0a1b2c3: m1q-36-gpu\n", text)
+        self.assertEqual((code, "without the new" in text), (0, False), text)
+        text = self.week(code=3)
+        self.assertIn("the limit cut the list; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu; ", text.splitlines()[-1])
+        doc = self.session("m1q-36")
+        self.assertEqual([(len(job["rows"]), job["state"]) for job in doc["jobs"]], [(2, "complete"), (2, "failed")])
+        self.assertEqual(doc["rows_with_records"], 2)
+        self.assertEqual({(release.options(r["row"])["turns"], r["reason"][:14]) for r in doc["rows_without_number"]}, {("gpu", "over the limit")})
+
+    def test_a_new_release_falls_before_an_own_build(self):
+        """Money for the build or for the new release: the build is measured, beside the pinned release. The limit that is enough for it
+        without a new release is enough with one, and a cent less stops the week in both."""
+        self.write_list([row.replace("runs=1 cooldown=0", "runs=2 cooldown=300") for row in (LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(GPU, "tiny") + " turns=gpu")])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || exec /bin/sleep "$1"\n')
+        (self.fake.tools / "sleep").chmod(0o755)
+        engine = self.own("main-0a1b2c3", 451.25, 35.75)
+        self.settings(devices=["m1q-36"], engines=[engine])
+        _, _, alone, cost = self.dry()
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        _, _, both, _ = self.dry()
+        self.assertGreater(both["m1q-36-cpu"], alone["m1q-36-cpu"] + 0.3)
+        for limit, code in ((alone["m1q-36-cpu"] + 0.01, 0), (alone["m1q-36-cpu"] - 0.02, 2)):
+            self.settings(devices=["m1q-36"], engines=[engine], dollars_per_week=round(limit, 2))
+            got, text, _, _ = self.dry()
+            self.assertEqual(got, code, text)
+        self.settings(devices=["m1q-36"], engines=[engine], dollars_per_week=round(cost["m1q-36-cpu"] + alone["m1q-36-gpu"] + 0.05, 2))
+        without = "over the limit, without the new release, because your build main-0a1b2c3 comes first: m1q-36-cpu, m1q-36-gpu"
+        self.assertIn(f"\n{without}\n", self.dry()[1])
+        line = self.week(code=3).splitlines()[-1]       # the first job ends below its estimate, so the second one has the money for all three
+        self.assertIn(f"the limit cut the list; {without.removesuffix(', m1q-36-gpu')}; ", line)
+        doc = self.session("m1q-36")
+        self.assertEqual([([release.options(row).get("beside", "")[:5] for row in job["rows"]], {release.options(row)["runs"] for row in job["rows"]}, job["state"])
+                          for job in doc["jobs"]], [(["", "own-m"], {"3"}, "complete"), (["", "v0.22", "own-m"], {"2"}, "complete")])
+        self.assertEqual([(release.options(r["row"])["beside"], r["reason"][:14]) for r in doc["rows_without_number"]], [("v0.22.0", "over the limit")])
+
+    def test_what_fell_and_what_was_not_had_stand_in_one_line(self):
+        """The limit takes a model from a build of one's own, and the new release is published with one of its two archives: the last line says both,
+        each once."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        path = self.fake.folder / "index.json"
+        index = json.loads(path.read_text())
+        del index["latest"]["android-arm64"]["v0.22.0"]["pregpu"]
+        path.write_text(json.dumps(index))
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(GPU, "tiny") + " turns=gpu"])
+        engine = self.own("main-0a1b2c3", 451.25, 35.75)
+        self.settings(devices=["m1q-36"], engines=[engine])
+        _, _, most, cost = self.dry()
+        self.settings(devices=["m1q-36"], engines=[engine], dollars_per_week=round(cost["m1q-36-cpu"] + most["m1q-36-gpu"] - 0.02, 2))
+        half = "LiteRT-LM v0.22.0 is published with one of its two Android builds only, so this run does not measure it"
+        text = self.dry()[1]
+        self.assertIn("\nover the limit, not measured, neither the release nor your build main-0a1b2c3: m1q-36-gpu\n", text)
+        self.assertIn(f"\nless than was asked\n  {half}.\n", text)
+        line = self.week(code=3).splitlines()[-1]
+        self.assertIn("run 0001: the limit cut the list; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu; "
+                      f"less than was asked: {half}; ", line)
+        self.assertEqual((line.count("m1q-36-gpu"), line.count("v0.22.0")), (1, 1), line)
+
+    def test_a_limit_without_room_for_an_own_build_stops_before_anything_is_paid(self):
+        """The smallest limit it names is enough, and a cent less is not. With it the next start begins at once."""
+        engine = self.own("main-0a1b2c3", 451.25, 35.75)
+        self.settings(engines=[engine])
+        most = self.dry()[2]["m1q-36-cpu"]
+        self.settings(engines=[engine], dollars_per_week=0.1)
+        code, text, _, _ = self.dry()
+        said = re.search(r"\ncloud-week: nothing was billed: a limit of 0\.1 dollars leaves no job for your build main-0a1b2c3; "
+                         r"the smallest limit that is enough is (\S+) dollars \(dollars_per_week\)\n$", text)
+        self.assertTrue(said, text)
+        self.assertEqual(code, 2)
+        self.assertAlmostEqual(float(said[1]), most, delta=0.0101)
+        for limit in (0.1, round(float(said[1]) - 0.01, 2)):
+            self.settings(engines=[engine], dollars_per_week=limit)
+            line = self.week(code=2).splitlines()[-1]
+            self.assertEqual(line, f"cloud-week: nothing was billed: a limit of {limit:g} dollars leaves no job for your build main-0a1b2c3; "
+                                   f"the smallest limit that is enough is {said[1]} dollars (dollars_per_week)")
+            self.assertEqual((self.fake.paid, self.state("claim.json")), ([], {}))
+        self.settings(engines=[engine], dollars_per_week=float(said[1]))
+        self.assertIn("; over the limit, neither the release nor your build main-0a1b2c3: m1q-36-gpu, tokay-35-cpu, tokay-35-gpu; ",
+                      self.week(code=1).splitlines()[-1], "the second phone has no number at all")
+        self.assertEqual({label for label in self.session("m1q-36")["engines"]["litert-lm"] if label.startswith("own-")},
+                         {f"own-main-0a1b2c3-{engine['sha256'][:8]}"})
+
+    def test_the_limit_is_lower_than_when_the_run_with_an_own_build_began(self):
+        """A start that was cut off before its first job, and a lower limit at the next one: nothing is handed in. A run with a job on its
+        way goes on, and so does the end of one that was stopped or whose week is over."""
+        jobs, ran = [{"name": "a", "minutes": 2, "rows": [f"{LITERT.format(CPU, 'a')} beside=own-one-0123abcd"]}], []
+        store = Folder(str(self.folder / "store"))
+        money = SimpleNamespace(limit=1, price=1, paid=0, open={}, shut="", most=lambda job: 3, run_all=ran.append)
+        money.forms = lambda jobs, spent: cloud.Cloud.forms(money, jobs, spent)
+        this = SimpleNamespace(cloud=money, store=store, run="0001", stopped=lambda: False, aside=contextlib.nullcontext, ask=lambda device, call: call(device),
+                               driver=lambda device: SimpleNamespace(plan=lambda ctx: {"parts": jobs}, run=lambda ctx, planned: {}), answer=lambda device, answer: answer)
+        with mock.patch.object(week, "Context"):
+            with self.assertRaisesRegex(SystemExit, "^a limit of 1 dollars leaves no job for your build one; the smallest limit that is enough is 3.00 dollars"):
+                week.Week.measure(this, ["m1q-36"])
+            self.assertEqual(ran, [])
+            for change in ({"stopped": lambda: True}, {"cloud": SimpleNamespace(**{**vars(money), "shut": cloud.LEFT})}):
+                week.Week.measure(SimpleNamespace(**{**vars(this), **change}), ["m1q-36"])
+            write_doc(store, "state/0001/jobs/a.1.sent.json", {})
+            week.Week.measure(this, ["m1q-36"])
+        self.assertEqual(ran, [jobs] * 3)
+
+    def test_the_first_job_with_each_own_build_counts_for_the_smallest_limit(self):
+        def row(name, *labels):
+            return [LITERT.format(CPU, name), *(f"{LITERT.format(CPU, name)} beside=own-{label}-0123abcd" for label in labels)]
+        jobs = [{"name": "a", "minutes": 2, "rows": row("a")}, {"name": "b", "minutes": 2, "rows": row("b", "one")},
+                {"name": "c", "minutes": 2, "rows": row("c", "one", "two")}]
+        for limit, spent, want in ((7, 0, ""), (6.9, 0, "two; the smallest limit that is enough is 7.00 "), (4.9, 0, "one and two; the smallest limit that is enough is 7.00 "),
+                                   (7, 1, "two; the smallest limit that is enough is 8.00 dollars (dollars_per_week), 1.00 dollars of it for what other runs ")):
+            money = SimpleNamespace(limit=limit, price=1, paid=spent, open={}, most=lambda job: 1.5 * job["minutes"])
+            money.forms = lambda jobs, spent, money=money: cloud.Cloud.forms(money, jobs, spent)
+            words = week.without_a_job(money, jobs)
+            self.assertIn(want, words) if want else self.assertEqual(words, "")
 
     def told(self):
         """What the command of the setting tell got since the last look."""
