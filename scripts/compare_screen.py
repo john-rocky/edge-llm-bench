@@ -69,6 +69,21 @@ TOO_SLOW = re.compile(r"((?:LiteRT-LM did not answer|llama\.cpp gave no answer)(
 NOT_A_RESULT = "not a result: the machine was busy"
 PROGRAMS_OWN = re.compile(r"\s*$|=== |load average |\{'systemName'")  # lines of the log that say nothing to a reader when a step fails
 ERROR = re.compile(r"(?:^|\W)error: *(.+)", re.I)
+RAISED = re.compile(r"^(?:\w+\.)*\w*(?:Error|Exception): (.+)")                # the last line of a Python traceback
+CALL_FAILED = re.compile(r"^\w+ failed with status \w+ \(\d+\): (?:[A-Z_]+: )?")  # what LiteRT-LM's library writes before its reason
+# What stopped a measurement and can be gone at a second run, with what to do first. The error of a file comes again each time.
+AGAIN = ((re.compile(r"refusing to start:"), "Another heavy program is running on this machine. Wait until it has ended, then run the command again."),
+         (re.compile(r"exit code -(?:9|15)\b"), "A program was ended from outside. Run the command again. If that happens each time, the machine may have too little memory "
+                                                 "for the file."),
+         (re.compile(r"No space left on device"), "The disk is full. Free some space, then run the command again."),
+         (re.compile(r"urlopen error|HTTP Error (?:429|5\d\d)|Connection reset|Remote end closed"), "The network failed. Run the command again when it works."))
+
+
+def engine_error(lines):
+    """The error that ended a program, without the name of the call: "Failed to apply template: ...". "" when no line has one. Only the last line
+    of a traceback is that: LiteRT-LM writes lines that begin with ERROR in every good run too."""
+    found = next(filter(None, map(RAISED.search, reversed(lines))), None)
+    return CALL_FAILED.sub("", found[1].strip()) if found else ""
 
 
 class Stopped(Exception):
@@ -566,11 +581,12 @@ class Screen:
             return (f"No comparison: {slow[1]}. This computer is too slow for the file, or other programs keep it busy.\nClose the other "
                     "programs and run the command again. If nothing else was running, choose a smaller model: ./bench compare --list\n"
                     f"The whole log: {shown(self.log_path)}")
-        busy = next((line for line in lines if line.startswith("refusing to start:")), None)
         what = "The check before the measurement" if step == "dry run" else "The measurement"
-        todo = ("Another heavy program is running on this machine. Wait until it has ended, then run the command again."
-                if busy else "The disk is full. Free some space, then run the command again."
-                if any("No space left on device" in line for line in lines) else f"Run the command again. If it stops here again, open an issue with the log: {bench_setup.ISSUES}")
+        said = engine_error(lines)
+        todo = next((words for why, words in AGAIN if any(map(why.search, [*lines, f"exit code {code}"]))), "")
+        if not todo:
+            todo = (f"The last error in it: {said}\nIf that is about a model file, a second run ends the same way: take another file with --file, "
+                    f"or other bits with --set. If not, open" if said else "Open") + f" an issue with the log: {bench_setup.ISSUES}"
         tail = "".join(f"  {line[:300]}\n" for line in lines)
         return f"{what} stopped (exit code {code}). The last lines of the log:\n{tail}The whole log: {shown(self.log_path)}\n{todo}"
 

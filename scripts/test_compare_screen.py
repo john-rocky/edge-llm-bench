@@ -75,6 +75,19 @@ def alive(pid):
     return bool(state) and not state.startswith("Z")
 
 
+HARMLESS = "ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true."     # LiteRT-LM v0.21.0 with a 4-bit file on Linux
+TEMPLATE = ("Failed to apply template: invalid operation: tried to use + operator on unsupported types string and sequence (in template:4)")
+# The end of a log at the first question, LiteRT-LM v0.21.0, with a file whose chat template does not take what the engine hands it
+TEMPLATE_ERROR = f"""Traceback (most recent call last):
+  File "litertlm_answers.py", line 23, in answers
+    text = str(chat.send_message(question).contents)
+  File "litert_lm/_ffi.py", line 1608, in check_status
+    raise LiteRtLmError(
+litert_lm._ffi.LiteRtLmError: litert_lm_conversation_send_message failed with status INTERNAL (13): INTERNAL: {TEMPLATE}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x4138e870, name=CpuAccelerator
+"""
+
+
 class ScreenTest(unittest.TestCase):
     LIMIT = 240     # seconds; only a program that hangs meets it
 
@@ -267,7 +280,29 @@ class ScreenTest(unittest.TestCase):
         screen.write(b"".join(f"line {n}\n".encode() for n in range(40)))
         text = screen.failure("run", 9)
         self.assertRegex(text, r"^The measurement stopped \(exit code 9\)\. The last lines of the log:\n  line 25\n")
-        self.assertRegex(text, r"  line 39\nThe whole log: .*compare\.log\nRun the command again\. .*issues$")
+        self.assertRegex(text, r"  line 39\nThe whole log: .*compare\.log\nOpen an issue with the log: .*issues$")
+        self.assertRegex(screen.failure("run", -9), r"\nA program was ended from outside\. Run the command again\. If .* too little memory for the file\.$")
+        # an engine that was killed, and one that crashed; the line of LiteRT-LM before it stands in every good run
+        for end, advice in (("LiteRT-LM gave no answers (exit code -9), see /a/log", "A program was ended from outside. Run the command again."),
+                            ("LiteRT-LM ended after 0 of its 4 runs (exit code -9)", "A program was ended from outside. Run the command again."),
+                            ("LiteRT-LM gave no answers (exit code -4), see /a/log", "Open an issue with the log: ")):
+            screen.write(f"Starting the run.\n{HARMLESS}\nrun_linux_cpu: {end}\n".encode())
+            text = screen.failure("run", 2)
+            self.assertTrue(text.split("compare.log\n")[1].startswith(advice), text)
+            self.assertNotIn("The last error in it", text)
+        screen.write(b"Starting the run.\n" + b"".join(f"line {n}\n".encode() for n in range(40)))
+        # an error of the engine comes again each time: it is said, and a second run is not the advice
+        screen.write(TEMPLATE_ERROR.encode())
+        text = screen.failure("run", 2)
+        self.assertTrue(text.split("compare.log\n")[1].startswith(f"The last error in it: {TEMPLATE}\nIf that is about a model file, a second run ends the same way: "
+                                                                  "take another file with --file, or other bits with --set. If not, open an issue with the log: "), text)
+        self.assertNotIn("un the command again", text)
+        screen.write(f"run_linux_cpu: no usable answers: LiteRT-LM with a/m/m.litertlm: it stopped with an error before it answered: {TEMPLATE}\n".encode())
+        self.assertRegex(screen.failure("run", 2), r"^No comparison, and nothing was measured\. LiteRT-LM with a/m/m\.litertlm: it stopped with an error before it answered: "
+                                                   r"Failed to apply template: .*\(in template:4\)\nThe speed of a file that .*\nThe whole log: \S+$")
+        screen.write(b"Starting the run.\nurllib.error.URLError: <urlopen error [Errno 104] Connection reset by peer>\n")
+        self.assertRegex(screen.failure("run", 1), r"The network failed\. Run the command again when it works\.$")
+        screen.write(b"Starting the run.\n" + b"".join(f"line {n}\n".encode() for n in range(40)))
         screen.write(b"refusing to start: heavy pipeline running (unified-memory contention): 77 export.py\n")
         self.assertRegex(screen.failure("run", 1), "Another heavy program is running on this machine. Wait until it has ended")
         # the marks between the programs' own lines say nothing to a reader

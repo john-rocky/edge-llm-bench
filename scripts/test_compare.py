@@ -317,6 +317,10 @@ class CompareTest(unittest.TestCase):
                         rc, output, error = self.cli("test/toy", "--device", device, *mode)
                         self.assertEqual(rc, 2)
                         self.assertIn("w8: at least two runtime files are needed for a comparison, and test/toy has fewer", error)
+                        # what one can do: a file for the engine that has none, and how to make it
+                        need = "llama.cpp" if alone == "litert-lm" else "litert-lm"
+                        self.assertIn(f"\nWith a file of your own it works: ./bench compare test/toy --set w8 --file {need}=PATH.", error)
+                        self.assertEqual("makes a GGUF with these bits: llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0" in error, need == "llama.cpp")
                         self.assertNotIn("To measure", output)
 
     def test_default_public_submission(self):
@@ -906,7 +910,8 @@ class CompareTest(unittest.TestCase):
                 self.assertTrue(all(isinstance(command, list) for command in steps))
                 what = {"dry run": "The check before the measurement", "run": "The measurement"}[step]
                 self.assertIn(f"compare: {what} stopped (exit code {codes[-1]}). The last lines of the log:", error)
-                self.assertRegex(error, r"The whole log: \S+/compare\.log\nRun the command again\.")
+                self.assertRegex(error, r"The whole log: \S+/compare\.log\n" + (
+                    r"A program was ended from outside\. Run the command again\." if codes[-1] < 0 else "Open an issue with the log: "))
                 shutil.rmtree(self.private)
                 _, _, error, _ = self.direct("--verbose", codes=codes)
                 self.assertIn(f"the {step} ended with exit code {codes[-1]}", error)
@@ -3684,7 +3689,7 @@ class CompareTest(unittest.TestCase):
     def test_a_file_that_answers_wrongly_on_linux(self):
         """Its speed says nothing, however high: nothing is measured, and nobody is called faster."""
         self.on_linux()
-        nonsense, question = ("Lorem ipsum phone dolor.",) * 4, linux.answer_check.QUESTIONS[0][0]
+        nonsense, question = tuple(f"Lorem ipsum phone dolor{end}" for end in (".", " sit.", " amet.", " elit.")), linux.answer_check.QUESTIONS[0][0]
         for runtime, name, texts, said in (
                 ("litert-lm", "LiteRT-LM", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
                 ("llama.cpp", "llama.cpp", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
@@ -3701,6 +3706,17 @@ class CompareTest(unittest.TestCase):
                 self.assert_plain(output + error)
                 self.assertNotRegex(output + error, r"faster|times as fast|open an issue|1 of 7")
                 shutil.rmtree(self.private_campaign())
+        # The same answer to each of them: the question was not in what the model read.
+        same = "I'm sorry for not being able to assist you. Could you please provide more details or clarify your request?"
+        rc, output, error, (began, _) = self.linux_run("test/toy", litert=(9, 9, 9), answers={"litert-lm": (same,) * 4})
+        self.assertEqual((rc, began), (2, []))
+        short = '"I\'m sorry for not being able to assist you. Could you please..."'
+        self.assertIn(f"        0 of 4 are right. All 4 are the same: {short}\n", output)
+        self.assertIn("compare: No comparison, and nothing was measured. LiteRT-LM with test/toy-litert/toy.litertlm: all 4 answers are the same: "
+                      f"{short} The question did not reach the model. Check the chat template in the file.\nThe speed of a file ", error)
+        self.assertNotIn("the answer was wrong", error)
+        self.assert_plain(output + error)
+        shutil.rmtree(self.private_campaign())
         # A small model can miss one of the four.
         output, lines = self.linux_order(answers={"litert-lm": ("Paris", "36", "Tuesday", "H2O")})
         self.assertIn('        3 of 4 are right. Wrong: "36" to "What is 12 plus 30? Answer with the number only."\n', output)

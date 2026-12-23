@@ -149,6 +149,11 @@ def said(answer, letters=60):
     return f'"{text[:letters]}{"..." if len(text) > letters else ""}"'
 
 
+def one_answer(texts):
+    """Is every answer the same text, though the questions are not? An engine whose chat template leaves the question out does that."""
+    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], LOOP_RATIO)
+
+
 def wrong_answer(mine, cpu):
     """Why a row has no speed, however fast it was; None when its answers can be used. mine, cpu: {question: answer} of the
     row, and of the same file on the CPU when the row ran on a GPU. A small file can answer a question wrongly on every
@@ -157,6 +162,9 @@ def wrong_answer(mine, cpu):
     for question, answer in mine.items():
         if not answer["right"] and cpu.get(question, {}).get("right"):
             return f'the answer was wrong: {said(answer)} to "{question}" On the CPU this file says {said(cpu[question])}'
+    if one_answer([answer["text"] for answer in mine.values()]):
+        return (f"all {len(mine)} answers are the same: {said(next(iter(mine.values())))} The question did not reach the model. Check the chat "
+                "template in the file.")
     few = 2 * sum(answer["right"] for answer in mine.values()) < len(mine)
     for question, answer in mine.items():
         if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], LOOP_RATIO):  # nobody saw its end

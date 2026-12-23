@@ -31,6 +31,16 @@ your name in its head:
 On a Mac, a third one can be `--file mlx-swift=/path/to/folder`. The bits are read from the files, and `--set` has to
 name them. With one `--file` only, the other files are the listed ones of the model you name.
 
+When llama.cpp has no file with the bits you want, its own tool makes one from a GGUF with 16-bit weights, which llama.cpp's
+`convert_hf_to_gguf.py --outtype f16` writes from the model's folder:
+
+```bash
+llama-quantize --token-embedding-type q4_0 --output-tensor-type q4_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0    # --set w4
+llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0                                                         # --set w8
+```
+
+Without the two options, a Q4_0 file can keep 8 bits in its embedding. Then it is no file for `--set w4`.
+
 `--file executorch=/path/to/model.pte` and `--file core-ai=/path/to/folder` work on a Mac too. For these two, the
 `config.json` of the model they were made from comes from the Hugging Face Hub, and for ExecuTorch its tokenizer too.
 
@@ -88,8 +98,10 @@ Under each table stands which engine is faster, or why none is called so. Two of
 - An engine's speeds do not fit the time its runs took, or the engine with the higher prompt speed was not ahead with its first
   text. Then the engine reads its clock wrongly, or the Mac stood still.
 
-An engine that had other programs beside it is never called the slower one. It is still called the faster one when it leads by more
-than 10 %. A run that was made in Low Power Mode has no speed at all.
+An engine that had other programs beside it is called the faster one only when it leads by more than 10 %. It is called the slower
+one only on a Mac's GPU or Neural Engine, when the other one leads by more than 10 %, or by more than 16 % where the programs took two
+to four cores. Where they took more than four, and on every CPU, it is not called the slower one. A run that was made in Low Power
+Mode has no speed at all.
 
 The report cannot show whether an engine kept the prompt of an earlier run and did not read it again. Each run starts with an empty
 context, but all runs of a measurement read the same text.
@@ -165,6 +177,8 @@ Three things are different while it runs:
 First each engine answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
 answer does not end, the command stops before it measures anything: the speed of such a file says nothing. Both engines take
 the likeliest word at each step, so a file gives the same answers each time on the same computer.
+When all four answers are the same, the question did not reach the model: look at the chat template in the file. When an
+engine stops with an error here, the last lines on the screen have the error.
 
 The long text and its reply have to fit into 2,048 tokens. Some models cut a text into more tokens than others:
 SmolLM2-360M makes 1,883 of this one, and only 1,792 leave room for the reply. The command counts them before it measures

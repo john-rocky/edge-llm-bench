@@ -705,6 +705,10 @@ def llama_answers(argv, env, log, thinking):
     return [(choice["message"].get("content") or "", choice.get("finish_reason") == "length") for choice in choices], length
 
 
+class NoAnswer(Exception):
+    """What an engine said when it stopped at the four short questions."""
+
+
 def litert_answers(argv, env, log):
     """The answers of LiteRT-LM, from a process of its own (litertlm_answers.py)."""
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
@@ -720,6 +724,8 @@ def litert_answers(argv, env, log):
         stream.write(output)
     line = next((line for line in output.splitlines() if line.startswith(ANSWERS_MARK)), None)
     if line is None:
+        if engine.returncode > 0 and (said := compare_screen.engine_error(output.splitlines())):
+            raise NoAnswer(f"it stopped with an error before it answered: {said}")
         raise ValueError(f"LiteRT-LM gave no answers (exit code {engine.returncode}), see {log}")
     return json.loads(line[len(ANSWERS_MARK):])
 
@@ -742,12 +748,18 @@ def ask(directory, file, program, path, conditions, thinking):
     print(f"=== QUESTIONS {name} ===", flush=True)
     argv, env = engine_command(runtime, program, path, conditions, ASKS)
     log = directory / f"{runtime}-questions.log"
-    texts, length = llama_answers(argv, env, log, thinking) if runtime == engines.LLAMA else (litert_answers(argv, env, log), None)
+    try:
+        texts, length = llama_answers(argv, env, log, thinking) if runtime == engines.LLAMA else (litert_answers(argv, env, log), None)
+    except NoAnswer as exc:
+        print(f"answers: none: {exc}", flush=True)
+        return f"{name} with {file['ref']}: {exc}"
     answers = compare_starts.judged_answers(texts)
     with (directory / f"{runtime}.answers.json").open("x") as stream:
         json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, **({"textTokens": length} if length else {})},
                   stream, indent=2)
     wrong = "".join(f' Wrong: {compare_starts.said(answer)} to "{answer["question"]}"' for answer in answers if not answer["right"])
+    if compare_starts.one_answer([answer["text"] for answer in answers]):
+        wrong = f" All {len(answers)} are the same: {compare_starts.said(answers[0])}"
     print(f"answers: {sum(answer['right'] for answer in answers)} of {len(answers)} are right.{wrong}", flush=True)
     why = compare_starts.wrong_answer({answer["question"]: answer for answer in answers}, {})
     return why and f"{name} with {file['ref']}: {why}"

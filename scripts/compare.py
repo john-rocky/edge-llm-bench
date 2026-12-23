@@ -244,13 +244,28 @@ def comparable(model, runtimes, platform):
     return {name: files for name, files in found.items() if len(files) > 1}
 
 
+# How llama.cpp's own tool makes a GGUF whose weights all have these bits, from one with 16-bit weights
+GGUF = {"w4": "llama-quantize --token-embedding-type q4_0 --output-tensor-type q4_0 MODEL-f16.gguf MODEL-Q4_0.gguf Q4_0",
+        "w8": "llama-quantize MODEL-f16.gguf MODEL-Q8_0.gguf Q8_0"}
+
+
+def own_files(model, target_set, runtimes, platform):
+    """What a reader can do where fewer than two engines have a file with these bits: bring the one that is missing."""
+    here = [runtime for runtime in runtimes if model_list.pick(model, target_set, runtime, "gpu", platform)]
+    need = [runtime for runtime in ("litert-lm", "llama.cpp") if runtime not in here][:2 - len(here)]
+    command = f"./bench compare {shlex.quote(model['base'])} --set {target_set} {file_words(need)}"
+    make = f" llama.cpp's own tool makes a GGUF with these bits: {GGUF[target_set]}" if "llama.cpp" in need and target_set in GGUF else ""
+    return f"\nWith {'a file' if len(need) == 1 else 'files'} of your own it works: {command}.{make}"
+
+
 def too_few(model, target_set, runtimes, platform):
-    """The refusal of a comparison with fewer than two sides, with the sets that have them."""
+    """The refusal of a comparison with fewer than two sides, with the sets that have them, and what a file of one's own does."""
     sets = " or ".join(f"--set {name}" for name in comparable(model, runtimes, platform))
     closed = [f"\n{compare_screen.NAMES[runtime]}: {what}" for runtime in runtimes if (what := behind_a_sign_in(model, runtime))]
     return ValueError(f"{target_set}: at least two runtime files are needed for a comparison, and {model['base']} has fewer "
                       f"with these bits. " + (f"It can be compared with {sets}." if sets else
-                                              "What can be compared: ./bench compare --list") + "".join(closed))
+                                              "What can be compared: ./bench compare --list")
+                      + ("".join(closed) or own_files(model, target_set, runtimes, platform)))
 
 
 def named_beforehand(files, known, platform, **facts):

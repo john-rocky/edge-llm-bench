@@ -653,6 +653,25 @@ class Engine:
                           '{"enable_thinking": false}}', printed)
             with self.assertRaisesRegex(ValueError, r"^LiteRT-LM gave no answers \(exit code 3\), see "):
                 cpu.litert_answers([sys.executable, "-c", "print('no such section'); raise SystemExit(3)"], env, Path(temp) / "log2")
+            # a file whose chat template does not take what LiteRT-LM hands it
+            said = ("Failed to apply template: invalid operation: tried to use + operator on unsupported types string and sequence (in template:4)")
+            printed = ("litert_lm._ffi.LiteRtLmError: litert_lm_conversation_send_message failed with status INTERNAL (13): INTERNAL: "
+                       f"{said}\nINFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x4138e870, name=CpuAccelerator")
+            # a killed engine and one that leaves without a word: the ERROR line before that stands in every good run with a 4-bit file
+            harmless = "ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true."
+            for number, (end, code) in enumerate((("os.kill(os.getpid(), 9)", -9), ("os.kill(os.getpid(), 4)", -4), ("sys.exit(3)", 3))):
+                with self.assertRaisesRegex(ValueError, rf"^LiteRT-LM gave no answers \(exit code {code}\), see "):
+                    cpu.litert_answers([sys.executable, "-c", f"import os, sys; print({harmless!r}, flush=True); {end}"], env, Path(temp) / f"killed{number}")
+            printed = f"{harmless}\n{printed}\n{harmless}"
+            with self.assertRaises(cpu.NoAnswer) as stopped:
+                cpu.litert_answers([sys.executable, "-c", f"print({printed!r}); raise SystemExit(1)"], env, Path(temp) / "log3")
+            self.assertEqual(str(stopped.exception), f"it stopped with an error before it answered: {said}")
+            file = {"runtime": engines.LITERT, "ref": "a/m/m.litertlm"}
+            with patch.object(cpu, "engine_command", return_value=([sys.executable, "-c", f"print({printed!r}); raise SystemExit(1)"], env)), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                why = cpu.ask(Path(temp), file, "program", "path", {}, None)
+            self.assertEqual(why, f"LiteRT-LM with a/m/m.litertlm: it stopped with an error before it answered: {said}")
+            self.assertEqual(out.getvalue(), f"=== QUESTIONS LiteRT-LM ===\nanswers: none: it stopped with an error before it answered: {said}\n")
 
     def test_a_cut_answer_is_not_called_wrong(self):
         """The limit ended it before the engine was done, so nobody knows its end. One that goes round in circles is wrong all the same."""
@@ -667,6 +686,19 @@ class Engine:
         self.assertEqual([said(long, True), said("", True), said(right[0], True), said(right[0], False)], [cut, cut, cut, None])
         for text, ended in (("Paris is the city. " * 60, True), ("", False)):
             self.assertTrue(said(text, ended).startswith("the answer was wrong: "), said(text, ended))
+
+    def test_four_equal_answers_say_that_no_question_was_read(self):
+        """Where the chat template in a file leaves the question out, each answer is the same."""
+        def why(*texts, cpu_too=False):
+            answers = {answer["question"]: answer for answer in cpu.compare_starts.judged_answers([(text, False) for text in texts])}
+            good = {answer["question"]: answer for answer in cpu.compare_starts.judged_answers([(text, False) for text in ("Paris.", "42", "Tuesday", "H2O")])}
+            return cpu.compare_starts.wrong_answer(answers, good if cpu_too else {})
+        same = "I'm sorry for not being able to assist you. Could you please provide more details or clarify your request? I would be happy to help you in any way."
+        self.assertEqual(why(*[same] * 4), 'all 4 answers are the same: "I\'m sorry for not being able to assist you. Could you please..." The question did not '
+                                           "reach the model. Check the chat template in the file.")
+        # another text to one question, no text at all, a text without an end, and a file that answers on the CPU: something else is wrong
+        for texts, cpu_too in (([same] * 3 + ["Water."], False), ([""] * 4, False), (["the the the " * 60] * 4, False), ([same] * 4, True)):
+            self.assertRegex(why(*texts, cpu_too=cpu_too), r"^the answer was wrong: ")
 
     def test_words_in_random_order_fail_the_text_check(self):
         salad = ("The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline zebra "
