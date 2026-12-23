@@ -82,7 +82,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, beside_mark, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -328,9 +328,15 @@ def _long_input_exception(c):
                                "engine_version": c.get("engine")})
 
 
+def _free_at_the_start(c):
+    """Did all counted capped runs of a cell start under a free ceiling, by their records?"""
+    start = c.get("cpu_capped_counted_start_drop")
+    return start is not None and start <= START_DROP
+
+
 def _is_deep_cpu_cap_counted(c):
     """True when a CPU arm pooled runs capped >CPU_CAP_MAX_DROP_PCT via --include-cpu-capped."""
-    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS or _long_input_exception(c):
+    if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS or _long_input_exception(c) or _free_at_the_start(c):
         return False
     drop = c.get("cpu_capped_counted_max_drop")
     return (drop is not None and drop > CPU_CAP_MAX_DROP_PCT) or (
@@ -342,7 +348,8 @@ def cap_mark(c):
     (cpu-cap-rule): "◇ cpu-capped ≤15 % (k of N runs)" for the runs within the line, on an
     accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, whose capped runs all pool)
     "◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)", on an Android
-    long-input CPU task "◇ cpu-capped, counted (long input), max drop D % (k of N runs)", and on a CPU arm
+    long-input CPU task "◇ cpu-capped, counted (long input), max drop D % (k of N runs)", for a deeper fall after a free start
+    "◇ cpu-capped, counted (free at the start), max drop D % (k of N runs)", and on a CPU arm
     when --include-cpu-capped pooled runs above the line
     "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop D % (k of N runs)", D = the
     largest fall among them; where the line would have left the cell empty (render_leaderboard.cell_row) CEILING_NOTE; N = the session's runs that would have pooled; "" when none did."""
@@ -351,7 +358,7 @@ def cap_mark(c):
         return ""
     if c.get("ceiling_fell"):
         drop = c.get("cpu_capped_counted_max_drop")
-        return f"⚠ {CEILING_NOTE}{'' if drop is None else f', max drop {drop:.1f} %'}, no order ({k} of {n} runs)"
+        return f"⚠ {c['ceiling_fell']}{'' if drop is None or c['ceiling_fell'] != CEILING_NOTE else f', max drop {drop:.1f} %'}, no order ({k} of {n} runs)"
     if (c.get("arm") or "").split(" ")[0] in CPU_CAP_EXEMPT_ARMS:
         drop = c.get("cpu_capped_counted_max_drop")
         drop = "not recorded" if drop is None else f"{drop:.1f} %"
@@ -371,6 +378,8 @@ def cap_mark(c):
                     f"max drop {drop:.1f} % (start {start_drop:.1f} %, {k} of {n} runs)")
         drop_s = "not recorded" if drop is None else f"{drop:.1f} %"
         return f"⚠ cpu-capped >{CAP_LINE}, counted (--include-cpu-capped), max drop {drop_s} ({k} of {n} runs)"
+    if (c.get("cpu_capped_counted_max_drop") or 0) > CPU_CAP_MAX_DROP_PCT:
+        return f"◇ cpu-capped, counted (free at the start), max drop {c['cpu_capped_counted_max_drop']:.1f} % ({k} of {n} runs)"
     return f"◇ cpu-capped ≤{CAP_LINE} ({k} of {n} runs)"
 
 
@@ -400,18 +409,21 @@ def cap_marked_text(cells):
                      and (c.get("arm") or "").split(" ")[0] not in CPU_CAP_EXEMPT_ARMS)
     fell = sum(1 for c in marked if c.get("ceiling_fell"))
     deep_cpu = sum(1 for c in marked if _is_deep_cpu_cap_counted(c) and not c.get("ceiling_fell"))
-    shallow_cpu = len(marked) - accel - long_input - deep_cpu - fell
+    free = sum(1 for c in marked if "free at the start" in cap_mark(c))
+    shallow_cpu = len(marked) - accel - long_input - deep_cpu - fell - free
     parts = []
     if shallow_cpu:
         parts.append(f"{shallow_cpu} with runs cpu-capped ≤{CAP_LINE}")
     if accel:
         parts.append(f"{accel} with runs cpu-capped on an accelerator arm, counted")
+    if free:
+        parts.append(f"{free} with runs whose clock ceiling fell by more than {CAP_LINE} after a free start, counted")
     if long_input:
         parts.append(f"{long_input} with runs cpu-capped on an Android long-input CPU task, counted")
     if deep_cpu:
         parts.append(f"{deep_cpu} with runs cpu-capped >{CAP_LINE} on a CPU arm, counted (--include-cpu-capped, ⚠)")
     if fell:
-        parts.append(f"{fell} only with launches whose clock ceiling fell by more than {CAP_LINE}, in no order (⚠)")
+        parts.append(f"{fell} only with launches whose clock ceiling was more than {CAP_LINE} down, in no order (⚠)")
     if not parts:
         return ""
     suffix = "" if deep_cpu + fell == len(marked) else ", ◇"
@@ -610,7 +622,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         rec["text_fail"] = f"{a['text_fail_n']}/{would}"
                     if a["cpu_read_n"]:
                         if a.get("ceiling_fell"):
-                            rec["ceiling_fell"] = True
+                            rec["ceiling_fell"] = a["ceiling_fell"]
                         rec["cpu_capped"] = f"{a['cpu_capped_n']}/{would}"
                         rec["cpu_capped_counted"] = f"{a['cpu_capped_counted_n']}/{would}"
                         rec["cpu_capped_counted_max_drop"] = a["cpu_capped_counted_max_drop"]
@@ -696,7 +708,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              f"(text-check-rule; the runs stay in raw). `⚠ {CEILING_NOTE} …` = every launch of the cell "
              "ran while the phone held the clock ceiling of a "
              f"CPU the engine ran on more than {CAP_LINE} below its hardware maximum (seen with "
-             "the thermal status still 0): the number is the middle of those launches and stands in no order (cpu-cap-rule). "
+             "the thermal status still 0): the number is the middle of those launches and stands in no order (cpu-cap-rule). A phone of a device lab can be "
+             "held down from the start, and then the mark says at how much of the maximum. "
              f"`⚠ {CACHE_NOTE}` = the same for a cell with no other launches: they loaded the engine in another state than "
              "a later one does. "
              f"`◇ cpu-capped ≤{CAP_LINE} (k of N runs)` = k of the runs behind the number "
@@ -708,7 +721,8 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "`◇ cpu-capped, counted (long input), max drop D % (k of N runs)` = Android "
              "CPU runs of a long-input task (a fixed input of 1,024 tokens or more; a native-benchmark run only "
              "from the engine release on that methodology/fairness-rules.md names) count at any fall, "
-             "with the largest fall shown. "
+             "with the largest fall shown. `◇ cpu-capped, counted (free at the start), max drop D % (k of N runs)` = the launches started "
+             "under a free ceiling, and how far it fell afterwards is the engine's own work. "
              "`✕ left out: <flags> (k of N runs)` = k of the session's N runs ended badly, were not the "
              "run the cell asks for (a crash, a timeout, other token counts, another device) or gave an empty or broken reply, or "
              "one to a prompt that never arrived (`scripts/run_flags.py`), so the number is over the others; `— (no valid run: <flags> …)` = "

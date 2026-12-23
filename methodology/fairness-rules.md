@@ -423,9 +423,13 @@ launch mask (the capped records are kept as
   those tasks outside the accelerator exemption. Each change can be made independently.
   Re-render the surfaces with the default options using the existing summary, which depends
   on neither exemption.
+- A launch that starts under a free ceiling counts at any fall (2026-12-23): `cpu_cap_start_drop_pct` of 5 or less. How far the ceiling
+  falls afterwards is the engine's own work, and its user gets exactly that speed. The number carries
+  `◇ cpu-capped, counted (free at the start), max drop D % (k of N runs)`. The line stays for launches whose start is not on record or was lowered.
 - A cell of DASHBOARD.md or LEADERBOARD.md never stays empty for this line alone (2026-12-23). When no launch of its newest set of
   runs counts and some are out only for the 15 % line, it shows the middle of those (`render_leaderboard.cell_row`), with the note "the clock's
-  ceiling fell by more than 15 % during these launches". When there are none of them either, it shows the middle of the launches that
+  ceiling fell by more than 15 % during these launches"; for a phone of a device lab that was held down from the start the note says so,
+  and at how much of the maximum (`ceiling_note`). When there are none of them either, it shows the middle of the launches that
   built the engine's file cache, with the note "each of these launches also built the engine's file cache"; a cell in which another
   launch failed says that instead. A number with one of these notes stands in no order.
 - With `--include-cpu-capped`, the dashboard also pools capped runs that would otherwise

@@ -790,6 +790,31 @@ class SameState(unittest.TestCase):
                                  ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 26}, "hostAfter": {"cpuBusyPercent": 20}}, None)):
             self.assertEqual(build_summary.beside_cores_of({"conditions": conditions}), want, conditions)
 
+    def test_the_start_of_the_clock_decides_and_not_its_fall(self):
+        def rows(starts, falls, device="SM-S942Q"):
+            return [row("android", "litert-lm-cpu", SHORT, True, v, i, device=device, cpu_capped="true", cpu_cap_drop_pct=str(f), cpu_cap_start_drop_pct=str(s))
+                    for i, (v, s, f) in enumerate(zip((40, 41, 42), starts, falls))]
+        def shown(rows, a):
+            a = {**a, "arm": "litert-lm-cpu", "platform": "android", "task": SHORT, "engine": "v1", "cpu_capped_counted": f"{a['cpu_capped_counted_n']}/{len(rows)}"}
+            return render_dashboard.cap_mark(a)
+        # a free start: every launch counts, and the largest fall is shown
+        a = board.arm_row(free := rows((0, 5, 0), (16.2, 63.2, 40)))
+        self.assertEqual((a["n"], a["cold_median"], a["cpu_capped_n"]), (3, 41, 0))
+        self.assertEqual(shown(free, a), "◇ cpu-capped, counted (free at the start), max drop 63.2 % (3 of 3 runs)")
+        self.assertNotIn("ceiling_fell", board.cell_row(free))
+        # a lowered start, or none on record: the line stays, and the cell shows them with the note alone
+        for starts in ((5.1, 6, 7), ("", "", "")):
+            low = rows(starts, (16.2, 63.2, 40))
+            self.assertEqual((board.arm_row(low)["n"], board.cell_row(low)["ceiling_fell"]), (0, board.CEILING_NOTE), starts)
+        self.assertEqual(board.arm_row(rows((0, "", ""), (40, 40, 40)))["n"], 1)
+        # a lab's phone was held down from the start, and the note says at how much
+        for starts, words in (((28.3, 34, 28.3), "66 to 72"), ((28.3,) * 3, "72")):
+            lab = rows(starts, (28.3, 53, 34), "SM-S942U1 (DDP m1q-36)")
+            a, note = board.cell_row(lab), f"the lab's phone started with its big cores' clock ceiling at {words} % of the maximum"
+            self.assertEqual((board.arm_row(lab)["n"], a["n"], a["ceiling_fell"]), (0, 3, note))
+            self.assertEqual(shown(lab, a), f"⚠ {note}, no order (3 of 3 runs)")
+            self.assertIn(note, board.not_ranked("android", SHORT, ("litert-lm-cpu", a), ("llama.cpp", a)))
+
     def test_a_token_count_that_is_not_recorded_leaves_no_order(self):
         for key, what in (("prompt_tokens", "prompt"), ("gen_tokens", "reply")):
             for missing in ((1,), (0, 1)):

@@ -175,7 +175,7 @@ class PublicSittings(Case):
                     cells.setdefault((r["model_id"], r["runtime"], r["task"], r["cold_run"]), []).append(r)
             return cells
         old, new, seen = plain(OLD), plain(NEW), 0
-        self.assertLess(set(old), set(new))   # one row of the older sitting has no run that counts
+        self.assertEqual(set(old), set(new))
         for (model, runtime, task, cold), theirs in old.items():
             for label, column in columns.items():
                 a, b = ([float(r[column]) for r in side if r[column]] for side in (theirs, new[(model, runtime, task, cold)]))
@@ -209,7 +209,7 @@ class PublicSittings(Case):
             if hit:
                 self.assertEqual((hit["decode"], hit["prompt speed"]), (round(a["cold_median"], 3), round(a["prefill"], 3)))
                 seen += 1
-        self.assertEqual((len(cells), seen), (13, 11))   # one has no run that counts, one is not in the older sitting
+        self.assertEqual((len(cells), seen), (13, 13))
 
     def renamed(self, name, rows):
         """The same runs as another set's: a results folder of its own, whose records carry other names."""
@@ -1118,10 +1118,12 @@ class Rules(unittest.TestCase):
         run = dict(next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"]))
         self.assertEqual(why_not_counted(run), "")
         for change, want in (({"first_ever": "True"}, "it was the first run after an install"), ({"text_check": "FAIL:x"}, "its text check failed (x)"),
-                             ({"cpu_capped": "true", "cpu_cap_drop_pct": "15.1"}, "the CPU's clock limit was too low"),
+                             ({"cpu_capped": "true", "cpu_cap_drop_pct": "15.1", "cpu_cap_start_drop_pct": ""}, "the CPU's clock limit was too low"),
+                             ({"cpu_capped": "true", "cpu_cap_drop_pct": "15.1", "cpu_cap_start_drop_pct": "5.1"}, "the CPU's clock limit was too low"),
+                             ({"cpu_capped": "true", "cpu_cap_drop_pct": "60", "cpu_cap_start_drop_pct": "5"}, ""),
                              ({"backend_registered": "false"}, "it ran on another device than asked for")):
             self.assertEqual(why_not_counted(dict(run, **change)), want)
-        self.assertEqual(why_not_counted(dict(run, cpu_capped="true", cpu_cap_drop_pct="60"), include_cpu_capped=True), "")
+        self.assertEqual(why_not_counted(dict(run, cpu_capped="true", cpu_cap_drop_pct="60", cpu_cap_start_drop_pct=""), include_cpu_capped=True), "")
 
 
 class Known(Case):

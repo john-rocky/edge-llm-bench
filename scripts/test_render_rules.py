@@ -400,7 +400,7 @@ class Dashboard(unittest.TestCase):
                 if ln.startswith("| **") and "ceiling fell" in ln]
         self.assertEqual(len(grid), 1)
         self.assertIn(f"3.3 ⚠ 21% {mark}", grid[0])
-        text = "3 of 5 cells measured (1 only with launches whose clock ceiling fell by more than 15 %, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
+        text = "3 of 5 cells measured (1 only with launches whose clock ceiling was more than 15 % down, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
         self.assertIn(text, md)
         self.assertIn(text, page)
         self.assertIn('flag warn">the clock&#x27;s ceiling fell by more than 15 % during these launches, max drop 40.1 %, no order (3 of 3 runs)', page)
@@ -408,7 +408,7 @@ class Dashboard(unittest.TestCase):
         # one launch within the line, and the others stay out; none left by another rule, and the cell stays empty
         for change, want in (({"cpu_cap_drop_pct": "14.9"}, (3.3, 1, False)), ({"cpu_capped": "false"}, (3.3, 1, False)), ({}, (3.3, 3, True))):
             a = render_leaderboard.cell_row([dict(capped[0], **change)] + capped[1:])
-            self.assertEqual((a["cold_median"], a["cold_n"], a.get("ceiling_fell", False)), want)
+            self.assertEqual((a["cold_median"], a["cold_n"], bool(a.get("ceiling_fell"))), want)
         self.assertIsNone(render_leaderboard.cell_row([dict(r, text_check=OFF) for r in capped])["cold_median"])
         # no order with it, on either side
         rival = arm_row([dict(r, runtime="litert-lm-cpu", decode_tps="33", cpu_capped="false", cpu_cap_drop_pct="0") for r in capped])
@@ -428,7 +428,7 @@ class Dashboard(unittest.TestCase):
         self.assertIn(f"⚠ {why}", md)
         self.assertIn("flag warn\">" + why.replace("'", "&#x27;"), page)
         # one other launch that counts, or that only the clock's line holds out, and they stay out
-        numbers = lambda rows: ((a := render_leaderboard.cell_row(rows))["cold_median"], a["cold_n"], a.get("ceiling_fell", False), a.get("cache_launches", False))  # noqa: E731
+        numbers = lambda rows: ((a := render_leaderboard.cell_row(rows))["cold_median"], a["cold_n"], bool(a.get("ceiling_fell")), a.get("cache_launches", False))  # noqa: E731
         fell = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}
         other = dict(row(9.0, True, "", False, "llama.cpp", "org/built", 52), task="short-chat")
         self.assertEqual([numbers(built + [other]), numbers(built + [dict(other, **fell)]), numbers([dict(r, **fell) for r in built])],
@@ -702,7 +702,7 @@ class Dashboard(unittest.TestCase):
         # on the dashboard: one old run and one of the floor
         line, cell = "android litert-lm org/model native-benchmark-1024x256 backend=cpu\n", ("litert-lm-cpu", "org/model")
         c = self.render(line, [fell("litert-lm-cpu", "v0.18.0")])[0][cell]
-        self.assertEqual((c["status"], c["decode_tps"], c["engine"], c["cpu_capped"], c["ceiling_fell"]), ("measured", 20.0, "v0.18.0", "0/1", True))
+        self.assertEqual((c["status"], c["decode_tps"], c["engine"], c["cpu_capped"], c["ceiling_fell"]), ("measured", 20.0, "v0.18.0", "0/1", render_leaderboard.CEILING_NOTE))
         c = self.render(line, [fell("litert-lm-cpu", "v0.18.0"), fell("litert-lm-cpu", "v0.21.0")])[0][cell]
         self.assertEqual((c["status"], c["decode_tps"], c["engine"]), ("measured", 20.0, "v0.21.0"))
         self.assertIn("counted (long input), max drop 50.0 % (1 of 1 runs)", render_dashboard.cap_mark(c))
@@ -1193,7 +1193,7 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 "--out-dir", def_dir,
             ]), 0)
             out_def = json.load(open(os.path.join(def_dir, "dashboard-v1.json")))["cells"]
-            self.assertEqual((out_def[0]["status"], out_def[0]["decode_tps"], out_def[0]["ceiling_fell"]), ("measured", 31.2, True))
+            self.assertEqual((out_def[0]["status"], out_def[0]["decode_tps"], out_def[0]["ceiling_fell"]), ("measured", 31.2, render_leaderboard.CEILING_NOTE))
             with open(os.path.join(def_dir, "dashboard-v1.csv"), newline="") as fh:
                 self.assertEqual(next(csv.reader(fh)), render_dashboard.CSV_FIELDS)
             self.assertEqual(render_dashboard_html.main([

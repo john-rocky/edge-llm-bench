@@ -25,8 +25,9 @@ Neutrality invariants (why cells look the way they do):
     by more than CPU_CAP_MAX_DROP_PCT (summary cpu_cap_drop_pct); a run whose
     ceiling fell by at most that much pools, counted (cpu-cap-rule). On an
     Android NPU or GPU arm (CPU_CAP_EXEMPT_ARMS) or an Android long-input
-    task (a fixed input of LONG_INPUT_TOKENS or more), a capped run pools at
-    any fall, counted and marked with the largest fall.
+    task (a fixed input of LONG_INPUT_TOKENS or more), and where the launch
+    started under a free ceiling (START_DROP), a capped run pools at any
+    fall, counted and marked with the largest fall.
   - nor does a llama.cpp side-build run whose own device lines did not show
     the cell's npu / gpu device (summary backend_registered false).
   - GSM8K joins on (model_id, runtime); pre-v1 quality rows have no
@@ -885,7 +886,7 @@ def _blocked(plat, task, one, other, metric):
     if metric == "decode_tps" and any(not 1 / CLOCKS_APART <= x["reply_clocks"] <= CLOCKS_APART for x in (a, b) if x["reply_clocks"]):
         out.append("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
     if a.get("ceiling_fell") or b.get("ceiling_fell"):
-        out.append(CEILING_NOTE.replace("these launches", "the launches of one side"))
+        out += dict.fromkeys(x["ceiling_fell"].replace("these launches", "the launches of one side") for x in (a, b) if x.get("ceiling_fell"))
     if a.get("cache_launches") or b.get("cache_launches"):
         out.append(CACHE_NOTE.replace("these launches", "the launches of one side"))
     if max(a["builds"], b["builds"]) > 1:
@@ -1390,7 +1391,8 @@ def shallow_cap(r, arm=None, include_cpu_capped=False):
     """A row flagged cpu-capped that pools, counted (cpu-cap-rule): on an arm of
     CPU_CAP_EXEMPT_ARMS or an Android long-input task (counts_at_any_fall) whatever its fall, otherwise when
     its engine CPUs' clock ceiling fell by at most CPU_CAP_MAX_DROP_PCT (summary cpu_cap_drop_pct, read as the
-    column shows it), or when include_cpu_capped=True (opt-in for shared lab phones whose
+    column shows it), or when the launch started under a free ceiling (summary cpu_cap_start_drop_pct, at most START_DROP): how far it
+    falls after that is the engine's own work, and its user gets exactly that speed; or when include_cpu_capped=True (opt-in for shared lab phones whose
     CPUs start capped >15 %, marked explicitly on the surfaces). arm = the row's arm, by
     default its runtime column. A CPU arm's flagged row without the column (a summary built
     before 2026-10-08) stays out unless an exception applies."""
@@ -1401,6 +1403,9 @@ def shallow_cap(r, arm=None, include_cpu_capped=False):
     if (r.get("runtime") if arm is None else arm) in CPU_CAP_EXEMPT_ARMS:
         return True
     if counts_at_any_fall(r):
+        return True
+    start = fnum(r.get("cpu_cap_start_drop_pct"))
+    if start is not None and start <= START_DROP:
         return True
     drop = fnum(r.get("cpu_cap_drop_pct"))
     return drop is not None and drop <= CPU_CAP_MAX_DROP_PCT
@@ -1461,7 +1466,7 @@ def left_out_note(a):
     """Both reasons as the leaderboard's date column carries them, with the note of a number no order is read from (cell_row)."""
     why = "; ".join(filter(None, (run_ended_reason(a), text_fail_reason(a))))
     return (f" ✕ left out: {why}" if why else "") + "".join(
-        f" ⚠ {note}, no order" for key, note in (("ceiling_fell", CEILING_NOTE), ("cache_launches", CACHE_NOTE)) if a.get(key))
+        f" ⚠ {note}, no order" for note in (a.get("ceiling_fell"), a.get("cache_launches") and CACHE_NOTE) if note)
 
 
 def note_beside(words, mark=""):
@@ -1879,13 +1884,21 @@ def beside_tags():
 CEILING_NOTE = f"the clock's ceiling fell by more than {CPU_CAP_MAX_DROP_PCT:g} % during these launches"
 
 
+def ceiling_note(a):
+    """What stands beside a number of launches that only the clock's line holds out: a lab's phone held its ceiling down from the start."""
+    if a["lab_phone"] and a["cpu_start_drops"] and a["cpu_start_drops"][0] > CPU_CAP_MAX_DROP_PCT:
+        high, low = (f"{100 - drop:.0f}" for drop in a["cpu_start_drops"])
+        return f"the lab's phone started with its big cores' clock ceiling at {low if low == high else f'{low} to {high}'} % of the maximum"
+    return CEILING_NOTE
+
+
 # beside a number of launches that all built the engine's file cache, or were the first after an install (cell_row)
 CACHE_NOTE = "each of these launches also built the engine's file cache"
 
 
 def cell_row(rows, include_cpu_capped=False):
     """arm_row for the cell of a table, which has a number wherever launches of it exist. Where none of them counts, it is the middle of those
-    that only the line of CPU_CAP_MAX_DROP_PCT holds out (a["ceiling_fell"], CEILING_NOTE), and where there is none of them either, of those
+    that only the line of CPU_CAP_MAX_DROP_PCT holds out (a["ceiling_fell"] = the words, ceiling_note), and where there is none of them either, of those
     that built the engine's file cache (a["cache_launches"], CACHE_NOTE), but not where another launch failed: the cell says that instead.
     The note stands beside the number, and it has no order. arm_row itself keeps both out: readers that take the launches one by one ask it
     which of them count."""
@@ -1899,7 +1912,7 @@ def cell_row(rows, include_cpu_capped=False):
             break
         b = arm_row(these, capped)
         if _headline(rows[0], b) is not None:
-            return {**b, **why}
+            return {**b, **why, **({"ceiling_fell": ceiling_note(b)} if "ceiling_fell" in why else {})}
     return a
 
 
