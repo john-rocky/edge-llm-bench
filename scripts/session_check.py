@@ -1755,8 +1755,9 @@ class Check:
         beside row with a launch that does not say which CPU part it had. Read from the raw log, launch by launch
         (conditions.engineParts where the log is missing). A run a flag keeps out of every number is not looked at.
         Notes: a launch of more than 2 s that does not say it (in a record from before the field: only a side build's), and the
-        Snapdragon file's runs from before the field, which started in the pinned build's folder, loaded its CPU part there and
-        computed with their own, which they start with. seen: what engine_parts_of_phones says about each phone."""
+        Snapdragon file's runs from before the look, which started in the pinned build's folder, loaded its CPU part there and
+        computed with their own, which they start with; and a lab phone's beside row that does not say it
+        (engine-part-unread, scripts/run_flags.py). seen: what engine_parts_of_phones says about each phone."""
         if plat != "android" or not rt.startswith("llama.cpp"):
             return
         off, old, unsaid, beside = collections.Counter(), collections.Counter(), collections.Counter(), False
@@ -1771,25 +1772,31 @@ class Check:
             took = took if len(took) == len(launches) else [c.get("elapsedSeconds")] * len(launches)
             short = [isinstance(seconds, (int, float)) and seconds <= 2 for seconds in took]
             phone = seen.setdefault((r.get("device") or {}).get("modelIdentifier") or "?",
-                                    {"looks": [], "kinds": {}, "silent": [], "unsaid": {}})
+                                    {"looks": [], "kinds": {}, "silent": [], "unsaid": {}, "lab": False})
+            lab = "engine-part-unread" in run_flags.flags_of(r)
+            phone["lab"] |= lab
             ended = [flag for flag in run_flags.flags_of(r) if not run_flags.counts(flag)]
             only_unsaid = ended == ["engine-part-not-said"]
+            looks = llama_looks(text) if text else [new] * len(launches)
+            whys = [llama_part_elsewhere(parts, build) for parts in launches]
+            # the Snapdragon file in a log from before the look, its record written anew or not (parsers.llama_part_flags)
+            earlier = [bool(why) and linked and not looked for why, looked in zip(whys, looks)]
             if new and text:    # a launch that ended badly may have had no time for a look
-                phone["looks"] += [looked for looked, brief in zip(llama_looks(text), short)
-                                   if looked or not brief and (only_unsaid or not ended)]
+                phone["looks"] += [looked for looked, brief, before in zip(looks, short, earlier)
+                                   if looked or not brief and not before and (only_unsaid or not ended)]
             if ended:
                 phone["unsaid"].setdefault(f"{rt} {(r.get('model') or {}).get('id')} {task} ", []).append(only_unsaid)
                 continue
-            why = next(filter(None, (llama_part_elsewhere(parts, build) for parts in launches)), None)
-            if why:
-                (off if new or not linked else old)[why] += 1
+            why = next((why for why, before in zip(whys, earlier) if why and not before), None)
+            if why or any(earlier):
+                (off if why else old)[why or next(filter(None, whys))] += 1
                 continue
             for part in (part for parts in launches for part in parts if part.startswith("CPU ")):
                 kind = re.fullmatch(r"libggml-cpu-(.+)\.so", part.rpartition("/")[2])
                 if kind:
                     phone["kinds"].setdefault(kind[1], set()).add(str(r.get("engineVersion")))
             silent = [parts for parts, brief in zip(launches, short) if llama_cpu_part_unsaid(parts) and not brief]
-            row_beside = new and is_beside_capture(plat, rt, (r.get("model") or {}).get("id") or "", task, p)
+            row_beside = new and not lab and is_beside_capture(plat, rt, (r.get("model") or {}).get("id") or "", task, p)
             if silent and (new or (build and not linked)) or row_beside and any(map(llama_cpu_part_unsaid, launches)):
                 unsaid[id(phone)] += 1
                 beside |= row_beside
@@ -1814,7 +1821,8 @@ class Check:
         for name, phone in sorted(seen.items()):
             if phone["looks"] and not any(phone["looks"]):
                 self.cpu_part_unread.append(f"no llama.cpp launch on {name} named its CPU part: the look into the running program does "
-                                            "not work there, and a llama.cpp row beside the pinned build has no number until it does")
+                                            "not work there, and " + ("nothing shows that a llama.cpp row beside the pinned build computed "
+                                            "with its own" if phone["lab"] else "a llama.cpp row beside the pinned build has no number until it does"))
                 self.note(self.cpu_part_unread[-1])
                 # its runs beside the pinned build ended for that alone: the sentence stands for their FAILURES.txt lines too
                 listed = [f for f in self.findings if f["rule"] == "failures" and " beside=" in f["detail"]]

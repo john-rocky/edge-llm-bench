@@ -121,7 +121,7 @@ class ExamplesTest(unittest.TestCase):
 
     def faster_llama(self):
         """A week later there is a new llama.cpp, much faster: the bench tells that on its first night, as not decided yet."""
-        self.fake.llama("b14000", 822.5, 91.25)
+        self.fake.llama("b14000", 822.5, 91.25, cpu=7)
         self.fake.llama("b14000-snapdragon", 4701.25, 151.25)     # the same release has both builds
         self.cloud.index(litert=["v0.21.0"], llama="b14000")
         self.fake.ahead += 7 * test_week.DAY

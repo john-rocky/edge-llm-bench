@@ -981,18 +981,22 @@ def llama_cpu_part_unsaid(parts):
 NO_CPU_PART = re.compile(r"no backends are loaded|CPU backend is not loaded|no CPU backend found|failed to initialize CPU backend")
 
 
-def llama_part_flags(text, exit_code, build, version, beside=False):
+def llama_part_flags(text, exit_code, build, version, beside=False, lab=False):
     """(run flags, sentence) of a llama.cpp run whose parts are not its build's (scripts/run_flags.py), ([], None) of every
-    other run. beside: a row beside the pinned build's, whose folder is on the phone too."""
+    other run. beside: a row beside the pinned build's, whose folder is on the phone too. lab: on a lab phone, where no log has
+    shown yet that the look into the running program works: a part that is not named is a remark there, and the run counts."""
     launches = llama_launch_parts(text)
-    if exit_code != 0 and not any(launches) and NO_CPU_PART.search(text or ""):
+    # llama-bench names its RPC part also where it finds no CPU part
+    if exit_code != 0 and all(map(llama_cpu_part_unsaid, launches)) and NO_CPU_PART.search(text or ""):
         return ["no-cpu-part-for-this-phone"], f"llama.cpp {version} carries no CPU part for this phone, so the launch ended"
-    for parts in launches:
+    for parts, looked in zip(launches, llama_looks(text)):
+        if str(build).endswith("-snapdragon") and not looked:
+            continue    # a log from before the look: that part was loaded and not used, the file computes with the one it starts with
         why = llama_part_elsewhere(parts, build)
         if why:
             return ["engine-part-of-another-build"], why
     if beside and exit_code == 0 and any(map(llama_cpu_part_unsaid, launches)):
-        return ["engine-part-not-said"], f"a launch does not say from which folder {build} took its CPU part"
+        return ["engine-part-unread" if lab else "engine-part-not-said"], f"a launch does not say from which folder {build} took its CPU part"
     return [], None
 
 

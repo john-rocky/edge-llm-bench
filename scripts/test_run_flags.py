@@ -70,7 +70,7 @@ OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
-TELLING = ["battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
+TELLING = ["engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
            "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 
 

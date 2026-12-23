@@ -95,6 +95,8 @@ TABLE = [
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     # conditions of a run that counts
+    (r"engine-part-unread", TELLS, NONE,
+     "a release beside the pinned one on a lab phone, and nothing says whose CPU part computed: no lab phone has shown yet that it can"),
     (r"cpu-capped", TELLS, NONE, "the phone lowered a CPU clock ceiling during the run (cpu-cap-rule: how far decides)"),
     (r"cpu-capped-at-start", TELLS, NONE, "the ceiling was still lowered when the wait before the launch ran out"),
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),

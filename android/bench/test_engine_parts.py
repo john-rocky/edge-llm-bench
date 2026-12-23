@@ -153,6 +153,17 @@ class EngineParts(unittest.TestCase):
         self.assertIn("llama.cpp b900 carries no CPU part for this phone, so the launch ended", printed)
         self.assertEqual(parsers.llama_part_flags("the reply says: no backends are loaded", 0, None, "b700"), ([], None))
 
+    def test_llama_bench_names_its_rpc_part_where_it_has_no_cpu_part(self):
+        text = line(f"{HOME}/engines/b900/lib", "rpc", "RPC") + "llama_bench: error: CPU backend is not loaded\n"
+        self.assertEqual(parsers.llama_part_flags(text, 1, "b900", "b900", beside=True)[0], ["no-cpu-part-for-this-phone"])
+
+    def test_an_older_log_of_the_snapdragon_file_keeps_its_number(self):
+        flat, own = f"{HOME}/libggml-cpu-android_armv9.2_2.so", f"{HOME}/engines/b900-snapdragon/lib/libggml-cpu.so"
+        for sampled, flags in (("", []), (looked(own), []), (looked(own, flat), ["engine-part-of-another-build"])):
+            with self.subTest(sampled=sampled):
+                text = f"{sampled}===ENGINE_OUTPUT===\n" + ("" if sampled == looked(own) else line(HOME, "cpu-android_armv9.2_2"))
+                self.assertEqual(parsers.llama_part_flags(text, 0, "b900-snapdragon", "b900")[0], flags)
+
 
 if __name__ == "__main__":
     unittest.main()

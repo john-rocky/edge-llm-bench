@@ -1107,8 +1107,13 @@ def check_engine_parts(tmp):
         ("linked-wrong", "b900-snapdragon", flat, True, {"arm": "llama.cpp-gpu"}),
         ("linked-old", "b900-snapdragon", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False,
          {"arm": "llama.cpp-gpu"}),
+        ("linked-anew", "b900-snapdragon", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", True,
+         {"arm": "llama.cpp-gpu"}),
+        ("linked-half", "b900-snapdragon", two(f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", flat), True,
+         {"arm": "llama.cpp-gpu"}),
         ("silent-mixed", "b900", "", True, {"then": flat}),
         ("silent-flagged", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 3}),
+        ("silent-lab", "b900", "", True, {"beside": True, "flag": "engine-part-unread"}),
         ("silent-crash", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 4}),
         ("silent-exit", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 1, "last": "engine-exit-1"}),
         ("silent-lost", "b900", "", True, {"beside": True, "flag": "host-adb-failure", "failed": 3}),
@@ -1158,24 +1163,26 @@ def check_engine_parts(tmp):
     find = {n: [f for f in res[os.path.basename(u)]["findings"] if f["rule"] == "engine-part"] for n, u in units.items()}
     notes = {n: [t for t in res[os.path.basename(u)]["notes"] if t.startswith("engine parts: ")] for n, u in units.items()}
     held = sorted(n for n in find if find[n])
-    ok(held == ["linked-wrong", "silent", "silent-first", "wrong", "wrong-both", "wrong-first", "wrong-flat", "wrong-name",
+    ok(held == ["linked-half", "linked-wrong", "silent", "silent-first", "wrong", "wrong-both", "wrong-first", "wrong-flat", "wrong-name",
                 "wrong-nolog", "wrong-old", "wrong-second"] and all(len(find[n]) == 1 and find[n][0]["severity"] == "FAIL" for n in held),
        "engine-part, a FAIL: a part from another build's folder, in one launch of two, beside the right one, in a folder whose "
        f"name begins like the build's, in the pinned build's run, without a log; and a beside row that names none ({held})")
     ok("3 of 3 runs do not count: llama.cpp took its CPU part from /data/local/tmp/llmbench, which is not the folder of b900: "
        in find["wrong"][0]["detail"], f"one sentence says why ({find['wrong'][0]['detail']})")
-    ok(sorted(n for n in notes if notes[n]) == ["kinds", "linked-old", "silent-mixed", "silent-old"],
+    ok(sorted(n for n in notes if notes[n]) == ["kinds", "linked-anew", "linked-old", "silent-mixed", "silent-old"],
        "a note: a launch of more than 2 s that does not say it, a side build's old record that does not, and the Snapdragon file's "
-       f"old runs, which computed with the part they start with ({ {n: t for n, t in notes.items() if t} })")
+       f"old runs, their record written anew or not, which computed with the part they start with ({ {n: t for n, t in notes.items() if t} })")
     ok(any("with different kinds of CPU part: android_armv8.0_1 (b700), android_armv9.0_1 (" in t for t in notes["kinds"]),
        f"two builds with different kinds of CPU part on one phone: a note names both ({notes['kinds']})")
     unread = {n: res[os.path.basename(u)]["cpu_part_unread"] for n, u in units.items()}
     told = {n: [t for t in res[os.path.basename(u)]["notes"] if "named its CPU part" in t] for n, u in units.items()}
-    ok(sorted(n for n in unread if unread[n]) == ["silent", "silent-alone", "silent-crash", "silent-exit", "silent-flagged", "silent-flat"]
+    ok(sorted(n for n in unread if unread[n]) == ["silent", "silent-alone", "silent-crash", "silent-exit", "silent-flagged", "silent-flat", "silent-lab"]
        and unread == told
        and all(len(t) == 1 and t[0].startswith("no llama.cpp launch on SM-S942U1 named its CPU part: ") and ";" not in t[0]
                for t in unread.values() if t),
        f"no launch of a phone named its part, flagged runs included: one sentence instead of a note per cell ({unread['silent-flagged']})")
+    ok("nothing shows that" in unread["silent-lab"][0] and "has no number" not in unread["silent-lab"][0] and "silent-lab" not in held,
+       f"on a lab phone it costs no number ({unread['silent-lab']})")
     failed = {n: sum(f["rule"] == "failures" for f in res[os.path.basename(units[n])]["findings"])
               for n in ("silent-flagged", "silent-crash", "silent-exit", "silent-lost", "flagged")}
     ok(failed == {"silent-flagged": 0, "silent-crash": 4, "silent-exit": 1, "silent-lost": 3, "flagged": 3}

@@ -804,6 +804,26 @@ class WeekTest(unittest.TestCase):
             "m1q-36 gave no number for what is new in the list: llama.cpp b14000 org/Tiny-GGUF native-benchmark-1024x256 "
             "(it printed a speed that does not count: another token count than the cell's)."])
 
+    def test_a_llama_cpp_that_computed_with_another_builds_part_is_said(self):
+        """And one that does not name its part counts on these phones, with a remark in its record."""
+        self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")])
+        self.settings(devices=["m1q-36"])
+        self.week()
+        for build in ("b14000", "b14000-snapdragon"):
+            self.fake.llama(build, 822.5, 91.25, pinned=False)
+        self.index(litert=["v0.21.0"], llama="b14000")
+        self.fake.ahead += 7 * DAY
+        self.assertIn("complete, 3 of 3 rows have a number", self.week())
+        flags = [json.loads(path.read_text())["conditions"].get("protocolFlags") for path in sorted(self.folder.rglob("app-path-android/llama.cpp*__besideb14000_*.json"))]
+        self.assertTrue(flags and all(found == ["engine-part-unread"] for found in flags), flags)
+        file = self.fake.out / "b14000.prompt"
+        file.write_text(f"load_backend: loaded CPU backend from {fake_cloud.DEV_DIR}/libggml-cpu-one.so\n{file.read_text()}")
+        self.lines("told.txt")
+        self.fake.ahead += 7 * DAY
+        self.assertIn("partial, 2 of 3 rows have a number", self.week(code=1))
+        self.assertRegex(self.lines("told.txt")[0], r"m1q-36 gave no number for what had one before: llama\.cpp b14000 .*"
+                         r"\(it printed a speed that does not count: llama\.cpp took a part, such as its CPU part, from another build's folder\)\.")
+
     def test_a_new_version_that_runs_nothing_is_one_name(self):
         """And not a dozen rows for each model: a chat takes no longer text."""
         rows = [form.format(more, "tiny").replace("org/Tiny", f"org/{name}") + f" turns={name}" for name in ("a", "b")

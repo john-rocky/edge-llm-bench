@@ -2958,7 +2958,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
     prompt = open(os.path.join(ROOT, "prompts", "text", "short-chat.txt")).read()
     reply = "On-device AI runs the model on the phone itself, so it works offline and keeps your data on the device."
 
-    def records(name, backend, witnessed=True, llama=False, legacy=False):
+    def records(name, backend, witnessed=True, llama=False, legacy=False, beside=False, look=""):
         job = next(j for j in plan_s["jobs"] if j.get("backend") == backend)
         jr = next(r for r in session["sessionReport"]["jobReports"] if r["displayName"] == job["displayName"])
         ex, rel = record.execution_dirs("session-test0001", jr)[0]
@@ -2987,8 +2987,10 @@ def check_side_build_row(tmp, ddp, plan_s, session):
             for log in glob.glob(os.path.join(copy_dir, "artifacts", "**", "run*.log"), recursive=True):
                 head, _, rest = open(log).read().partition("===ENGINE_OUTPUT===\n")
                 tail = rest[rest.rindex("EXIT_CODE="):]
-                write(log, f"{head}===ENGINE_OUTPUT===\n> {prompt}{reply}\n\n"
+                write(log, f"{head}{look}===ENGINE_OUTPUT===\n> {prompt}{reply}\n\n"
                            f"[ Prompt: 200.0 t/s | Generation: 20.0 t/s ]\n{tail}")
+        if beside:
+            side_job["cell"] = dict(job["cell"], opts=dict(job["cell"]["opts"], beside="b0000"))
         out = os.path.join(tmp, f"side-row-out-{name}")
         os.makedirs(out)
         with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(side_pins)):
@@ -3029,6 +3031,14 @@ def check_side_build_row(tmp, ddp, plan_s, session):
        and all(r["conditions"].get("textCheck") for r in llama),
        f"a llama.cpp side build's chat row: llama_cli_reply still reads its reply after the prompt's echo, text "
        f"checked ({len(llama)} records; {got[:1]})")
+    own = f"CPU {run_cell.ENGINES_DIR}/b0000-selftest-side/lib/libggml-cpu-a.so"
+    said = {}
+    for name, beside, look in (("alone", False, ""), ("beside", True, ""), ("beside-named", True, f"CPUPART {own[4:]} \n")):
+        runs, _, _ = records(f"llama-{name}", "cpu", witnessed=False, llama=True, beside=beside, look=look)
+        said[name] = {(*r["conditions"]["engineParts"], *(f for f in r["conditions"].get("protocolFlags", []) if f.startswith("engine-part-")))
+                      for r in runs}
+    ok(said == {"alone": {()}, "beside": {("engine-part-unread",)}, "beside-named": {(own,)}},
+       f"a llama.cpp row beside the pinned build that names no CPU part carries that as a remark ({said})")
 
 
 def check_engine_cache(short, long_):
