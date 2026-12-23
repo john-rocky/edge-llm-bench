@@ -114,7 +114,7 @@ class Fake:
 
     def __init__(self, folder):
         self.folder, self.lock = Path(folder), threading.RLock()
-        self.objects, self.hub, self.uploads = {}, {}, {}
+        self.objects, self.hub, self.uploads, self.fetched = {}, {}, {}, []
         self.sessions, self.paid, self.calls = {}, [], []
         self.at_work = set()        # the sessions that have a phone and are not over
         self.ahead = 0              # seconds the clock of the cloud is ahead of this computer's
@@ -227,7 +227,10 @@ class Fake:
             data = self.objects.get(unquote(rest[2:]))
             if data is None:
                 return 404, {}
-            return (200, data) if query.get("alt") == "media" else (200, {"size": str(len(data))})
+            if query.get("alt") != "media":
+                return 200, {"size": str(len(data))}
+            self.fetched.append(unquote(rest[2:]))
+            return 200, data
         found, prefix = {"items": [], "prefixes": []}, query.get("prefix", "")
         for name in sorted(self.objects):
             if name.startswith(prefix):

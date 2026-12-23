@@ -352,7 +352,7 @@ def run(ctx, planned):
         output = pathlib.Path(ddp, result["session"])
         written, unused, doubts, instead = take(ctx, planned, part, result["session"], document, output, out)
         records += [r for mine in written.values() for r in mine]
-        reasons = why_not(part, written, unused, doubts, instead, output, result["reason"])
+        reasons = why_not(part, written, unused, doubts, instead, output, result["reason"], lambda job=part: ctx.cloud.phone_log(job, ddp))
         numbers.update(reasons)
         # the platform reports one launch of a job; the records say which ones ran
         result["reason"] = "; ".join(sorted({*filter(None, reasons.values()), *(f"{name} does not count: {why}" for name, why in unused.items())}))
@@ -491,8 +491,9 @@ def gate(runs, paths):
                           capture_output=True, text=True).stdout.strip()
 
 
-def why_not(part, written, unused, doubts, instead, output, platform_says):
-    """{row: "" when it has a number, else one sentence why it has none}"""
+def why_not(part, written, unused, doubts, instead, output, platform_says, fetch_log=lambda: None):
+    """{row: "" when it has a number, else one sentence why it has none}. fetch_log brings the phone's own log into the output:
+    it is large, and only an app that ended without a word needs it."""
     index = lab.pulled_index(output)
     launches, left = part["launches"], {}
     for row in launches:        # a file that this launch may have left and that is no record: the app puts these three into its name
@@ -501,6 +502,8 @@ def why_not(part, written, unused, doubts, instead, output, platform_says):
     ran = [n for n, row in enumerate(launches) if written[row["launch"]] or left[row["launch"]]]
     empty = [(n, row) for n, row in enumerate(launches) if all(doubts.get(row["launch"], []))]     # no run with a speed, or none that counts
     silent = [n for n, row in empty if n not in ran and row["launch"] not in instead]
+    if silent:
+        fetch_log()
     stopped = memory_stops(output) if silent else 0
     out = {row["row"]: "" for row in launches}
     for n, row in empty:

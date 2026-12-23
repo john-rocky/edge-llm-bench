@@ -189,8 +189,17 @@ class IphoneTest(unittest.TestCase):
         self.assertIn("nothing due", self.week())
         self.assertEqual(len(self.fake.paid), 1)
 
+    def phone_logs(self):
+        """How often a job's log of the whole phone was fetched."""
+        return sum(name.endswith("system.log") for name in self.fake.fetched)
+
     def test_what_names_the_phone_or_the_account_stays_in_the_bucket(self):
+        """Also when the phone's log was needed: a runtime without a word fetches it, and only that."""
         self.week()
+        self.assertEqual(self.phone_logs(), 0, "over 100 MB for a job, and nobody asks for it")
+        self.fake.crash, self.fake.ahead = {"mlx-swift": ""}, self.fake.ahead + 7 * test_week.DAY
+        self.assertIn("iphone16pro-18-3-qwen: an app ended without a word, the phone's log is fetched, 0 MB", self.week(code=1))
+        self.assertEqual(self.phone_logs(), 1)
         self.assertTrue(any(b"SERIAL-OF-THE-PHONE" in data for name, data in self.fake.objects.items() if name.endswith("system.log")))
         for path in (self.folder / "cloud-week-results").rglob("*"):
             if path.is_file():
@@ -229,6 +238,7 @@ class IphoneTest(unittest.TestCase):
                 self.assertEqual([(r["timestamp"][-6:], r["conditions"]["launchIndex"], r["conditions"]["ddp"].get("runIndex")) for r in chat],
                                  [("02:00Z", 3, 1), ("02:01Z", 3, 2)])
                 self.assertIn(iphone.TWICE, (self.folder / "cloud-week-results/page/digest.txt").read_text())
+        self.assertEqual(self.phone_logs(), 0, "the records say it")
 
     def test_one_runtime_ends_early_and_the_others_count(self):
         self.fake.crash = {"litert-lm": "memory"}
@@ -238,6 +248,7 @@ class IphoneTest(unittest.TestCase):
         self.assertEqual({r["reason"] for r in doc["rows_without_number"]}, {"the app needs more memory than an iPhone gives it"})
         self.assertEqual({key[0] for key in records}, {"llama.cpp", "mlx-swift"})
         self.assertIn("more memory", text)
+        self.assertEqual(self.phone_logs(), 1)
         self.week()
         self.assertEqual(len(self.fake.paid), 1, "a job that ran is not paid twice")
 

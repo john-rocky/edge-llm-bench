@@ -32,6 +32,7 @@ STOP_SILENT_S = 10 * 60      # the same after --stop: somebody waits for the end
 OVERDUE_S = 60 * 60          # a cancelled session that is still not over after this long is given up
 MARGIN_MIN = 3               # pushing and pulling files, beside the job's own time limit
 TRIES = 2
+PHONE_LOG = "system.log"     # what the whole phone wrote during a job: over 100 MB for 20 minutes on an iPhone
 LEASE_S, RENEW_S = 15 * 60, 5 * 60
 STOPPED, LEFT, OVER = "stopped with --stop", "not measured in its week", "over the limit of {:g} dollars"
 OVER_BEFORE = f"{OVER} by the estimate"         # a model that is not even planned (release.affordable)
@@ -422,8 +423,13 @@ class Cloud:
         self.log(f"{item.name}: {item.end['reason'] or 'done'}, {'counted as ' if unknown else ''}{item.end['minutes_billed']:.1f} "
                  f"minutes, {item.end['dollars']:.2f} dollars" + (", tried once more" if again else ""))
 
-    def _pull(self, item, folder):
-        """The job's output, scrubbed later by the driver. A file that is here with its full size is not fetched again."""
+    def phone_log(self, job, folder):
+        """The phone's own log of a job, for a driver that has to know why an app ended without a word."""
+        self._pull(self.items[job["name"]], folder, log=True)
+
+    def _pull(self, item, folder, log=False):
+        """The job's output, scrubbed later by the driver. A file that is here with its full size is not fetched again. The
+        phone's own log stays in the bucket until it is asked for."""
         session = item.sent["session"]
         prefix = f"/automation/sessions/{session}/"
         top = os.path.join(folder, session)
@@ -440,7 +446,10 @@ class Cloud:
                 os.replace(path + ".part", path)
         self.lease.keep()
         with ThreadPoolExecutor(AT_ONCE) as pool:
-            list(pool.map(fetch, [e for e in self.store.list(prefix) if not e[0].endswith("/")]))
+            files = [e for e in self.store.list(prefix) if not e[0].endswith("/") and e[0].endswith("/" + PHONE_LOG) == log]
+            if log and files:
+                self.log(f"{item.name}: an app ended without a word, the phone's log is fetched, {sum(size for _, size in files) / 1e6:.0f} MB")
+            list(pool.map(fetch, files))
 
     def _result(self, item):
         end = item.end or {}
