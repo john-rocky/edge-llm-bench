@@ -159,7 +159,8 @@ def share_of_bandwidth(point, notes):
               if (c["arm"], c["model_id"], c["task"]) == (point["arm"], point["model_id"], point["task"])]
     file = next((f for f in listed if f and os.path.basename(f) == os.path.basename(point["file"])), point["file"])
     what = (point["arm"], point["model_id"], point["platform"], file, point["captured"])
-    used = bandwidth_utilization(point["decode_tps"], what[0], what[1], point["device"], *what[2:], session_file=point["file"])
+    used = bandwidth_utilization(point["decode_tps"], what[0], what[1], point["device"], *what[2:], session_file=point["file"],
+                                 sha256=point["sha256"])
     which = (point["model_id"], os.path.basename(file))
     if used:
         notes.size(which, True)

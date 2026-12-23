@@ -2954,5 +2954,23 @@ class WindowsCudaRow(unittest.TestCase):
         self.assertTrue(callable(ex.host_mismatch))
 
 
+class ThreadRows(unittest.TestCase):
+    def test_a_row_with_a_set_number_of_threads_has_the_size_of_the_plain_cpu_row(self):
+        entry = next(e for e in bench_common._load_json(bench_common.ARTIFACT_BYTES_JSON)["artifacts"]
+                     if e["arm"] == "litert-lm-cpu" and e.get("sha256") and not e.get("since") and not e.get("platform"))
+        args = (entry["model_id"], "", entry["resolved_files"][0], "2026-12-23")
+        for arm in ("litert-lm-cpu-threads8", "litert-lm-cpu-threads16"):
+            self.assertEqual(bench_common.artifact_entry(arm, *args, sha256=entry["sha256"]),
+                             bench_common.artifact_entry("litert-lm-cpu", *args, sha256=entry["sha256"]))
+            self.assertTrue(bench_common.artifact_entry(arm, *args, sha256=entry["sha256"]))
+
+
+class FileInAFolder(unittest.TestCase):
+    def test_a_gguf_in_a_folder_of_its_repository_is_found_by_its_file_name(self):
+        files = ["Qwen3.8-27B/Qwen3.8-27B-Q4_0-head.gguf"]
+        self.assertTrue(bench_common._artifact_matches("Qwen3.8-27B-Q4_0-head.gguf", "org/repo", files))
+        self.assertFalse(bench_common._artifact_matches("model.onnx", "org/repo", ["cpu-int4/model.onnx"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -204,6 +204,7 @@ def atomic_write(path, mode="w", **kwargs):
 
 import json as _json
 import os as _os
+import re as _re
 import subprocess as _subprocess
 
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
@@ -304,7 +305,9 @@ def _artifact_matches(model_file, model_id, files):
     base = _os.path.basename(path)
     prefix = model_id.replace("/", "_") + "_"
     for name in files:
-        if path == name or path.endswith("/" + name) or base == prefix + name:
+        # a GGUF in a folder of its repository (Qwen3.8-27B/x.gguf) is recorded by its file name alone
+        if path == name or path.endswith("/" + name) or base == prefix + name \
+                or (name.endswith(".gguf") and path == name.rsplit("/", 1)[-1]):
             return True
     # ONNX Runtime's matrix selects the directory containing the ONNX and external data.
     return bool(files and path) and all(name.startswith(path + "/") for name in files)
@@ -373,6 +376,10 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
     # registers (cells file= is the same file), so its bytes are that entry's.
     if best is None and arm.startswith("llama.cpp-"):
         return artifact_entry("llama.cpp", model_id, platform, model_file, captured,
+                              device=device, session_file=session_file, sha256=sha256)
+    # A CPU row with a set number of threads (litert-lm-cpu-threads8) runs the file of the plain CPU row
+    if best is None and _re.fullmatch(r"litert-lm-cpu-threads[0-9]+", arm):
+        return artifact_entry("litert-lm-cpu", model_id, platform, model_file, captured,
                               device=device, session_file=session_file, sha256=sha256)
     return best
 

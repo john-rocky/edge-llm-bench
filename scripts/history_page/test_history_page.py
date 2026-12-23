@@ -3901,7 +3901,7 @@ class HistoryPage(unittest.TestCase):
         notes = page_module.Notes()
         point = {"arm": "litert-lm-cpu-drafter-on", "model_id": FILES["litert-lm"][0], "platform": "android",
                  "file": FILES["litert-lm"][1], "captured": "2026-12-23", "sitting": "s", "task": "short-chat",
-                 "decode_tps": 100.0, "device": "SM-S942U1 (DDP m1q-36)"}
+                 "decode_tps": 100.0, "device": "SM-S942U1 (DDP m1q-36)", "sha256": ""}
         with unittest.mock.patch.object(page_module, "bandwidth_utilization", return_value=None):
             self.assertEqual(page_module.share_of_bandwidth(point, notes), "")
         self.assertEqual(notes.share_line(), "With a helper model one pass over the file gives several tokens, "
