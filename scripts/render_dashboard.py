@@ -82,7 +82,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
-from validate_cells import MAC_BESIDE_RUNTIMES, OVER_LIMIT, parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on, parse_line  # noqa: E402
 import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
@@ -585,8 +585,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
-                       and ((r.get("engine_version") or "") == c["opts"]["beside"] if c.get("base_arm")
-                            else (r.get("engine_version") or "") not in taken
+                       and (is_release(r.get("engine_version"), c["opts"]["beside"]) if c.get("base_arm")
+                            else not any(is_release(r.get("engine_version"), tag) for tag in taken)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
                        and (not context or ctx_key(r.get("context_tokens")) == context)

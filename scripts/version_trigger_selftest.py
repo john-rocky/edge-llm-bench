@@ -206,6 +206,10 @@ def fixture(temp):
     return root, base
 
 
+GPU_LIBRARIES = ("libggml-hexagon.so", "libggml-htp-v81.so", "libggml-opencl.so", "libggml-cpu.so", "libllama.so",
+                 "libllama-cli-impl.so", "libllama-bench-impl.so")
+
+
 class GitHub:
     """github.com and api.github.com, made up: `files` {path: bytes}; `faults` {path: "short" (the answer stops halfway),
     "stall" (it stops and the line stays open), "other" (another byte)}; `down`: every request fails; `asked`: what was."""
@@ -264,20 +268,29 @@ set -- "${{@/#https:\\/\\/pypi.org/{here}/pypi.org}}"\nexec {shutil.which('curl'
         self.files[f"/api/repos/{path}"] = json.dumps(answer).encode()
 
     def llama(self, name, build, commit, assets=(*release_watch.LLAMA_ASSETS, "llama-{tag}-bin-ubuntu-x64.tar.gz",
-                                                 "llama-{tag}-bin-win-cpu-x64.zip"), sums=True, without=()):
-        """A named release of llama.cpp and the build on its commit, with its Android archive -> {file in it: bytes}."""
+                                                 "llama-{tag}-bin-win-cpu-x64.zip"), sums=True, without=(), gpu=False):
+        """A named release of llama.cpp and the build on its commit, with its Android archive, and with `gpu` its Snapdragon
+        archive too -> {file in the plain one: bytes}."""
         repo = "ggml-org/llama.cpp"
-        inside = {n: f"{build} {n}\n".encode() * 3000
-                  for n in ("llama-bench", "llama-cli", "llama-server", "libggml-cpu-a.so", "README") if n not in without}
-        out = io.BytesIO()
-        with tarfile.open(fileobj=out, mode="w:gz") as tar:
-            for file, data in inside.items():
-                member = tarfile.TarInfo(f"llama-{build}/{file}")
-                member.size, member.mode = len(data), 0o755
-                tar.addfile(member, io.BytesIO(data))
-        names = [n.format(tag=build) for n in assets]
+
+        def packed(*files):
+            out = io.BytesIO()
+            with tarfile.open(fileobj=out, mode="w:gz") as tar:
+                for file in files:
+                    data = f"{build} {file}\n".encode() * 3000
+                    member = tarfile.TarInfo(f"llama-{build}/{file}")
+                    member.size, member.mode = len(data), 0o755
+                    tar.addfile(member, io.BytesIO(data))
+            return out.getvalue()
+        tools = [n for n in ("llama-bench", "llama-cli", "llama-server") if n not in without]
+        plain = [n for n in (*tools, "libggml-cpu-a.so", "README") if n not in without]
+        inside = {n: f"{build} {n}\n".encode() * 3000 for n in plain}
+        archives = {f"llama-{build}-bin-android-arm64.tar.gz": packed(*plain),
+                    release_watch.LLAMA_SNAPDRAGON.format(tag=build): packed(*(f"bin/{n}" for n in tools), *(
+                        f"lib/{n}" for n in GPU_LIBRARIES))}
+        names = [n.format(tag=build) for n in (*assets, *([release_watch.LLAMA_SNAPDRAGON] if gpu else []))]
         for file in names:
-            data = out.getvalue() if "android" in file else file.encode()
+            data = archives.get(file) or file.encode()
             self.files[f"/{repo}/releases/download/{build}/{file}"] = data
         self.api(f"{repo}/releases/latest", {"tag_name": name, "published_at": "2026-12-16T10:52:54Z"})
         self.api(f"{repo}/commits/{name}", {"sha": commit})
@@ -550,6 +563,103 @@ def stopped_runs(temp, root, prepare, case):
     case("a build whose SHA-256 nobody states is not entered: no download, no request, one line")
 
 
+def llama_gpu(temp, root, prepare, case):
+    """llama.cpp's GPU lines of a Snapdragon phone: the release's own GPU build beside the one the line names."""
+    hub = GitHub(temp)
+    new, file = temp / "gpu-repo", temp / "gpu-newest.json"
+    git(temp, "clone", "-q", str(root), str(new))
+    old = {"engine_version": "b90-snapdragon", "artifact": "llama-b90-bin-android-arm64-snapdragon.tar.gz",
+           "llama_bench_sha256": "1" * 64, "llama_cli_sha256": "2" * 64, "so_files": {n: "3" * 64 for n in GPU_LIBRARIES}}
+    pins = read(new / "android/engine-pins.json")
+    pins["llama.cpp"] = {"b100": {"artifact": "llama-b100-bin-android-arm64.tar.gz", "llama_bench_sha256": "1" * 64,
+                                  "llama_cli_sha256": "2" * 64, "so_files": {"libggml-cpu-a.so": "3" * 64}}, "b90-snapdragon": old}
+    put(new, "android/engine-pins.json", pins)
+    row = "android llama.cpp example/{} short-chat {}file=g.gguf"
+    gpu = [row.format(m, f"backend=gpu engine-build={b}-snapdragon ") for m, b in (("g1", "b90"), ("g2", "b300"), ("g3", "b400"), ("g4", "b90"))]
+    npu, cpu = row.format("n1", "backend=npu engine-build=b90-snapdragon "), row.format("c1", "")
+    put(new, "matrices/snapdragon-gpu.cells", "\n".join([LLAMA_ANCHOR, *gpu, npu, cpu]) + "\n")
+    put(new, "matrices/not-in-a-week.cells", gpu[0] + "\n")
+    schedule = read(new / "ops/dashboard-v1/schedule.json")
+    schedule["devices"]["phone"]["extra_cells"].append({"cells": "matrices/snapdragon-gpu.cells", "tag": "gpu"})
+    schedule["devices"]["phone"]["gpu_lines"] = ["example/g1", "example/g2", "example/g3"]
+    put(new, "ops/dashboard-v1/schedule.json", schedule)
+    commit(new, "A phone with GPU lines")
+    page, archive = "/ggml-org/llama.cpp/releases/download/b300/", release_watch.LLAMA_SNAPDRAGON.format(tag="b300")
+    hub.tags(("b300", "1" * 40))
+
+    def road(name, expected=10, target=new):
+        hub.asked.clear()
+        run([sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(file)], temp, 1, hub.env)
+        said = prepare(output=temp / name, source=temp / "blocked.json", target=target, expected=expected, env=hub.env,
+                       extra=("--upstream", file, "--only", "llama.cpp"))
+        folder = temp / name / "llama.cpp-b300"
+        return said, read(folder / "REQUEST.json") if folder.exists() else None, folder
+
+    hub.llama("v1.3.0", "b300", "1" * 40, gpu=True)
+    assert archive not in [n.format(tag="b300") for n in release_watch.LLAMA_ASSETS]
+    _, req, folder = road("gpu-new")
+    after = temp / "gpu-applied"
+    git(temp, "clone", "-q", str(new), str(after))
+    git(after, "apply", "--index", str(folder / "beside.patch"))
+    lines = [ln for ln in (after / "matrices/snapdragon-gpu.cells").read_text().splitlines() if not ln.startswith("#")]
+    twin = row.format("g1", "backend=gpu ").replace("file=g.gguf", "file=g.gguf engine-build=b300-snapdragon beside=b300")
+    got = [sorted(ln.split()) for ln in lines]
+    assert got == [sorted(ln.split()) for ln in (LLAMA_ANCHOR, gpu[0], twin, *gpu[1:], npu, cpu)], lines
+    assert "beside=" not in (after / "matrices/not-in-a-week.cells").read_text() and req["beside"]["validator"]["rc"] == 0
+    why = req["platforms"]["android"]["reasons"]
+    assert why["runs b300-snapdragon already"] == why["runs b400-snapdragon already"] == why["runs a side build (b90-snapdragon)"] == 1
+    assert why["a list that gets the new release with the pin move"] == 1, why
+    assert why["no phone has this model in its gpu_lines"] == 1, why
+    case("a llama.cpp GPU line gets the new release's GPU build beside its own, in any list of a phone's week, when the phone's "
+         "schedule names its model; another model's, an NPU line, a CPU "
+         "line of that list and a line that runs the release already get none")
+    entered = read(after / "android/engine-pins.json")["llama.cpp"]
+    sums = {n: hashlib.sha256(f"b300 {n}\n".encode() * 3000).hexdigest() for n in ("bin/llama-bench", "bin/llama-cli", *(
+        f"lib/{n}" for n in GPU_LIBRARIES))}
+    assert entered["b300-snapdragon"] == {
+        "engine_version": "b300-snapdragon", "artifact": archive, "llama_bench_sha256": sums["bin/llama-bench"],
+        "llama_cli_sha256": sums["bin/llama-cli"], "so_files": {n: sums[f"lib/{n}"] for n in GPU_LIBRARIES}}
+    assert "b300" in entered and {k: v for k, v in entered.items() if not k.startswith("b300")} == pins["llama.cpp"]
+    digest = hashlib.sha256(hub.files[page + archive]).hexdigest()
+    assert f"{archive}, fetched from the project's release page, SHA-256 {digest} as GitHub states it" in req["android_build"]
+    assert req["beside"]["phones"]["phone"]["builds"] == ["b300", "b300-snapdragon"]
+    case("the GPU build is entered as the CPU one is: fetched, compared by its SHA-256, one entry more, and the evening step sends both")
+    hub.faults = {page + archive: "other"}
+    said, req, _ = road("gpu-damaged", 2)
+    assert req is None and "its SHA-256 is not" in said
+    hub.faults = {}
+    case("a damaged GPU archive: no request, one line, the next run tries again")
+    hub.llama("v1.3.0", "b300", "1" * 40)
+    said, req, _ = road("gpu-none")
+    why = req["platforms"]["android"]["reasons"]
+    assert req["beside"]["twins"] == 1 and why["no side build b300-snapdragon in android/engine-pins.json"] == 2, why
+    assert f"has no {archive} with a SHA-256" in req["android_build"] and req["beside"]["phones"]["phone"]["builds"] == ["b300"]
+    case("a release without a GPU archive brings the CPU lines alone, and the request says so")
+    hub.llama("v1.3.0", "b300", "1" * 40, gpu=True)
+    phone = schedule["devices"]["phone"]
+    whole = json.dumps(phone)
+    for n, (words, change) in enumerate((("no list with a GPU line", lambda: phone["extra_cells"].pop()), ("no model named", lambda: phone.pop("gpu_lines")),
+                                         ("a model without a line", lambda: phone.update(gpu_lines=["example/g5"])))):
+        phone.clear()
+        phone.update(json.loads(whole))
+        change()
+        put(new, "ops/dashboard-v1/schedule.json", schedule)
+        commit(new, words)
+        _, req, _ = road(f"gpu-unused-{n}")
+        assert page + archive not in hub.asked and "snapdragon" not in req["android_build"] and req["beside"]["twins"] == 1, words
+    case("the GPU archive is not fetched when no phone would run it: no such line in its week, or none that its schedule lets in")
+    phone.clear()
+    phone.update(json.loads(whole))
+    schedule["devices"]["phone2"] = {**json.loads(whole), "gpu_lines": ["example/g2"]}
+    put(new, "ops/dashboard-v1/schedule.json", schedule)
+    commit(new, "Two phones, one of them with that model")
+    _, req, folder = road("gpu-two-phones")
+    added = [ln[1:].split() for ln in (folder / "beside.patch").read_text().splitlines() if ln.startswith("+android llama.cpp example/g")]
+    assert [sorted(ln) for ln in added] == [sorted([*twin.split(), f"exclude-on=phone2:{version_trigger.NOT_NAMED}"])], added
+    assert [req["beside"]["phones"][key]["builds"] for key in ("phone", "phone2")] == [["b300", "b300-snapdragon"], ["b300"]], req["beside"]["phones"]
+    case("two phones run the list and one names the model: the line is for that phone, and only it gets the GPU build")
+
+
 def checked_upstream(temp, case):
     """upstream_index.py: a release of llama.cpp enters releases/index.json with what was checked of each archive."""
     hub, root, found = GitHub(temp), temp / "upstream-root", temp / "upstream-found.json"
@@ -676,6 +786,31 @@ def checked_upstream(temp, case):
                    lambda n, e: e["archives"][1].update(name=android(e)["name"])):
         assert upstream_index.problems(changed(change)), change
     case("the check names a wrong form")
+    # a build that has the Snapdragon archive: a fifth one, by its own label in the registry
+    hub.llama("v1.4.0", "b310", "4" * 40, gpu=True)
+    hub.tags(("b310", "4" * 40))
+    run([sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(found)], temp, 1, hub.env)
+    five, extra = index.parent / "five.json", release_watch.LLAMA_SNAPDRAGON.format(tag="b310")
+    write_json(five, index_data())
+    sums = {n: hashlib.sha256(f"b310 {n}\n".encode() * 3000).hexdigest() for n in ("bin/llama-bench", "bin/llama-cli", *(
+        f"lib/{n}" for n in GPU_LIBRARIES))}
+    tree([("android", "2026-12-23T01:00:00Z", "llama.cpp-gpu", "b310-snapdragon", "b310-snapdragon", "9", "SM-1", "PASS:screen", extra)])
+    put(root, "android/engine-pins.json", {"llama.cpp": {"b310-snapdragon": {
+        "engine_version": "b310-snapdragon", "artifact": extra, "llama_bench_sha256": sums["bin/llama-bench"],
+        "llama_cli_sha256": sums["bin/llama-cli"], "so_files": {n: sums[f"lib/{n}"] for n in GPU_LIBRARIES}}}})
+    with mock.patch.object(upstream_index, "DOWNLOAD", f"http://127.0.0.1:{hub.server.server_port}{page.rpartition('/')[0]}"), \
+            contextlib.redirect_stdout(io.StringIO()):
+        assert upstream_index.main(["add", "--from", str(found), "--index", str(five), "--root", str(root), "--date", DAY]) == 10
+    got = read(five)
+    archives = {a["platform"]: a for a in got["upstream_releases"]["llama.cpp"]["b310"]["archives"]}
+    assert len(archives) == 5 and archives["android-arm64-snapdragon"] == {
+        "platform": "android-arm64-snapdragon", "name": extra, "bytes": len(hub.files[page.replace("b300", "b310") + "/" + extra]),
+        "sha256": hashlib.sha256(hub.files[page.replace("b300", "b310") + "/" + extra]).hexdigest(), "checked": "ran",
+        "ran_on": [{"device": "Galaxy S26", "date": "2026-12-23"}]}, archives
+    assert upstream_index.problems(got) == []
+    archives["android-arm64-snapdragon"]["name"] = "another.tar.gz"
+    assert upstream_index.problems(got)
+    case("a build's Snapdragon archive is a fifth one of its entry, with the phones whose GPU ran it")
     for change in (lambda n, e: n["releases"].pop(), lambda n, e: n["upstream_releases"]["llama.cpp"].pop("b300"),
                    lambda n, e: e.update(checked="2026-12-30"), lambda n, e: android(e)["ran_on"].pop(0),
                    lambda n, e: android(e)["ran_on"][0].update(date="2026-12-19"), lambda n, e: e["archives"][1].update(bytes=1)):
@@ -806,6 +941,14 @@ def phone_weeks(temp, case):
         else:
             raise AssertionError(wrong)
     case("a request for other platforms counts the lines it leaves out; a name that is no platform and no phone is refused")
+    for wrong in ("example/m", ["example/m", 1], None, {"example/m": 1}):
+        try:
+            version_trigger.gpu_models({"devices": {"a": {"gpu_lines": wrong}}}, "a")
+        except ValueError as e:
+            assert "gpu_lines of a in ops/dashboard-v1/schedule.json: want a list of model ids" in str(e)
+        else:
+            raise AssertionError(wrong)
+    case("a phone's gpu_lines that are no list of models are refused")
     # the run with the CPU line beside: the anchor phase, nine launches and the reserve of its gate, in a night of six hours
     need = 660 + 9 * 2300 + 120
     for spare, runs in ((version_trigger.LATE_START_S, {"native"}), (21600 - need, {"t", "native"}), (21601 - need, {"native"})):
@@ -1749,6 +1892,7 @@ for _ in range(12):
         case("the move applies on the base or on the beside tree only")
         finder(temp, case)
         llama_builds(temp, root, prepare, case)
+        llama_gpu(temp, root, prepare, case)
         stopped_runs(temp, root, prepare, case)
         checked_upstream(temp, case)
         rounds(temp, root, folder, prepare, trigger, case)

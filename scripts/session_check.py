@@ -86,6 +86,7 @@ from render_dashboard import ctx_key, same_file  # noqa: E402
 import sitting_facts  # noqa: E402
 import stored_reply  # noqa: E402
 from stored_reply import read_text  # noqa: E402
+from validate_cells import is_release  # noqa: E402
 
 ALLOW_LIST = os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")
 SESSION_SCHEMA = "dashboard-job-session.v1"
@@ -1433,7 +1434,7 @@ class Check:
                 if len(c) > 1:
                     self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})",
                              beside_items[(plat, rt, tag)])
-                elif set(c) != {tag}:
+                elif not all(is_release(stamp, tag) for stamp in c):
                     self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}", beside_items[(plat, rt, tag)])
                 # a Mac beside release runs a build ops/beside-pins.json registers (the runner checks its
                 # sha256 there), so it needs its release there, as does any runtime the file names; an

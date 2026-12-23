@@ -3908,6 +3908,29 @@ def main():
        and on_cpu.returncode == 2 and "--beside <tag> runs a side build of that release" in on_cpu.stderr,
        f"beside: a GPU build of another release does not launch, and a CPU row takes no GPU build (rc {wrong.returncode}, "
        f"{(wrong.stdout + wrong.stderr).strip()[-160:]!r}; rc {on_cpu.returncode}, {on_cpu.stderr.strip()[-160:]!r})")
+    # llama.cpp's GPU line: the release's Snapdragon build runs beside the one the line names; its records say its own name
+    new_side, gp_pins = "b99999-snapdragon", json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    gp_sha = {}
+    for path in ("bin/llama-cli", "bin/llama-bench", *(f"lib/{lib}" for lib in pin["so_files"])):
+        gp_sha[path] = hashlib.sha256(f"{new_side} {path}".encode()).hexdigest()
+        os.makedirs(os.path.dirname(os.path.join(dev, "engines", new_side, path)), exist_ok=True)
+        with open(os.path.join(dev, "engines", new_side, path), "w") as fh:
+            fh.write("sha256=" + gp_sha[path])
+    gp_pins["llama.cpp"][new_side] = {"engine_version": new_side, "llama_bench_sha256": gp_sha["bin/llama-bench"],
+                                      "llama_cli_sha256": gp_sha["bin/llama-cli"],
+                                      "so_files": {lib: gp_sha[f"lib/{lib}"] for lib in pin["so_files"]}}
+    gp_path, cells_gp = os.path.join(tmp, "engine-pins.gpu-beside.json"), os.path.join(tmp, "gpu-beside.cells")
+    json.dump(gp_pins, open(gp_path, "w"))
+    gp_row = f"android llama.cpp fake/gguf short-chat runs=1 backend=gpu engine-build=b11469-snapdragon file={gguf_model}"
+    with open(cells_gp, "w") as fh:
+        fh.write(gp_row + "\n" + gp_row.replace("b11469-snapdragon", new_side) + " beside=b99999\n")
+    errors, _ = validate_cells.validate_file(cells_gp)
+    schedule([88.5, 88.8])
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-gpu-beside", BENCH_RAW_ROOT=side_raw, BENCH_TEST_PINS=gp_path), cells_gp)
+    got = sorted((r["engineVersion"], r["conditions"].get("engineBuild"), "__besideb99999_" in os.path.basename(p))
+                 for p, r in records(os.path.join(side_raw, "selftest-gpu-beside", "app-path-android"), "llama.cpp-gpu_"))
+    ok(not errors and rc == 0 and got == [("b11469-snapdragon", "b11469-snapdragon", False), (new_side, new_side, True)],
+       f"beside: a llama.cpp GPU line's release runs by its Snapdragon build, in a capture of its own (rc {rc}, got {got}, {errors})")
     # the marker counts only while the program cache is there: a later sitting reads warm (marker
     # and cache), and a removed side dir (the marker left behind) reads firstEver again
     with open(cells_s, "w") as fh:

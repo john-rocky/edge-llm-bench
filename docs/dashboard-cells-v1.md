@@ -283,6 +283,9 @@ on another folder's part, or of a beside run that does not say it, stands with t
 comparison of versions (`scripts/run_flags.py` `told_words`), and a release without a CPU part for the phone is flagged
 `no-cpu-part-for-this-phone`.
 
+llama.cpp's GPU lines stand in lists that are full, so they take none by themselves. A phone in `ops/dashboard-v1/schedule.json`
+names the models whose GPU lines do: `"gpu_lines": ["unsloth/Qwen3-1.7B-GGUF"]`, in each of its lists that has such a line.
+
 The beside line is measured in the same capture session as the pinned line, so the two rows never pool across sessions. On the
 Mac, `scripts/bench_matrix_mac.sh` runs an ExecuTorch beside line with that release's runners
 (`BENCH_EXECUTORCH_TAG=<tag>`: `.build/executorch-<tag>[-<backend>]/`) into its own capture file (`…_beside<tag>`),
@@ -349,7 +352,8 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
   once).
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
-a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`
+a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`, and on a llama.cpp GPU line
+its Snapdragon build, `engine-build=<tag>-snapdragon beside=<tag>`, whose records say `<tag>-snapdragon`
 (`validate_cells.py` and `run_cell.py` refuse anything else): `android/bench/run_campaign.py` runs it from
 `{ENGINES_DIR}/<build>` like any side build, its captures get a name of their own (`capture_stem` … `__beside<tag>`),
 and the session's pin check stamps the tag only when the tools and every `so_files` library match that build's
@@ -359,7 +363,8 @@ them apart) and the entry is of that release (`engine_version`). `conditions.eng
 `scripts/version_trigger.py` writes the beside lines of a new release on a person's word ([releases/README.md](../releases/README.md),
 "Version trigger"). On the phones every line of the weekly table gets one, and every `native-benchmark-1024x256` line of the
 other lists of a phone's week, whatever the list and the model; the stress list, the NPU lines and the text lines of the
-other lists wait for the pin move. A line that a phone has no time for in its week has
+other lists wait for the pin move. llama.cpp's GPU lines get theirs in any list of a phone's week but the stress list, the
+text lines too, for the models that the phone names in `gpu_lines`. A line that a phone has no time for in its week has
 `exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
 anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
 takes its beside lines out; the records stay.

@@ -473,6 +473,25 @@ class Dashboard(unittest.TestCase):
                 errors = [e for e in validate_cells.validate_file(path)[0] if "context-was" in e]
                 self.assertEqual(not errors, good, errors)
 
+    def test_a_llama_cpp_gpu_build_beside_the_pin_has_a_cell_of_its_own(self):
+        task, line = "long-context-1024-gen256", "android llama.cpp org/gguf long-context-1024-gen256 backend=gpu file=g.gguf engine-build="
+        rows = [row(20.0, runtime="llama.cpp-gpu", model_id="org/gguf", minute=m) for m in range(3)]
+        rows += [row(90.0, runtime="llama.cpp-gpu", model_id="org/gguf", minute=10 + m) for m in range(3)]
+        for m, r in enumerate(rows):
+            new = m > 2
+            r.update(engine_version="b300-snapdragon" if new else "b100-snapdragon", task=task, model_file="g.gguf",
+                     source=f"{r['campaign']}/app-path-android/llama.cpp-gpu_org_gguf_{task}{'__besideb300' if new else ''}_t{m}.json")
+        # runs of the new build that no line beside asked for: not the pinned build's numbers either
+        rows += [dict(rows[-1], timestamp=rows[-1]["timestamp"].replace(":12:", f":2{m}:"),
+                      source=rows[0]["source"].replace("_t0.", f"_t9{m}.")) for m in range(4)]
+        cells = f"{line}b100-snapdragon\n{line}b300-snapdragon beside=b300\n"
+        out = self.render(cells, rows)[0]
+        self.assertEqual({arm: c["decode_tps"] for (arm, model), c in out.items() if arm.startswith("llama.cpp-gpu")},
+                         {"llama.cpp-gpu": 20.0, "llama.cpp-gpu b300": 90.0})
+        claims = {("android", "llama.cpp-gpu", "org/gguf"): [("b300", {}), ("b200", {})]}
+        self.assertEqual([render_leaderboard.beside_label(r, "android", (claims, {})) for r in (rows[0], rows[-1])],
+                         ["llama.cpp-gpu", "llama.cpp-gpu b300"])
+
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
         # 2026-10-07 Pixel 8a: llama.cpp on the A715 cores (taskset f0), policy4 capped from

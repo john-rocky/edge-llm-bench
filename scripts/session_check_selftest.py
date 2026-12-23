@@ -1222,6 +1222,7 @@ def beside_stamp_cases(tmp, raw, hist):
     os.remove(os.path.join(bp, jsonl_of(cell("llama.cpp", LLAMA_MODEL, LLAMA))))
     for pinned_stamp, beside_stamps, expected in (
             (et_pin, [beside_tag] * 4, set()),
+            (et_pin, [beside_tag + "-snapdragon"] * 4, set()),      # as a llama.cpp GPU build of the release says it
             (et_pin, [et_pin] * 4, {"engine-stamp"}),
             # the pinned build's stamp in the middle of the other's launch: two builds at work at one time
             (et_pin, [beside_tag] * 3 + [et_pin], {"engine-stamp", "launches-overlap"}),

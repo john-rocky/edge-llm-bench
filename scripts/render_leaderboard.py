@@ -2086,12 +2086,13 @@ def structural_exclusions():
 def beside_label(r, plat, beside):
     """The line a record goes to: "<runtime> <tag>" when a beside= cell claims its release on the record's device,
     else its runtime. beside = (claims, device keys) from beside_tags()."""
+    from validate_cells import is_release
     claims, keys_of = beside
-    tag = r.get("engine_version") or ""
     keys = keys_of.get(r["device"], ())
-    on = [eo for t, eo in claims.get((plat, r["runtime"], r["model_id"]), ()) if t == tag]
     # the same rule as the dashboard (render_dashboard.exclusion): a beside line excluded on this device claims nothing
-    return f"{r['runtime']} {tag}" if any(not any(k in eo for k in keys) for eo in on) else r["runtime"]
+    on = [t for t, eo in claims.get((plat, r["runtime"], r["model_id"]), ())
+          if is_release(r.get("engine_version"), t) and not any(k in eo for k in keys)]
+    return f"{r['runtime']} {on[0]}" if on else r["runtime"]
 
 
 def beside_tags():
