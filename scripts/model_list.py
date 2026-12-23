@@ -950,7 +950,7 @@ def cuts_unscheduled(paths: list[Path]) -> list[str]:
 # the one place that says which models, in which order, with which files; nothing else picks a file for it.
 WEEK = {"android": ("ddp-weekly-v1", ("litert-lm", "llama.cpp")),
         "ios": ("ddp-iphone-weekly-v1", model_files.RUNTIMES),
-        "mac": ("mac-weekly-v1", model_files.RUNTIMES)}  # its file is written by scripts/cloud_week/mac_list.py
+        "mac": ("mac-weekly-v1", model_files.RUNTIMES)}  # its text comes from scripts/cloud_week/mac_list.py
 WEEK_SETS = ("w4", "w4e8", "w4h8", "w8")  # the fewest bytes first: what a phone is given to run
 WEEK_FORCED, WEEK_TEXT, WEEK_SHORT = "native-benchmark-1024x256", "long-context-1024-gen256", "short-chat"
 WEEK_FULL = 2  # so many models, from the first, also have the real text and the short prompt on the cloud Android phones
@@ -1340,6 +1340,8 @@ def generated(d: dict, known: dict | None = None, fetch: bool = False) -> dict[P
     out.update(android_cuts(d))
     out.update(k_rungs(d))
     out.update(long_inputs.lists(d, sys.modules[__name__]))
+    from cloud_week import mac_list   # it reads this module
+    out[ROOT / "matrices" / mac_list.CELLS.name] = mac_list.text(d)
     return out
 
 

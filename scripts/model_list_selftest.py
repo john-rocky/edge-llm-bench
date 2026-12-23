@@ -349,7 +349,8 @@ def choose_cases(d: dict) -> None:
 def extra_runtime_cases(d: dict, root: Path) -> None:
     """Use a real checked set, a small Hub and the usual answer-record loader and cell validator."""
     m = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-0.6B"))
-    m["week"].pop("also")   # its answers stand with the real records
+    m.pop("week")   # the answers of its `also` stand with the real records
+    m.pop("retired", None)
     d = {**d, "models": [m]}
     lit, gguf_file, mlx_file = [ml.pick(m, "w8", r) for r in mf.RUNTIMES]
     known = json.loads(mf.BITS_FILE.read_text())
@@ -601,7 +602,8 @@ def schedule_cases(d: dict, outputs: dict) -> None:
     old = next(m for m in more["models"] if m["id"] == "lfm3-1.7b")
     for n in range(8):
         new = copy.deepcopy(old)
-        new.update(id=f"new-{n}", name=f"New {n}", base=f"example/New-{n}", released="2020-01-01")
+        new.update(id=f"new-{n}", name=f"New {n}", base=f"example/New-{n}", released="2020-01-01", weekly_round=True)
+        new.pop("retired", None)
         for f in new["files"]:
             f["repo"] = f"example/new-{n}-{f['runtime'].replace('.', '')}"
         more["models"].append(new)
@@ -634,11 +636,22 @@ def schedule_cases(d: dict, outputs: dict) -> None:
        (True, True, True, True), "a new file's size is added under the name it has on the phone")
 
 
+def followed(d: dict) -> dict:
+    """The list with the models that cases are built on in the weekly round, also when ./bench track has stopped one of them."""
+    d = copy.deepcopy(d)
+    for m in d["models"]:
+        if m["id"] in ("qwen3.5-0.8b", "qwen3-0.6b", "lfm3-1.7b", "qwen3.8-27b"):
+            m.pop("retired", None)
+            m["weekly_round"] = True
+    return d
+
+
 def rung_cases(d: dict) -> None:
     kept = {repo: files for where in ("android", "ios")
             for repo, files in json.loads((ml.ROOT / "matrices" / f"{ml.WEEK[where][0]}.files.json").read_text()).items()}
-    with patch.object(ml, "mlx_folder", lambda repo, revision: kept[repo]):  # the tests read no network
-        rung_cases_on(d)
+    some = next(iter(kept.values()))    # for a model that `followed` brings back: the stored tables have no folder of it
+    with patch.object(ml, "mlx_folder", lambda repo, revision: kept.get(repo, some)):  # the tests read no network
+        rung_cases_on(followed(d))
 
 
 def rung_cases_on(d: dict) -> None:
@@ -827,7 +840,8 @@ def also_cases(d: dict, small: dict) -> None:
     eq([x for x in job({"set": {"android": "w8"}, "also": {"android": [one]}})["rows"] if " executorch " in x], [],
        "week also: no row in a job with other bits")
     eq([x for w in ("mac", "ios") for x in job({}, w)["rows"] if " executorch " in x], [], "week also: android alone")
-    tables = {p.name: t for p, t in ml.generated(d).items() if one["file"].split("/")[1] in t}
+    with patch.object(ml, "mlx_folder", lambda repo, revision: {}):    # of a model that `followed` brings back; the others are stored
+        tables = {p.name: t for p, t in ml.generated(d, fetch=True).items() if one["file"].split("/")[1] in t}
     eq(sorted(tables), ["ddp-weekly-v1.cells", "ddp-weekly-v1.files.json"], "week also: the file stands in the cloud week's list alone")
     entry = json.loads(tables["ddp-weekly-v1.files.json"])[row.split()[2]][one["file"].split("/")[1]]
     eq((entry["repo"], entry["revision"], entry["sha256"], entry["tokenizer"], entry["made_from"]["repo"]),
@@ -909,11 +923,13 @@ def week_cases(d: dict) -> None:
     """The weekly run is read from the list alone: a model added there is in the next one, in its place, with its files."""
     place_cases()
     onchange_cases(d)
-    order = ["qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7b"]
+    d = followed(d)
+    order = [i for _, i in sorted((ml.week_plan(m)["order"], m["id"]) for m in d["models"] if "order" in ml.week_plan(m))]
     for where in ml.WEEK:
         got = ml.week(where, d)
         names = [j["model"] for j in got["jobs"]]
-        eq([n for n in names if n in order], [n for n in order if n in names], f"week {where}: the numbered models stand first, in order")
+        first = [n for n in order if n in names]
+        eq(names[:len(first)], first, f"week {where}: the numbered models stand first, in order")
         eq(sorted(names + [x["model"] for x in got["not_yet"]]), sorted(m["id"] for m in d["models"] if not m.get("retired")),
            f"week {where}: every model has a job or a reason")
         eq([j["label"] for j in got["jobs"] if len(j["label"]) > ml.WEEK_LABEL or not j["files"] or not j["rows"]], [],
@@ -932,9 +948,9 @@ def week_cases(d: dict) -> None:
     old = next(m for m in d["models"] if m["id"] == "lfm3-1.7b")
     late = {**copy.deepcopy(old), "id": "new-model-1b", "name": "New Model 1B", "base": "example/New-Model-1B", "released": "2099-01-01",
             "why": ["named"]}
-    late.pop("week")
+    late.pop("week", None)
     more = {**d, "models": [*d["models"], late]}
-    numbered = {m["id"] for m in d["models"] if "week" in m}
+    numbered = {m["id"] for m in d["models"] if "order" in ml.week_plan(m)}
     for where in ml.WEEK:
         names = [j["model"] for j in ml.week(where, more)["jobs"]]
         eq(names.index("new-model-1b"), len([n for n in names if n in numbered]), f"week {where}: a new model is the first after the numbered ones")
@@ -979,7 +995,7 @@ def week_cases(d: dict) -> None:
         count("android", " llama.cpp ", " native-benchmark-")], [{"4"}, {"4"}, {"4"}, {"4"}, {"3"}],
        "week: three starts of each side count, and one more where the first does not")
     second = {(where, j["model"]): j["second"] for where in ml.WEEK for j in ml.week(where, d)["jobs"] if j["second"]}
-    eq([key for key in second], [("android", "qwen3.5-0.8b"), ("android", "lfm3-1.7b")],
+    eq(sorted(second), [("android", "lfm3-1.7b"), ("android", "qwen3.5-0.8b")],
        "week: two models have a second job, on the cloud Android phones alone")
     words = lambda row: [w for w in row.split()[1:] if w.startswith(("litert-lm", "llama.cpp", "backend=", "file=", "pair="))]  # noqa: E731
     eq([" ".join(words(x)) for x in second["android", "lfm3-1.7b"]["rows"]], [
@@ -1001,7 +1017,8 @@ def week_cases(d: dict) -> None:
     eq((here, [x for x in next(j for j in ml.week("android", d)["jobs"] if j["model"] == "qwen3-0.6b")["rows"] if "Q4_0" in x] != []),
        ([], True), "a set of cloud_sets has its rows in the cloud phones' week, none in the table of the phones here")
     wrong = {**d, "models": [{**m, "cloud_sets": ["w8"]} if m is small else m for m in d["models"]]}
-    eq(sum("cloud_sets" in e for e in ml.check(wrong)), 1, "check stops a set of cloud_sets that no cloud week runs")
+    with patch.object(ml, "week_file_table", lambda *_: ""):    # the stored tables have no folder of a model that `followed` brings back
+        eq(sum("cloud_sets" in e for e in ml.check(wrong)), 1, "check stops a set of cloud_sets that no cloud week runs")
     eq(ml.week_errors(d), [], "week: the list's own places are right")
     for bad, what in ((True, "true"), ({"skip": "x", "order": 99}, "skip beside a place"), ({"order": 0}, "place 0"),
                       ({"set": {"ios": "w5"}}, "a set of no list"), ({"files": {"mac": ["example/none"]}, "note": "x"}, "a file that is not listed"),
