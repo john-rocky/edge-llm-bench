@@ -858,13 +858,16 @@ class Road:
                     raise Held(f"{name} is not the file the patch was made from")
             self.beside_only(rel, tip, tree, set(blobs))
             phones = [p["display"] for p in request["beside"]["phones"].values() if p["lines"]]
+            # every release gets the same sentences: a number stands behind a colon, a version behind the name of its runtime
             message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
-                       f"{plural(request['beside']['twins'], 'line')} in {plural(len(request['beside']['files']), 'file')}"
-                       + (f", for {', '.join(phones)}" if phones else "") + f". Each runs {rel.version} in the same session as the "
-                       f"pinned line before it. The pins, the pinned lines and\ntheir numbers do not change; `scripts/release_road.py "
-                       f"drop {rel.release}` takes the lines out again.\nChecks on this change: {checks['passed']} of {checks['total']} passed"
-                       + ("" if not checks["failed"] else "; the others fail without it too" if not checks.get("unsteady") else
-                          f"; not steady, with it or without: {', '.join(row['step'] for row in checks['unsteady'])[:300]}") + ".\n")
+                       f"Lines: {request['beside']['twins']}. Files: {len(request['beside']['files'])}.\n"
+                       + "".join(f"Phone: {phone}\n" for phone in phones) +
+                       f"The {rel.runtime} {rel.version} lines run in the same session as the pinned lines before them. The pins, the pinned\n"
+                       "lines and their numbers do not change. This takes the lines out again:\n"
+                       f"python3 scripts/release_road.py drop {rel.release}\n"
+                       f"Checks on this change: {checks['passed']} passed, all: {checks['total']}.\n"
+                       + ("" if not checks["failed"] else "The others fail without it too.\n" if not checks.get("unsteady") else
+                          "".join(f"Not steady, with it or without: {row['step']}\n" for row in checks["unsteady"])))
             return self.commit(tip, index, message, tmp)
 
     def builds_to_drop(self, rel, tip, files):
@@ -1100,8 +1103,8 @@ class Road:
                 lines = sum(map(len, found.values()))
                 gone = [label for labels in builds.values() for label in labels]
                 commit = self.commit(tip, index, (
-                    f"Weekly lists: {rel.runtime} {rel.version} no longer runs beside the pin\n\n{why[:1].upper() + why[1:]}.\n"
-                    f"{plural(lines, 'line')} out of {plural(len(found), 'file')}; the pinned lines and the records do not change.\n"
+                    f"Weekly lists: {rel.runtime} {rel.version} no longer runs beside the pin\n\nThe reason ({rel.runtime}): {why}.\n"
+                    f"Lines: {lines}. Files: {len(found)}. The pinned lines and the records do not change.\n"
                     + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
             self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
             if self.send(rel, commit, tip, "dropped", by=by, why=why, lines=lines):

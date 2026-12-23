@@ -298,7 +298,8 @@ def word(w):
     assert git(w.top, "rev-parse", "HEAD") == w.tip and f"beside={NEW}" in (w.top / CELLS).read_bytes().decode()
     assert w.state["steps"]["landed"]["by"] == "Somebody" and w.state["person"] is None
     message = git(w.origin, "log", "-1", "--format=%B", "main")
-    assert message.startswith(f"Weekly lists: litert-lm {NEW} beside the pinned {OLD}") and "2 of 3 passed; the others fail without it too" in message
+    assert message.startswith(f"Weekly lists: litert-lm {NEW} beside the pinned {OLD}"), message
+    assert "Checks on this change: 2 passed, all: 3.\nThe others fail without it too." in message, message
     tip = w.tip
     assert "as before" in w.tick() and w.tip == tip
 
@@ -387,7 +388,7 @@ def chance_switch(w):
     put(w.folder, "request/REQUEST.json", request)
     said = w.tick()
     assert w.beside() == 3 and "2 of 3 checks passed" in said, said
-    assert "2 of 3 passed; not steady, with it or without: sometimes." in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "2 passed, all: 3.\nNot steady, with it or without: sometimes" in git(w.origin, "log", "-1", "--format=%B", "main")
 
 
 @case()
@@ -751,7 +752,8 @@ def drop(w):
     assert git(w.origin, "rev-parse", "main^") == tip and w.on_main(CELLS) == before + "\r\n" + LINE + "\n"      # the list's own end of line
     assert git(w.origin, "diff", "--name-only", tip, "main").split() == [rr.PINS, CELLS] and w.on_main(rr.PINS) == pins
     message = git(w.origin, "log", "-1", "--format=%B", "main")
-    assert message.startswith(f"Weekly lists: litert-lm {NEW} no longer runs beside the pin") and "It answers nonsense." in message
+    assert message.startswith(f"Weekly lists: litert-lm {NEW} no longer runs beside the pin"), message
+    assert "The reason (litert-lm): it answers nonsense.\nLines: 3. Files: " in message, message
     assert f"Its builds go too, no record names them: {NEW}, {NEW}-pregpu." in message
     assert git(w.top, "rev-parse", "HEAD") == w.tip and w.state["closed"] == "taken out: it answers nonsense"
     tip = w.tip
