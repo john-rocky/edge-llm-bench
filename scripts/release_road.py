@@ -27,10 +27,11 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
   land     the beside patch onto origin/main, as one commit, made without a working tree, and by 20:25 or after the night
            (the evening step sends the builds of the lists it finds at its start; evening()). It lands only when every file it
            changes is still byte for byte the one it was made from, when the change adds nothing but lines beside the pin and
-           the new release's own builds (only_beside), and when no other prepared pin move still waits
-           (pending_moves). Commits that touch only results/ in between change nothing of that; after any other commit the
-           patch is made again there: the same bytes keep the word and are checked again on that tree, other bytes are a new
-           request. The firing's line then says what went on, how many lines, by whom, the checks, and how to take it out
+           the new release's own builds (only_beside), and when each other prepared pin move that still waits (pending_moves)
+           goes on after it as it does without it. Nothing is pushed in the hours that no_push names. Commits that touch only
+           results/ in between change nothing of that; after any other commit the patch is made again there: the same bytes keep
+           the word and are checked again on that tree, other bytes are a new request. The firing's line then says what went on,
+           how many lines, by whom, the checks, and how to take it out
   follow   how the first nights went. Lines that failed on every phone in its first two nights, or a build that kept a phone's
            list from running on two nights, are taken out again (lines a person put there: the line asks the person)
   numbers  NUMBERS.md in the request: old against new per phone and model, by the one rule the page has too (changed.py). The word
@@ -53,7 +54,9 @@ STATE.json is what a person has to do now, or null.
 
 Keys of ops/local-paths.json it reads: page_host, page_host_dir, page_host_quiet, mac_timing_lock (git and the reading of the
 numbers wait while that file holds a line), pending_moves (a folder of <name>.ready files, each naming a prepared patch, with
-<name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter, checks_at_once.
+<name>.landed or <name>.restored beside it once it is on main or taken back), version_exporter, checks_at_once, no_push (a list
+of "Sunday 10:00-12:00", for every week, and of ["YYYY-MM-DD HH:MM", "YYYY-MM-DD HH:MM"]: from the first to the second nothing is
+pushed, in this computer's time).
 
 Exit codes: 0 every release is as far as it can go by itself; 1 something new is held (the line says what); 2 usage.
 """
@@ -92,6 +95,7 @@ NAMED_REL = os.path.join(STATES_REL, "named.json")      # the build of llama.cpp
 FOUND = "found on main"             # not by this script's push: it never takes such lines out by itself
 SWITCH_BUILDS = (PINS, MAC_PINS)    # where the switch may add the new release's own builds, beside its lines
 NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")      # of no_push, whatever this computer's language
 TRIES = 3                       # the first and two more for one cause, then a person
 A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
@@ -553,6 +557,17 @@ class Road:
         out["checks_at_once"] = doc.get("checks_at_once", 1)
         if type(out["checks_at_once"]) is not int or not 1 <= out["checks_at_once"] <= 64:
             raise Held("checks_at_once in ops/local-paths.json is no number from 1 to 64", person=True)
+        try:
+            out["no_push"] = []
+            for hours in doc.get("no_push", []):
+                week = re.fullmatch(rf"({'|'.join(DAYS)}) (\d\d:\d\d)-(\d\d:\d\d)", hours) if isinstance(hours, str) else None
+                begins, ends = (datetime.datetime.strptime(at, "%H:%M" if week else "%Y-%m-%d %H:%M") for at in (week.groups()[1:] if week else hours))
+                if begins >= ends:
+                    raise ValueError
+                out["no_push"].append((week and DAYS.index(week[1]), begins, ends))
+        except (TypeError, ValueError):
+            raise Held('no_push in ops/local-paths.json is no list of "Sunday 10:00-12:00" or ["YYYY-MM-DD HH:MM", "YYYY-MM-DD HH:MM"], '
+                       "the first before the second", person=True) from None
         folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
         for key, form in (("page_host", r"[A-Za-z0-9][A-Za-z0-9._@-]*"), ("page_host_dir", folder),
                           ("page_host_quiet", r"(?:/[A-Za-z0-9._-]+)+")):
@@ -1044,36 +1059,56 @@ class Road:
                 return begins, ends, time_of(min(firings)) + datetime.timedelta(days=1)
         return None
 
+    def quiet_hours(self):
+        for day, begins, ends in self.paths["no_push"]:
+            if day is not None:         # every week on that day
+                if now().weekday() != day:
+                    continue
+                begins, ends = (datetime.datetime.combine(now().date(), at.time()) for at in (begins, ends))
+            if begins <= now() < ends:
+                raise Waits(f"held: nothing is pushed from {begins:%m-%d %H:%M} to {ends:%m-%d %H:%M} (no_push in ops/local-paths.json); "
+                            "tried again at the first tick after it")
+
     def hold_landing(self, rel, tip):
-        """No line goes onto main while a prepared move waits, whatever that move changes, nor between an evening step and the
-        last firing of its night."""
+        """No line goes onto main between an evening step and the last firing of its night, nor in hours without a push, nor while
+        a prepared move waits whose patch does not provably go on after the lines as it does now."""
+        self.quiet_hours()
         night = self.evening(rel, tip)
         if night:
             begins, ends, first = night
             raise Waits(f"held: too late for the evening step of {begins:%m-%d %H:%M}, which sends the builds of this night; with these lines "
                         f"on main the night would leave their lists out. They go onto main at the first tick from {ends:%m-%d %H:%M} on, "
                         f"and run from the night of {first:%m-%d %H:%M}")
-        for name, _, until in self.waiting():
-            raise Waits(f"held: {name} waits to go onto main{until}, and no line goes in before that is decided; tried again at the next tick")
+        moves = self.waiting()
+        if moves:
+            with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
+                lines = self.goes_on(tip, os.path.join(rel.request_dir, "beside.patch"), tmp, "lines")
+            if lines and lines[0] == 0:     # else main changed these lists: the patch is made again there first
+                self.hold_moves(rel, moves, tip, lines[1], "with")
 
     def hold_drop(self, rel, tip, commit):
         """Lines go out while a prepared move waits only when its patch provably goes on after COMMIT as it does on TIP."""
-        for name, patch, until in self.waiting():
+        self.quiet_hours()
+        self.hold_moves(rel, self.waiting(), tip, commit, "without")
+
+    def hold_moves(self, rel, moves, tip, tree, how):
+        """Held unless the patch of each of the MOVES goes onto TREE, main WITH these lines or WITHOUT them, as it goes onto TIP."""
+        for name, patch, until in moves:
             if not os.path.isfile(patch):
                 raise Waits(f"held: {name} waits to go onto main{until} and {'its patch was not found' if patch else f'{name}.ready has no line `patch FILE`'}, so whether it still applies "
-                            "without these lines is unknown; tried again at the next tick")
+                            f"{how} these lines is unknown; tried again at the next tick")
             with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
-                alone, after = self.goes_on(tip, patch, tmp, "alone"), self.goes_on(commit, patch, tmp, "after")
+                alone, after = self.goes_on(tip, patch, tmp, "alone"), self.goes_on(tree, patch, tmp, "after")
                 if alone and after and after[0] <= alone[0]:
                     try:        # and the two together are the move and these lines, nothing else, whichever comes first
-                        self.beside_only(rel, after[1], alone[1])
+                        self.beside_only(rel, *((after[1], alone[1]) if how == "without" else (alone[1], after[1])))
                     except Held as e:
-                        log(f"{rel.name}: {name} without these lines: {e}")
+                        log(f"{rel.name}: {name} {how} these lines: {e}")
                     else:
-                        log(f"{rel.name}: the waiting move {name} still goes on without these lines")
+                        log(f"{rel.name}: the waiting move {name} still goes on {how} these lines")
                         continue
             raise Waits(f"held: {name} waits to go onto main{until} and " +
-                        ("would no longer apply without these lines" if alone else "does not apply to main as it is, so nothing can be proved")
+                        (f"would no longer apply {how} these lines" if alone else "does not apply to main as it is, so nothing can be proved")
                         + "; tried again at the next tick, on main once it is decided")
 
     @staticmethod

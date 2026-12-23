@@ -159,17 +159,26 @@ without a person, then ends. It can be started at any time and twice. Its state 
 ```sh
 ./bench release-road tick [--dry-run]
 ./bench release-road status
-./bench release-road drop RELEASE --why "what is wrong with it"
+./bench release-road drop RELEASE --why "what is wrong with it" [--platform android]
 ./bench release-road retry RELEASE
+./bench release-road take llama.cpp-b13642
 ```
 
-1. It reads the release index and the pins on origin/main, and the newest named releases of the other runtimes.
+1. It reads the release index and the pins on origin/main, the newest named releases of ExecuTorch and MLX, and llama.cpp's
+   releases. A runtime gets one new version a week: while one is beside the pin for less than seven days, a newer one waits.
+   Of llama.cpp that is its newest named release or, when it has named none for seven days, its newest build that is a day
+   old and has its files; several come out a day. `take` names the build that comes next, and that one does not wait.
 2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
 3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
    `beside_auto` is on in this checkout's own `ops/autopilot/switch.local.json`. The switch covers less than a person
    can: every check of the workflow ran and passed (one that is red by chance, with the lines or without them, counts for
    nothing), and the change adds lines with `beside=` and that release's own builds, nothing else. No pinned line, pin,
-   build of another release or ranking changes. A pin moves only by a person's word.
+   build of another release or ranking changes. A pin moves only by a person's word. The switch is `true`, or a list of
+   names: `["android"]`, `["android:pixel8a", "windows"]`; the platforms are android, iphone, mac, windows and linux, and a
+   phone is its key in `ops/dashboard-v1/schedule.json`. A phone that is not named stands in the `exclude-on=` of each new
+   line. A longer list counts from the next version on, or for this one after `drop` and `retry`. A name that is not known
+   lands nothing, and the line in the ledger says so. Lines that need a step by hand before the push (the Mac's) are a
+   request of their own, with a person's word, once the phones' lines are on main.
 4. Main moves all day. Commits that touch only `results/` change nothing. After any other commit the patch is made again:
    the same bytes keep their word and are checked again there, other bytes are a new request.
    The checkout the nights use follows a landing, unless the weekly job would not start with what is on main then.
@@ -190,11 +199,11 @@ A LiteRT-LM release that only some platforms have starts for those at once. When
 release gets a second state, `logs/releases/RELEASE-round2`, with its own request, checks, word and landing: the lines
 of the platforms that came later, and the patch that moves the pin once every platform has the release. The first
 round's lines are followed and compared meanwhile; the word about the pin is asked only when every platform has it.
-`drop RELEASE` takes the lines of all rounds out. A round that has nothing to run is prepared again only after main
-changed outside `results/`.
+`drop RELEASE` takes the lines of all rounds out, with `--platform mac` those of one platform alone.
+A round that has nothing to run is prepared again only after main changed outside `results/`.
 
-While another prepared pin move waits (`pending_moves` below), no line goes onto main. Lines are taken out
-then only when it is proved that the waiting patch still applies without them.
+While another prepared pin move waits (`pending_moves` below), lines go onto main, or out of it, only when it is
+proved that the waiting patch applies after that as it does before, and that the two together change nothing more.
 
 Every start writes one line into `logs/dashboard-job/ledger.tsv` (device `release-road`). A push is named there with its
 lines, its checks and the command that takes it out. A step that fails is tried again at the next two starts, then it
@@ -209,6 +218,7 @@ Keys of the untracked `ops/local-paths.json`, all optional:
 | `checks_at_once` | how many steps of the checks run side by side there, a number from 1 to 64; without it one after the other |
 | `mac_timing_lock` | a file here: while it holds a line, git and the reading of numbers wait |
 | `pending_moves` | a folder of prepared pin moves: `NAME.ready` with the lines `patch FILE` and, when it has a day, `monday YYYY-MM-DD` (or a JSON object of the two), and `NAME.landed` or `NAME.restored` once it is on main or taken back |
+| `no_push` | hours in which nothing is pushed, `["Sunday 10:00-12:00", ["2026-12-31 09:00", "2026-12-31 12:00"]]`: every week, or once; in this machine's time |
 | `version_exporter` | a program of your own that writes further version comparisons for the page (switch `export_versions`) |
 
 `ops/dashboard-v1/com.edge-llm-bench.release-road.plist.template` starts it every half hour. A start with nothing to do

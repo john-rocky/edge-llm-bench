@@ -337,7 +337,7 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `page_repo` | the page repo to build and commit | none: the page step is skipped |
 | `ddp_weekly` | the job's weekly Developer Device Platform sitting runs (§9) | no lab-unit sitting, by `auto` or by the unit's key |
 | `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start, by the job or by `./bench autopilot` (its plan's count, before any is billed) | 0: no session starts, and nothing asks the cloud service for a sign-in |
-| `beside_auto` | the release road puts a new release's lines beside the pin onto `main` by itself (`releases/README.md`, "The release road"); it needs `push_bench` too | each new release waits for a person's `version-trigger approve` |
+| `beside_auto` | the release road puts a new release's lines beside the pin onto `main` by itself (`releases/README.md`, "The release road"): `true`, or a list of platforms and phones (`["android:pixel8a"]`); it needs `push_bench` too | each new release waits for a person's `version-trigger approve` |
 | `export_versions` | the release road writes further version comparisons for the page | they are not written |
 
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs

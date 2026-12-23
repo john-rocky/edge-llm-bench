@@ -729,19 +729,24 @@ def prepared(w, folder, sheet, files, name="executorch-v1.6.0", form="lines", mo
 
 @case()
 def waiting_move(w):
-    """while another prepared move waits, no line goes onto main; once it is decided they do"""
+    """while another prepared move waits, no line goes onto main that its patch does not provably go on after"""
     w.switch(beside_auto=True)
     folder, sheet = w.temp / "moves", w.temp / "sheet"
     folder.mkdir()
     sheet.mkdir()
     w.paths(pending_moves=str(folder))
-    # not only a move of the same lines: any
-    prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0")})
+    # it changes a line that one of the new ones comes to stand under
+    text = w.on_main(CELLS)
+    prepared(w, folder, sheet, {CELLS: text.replace("example/excluded", "example/changed")})
     base = w.tip
     said = w.tick()
-    assert "held: executorch-v1.6.0 waits to go onto main (it lands by " in said and "no line goes in before that is decided" in said, said
+    assert "held: executorch-v1.6.0 waits to go onto main (it lands by " in said and "would no longer apply with these lines" in said, said
     assert w.tip == base and w.state["person"] is None and not w.state.get("stop") and "went onto main" not in said
     assert w.tick() == f"{NAME}: as before" and w.tip == base
+    patch = (sheet / "all.patch").read_bytes()
+    (sheet / "all.patch").write_bytes(patch.replace(b"example/excluded", b"example/nowhere"))
+    w.tick()
+    assert w.tip == base and "does not apply to main as it is, so nothing can be proved" in w.state["next"]
     prepared(w, folder, sheet, {"environment.lock.json": "{}"}, form="json")
     (sheet / "all.patch").unlink()
     w.tick()
@@ -763,6 +768,49 @@ def waiting_move(w):
     put(folder, "executorch-v1.6.0.restored", "it was not good\n")
     w.tick()
     assert w.beside() == 3
+
+
+@case()
+def move_goes_on(w):
+    """a prepared move whose patch goes on after the lines as it does without them holds nothing, and it goes on then"""
+    w.switch(beside_auto=True)
+    folder, sheet = w.temp / "moves", w.temp / "sheet"
+    folder.mkdir()
+    sheet.mkdir()
+    w.paths(pending_moves=str(folder))
+    pins = json.loads(w.on_main(rr.PINS))
+    prepared(w, folder, sheet, {"environment.lock.json": w.on_main("environment.lock.json").replace("v1.5.1", "v1.6.0"),
+                                rr.PINS: {**pins, "android_pins": {**pins["android_pins"], "executorch": "v1.6.0"}}})
+    out = w.road("tick")
+    assert "the waiting move executorch-v1.6.0 still goes on with these lines" in out and w.beside() == 3, out
+    git(w.other, "pull", "-q", "--rebase")
+    git(w.other, "apply", "--check", str(sheet / "all.patch"))
+
+
+@case()
+def no_push(w):
+    """in the hours that no_push names nothing is pushed, neither in nor out; a list that cannot be read stops the road"""
+    at = lambda hours: (datetime.datetime.now() + datetime.timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M")      # noqa: E731
+    w.switch(beside_auto=True)
+    base = w.tip
+    w.paths(no_push=[[at(-1), at(1)]])
+    said = w.tick()
+    assert "held: nothing is pushed from " in said and "no_push in ops/local-paths.json" in said and w.tip == base and w.state["person"] is None, said
+    for wrong in ("10:00", "Sunday 10:00-12:00", ["Sunday"], ["Sunday 12:00-10:00"], ["Someday 10:00-12:00"], ["Sunday 10:00-25:00"], [["10:00", "12:00"]], [[at(1), at(-1)]], [[at(-1)]], {"a": 1}):
+        w.paths(no_push=wrong)
+        assert "no_push in ops/local-paths.json is no list of" in w.tick(1) and w.tip == base, wrong
+    # every week on one day: today, and only today; a whole day, so that no hour of the test is outside it
+    today = datetime.date.today().weekday()
+    w.paths(no_push=[f"{rr.DAYS[today]} 00:00-23:59"])
+    w.road("retry", NAME)
+    assert "held: nothing is pushed from " in w.tick() and w.tip == base
+    w.paths(no_push=[*(f"{day} 00:00-23:59" for n, day in enumerate(rr.DAYS) if n != today), [at(-3), at(-1)], [at(1), at(2)]])
+    w.road("retry", NAME)
+    w.tick()
+    assert w.beside() == 3
+    tip = w.tip
+    w.paths(no_push=[[at(-1), at(1)]])
+    assert "held: nothing is pushed from " in w.road("drop", NAME) and w.tip == tip and not w.state.get("closed")
 
 
 @case()
