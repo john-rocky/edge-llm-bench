@@ -433,7 +433,8 @@ class IphoneTest(unittest.TestCase):
         launches = [{"row": name, "launch": name, "label": name, "model": "org/a", "task": "short-chat"} for name in ("first", "second", "third", "fourth")]
         record = {"metrics": {"decodeTokensPerSecond": 1.5}}
         written = {"first": [record], "second": [], "third": [record], "fourth": []}
-        said = iphone.why_not({"launches": launches}, written, {}, self.folder / "nothing here", "the time of the test is over")
+        counts = {"first": [""], "third": ["", "it did not end as it should"]}      # one run that counts is a number
+        said = iphone.why_not({"launches": launches}, written, {}, counts, self.folder / "nothing here", "the time of the test is over")
         self.assertEqual(said, {"first": "", "second": "the app ended before its first run was over", "third": "",
                                 "fourth": "the time of the test is over"})
 
@@ -486,6 +487,21 @@ class IphoneTest(unittest.TestCase):
         told = [line for line in (self.folder / "told.txt").read_text().splitlines() if iphone.release.AHEAD in line]
         self.assertEqual(told, [f"next cannot be measured on {PHONE}: {iphone.release.AHEAD}."] * 2)
         self.assertEqual(list(self.folder.glob("cloud-week-results/log/*-news-*.txt")), [], "no red job")
+
+    def test_a_row_whose_runs_do_not_count_has_no_number(self):
+        """The app wrote speeds, and both runs of one launch answered with fewer tokens than the row asks for: no page takes a number from them. The
+        run said "6 of 6 rows have a number", exit code 0. With one such run the other one is the number."""
+        def short(record):
+            return json.dumps({**record, "metrics": {**record["metrics"], "generatedTokenCount": 200}})
+        for name, files, rows, code in (("one", ["_3-0.json"], 6, 0), ("both", ["_3-0.json", "_3-1.json"], 5, 1)):
+            self.fake.damage = dict.fromkeys(files, short)
+            self.settings(name=name, results=f"results-{name}")
+            text = self.week(code=code)
+            self.assertIn(f"{rows} of 6 rows have a number, ", text)
+            doc = json.loads(next(self.folder.glob(f"results-{name}/raw/*/SESSION.json")).read_text())
+            self.assertEqual([(r["row"].split()[1], r["reason"]) for r in doc["rows_without_number"]],
+                             [("litert-lm", why := "none of its runs counts: it did not end as it should (decode-token-count-mismatch)")] if code else [])
+            self.assertIn(f"run 0001: a part is missing: {PHONE}-qwen: {why}; " if code else "run 0001: complete; ", text.splitlines()[-1])
 
     def test_no_app_of_the_pinned_release_is_published(self):
         """The iPhone then runs the newest app below it, or the oldest there is, and the run says so."""

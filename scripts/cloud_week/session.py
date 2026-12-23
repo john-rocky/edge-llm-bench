@@ -7,7 +7,9 @@ import time
 
 from settings import ROOT
 
+import build_summary
 import cloud
+import render_leaderboard as judge
 
 SCHEMA = "cloud-week-session.v1"
 
@@ -43,6 +45,12 @@ def write(folder, doc):
         json.dump(doc, fh, indent=1)
         fh.write("\n")
     os.replace(path + ".part", path)
+
+
+def why_not_counted(path, record):
+    """Why no page takes a number from this record, in words, or "" when it does: the rule for all of them (render_leaderboard.arm_row)."""
+    row = build_summary.as_csv_row(build_summary.device_row(str(path), record, {}, campaign=""))
+    return judge.why_not_counted(row, judge.on_lab_phone(row))
 
 
 def less_of(less):

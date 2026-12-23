@@ -349,9 +349,9 @@ def run(ctx, planned):
             continue
         run_ddp.write_json(os.path.join(ddp, f"session-{part['name']}.json"), document)        # cloud.py took the account's names out
         output = pathlib.Path(ddp, result["session"])
-        written, unused = take(ctx, planned, part, result["session"], document, output, out)
+        written, unused, doubts = take(ctx, planned, part, result["session"], document, output, out)
         records += [r for mine in written.values() for r in mine]
-        reasons = why_not(part, written, unused, output, result["reason"])
+        reasons = why_not(part, written, unused, doubts, output, result["reason"])
         numbers.update(reasons)
         # the platform reports one launch of a job; the records say which ones ran
         result["reason"] = "; ".join(sorted({*filter(None, reasons.values()), *(f"{name} does not count: {why}" for name, why in unused.items())}))
@@ -395,14 +395,14 @@ def belongs(record, row):
 
 def take(ctx, planned, part, session_id, document, output, out):
     """Writes the records of a job's output folder -> ({launch: its records, in the order of their runs}, {file: why it is the
-    record of no launch}). A damaged file costs its own run and no other."""
+    record of no launch}, {launch: of each run with a speed why it does not count, or ""}). A damaged file costs its own run and no other."""
     report = document.get("sessionReport") or {}
     job = next(iter(report.get("jobReports") or []), {})
     execution = next(iter(job.get("executionReports") or []), {})
     times = {f"{what}{end}Time": found.get(f"{end.lower()}Time")
              for what, found in (("session", report), ("job", job), ("execution", execution)) for end in ("Start", "End")}
     index = lab.pulled_index(output)
-    found, unused, written = [], {}, {row["launch"]: [] for row in part["launches"]}
+    found, unused, doubts, written = [], {}, {}, {row["launch"]: [] for row in part["launches"]}
     for name, path in index.items():
         if path.suffix == ".json":
             record, wrong = read_record(path)
@@ -443,10 +443,11 @@ def take(ctx, planned, part, session_id, document, output, out):
         for path, (_, record) in zip(paths, mine):
             record["conditions"]["ddp"]["gate"] = said
             lab.write_json(path, record)
+        doubts[row["launch"]] = [session.why_not_counted(path, record) for path, (_, record) in zip(paths, mine) if has_speed(record)]
         if said != "OK":
             with open(out.parent / "FLAGGED.txt", "a") as fh:
                 fh.write(f"GATE_FAIL {row['label']} {row['model']} {row['task']} first='{said}' (kept; launch {row['launch']})\n")
-    return written, unused
+    return written, unused, doubts
 
 
 def cooled(index, launch):
@@ -467,7 +468,7 @@ def gate(runs, paths):
                           capture_output=True, text=True).stdout.strip()
 
 
-def why_not(part, written, unused, output, platform_says):
+def why_not(part, written, unused, doubts, output, platform_says):
     """{row: "" when it has a number, else one sentence why it has none}"""
     index = lab.pulled_index(output)
     launches, left = part["launches"], {}
@@ -475,7 +476,7 @@ def why_not(part, written, unused, output, platform_says):
         begins = f"{row['label']}_{row['model'].replace('/', '_')}_{row['task']}_"
         left[row["launch"]] = next((f"{name} does not count: {why}" for name, why in unused.items() if name.startswith(begins)), "")
     ran = [n for n, row in enumerate(launches) if written[row["launch"]] or left[row["launch"]]]
-    empty = [(n, row) for n, row in enumerate(launches) if not any(map(has_speed, written[row["launch"]]))]
+    empty = [(n, row) for n, row in enumerate(launches) if all(doubts.get(row["launch"], []))]     # no run with a speed, or none that counts
     silent = [n for n, row in empty if n not in ran]
     stopped = memory_stops(output) if silent else 0
     out = {row["row"]: "" for row in launches}
@@ -483,6 +484,7 @@ def why_not(part, written, unused, output, platform_says):
         done, console = index.get(f"{row['launch']}.yardstick.done"), index.get(f"{row['launch']}.console.txt")
         fatal = re.findall(r"^YARDSTICK_FATAL (.*)$", console.read_text(errors="replace") if console else "", re.M)
         out[row["row"]] = (
+            f"none of its runs counts: {doubts[row['launch']][0]}" if doubts.get(row["launch"]) else
             "it ran and printed no speed" if written[row["launch"]] else
             left[row["launch"]] if left[row["launch"]] else
             fatal[-1][:200] if fatal else
