@@ -1,8 +1,12 @@
 {
-  "name": "SPIRV-Headers",
-  "version": "29981f65241605e08b0ede4cfeb999fe3b723c6a",
-  "source": "https://github.com/KhronosGroup/SPIRV-Headers",
-  "licence": "MIT-style (Khronos), in the text below",
-  "found": "libwebgpu_dawn.so",
-  "note": "libwebgpu_dawn.so records no version. The commit is the one Dawn v20260720.160313 pins (DEPS); that is the Dawn release LiteRT v2.5.0 builds against."
+ "name": "SPIRV-Headers",
+ "version": "86f980c731e62ae4eaf383d320449d71687936bf",
+ "source": "https://github.com/KhronosGroup/SPIRV-Headers",
+ "licence": "MIT-style (Khronos), in the text below",
+ "found": "libwebgpu_dawn.so",
+ "note": "libwebgpu_dawn.so records no version. It holds code that came to Dawn on 2026-10-07, so it is that version or a later one. The text is the one at the commit named here, which Dawn 47996901d43199f8ef87e8c197d4cc26f2431f11 (2026-10-07) pins.",
+ "when": {
+  "library": "libwebgpu_dawn.so"
+ },
+ "read_for": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"
 }

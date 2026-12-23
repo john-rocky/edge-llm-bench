@@ -1,9 +1,14 @@
+/rust/deps/gimli-0.31.1
+6grisu2
 N5Eigen
 Oniguruma
+PilResize
 _ZN3re2
 _ZN4absl
 absl::
 antlr4
+chartorune
+context_simple
 cpuinfo
 dawn::
 external/XNNPACK/
@@ -57,6 +62,7 @@ external/ruy/
 external/sentencepiece/
 external/tokenizers_cpp/
 flatbuffers
+gimli::read
 google/protobuf/
 kai_get_
 kiss_fft
@@ -78,3 +84,4 @@ third_party/protobuf/
 third_party/tcmalloc/
 third_party/tensorflow/
 xnn_
+xnn_qs8_vprelu_ukernel__scalar_u8

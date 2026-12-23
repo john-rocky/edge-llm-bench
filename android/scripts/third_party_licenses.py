@@ -7,12 +7,17 @@ write  reads a finished bazel build of the two tools and lists every outside rep
        and in the folders of the files that were used (a Rust crate: every licence file in it). The
        toolchain (NDK, Rust standard library), the prebuilt libraries (components named in
        release_licenses/extra/) and the GPU accelerator's own notices (--aar) are added.
+       Licence files are not all: a notice that stands only inside a compiled source file (another
+       author's part of a library) is found by reading the headers of those files, and a file of
+       LiteRT-LM that says it is a port of other code is named for a person.
 check  reads the written file and the shipped binaries. A library whose name stands in a binary and
        has no component in the file is a failure, and so is a component without a licence text.
 diff   names what a file holds that an earlier one did not: components, licence kinds, copyright lines.
 
 android/scripts/README-release-litert-lm-android.md has the commands."""
 import argparse
+from collections import Counter
+import fnmatch
 import hashlib
 import json
 import os
@@ -42,7 +47,16 @@ LINKED = (".o", ".a", ".lo", ".rlib", ".so")
 OTHER_KINDS = {"GPL": r"GNU GENERAL PUBLIC LICENSE", "LGPL": r"GNU (LESSER|LIBRARY) GENERAL PUBLIC",
                "AGPL": r"GNU AFFERO", "Creative Commons": r"Creative Commons", "EPL": r"Eclipse Public License",
                "CDDL": r"COMMON DEVELOPMENT AND DISTRIBUTION"}
-COPYRIGHT_LINE = re.compile(r"(?i)copyright\s*(\(c\)|\u00a9)|(copyright|\u00a9|\(c\))\s*(19|20)\d\d")
+COPYRIGHT_LINE = re.compile(r"(?i)spdx-filecopyrighttext:|copyright\s*(\(c\)|\u00a9)|(copyright|\u00a9|\(c\))\s*(19|20)\d\d")
+# a comment that states its own terms
+GRANT = re.compile(r"(?i)permission is hereby granted|permission to use, copy|redistribution and use in source and binary"
+                   r"|this software is provided .as-is|boost software license")
+PORTED = re.compile(r"(?i)\b(port of|ported from|adapted from|copied from|taken from|derived from|borrowed from)\b")
+SOURCES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".inc", ".inl", ".rs", ".s", ".S", ".cl")
+NOTICES_IN_SOURCES = "Notices in its source files"
+UNSETTLED = "THIRD_PARTY_LICENSES.unsettled.txt"
+MIRROR = "https://storage.googleapis.com/mirror.tensorflow.org/github.com/"
+TOOL_FILES = ("litert_lm_main", "litert_lm_advanced_main")
 
 
 class LicenseError(Exception):
@@ -226,7 +240,7 @@ def rule_facts(text):
         if urls:
             listed = re.findall(r'"([^"]+)"', urls[1])
             if listed:
-                item.setdefault("url", next((u for u in listed if "github.com" in u), listed[0]))
+                item.setdefault("url", next((u for u in listed if u.startswith("https://github.com/")), listed[0]))
         facts[match[1]] = item
     return facts
 
@@ -240,7 +254,7 @@ def version_and_source(repository, facts):
     crate = crate_of(repository)
     if crate:
         return crate[1], f"https://crates.io/crates/{crate[0]}/{crate[1]}"
-    url = facts.get("url") or facts.get("remote", "")
+    url = (facts.get("url") or facts.get("remote", "")).replace(MIRROR, "https://github.com/")
     version = facts.get("commit") or facts.get("tag") or facts.get("version")
     if not version:
         match = re.search(r"/(?:archive|releases/download)/(?:refs/tags/)?([^/]+?)(?:\.tar\.[a-z0-9]+|\.zip)?(?:/|$)", url)
@@ -287,16 +301,144 @@ def notice_in(path):
     raise LicenseError(f"{path}: no comment block with a copyright line")
 
 
-def read_extra(root):
-    """release_licenses/extra/<name>/: COMPONENT.json and the licence files beside it."""
-    components = []
-    for folder in sorted((root / "extra").glob("*")):
+def read_extra(root, build=None):
+    """release_licenses/extra/<name>/: COMPONENT.json and the licence files beside it.
+    "when" keeps an entry to the builds it is true of: "tags", "uses" (a compiled file's path), "rust"
+    (the toolchain's version), "library" (a prebuilt library of the checkout). "read_for" is the sha256
+    of the library the version was read from: with another one the entry says the version is not known.
+    BUILD: {"tag", "used", "rust", "libraries": {name: sha256}}; without it every entry."""
+    found = []
+    for folder in (root / "extra").glob("*"):
         facts = json.loads(read_text(folder / "COMPONENT.json"))
+        when, read_for = facts.pop("when", {}), facts.pop("read_for", None)
+        if build is not None:
+            if "tags" in when and build["tag"] not in when["tags"]:
+                continue
+            if "uses" in when and not any(re.search(when["uses"], path) for path in build["used"]):
+                continue
+            if "rust" in when and build["rust"] != when["rust"]:
+                continue
+            if "library" in when and when["library"] not in build["libraries"]:
+                continue
+            if read_for and build["libraries"].get(when["library"]) != read_for:
+                print(f"{facts['name']}: {when['library']} is not the one its version was read from", file=sys.stderr)
+                facts["version"] = "not known"
+                facts["note"] = (f"{when['library']} records no version. The text is the one at a commit that Dawn "
+                                 "47996901d43199f8ef87e8c197d4cc26f2431f11 (2026-10-07) pins; which commit this "
+                                 "library holds is not known.")
         files = [(path.name, read_text(path)) for path in sorted(folder.iterdir()) if path.name != "COMPONENT.json"]
         for name in facts.pop("shared_files", ()):
             files.append((name, read_text(root / name)))
-        components.append({**facts, "files": files})
-    return components
+        # the entries of every build first, then those of this tag's own sources, each by folder name
+        found.append((bool(set(when) - {"library"}), folder.name, {**facts, "files": files}))
+    return [component for _, _, component in sorted(found, key=lambda item: item[:2])]
+
+
+def comment_blocks(text):
+    """The comments of a C, C++, Rust or assembler file, the lines of one place together."""
+    blocks, block, inside = [], [], False
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if inside:
+            body, end, _ = stripped.partition("*/")
+            block.append(re.sub(r"^\*+ ?", "", body))
+            inside = not end
+        elif stripped.startswith("//"):
+            block.append(re.sub(r"^//[/!]* ?", "", stripped))
+        elif stripped.startswith("/*"):
+            body, end, _ = stripped[2:].partition("*/")
+            block.append(body.lstrip("*! "))
+            inside = not end
+        elif block:
+            blocks.append(block)
+            block = []
+    if block:
+        blocks.append(block)
+    return blocks
+
+
+def holder_key(line):
+    """Who a copyright line names, without the years and the word itself."""
+    text = re.sub(r"(?i)spdx-filecopyrighttext:|copyright|\(c\)|\u00a9|all rights reserved|<[^>]*>", " ", line)
+    text = re.sub(r"(?i)\b(19|20)\d\d\b(\s*[-\u2013,]\s*(present\b)?)*", " ", text)
+    return re.sub(r"^by ", "", " ".join(re.sub(r"\W+", " ", text).split()).lower())
+
+
+def named_holders(texts):
+    return " | ".join(holder_key(line) for text in texts for line in text.split("\n"))
+
+
+def asks_for_lines(licence):
+    """Whether a binary has to carry the copyright lines: Apache-2.0 and MPL-2.0 ask for none."""
+    if re.search(r"Apache-2\.0 OR |OR Apache-2\.0", licence):
+        return False
+    return not set(filter(None, re.split(r" / | OR | AND |/", licence))) <= {"Apache-2.0", "MPL-2.0"}
+
+
+def source_file(path, execroot, external, workspace):
+    """(repository, path inside it, the file) of a compiled source file, else None."""
+    if path.startswith("/") or not path.endswith(SOURCES):
+        return None
+    repository, inner = split_repository(path)
+    for file in (execroot / path, (external / repository if repository else workspace) / inner):
+        if file.is_file():
+            return repository, inner, file
+    return None
+
+
+def source_notices(used, components, execroot, external, workspace, extra_texts):
+    """Adds to each component the notices that stand only inside its compiled source files: every
+    holder that no text of the component (or of release_licenses/extra) names, where its licence asks
+    for the line in a binary; and every comment that states terms of its own, whole."""
+    owners = {component["repository"]: component for component in components if "repository" in component}
+    named = {repository: named_holders([*(text for _, text in component["files"]), *extra_texts])
+             for repository, component in owners.items()}
+    lines, blocks = {}, {}
+    for path in sorted(used):
+        found = source_file(path, execroot, external, workspace)
+        if not found or found[0] not in owners:
+            continue
+        repository, inner, file = found
+        text = read_text(file)
+        if not COPYRIGHT_LINE.search(text):
+            continue
+        for block in comment_blocks(text):
+            fresh = [(holder_key(line), line.strip()) for line in block if COPYRIGHT_LINE.search(line)]
+            fresh = [(key, line) for key, line in fresh if len(key) > 2 and key not in named[repository]]
+            if not fresh:
+                continue
+            if GRANT.search(" ".join(" ".join(block).split())):
+                whole = "\n".join(line.rstrip() for line in block).strip("\n")
+                blocks.setdefault(repository, {}).setdefault(" ".join(whole.split()), (inner, whole))
+            elif asks_for_lines(owners[repository]["licence"]):
+                for key, line in fresh:
+                    lines.setdefault(repository, {}).setdefault(key, (line, inner))
+    for repository in sorted({*lines, *blocks}, key=str.lower):
+        parts = [f"{line}\n    in {inner}" for _, (line, inner) in sorted(lines.get(repository, {}).items())]
+        parts += [f"From {inner}:\n\n{whole}" for inner, whole in sorted(blocks.get(repository, {}).values())]
+        owners[repository]["files"] = [*owners[repository]["files"], (NOTICES_IN_SOURCES, "\n\n".join(parts))]
+
+
+def ported_files(used, execroot, external, workspace):
+    """{path: words}: LiteRT-LM's own compiled files that say they come from other code."""
+    found = {}
+    for path in sorted(used):
+        source = source_file(path, execroot, external, workspace)
+        if not source or source[0]:
+            continue
+        for block in comment_blocks(read_text(source[2])):
+            flat = " ".join(" ".join(block).split())
+            if match := PORTED.search(flat):
+                found[source[1]] = flat[max(0, match.start() - 80):match.end() + 100]
+    return found
+
+
+def unsettled(mentions, root=LICENSE_ROOT):
+    """The mentions that release_licenses/provenance.json {path pattern: what was done} does not settle."""
+    table = root / "provenance.json"
+    settled = json.loads(read_text(table)) if table.is_file() else {}
+    return {path: words for path, words in mentions.items()
+            if not any(fnmatch.fnmatch(path, pattern) for pattern in settled)}
 
 
 def aar_component(aar, version):
@@ -321,6 +463,7 @@ def collect(used, external, workspace, facts, overrides, main_component):
         entry["files"].add(inner)
         entry["tools"] |= tools
     components, missing = [], []
+    crates = Counter(crate_of(repository)[0] for repository in repositories if crate_of(repository))
     for repository in sorted(repositories, key=str.lower):
         entry = repositories[repository]
         if repository in overrides.get("toolchain", ()):
@@ -347,7 +490,9 @@ def collect(used, external, workspace, facts, overrides, main_component):
             continue
         if repository:
             version, source = version_and_source(repository, facts.get(repository, {}))
-            name = f"{crate[0]} (Rust crate)" if crate else repository
+            # two versions of one crate need two names
+            name = (f"{crate[0]} {crate[1]} (Rust crate)" if crates[crate[0]] > 1 else
+                    f"{crate[0]} (Rust crate)") if crate else repository
         else:
             version, source, name = main_component["version"], main_component["source"], main_component["name"]
         licence = declared or " / ".join(sorted({item for _, text in files for item in spdx(text).split(" / ") if item}))
@@ -365,7 +510,23 @@ def collect(used, external, workspace, facts, overrides, main_component):
 
 # ---------------------------------------------------------------------------- the file
 
-def render(tag, components):
+def render_head(tag, count, shipped, pregpu_only):
+    words = ("none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+    same = words[len(shipped)] if len(shipped) < len(words) else str(len(shipped))
+    return [f"Third-party notices for the LiteRT-LM {tag} command-line tools for Android arm64",
+            "that https://github.com/john-rocky/edge-llm-bench publishes in two archives:", "",
+            f"  litert-lm-{tag}-android-arm64.tar.gz",
+            f"      {', '.join(shipped)}",
+            f"  litert-lm-{tag}-pregpu-android-arm64.tar.gz",
+            f"      the same {same} and {', '.join(pregpu_only)}", "",
+            "The tools are built from Google's LiteRT-LM and contain the libraries listed here. Each entry",
+            "gives the library's version (when known), its source, its licence, and which of the files above",
+            "hold it (\"In\"). A text that two entries share is printed once: \"SAME TEXT: A = B / C\" means",
+            "that file A of this entry is the same, word for word, as file C printed under entry B.", "",
+            f"{count} components:"]
+
+
+def render(tag, components, shipped=(*TOOL_FILES, "libwebgpu_dawn.so"), pregpu_only=("libLiteRtClGlAccelerator.so",)):
     seen = {}
     body = []
     for component in components:
@@ -388,10 +549,7 @@ def render(tag, components):
                 seen[key] = f"{component['name']} / {name}"
                 body.extend([f"{BEGIN}{name} -----", text, END])
         body.append("")
-    head = [f"Third-party notices for the LiteRT-LM {tag} Android arm64 archives of this release.",
-            "", "Made by android/scripts/third_party_licenses.py from the build. A text that two components",
-            "share is written once; the second names where it stands.", "",
-            f"{len(components)} components:"]
+    head = render_head(tag, len(components), shipped, pregpu_only)
     head.extend(f"  {item['name']}  |  {item.get('version', '')}  |  {item.get('licence', '')}"
                 for item in components)
     return "\n".join([*head, "", *body]).rstrip("\n") + "\n"
@@ -475,11 +633,21 @@ def check(text, binaries, table):
     components = parse(text)
     problems = entry_problems(components)
     keys = [value for c in components for value in (c["name"], c["repository"]) if value]
+    versions = " ".join(f"{c['name']} {c['version']}" for c in components)
+    found_in_sources = " ".join(c["texts"].get(NOTICES_IN_SOURCES, "") for c in components)
+    holders = {rule["component"]: rule["holder"] for rule in table["names"].values() if rule.get("holder")}
     for binary in binaries:
         data = Path(binary).read_bytes()
         for mark, wanted in name_marks(data, table):
-            if not any(re.search(wanted, key) for key in keys):
+            if not any(re.search(wanted, key) for key in keys) and not (
+                    wanted in holders and holders[wanted] in found_in_sources):
                 problems.append(f"{Path(binary).name}: '{mark}' stands in it and no component matches {wanted}")
+        # the Rust standard library's own dependencies are prebuilt: only these paths name their versions
+        for crate, version in sorted(set(re.findall(rb"/rust/deps/([A-Za-z0-9_-]+?)-(\d+\.\d+\.\d+)(?![\d.])", data))):
+            wanted = f"{crate.decode()} {version.decode()}"
+            if not re.search(rf"(?<![\w-]){re.escape(wanted)}(?![\d.])", versions):
+                problems.append(f"{Path(binary).name}: '/rust/deps/{wanted.replace(' ', '-')}' stands in it "
+                                f"and no component names {wanted}")
     return problems
 
 
@@ -487,7 +655,8 @@ def held_matter(text):
     """(component names, licence kinds, {copyright line: a component that carries it}) of a file."""
     names, kinds, lines = set(), set(), {}
     for component in parse(text):
-        names.add(component["name"])
+        # a second version of a crate renames the first: the name without its version
+        names.add(re.sub(r" \d+\.\d+\.\d+\S*( \(Rust crate\))$", r"\1", component["name"]))
         if component["name"].endswith(" (Rust crate)"):  # a crate states its licence itself
             kinds.update(re.split(r" OR | AND |/", component["licence"]))
         for body in component["texts"].values():
@@ -595,20 +764,46 @@ def write(args):
     main_component = {"name": "LiteRT-LM", "version": f"{args.tag} ({commit})",
                       "source": "https://github.com/google-ai-edge/LiteRT-LM"}
     components = collect(used, external, Path(args.workspace), facts, overrides, main_component)
-    components += toolchain_components(Path(args.ndk), used, external)
-    components += read_extra(LICENSE_ROOT)
+    toolchain = toolchain_components(Path(args.ndk), used, external)
+    workspace = Path(args.workspace)
+    libraries = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                 for path in (workspace / "prebuilt/android_arm64").glob("*.so")}
+    extra = read_extra(LICENSE_ROOT, {
+        "tag": args.tag, "used": sorted(used), "libraries": libraries,
+        "rust": next((c["version"] for c in toolchain if c["name"] == "Rust standard library"), None)})
+    source_notices(used, components, execroot, external, workspace, [text for c in extra for _, text in c["files"]])
+    components += toolchain + extra
     if args.aar:
         components.append(aar_component(args.aar, args.aar_version))
-    text = render(args.tag, components)
+    files = {}
+    if args.sums:
+        files["shipped"] = sums_names(args.sums)
+        if args.pregpu_sums:
+            files["pregpu_only"] = sorted(set(sums_names(args.pregpu_sums)) - set(files["shipped"]))
+    text = render(args.tag, components, **files)
     out = Path(args.out) if args.out else license_path(args.tag)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
+    mentions = unsettled(ported_files(used, execroot, external, workspace))
+    if mentions:
+        out.with_name(UNSETTLED).write_text("".join(f"{path}: {words}\n" for path, words in mentions.items()),
+                                            encoding="utf-8")
+        print(f"files of LiteRT-LM that say they come from other code, for a person ({out.with_name(UNSETTLED)}): "
+              + ", ".join(mentions))
+    else:
+        out.with_name(UNSETTLED).unlink(missing_ok=True)
     if args.inventory:
         rows = [{key: value for key, value in item.items() if key != "files"}
                 | {"files": [name for name, _ in item["files"]]} for item in components]
         Path(args.inventory).write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     print(f"{out}: {len(components)} components, {len(text.encode())} bytes")
     return 0
+
+
+def sums_names(path):
+    """The file names of a SHA256SUMS, the two tools first."""
+    names = [line.split(maxsplit=1)[1].strip().lstrip("*") for line in read_text(Path(path)).splitlines() if line]
+    return sorted(names, key=lambda name: (name not in TOOL_FILES, TOOL_FILES.index(name) if name in TOOL_FILES else 0, name))
 
 
 def toolchain_components(ndk, used, external):
@@ -668,6 +863,8 @@ def main(argv=None):
                       "leave out for a tag whose archives take none from Google Maven")
     make.add_argument("--aar-version", default="", help="its version")
     make.add_argument("--out", help="default: release_licenses/TAG/" + NAME)
+    make.add_argument("--sums", help="SHA256SUMS of the standard archive: its files are named at the head")
+    make.add_argument("--pregpu-sums", help="SHA256SUMS of the -pregpu archive")
     make.add_argument("--inventory", help="also write the component list as JSON")
     make.set_defaults(run=write)
     read = commands.add_parser("check", help="check a written file against the shipped binaries")

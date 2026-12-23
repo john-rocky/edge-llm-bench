@@ -92,6 +92,35 @@
     "zlib": {
       "mark": "(in|de)flate 1\\.[0-9]",
       "component": "(?i)zlib"
+    },
+    "Crates of the Rust standard library": {
+      "mark": "/rust/deps/gimli-|gimli::read",
+      "component": "^Crates inside the Rust standard library$"
+    },
+    "RE2's UTF functions": {
+      "mark": "chartorune",
+      "component": "^UTF functions in RE2$",
+      "holder": "Lucent Technologies"
+    },
+    "Grisu2 in nlohmann/json": {
+      "mark": "6grisu2|dtoa_impl::grisu2",
+      "component": "^Number printing",
+      "holder": "Florian Loitsch"
+    },
+    "jsonschema in llguidance": {
+      "mark": "context_simple",
+      "component": "^jsonschema part in llguidance$",
+      "holder": "Dmitry Dygalo"
+    },
+    "Intel's files in XNNPACK": {
+      "mark": "xnn_q[su]8_vr?preluc?_ukernel__scalar",
+      "component": "^Files by Intel in XNNPACK$",
+      "holder": "Intel Corporation"
+    },
+    "Pillow": {
+      "mark": "PilResize",
+      "component": "^Pillow",
+      "holder": "Secret Labs AB"
     }
   }
 }

@@ -1,0 +1,10 @@
+{
+ "name": "Crates inside the Rust standard library",
+ "version": "addr2line 0.24.2, adler2 2.0.0, cfg-if 1.0.0, compiler_builtins 0.1.146, gimli 0.31.1, hashbrown 0.15.2, libc 0.2.169, memchr 2.7.4, miniz_oxide 0.8.3, object 0.36.7, rustc-demangle 0.1.24",
+ "source": "https://github.com/rust-lang/rust/blob/1.86.0/library/Cargo.lock",
+ "licence": "MIT and/or Apache-2.0, as each text says; compiler_builtins: MIT AND Apache-2.0 WITH LLVM-exception; Unicode-3.0 for the Unicode tables",
+ "found": "litert_lm_advanced_main, litert_lm_main",
+ "when": {
+  "rust": "1.86.0"
+ }
+}

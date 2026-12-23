@@ -193,6 +193,53 @@ class CollectTest(Scratch):
         self.assertEqual(facts, {"a": {"version": "not read from its rule", "url": "u"}, "b": {"commit": "c"}})
         self.assertIn("version of a", err.getvalue())
 
+    def test_a_notice_that_stands_only_in_a_source_file_is_found(self):
+        grant = "// Copyright (c) 2002 Someone Else\n// Permission is hereby granted, free of charge, to any person\n"
+        for name, text in {
+                "external/bsd/a.c": "// Copyright 2024 Intel Corporation\n// see the LICENSE file\nint a;\n",
+                "external/bsd/b.c": "/* Copyright 2019 The Named Authors */\nint b;\n",
+                "external/apache/c.h": "// Copyright 2020 Nobody Named\nint c;\n",
+                "external/apache/d.h": grant + "int d;\n",
+                "runtime/e.cc": "// A bit-exact port of Pillow's Resample.c.\nint e;\n"}.items():
+            self.put(name, text)
+        used = {name: {"tool"} for name in ("external/bsd/a.c", "external/bsd/b.c", "external/apache/c.h",
+                                            "external/apache/d.h", "runtime/e.cc")}
+        components = [{"repository": "bsd", "licence": "BSD-3-Clause",
+                       "files": [("LICENSE", "Copyright (c) 2019, The Named Authors\n")]},
+                      {"repository": "apache", "licence": "Apache-2.0", "files": [("LICENSE", "Apache License\n")]}]
+        notices.source_notices(used, components, self.work, self.work / "external", self.work, [])
+        found = [dict(c["files"]).get(notices.NOTICES_IN_SOURCES, "") for c in components]
+        self.assertEqual(found[0], "Copyright 2024 Intel Corporation\n    in a.c")
+        self.assertIn("From d.h:\n\nCopyright (c) 2002 Someone Else\nPermission is hereby", found[1])
+        self.assertNotIn("Nobody", found[1])
+        mentions = notices.ported_files(used, self.work, self.work / "external", self.work)
+        self.assertEqual(list(mentions), ["runtime/e.cc"])
+        self.assertEqual(notices.unsettled(mentions, self.work), mentions)
+        self.put("provenance.json", json.dumps({"runtime/e*": "entry Pillow"}))
+        self.assertEqual(notices.unsettled(mentions, self.work), {})
+
+    def test_entries_of_their_own_builds_only(self):
+        build = {"tag": "v0.21.0", "used": ["runtime/components/preprocessor/pil_resize.cc"], "rust": "1.86.0",
+                 "libraries": {"libwebgpu_dawn.so": "6cc2c8e053ac740538033a3e0ce58fa788c5b929ca947a9a6e4fd5020336cdd9"}}
+        root = notices.LICENSE_ROOT
+        mine = [c["name"] for c in notices.read_extra(root, build)]
+        self.assertEqual(mine, [c["name"] for c in notices.read_extra(root)])
+        with redirect_stderr(io.StringIO()):
+            other = notices.read_extra(root, {**build, "tag": "v0.20.2", "used": [], "rust": "1.87.0",
+                                              "libraries": {"libwebgpu_dawn.so": "0" * 64}})
+        self.assertNotIn("Pillow (image resizing)", [c["name"] for c in other])
+        self.assertNotIn("Files by Intel in XNNPACK", [c["name"] for c in other])
+        self.assertEqual(next(c["version"] for c in other if c["name"] == "SPIRV-Tools"), "not known")
+
+    def test_a_crate_of_the_standard_library_by_its_path(self):
+        text = notices.render("v1", [part("Crates inside the Rust standard library", version="gimli 0.31.1")])
+        self.put("THIRD_PARTY_LICENSES.txt", text)
+        binary = self.work / "tool"
+        binary.write_bytes(b"/rust/deps/gimli-0.31.1/src/x.rs\0/rust/deps/rustc-demangle-0.1.24/src/y.rs\0")
+        found = notices.check(text, [binary], {"folders": {}, "names": {}})
+        self.assertEqual(found, ["tool: '/rust/deps/rustc-demangle-0.1.24' stands in it and no component names "
+                                 "rustc-demangle 0.1.24"])
+
     def test_the_previous_tag(self):
         for tag in ("v0.9.0", "v0.10.0", "v0.21.0"):
             self.put(f"{tag}/{notices.NAME}", "x")

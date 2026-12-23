@@ -1,0 +1,11 @@
+{
+ "name": "Pillow (image resizing)",
+ "version": "",
+ "source": "https://github.com/python-pillow/Pillow/blob/main/src/libImaging/Resample.c",
+ "licence": "MIT-CMU",
+ "found": "litert_lm_advanced_main, litert_lm_main",
+ "note": "LiteRT-LM's runtime/components/preprocessor/pil_resize.cc says it is a port of this file.",
+ "when": {
+  "uses": "runtime/components/preprocessor/pil_resize\\.cc$"
+ }
+}

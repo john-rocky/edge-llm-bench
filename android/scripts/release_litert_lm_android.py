@@ -123,6 +123,11 @@ def notice_holds(tag, licenses, builds, scripts=SCRIPTS):
         holds.append(str(exc))
     root = scripts / "release_licenses"
     if not (root / tag / name).is_file():
+        unsettled = builds[0].directory / third_party_licenses.UNSETTLED
+        if unsettled.is_file():
+            paths = [line.partition(": ")[0] for line in unsettled.read_text(encoding="utf-8").splitlines()]
+            holds.append("files that say they come from other code, not settled in release_licenses/provenance.json: "
+                         + ", ".join(paths))
         previous = third_party_licenses.previous_file(tag, root)
         if previous is None:
             holds.append("no earlier tag's file to compare with")
@@ -149,6 +154,8 @@ def write_notices(args, source, scratch, ndk, built, env, log_path):
     build or the measuring: publishing waits for a person instead."""
     command = [sys.executable, SCRIPTS / "third_party_licenses.py", "write", args.tag, "--workspace", source,
                "--ndk", ndk, "--bazelisk", scratch / "bin/bazelisk", "--out", built / third_party_licenses.NAME]
+    if (built / "SHA256SUMS").is_file():
+        command += ["--sums", built / "SHA256SUMS"]
     version = None
     pom, aar = scratch / "litertlm-android.pom", scratch / "litert-gpu.aar"
     if aar.is_file():

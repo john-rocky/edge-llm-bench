@@ -1,0 +1,12 @@
+{
+ "name": "jsonschema part in llguidance",
+ "version": "as in llguidance 1.9.1",
+ "source": "https://github.com/Stranger6667/jsonschema",
+ "licence": "MIT",
+ "found": "litert_lm_advanced_main, litert_lm_main",
+ "when": {
+  "tags": [
+   "v0.21.0"
+  ]
+ }
+}

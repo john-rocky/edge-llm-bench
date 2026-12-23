@@ -1,10 +1,13 @@
 {
-  "name": "Dawn and Tint",
-  "version": "prebuilt in LiteRT-LM's prebuilt/android_arm64",
-  "source": "https://dawn.googlesource.com/dawn",
-  "licence": "BSD-3-Clause; Apache-2.0 for the paths it lists",
-  "found": "libwebgpu_dawn.so",
-  "shared_files": [
-    "LICENSE-Dawn.txt"
-  ]
+ "name": "Dawn and Tint",
+ "version": "prebuilt in LiteRT-LM's prebuilt/android_arm64",
+ "source": "https://dawn.googlesource.com/dawn",
+ "licence": "BSD-3-Clause; Apache-2.0 for the paths it lists",
+ "found": "libwebgpu_dawn.so",
+ "shared_files": [
+  "LICENSE-Dawn.txt"
+ ],
+ "when": {
+  "library": "libwebgpu_dawn.so"
+ }
 }
