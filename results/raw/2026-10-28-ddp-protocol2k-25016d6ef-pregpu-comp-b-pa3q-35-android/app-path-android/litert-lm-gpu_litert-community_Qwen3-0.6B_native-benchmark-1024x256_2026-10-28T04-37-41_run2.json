@@ -24,7 +24,7 @@
     "ddp": {
       "deviceId": "pa3q-35",
       "buildFingerprint": "samsung/pa3quew/pa3q:15/AP3A.240905.015.A2/S938U1UEU2AYD9_OYM2AYD9:user/release-keys",
-      "serial": "R3CY406VJVP"
+      "serialSha256": "157103678b1200cc4bfdf3c36e0d4857c781bdca15ddb3e2f2ec886c05f4344c"
     }
   },
   "conditions": {
@@ -77,7 +77,7 @@
       "deviceId": "pa3q-35",
       "deviceKey": null,
       "buildFingerprint": "samsung/pa3quew/pa3q:15/AP3A.240905.015.A2/S938U1UEU2AYD9_OYM2AYD9:user/release-keys",
-      "serial": "R3CY406VJVP",
+      "serialSha256": "157103678b1200cc4bfdf3c36e0d4857c781bdca15ddb3e2f2ec886c05f4344c",
       "product": "pa3q",
       "jobStartTime": "2026-10-28T04:24:34.085Z",
       "jobEndTime": "2026-10-28T04:40:14.832Z",

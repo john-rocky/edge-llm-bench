@@ -24,7 +24,7 @@
     "ddp": {
       "deviceId": "m1q-36",
       "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
-      "serial": "RFGL319MY7M"
+      "serialSha256": "c3481ece04f24c2920981c664eaeb2f24b3bbf33591f280406daf0ae2275a0d9"
     }
   },
   "conditions": {
@@ -82,7 +82,7 @@
       "deviceId": "m1q-36",
       "deviceKey": "s26",
       "buildFingerprint": "samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys",
-      "serial": "RFGL319MY7M",
+      "serialSha256": "c3481ece04f24c2920981c664eaeb2f24b3bbf33591f280406daf0ae2275a0d9",
       "product": "m1q",
       "jobStartTime": "2026-12-09T22:57:51.106Z",
       "jobEndTime": "2026-12-09T23:12:15.676Z",

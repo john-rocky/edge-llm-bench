@@ -3,7 +3,7 @@ epoch: 1792053063
 ro.product.model: SM-S942U1
 ro.product.device: m1q
 ro.build.fingerprint: samsung/m1quew/m1q:16/BP4A.251205.006/S942U1UEU1AZAD_OYM1AZAD:user/release-keys
-ro.serialno: RFGL319PMAD
+ro.serialnoSha256: cc46462bc3c45052f078cdd177ec4683f043419811e96f93425fa4fcdddc17f0
 ro.build.version.release: 16
 ro.build.version.security_patch: 2026-01-01
 ro.soc.model: SM8850

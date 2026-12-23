@@ -3,7 +3,7 @@ epoch: 1792746267
 ro.product.model: SM-S938U1
 ro.product.device: pa3q
 ro.build.fingerprint: samsung/pa3quew/pa3q:15/AP3A.240905.015.A2/S938U1UEU1AYB3_OYM1AYB3:user/release-keys
-ro.serialno: R3CY406W7MD
+ro.serialnoSha256: 4e6c3c392bbcd2f716de58176a201a923376974b79abe8629fb9abd3c2ce098f
 ro.build.version.release: 15
 ro.build.version.security_patch: 2025-02-01
 ro.soc.model: SM8750

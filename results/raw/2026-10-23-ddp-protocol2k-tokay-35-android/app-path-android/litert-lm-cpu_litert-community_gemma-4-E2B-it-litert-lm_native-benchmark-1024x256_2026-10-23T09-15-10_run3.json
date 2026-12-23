@@ -24,7 +24,7 @@
     "ddp": {
       "deviceId": "tokay-35",
       "buildFingerprint": "google/tokay/tokay:15/BP1A.250505.005/13277524:user/release-keys",
-      "serial": "46171FDAQ003B5"
+      "serialSha256": "a027dd00b236b78c9352b053a660f7aa41988e4b06e4123ae5a0f2ec065f6de1"
     }
   },
   "conditions": {
@@ -82,7 +82,7 @@
       "deviceId": "tokay-35",
       "deviceKey": null,
       "buildFingerprint": "google/tokay/tokay:15/BP1A.250505.005/13277524:user/release-keys",
-      "serial": "46171FDAQ003B5",
+      "serialSha256": "a027dd00b236b78c9352b053a660f7aa41988e4b06e4123ae5a0f2ec065f6de1",
       "product": "tokay",
       "jobStartTime": "2026-10-23T08:58:51.442Z",
       "jobEndTime": "2026-10-23T09:15:44.948Z",

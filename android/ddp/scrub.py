@@ -23,6 +23,11 @@ Rules, in this order (each a count key; the line count and every byte outside a 
   id        on a line naming an iccid / imei / imsi: a run of 10+ digits -> <id>
 A file's original is copied once and never overwritten: a second scrub of the same file reads the
 copy, so the result and the counts stay those of the original bytes.
+
+The unit's serial is stored as its SHA-256, the attached phones' rule (serial_sha256): hash_serials()
+turns provenance.txt's "ro.serialno: <value>" into "ro.serialnoSha256: <hash>" and replaces the value
+anywhere else in the pulled files. A job that died before provenance.txt still names its unit in a
+log (SERIAL_NAMED), and that value is replaced the same way.
 """
 import argparse
 import hashlib
@@ -48,6 +53,66 @@ MAC_PART = re.compile(r"(?i)(bssid:[ \t]?)[0-9a-f]{2}:[0-9a-f]{2}:[0-9a-f]{2}(?!
 IP4 = re.compile(r"(?<![0-9.])(?:10\.[0-9]{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168)\.[0-9]{1,3}\.[0-9]{1,3}(?![0-9.])")
 ID_LINE = re.compile(r"(?im)^[^\n]*(?:iccid|imei|imsi)[^\n]*$")
 DIGITS10 = re.compile(r"(?<![0-9])[0-9]{10,}(?![0-9])")
+
+
+SERIAL_LINE = re.compile(rb"(?m)^ro\.serialno: ([^\r\n]*[^ \t\r\n])")
+# the other forms a pulled file names its unit in (the logcat of a job that died before provenance.txt):
+# ro.serialno / ro.boot.serialno as a line, getprop or key=value, and the boot line's androidboot.serialno=
+SERIAL_NAMED = re.compile(rb"(?:androidboot\.serialno=|ro\.(?:boot\.)?serialno\]?[:=][ \t]*\[?)"
+                          rb"(?=[A-Za-z]*[0-9])([A-Za-z0-9]{6,40})(?![A-Za-z0-9])")
+
+
+def serial_sha256(serial):
+    """What a record stores for a unit's serial: device.serialSha256 of android/bench/run_cell.py (no
+    salt), so one unit has one value everywhere."""
+    return hashlib.sha256(serial.encode()).hexdigest()
+
+
+def hash_serials(out_dir, raw_dir):
+    """Every file under out_dir: the serials its provenance.txt files or any other file name
+    (SERIAL_NAMED), out. Each changed file's original is kept once under raw_dir, at the same path (as
+    for a logcat). -> files rewritten."""
+    paths = sorted(os.path.join(d, n) for d, _, names in os.walk(out_dir) for n in names)
+    serials = set()
+    for p in paths:
+        raw = os.path.join(raw_dir, os.path.relpath(p, out_dir))
+        with open(raw if os.path.isfile(raw) else p, "rb") as fh:
+            data = fh.read()
+        if os.path.basename(p) == "provenance.txt":
+            serials.update(m.group(1).strip() for m in SERIAL_LINE.finditer(data))
+        if b"serialno" in data:
+            serials.update(m.group(1) for m in SERIAL_NAMED.finditer(data))
+    changed = 0
+    for p in paths:
+        with open(p, "rb") as fh:
+            data = fh.read()
+        new = SERIAL_LINE.sub(lambda m: b"ro.serialnoSha256: "
+                              + serial_sha256(m.group(1).strip().decode()).encode(), data)
+        for value in serials:
+            new = re.sub(rb"(?<![A-Za-z0-9])" + re.escape(value) + rb"(?![A-Za-z0-9])",
+                         serial_sha256(value.decode()).encode(), new)
+        if new != data:
+            raw = os.path.join(raw_dir, os.path.relpath(p, out_dir))
+            if not os.path.isfile(raw):
+                os.makedirs(os.path.dirname(raw), exist_ok=True)
+                shutil.copy2(p, raw)
+            with open(p, "wb") as fh:
+                fh.write(new)
+            changed += 1
+    return changed
+
+
+def nameless(document, project, bucket):
+    """A request, an answer or a plan without the names of the account's Cloud project and bucket, for a
+    file to be stored (the results are published): projects/$PROJECT, gs://$BUCKET. document: a text or a
+    JSON value; the same kind comes back. bucket: gs://<bucket>[/<prefix>] or the bare name. A name that
+    holds a "$" is a dry run's placeholder and stays. Both lab drivers and scripts/cloud_week call this."""
+    text = document if isinstance(document, str) else json.dumps(document)
+    bucket = (bucket or "").removeprefix("gs://").split("/")[0]
+    for name, word in ((bucket, "$BUCKET"), (project or "", "$PROJECT")):  # the bucket's name may hold the project's
+        if name and "$" not in name:
+            text = text.replace(name, word)
+    return text if isinstance(document, str) else json.loads(text)
 
 
 def _is_value(value):

@@ -24,7 +24,7 @@
     "ddp": {
       "deviceId": "akita-35",
       "buildFingerprint": "google/akita/akita:15/BP1A.250405.007.B1/13240308:user/release-keys",
-      "serial": "45221JEKB11402"
+      "serialSha256": "4dd3f5d1be24c71e1f65d8aed20f9d42e32e798649c7b427c11703265a7207f7"
     }
   },
   "conditions": {
@@ -85,7 +85,7 @@
       "deviceId": "akita-35",
       "deviceKey": "pixel8a",
       "buildFingerprint": "google/akita/akita:15/BP1A.250405.007.B1/13240308:user/release-keys",
-      "serial": "45221JEKB11402",
+      "serialSha256": "4dd3f5d1be24c71e1f65d8aed20f9d42e32e798649c7b427c11703265a7207f7",
       "product": "akita",
       "jobStartTime": "2026-10-15T08:27:14.198Z",
       "jobEndTime": "2026-10-15T08:35:51.855Z",

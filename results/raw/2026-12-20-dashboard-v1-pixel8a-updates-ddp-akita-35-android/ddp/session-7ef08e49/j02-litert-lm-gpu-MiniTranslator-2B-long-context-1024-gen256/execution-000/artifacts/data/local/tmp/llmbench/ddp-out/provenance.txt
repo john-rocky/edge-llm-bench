@@ -3,7 +3,7 @@ epoch: 1797761734
 ro.product.model: Pixel 8a
 ro.product.device: akita
 ro.build.fingerprint: google/akita/akita:15/BP1A.250405.007.B1/13240308:user/release-keys
-ro.serialno: 45131JEKB05899
+ro.serialnoSha256: b707c2f2f7e83e2d47303dd397087e7f53b3c451d13c91c1a71a7f8732b9ec2c
 ro.build.version.release: 15
 ro.build.version.security_patch: 2025-04-05
 ro.soc.model: Tensor G3

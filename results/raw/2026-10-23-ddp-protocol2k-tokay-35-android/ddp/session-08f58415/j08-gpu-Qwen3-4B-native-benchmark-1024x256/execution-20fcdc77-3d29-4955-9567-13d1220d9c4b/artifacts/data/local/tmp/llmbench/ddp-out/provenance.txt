@@ -3,7 +3,7 @@ epoch: 1792746222
 ro.product.model: Pixel 9
 ro.product.device: tokay
 ro.build.fingerprint: google/tokay/tokay:15/BP1A.250505.005/13277524:user/release-keys
-ro.serialno: 47101FDAQ001ML
+ro.serialnoSha256: 43fdff25898e227bce995e894dd8205a4138a641c4a455aa474d710653a300f9
 ro.build.version.release: 15
 ro.build.version.security_patch: 2025-05-05
 ro.soc.model: Tensor G4
