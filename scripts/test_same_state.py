@@ -519,6 +519,15 @@ class SameState(unittest.TestCase):
         self.assertEqual(why({}, {"mask": "f"}), [(cores, "no core mask", "core mask f")])
         self.assertEqual(why({"mask": "7c"}, {"mask": "3c"}), [(cores, "core mask 7c", "core mask 3c")])
         self.assertEqual(why({"mask": "f0"}), [(cores, "core mask f0", "no core mask")])
+        # LiteRT-LM chose its own cores, and the record shows it: our mask did not count there, whatever the other side has
+        for picked in ("none, picked 4-8", "f0, picked 4-8"):
+            for rival in ("none", "f0"):
+                self.assertEqual(why({"mask": picked}, {"mask": rival}), [])
+        # a record that does not show it is compared as any other; so is a row of which one launch does not show it
+        self.assertEqual(why({"mask": "none"}, {"mask": "f0"}), [(cores, "no core mask", "core mask f0")])
+        shown, silent = side("litert-lm-cpu", 40, (0,), mask="none, picked 4-8"), side("litert-lm-cpu", 40, (10,))
+        mixed = dict(shown[1], cpu_masks=shown[1]["cpu_masks"] + silent[1]["cpu_masks"])
+        self.assertEqual(list(board._cores_and_threads((shown[0], mixed), side("llama.cpp", 20, (5, 9), "f0"))), [(cores, "no core mask", "core mask f0")])
         for held in ("none, ran on 0-3",):
             for both in (False, True):
                 arms = ("executorch-xnnpack", "llama.cpp") if both else ("litert-lm-cpu", "llama.cpp")
@@ -551,7 +560,10 @@ class SameState(unittest.TestCase):
         self.assertEqual(said(cpuAffinity="taskset f0", cpusAllowedList="0-7", cpuMaxFreqMHz=clock), ("f0, ran on 0-7", ""))
         # LiteRT-LM picks its cores on Google's chips (a Pixel 9 without a mask: 4-7), and takes 4 threads where no number is named
         self.assertEqual(said("litert-lm-cpu", cpuAffinity="none", cpusAllowedList="4-7", cpuMaxFreqMHz=clock,
-                              engineCommand="./litert_lm_main --backend=cpu"), ("none", "default"))
+                              engineCommand="./litert_lm_main --backend=cpu"), ("none, picked 4-7", "default"))
+        self.assertEqual(said("litert-lm-cpu", cpuAffinity="taskset f0", cpusAllowedList="4-6", cpuMaxFreqMHz=clock), ("f0, picked 4-6", ""))
+        for shows_nothing in ({}, {"cpusAllowedList": "0-7"}):       # no list, or the cores that every program has
+            self.assertEqual(said("litert-lm-cpu", cpuAffinity="none", cpuMaxFreqMHz=clock, **shows_nothing), ("none", ""))
         # a run of two launches names a command for each; ExecuTorch says itself how many it took
         self.assertEqual(said(cpuAffinity="none", launches=[{"engineCommand": "./llama-bench -t 4"}, {"engineCommand": "./llama-bench -t 1"}]),
                          ("none", "1 / 4"))

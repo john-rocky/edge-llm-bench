@@ -450,10 +450,11 @@ UNSAID = "not recorded"  # build_summary.cpu_setup_of: missing in a record that 
 
 def _cores_and_threads(one, other):
     """What an order on an Android phone's CPU needs of the bench itself: the same core mask on both sides, and the number of
-    threads each engine's maker names. The cores an engine picks by itself are its maker's setting and take no order away; an
+    threads each engine's maker names. The cores an engine picks by itself are its maker's setting and take no order away: where
+    its record shows that it did ("none, picked 4-8"), our mask did not count and is not compared, there or missing. An
     engine that never does and yet ran on others than its mask gives was bound by somebody else (build_summary.cpu_setup_of)."""
     sides = one[1], other[1]
-    masks = [sorted({m.split(", ran on ")[0] for m in x["cpu_masks"]}) for x in sides]
+    masks = [sorted({m.split(", ran on ")[0] for m in x["cpu_masks"] if ", picked " not in m}) for x in sides]
     if any(UNSAID in m for m in masks):
         yield "the cores were not recorded", *("cores not recorded" if UNSAID in m else "" for m in masks)
     elif len({m for side in masks for m in side if m}) > 1:
