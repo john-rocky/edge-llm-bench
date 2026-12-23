@@ -1973,7 +1973,8 @@ line, reads the free space and the files of the app, and looks at the first part
 the week that is still to make.
 
 1. *Room.* The part needs the size of its missing models, the caches LiteRT-LM writes
-   beside its models (1.3 times the file), and 2 GB. When the phone has less, entries
+   beside its models (1.3 times the file), the copy Core AI makes of each bundle when it
+   loads it (the bundle's size once more), and 2 GB. When the phone has less, entries
    of the app go, in this order: models the bench has cells files for and no weekly
    run names, those of the runs this week has made, those of the parts that come
    later. Nothing the part itself needs goes, nothing under `Documents/`, and no
@@ -2025,6 +2026,15 @@ The pictures stay in `logs/dashboard-job/screens/`, the last 20. The program tha
 them (`scripts/screen_words.swift`) is compiled once, by the evening check, and works on
 the CPU alone. A launch the phone refuses as busy, as after a copy of several GB, is
 tried again every 15 s for 5 minutes.
+
+**The Neural Engine after a full storage.** Once the storage of an iPhone 18 Pro was full,
+its Neural Engine can refuse models, also one it took before, and a model can run on
+the GPU without a word. So after a firing that found the storage
+full, a row on the Neural Engine (`core-ai/...-ane`) does not start until a known bundle
+has given its last number again within 15 % (`iphone_neural`). The evening check runs the
+smallest one that has a number on record. When it does not give that number, the ledger
+says that a person has to install the app again. No weekly run of the iPhone has such a
+row today: its Core AI rows are GPU bundles, and they start as before.
 
 **A week.** The iPhone makes one part a morning, so its six parts take six of the seven
 mornings. With one lost morning a week every part still comes every week. With two, the

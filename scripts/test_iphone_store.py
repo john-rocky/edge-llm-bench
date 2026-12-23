@@ -53,6 +53,14 @@ class Holds(unittest.TestCase):
         self.assertEqual((files, caches), (B.size + C.size, int(C.size * st.CACHE_RATIO)))
         there = store(A, B, C, more={"tmp/c.litertlm_1_mldrift_weight_cache.bin": 5})
         self.assertEqual(st.to_come(there, [A, B, C]), (0, 0))
+        # a Core AI bundle is copied into its cache once more, whether it is there already or not
+        self.assertEqual(st.to_come(store(A), [A, CORE, CORE]), (CORE.size, CORE.size))
+        self.assertEqual(st.to_come(store(A, CORE), [A, CORE]), (0, CORE.size))
+
+    def test_the_neural_engine_rows_by_their_ids(self):
+        rows = [Item("core-ai", "core-ai/qwen3-0.6b-ane"), Item("core-ai", "core-ai/qwen3-0.6b-ane-june"),
+                Item("core-ai-ane", "core-ai/x"), Item("core-ai", "core-ai/qwen3-4b-gpu"), Item("mlx-swift", "o/x-ane")]
+        self.assertEqual([r.neural for r in rows], [True, True, True, False, False])
 
 
 class Fetch(unittest.TestCase):

@@ -32,6 +32,9 @@ HUB, STAGED, BUNDLES, TMP = "Library/Caches/huggingface/hub/", "Documents/models
 # What a LiteRT-LM GPU run writes beside its model, by the model's size (iPhone 18 Pro, 2026-12-05: 1.8 GB beside Gemma 4
 # E2B's 2.6 GB, 4.7 GB beside E4B's 3.7 GB).
 CACHE_RATIO = 1.3
+# A Core AI bundle is copied once more when it is loaded, into Library/Caches/coreai-cache; a load that runs out of room there
+# leaves half an entry, and the next launch fails.
+BUNDLE_CACHE_RATIO = 1.0
 MARGIN = 2.0e9          # records, logs, the other engines' caches
 START_MARGIN = 0.5e9    # what a run's downloads must leave at its start
 CALL_S = 120
@@ -56,6 +59,11 @@ class Item:
     @property
     def name(self):
         return f"{self.runtime} {self.model}"
+
+    @property
+    def neural(self):
+        """Whether the row runs on the Neural Engine: the app's ids say so (core-ai/qwen3-0.6b-ane)."""
+        return self.runtime.startswith("core-ai") and bool(re.search(r"-ane\b", self.name))
 
     @property
     def folder(self):
@@ -149,10 +157,12 @@ def lacks(store, items):
 
 
 def to_come(store, items):
-    """(bytes of the models that are missing, bytes of the caches LiteRT-LM will write beside those it has none for)."""
+    """(bytes of the models that are missing, bytes of the caches the engines will write: LiteRT-LM beside the models it has
+    none for, Core AI for every bundle, since the names of its entries do not tell whose they are)."""
     files = sum(i.size or 0 for i in {i.repo + i.file + i.bundle: i for i in lacks(store, items)}.values())
     caches = sum(int((i.size or 0) * CACHE_RATIO) for i in {i.cached: i for i in items if i.cached}.values()
                  if not store.caches(i))
+    caches += sum(int((i.size or 0) * BUNDLE_CACHE_RATIO) for i in {i.bundle: i for i in items if i.bundle}.values())
     return files, caches
 
 
@@ -287,13 +297,25 @@ def send_bundle(dev, item, source, timeout):
     return "" if rc == 0 else " ".join(out.split())[-160:] or f"exit {rc}"
 
 
+def app_run(dev, item, timeout, *options):
+    """One short chat of a model in the app -> its console."""
+    return call([sys.executable, str(ROOT / "scripts" / "iphone_screen.py"), "launch", "--",
+                 "xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing",
+                 "--device", dev["udid"], dev["app"], "--", "--yardstick-autorun", "--runtime", item.runtime,
+                 "--model-id", item.model, "--task", "short-chat", *options], timeout=timeout)
+
+
+def short_chat_rate(dev, item, timeout=900):
+    """(decode tokens per second of the second of two short chats, or None; what went wrong)."""
+    rc, out = app_run(dev, item, timeout, "--runs", "2")
+    rates = re.findall(r"YARDSTICK_RUN_OK run=2 .*?\bdecode_tok_s=([\d.]+)", out)
+    return (float(rates[-1]), "") if rates else (None, error_words(out) or f"no second run (exit {rc})")
+
+
 def fetch_model(dev, item, timeout):
     """Have the app download a model, as it does at a run's first launch: one short chat of 16 tokens -> '' or the app's
     own words. Its record stays on the phone: a sitting takes only records that are newer than its own start."""
-    rc, out = call([sys.executable, str(ROOT / "scripts" / "iphone_screen.py"), "launch", "--",
-                    "xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing",
-                    "--device", dev["udid"], dev["app"], "--", "--yardstick-autorun", "--runtime", item.runtime,
-                    "--model-id", item.model, "--task", "short-chat", "--runs", "1", "--max-tokens", "16"], timeout=timeout)
+    rc, out = app_run(dev, item, timeout, "--runs", "1", "--max-tokens", "16")
     if "YARDSTICK_RUN_OK" in out:
         return ""
     said = [line for line in out.splitlines() if line.strip() and not line.startswith("LAUNCH_TIMING")]
@@ -302,7 +324,8 @@ def fetch_model(dev, item, timeout):
 
 # ---------------------------------------------------------------- why a cell has no number
 
-FULL = "the phone's storage is full (No space left on device)"
+FULL_START = "the phone's storage is full"
+FULL = FULL_START + " (No space left on device)"
 SILENT = "the app was launched and began nothing"
 HALF = "a half-written entry in the phone's Core AI cache"
 

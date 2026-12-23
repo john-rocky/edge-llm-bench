@@ -7962,6 +7962,7 @@ class FakeIPhone:
     def __init__(self, free):
         self.files, self.room, self.removed, self.brought, self.calls = {"Documents/results/r.json": 20000}, free, [], [], []
         self.listing_fails = self.locked = 0
+        self.ran, self.rate = [], 0.0       # the short chats of Core AI bundles, and what the next one gives
         self.wireless = False   # reached over Wi-Fi alone: its free space cannot be read
         self.screen = "20:31\nPhotos\nSettings\n"     # the text on it; None: no picture of it comes
         self.items = {}         # (runtime, model): Item
@@ -8028,6 +8029,11 @@ class FakeIPhone:
         if self.locked:
             return 1, "ERROR: Unable to launch because the device was not, or could not be, unlocked."
         item = self.items[arg("--runtime"), arg("--model-id")]
+        if item.bundle:
+            self.ran.append(item.name)
+            return 0, (f"YARDSTICK_BEGIN runtime=core-ai\nYARDSTICK_RUN_OK run=1 cold=1 decode_tok_s=1.00 x=1\n"
+                       f"YARDSTICK_RUN_OK run=2 cold=0 decode_tok_s={self.rate:.2f} decode_tok_s_wall=9.99\n" if self.rate else
+                       "YARDSTICK_BEGIN runtime=core-ai\nYARDSTICK_RUN_FAIL run=1 error=failedToSpecialize\n")
         if self.free < (item.size or 0):
             return 0, "YARDSTICK_RUN_FAIL run=1 error=Model download failed: No space left on device\n"
         self.model(item)
@@ -8449,6 +8455,63 @@ def iphone_reason_cases(tmp, dj):
     ok(r.returncode == 0 and "CELL_SKIP ios core-ai core-ai/qwen3-4b-gpu short-chat reason=the model bundle qwen3_4b_gpu is not on the phone"
        in r.stdout and "CELL core-ai" not in r.stdout and r.stdout.count("=== CELL ") == 2 and "cooldown 300s" not in r.stdout
        and "cooldown 50s" in r.stdout, f"runner: BENCH_ROWS_OUT keeps a row from starting, its cooldown too (exit {r.returncode})")
+
+
+def iphone_neural_cases(tmp, dj):
+    """After a night with a full storage no Neural Engine row starts until a known bundle has given its number again (§17)."""
+    print("--- the iPhone's Neural Engine rows after a full storage")
+    D, st = datetime.datetime, dj.iphone_store
+    row, t = "core-ai core-ai/qwen3-0.6b-ane", "matrices/dashboard-text-v1-ios-t.cells"
+
+    def week(name, rate, reason, on_record=True):
+        """A phone whose part t has a Neural Engine row (this repo's weekly runs have none), after a firing with `reason`."""
+        w = IPhoneWeek(tmp, dj, "ipn-" + name, free=60)
+        path = os.path.join(w.base, t)
+        with open(path) as fh:
+            text = fh.read()
+        os.unlink(path)
+        with open(path, "w") as fh:
+            fh.write(text + f"ios {row} short-chat cooldown=300\n")
+        item = next(i for i in st.items_of(path) if i.name == row)
+        w.iphone.items[item.runtime, item.model] = item
+        for n, size in (("metadata.json", 634), ("main.mlirb", 10**8)):
+            w.iphone.files[f"{st.BUNDLES}{item.bundle}/{n}"] = size
+        w.iphone.rate = rate
+        rows = [{"campaign": c, "platform": dj.CSV_PLATFORM["ios"], "device": w.dev["identifier"], "runtime": "core-ai",
+                 "model_id": item.model, "task": "short-chat", "cold_run": cold, "decode_tps": v, "timestamp": "2098-12-20T00:00:00Z"}
+                for c, cold, v in (("2098-12-13-dashboard-v1-x-ios", "False", "90"), ("2098-12-20-dashboard-v1-x-ios", "True", "9"),
+                                   ("2098-12-20-dashboard-v1-x-ios", "False", "50"), ("2098-12-20-dashboard-v1-x-ios", "False", "52"))]
+        rows = rows if on_record else []
+        def book(*lines):
+            """The ledger's file, which the stand-in of the job's ledger() does not write."""
+            with w.week_on(D(2099, 1, 4, 20)):
+                os.makedirs(dj.LOG_DIR, exist_ok=True)
+                path = os.path.join(dj.LOG_DIR, "ledger.tsv")
+                with open(path, "a") as fh:
+                    if not fh.tell():
+                        fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
+                    fh.writelines(f"{at}\t\t{key}\t\t\t{why}\t\t\t\n" for at, key, why in lines)
+        book(("2099-01-03 05:30:00", w.key, reason), ("2099-01-03 06:30:00", "s26", st.FULL))
+        evening = w.an_evening(D(2099, 1, 4, 20, 30), load_rows=lambda path=None: [dict(r) for r in rows])
+        book(*(("2099-01-04 20:30:00", w.key, why) for why in evening[1]))
+        env = {}
+        with w.week_on(D(2099, 1, 5, 5, 30)):
+            out = dj.iphone_start(w.key, w.dev, [t], w.schedule["anchors"], env)
+        return evening[0], evening[1], w.iphone.ran, out, env.get("BENCH_ROWS_OUT", "")
+    code, said, ran, out, env = week("well", 49.0, "ok")
+    ok((code, ran, out, env) == (dj.EXIT_OK, [], {}, ""), f"no full storage: no control run, the row starts ({code} {said} {out})")
+    code, said, ran, out, env = week("good", 47.0, f"anchor-short: {st.FULL}: x")
+    ok(code == dj.EXIT_OK and ran == [row] and out == {} and
+       f"{dj.NEURAL_OK} the full storage of 2099-01-03 ({row} 47.0 tokens/s, 51.0 before)" in said[0],
+       f"a full storage: the evening runs a known bundle, it gives its number, the row starts again ({code} {said} {out})")
+    for name, rate, says in (("slow", 30.0, "30.0 tokens/s, 51.0 before"), ("refused", 0.0, "failedToSpecialize")):
+        code, said, ran, out, env = week(name, rate, f"ok; no number for 1 cell: {st.FULL}: x")
+        ok(code == dj.EXIT_DEVICE and ran == [row] and says in said[0] and "a person has to install the app again" in said[0]
+           and list(out) == [row] and "2099-01-03" in out[row] and env.startswith(row + " the phone's storage was full"),
+           f"{name}: the ledger says it, the row stays out ({code} {said} {out})")
+    code, said, ran, out, env = week("unknown", 50.0, "the phone's storage is full: 0.3 GB free: a person has to make room", False)
+    ok(code == dj.EXIT_DEVICE and ran == [] and "a person has to run a known bundle" in said[0] and list(out) == [row],
+       f"no number on record: nothing to compare, the row stays out ({code} {said} {out})")
 
 
 def pause_cases(tmp, dj):
@@ -9523,7 +9586,7 @@ GROUPS = {
     "release": (release_by_cases, gate_deadline_cases),
     "long": (long_list_cases, long_night_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
-    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case),
+    "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases),
 }
 
 if __name__ == "__main__":

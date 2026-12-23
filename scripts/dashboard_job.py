@@ -1215,7 +1215,48 @@ def iphone_silent(key, dev, env, failed):
             for cell, why in failed]
 
 
-def iphone_start(dev, plan, anchors, env):
+NEURAL_OK = "the Neural Engine gives as before"
+NEURAL_BAND = 0.15      # of the last number: the GPU, where a refused model lands, is further away
+
+
+def full_since(key):
+    """The day of the last firing whose ledger line said that the phone's storage was full, "" when a known bundle has given
+    its number since (iphone_neural). After a full storage the Neural Engine can refuse models it took before, and Core AI
+    then puts them on the GPU without a word."""
+    path, day = os.path.join(LOG_DIR, "ledger.tsv"), ""
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for row in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE):
+                if row["device"] == key and row["reason"]:
+                    day = ("" if NEURAL_OK in row["reason"] else
+                           row["started"][:10] if iphone_store.FULL_START in row["reason"] else day)
+    return day
+
+
+def iphone_neural(dev, items, day):
+    """One known bundle on the Neural Engine after a full storage -> (it gives its last number again, the words for the
+    ledger). The smallest of `items` with a number on record."""
+    known, plat = [], CSV_PLATFORM[PLATFORM_TOKEN["iphone"]]
+    warm = [r for r in load_rows() if r["platform"] == plat and r["device"] == dev["identifier"] and r["task"] == "short-chat"
+            and r["runtime"].startswith("core-ai") and r["cold_run"] != "True" and r["decode_tps"]]
+    for i in items:
+        rows = [r for r in warm if r["model_id"] == i.model]
+        last = max((r["campaign"] for r in rows), default=None)
+        if last:
+            known.append((i.size or 0, i.name, i, statistics.median(float(r["decode_tps"]) for r in rows if r["campaign"] == last)))
+    if not known:
+        return False, (f"the storage was full on {day} and no Neural Engine row here has a number to compare: a person has to "
+                       "run a known bundle")
+    _, name, item, before = min(known, key=lambda k: k[:2])
+    rate, failed = iphone_store.short_chat_rate(dev, item)
+    said = f"{name} {rate:.1f} tokens/s, {before:.1f} before" if rate else f"{name}: {failed}"
+    if rate and abs(rate / before - 1) <= NEURAL_BAND:
+        return True, f"{NEURAL_OK} the full storage of {day} ({said})"
+    return False, (f"the Neural Engine does not give its number since the full storage of {day} ({said}): a person has to "
+                   "install the app again")
+
+
+def iphone_start(key, dev, plan, anchors, env):
     """Before the anchor phase of an iPhone sitting (§17), with the phone held -> {row name: why} of the rows that stay out:
     their model is not on the phone and nothing brings it during a run (a Core AI bundle, a side-loaded file). The runner
     gets them as BENCH_ROWS_OUT. FloorShort when the models a run still has to download do not fit: the run is passed
@@ -1237,6 +1278,11 @@ def iphone_start(dev, plan, anchors, env):
                              "still to download: a person has to make room")
     out = {i.name: (f"the model bundle {i.bundle} is not on the phone" if i.bundle else
                     f"{i.file or i.model} is not on the phone and not on the Hub") for i in missing if not i.repo}
+    neural = [i.name for i in items.values() if i.neural and i.name not in out]
+    day = full_since(key) if neural else ""
+    if day:
+        out.update({name: f"the phone's storage was full on {day}, and no known bundle has run on the Neural Engine since"
+                    for name in neural})
     if out:
         env["BENCH_ROWS_OUT"] = "\n".join(f"{name} {why}" for name, why in out.items())
     return out
@@ -4874,7 +4920,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         if fit is not None and first is not None and first.cells != info.get("first_part"):
             log(f"the first run is {first.tag} now that the phone is this sitting's")
             window_test(fit, first, dev, args, deadline)
-    rows_out = (iphone_start(dev, [p.cells for p in payload_plan(schedule, dev, args, info)], schedule["anchors"], env)
+    rows_out = (iphone_start(key, dev, [p.cells for p in payload_plan(schedule, dev, args, info)], schedule["anchors"], env)
                 if platform == "iphone" and not dry else {})
     for name, why in rows_out.items():
         log(f"{name}: does not start: {why}")
@@ -7174,7 +7220,8 @@ def iphone_next(store, left, done, items, anchors, known, bundles, tried):
         size = sum(iphone_store.bundle_files(source).values()) if here else 0
         why = ("this host has no copy of it" if not here else
                f"sending it failed ({tried[name]})" if name in tried else
-               f"{size / 1e9:.1f} GB more do not fit" if tag not in tomorrow and size > spare else "")
+               f"{size / 1e9:.1f} GB more, and as much for its cache, do not fit" if tag not in tomorrow and 2 * size > spare
+               else "")
         if why:
             trouble[name] = f"{tag}: the model bundle {i.bundle} is not whole on the phone and {why}: its row stays out"
             continue
@@ -7247,6 +7294,13 @@ def iphone_evening(schedule, key, dev, args, start, end):
             read = True
             step, group, trouble = iphone_next(store, left, done, items, anchors, known, bundles, tried)
             if step is None:
+                neural = [i for p in left for i in items[p["cells"]] if i.neural and store.has(i)]
+                day = full_since(key) if neural and not box and not dry else ""
+                if day:
+                    passed, words = iphone_neural(dev, neural, day)
+                    log(words)
+                    made += [words] if passed else []
+                    trouble.update({} if passed else {"neural": words})
                 break
             words = (f"{len(step.what)} entries of the app go, models {tags(group)} do not need ({step.gb:.1f} GB: "
                      f"{', '.join(d.path for d in step.what[:4])}{' ...' if len(step.what) > 4 else ''})" if step.kind == DROP
