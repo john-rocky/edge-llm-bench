@@ -424,7 +424,11 @@ def check_bench_dry_run(tmp, bin_dir):
        f"no --project, no --bucket: the dry run's summary line shows the placeholders ({dry})")
     with open(DASHBOARD) as f:
         elsewhere = collections.Counter(x.split()[0] for x in f if x.strip() and not x.startswith(("#", "android ")))
-    left_out = r.stdout.count('{"skip": ') + sum(elsewhere.values())
+    skips = [json.loads(x) for x in r.stdout.splitlines() if x.startswith('{"skip": ')]
+    left_out = sum(x.get("rows", 1) for x in skips)
+    ok([(x["skip"], x["reason"]) for x in skips if "rows" in x]
+       == [(f"{n} {name} row(s)", "not-an-android-row") for name, n in sorted(elsewhere.items())],
+       "the rows of each other platform have a skip line, so the lines add up to the number of the summary")
     ok(len(elsewhere) > 1 and dry.get("skipped") == left_out and dry.get("otherPlatforms") == dict(elsewhere)
        and f", {left_out} row(s) skipped ({', '.join(f'{n} {name}' for name, n in sorted(elsewhere.items()))}: only android rows run "
            "here); " in r.stdout.splitlines()[-1],

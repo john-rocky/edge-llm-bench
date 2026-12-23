@@ -929,6 +929,8 @@ def print_plan(p):
     for cell, reason, key in p["skips"]:
         print(json.dumps({"skip": run_campaign.cell_id(cell), "reason": reason,
                           **({"excludeOn": key} if key else {})}))
+    for name, rows in others.items():
+        print(json.dumps({"skip": f"{rows} {name} row(s)", "reason": "not-an-android-row", "rows": rows}))
     for j in p["jobs"]:
         print(json.dumps({"job": j["index"], "session": j["session"], "displayName": j["displayName"],
                           "cell": j["cellId"], "stem": j["stem"], "runs": j["runs"], "cooldownSeconds": j["cooldown"],
