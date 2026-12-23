@@ -66,6 +66,8 @@ TABLE = [
     # conditions of a run that counts
     (r"cpu-capped", TELLS, NONE, "the phone lowered a CPU clock ceiling during the run (cpu-cap-rule: how far decides)"),
     (r"cpu-capped-at-start", TELLS, NONE, "the ceiling was still lowered when the wait before the launch ran out"),
+    (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
+    (r"start-temperature-unread", TELLS, NONE, "the phone's temperature was not read before the launch"),
     (r"end-state-unavailable", TELLS, NONE, "the phone's temperature and battery were not read after the run"),
 ]
 # the token counts the task's name asks for, which the Apple runners record and do not compare

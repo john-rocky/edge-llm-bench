@@ -61,7 +61,7 @@ ENDING = ["engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout
           "allocation-witness-missing", "allocation-witness-mismatch"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "text-off-task-screen", "text-repetition-loop"]
-TELLING = ["cpu-capped", "cpu-capped-at-start", "end-state-unavailable"]
+TELLING = ["cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable"]
 
 
 def setUpModule():

@@ -251,6 +251,14 @@ LITERT_NPU_RSS_NOTE = ("; the host process only: the NPU's buffers (Hexagon, thr
 # anyway, flagged.
 CPUFREQ = "/sys/devices/system/cpu/cpufreq"
 CPUCAP_WAIT = int(os.environ.get("CPUCAP_WAIT", "300"))
+# start-temperature gate, off unless BENCH_COOL_START_C is set (in degrees C of the battery): how long a phone holds its CPU
+# clock depends on how warm it is when a launch begins, so CPU rows that are compared start at the same temperature. Every
+# engine's CPU launch waits up to BENCH_COOL_WAIT s for the battery to read that much or less, then runs anyway, flagged
+# warm-start. The dashboard job's estimate of a sitting's end (scripts/hold_eta.py) does not count this wait.
+COOL_START_C = float(os.environ.get("BENCH_COOL_START_C") or 0)
+COOL_WAIT = int(os.environ.get("BENCH_COOL_WAIT", "1200"))
+# --backend of a CPU row: LiteRT-LM's and ONNX Runtime GenAI's, ExecuTorch's, and none, which is llama.cpp's CPU arm
+CPU_BACKENDS = ("cpu", "xnnpack", None)
 # every policy's name, hardware maximum, current cap and CPUs, one line each
 CPU_POLICY_PROBE = ("for p in " + CPUFREQ + "/policy*; do h=; m=; r=; read h <$p/cpuinfo_max_freq; "
                     "read m <$p/scaling_max_freq; read r <$p/related_cpus; "
@@ -1373,6 +1381,9 @@ def warm_capable(runtime, backend, task):
 
 
 WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the measured one
+# seconds of rest between the two passes (--sleep_between_iterations), 0 = none: without a rest the second pass starts on a
+# phone the first one has just warmed, and a slower arm loses more of its clock
+WARM_REST = int(os.environ.get("BENCH_WARM_REST") or 0)
 
 
 def warm_launch(console, native):
@@ -1507,7 +1518,8 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # warm: advanced_main runs the benchmark --num_iterations times in one process, each in a
             # fresh Conversation with its own BenchmarkInfo (parsers.parse_litert_iterations), then an
             # Aggregated block that is not an iteration; appended last so the cold command is unchanged
-            iters = f" --num_iterations={WARM_ITERATIONS}" if regime == "warm" else ""
+            rest = f" --sleep_between_iterations={WARM_REST}s" if WARM_REST and backend == "cpu" else ""
+            iters = f" --num_iterations={WARM_ITERATIONS}{rest}" if regime == "warm" else ""
             core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
                     f"--benchmark --benchmark_prefill_tokens={p} "
                     f"--benchmark_decode_tokens={d} --async=false{ctx}{ynn}{iters}")
@@ -1958,6 +1970,38 @@ def wait_cpu_uncapped(serial, out_dir):
         time.sleep(min(10, max(0.1, deadline - time.time())))
 
 
+def wait_cool(serial, out_dir):
+    """The start-temperature gate, before a CPU launch: wait up to COOL_WAIT s (15 s polls) until the battery reads
+    COOL_START_C or less -> conditions.startTemperature. A wait that runs out leaves one line in THERMAL_GATE.txt.
+    It ends at BENCH_SESSION_DEADLINE and at BENCH_GATE_DEADLINE, the dashboard job's, whichever comes first."""
+    t0 = time.time()
+    deadline = min(t0 + COOL_WAIT, *(float(os.environ.get(name) or "inf")
+                                     for name in ("BENCH_SESSION_DEADLINE", "BENCH_GATE_DEADLINE")))
+    while True:
+        temp = battery(serial).get("temperatureC")
+        over = temp is not None and temp > COOL_START_C
+        if not over or time.time() >= deadline:
+            if over:
+                with open(os.path.join(out_dir, "THERMAL_GATE.txt"), "a") as fh:
+                    fh.write(f"start temperature gate timeout after {time.time() - t0:.0f}s at "
+                             f"{time.strftime('%F %T')}; ran anyway: battery {temp} C, over {COOL_START_C}\n")
+            return {"gateC": COOL_START_C, "startC": temp, "waitedSeconds": round(time.time() - t0, 1), "warmStart": over}
+        print(f"start temperature gate: battery {temp} C, over {COOL_START_C} — waiting…", flush=True)
+        time.sleep(min(15, max(0.1, deadline - time.time())))
+
+
+def start_temperature(cools):
+    """conditions.startTemperature of a run from its launches' wait_cool results (None = no gate): a run of one launch has
+    that launch's; a run of two has the warmer start, both waits together, and each launch's own under "launches"."""
+    cools = [c for c in cools if c]
+    if len(cools) < 2:
+        return cools[0] if cools else None
+    temps = [c["startC"] for c in cools]
+    return {"gateC": cools[0]["gateC"], "startC": None if None in temps else max(temps),
+            "waitedSeconds": round(sum(c["waitedSeconds"] for c in cools), 1),
+            "warmStart": any(c["warmStart"] for c in cools), "launches": cools}
+
+
 def cpu_reads(console):
     """The sampler's CPU lines of one launch (run_once), before the engine output ->
     ({policy: {"hw": kHz or None, "cpus": {cpu, …}}}, {policy: [scaling_max_freq kHz, …]},
@@ -2379,6 +2423,7 @@ def main():
                 pause = max(0, min(args.launch_cooldown,
                                    float(os.environ.get("BENCH_SESSION_DEADLINE", "inf")) - time.time()))
                 time.sleep(pause)
+            cool = wait_cool(args.serial, args.out) if COOL_START_C and args.backend in CPU_BACKENDS else None
             start_capped = wait_cpu_uncapped(args.serial, args.out)
             raw_status, thermal_name = thermal_status(args.serial)
             batt = battery(args.serial)
@@ -2390,7 +2435,7 @@ def main():
                 console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)
             cpu_cond, cpu_capped = cpu_conditions(console)
             launches.append({"phase": phase, "command": launch_cmd, "pauseBefore": pause,
-                             "startCapped": start_capped, "thermal": (raw_status, thermal_name),
+                             "cool": cool, "startCapped": start_capped, "thermal": (raw_status, thermal_name),
                              "battery": batt, "screen": screen, "started": t0, "elapsed": elapsed,
                              "console": console, "exitCode": exit_code, "cpuCond": cpu_cond,
                              "cpuCapped": cpu_capped})
@@ -2404,6 +2449,10 @@ def main():
         # a measurement condition, not an engine failure: kept out of launch_checks, so
         # the run's OK / exit code / firstEver marker stay what the engine made them
         cpu_flags = (["cpu-capped"] if cpu_capped else []) + (["cpu-capped-at-start"] if start_capped else [])
+        cool = start_temperature([launch["cool"] for launch in launches])
+        if cool:
+            cpu_flags += ["warm-start"] if cool["warmStart"] else []
+            cpu_flags += ["start-temperature-unread"] if cool["startC"] is None else []
         launch_id = str(uuid.uuid4()) if extended else None
         launch_checks = {}
         tests = None
@@ -2550,7 +2599,8 @@ def main():
             "initialThermalState": thermal_name,
             "finalThermalState": end_name,
         })
-        if rss_mb is not None:
+        # the sampler also runs through a BENCH_WARM_REST pause, so the median would be the idle state: not written then
+        if rss_mb is not None and not (WARM_REST and args.regime == "warm" and args.backend == "cpu"):
             metrics["memoryMedianResidentMB"] = rss_mb
         high_water = [int(line.split()[1]) for line in console.splitlines() if line.startswith("VmHWM:")]
         if high_water:
@@ -2705,6 +2755,8 @@ def main():
                 fh.write(ort_text or "")
             rec["provenance"]["decodedText"] = ort_text_name
             rec["provenance"]["recipe"] = "models/ortgenai-recipes.json (scripts/ortgenai_recipe.py)"
+        if cool:
+            rec["conditions"]["startTemperature"] = cool
         if extended:
             rec["conditions"].update({
                 "roundIndex": args.round_index, "launchIndex": args.launch_index,

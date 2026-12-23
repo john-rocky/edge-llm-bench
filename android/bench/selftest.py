@@ -3988,6 +3988,83 @@ def main():
            f"run_cell refuses --regime warm on {wrong[1]} {wrong[3]} before any device call "
            f"(rc {p.returncode}, {p.stderr.strip()[-160:]!r})")
 
+    # the start temperature (BENCH_COOL_START_C) and the rest between two passes (BENCH_WARM_REST): in a list of several
+    # engines every CPU launch waits and says so in its record, whatever the engine and outside round mode too, and no GPU
+    # launch does. The stand-in phone's battery always reads 31.6 C.
+    side = f"engine-build={sb_tag} local=1 file={litert_model} context-tokens=2048 regime=warm"
+    cells_k, cells_ke = os.path.join(tmp, "k.cells"), os.path.join(tmp, "ke.cells")
+    with open(cells_k, "w") as fh:
+        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n"
+                 f"android llama.cpp fake/gguf native-benchmark-1024x256 runs=1 cooldown=0 file={gguf_model}\n"
+                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=cpu {side}\n"
+                 f"android litert-lm fake/side native-benchmark-1024x256 runs=1 backend=gpu {side}\n")
+    with open(cells_ke, "w") as fh:
+        fh.write(f"android executorch own-export/{stem} short-chat backend=xnnpack local=1 file={stem}.pte "
+                 f"recipe={alias} runs=1\n")
+    cpu_rows = {("executorch-xnnpack", "short-chat"), ("litert-lm-cpu", "native-benchmark-1024x256"),
+                ("llama.cpp", "native-benchmark-1024x256"), ("llama.cpp", "short-chat")}
+    gpu_row = ("litert-lm-gpu", "native-benchmark-1024x256")
+    with open(os.path.join(tmp, "k1.cells"), "w") as fh:
+        fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n")
+
+    def cool_campaign(name, lists, **switches):
+        """{(arm, task): record} of these lists under these switches."""
+        print(f"--- campaign {name} ({switches})")
+        out = {}
+        for n, (cells, base) in enumerate(lists):
+            schedule([20.0, 33.0, 33.0])
+            json.dump([{"stdout": os.path.join(fx, "s26-short-chat.stdout.txt"),
+                        "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")}],
+                      open(os.path.join(state, "et_launches.json"), "w"))
+            campaign = f"selftest-{name.lower()}-{n}"
+            run_campaign(dict(base, CAMPAIGN=campaign, GATE_RETRY="0", **switches), cells)
+            for _, r in records(os.path.join(raw_root, campaign, "app-path-android"), ""):
+                out[(r["runtime"], r["task"])] = r
+        return out
+
+    def starts(recs):
+        return {k: r["conditions"].get("startTemperature") for k, r in recs.items()}
+
+    def marks(recs, flag="warm-start"):
+        return {k for k, r in recs.items() if flag in (r["conditions"].get("protocolFlags") or [])}
+    if os.path.exists(cmds):
+        os.remove(cmds)
+    warm_k = cool_campaign("K", ((cells_k, env), (cells_ke, env_et)), BENCH_COOL_START_C="30", BENCH_COOL_WAIT="1",
+                           BENCH_WARM_REST="7")
+    shells = open(cmds).read().splitlines() if os.path.exists(cmds) else []
+    got = starts(warm_k)
+    ok(set(got) == cpu_rows | {gpu_row}, f"one record of each engine's row (got {sorted(got)})")
+    ok({k for k, s in got.items() if s} == cpu_rows and marks(warm_k) == cpu_rows
+       and all((s["gateC"], s["startC"], s["warmStart"]) == (30.0, 31.6, True) and s["waitedSeconds"] >= 1
+               for s in got.values() if s),
+       f"a gate below the battery's reading: every CPU row waited, ran, is flagged warm-start and says at what "
+       f"temperature it began; the GPU row did not wait and says nothing (got {got}, {sorted(marks(warm_k))})")
+    two = got.get(("llama.cpp", "native-benchmark-1024x256")) or {}
+    ok(len(two.get("launches", [])) == 2 and two["waitedSeconds"] >= 2
+       and all("launches" not in s for k, s in got.items() if s and s is not two),
+       f"a llama-bench run in two launches: both waited, each launch's own values kept (got {two})")
+    rests = [s for s in shells if "--sleep_between_iterations" in s]
+    lit_cpu, lit_gpu = (warm_k.get((arm, "native-benchmark-1024x256"), {}).get("metrics", {})
+                        for arm in ("litert-lm-cpu", "litert-lm-gpu"))
+    ok("memoryMedianResidentMB" not in lit_cpu and "memoryPeakResidentMB" in lit_cpu
+       and "memoryMedianResidentMB" in lit_gpu and len(rests) == 1
+       and "--backend=cpu " in rests[0] and rests[0].endswith("--num_iterations=2 --sleep_between_iterations=7s"),
+       f"the rest: in LiteRT-LM's CPU command alone, no median memory over the pause on the CPU row, its peak kept, the GPU row's memory as without a rest "
+       f"(got {sorted(lit_cpu)} / {sorted(lit_gpu)}, {rests})")
+    one = ((os.path.join(tmp, "k1.cells"), env),)
+    late = cool_campaign("K2", one, BENCH_COOL_START_C="30", BENCH_COOL_WAIT="60", BENCH_GATE_DEADLINE=str(int(time.time()) - 1))
+    ok(len(marks(late)) == len(late) == 1 and all(s["waitedSeconds"] < 20 for s in starts(late).values()),
+       f"the dashboard job's deadline has passed: the launch does not wait any longer and is flagged (got {starts(late)})")
+    cold = cool_campaign("K3", one, BENCH_COOL_START_C="32")
+    ok(len(cold) == 1 and not marks(cold) and all((s["gateC"], s["startC"], s["warmStart"]) == (32.0, 31.6, False)
+                                                  for s in starts(cold).values()),
+       f"a phone that is cool enough: no flag, and the record still names the gate (got {starts(cold)})")
+    plain = [r for camp in ("selftest-lb", "selftest-et", "selftest-w") for root in (raw_root, side_raw)
+             for _, r in records(os.path.join(root, camp, "app-path-android"), "")]
+    ok(len(plain) >= 4 and not any("startTemperature" in r["conditions"] or "sleep_between_iterations" in json.dumps(r)
+                                   for r in plain),
+       f"without the two switches ({len(plain)} records of the campaigns above): nothing about them in a record")
+
     # llama.cpp's flat build (2026-10-19): from b10903 on the CPU asset's llama-cli is a 7 KB launcher, and
     # b11721's is byte-identical to b10903's, so the witness reads the pin's so_files beside it in the flat
     # dir. The pinned build's launcher and libs stamp the pin and pass BENCH_SITTING=1; the same launcher
