@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19275 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 19790 per-run device records (speed / memory / energy cells)
 - `coverage.md` — which runtime is measured on which device, made from `device-runs.csv`
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
 
@@ -143,6 +143,14 @@ none). `, ran on 0-3` after the mask: an engine that never picks its cores was h
 Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number
 of threads (`render_leaderboard.THREADS`).
 
+`cpu_library` (before `source_record`, 2026-12-23), LiteRT-LM on the CPU only: which library did the arithmetic, XNNPACK or
+its successor YNNPACK. `xnnpack` or `ynnpack`: that one alone. `both`: YNNPACK first, XNNPACK what is left. Behind it the
+operations they took of the graph that writes the answer, where the log has them: `both 1921/2091 113/312` = YNNPACK 1,921
+of 2,091, then XNNPACK 113 of the 312 nodes left. `ynnpack-on`: YNNPACK was on, and the log does not say how much it took.
+The value comes from the run's log, else from the source of its version: up to v0.20.2 XNNPACK unless a run asks for
+YNNPACK, and since v0.21.0 the engine chooses by the model file (`scripts/cpu_library.py` names the lines). `not recorded`:
+neither says it.
+
 Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,
 MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =
 `memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +
@@ -179,6 +187,19 @@ Stored numbers known to read wrong until they are measured again:
 `beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
 beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:
 the programs at 20 % of a core or more). Empty: not on record, which is not zero.
+
+`prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come
+from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, whose records have no lengths.
+`the run's log`: `llama-cli` printed the number in this run (GPU and NPU).
+`counted later`: the prompt's length was not read from this run, whose log has no count (CPU). The same build counted the
+same text with the same model file afterwards: `models/llama-prompt-tokens.tsv` (sha256 of the file and of the text,
+thinking on or off, the builds).
+`counted from the stored reply`: the reply's length was not read from this run either. The whole reply stands in its
+log, and the tokenizer of the same model file read that text again: `models/llama-reply-tokens.tsv` (sha256 of the
+file and of the reply). Such a count can be a few tokens off, because a text can be cut into tokens in more than one
+way; a count above the task's limit is the limit, where `llama-cli` stops. A log without the whole reply gives none. A
+table that uses such a length says "counted".
+No record is changed.
 
 What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K
 scores (joined on tag).
