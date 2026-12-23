@@ -48,7 +48,7 @@ both Android configurations. The driver moves the fast files aside for the defau
 ```bash
 git -C "$LITERT_SAMPLES" fetch "$FAST_SOURCE" qwen3-tts-fast-path
 git -C "$LITERT_SAMPLES" worktree add --detach "$WORKTREE_ROOT/litert-samples-qwen3tts-fast-wt" a1f5edf3948e9575824bf6ea568fc90ad6a8fef0
-cd "$WORKTREE_ROOT/litert-samples-qwen3tts-fast-wt" && git -c user.name=john-rocky -c user.email=rockyshikoku@gmail.com cherry-pick 50fb167438ab3bb1ff1d6f55d2708aa5cdd5c1b3
+cd "$WORKTREE_ROOT/litert-samples-qwen3tts-fast-wt" && git cherry-pick 50fb167438ab3bb1ff1d6f55d2708aa5cdd5c1b3
 cd compiled_model_api/text_to_speech_lm/kotlin_cpu/android   # then the patch / harness copy / build / install lines above
 M="$BENCH/.build/tts-models/Qwen3-TTS-12Hz-0.6B-Base"
 HF_HUB_DISABLE_XET=1 hf download litert-community/Qwen3-TTS-12Hz-0.6B-Base codec_partA.tflite mtp_folded_int8.tflite codec_partB.tflite --revision 528cca7d2ddf6f5c1e1127f24a7f8786f80fa6e8 --local-dir "$M"

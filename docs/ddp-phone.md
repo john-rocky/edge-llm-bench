@@ -153,7 +153,7 @@ The dry run calls no network and bills nothing; without `--dry-run` it is the
 billed run, `--no-commit` stops after the check, `--cells` replaces
 `matrices/ddp-first-run.cells` (one job, two runs; `m1q-36` takes its weekly
 file). The commit is made with git's `user.name` and `user.email`. Left out on
-your host: the private dashboard page, any push (the commit stays local), retakes
+your host: the dashboard page, any push (the commit stays local), retakes
 (they run on the bench host's attached phones) and the bisect itself
 (`scripts/engine_bisect.py` comes after PR #4). Design:
 [`docs/dashboard-autopilot-v1.md`](dashboard-autopilot-v1.md), section 10.

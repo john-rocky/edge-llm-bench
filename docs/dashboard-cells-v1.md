@@ -1,11 +1,11 @@
 # Dashboard cells v1 — the text-only model set (prepared 2026-09-05)
 
-The initial cell set for the competitive dashboard kick-off on 2026-09-07:
+The first cell set of the comparison dashboard (2026-09-07):
 five text-only models, across the
 three engines that publish an artifact for every one of them, on Android,
 iPhone and Mac. One command per platform re-measures it. This page is the
 cell table, the bundle inventory (what exists, what is missing), the
-competitor-arm status including a first look at Mirai, and the open
+status of the other arms including a first look at Mirai, and the open
 questions.
 
 Cells file: `matrices/dashboard-text-v1.cells` (v1: 45 cells, 5 models × 3
@@ -104,8 +104,8 @@ this id keep their recorded values and are read with this note.
 | Qwen3 4B | `litert-community/Qwen3-4B` | `mlx-community/Qwen3-4B-4bit` | `unsloth/Qwen3-4B-GGUF/Q4_K_M` | `core-ai/qwen3-4b-gpu` — INT4 dynamic | LiteRT / none |
 | Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-unpublished-engine-patch` | none |
 
-11 of the 45 cells already have rows in this repo; the other 34 run for the
-first time on Monday, and that first run is their gate (a cell that fails
+11 of the 45 cells already have rows in this repo; the other 34 had not
+run when this list was made, and their first run is their gate (a cell that fails
 stays in the table as an `exclude=` row with the reason — `failed-runs-stay`).
 
 ## Bundle inventory (checked live on Hugging Face, 2026-09-05)
@@ -165,7 +165,7 @@ run at thermal nominal, no gate flags, no failures — including the
 first-ever rows for Gemma 4 E4B and Qwen3 1.7B on any arm, and the first
 Gemma 4 CPU rows. The 4B-class cells fit: Qwen3 4B and Gemma 4 E4B hold
 5.4–5.9 GB resident on the CPU arms of this 12 GB phone, which is the number
-to hold against the 8 GB Pixel 8a on Monday.
+to hold against the 8 GB Pixel 8a.
 
 The Mac M4 Max pass followed the same morning (campaign
 `results/raw/2026-09-05-dashboard-v1-mac/`): 15 cells × 4 runs (anchor 3),
@@ -659,9 +659,7 @@ two LiteRT-LM cells open; both were measured on 2026-10-12 with v0.16.0
 ## Second task in the weekly set: p1024 / d256 / ctx 2048 (2026-10-06)
 
 Open question 3 is answered for the weekly job: since 2026-10-06 every sitting
-measures the protocol cell `long-context-1024-gen256` beside `short-chat`
-(since 2026-10-06; the device time it adds was accepted the same
-morning).
+measures the protocol cell `long-context-1024-gen256` beside `short-chat`.
 
 Rows. Every active `short-chat` row on LiteRT-LM, llama.cpp and MLX has one
 `long-context-1024-gen256` twin with the same model id, `backend=`, `file=` and
@@ -1386,11 +1384,10 @@ A local candidate for the iPhone Metal failure above, measured beside the curren
 (2026-10-19). Nothing is uploaded and no page row moves: the candidate's rows live in their own cells
 files, under their own model id.
 
-- The candidate = the dynamic INT4 file's 2026-08-05 revision (litert-community/Qwen3-0.6B at 8414150f, hvt4's export,
+- The candidate = the dynamic INT4 file's 2026-08-05 revision (litert-community/Qwen3-0.6B at 8414150f,
   sha256 `e3e29010…76cf`, 344,437,808 B; the bundle's creation timestamp is 2026-08-04T21:11Z) with the current file's
   LlmMetadata (Hub a3c5d805: the same fields but for `jinja_prompt_template`, which is LiteRT-LM's content-parts Qwen3
-  template), put in by a metadata-only re-pack with litert-lm-builder 0.18.0
-  (`~/code/litertlm-convert/team_repack_20261012/tools/repack_metadata.py`, PASS): ExecutorMetadata, the HF tokenizer and
+  template), put in by a metadata-only re-pack with litert-lm-builder 0.18.0: ExecutorMetadata, the HF tokenizer and
   the TFLite graph are byte-identical to the 2026-08-05 file, the LlmMetadata section is byte-identical to the current
   file's, the header's format version is the 0.18.0 builder's 1.7.0 (both Hub files carry 1.6.0). File
   `Qwen3-0.6B_dynamic_wi4b32_afp32.r0805meta018.litertlm`, sha256 `e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91`,
@@ -1420,9 +1417,8 @@ files, under their own model id.
   sitting stays within an hour (the morning's six-row file of the same model took 57 min on the S26 and 63 min on the
   Pixel 8a); each pair sits in one sitting. The Mac sitting runs the yardstick built with the entry
   (`DD_MAC=.build/dd-mac-q06cand`).
-- Reading: the candidate replaces the Hub file only if it is not slower anywhere (same-sitting warm decode
-  and prefill within −3 % of the current file on every device and backend) and both pass the text check; then a Hub PR
-  follows. If it is slower somewhere it does not replace the file: an iOS-only file or a card note instead.
+- Reading: the candidate counts as no slower only if, in the same set of runs, warm decode and prefill stay within
+  −3 % of the current file on every device and backend, and both files pass the text check.
   On the iPhone GPU the first question is whether the engine builds at all.
 
 ## Qwen3 0.6B on LiteRT-LM main@b7c40ea81: a GPU-composite export, and YNNPACK on the CPU (2026-10-20)
@@ -1792,28 +1788,25 @@ same text); the page marks the break back.
    (continuity with the existing rows and anchors) until 2026-10-19; since then
    they run `Qwen3-0.6B_dynamic_wi4b32_afp32` (the GPU-graph build, 0.33 GB) on
    both backends (section "Qwen3 0.6B LiteRT-LM file (2026-10-19)"). 1.7B
-   follows the card: wi4b32 on GPU, INT8 on CPU. Preference?
+   follows the card: wi4b32 on GPU, INT8 on CPU.
 2. The Gemma 4 `-gpu.litertlm` variants published 2026-08-07 (E2B 2.0 GB, E4B
    2.97 GB) are undocumented on the cards; the GPU rows keep the standard
-   files. Should they switch?
-3. Second task: add the 1024/256/ctx-2048 column for every arm? (In the
-   weekly set since 2026-10-06 for LiteRT-LM, llama.cpp and MLX — section
-   "Second task in the weekly set".)
-4. Devices: the cells file is device-agnostic; which lab devices map to the
-   Android and iPhone rows?
+   files.
+3. Second task: the 1024/256/ctx-2048 column is in the weekly set since
+   2026-10-06 for LiteRT-LM, llama.cpp and MLX (section "Second task in the
+   weekly set").
+4. Devices: the cells file is device-agnostic.
 5. Qwen3.5 / LFM2.5 — the placeholder rows are ready to
    uncomment (Apple-side LiteRT catalog entries for Qwen3.5 still to add).
 6. iPhone MLX E4B: the QAT OptiQ build (6.5 GB) is killed at load on the
-   iPhone 17 Pro; use the 5.1 GB PTQ 4-bit build for that one row (a different
-   recipe from the Mac's MLX row, disclosed), or leave the cell as the finding?
-   (2026-10-19: both — the OptiQ row stays with its reason and the PTQ row runs beside it on every Apple
-   device; section "MLX Gemma 4 file (2026-10-19)".)
+   iPhone 17 Pro. Since 2026-10-19 the OptiQ row stays with its reason and the
+   5.1 GB PTQ 4-bit row (a different recipe from the OptiQ row, disclosed) runs
+   beside it on every Apple device (section "MLX Gemma 4 file (2026-10-19)").
 7. Long-context cells on the `mixed_int4` Qwen3 files: their 2,048-entry KV
    cannot hold a 2K prompt plus a 256-token reply, and `maxNumTokens` above
    the exported size runs with invalid decode results instead of an error
-   (2026-09-18 Mac leg above). For the long-context column, should the 0.6B
-   and 4B LiteRT rows switch to a wider-cache file (the wi4b32 build exists
-   for 0.6B only), or is a larger-cache `mixed_int4` export planned?
+   (2026-09-18 Mac leg above). Of the 0.6B and 4B rows, only 0.6B had a
+   wider-cache build (wi4b32) then.
 8. Qwen3-1.7B on the Galaxy S26 GPU at the 1K prefill (2026-10-06). The GPU
    row's file, `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm`, failed the text
    check on every iteration of its three `long-context-1024-gen256` launches
@@ -1829,9 +1822,9 @@ same text); the page marks the break back.
    `matrices/dashboard-longctx-v1-android-s26.cells`): the same kind of
    finding, now at 1K. The cells file stays as it is — the rate leaves the
    dashboard through the text-check-rule (`methodology/fairness-rules.md`
-   §12), the records stay in raw. Is the wi4b32 file expected to answer a
-   prompt of about 1.3K tokens on the Android GPU with v0.16.0, and is there
-   a file or a setting the GPU row should use instead?
+   §12), the records stay in raw. Not known: whether another Qwen3-1.7B
+   file or setting answers a prompt of about 1.3K tokens on the Android GPU
+   with v0.16.0.
 
 ## Qwen3 1.7B and 4B GPU-composite files on LiteRT-LM 0.19.0 (2026-10-29)
 
