@@ -1473,6 +1473,22 @@ class OnThisComputer(unittest.TestCase):
         import why
         return why.options(["x", "--cool", "0", "--limit", "20", *extra])[1]
 
+    def test_a_run_that_was_refused_is_not_in_the_way_of_the_next(self):
+        import why
+        out, row = os.path.join(self.tmp, "run"), os.path.join(self.tmp, "row.json")
+        rec = record()
+        rec["device"].update(systemName="Linux", modelIdentifier="x86_64")
+        OnThePhone.write(row, json.dumps(rec))
+        self.patch(self.host.platform, "system", lambda: "Linux")
+        self.patch(self.host, "perf_allowed", lambda: "this machine lets no user record")
+        self.patch(why.rows_mod, "load", lambda: [])
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual([why.main([row, "--out", out]) for _ in range(2)], [2, 2])
+            self.assertEqual(why.main(["--page", out]), 2)
+        self.assertEqual(said.getvalue().count("this machine lets no user record"), 2, said.getvalue())
+        self.assertNotIn("exists", said.getvalue())
+
     def test_instruments_table(self):
         samples, info = read_stacks.time_profile(TABLE.encode())
         self.assertEqual(info["event"], "time profile")

@@ -65,9 +65,9 @@ class Keep:
 
     def __init__(self, out):
         self.out, self.phone, self.legs = out, os.path.join(out, "phone"), []
-        os.makedirs(self.phone, exist_ok=True)
 
     def path(self, name):
+        os.makedirs(self.phone, exist_ok=True)      # not before the first launch: a run that was refused is not in the way of the next one
         return os.path.join(self.phone, name)
 
     def add(self, kind, side, command, output, code, speeds, stacks=None, why=None):
