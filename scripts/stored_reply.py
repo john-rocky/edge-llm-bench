@@ -255,7 +255,8 @@ def from_log(path, rec, read):
 
 def flags(path, rec, read=read_text):
     """The run flags a text task's record gets from its reply (the module's list), one reason at most, and its
-    language. What is left of a cut reply can still show that it repeats itself, is broken or refuses, never that it does not."""
+    language. What is left of a cut reply can still show that it repeats itself, is broken or refuses, never that it does not.
+    One that refuses and went on to its token budget may have answered after that: whole replies of that kind do (2026-12-23)."""
     if not str(rec.get("task") or "").startswith(TASKS):
         return []
     _, reply, whole = stored(path, rec, read)
@@ -263,6 +264,7 @@ def flags(path, rec, read=read_text):
     # the first one is the cause: a model that got no prompt answers anything
     reason = [flag for flag, hit in ((NO_PROMPT, lambda: no_prompt(rec)), (BROKEN, lambda: known and broken(reply)),
                                      (REPEATS, lambda: known and repeats(reply)), (BROKEN, lambda: whole and fragment(reply)),
+                                     (UNCHECKED, lambda: known and not whole and not stopped(rec) and off_task(reply, whole)),
                                      (OFF_TASK, lambda: known and not language(reply) and off_task(reply, whole)),
                                      (NO_ANSWER, lambda: whole and READ_BY_HAND.get(reply.strip()) == NO_ANSWER)) if hit()][:1]
     spoken = language(reply) if known and reason not in ([NO_PROMPT], [BROKEN]) else []

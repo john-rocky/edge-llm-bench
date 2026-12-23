@@ -384,7 +384,10 @@ class Stored(unittest.TestCase):
         self.assertEqual(flags(decodedText="!!!!"), ["reply-broken"])
         self.assertEqual(flags(decodedText=""), ["reply-broken"])
         self.assertEqual(flags(decodedText="</think>.setVertical-align-center"), ["reply-broken"])
-        self.assertEqual(flags(outputSample=REFUSAL + "x" * (200 - len(REFUSAL))), ["reply-off-task"])
+        # a refusal of which the record keeps the beginning: off the question where it ended there, else nobody knows what came after it
+        self.assertEqual(flags(1355, 256, outputSample=REFUSAL[:200]), ["reply-not-checked"])
+        self.assertEqual(flags(1355, 58, outputSample=REFUSAL[:200]), ["reply-off-task", "reply-stopped-58-of-256"])
+        self.assertEqual(flags(1355, 256, decodedText=REFUSAL), ["reply-off-task"])
         self.assertEqual(flags(outputSample=(LIST * 3)[:200]), ["reply-not-kept-whole"])
         self.assertEqual(flags(outputSample="[nodeele" + "handling" * 24), ["reply-broken"])
         self.assertEqual(flags(outputSample="ha" * 10 + (LIST * 3)[:180]), ["reply-not-kept-whole"])      # a laugh is a word, the rest a reply
@@ -609,7 +612,9 @@ class MadeUpTables(unittest.TestCase):
     """What stands in a cell, on made-up records of made-up models."""
     CELLS = [  # reply, prompt tokens, does the record keep the beginning alone, what the screen said, what stands beside the number or in its place
         (GOOD, 1355, False, None, "", ""), (STUCK_LIST, 1355, False, None, "the reply repeats itself", ""),
-        (EXPLAIN, 19, False, None, "the reply never mentions what was asked", ""), (REFUSAL, 1355, True, None, "the reply never mentions what was asked", ""),
+        (EXPLAIN, 19, False, None, "the reply never mentions what was asked", ""), (REFUSAL, 1355, False, None, "the reply never mentions what was asked", ""),
+        (REFUSAL, 1355, True, None, "", "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt"),
+        (REFUSAL, 1355, True, ["reply-off-task"], "", "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt"),
         (STORY, 9, False, None, "", "the prompt did not reach the model"),
         ("handling" * 60, 1355, False, None, "", "the reply is empty or meaningless"),
         (LIST * 3, 1355, True, ["reply-off-task"], "", "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt"),
@@ -646,7 +651,7 @@ class MadeUpTables(unittest.TestCase):
     def test_the_newest_sitting_stays_the_newest(self):
         """A model that never mentions the question in any sitting: the cell shows the newest one's number with the words beside it, and
         never falls back to an older sitting; a newest sitting without a number shows none."""
-        off = [r for day, speed in (("06", 90.0), ("12", 91.0), ("19", 92.0)) for r in self.cell(REFUSAL, 1355, True, None, day, speed)]
+        off = [r for day, speed in (("06", 90.0), ("12", 91.0), ("19", 92.0)) for r in self.cell(REFUSAL, 1355, False, None, day, speed)]
         a = arm_row(off)
         self.assertEqual((a["campaign"], round(a["warm"], 2), a["warm_told"]), ("results/raw/2026-12-19-x-mac", 92.1, "the reply never mentions what was asked"))
         broken = [dict(r, text_check="FAIL:reply-broken", run_flags="reply-broken") if "12-19" in r["campaign"] else r for r in off]
@@ -670,8 +675,9 @@ class StoredRecords(unittest.TestCase):
     COUNTS = {"reply-broken": 7,
               "reply-in-portuguese": 6,
               "reply-not-an-answer": 1,
+              "reply-not-checked": 8,
               "reply-not-kept-whole": 920,
-              "reply-off-task": 14,
+              "reply-off-task": 6,
               "reply-over": 2,
               "reply-repeats-itself": 11,
               "reply-stopped": 51,
