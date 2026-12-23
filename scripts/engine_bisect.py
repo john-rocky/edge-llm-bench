@@ -1864,6 +1864,7 @@ def listed_fall(path, number):
              if c.get("runtime") == "LiteRT-LM" and c.get("metric") in METRICS and (c.get("change_pct") or 0) < 0]
     listed = [f"  {n}. {c['model']}, {c['task']}, {METRICS[c['metric']]}, {c['device_name']} {c['processor']}, {c['before']['version']} -> "
               f"{c['now']['version']}: {-c['change_pct']:.1f} % " + ("slower" if c["decided"] else "lower, not decided yet")
+              + (f" ({c['cell'].get('list')}:{c['cell'].get('line')})" if (c.get("cell") or {}).get("row") else " (its row is not named)")
               for n, c in enumerate(falls, 1)]
     if not falls:
         raise Stop("usage", f"{path}: no prompt or reply speed of LiteRT-LM fell")

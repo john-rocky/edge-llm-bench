@@ -1043,6 +1043,8 @@ def test_command(world, root):
     check("changes.json with several falls: none is picked, they are listed with their numbers, only the decided one is called slower", code == 2
           and "lists 4 falls" in out and "1. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 24.0 % slower" in out and out.count("slower") == 1
           and out.count("lower, not decided yet") == 3 and "llama" not in out, f"{code} {out}")
+    check("... with the list and the line of each: one row can stand in two lists, for two phones", out.count("(t.cells:9)") == 3
+          and out.count("(its row is not named)") == 1, out)
     not_on = ROW + " exclude-on=pixel8a:too-big-for-its-memory"
 
     def on(route):
