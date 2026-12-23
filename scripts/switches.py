@@ -22,7 +22,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWITCH_REL = "ops/autopilot/switch.json"
 OFF = {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "page_repo": None,
-       "ddp_weekly": False, "ddp_max_sessions": 0}
+       "ddp_weekly": False, "ddp_max_sessions": 0, "beside_auto": False, "export_versions": False}
 
 # values: every key of OFF; source: {key: the file that set it, None = no file did}; state: "" when the checkout's
 # own file was read, else why it turns nothing on

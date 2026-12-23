@@ -312,7 +312,8 @@ job, the page job and `./bench autopilot`.
 `ops/autopilot/switch.json` is committed, with everything off that leaves the machine or costs money:
 
 ```json
-{"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0}
+{"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0,
+ "beside_auto": false, "export_versions": false}
 ```
 
 So a fresh clone measures, checks and commits, and its results stay in that clone.
@@ -336,6 +337,8 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `page_repo` | the page repo to build and commit | none: the page step is skipped |
 | `ddp_weekly` | the job's weekly Developer Device Platform sitting runs (§9) | no lab-unit sitting, by `auto` or by the unit's key |
 | `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start, by the job or by `./bench autopilot` (its plan's count, before any is billed) | 0: no session starts, and nothing asks the cloud service for a sign-in |
+| `beside_auto` | the release road puts a new release's lines beside the pin onto `main` by itself (`releases/README.md`, "The release road"); it needs `push_bench` too | each new release waits for a person's `version-trigger approve` |
+| `export_versions` | the release road writes further version comparisons for the page | they are not written |
 
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
 nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns
@@ -352,8 +355,6 @@ carry `not sent out: this checkout has no switch.local.json`, or `not sent out: 
 Turning a key on is a person's decision (the owner's), one key at a time; the ledger's `would …` lines are what
 each key would have done on the nights before. Leave `ddp_weekly` off here if another host runs the weekly DDP set (§9).
 Until 2026-12-23 the committed file itself had the pushes, the publication and the weekly slot on.
-
-`beside_auto` and `export_versions` belong to the release road (`releases/README.md`, "The release road"): only `true` is on.
 
 ## 4. The ledger
 

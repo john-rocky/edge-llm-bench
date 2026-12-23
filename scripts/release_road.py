@@ -17,7 +17,8 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
   word     a person's (WORD.json, `./bench version-trigger approve`), or the switch beside_auto in ops/autopilot/switch.json.
            The switch allows less than a person can: every check of the workflow ran and passed, and the change is lines beside
            the pin with the release's own builds, nothing else (limits). It never moves a pin and writes no WORD.json
-  land     the beside patch onto origin/main, as one commit, made without a working tree. It lands only when every file it
+  land     the beside patch onto origin/main, as one commit, made without a working tree, and by 20:25 or after the night
+           (the evening step sends the builds of the lists it finds at its start; evening()). It lands only when every file it
            changes is still byte for byte the one it was made from, when the change adds nothing but lines beside the pin and
            the new release's own builds (only_beside), and when no other prepared pin move still waits
            (pending_moves). Commits that touch only results/ in between change nothing of that; after any other commit the
@@ -83,6 +84,8 @@ NIGHTS = 2                      # a phone's first nights that decide about the l
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
 HOST_LIMIT_S = 3 * 3600         # one preparation there, its wait for another one included
 START_LIMIT_S = 3600            # a host that is kept quiet, or a timing run here, is waited for this long
+BEFORE_EVENING = datetime.timedelta(minutes=5)      # a push has this long to be on main before the evening step reads it
+AFTER_FIRING = datetime.timedelta(minutes=15)       # and a phone's last firing of the night this long to have taken its lists
 SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=4", "-o", "ControlPath=none")
 REQUEST_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -128,6 +131,10 @@ def write(path, data):
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
         fh.write(data if isinstance(data, str) else json.dumps(data, indent=1) + "\n")
     os.replace(path + ".tmp", path)
+
+
+def now():
+    return datetime.datetime.now()
 
 
 def steady(text):
@@ -495,12 +502,9 @@ class Road:
         import version_trigger
         self.dp, self.vt = dashboard_post, version_trigger
         self.paths = self.local_paths()
-        self.sw = self.dp.load_switch(os.path.join(top, "ops", "autopilot", "switch.json"))
-        try:
-            own = read(os.path.join(top, "ops", "autopilot", "switch.json"))
-        except FileNotFoundError:
-            own = {}
-        self.auto, self.export_on = own.get("beside_auto") is True, own.get("export_versions") is True
+        switch = os.path.join(top, "ops", "autopilot", "switch.json")
+        self.sw, on = self.dp.load_switch(switch), self.dp.switches.read(switch).values     # this checkout's own file on top
+        self.auto, self.export_on = on["beside_auto"], on["export_versions"]
 
     # ------------------------------------------------------------ this computer
 
@@ -778,7 +782,7 @@ class Road:
             tip = self.fetch()
             if self.find_landed(rel, tip):
                 return
-            self.hold_landing()     # before an hour of checks for a push that may not be; asked again right before it
+            self.hold_landing(rel, tip)     # before an hour of checks for a push that may not be; asked again right before it
             checked = rel.state.get("checked") or dict(base=rel.request["base"], look=0)
             if self.moved(checked["base"], tip) or checked["look"] != rel.state.get("look", 0):
                 self.again(rel, tip)
@@ -911,8 +915,34 @@ class Road:
             out.append((name, patch, f" (it lands by {day})" if day else ""))
         return out
 
-    def hold_landing(self):
-        """No line goes onto main while a prepared move waits, whatever that move changes."""
+    def evening(self, rel, tip):
+        """(the start of the evening step, when its night's last firing has its lists, the first night of lines that land then)
+        while lines must not land, else None. The evening step reads the lists once, at its start, and sends the builds they
+        name. The nights read them again: with a line that came in between they would name a build that is not on the phone,
+        and leave the whole list out, the pinned lines too."""
+        schedule = json.loads(self.show(tip, "ops/dashboard-v1/schedule.json") or "{}")
+        phones = {k for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
+        firings = [slot["at"] for slot in schedule.get("slots", []) if slot.get("only") in phones]
+        window, at = schedule.get("evening_send") or {}, now()
+        if not firings or not window.get("from"):
+            return None                 # nothing sends a build in the evening
+        for day in (at.date() - datetime.timedelta(days=1), at.date()):
+            time_of = lambda text: datetime.datetime.combine(       # noqa: E731
+                day + datetime.timedelta(days=text < window["from"]), datetime.time.fromisoformat(text))
+            begins, ends = time_of(window["from"]), max(map(time_of, firings)) + AFTER_FIRING
+            if begins - BEFORE_EVENING <= at < ends:
+                return begins, ends, time_of(min(firings)) + datetime.timedelta(days=1)
+        return None
+
+    def hold_landing(self, rel, tip):
+        """No line goes onto main while a prepared move waits, whatever that move changes, nor between an evening step and the
+        last firing of its night."""
+        night = self.evening(rel, tip)
+        if night:
+            begins, ends, first = night
+            raise Waits(f"held: too late for the evening step of {begins:%m-%d %H:%M}, which sends the builds of this night; with these lines "
+                        f"on main the night would leave their lists out. They go onto main at the first tick from {ends:%m-%d %H:%M} on, "
+                        f"and run from the night of {first:%m-%d %H:%M}")
         for name, _, until in self.waiting():
             raise Waits(f"held: {name} waits to go onto main{until}, and no line goes in before that is decided; tried again at the next tick")
 
@@ -961,7 +991,7 @@ class Road:
     def send(self, rel, commit, tip, step, **facts):
         """COMMIT onto origin/main as a fast-forward -> True, or False when main moved first."""
         if step == "landed":
-            self.hold_landing()
+            self.hold_landing(rel, tip)
         else:
             self.hold_drop(rel, tip, commit)
         if self.dry or not self.sw["push_bench"]:
@@ -1200,13 +1230,15 @@ class Road:
                     limit, known = changed.place_limit(*where), changed.known(*where)
                     verdict = changed.verdict(runs, limit)
                     _, old, new = runs[-1]
-                    kind = {1: "faster", -1: "slower"}.get(verdict["sign"], "cannot tell" if verdict["few"] else "no difference seen")
+                    open_ = verdict["open"] and verdict["under"] is not None        # the runs are apart where one night judges nothing
+                    kind = {1: "faster", -1: "slower"}.get(verdict["sign"], "cannot tell" if verdict["few"] or open_ else "no difference seen")
                     groups[kind] += 1
-                    note = changed.words(verdict, limit, known) or (f"{verdict['nights']} nights" if verdict["nights"] > 1 else "")
-                    word = note if verdict["few"] else ", ".join(filter(None, (kind, note)))
+                    note = changed.words(verdict, known) or (f"{verdict['nights']} nights" if verdict["nights"] > 1 else "")
+                    word = note if kind == "cannot tell" else ", ".join(filter(None, (kind, note)))
                     # what one more night has to answer before a person is asked; a gain needs no second night for that
                     why = (f"with fewer than {changed.MIN_RUNS} counted runs" if verdict["few"] else
                            f"slower on {changed.ONE_NIGHT_WORDS}" if verdict["one_night"] and verdict["sign"] < 0 else
+                           "slower where one night cannot judge" if open_ and any(changed.apart(o, n) < 0 for _, o, n in runs) else
                            "slower by too little to tell on a device without history" if verdict["under"] is not None and not known
                            and any(changed.apart(o, n) < 0 for _, o, n in runs) else None)
                     if why:

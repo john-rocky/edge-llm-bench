@@ -25,6 +25,8 @@ NEW, OLD = "v0.21.0", "v0.19.0"
 NAME = f"litert-lm-{NEW}"
 TODAY = datetime.date.today()
 CELLS = "matrices/android.cells"
+SWITCH = "ops/autopilot/switch.local.json"      # this checkout's own file: a clone has none, so nothing lands from one
+SCHEDULE = "ops/dashboard-v1/schedule.json"
 WORKFLOW = """jobs:
   test:
     steps:
@@ -97,8 +99,8 @@ class World:
         put(root, "releases/index.json", vts.index_data())
         put(root, "ops/beside-pins.json", {"executorch": {"v1.6.0": {"mac_llama_main_sha256": "b" * 64}}})
         put(root, ".github/workflows/data-pipeline.yml", WORKFLOW)
-        put(root, ".gitignore", "/logs/\n__pycache__/\n/ops/local-paths.json\n")
-        put(root, "ops/autopilot/switch.json", dict(push_bench=True, push_page=True, publish=False, page_repo=str(temp / "page")))
+        put(root, ".gitignore", "/logs/\n__pycache__/\n/ops/local-paths.json\n/ops/autopilot/switch.local.json\n")
+        put(root, "ops/autopilot/switch.json", dict(push_bench=False, push_page=False, publish=False, beside_auto=False, export_versions=False))
         put(root, "results/summary/device-runs.csv", "platform,engine_version,source,campaign\n")
         put(root, "results/raw/README", "records\n")
         commit(root, "Whole tree")
@@ -117,6 +119,7 @@ class World:
         git(temp, "clone", "-q", str(self.page_origin), str(self.page))
         git(self.page, "checkout", "-q", "-B", "main")
         self.build("<html>no part on versions</html>")
+        put(self.top, SWITCH, dict(push_bench=True, push_page=True, page_repo=str(self.page)))
         self.paths(**(dict(page_host="stand-in", page_host_dir="~/page") if host else {}))
         self.env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}", BENCH_ROAD_HOME=str(temp / "here"),
                         BENCH_ROAD_POLL_S="0.2")
@@ -126,8 +129,7 @@ class World:
         put(self.top, "ops/local-paths.json", keys)
 
     def switch(self, **keys):
-        old = read(self.top / "ops/autopilot/switch.json")
-        put(self.top, "ops/autopilot/switch.json", {**old, **keys})
+        put(self.top, SWITCH, {**read(self.top / SWITCH), **keys})
 
     def push(self, files, message="Another commit"):
         git(self.other, "reset", "-q", "--hard")
@@ -304,7 +306,10 @@ def switch(w):
     """the switch beside_auto stands for a word, for lines on the phones only, and never writes one"""
     w.switch(beside_auto="yes")         # only true is on
     assert "waits for a person's word" in w.tick() and not w.beside()
-    w.switch(beside_auto=True)
+    own = read(w.top / SWITCH)
+    (w.top / SWITCH).unlink()           # a clone: the committed file turns nothing on
+    assert "as before" in w.tick() and not w.beside()
+    put(w.top, SWITCH, {**own, "beside_auto": True})
     path = w.folder / "request/REQUEST.json"
     request = read(path)
     put(w.folder, "request/REQUEST.json", {**request, "platforms": {**request["platforms"], "mac": dict(twins=1, reasons={})}})
@@ -407,6 +412,42 @@ def moves_results(w):
     tip = w.push({"results/raw/2026-12-21-x-android/a.json": "{}\n", "results/night-plan.json": "{\"nights\": []}\n"}, "results")
     w.tick()
     assert w.runs() == 1 and w.beside() == 3 and git(w.origin, "rev-parse", "main^") == tip
+
+
+@case()
+def evening(w):
+    """no line goes onto main between an evening step, which sends the builds of its night, and that night's last firing"""
+    schedule = json.loads(w.on_main(SCHEDULE))
+    w.push({SCHEDULE: {**schedule, "evening_send": {"from": "20:30", "until": "01:50"}, "slots": [
+        {"at": "02:00", "device": "auto"}, {"at": "09:00", "device": "auto", "only": "iphone"},
+        {"at": "02:00", "device": "auto", "only": "phone"}, {"at": "05:30", "device": "auto", "only": "phone"}]}})
+    w.switch(beside_auto=True)
+    os.environ.update(w.env)
+
+    def at(clock):
+        return mock.patch.object(rr, "now", lambda: datetime.datetime.fromisoformat(f"2026-12-{clock}"))
+
+    for clock in ("28 20:25", "28 23:59", "29 00:01", "29 05:44"):
+        with at(clock):
+            assert rr.main(["--root", str(w.top), "tick"]) == 0
+        said = w.ledger()[-1]["reason"]
+        assert "held: too late for the evening step of 12-28 20:30" in w.state["next"] and not w.beside(), (clock, said)
+        assert "first tick from 12-29 05:45 on, and run from the night of 12-30 02:00" in w.state["next"], (clock, said)
+        assert w.state["person"] is None and (clock == "28 20:25" or "as before" in said), (clock, said)
+    assert w.runs() == 1                # prepared and checked all the same: the landing alone waits
+    road = rr.Road(str(w.top))
+    rel, tip = road.releases()[0], road.fetch()
+    for clock, held in (("28 20:24:59", False), ("28 20:25:00", True), ("29 05:44:59", True), ("29 05:45:00", False)):
+        with at(clock):
+            assert bool(road.evening(rel, tip)) == held, clock
+    with at("28 21:00"), mock.patch.object(road, "show", lambda *_: json.dumps({**schedule, "slots": [{"at": "02:00", "only": "phone"}]})):
+        assert not road.evening(rel, tip)       # nothing sends in the evening: nothing to be too late for
+    with at("29 05:45"):
+        assert rr.main(["--root", str(w.top), "tick"]) == 0
+    assert w.beside() == 3 and "went onto main" in w.ledger()[-1]["reason"]
+    with at("29 22:00"):                # they may go out at any hour: a night without them runs its lists
+        assert rr.main(["--root", str(w.top), "drop", NAME]) == 0
+    assert not w.beside()
 
 
 @case()
@@ -790,10 +831,13 @@ def newer(w):
         first["latest"][platform].update(versions)
     first["releases"] += index["releases"]
     w.push({"releases/index.json": first})
-    said = w.tick()                     # the stand-in for the pin writer knows no v0.22.0
-    assert f"({w.tip[:9]}): v0.22.0 is out; v0.22.0 is out" in said and w.beside() == 0, said
-    # the newer one was looked at on the main without the older one's lines
-    assert "litert-lm-v0.22.0: nothing would run beside the pin: 2 lines, no side build v0.22.0" in said and "already a beside" not in said, said
+    pins = json.loads(json.dumps(vts.engine_pins(NEW)).replace("0.21.0", "0.22.0"))
+    put(w.temp, "recorded.json", pins)      # what the pin writer finds in the newer release's archives
+    said = w.tick()
+    assert "3 lines beside the pin went out of the lists" in said and "v0.22.0 is out; v0.22.0 is out" in said and w.beside() == 0, said
+    # the newer one was prepared on the main without the older one's lines, and has their place
+    assert "litert-lm-v0.22.0: 3 lines that run it beside the pin went onto main" in said, said
+    assert len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3 and NEW not in w.on_main(CELLS) + w.on_main(rr.PINS)
     assert w.state["closed"] == "v0.22.0 is out"
 
 
