@@ -1321,6 +1321,18 @@ def missing_setup_cases(nr):
         ok(not look(), "what is off on purpose stands in timers_off: nothing")
         w.launchd[LABEL] = False
         ok(list(look()) == [f"agent:{LABEL}"], "the others are still looked at")
+    # the other timers of a device: each says what is missing without it, and none of them is an evening step
+    ends = ("", ".day", ".other")
+    with mock.patch.object(nr, "plist_maker", type("Maker", (), {"all_firings": staticmethod(lambda schedule: [(LABEL, None, ["02:00"]), *((f"{LABEL}.p1{e}", "p1", ["11:00"]) for e in ends)])})):
+        v = Week(nr, files=2, own=True)
+        v.schedule["no_send_window"] = {"from": "02:00", "to": "07:00"}
+        v.night(0, "r1", only="p1")
+        v.launchd.update({f"{LABEL}.p1{e}": False for e in ends[1:]})
+        f = {x.id: x for x in v.facts(at(0))["findings"]}
+        x = f.get(f"agent:{LABEL}.p1.day")
+        ok(x and not x.person and x.what.endswith("nothing measures p1 by day; its nights go on"), "the firing by day is not loaded: a line")
+        ok(f[f"agent:{LABEL}.p1.other"].person and "makes it for p1" in f[f"agent:{LABEL}.p1.other"].what, "a timer this check knows nothing of: a person, and no word of what it does")
+        ok(not [i for i in f if i.startswith("evening:")] and not any("sent ahead" in x.what for x in f.values()), "... and nobody waits for an evening step of that phone")
     with mock.patch.object(nr, "plist_maker", None):
         ok(list(look()) == [f"agent:{LABEL}"], "a checkout without the generator: the firings of the slots")
 

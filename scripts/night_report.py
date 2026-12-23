@@ -1000,6 +1000,16 @@ def lost_nights(schedule, key, since, seen, rows, fires, week=None):
     return sorted(out.values())
 
 
+# the timers a device has beside its firing of the night, by the end of their label: (whether a person is needed when launchd does not hold it, what
+# is missing then). The evening step stands in timer_findings: it depends on the schedule
+TIMERS = {"day": (False, "nothing measures {k} by day; its nights go on")}
+
+
+def timer_kind(label, k):
+    """"evening" of <the label of the device's own firing>.evening, "" for that firing itself."""
+    return label[len(job.firing_label(k)):].lstrip(".")
+
+
 def timers(schedule):
     """[(label, phone or None)]: every launchd agent this checkout's own generator makes, and the firings of the slots."""
     out = {job.firing_label(k): k for k in [None, *dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only"))]}
@@ -1016,10 +1026,15 @@ def timer_findings(schedule, probes):
         if name in off or probes.loaded(label) is not False:
             continue
         phone = schedule["devices"].get(k, {}).get("platform") in ("android", "iphone")
-        if label != job.firing_label(k):
+        kind = timer_kind(label, k)
+        if kind in TIMERS:
+            person, words = TIMERS[kind][0], TIMERS[kind][1].format(k=k)
+        elif kind == "evening":
             alone = bool(schedule.get("no_send_window"))
             person, words = alone, f"no model file is sent ahead to {k} in the evening, " + (
                 "and the night sends none itself (no_send_window)" if alone else "the night sends its files itself")
+        elif kind:
+            person, words = True, f"scripts/dashboard_plists.py makes it for {k}, and what it does stays undone"
         elif k is None:
             person, words = True, "nothing fires at night"
         else:       # the shared firing takes a phone without a firing of its own, and no computer
@@ -1069,7 +1084,7 @@ def evening_steps(schedule, start, rows, now, cut):
             for r in rows if r["ended"] >= cut]
     if at is None:
         return out, gone
-    has = {k for label, k in timers(schedule) if label != job.firing_label(k)}
+    has = {k for label, k in timers(schedule) if timer_kind(label, k) == "evening"}
     for key in (k for k in start if k in has):
         for n in range((now.date() - cut.date()).days, -1, -1):
             due = datetime.datetime.combine(now.date() - datetime.timedelta(days=n), at)
