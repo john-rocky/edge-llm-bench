@@ -629,6 +629,9 @@ between them.
   and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
   always open there: Q4_0 may be faster.
 - An iPhone's launch that starts in another heat state than `nominal` has no order on its GPU and Neural Engine either.
+- No order where other programs ran beside a launch that counts: from half a core on beside a CPU row, from one core on beside a GPU
+  or NPU row (`beside_cores` in `results/summary/device-runs.csv`; Windows: the second before and the second after the launch, Mac and
+  Linux: just before it). A record that does not say it takes nothing away.
 - A reply that thinks before it answers keeps its orders: a speed counts tokens, and both sides have the same counts. The row says it
   (`thinking_note`). In the test app (Mac, iPhone) the time to the first token is that of the first text. Where one engine keeps the tag
   of the thought back and the other does not, its first token may have come up to four steps earlier, and an order has to hold after that.

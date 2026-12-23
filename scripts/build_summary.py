@@ -20,7 +20,7 @@ Outputs (overwritten each run — derived data, raw stays canonical):
 Stdlib only. Idempotent. New writers should emit schema/result.v1.json natively;
 this script is the bridge for pre-v1 records.
 """
-import argparse, csv, functools, glob, io, json, os, subprocess, sys
+import argparse, csv, functools, glob, io, json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
@@ -344,12 +344,18 @@ def backend_registered_of(d):
 
 
 def beside_cores_of(d):
-    """How many cores other programs kept busy beside a launch on Windows: the larger of two reads of one second, just before the
+    """How many cores other programs kept busy beside a launch. A Mac's record names each other program that took 20 % of a core or
+    more just before the launch (conditions.busyOthers, mac_host_busy.py): their sum, so 0 where it names none. Linux: the cores in
+    use just before it (busyCoresBeforeLaunch, run_linux_cpu.py). Windows: the larger of two reads of one second, just before the
     engine started and just after it had ended (conditions.hostBefore and hostAfter, cpuBusyPercent, windows/run_job.ps1), times
     the PC's logical processors (the ones conditions.hostCpu lists). What ran during the launch cannot be told from the
     engine's own work. A run of two engine launches (conditions.launches) takes the largest of all its reads. None where a
     read or the number of processors is not on record: that is not a quiet PC."""
     c = d.get("conditions") if isinstance(d.get("conditions"), dict) else {}
+    if isinstance(c.get("busyOthers"), list):
+        return round(sum(float(m[1]) for x in c["busyOthers"] if (m := re.search(r":([\d.]+)%$", str(x)))) / 100, 3)
+    if isinstance(c.get("busyCoresBeforeLaunch"), (int, float)):
+        return round(c["busyCoresBeforeLaunch"], 3)
     launches = [x for x in c.get("launches") or [] if isinstance(x, dict) and "hostBefore" in x] if isinstance(c.get("launches"), list) else []
     cores = []
     for one in launches or [c]:
@@ -758,7 +764,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "pass_state": (d.get("conditions") or {}).get("passState"),
         # what ttft_ms spans on a text task of the Mac and the iPhone (2026-12-23); empty on every other row
         "ttft_clock": first_token_clock(d, platform_of(d)),
-        # other programs beside the launch, in cores (2026-12-23, Windows): a number of the row, never a reason to leave it out
+        # other programs beside the launch, in cores (2026-12-23; Windows, Mac, Linux): a number of the row, never a reason to leave it out
         "beside_cores": beside_cores_of(d),
     }
 
@@ -1021,8 +1027,9 @@ def main(argv=None):
             "`launch_index` (before `source_record`, 2026-12-23) is the place of the run's launch in its job or campaign, from 1,\n"
             "where the record has it (`conditions.launchIndex`). It says which of two releases ran first on a phone.\n\n"
             f"{KNOWN_WRONG_HEAD}\n\n" + "".join(f"- {line}\n" for line in KNOWN_WRONG) + "\n"
-            "`beside_cores` (before `source_record`, 2026-12-23), Windows rows only: how many cores other programs kept busy beside\n"
-            "the launch, the larger of one second before it and one second after it. Empty: not on record, which is not zero.\n\n"
+            "`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy\n"
+            "beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:\n"
+            "the programs at 20 % of a core or more). Empty: not on record, which is not zero.\n\n"
 
             "Release-regression diffing over this layer: `scripts/regression_diff.py`\n"
             "(quality joins on tag; device cells join on device/runtime/model/task/cold-warm\n"

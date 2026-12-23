@@ -655,6 +655,22 @@ class SameState(unittest.TestCase):
             for reader, rows in read.items():
                 self.assertEqual(sorted((r["timestamp"][14:16], r["first_ever"]) for r in rows), [("10", "True")] * 2 + [("20", "False")] * 2, reader)
 
+    def test_other_programs_beside_a_launch_leave_no_order(self):
+        for plat, arms, task, line in (("mac", ("mlx-swift", "llama.cpp"), NATIVE, 1.0), ("windows", ("litert-lm-gpu", "llama.cpp-vulkan"), NATIVE, 1.0),
+                                       ("windows", ("litert-lm-cpu", "llama.cpp"), NATIVE, 0.5)):
+            for cores, free in (("", True), (f"{line - 0.004:.3f}", True), (f"{line:.3f}", False), ("1.952", False)):
+                for busy in (0, 1):
+                    pair = [cell(plat, arm, v, task, beside_cores=cores if i == busy else "") for i, (arm, v) in enumerate(zip(arms, ((20, 21, 22), (40, 41, 42))))]
+                    why = [w for w in board.not_ranked(plat, task, *pair) if "other programs" in w]
+                    self.assertEqual((board.order(plat, task, *pair) is not None, why), (free, [] if free else [f"other programs ran beside a launch ({float(cores):.1f} cores)"]), (plat, arms, cores, busy))
+        # only the launches that count are asked
+        rows = [row("mac", "mlx-swift", NATIVE, False, 20, n, beside_cores=cores, first_ever=first) for n, (cores, first) in enumerate((("1.9", "True"), ("0.21", ""), ("0.3", "")))]
+        self.assertEqual(board.arm_row(rows)["beside_cores"], 0.3)
+        # each platform's own fields
+        for conditions, want in (({"busyOthers": ["du:52%", "mds_stores:103%"]}, 1.55), ({"busyOthers": []}, 0), ({"busyCoresBeforeLaunch": 0.6251}, 0.625), ({}, None),
+                                 ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 3.1}, "hostAfter": {"cpuBusyPercent": 2}}, 0.496)):
+            self.assertEqual(build_summary.beside_cores_of({"conditions": conditions}), want, conditions)
+
     def test_a_token_count_that_is_not_recorded_leaves_no_order(self):
         for key, what in (("prompt_tokens", "prompt"), ("gen_tokens", "reply")):
             for missing in ((1,), (0, 1)):

@@ -776,6 +776,10 @@ def _other_replies(task, a, b):
 CLOCKS_APART = 1.1  # times: the reply speed by the engine's clock and by the wall clock of the same run
 
 
+# from this many cores of other programs beside a launch on, its number has no order (build_summary.beside_cores_of)
+BESIDE_CPU, BESIDE_OTHER = 0.5, 1.0
+
+
 def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
@@ -796,6 +800,9 @@ def _blocked(plat, task, one, other, metric):
     out += dict.fromkeys(filter(None, map(rising_reason, (a, b))))      # one of the three is enough: the launch was not steady yet
     if metric == "decode_tps" and any(not 1 / CLOCKS_APART <= x["reply_clocks"] <= CLOCKS_APART for x in (a, b) if x["reply_clocks"]):
         out.append("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
+    beside = [x["beside_cores"] for x, at in zip((a, b), where) if x["beside_cores"] is not None and x["beside_cores"] >= (BESIDE_CPU if at == "CPU" else BESIDE_OTHER)]
+    if beside:      # what is not on record says nothing
+        out.append(f"other programs ran beside a launch ({max(beside):.1f} cores)")
     if a.get("ceiling_fell") or b.get("ceiling_fell"):
         out.append(CEILING_NOTE.replace("these launches", "the launches of one side"))
     if a.get("cache_launches") or b.get("cache_launches"):
@@ -1539,6 +1546,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # its records without the depth stamp did (methodology/android.md)
         "times": sorted({r["timestamp"] for r in p_runs}),
         "launches": sorted({r["timestamp"] for r in p_launched}),
+        "beside_cores": max((v for r in meas if (v := fnum(r.get("beside_cores"))) is not None), default=None),    # of the launches that count
         "start_heat": sorted({r.get("thermal_initial") or "" for r in sess if r["cold_run"] == "True"} - {""}),
         "device": sess[0].get("device") or "" if sess else "",
         **{key: statistics.median(n) if (n := [v for r in p_runs if (v := fnum(r.get(key)))]) else None
