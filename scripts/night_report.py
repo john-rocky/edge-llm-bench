@@ -42,6 +42,7 @@ import datetime
 import glob
 import hashlib
 import importlib
+import io
 import itertools
 import json
 import os
@@ -78,6 +79,76 @@ def optional(name):
 gap_fill, held_rows, release_road, switches, plist_maker = (optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists"))
 
 MORNING = os.path.join(job.LOG_DIR, "morning")
+UNREAD = {}         # what the check wanted to read and could not, and why: {file, or the name of the source: words}. One finding each
+RECORDS = "results/summary/device-runs.csv"
+UNREAD_MOST = 5     # more than that, and the last finding names all the rest
+
+
+def lenient(path, mode="r", *rest, **more):
+    """open(), and in a text one byte that belongs to no letter is one odd sign: it does not take the whole sheet with it."""
+    return io.open(path, mode, *rest, **(more if "b" in mode else {"errors": "replace", **more}))
+
+
+for _m in list(sys.modules.values()):       # every reader of this process, also those of the job's own modules
+    if os.path.dirname(os.path.abspath(getattr(_m, "__file__", None) or os.sep)) == os.path.join(ROOT, "scripts"):
+        _m.open = lenient
+
+
+def unread(path, why):
+    """Notes a file that is there and says nothing. What stands in MORNING is this check's own, and it writes that anew."""
+    if not path.startswith(MORNING + os.sep):
+        UNREAD.setdefault(os.path.relpath(path, ROOT) if path.startswith(ROOT + os.sep) else path, why)
+
+
+def read_json(path, default):
+    """What the file holds, or `default` when it is not there, cannot be read or holds something else than `default` is (None: anything goes)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        value = json.loads(text)
+    except (FileNotFoundError, NotADirectoryError):
+        return default
+    except OSError as e:
+        unread(path, e.strerror or str(e))
+        return default
+    except ValueError as e:
+        unread(path, job.one_line(e, 160) if text.strip() else "it is empty")
+        return default
+    if default is None or isinstance(value, type(default)):
+        return value
+    unread(path, f"it holds {json.dumps(value)[:20]}, not {'a list' if isinstance(default, list) else 'an object {…}'}")
+    return default
+
+
+def read_lines(path):
+    try:
+        return job.read_lines(path)
+    except OSError as e:
+        unread(path, e.strerror or str(e))
+        return []
+
+
+def each(name, f, *args, other=None):
+    """f(*args), or `other` when it breaks: one source, or one entry a person typed, that cannot be read costs its own lines, not the sheet."""
+    try:
+        return f(*args)
+    except Overrun:
+        raise
+    except Exception as e:      # noqa: BLE001 - whatever is wrong with it, the night is still told
+        UNREAD.setdefault(name, f"no {e} in it" if isinstance(e, KeyError) else f"{type(e).__name__}: {job.one_line(e, 200)}")
+        return other
+
+
+def local_keys():
+    """Lets the job read this computer's keys, or, while ops/local-paths.json cannot be read or is gone, the copy the last whole report kept of it:
+    the way a person is called stands in that file, and so do the phones and timers that are off on purpose."""
+    kept, job.LOCAL_PATHS = os.path.join(MORNING, "local-paths.json"), os.path.join(ROOT, "ops", "local-paths.json")
+    if read_json(job.LOCAL_PATHS, {}) or not read_json(kept, {}):
+        return
+    UNREAD.setdefault("ops/local-paths.json", "it holds no key" if os.path.exists(job.LOCAL_PATHS) else "it is gone")
+    job.LOCAL_PATHS = kept
+
+
 POST_LEDGER = os.path.join(job.LOG_DIR, "autopilot-ledger.tsv")
 PIN_FILES = ("environment.lock.json", "ops/beside-pins.json", "android/engine-pins.json")
 RELEASES = ("google-ai-edge/LiteRT-LM", "ml-explore/mlx-swift", "ml-explore/mlx-swift-lm", "pytorch/executorch")
@@ -97,7 +168,7 @@ STAYED = "stayed behind origin/main"      # the job's words when it could not be
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
 HISTORY = hold_eta.history
 # what a person reads first: nothing leaves this computer; the next night is lost too; what was measured waits; the rest
-URGENT = (("switch",), ("self", "agent", "firing", "start", "crash", "phone", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
+URGENT = (("switch",), ("self", "input", "agent", "firing", "start", "crash", "phone", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
           ("unposted",))
 AGAIN = "its last lines name the place; the next firing starts by itself, and breaks again as long as the cause is there"
 QUIET_DAYS = 7          # the same finding is called again after this long
@@ -117,6 +188,7 @@ LATE_START_MIN = 10     # a firing that starts later than this after its time wa
 LOOKBACK_DAYS = 14      # how old a session that never reached main may be and still be named
 POST_WAIT_H = 1.5       # a sitting's post is over by then,
 POST_LONGEST_H = 6      # and while the firing that measured it still lives (posts wait for each other), by then
+UNREAD_DAYS = 2         # origin/main, or the releases, could not be read this many days before and since: a person
 LENT_DAYS = 14          # a phone that stands in phones_lent for longer is named in the sheet: a forgotten entry keeps it silent
 PUSH_OFF_H = 6          # what a push that is switched off on purpose may hold back before a person is called
 PAGE_LAG_H = 24         # the page may be this much older than the newest weekly records on main
@@ -427,7 +499,7 @@ class Probes:
 
 def ledger_rows(since, now, top=None):
     out = []
-    for ln in job.read_lines(os.path.join(top, "logs", "dashboard-job", "ledger.tsv") if top else os.path.join(job.LOG_DIR, "ledger.tsv"))[1:]:
+    for ln in read_lines(os.path.join(top, "logs", "dashboard-job", "ledger.tsv") if top else os.path.join(job.LOG_DIR, "ledger.tsv"))[1:]:
         f = ln.split("\t")
         if len(f) < 9 or when(f[0]) is None or not since <= when(f[0]) <= now:
             continue
@@ -456,7 +528,7 @@ def asked_for(r, seen):
 
 def post_rows(since, now, top=None):
     out = []
-    lines = job.read_lines(os.path.join(top, "logs", "dashboard-job", "autopilot-ledger.tsv") if top else POST_LEDGER)
+    lines = read_lines(os.path.join(top, "logs", "dashboard-job", "autopilot-ledger.tsv") if top else POST_LEDGER)
     head = lines[0].split("\t") if lines else []
     for ln in lines[1:]:
         r = dict(zip(head, ln.split("\t")))
@@ -467,7 +539,7 @@ def post_rows(since, now, top=None):
 
 
 def stamped(path, now):
-    for ln in job.read_lines(path):
+    for ln in read_lines(path):
         m = STAMP.match(ln)
         if m and when(m.group(1)) <= now:
             yield when(m.group(1)), m.group(2)
@@ -545,7 +617,7 @@ def cause_of(words):
 def logged(row, since, until):
     """The lines of the device's log between two times of the sitting of a ledger row."""
     inside = False
-    for ln in job.read_lines(os.path.join(job.LOG_DIR, f"{row['started']:%F}-{row['device']}.log")):
+    for ln in read_lines(os.path.join(job.LOG_DIR, f"{row['started']:%F}-{row['device']}.log")):
         m = STAMP.match(ln)
         if m:
             inside = since <= when(m.group(1)) <= until
@@ -616,7 +688,7 @@ def why_broke(row, sessions, name, d):
     for path in sorted(glob.glob(os.path.join(ROOT, "results", "raw", name, "app-path-*", "*.log"))):
         m = re.search(r"_(\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d)", os.path.basename(path))
         at = m and datetime.datetime.strptime(m.group(1) + "+0000", "%Y-%m-%dT%H-%M-%S%z").astimezone().strftime("%H:%M")
-        said += [(at, ln) for ln in job.read_lines(path)[-40:]]
+        said += [(at, ln) for ln in read_lines(path)[-40:]]
     for rx, least, words in BROKE:
         hit = [at for at, ln in said if rx.search(ln)]
         if len(hit) >= least:
@@ -816,7 +888,7 @@ def crashed(only, due, now):
             return None
     except OSError:
         return None
-    m = next((m for m in map(re.compile(r"^[\w.]*(Error|Exception)\b.*").match, reversed(job.read_lines(path)[-40:])) if m), None)
+    m = next((m for m in map(re.compile(r"^[\w.]*(Error|Exception)\b.*").match, reversed(read_lines(path)[-40:])) if m), None)
     return job.one_line(m.group(0), 160) if m else None
 
 
@@ -931,7 +1003,7 @@ def checkout_finding(schedule, now, probes):
 
 def keys_missing():
     """The KEYS that are not set and that the job of this checkout knows, in one line, or ""."""
-    text = "\n".join(job.read_lines(job.__file__))
+    text = "\n".join(read_lines(job.__file__))
     off = [f"{k} ({what})" for k, what in KEYS.items() if not (job.timing_run_file() if k == "mac_timing_lock" else job.local_path(k))
            and (k == "morning_call" or f'"{k}"' in text)]
     return f"off because the key is missing in ops/local-paths.json: {', '.join(off)}" if off else ""
@@ -966,9 +1038,13 @@ def evening_steps(schedule, start, rows, now, cut):
 
 def known_now():
     """What the records say now, for the job's functions that ask what a week still lacks (week_state, sitting_part,
-    sitting_left): read once for all the nights that are asked for."""
-    return dict(rows=job.load_rows(), admitted=job.load_admission(), skip=job.regression_watch.retake_sitting_dirs(ROOT),
-                session_cells=job.load_session_cells(), session_gate=job.load_session_gate())
+    sitting_left): read once for all the nights that are asked for. The records of a session whose SESSION.json cannot be read are left out:
+    a session without one is taken for a run by hand that covers the whole week."""
+    for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
+        read_json(f, {})
+    dumb = {os.path.dirname(n) for n in UNREAD if n.startswith("results/raw/")}
+    return dict(rows=[r for r in each(RECORDS, job.load_rows, other=[]) if r["campaign"] not in dumb], admitted=(job.regression_watch.load_admission(ROOT) if dumb else job.load_admission()),
+                skip=job.regression_watch.retake_sitting_dirs(ROOT), session_cells=job.load_session_cells(), session_gate=job.load_session_gate())
 
 
 def night_runs(schedule, key, dev, start, known, made):
@@ -1170,7 +1246,7 @@ def load_sessions(since, top=None):
         f = os.path.join(raw, name, "SESSION.json")
         if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name or not os.path.isfile(f):
             continue
-        d = read_json(f, {}) if top else job.read_session_json(os.path.join("results", "raw", name))
+        d = read_json(f, {})
         if when(d.get("ended")) and when(d["ended"]) >= since:
             out[name] = dict(d, at=when(d["ended"]))
     return out
@@ -1237,7 +1313,10 @@ def held_list(now, top=ROOT):
             if x["person"]:
                 x["step"], x["then"] = typed(x["step"], "logs/dashboard-job/autopilot-ledger.tsv", top)
         return out, {d for e in entries if e.get("status") in ("again", "person", "back") for d in e.get("dirs") or []}
-    except (AttributeError, OSError, ValueError, KeyError, TypeError):
+    except (AttributeError, OSError, ValueError, KeyError, TypeError) as e:
+        if not isinstance(e, AttributeError):       # that one is an older held_rows
+            file = getattr(held_rows, "STATE_REL", None)
+            UNREAD.setdefault((file if top == ROOT else os.path.join(top, file)) if isinstance(file, str) else "the post's own list of what it holds back", job.one_line(e, 200))
         return [], set()
 
 
@@ -1416,7 +1495,7 @@ def release_findings(now, probes, rows):
     requests that wait for a person's word."""
     out, texts = [], sorted({str(r.get("engine_version")) for r in rows})
     for p in PIN_FILES:
-        texts += job.read_lines(os.path.join(ROOT, p))
+        texts += read_lines(os.path.join(ROOT, p))
     built = "\n".join([probes.pins(), *texts])
     folders = [d for d in (job.local_path("version_requests"), os.path.join(ROOT, "logs", "releases")) if d]
     text = "\n".join([probes.pins(), *texts] + [os.path.basename(f) for d in folders for f in glob.glob(os.path.join(d, "*"))])
@@ -1446,7 +1525,8 @@ def release_findings(now, probes, rows):
         out.append(Finding("signin:gh", True, f"gh has no valid sign-in on this computer, so no release of any engine is looked at: {probes.signed_out}",
                            here("gh auth login -h github.com"), "signed out", "this check, ./bench release-watch and ./bench version-trigger read the releases with it"))
     elif probes.unread:
-        out.append(Finding("unread:releases", False, f"the newest release of {', '.join(probes.unread)} could not be read: {next(iter(probes.unread.values()))}", "", ""))
+        out.append(Finding("unread:releases", False, f"the newest release of {', '.join(probes.unread)} could not be read: {next(iter(probes.unread.values()))}",
+                           f"gh api repos/{next(iter(probes.unread))}/releases/latest", "", "it shows the error whole; until it is gone no new release is seen"))
     for d in sorted(d for top in folders for d in glob.glob(os.path.join(top, "*")) if os.path.isdir(d) and not os.listdir(d)):       # empty: a step has it in hand
         since = datetime.datetime.fromtimestamp(os.path.getmtime(d))
         if now - since > datetime.timedelta(days=HAND_DAYS):
@@ -1470,8 +1550,8 @@ def release_findings(now, probes, rows):
 def page_job(now):
     """(line for the sheet, Finding or None) of the page's own job, from the state it leaves (logs/dashboard-job/
     page-job.json): "at" is its last run, "trouble" what holds the page and since when."""
-    state = read_json(os.path.join(job.LOG_DIR, "page-job.json"), None)
-    if not isinstance(state, dict) or not isinstance(state.get("at"), (int, float)):
+    state = read_json(os.path.join(job.LOG_DIR, "page-job.json"), {})
+    if not isinstance(state.get("at"), (int, float)):
         return "the page's own job: not installed yet (it left no page-job.json)", None
     last, old = datetime.datetime.fromtimestamp(state["at"]), datetime.timedelta(hours=PAGE_JOB_H)
     line = f"the page's own job: last run {last:%m-%d %H:%M}"
@@ -1532,8 +1612,10 @@ def other_programs(devices, rows, now, cut):
         if key == getattr(release_road, "NAME", None):
             try:
                 waits = [x for x in release_road.news(ROOT, f"{cut:%F %T}") if x["person"]]
-            except (AttributeError, OSError, ValueError, KeyError, TypeError):
+            except (AttributeError, OSError, ValueError, KeyError, TypeError) as e:
                 waits = []
+                if not isinstance(e, AttributeError):
+                    UNREAD.setdefault("what the road of new releases waits for", f"{type(e).__name__}: {job.one_line(e, 200)}")
             for x in waits:
                 step, after = typed(x["step"], "logs/dashboard-job/ledger.tsv")
                 if step.startswith(NO_COMMAND):     # its own words say what to do first; then it tries again
@@ -1545,41 +1627,57 @@ def other_programs(devices, rows, now, cut):
         if m or "waits for a person" in words:
             step, after = typed(m and m.group(1).strip(), "logs/dashboard-job/ledger.tsv")
             out.append(Finding(f"person:{key}", True, f"{key}: {job.one_line(words, 400)}", step, cause_of(words), after))
-    named = read_json(job.LOCAL_PATHS, {}).get("morning_logs")
-    for e in named if isinstance(named, list) else []:
-        name, path, steps = e["name"], os.path.expanduser(e.get("log") or ""), []
-        for ln in job.read_lines(path):
-            t, said = when(ln), ln[20:].split(" ", 1)
-            if t and len(said) == 2 and t <= now:
-                steps.append((t, *said))
-        lines += [f"{name}: {t:%H:%M} {what} {job.one_line(text, 300)}" for t, what, text in steps if t >= cut]
-        for word, days in (e.get("person") or {}).items():
-            hits = collections.defaultdict(list)
-            for t, what, text in steps:
-                if t > now - datetime.timedelta(days=7) and text.startswith(word):
-                    hits[what].append((t, text))
-            for what, got in hits.items():
-                on = len({t.date() for t, _ in got})
-                if on >= days and got[-1][0] >= cut:
-                    step, after = typed(e.get("step"), path)
-                    out.append(Finding(f"log:{name}:{what}:{word}", True, f"{name}: {what} {job.one_line(got[-1][1], 300)}"
-                                       + (f" (on {on} days)" if days > 1 else ""), step, word, after))
-        if e.get("last"):
-            said = " ".join(job.read_lines(os.path.expanduser(e["last"]))[:1])
-            life = when(said)
-        elif e.get("ledger"):
-            said, life = "", max((r["ended"] for r in rows if r["device"] == e["ledger"]), default=None)
-        else:
-            said, life = "", steps[-1][0] if steps else None
-        if life:
-            lines.append(f"{name}: last complete run {life:%m-%d %H:%M} {said[20:]}".rstrip())
-        if e.get("silent_hours") and (life is None or now - life > datetime.timedelta(hours=float(e["silent_hours"]))):
-            why = next((text for t, _, text in reversed(steps) if text.startswith("stopped") and (life is None or t > life)), None)
-            step, after = typed(e.get("start"), path or "logs/dashboard-job/ledger.tsv")
-            out.append(Finding(f"silent:{name}", True, f"{name} does not run to its end: "
-                               + (f"last complete run {life:%m-%d %H:%M}" if life else "no complete run on record")
-                               + (f"; it says: {job.one_line(why, 300)}" if why else "; it says nothing: not loaded, or it waits for its turn"),
-                               step, "silent", after))
+    for more, found in entries("morning_logs", named_program, rows, now, cut):
+        lines, out = lines + more, out + found
+    return lines, out
+
+
+def entries(key, f, *args):
+    """[f(entry, *args)] for each entry of a list in ops/local-paths.json. One that was typed wrong is named, and the others count."""
+    named = read_json(job.LOCAL_PATHS, {}).get(key)
+    if named is not None and not isinstance(named, list):
+        UNREAD.setdefault(f'"{key}" in ops/local-paths.json', "it is no list")
+        named = []
+    got = [each(f'entry {i} of "{key}" in ops/local-paths.json', f, e, *args) for i, e in enumerate(named or [], 1)]
+    return [x for x in got if x is not None]
+
+
+def named_program(e, rows, now, cut):
+    """(lines of the night, [Finding]) of one entry of "morning_logs"."""
+    lines, out = [], []
+    name, path, steps = e["name"], os.path.expanduser(e.get("log") or ""), []
+    for ln in read_lines(path):
+        t, said = when(ln), ln[20:].split(" ", 1)
+        if t and len(said) == 2 and t <= now:
+            steps.append((t, *said))
+    lines += [f"{name}: {t:%H:%M} {what} {job.one_line(text, 300)}" for t, what, text in steps if t >= cut]
+    for word, days in (e.get("person") or {}).items():
+        hits = collections.defaultdict(list)
+        for t, what, text in steps:
+            if t > now - datetime.timedelta(days=7) and text.startswith(word):
+                hits[what].append((t, text))
+        for what, got in hits.items():
+            on = len({t.date() for t, _ in got})
+            if on >= days and got[-1][0] >= cut:
+                step, after = typed(e.get("step"), path)
+                out.append(Finding(f"log:{name}:{what}:{word}", True, f"{name}: {what} {job.one_line(got[-1][1], 300)}"
+                                   + (f" (on {on} days)" if days > 1 else ""), step, word, after))
+    if e.get("last"):
+        said = " ".join(read_lines(os.path.expanduser(e["last"]))[:1])
+        life = when(said)
+    elif e.get("ledger"):
+        said, life = "", max((r["ended"] for r in rows if r["device"] == e["ledger"]), default=None)
+    else:
+        said, life = "", steps[-1][0] if steps else None
+    if life:
+        lines.append(f"{name}: last complete run {life:%m-%d %H:%M} {said[20:]}".rstrip())
+    if e.get("silent_hours") and (life is None or now - life > datetime.timedelta(hours=float(e["silent_hours"]))):
+        why = next((text for t, _, text in reversed(steps) if text.startswith("stopped") and (life is None or t > life)), None)
+        step, after = typed(e.get("start"), path or "logs/dashboard-job/ledger.tsv")
+        out.append(Finding(f"silent:{name}", True, f"{name} does not run to its end: "
+                           + (f"last complete run {life:%m-%d %H:%M}" if life else "no complete run on record")
+                           + (f"; it says: {job.one_line(why, 300)}" if why else "; it says nothing: not loaded, or it waits for its turn"),
+                           step, "silent", after))
     return lines, out
 
 
@@ -1605,7 +1703,7 @@ def cloud_week(now, probes):
     due = datetime.datetime.combine(now.date(), datetime.time(at.get("Hour", 0), at.get("Minute", 0)))
     due -= datetime.timedelta(days=0 if due <= now - datetime.timedelta(minutes=LATE_START_MIN) else 1)
     since, wrote, out = probes.installed(CLOUD), written(log), []
-    lines = [ln.strip() for ln in job.read_lines(log) if ln.strip()][-400:]
+    lines = [ln.strip() for ln in read_lines(log) if ln.strip()][-400:]
     ends = [ln[len(CLOUD_END):] for ln in lines if ln.startswith(CLOUD_END)]
     ended = bool(lines) and lines[-1].startswith(CLOUD_END)
     if since and due >= since and (wrote is None or wrote < due - datetime.timedelta(minutes=1)):
@@ -1648,21 +1746,21 @@ def standing_marks(now):
     """[Finding]: files another program leaves when it stands still, and says no more about. ops/local-paths.json,
     "morning_marks": [{"name", "files": a pattern, "hours": how old one may be, "step": the command a person types; {file} is
     the file's path}]. One finding for each file older than that: since when, and its first line."""
-    out, named = [], read_json(job.LOCAL_PATHS, {})
-    named = named.get("morning_marks") if isinstance(named, dict) else None
-    for e in named if isinstance(named, list) else []:
+    def marks(e):
+        out, name = [], e["name"]
         for path in sorted(glob.glob(os.path.expanduser(e["files"]))):
             try:
                 since = datetime.datetime.fromtimestamp(os.path.getmtime(path))
             except OSError:     # gone meanwhile: repaired
                 continue
             if now - since > datetime.timedelta(hours=float(e.get("hours", 24))):
-                said = next((ln.strip() for ln in job.read_lines(path) if ln.strip()), "")
+                said = next((ln.strip() for ln in read_lines(path) if ln.strip()), "")
                 step, after = typed(str(e.get("step") or "").replace("{file}", path), path)
-                out.append(Finding(f"mark:{e['name']}:{os.path.basename(path)}", True, f"{e['name']}: {os.path.basename(path)} stands since {since:%m-%d %H:%M}"
+                out.append(Finding(f"mark:{name}:{os.path.basename(path)}", True, f"{name}: {os.path.basename(path)} stands since {since:%m-%d %H:%M}"
                                    + (f": {begin(said, 300)}" if said else ""),
                                    step, cause_of(said) or "stands", after or f"when it is repaired: rm {shlex.quote(path)}"))
-    return out
+        return out
+    return [x for got in entries("morning_marks", marks) for x in got]
 
 
 def turn_ends(dev, t):
@@ -1726,7 +1824,7 @@ def lists_mark(schedule):
     """A mark that changes with the schedule and with what stands in the lists of the week."""
     h = hashlib.sha256(json.dumps(schedule, sort_keys=True).encode())
     for f in sorted(filter(None, weekly_files(schedule))):
-        h.update("\n".join([f, *job.read_lines(os.path.join(ROOT, f))]).encode())
+        h.update("\n".join([f, *read_lines(os.path.join(ROOT, f))]).encode())
     return h.hexdigest()[:16]
 
 
@@ -1734,13 +1832,16 @@ def build(schedule, now, probes, before=None, earlier=None):
     """The facts of the sheet, from the last whole report (`before`; at least a day, at most a week) to now -> {"first": the
     numbers that are watched, "head": the night in one line, "should", "ran", "pages", "stopped", "next": [lines],
     "verdicts": [(key, verdict, words)], "findings": [Finding], "counts": [(name, words)], "left_out": {"week", "mark", "lists"}: what
-    never had room in this week, "silent": the ids standing() leaves out}. `earlier`: the "left_out" of the week before."""
+    never had room in this week, "silent": the ids standing() leaves out, "since": the names first_days() keeps}. `earlier`: the "left_out" of the week before."""
+    UNREAD.clear()
+    local_keys()
     schedule, missing = job.without_gone(schedule)
     monday, a_day = job.week_start(now), now - datetime.timedelta(days=1)
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
     last_week = monday - datetime.timedelta(days=7)
     since = now - datetime.timedelta(days=LOOKBACK_DAYS)
-    rows, posted, seen, sessions = ledger_rows(since, now), post_rows(since, now), choices(since, now), load_sessions(since)
+    rows, posted = ledger_rows(since, now), post_rows(since, now)
+    seen, sessions = choices(since, now), load_sessions(since)
     unlisted, rows = [r for r in rows if r["verdict"] == job.NO_LIST], [r for r in rows if r["verdict"] != job.NO_LIST]     # no sittings
     posts = [p for p in posted if p.get("dirs") != "page job"]      # the page's own job writes into the same ledger
     old = [r for r in rows if STAYED in r["words"]]
@@ -1867,9 +1968,9 @@ def build(schedule, now, probes, before=None, earlier=None):
                    + (f"; {begin(r['words'][4:], 200)}" if r["words"].startswith("ok; ") else ""))
     of = {(k, f) for k, files in planned.items() for f in files}
 
-    more, f = other_programs(devices, rows, now, cut)
-    ran, findings = ran + more, findings + f + standing_marks(now)
-    line, f = cloud_week(now, probes)
+    more, f = each("what works beside the phones' job", other_programs, devices, rows, now, cut, other=([], []))
+    ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
+    line, f = each("the week on rented phones", cloud_week, now, probes, other=("", []))
     ran, findings = ran + ([line] if line else []), findings + f
 
     # 3. pages
@@ -1883,7 +1984,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     pages = [f"{len(mine)} posts: {len(held)} held by the session check, {sum((p.get('push_bench') or '').startswith('pushed') for p in mine)} pushed, "
              f"{len(built_now)} pages built, {len(out)} published" + (f" (last {out[-1]['at']:%m-%d %H:%M})" if out else ""),
              f"the page is of {datetime.datetime.fromtimestamp(built):%m-%d %H:%M}" if built else "the page's age was not read"]
-    line, f = page_job(now)
+    line, f = each("logs/dashboard-job/page-job.json", page_job, now, other=("the page's own job: its note cannot be read", None))
     pages.append(line)
     f = f or page_finding(posted, built, main_at)
     findings += [f] if f else []
@@ -2018,7 +2119,8 @@ def build(schedule, now, probes, before=None, earlier=None):
         waiting = (waiting or []) + [dict(x, why=f"{x['why']}, in {name}") for x in got or []
                                      if not f or not x["why"].startswith(NOT_SENT)] if waiting is not None else None
     if waiting is None:
-        findings.append(Finding("unread:main", False, "origin/main could not be read: which sessions did not reach it is not known", "", ""))
+        findings.append(Finding("unread:main", False, "origin/main could not be read: which sessions did not reach it is not known",
+                                here("git ls-tree --name-only origin/main"), "", "it shows git's own words"))
     groups, broken = collections.defaultdict(list), []
     for x in waiting or []:
         stopped.append(f"not on main since {x['since']:%m-%d %H:%M}: {x['what']}, {x['why']}; next: {x['next']}")
@@ -2109,7 +2211,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                                         f"firings to queue them{still}", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,
                                         "; ".join(f"the same with --part {t}" for t in todo[1:])))
     v, f = other_keys(schedule, now, rows, seen, lambda k: probes.installed(job.firing_label(k)))
-    verdicts, findings = verdicts + v, findings + f + release_findings(now, probes, known["rows"])
+    verdicts, findings = verdicts + v, findings + f + each("the requests for new versions", release_findings, now, probes, known["rows"], other=[])
     if not any(f.id == "stayed" for f in findings):       # the job said itself why it could not move
         findings += checkout_finding(schedule, now, probes)
 
@@ -2196,13 +2298,17 @@ def build(schedule, now, probes, before=None, earlier=None):
     besides = {k: [t for f, t in plan[k]["tags"].items() if f in got_runs[k] and (k, f) not in of] for k in plan}
     if any(besides.values()):       # another phone's turn, because the one planned was held
         head += "; made besides: " + "; ".join(f"{k} {', '.join(tags)}" for k, tags in besides.items() if tags)
+    days = day_notes()
+    findings, unsure = unread_findings(findings, days, now)
+    if RECORDS in UNREAD:       # what the week still lacks is not known then, and no phone is called behind for it
+        findings = [f._replace(person=False) if f.id.startswith(("behind:", "plan")) else f for f in findings]
     findings.sort(key=lambda f: next((n for n, kinds in enumerate(URGENT) if f.id.split(":")[0] in kinds), len(URGENT)))
     if late:
         head += f"; measured and not on main: {len(late)} session{'' if len(late) == 1 else 's'}"
     first = f"Nights without a hand, this week: {counts[0][1]}; last week: {counts[1][1]}. Empty cells of the page: {empty}."
     # what `standing` leaves out: the nights a week has lost (their cause is a finding of its own), and a phone somebody took with a word: a hold
     # with a name, not the job's own, or a line in phones_lent
-    lent, days = lent_out(), day_notes()
+    lent = lent_out()
     for k in sorted(lent):
         begun = days.get(f"lent {k}", {}).get("since")
         if begun and now.date() - datetime.date.fromisoformat(begun) > datetime.timedelta(days=LENT_DAYS):
@@ -2216,7 +2322,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
-    return {"silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
+    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
             "findings": findings, "counts": counts}
 
 
@@ -2234,9 +2340,9 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
     out, near = {}, datetime.timedelta(minutes=10)
     poll = datetime.timedelta(minutes=float((schedule.get("retry") or {}).get("busy_window_minutes", 120)) + 10)
     dues = {k: slot_times(schedule, k, since - datetime.timedelta(minutes=1), now) for k in {c.only for c in seen}}
-    allowed = "\n".join(ln for ln in job.read_lines(os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")) if not ln.startswith("#"))
-    fixes = [when(ln) for ln in job.read_lines(os.path.join(job.LOG_DIR, "manual-fixes.tsv"))]
-    fixes += [datetime.datetime.strptime(ln[:16], "%Y-%m-%d %H:%M") for ln in job.read_lines(os.path.join(job.LOG_DIR, "manual-fixes.tsv"))
+    allowed = "\n".join(ln for ln in read_lines(os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")) if not ln.startswith("#"))
+    fixes = [when(ln) for ln in read_lines(os.path.join(job.LOG_DIR, "manual-fixes.tsv"))]
+    fixes += [datetime.datetime.strptime(ln[:16], "%Y-%m-%d %H:%M") for ln in read_lines(os.path.join(job.LOG_DIR, "manual-fixes.tsv"))
               if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d(?!:)", ln)]
     fired = [c for c in seen if any(due - datetime.timedelta(minutes=1) <= c.at <= due + poll and any(
         o.only == c.only and abs(o.at - due) <= near for o in seen) for due in dues.get(c.only, ()))]
@@ -2344,7 +2450,7 @@ def empty_cells(schedule, text):
 
 
 def rehearsals():
-    lines = [ln for ln in job.read_lines(os.path.join(ROOT, "logs", "rehearsal", "passes.tsv")) if ln.strip()]
+    lines = [ln for ln in read_lines(os.path.join(ROOT, "logs", "rehearsal", "passes.tsv")) if ln.strip()]
     return f"{len(lines)}, last {lines[-1].split(chr(9))[0]}" if lines else "none on record"
 
 
@@ -2407,14 +2513,48 @@ def standing(findings, notes, now, told=True, silent=()):
 
 
 def lent_out():
-    """The phones that are lent out (key "phones_lent")."""
-    return set(job.local_path("phones_lent").replace(",", " ").split())
+    """The phones that are lent out (key "phones_lent": their names, also as a list)."""
+    named = read_json(job.LOCAL_PATHS, {}).get("phones_lent") or ""
+    return set(" ".join(map(str, named)).split() if isinstance(named, list) else str(named).replace(",", " ").split())
 
 
-def lent_notes(notes, lent, now):
-    """The notes with the first morning each lent phone was seen in the key. One that left it has none: lent again, it starts anew."""
-    return {**{k: n for k, n in notes.items() if not k.startswith("lent ")},
-            **{f"lent {k}": {"since": notes.get(f"lent {k}", {}).get("since", f"{now:%F}"), "seen": f"{now:%F}"} for k in lent}}
+def first_days(notes, things, now):
+    """The notes with the first morning of each of `things`, names that begin with "lent " (a phone in the key) or "line " (a finding that is
+    a line at first). What is not among them has no such note: when it comes back, it starts anew."""
+    return {**{k: n for k, n in notes.items() if not k.startswith(("lent ", "line "))},
+            **{k: {"since": notes.get(k, {}).get("since", f"{now:%F}"), "seen": f"{now:%F}"} for k in things}}
+
+
+def unread_findings(findings, days, now):
+    """(`findings` with one for each thing of UNREAD in front, the names first_days keeps). origin/main or the releases unread for one morning is a line:
+    the net comes back by itself. From the third morning on nobody knows what they hide, and a person is called."""
+    out, held = [], []
+    for f in findings:
+        if f.id.startswith("unread:"):
+            held.append(f"line {f.id}")
+            begun = days.get(held[-1], {}).get("since")
+            if begun and now.date() - datetime.date.fromisoformat(begun) >= datetime.timedelta(days=UNREAD_DAYS):
+                f = f._replace(person=True, what=f"{f.what}; so since {begun}", print="unread")
+        out.append(f)
+    names, more = list(UNREAD)[:UNREAD_MOST], list(UNREAD)[UNREAD_MOST:]
+    if len(more) == 1:
+        names, more = names + more, []
+    new = []
+    for n in names:
+        file = "ops/local-paths.json" if n.endswith("in ops/local-paths.json") else n
+        what, then = "", "it shows what stands there; the rest of the sheet was made without it"
+        if file.endswith("/SESSION.json"):
+            what = "; its runs are not counted until it can be read, and the nightly job may take them for a run by hand that covers the week, or stop at it"
+        elif n == "ops/local-paths.json":
+            what = f"; its keys are taken from the copy of the last whole report, {os.path.relpath(job.LOCAL_PATHS, ROOT)}" if job.LOCAL_PATHS.startswith(MORNING) else "; no key of it counts"
+            then = f"repair it, or put the copy in its place: cp {shlex.quote(job.LOCAL_PATHS)} {shlex.quote(os.path.join(ROOT, n))}" if job.LOCAL_PATHS.startswith(MORNING) else then
+        is_file = os.path.exists(os.path.join(ROOT, file))
+        new.append(Finding(f"input:{n}", True, f"{n} cannot be read: {UNREAD[n]}{what}",
+                           here(f"{'python3 -m json.tool' if file.endswith('.json') else 'ls -l'} {shlex.quote(file)}" if is_file or file.endswith(".json")
+                                else "python3 scripts/night_report.py --print-only"), cause_of(UNREAD[n]), then))
+    if more:
+        new.append(Finding("input:more", True, f"{len(more)} more cannot be read: {'; '.join(f'{n}: {UNREAD[n]}' for n in more[:20])}", look(more[0]), f"{len(more)}"))
+    return new + out, held
 
 
 def day_notes():
@@ -2472,15 +2612,6 @@ def render(facts, calls, state, now, untold=""):
     return "\n".join(out + part("Counts", [f"{k}: {v}" for k, v in facts["counts"]], "")) + "\n"
 
 
-def read_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as fh:
-            value = json.load(fh)
-    except (OSError, ValueError):
-        return default
-    return value if default is None or isinstance(value, type(default)) else default
-
-
 def told_before():
     """morning/state.json without what is no note of a call."""
     state = read_json(os.path.join(MORNING, "state.json"), {})
@@ -2498,6 +2629,7 @@ def write_whole(path, text):
 
 def call_out(text):
     """(whether the text is with the person, words). The command gets it on its standard input."""
+    local_keys()
     cmd = job.local_path("morning_call")
     if not cmd:
         print(text, end="")
@@ -2532,6 +2664,7 @@ def main(argv=None):
     if bool(args.at) != bool(args.probes):
         ap.error("--at and --probes go together: the live machine only knows now")
     now = datetime.datetime.strptime(args.at, "%Y-%m-%d %H:%M") if args.at else datetime.datetime.now()
+    UNREAD.clear()
     last = read_json(os.path.join(MORNING, "last.json"), {})
     before = when(str(last.get("at", "")).replace("T", " "))
     if args.if_missed and before and now - before < datetime.timedelta(hours=MISSED_H):
@@ -2543,8 +2676,9 @@ def main(argv=None):
     signal.signal(signal.SIGALRM, over)
     signal.setitimer(signal.ITIMER_REAL, BUDGET_S, 3)     # again every 3 s: a broad except on the way may swallow one
     try:
-        with open(args.schedule, encoding="utf-8") as fh:
-            schedule = json.load(fh)
+        schedule = read_json(args.schedule, {})
+        if not schedule:
+            raise ValueError(f"{args.schedule} cannot be read: {next(iter(UNREAD.values()), 'it is not there')}")
         job.device_ids.merge(schedule["devices"])
         job.register_devices(schedule)
         probes = Probes(read_json(args.probes, {}) if args.probes else None)
@@ -2570,10 +2704,12 @@ def main(argv=None):
                     fh.write(f"{now:%F %H:%M}\tnobody was told of {len(calls)} finding{'s' if len(calls) > 1 else ''}: {words}\n")
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         stands, notes = standing(facts["findings"], day_notes(), now, sent is not False, facts["silent"])
-        write_whole(os.path.join(MORNING, "since.json"), json.dumps(lent_notes(notes, lent_out(), now), indent=1))
+        write_whole(os.path.join(MORNING, "since.json"), json.dumps(first_days(notes, facts["since"], now), indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
                                                                    "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,
                                                                    "sent": sent, "standing": stands, **({"untold": len(calls)} if sent is False else {})}))
+        if not job.LOCAL_PATHS.startswith(MORNING) and read_json(job.LOCAL_PATHS, {}):      # what the next one uses if this file cannot be read then
+            write_whole(os.path.join(MORNING, "local-paths.json"), json.dumps(read_json(job.LOCAL_PATHS, {}), indent=1))
         if os.path.exists(os.path.join(MORNING, "broken.json")):
             os.remove(os.path.join(MORNING, "broken.json"))
         return 1 if sent is False else 0

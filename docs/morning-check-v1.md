@@ -191,6 +191,28 @@ its hold file names other work that runs, or it stands in `phones_lent`. A phone
 taken counts. A check that broke or did not start leaves `morning/broken.json` (`at`, `sent`), which the next whole report
 removes.
 
+## An input that cannot be read
+
+Each file and each source is read by itself. One that is there and cannot be read (a `SESSION.json` or another JSON file that
+is cut off, empty, or holds `null` or a list; a file or a folder nobody may read) costs one line and one call, which names the
+file and what is wrong with it, and the rest of the sheet is made without it. More than six at once: the last finding says how
+many more there are and names twenty of them. One byte in a log or a table that belongs to no letter is read as one odd sign,
+and nothing else changes.
+
+- The runs of a session whose `SESSION.json` cannot be read are not counted until it can. The nightly job takes such a sitting
+  for a run by hand that covers the whole week, or stops at it, so that file is repaired the same day.
+- An entry of `morning_logs` or `morning_marks` without its name, or with hours that are no number, is named by its place in
+  the list. The other entries count.
+- `ops/local-paths.json` holds the way a person is called, and the phones and timers that are off on purpose. Every whole
+  report keeps a copy of it, `morning/local-paths.json`. While the file cannot be read, holds no key or is gone, the check and
+  its guard use that copy, and the call says how to put it back. Before the first whole report there is no copy: then the call
+  is printed only, and `morning/FAILED` says so.
+- `origin/main`, or the newest releases, unread on one morning is a line: the net comes back by itself. From the third morning
+  on a person is called, and again after seven days.
+- When the records (`results/summary/device-runs.csv`) cannot be read, no phone is called behind: what the week lacks is not
+  known.
+- Without the schedule there is no sheet, and the call names that file.
+
 ## When the check itself fails
 
 The agent and `./bench night-report` start it through `scripts/night_report_guard.py`, which imports nothing of the

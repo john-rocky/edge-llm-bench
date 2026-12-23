@@ -501,12 +501,12 @@ def main_cases(nr):
         ok(starts(c, "unposted") and "the anchor failed" in list(c)[0], "a sitting the list names stands there once, with the list's words and step")
     with kept([{"id": "x", "kind": "sitting", "status": "back", "dirs": [b]}], []):
         ok(not w.calls(at(2)), "a person kept it back for good: no more said")
-    with mock.patch.object(nr, "held_rows", mock.Mock(load=mock.Mock(side_effect=ValueError("broken")))):
+    with mock.patch.object(nr, "held_rows", mock.Mock(load=mock.Mock(side_effect=ValueError("broken")), STATE_REL="logs/dashboard-job/held-rows.json")):
         try:
             c = w.calls(at(2))
         except ValueError:
             c = {}
-        ok(starts(c, "unposted"), "the list cannot be read: the HOLD lines are")
+        ok(starts(c, "input", "unposted") and "input:logs/dashboard-job/held-rows.json" in c, "the list cannot be read: it is named, and the HOLD lines are read")
 
     w = Week(nr, files=2)
     t = at(0, "02:00")
@@ -955,6 +955,134 @@ def no_room_cases(nr):
         w.write("logs/dashboard-job/morning/state.json", bad)
         rc, _ = w.main_run(at(0))
         ok(rc == 0 and said() == 1 and "p1 does not answer" in open(got).read(), f"a damaged note of the calls ({bad}): the sheet is made and the person called")
+
+
+def unread_cases(nr):
+    """One input that cannot be read costs one line and one call that names it. The sheet is made all the same."""
+    keys = lambda w, **more: w.write("ops/local-paths.json", json.dumps(dict({"morning_call": f"cat >> {w.root}/called.txt"}, **more)))       # noqa: E731
+    told = lambda w: open(os.path.join(w.root, "called.txt")).read() if os.path.exists(os.path.join(w.root, "called.txt")) else ""       # noqa: E731
+
+    def week(**more):
+        """A healthy week on its Tuesday morning -> (the week, Monday's session)."""
+        w = Week(nr, files=3)
+        keys(w, **more)
+        n = w.night(0, "r1")
+        w.night(1, "r2")
+        return w, n
+
+    # a SESSION.json
+    for text, why in (("null", "it holds null"), ('{"admitted": tr', "Expecting value"), ("", "it is empty"), ("[1]", "it holds [1]")):
+        w, n = week()
+        w.write(f"results/raw/{n}/SESSION.json", text)
+        rc, out = w.main_run(at(1))
+        sheet = open(w.saved(f"{at(1):%F}.md")).read() if os.path.exists(w.saved(f"{at(1):%F}.md")) else ""
+        ok(rc == 0 and "p1" in sheet and told(w).count("a person is needed (1)") == 1 and f"results/raw/{n}/SESSION.json cannot be read: {why}" in told(w)
+           and f"python3 -m json.tool results/raw/{n}/SESSION.json" in told(w), f"a SESSION.json that holds {text or 'nothing'}: the sheet, and one call that names the file ({rc}, {out[-200:]})")
+        w.main_run(at(2))
+        ok(told(w).count("cannot be read") == 1, "the next morning: no second call")
+    w, n = week()
+    old = w.session("p1", "r1", at(-40, "02:00"), at(-40, "05:00"))
+    w.write(f"results/raw/{old}/SESSION.json", "null")
+    ok(w.main_run(at(1))[0] == 0 and f"results/raw/{old}/SESSION.json" in told(w), "one of six weeks ago, which the job's own readers open too: the same")
+
+    # one byte that is no letter
+    w, n = week()
+    whole = w.facts(at(1))
+    plain, given = w.save, {}
+
+    def spoilt():
+        given.update(plain())
+        for rel in ("logs/dashboard-job/ledger.tsv", "logs/dashboard-job/autopilot-ledger.tsv", f"logs/dashboard-job/{at(1):%F}-auto.log",
+                    f"logs/dashboard-job/{at(1):%F}-p1.log", "results/summary/device-runs.csv"):
+            with open(os.path.join(w.root, rel), "ab") as fh:
+                fh.write(b"\xff\xfe odd\n")
+        return dict(given)
+    w.save = spoilt
+    try:
+        f = w.facts(at(1))
+        ok(f["findings"] == whole["findings"] and f["verdicts"] == whole["verdicts"] and f["head"] == whole["head"], "an odd byte in each ledger, each log and the records: the same sheet, nobody is called")
+    except UnicodeDecodeError as e:
+        ok(False, f"an odd byte in each ledger, each log and the records: the same sheet ({e})")
+
+    # what a person typed into the keys
+    w, n = week(morning_logs=[{"log": "/nowhere"}, "x", {"name": "good", "log": os.path.join(nr.ROOT, "good.log"), "silent_hours": 30}],
+                morning_marks=[{"files": "/nowhere/*"}, {"name": "m", "files": os.path.join(nr.ROOT, "x.STOP"), "hours": "24 h"}])
+    w.write("x.STOP", "stop\n")
+    c = w.calls(at(1))
+    ok(set(c) == {'input:entry 1 of "morning_logs" in ops/local-paths.json', 'input:entry 2 of "morning_logs" in ops/local-paths.json', "silent:good",
+                  'input:entry 1 of "morning_marks" in ops/local-paths.json', 'input:entry 2 of "morning_marks" in ops/local-paths.json'},
+       f"entries without a name, or with hours that are no number: each is named by its place, and the good one counts ({sorted(c)})")
+    ok("no 'name' in it" in next(iter(c.values())).what and c['input:entry 1 of "morning_logs" in ops/local-paths.json'].step == f"cd {w.root} && python3 -m json.tool ops/local-paths.json",
+       "with what is missing, and the command that shows the file")
+    keys(w, morning_logs={"name": "good"}, phones_lent=["p1"])
+    ok(starts(w.calls(at(1)), "input") and nr.lent_out() == {"p1"}, "one entry where a list belongs: named; the lent phones as a list: read")
+
+    # the keys themselves: the way a person is called, and what is off on purpose, stand in them
+    for text, why in (("null", "it holds null"), ("[]", "it holds []"), ('{"morning_call": "cat', "Unterminated string"), ("", "it is empty"), (None, "it is gone")):
+        w, n = week(phones_lent="p1")
+        ok(w.main_run(at(1))[0] == 0 and not told(w), "a healthy morning: nobody is called, and the keys are kept")
+        w.write("ops/local-paths.json", text) if text is not None else os.remove(os.path.join(w.root, "ops/local-paths.json"))
+        rc, out = w.main_run(at(1, "09:00"))
+        ok(rc == 0 and told(w).count("a person is needed (1)") == 1 and f"ops/local-paths.json cannot be read: {why}" in told(w) and "cp " in told(w)
+           and nr.lent_out() == {"p1"}, f"ops/local-paths.json holds {text}: the person is called as before, and the other keys count as before ({rc}, {out[-200:]})")
+        keys(w)
+        w.main_run(at(1, "10:00"))
+        ok(nr.lent_out() == set() and not [x for x in w.facts(at(1, "10:00"))["findings"] if x.id.startswith("input")], "repaired: the file itself counts again")
+    w, n = week()
+    w.write("ops/local-paths.json", "null")
+    rc, out = w.main_run(at(1))
+    ok(rc == 1 and "a person is needed (1)" in out and "nobody was told of 1 finding" in open(w.saved("FAILED")).read(), "no copy yet: printed, and the check says that nobody was told")
+
+    # a source that breaks in a way nobody thought of
+    w, n = week()
+    with mock.patch.object(nr, "release_findings", side_effect=PermissionError(13, "Permission denied", "/x/requests")):
+        c = w.calls(at(1))
+    ok(list(c) == ["input:the requests for new versions"] and "/x/requests" in c["input:the requests for new versions"].what, "a folder nobody may read: named, the rest is told")
+    with mock.patch.object(nr, "release_findings", side_effect=nr.Overrun("not over")):
+        try:
+            w.calls(at(1))
+            ok(False, "the end of the time is no broken source")
+        except nr.Overrun:
+            ok(True, "the end of the time is no broken source")
+    w = Week(nr, files=7)
+    keys(w)
+    for d in range(5):
+        w.night(d, f"r{d + 1}")
+    with mock.patch.object(nr.job, "load_rows", side_effect=PermissionError(13, "Permission denied", "device-runs.csv")):
+        f = w.facts(at(4))
+    c = [x.id for x in f["findings"] if x.person]
+    ok(c == ["input:results/summary/device-runs.csv"] and any(x.id.startswith("behind:") for x in f["findings"]), f"the records cannot be read: named, and nobody is called for runs that seem to be missing ({c})")
+    w, n = week()
+    many = [w.session("p1", "r1", at(-d, "02:00"), at(-d, "05:00")) for d in range(20, 30)]
+    for m in many:
+        w.write(f"results/raw/{m}/SESSION.json", "null")
+    c = w.calls(at(1))
+    ok(len(c) == nr.UNREAD_MOST + 1 and all(m in " ".join(x.what for x in c.values()) for m in many) and "5 more cannot be read" in c["input:more"].what, "ten at once: six findings, and every file is named")
+    w, n = week()
+    probes = w.write("probes.json", json.dumps(w.save()))
+    w.write("ops/dashboard-v1/schedule.json", "{")
+    with contextlib.redirect_stderr(io.StringIO()):
+        rc = nr.main(["--at", f"{at(1):%F %H:%M}", "--probes", probes, "--schedule", os.path.join(w.root, "ops/dashboard-v1/schedule.json")])
+    ok(rc == 1 and "ops/dashboard-v1/schedule.json cannot be read" in told(w), "the schedule itself: there is no sheet without it, and the call names it")
+
+    # origin/main, or the releases, for days
+    def unread_on(*days):
+        """The mornings on which a person is called while origin/main cannot be read on the mornings `days`."""
+        w, out = Week(nr, files=2), []
+        keys(w)
+        w.night(0, "r1")
+        w.night(1, "r2")
+        for d in range(12):
+            w.given = {"on_main": None} if d in days else {}
+            before = told(w).count("origin/main could not be read")
+            w.main_run(at(d, "01:00"))
+            out += [d] if told(w).count("origin/main could not be read") > before else []
+        return out
+    ok(unread_on(*range(1, 12)) == [3, 10], f"origin/main cannot be read from Tuesday on: a person on the third morning, and again after seven days ({unread_on(*range(1, 12))})")
+    ok(unread_on(1, 2, 4, 5, 7) == [], "two mornings, and it is back: a line each")
+    f = [nr.Finding("unread:releases", False, "the newest release of a/b could not be read: x", "gh api repos/a/b/releases/latest", "")]
+    days = nr.first_days({}, nr.unread_findings(f, {}, at(0))[1], at(0))
+    ok([nr.unread_findings(f, days, at(d))[0][-1].person for d in range(4)] == [False, False, True, True], "the releases: the same")
 
 
 def left_out_cases(nr):
@@ -2128,6 +2256,12 @@ def guard_cases(nr):
     morning("night_report.py", call="exit 3")
     ok(json.load(open(broken))["sent"] is False, "broken.json says that the call reached nobody")
     ok("a person is needed (1)" in morning("night_report.py", call=None)[1], "no command for the call: printed")
+    kept = os.path.join(os.path.dirname(failed), "local-paths.json")
+    morning("night_report.py", call=None)
+    os.remove(os.path.join(os.path.dirname(failed), "state.json")) if os.path.exists(os.path.join(os.path.dirname(failed), "state.json")) else None
+    with open(kept, "w") as fh:
+        json.dump({"morning_call": f"cd {top} && cat >> called.txt"}, fh)
+    ok("a person is needed (1)" in morning("night_report.py", call=None, fresh=False)[2], "the keys cannot be read: the call goes the way the last whole report knew")
     ok(morning("night_report.py", "--print-only")[2] == "" and not os.path.exists(failed), "--print-only writes nothing and calls nobody")
     ok(morning(None, "--no-such-option")[2] == "", "a mistyped option is no broken check")
     own = f"import os, sys\nos.makedirs({os.path.dirname(failed)!r}, exist_ok=True)\nprint('x', file=open({failed!r}, 'a'))\nsys.exit(1)\n"
@@ -2255,7 +2389,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

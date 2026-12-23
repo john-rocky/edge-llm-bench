@@ -8,7 +8,7 @@ say that it did not load: a file that is not there, a syntax error or a merge's 
 imports, a start that hangs. Such a morning looked like one on which nobody is needed. This program imports nothing of the
 repository; it runs the check, passes its output and its exit code on, and when the check ended with an error and left no
 line in FAILED it writes that line and makes the call (ops/local-paths.json "morning_call", the text on its standard
-input). The call is made once in QUIET_DAYS, as the check's own about itself is; the two keep one note of it, "self" in
+input; while that file cannot be read, as the last whole report found it: morning/local-paths.json). The call is made once in QUIET_DAYS, as the check's own about itself is; the two keep one note of it, "self" in
 morning/state.json. morning/broken.json then holds when it was and whether the call stands; the next whole report removes it. With --print-only or --at nobody is called.
 """
 import datetime
@@ -78,7 +78,8 @@ def tell(why, now):
                 f"1. the morning check did not start, so nobody looked at this night (its last whole report: {last}): {why}\n"
                 f"   Type: cd '{ROOT}' && python3 scripts/night_report.py --print-only\n"
                 "   Then: it shows the error whole. When a script of the nightly job is broken, tonight's firings do not start either\n")
-        command = read_json(os.path.join(ROOT, "ops", "local-paths.json")).get("morning_call")
+        # while that file cannot be read: the copy the last whole report kept of it
+        command = (read_json(os.path.join(ROOT, "ops", "local-paths.json")) or read_json(os.path.join(MORNING, "local-paths.json"))).get("morning_call")
         if not isinstance(command, str) or not command:
             print(text, end="")
             return sys.stdout.isatty()
