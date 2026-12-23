@@ -1,0 +1,8 @@
+# One model on one cloud iPhone: ./bench cloud-week --first --device iphone16pro-18-3.
+# LiteRT-LM, llama.cpp and MLX (Swift package) one after the other on one phone, files of 4 bits, each runtime's own
+# benchmark mode with 1,024 tokens in and 256 out: one first run, which does not count, and three that do, with a rest of
+# 15 seconds before each.
+# The model files, by repository, revision and hash: ddp-iphone-first-v1.files.json.
+ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cool-wait=15 context-tokens=2048 turns=first
+ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf native-benchmark-1024x256 runs=4 cool-wait=15 context-tokens=2048 turns=first
+ios mlx-swift Qwen/Qwen3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cool-wait=15 context-tokens=2048 turns=first

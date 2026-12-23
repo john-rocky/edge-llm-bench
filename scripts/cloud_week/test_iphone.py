@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+"""The iPhones of ./bench cloud-week against stand-ins: a phone that installs and starts the made-up apps of a job, and the
+cloud of fake_cloud.py. No account, no network, no Mac.
+
+    python3 scripts/cloud_week/test_iphone.py [-k name]
+"""
+import csv
+import io
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import sys
+import tempfile
+import time
+import types
+import unittest
+import uuid
+from unittest import mock
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "scripts/cloud_week"), str(ROOT / "ios/ddp")]
+import cloud
+import fake_cloud
+import iphone
+import settings
+from test_published_app import index_of, make_bundle
+import test_week
+
+PHONE = "iphone16pro-18-3"
+SAID = "On-device AI means that the phone runs the model by itself: your words stay on it, and it works offline."
+QWEN = {"litert-lm": "litert-community/Qwen3-1.7B", "llama.cpp": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
+        "mlx-swift": "Qwen/Qwen3-1.7B-MLX-4bit"}
+FILES = {"litert-community/Qwen3-1.7B": ["Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"],
+         "mlboydaisuke/edge-llm-bench-files": ["Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"],
+         "Qwen/Qwen3-1.7B-MLX-4bit": ["config.json", "model.safetensors"]}
+BITS = {"litert-lm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build)", "llama.cpp": "body Q4_0; embedding Q4_0; head Q4_0",
+        "mlx-swift": "body 4-bit group 128; embedding 4-bit group 128"}       # as the apps write them
+TEXT = "ios {0} {1} short-chat runs=2 context-tokens=2048 turns=qwen"
+FORCED = "ios {0} {1} native-benchmark-1024x256 runs=2 cool-wait=30 context-tokens=2048 turns=qwen"
+
+
+class Phones(fake_cloud.Fake):
+    """An iPhone beside the Android phones. crash = {a runtime or the number of a launch: "" or "memory"}: that app ends before
+    its first run. warm = the runtimes whose runs start on a warm phone. damage = {the end of a file's name: what the platform
+    copies back in its place, made from the record}. slower = {a version, or "next" for each start after the one before it: its part of the speed}."""
+    crash, warm, damage, slower = {}, (), {}, {}
+
+    def phone(self, key, job):
+        if "iosXcTest" not in job["action"]:
+            return super().phone(key, job)
+
+        def data(one):
+            return self.objects[one["gcsInputFile"]["path"].split("/", 3)[3]]
+        push, pull = (action[name] for action, name in zip(job["allocationConfig"]["deviceConfigs"][0]["actions"],
+                                                           ("iosPushFiles", "iosPullFiles")))
+        assert len(push["fileConfigs"]) <= 50
+        documents = {(f["bundleId"], f["destinationPath"]): data(f["sourceFile"]) for f in push["fileConfigs"]}
+        assert {p["devicePath"] for p in pull["paths"]} == {"/Documents/results", "/Documents/out"}
+        base = f"automation/sessions/{key}/{job['displayName']}/execution-000"
+        log, bundles = ["Dec 23 kernel: iPhone SERIAL-OF-THE-PHONE starts"], set()
+        with zipfile.ZipFile(io.BytesIO(data(job["action"]["iosXcTest"]["testsZip"]))) as z:
+            manifest = plistlib.loads(z.read(next(n for n in z.namelist() if n.endswith(".xctestrun"))))
+            for n, target in enumerate(manifest["TestConfigurations"][0]["TestTargets"]):
+                app = target["TestHostPath"].replace("__TESTROOT__/", "")
+                z.getinfo(f"{app}/_CodeSignature/CodeResources")        # an app without a signature is refused
+                bundles.add(bundle := plistlib.loads(z.read(f"{app}/Info.plist"))["CFBundleIdentifier"])
+                assert len(bundles) == 1, "another bundle id is another folder on the phone"
+                program, given = z.read(f"{app}/BenchmarkAppDDP"), target["TestingEnvironmentVariables"]
+                name = re.search(rb"\0(yardstick_[a-z0-9]+\.json)\0", program).group(1).decode()
+                words = json.loads(given.get("YARDSTICK_DDP_ARGS") or documents[bundle, f"/Documents/{name}"])
+                self.launch(words, re.search(rb"engine=(\S+?)\0", program).group(1).decode(), documents, f"{base}/artifacts", n,
+                            given.get("YARDSTICK_DDP_LAUNCH"), log)
+        self.objects[f"{base}/system.log"] = "\n".join(log).encode()
+        self.objects[f"{base}/BenchmarkAppDDP-2026-12-23.ips"] = b'{"crashReporterKey": "SERIAL-OF-THE-PHONE"}'
+
+    def launch(self, words, version, documents, out, n, name, log):
+        """One start of a published app: a record per run, in the app's own form."""
+        said = dict(zip(words, words[1:]))
+        runtime, model, task = said["--runtime"], said["--model-id"], said["--task"]
+        assert any(path.startswith(f"/Documents/models/{runtime}/") for _, path in documents), "no model file on the phone"
+        done = {f"{name}.yardstick.done": "0", f"{name}.console.txt": "YARDSTICK_NOTE made up",
+                f"{name}.thermal_gate.txt": "waited_s=90\nstate=nominal\ntimed_out=0\n"} if name else {}
+        crash = self.crash.get(n, self.crash.get(runtime))
+        if crash is not None:
+            if crash == "memory":
+                log.append("Dec 23 kernel: memorystatus: BenchmarkAppDDP [77] exceeded mem limit: ActiveHard 3376 MB (fatal)")
+            elif name:
+                done = {f"{name}.yardstick.done": "8", f"{name}.console.txt": "x\nYARDSTICK_FATAL model_file_missing path=Documents/a"}
+            else:
+                done = {}
+        else:
+            label = runtime + ("-cpu" if said.get("--litert-backend") == "cpu" else "")
+            day, part = time.strftime("%Y-%m-%d", time.gmtime(1798000000 + self.ahead)), self.slower.get("next", 1) ** n * self.slower.get(version, 1)
+            for run in range(int(said["--runs"])):
+                record = {
+                    "id": str(uuid.uuid4()), "schemaVersion": 1, "runtime": label, "engineVersion": version, "task": task,
+                    "timestamp": f"{day}T03:{n:02d}:{run:02d}Z",
+                    "model": {"id": model, "hfRepoId": "/".join(model.split("/")[:2]), "quantization": BITS[runtime]},
+                    "device": {"modelIdentifier": "iPhone17,1", "systemVersion": "18.3.2"}, "conditions": {"run": run + 1},
+                    "metrics": {"coldRun": run == 0, "initialThermalState": "fair" if runtime in self.warm else "nominal",
+                                "contextTokensConfigured": int(said["--context-tokens"]), "promptTokenCount": 1024, "generatedTokenCount": 256,
+                                "promptTokensPerSecond": (1234.5 + n) * part, "decodeTokensPerSecond": (67.25 + n) * part, "firstTokenLatencyMS": 12.5}}
+                if not task.startswith("native-"):
+                    record["outputSample"] = SAID
+                file = f"{label}_{model.replace('/', '_')}_{task}_{n}-{run}.json"
+                done[file] = next((change for end, change in self.damage.items() if file.endswith(end)), json.dumps)(record)
+        self.objects.update({f"{out}/{file}": text if isinstance(text, bytes) else text.encode() for file, text in done.items()})
+
+
+class IphoneTest(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="iphone-week-")
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.fake = Phones(self.folder / "fake")
+        self.addCleanup(self.fake.server.server_close)
+        self.addCleanup(self.fake.server.shutdown)
+        self.apps = self.folder / "apps"
+        self.apps.mkdir()
+        os.environ["BENCH_IOS_APPS_DIR"] = str(self.apps)
+        self.publish({"v0.21.0": self.bundle("v0.21.0")})
+        self.write([form.format(rt, model) for form in (TEXT, FORCED) for rt, model in QWEN.items()])
+        self.settings()
+
+    def bundle(self, version, **more):
+        return make_bundle(self.apps, f"bundle-{version}", {
+            "litert": f"engine={version}", "llamacpp": "engine=b12986", "mlx": "engine=0.33.0"}, **more)
+
+    def publish(self, bundles):
+        (self.fake.folder / "index.json").write_text(json.dumps(index_of(bundles)))
+
+    def write(self, rows):
+        (self.folder / "my.cells").write_text("\n".join(rows) + "\n")
+        (self.folder / "my.files.json").write_text(json.dumps({
+            repo: {name: self.fake.model(repo, name, f"{repo} {name}".encode()) for name in names} for repo, names in FILES.items()}))
+
+    def settings(self, **more):
+        (self.folder / "cloud-week.json").write_text(json.dumps({
+            "project": "made-up-project", "bucket": "gs://made-up-bucket", "devices": [PHONE], "lists": {"iphone": "my.cells"},
+            "new_models": False, "dollars_per_minute": settings.PRICE, **more}))
+
+    def week(self, *arguments, code=0):
+        got, text = self.fake.week(self.folder / "cloud-week.json", *arguments)
+        self.assertEqual(got, code, text)
+        self.assertNotRegex(text, r"made-up-(project|bucket)|1234\.5|67\.25", "a name of the account or a speed is in the log")
+        return text
+
+    def results(self):
+        """(SESSION.json, {(runtime, task, engine): its records}) of the newest folder"""
+        folder = sorted(self.folder.glob("cloud-week-results/raw/*-ios"))[-1]
+        records = {}
+        for path in sorted((folder / "app-path-ios").glob("*.json")):
+            r = json.loads(path.read_text())
+            records.setdefault((r["runtime"], r["task"], r["engineVersion"]), []).append(r)
+        return json.loads((folder / "SESSION.json").read_text()), records
+
+    # ------------------------------------------------------------ the week
+    def test_three_runtimes_on_one_phone(self):
+        text = self.week()
+        self.assertEqual(len(self.fake.paid), 1, "one job, one phone")
+        self.assertIn("run 0001: complete; 4.0 minutes, 0.33 of ", text)
+        doc, records = self.results()
+        self.assertEqual((doc["device_name"], doc["state"], doc["rows_with_records"], doc["rows_without_number"]),
+                         ("iPhone 16 Pro", "complete", 6, []))
+        self.assertEqual(doc["engines"], {"litert-lm": ["v0.21.0"], "llama.cpp": ["b12986"], "mlx": ["0.33.0"]})
+        self.assertEqual({key: len(found) for key, found in records.items()}, {
+            (runtime, task, version): 2 for runtime, version in (("litert-lm", "v0.21.0"), ("llama.cpp", "b12986"), ("mlx-swift", "0.33.0"))
+            for task in ("short-chat", "native-benchmark-1024x256")})
+        chat, forced = records["mlx-swift", "short-chat", "0.33.0"][1], records["litert-lm", "native-benchmark-1024x256", "v0.21.0"][0]
+        self.assertEqual(chat["conditions"]["textCheck"]["status"], "PASS")
+        self.assertNotIn("textCheck", forced["conditions"])
+        self.assertEqual(forced["device"]["ddp"], {"deviceId": PHONE, "displayName": "iPhone 16 Pro"})
+        ddp = forced["conditions"]["ddp"]
+        self.assertEqual((ddp["sessionId"], ddp["launch"], ddp["launches"], ddp["runIndex"]),
+                         (self.fake.paid[0], "04-litert-lm-v0.21.0-native-benchmark-1024x256", 6, 1))
+        self.assertEqual((ddp["argv"][-2:], ddp["gate"]), (["--native-cool-wait", "30"], "OK"))
+        self.assertEqual((ddp["modelFiles"][0]["file"], ddp["modelFiles"][0]["sha256"]), (FILES[QWEN["litert-lm"]][0], ddp["modelSha256"]))
+        # the page's way from a number to the row and the command that made it
+        self.assertEqual(forced["conditions"]["engineCommand"], "BenchmarkAppDDP " + " ".join(ddp["argv"]))
+        rows = next(self.folder.glob("cloud-week-results/raw/*-ios/list.cells")).read_text()
+        self.assertEqual(rows, (self.folder / "my.cells").read_text())
+        self.assertIn("nothing due", self.week())
+        self.assertEqual(len(self.fake.paid), 1)
+
+    def test_what_names_the_phone_or_the_account_stays_in_the_bucket(self):
+        self.week()
+        self.assertTrue(any(b"SERIAL-OF-THE-PHONE" in data for name, data in self.fake.objects.items() if name.endswith("system.log")))
+        for path in (self.folder / "cloud-week-results").rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"SERIAL-OF-THE-PHONE", path.read_bytes(), path)
+        for path in (self.folder / "cloud-week-results" / "raw").rglob("*"):       # what can be published; the digest links to the page
+            if path.is_file() and path.name != "digest.txt":
+                for name in (b"made-up-bucket", b"made-up-project"):
+                    self.assertNotIn(name, path.read_bytes(), path)
+
+    def test_a_warm_phone_is_a_mark_and_no_gap(self):
+        self.fake.warm = ("mlx-swift",)
+        self.week()
+        doc, records = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"]), ("complete", 6))
+        self.assertEqual({key[0]: {r["conditions"]["ddp"]["gate"] for r in found} for key, found in records.items()},
+                         {"litert-lm": {"OK"}, "llama.cpp": {"OK"}, "mlx-swift": {"HOT fair,fair"}})
+        flagged = next(self.folder.glob("cloud-week-results/raw/*-ios/FLAGGED.txt")).read_text().splitlines()
+        self.assertEqual([line.split(" (")[0] for line in flagged], [
+            f"GATE_FAIL mlx-swift {QWEN['mlx-swift']} {task} first='HOT fair,fair'" for task in ("short-chat", "native-benchmark-1024x256")])
+
+    def test_one_runtime_ends_early_and_the_others_count(self):
+        self.fake.crash = {"litert-lm": "memory"}
+        text = self.week(code=1)
+        doc, records = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"]), ("partial", 4))
+        self.assertEqual({r["reason"] for r in doc["rows_without_number"]}, {"the app needs more memory than an iPhone gives it"})
+        self.assertEqual({key[0] for key in records}, {"llama.cpp", "mlx-swift"})
+        self.assertIn("more memory", text)
+        self.week()
+        self.assertEqual(len(self.fake.paid), 1, "a job that ran is not paid twice")
+
+    def test_a_newer_app_says_itself_what_went_wrong(self):
+        self.publish({"v0.21.0": self.bundle("v0.21.0", text=b"\0yardstick_args.json\0YARDSTICK_DDP_ARGS\0")})
+        self.fake.crash = {"mlx-swift": ""}
+        self.week(code=1)
+        doc, records = self.results()
+        self.assertEqual({r["reason"] for r in doc["rows_without_number"]}, {"model_file_missing path=Documents/a"})
+        ddp = records["llama.cpp", "short-chat", "b12986"][0]["conditions"]["ddp"]
+        self.assertEqual((ddp["thermalGateWaitedSeconds"], ddp["thermalGateTimedOut"], ddp["thermalGateState"]), (90, False, "nominal"))
+
+    def test_a_newer_release_runs_beside_the_pinned_one(self):
+        self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
+        self.week()
+        doc, records = self.results()
+        self.assertEqual(doc["beside"], {"litert-lm": "v0.22.0"})
+        self.assertEqual(sorted(doc["engines"]["litert-lm"]), ["v0.21.0", "v0.22.0"])
+        self.assertEqual((len(self.fake.paid), doc["rows_with_records"], len(records)), (1, 8, 8))
+        self.assertEqual([row.split()[1:4:2] + row.split()[-1:] for row in doc["jobs"][0]["rows"][:2]],
+                         [["litert-lm", "short-chat", "turns=qwen"], ["litert-lm", "short-chat", "beside=v0.22.0"]])
+        self.assertEqual(len(records["litert-lm", "short-chat", "v0.22.0"]), 2)
+
+    def test_a_release_for_the_iphone_alone_has_the_limit_of_a_release(self):
+        """Its Android archives can come later than its iPhone app."""
+        self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
+        pinned = iphone.job("a", iphone.jobs_of(iphone.rows(str(self.folder / "my.cells")), "v0.21.0", None)[0])["most_minutes"]
+        self.settings(dollars_per_week={"normal": round((pinned + 3.1) * 0.083, 2), "release": 40})     # the pinned rows alone, or all
+        self.assertIn("limit 40; nothing was billed", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+        self.assertRegex(self.week().splitlines()[-1], r"run 0001: complete; 4\.0 minutes, 0\.33 of 40 dollars")
+        self.assertEqual(self.results()[0]["rows_with_records"], 8)
+        self.assertIsNone(iphone.newer_app({"latest": {}}))
+
+    def test_the_two_releases_change_places(self):
+        """The newer one runs second in one pair and first in the next, and the other way round in the run after."""
+        self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
+        places = []
+        for _ in range(2):
+            self.week()
+            _, records = self.results()
+            places.append({key[1:]: {r["conditions"]["launchIndex"] for r in found} for key, found in records.items() if key[0] == "litert-lm"})
+            self.fake.ahead += 7 * 86400
+        chat, forced = "short-chat", "native-benchmark-1024x256"
+        self.assertEqual(places, [
+            {(chat, "v0.21.0"): {1}, (chat, "v0.22.0"): {2}, (forced, "v0.22.0"): {5}, (forced, "v0.21.0"): {6}},
+            {(chat, "v0.22.0"): {1}, (chat, "v0.21.0"): {2}, (forced, "v0.21.0"): {5}, (forced, "v0.22.0"): {6}}])
+        with open(self.folder / "cloud-week-results" / "summary" / "device-runs.csv", newline="") as fh:
+            rows = [(r["task"], r["engine_version"], int(r["launch_index"])) for r in csv.DictReader(fh) if r["runtime"] == "litert-lm"]
+        self.assertEqual(sorted(set(rows)), sorted({(*key, place) for week in places for key, found in week.items() for place in found}))
+
+    def test_a_slower_second_start_is_no_slower_release(self):
+        """One run cannot tell the two from each other. The next one, in the other order, can: it takes the first word back, or makes it sure."""
+        self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
+        self.write([FORCED.format("litert-lm", QWEN["litert-lm"]).replace("runs=2", "runs=4")])
+        (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
+        for name, slower, second in (("start", "next", 0), ("release", "v0.22.0", 1)):
+            with self.subTest(name):
+                self.settings(tell="sh tell.sh", name=name, results=f"results-{name}")
+                self.fake.slower = {slower: 0.8}
+                told = []
+                for _ in range(2):
+                    (self.folder / "told.txt").write_text("")
+                    self.week()
+                    told.append((self.folder / "told.txt").read_text())
+                    self.fake.ahead += 7 * 86400
+                self.assertRegex(told[0], r"Not decided yet: 2\d % lower in one session; the next session is ")
+                self.assertNotIn("Slower", told[0])
+                self.assertEqual(len(re.findall(r"Slower: LiteRT-LM v0\.22\.0 is 2\d % slower", told[1])), second, told[1])
+                self.assertEqual(len(re.findall(r"Not confirmed: the 2\d % fall of 2\d Dec did not come back\. ", told[1])), 1 - second, told[1])
+
+    def test_a_newer_release_runs_alone_after_two_runs_with_both(self):
+        self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
+        self.fake.crash = {1: "memory"}         # the second launch: the first row of the newer app
+        self.week(code=1)
+        self.fake.crash = {}
+        for beside in ([True, True], [True, False], [False, False]):
+            self.fake.ahead += 7 * 86400
+            self.week()
+            doc, _ = self.results()
+            pairs = [any("beside=v0.22.0" in row for row in doc["jobs"][0]["rows"] if f" {task} " in row) for task in ("short-chat", "native-benchmark-1024x256")]
+            self.assertEqual((pairs, doc["rows_with_records"]), (beside, 6 + sum(beside)))
+        self.assertEqual((doc["engines"]["litert-lm"], doc["beside"], doc["money"]["limit"]), (["v0.22.0"], {}, 35))
+
+    def test_the_money_is_short_for_a_newer_release(self):
+        """The pinned rows get their numbers, in a job without the newer app."""
+        self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
+        listed = iphone.rows(str(self.folder / "my.cells"))
+        alone, whole = (iphone.job(PHONE, iphone.jobs_of(listed, "v0.21.0", newer)[0])["most_minutes"] for newer in (None, "v0.22.0"))
+        self.assertLess(alone, whole)
+        self.settings(dollars_per_week=round((alone + 3.1) * 0.083, 2))
+        self.assertIn("over the limit, without the new version: iphone16pro-18-3-qwen", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+        text = self.week(code=3)
+        self.assertIn("iphone16pro-18-3-qwen: sent without its new versions, ", text)
+        doc, records = self.results()
+        self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], doc["engines"]["litert-lm"]), ("complete", 8, 6, ["v0.21.0"]))
+        self.assertEqual({(r["row"].split()[-1], r["reason"][:14]) for r in doc["rows_without_number"]}, {("beside=v0.22.0", "over the limit")})
+        self.assertEqual({r["conditions"]["ddp"]["launches"] for found in records.values() for r in found}, {6})
+
+    def test_a_damaged_record_costs_its_own_run_only(self):
+        def without(*names):
+            return lambda record: json.dumps({k: v for k, v in record.items() if k not in names})
+        self.fake.damage = {
+            "litert-lm_litert-community_Qwen3-1.7B_short-chat_0-1.json": lambda record: json.dumps(record)[:300],       # cut short
+            "short-chat_1-0.json": without("timestamp"), "short-chat_1-1.json": lambda record: b"\xff\xfe\x00",         # a whole row
+            "short-chat_2-0.json": lambda record: "", "256_3-0.json": lambda record: json.dumps([record]),
+            "256_4-1.json": lambda record: json.dumps({**record, "metrics": {**record["metrics"], "decodeTokensPerSecond": "67.25 a"}}),
+            "256_5-0.json": lambda record: json.dumps({**record, "model": {"name": "no id"}})}
+        text = self.week(code=1)
+        doc, records = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 5, 5))
+        self.assertEqual({key[:2]: len(found) for key, found in records.items()}, {
+            (runtime, task): 1 for task in ("short-chat", "native-benchmark-1024x256") for runtime in QWEN if (runtime, task) != ("llama.cpp", "short-chat")})
+        file = f"llama.cpp_{QWEN['llama.cpp'].replace('/', '_')}_short-chat_1-0.json"
+        self.assertEqual([(r["row"], r["reason"]) for r in doc["rows_without_number"]],
+                         [(TEXT.format("llama.cpp", QWEN["llama.cpp"]), f"{file} does not count: it is damaged, without timestamp")])
+        for name, why in (("short-chat_0-1", "not readable as JSON"), ("short-chat_1-1", "not readable as JSON"), ("short-chat_2-0", "not readable as JSON"),
+                          ("256_3-0", "its fields do not have the expected form"), ("256_4-1", "its fields do not have the expected form"),
+                          ("256_5-0", "its fields do not have the expected form")):
+            self.assertRegex(text, rf"{name}\.json does not count: it is damaged, {why}")
+        self.assertNotIn("runIndex", records["litert-lm", "short-chat", "v0.21.0"][0]["conditions"]["ddp"], "one run is missing: which one is this?")
+        for name in ("summary/device-runs.csv", "page/index.html", "page/digest.txt"):
+            self.assertTrue((self.folder / "cloud-week-results" / name).is_file(), name)
+        self.week()
+        self.assertEqual(len(self.fake.paid), 1, "the numbers of the phone are not paid for again")
+
+    def test_a_record_that_no_row_asked_for_is_named(self):
+        """One of another version, for example: it counts for no row, and the log and the results say so."""
+        self.fake.damage = {"short-chat_0-1.json": lambda record: json.dumps({**record, "engineVersion": "v0.20.0"})}
+        why = "short-chat_0-1.json does not count: no row of this job is litert-lm v0.20.0 with a context of 2048 tokens"
+        self.assertIn(why, self.week(code=1))
+        doc, _ = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 6, 11))
+        self.assertIn(why, doc["jobs"][0]["reason"])
+
+    def test_two_context_sizes_are_two_rows(self):
+        listed = [form.format(runtime, QWEN[runtime]).replace("context-tokens=2048", f"context-tokens={size}") for size in (2048, 4096)
+                  for form in (TEXT, FORCED) for runtime in ("litert-lm", "llama.cpp")]
+        self.write(listed)
+        self.week()
+        shown = set()       # (the size a row of the page names, the decode speeds of its two runtimes)
+        for row in re.findall(r"<tr.*?</tr>", (self.folder / "cloud-week-results/page/index.html").read_text(), re.S):
+            words = re.sub(r"<[^>]+>|\s", " ", row)
+            if (size := re.search(r"context of ([\d,]+) tokens", words)) and (speeds := re.findall(r" (\d\d\.\d) ", words)):
+                shown.add((size[1], *speeds))
+        self.assertEqual(shown, {("2,048", "67.2", "68.2"), ("2,048", "69.2", "70.2"), ("4,096", "71.2", "72.2"), ("4,096", "73.2", "74.2")})
+        self.fake.crash = {4: ""}           # a week later the first app with the larger context ends early
+        self.fake.ahead += 7 * 86400
+        self.week(code=1)
+        doc, _ = self.results()
+        self.assertEqual((doc["rows_with_records"], doc["records"]), (7, 14))
+        self.assertEqual([(r["row"], r["reason"]) for r in doc["rows_without_number"]],
+                         [(listed[4], "the app ended before its first run was over")], "the runs of the other size are not its runs")
+        found = {}
+        for path in sorted(self.folder.glob("cloud-week-results/raw/*-ios"))[-1].glob("app-path-ios/*.json"):
+            r = json.loads(path.read_text())
+            ddp = r["conditions"]["ddp"]
+            found.setdefault((int(ddp["launch"][:2]), r["metrics"]["contextTokensConfigured"], ddp["argv"][ddp["argv"].index("--context-tokens") + 1]), []).append(ddp["runIndex"])
+        self.assertEqual({key: sorted(runs) for key, runs in found.items()},
+                         {(n, size, str(size)): [1, 2] for n, size in enumerate([2048] * 4 + [4096] * 4, 1) if n != 5})
+
+    def test_what_the_app_cannot_do_is_refused_by_name(self):
+        def row(runtime, words, form=TEXT):
+            return f"{form.format(runtime, QWEN[runtime])} {words}".strip()
+        good = [row("litert-lm", ""), row("mlx-swift", "")]
+        bad = {row("litert-lm", "backend=cpu ynnpack=1"): "the published iPhone app of litert-lm cannot do ynnpack=1",
+               row("litert-lm", "output-cap=drain max-tokens=64", FORCED): "the published iPhone app of litert-lm cannot do output-cap=drain max-tokens=64",
+               row("llama.cpp", "").replace("runs=2", "runs=0"): "the published iPhone app of llama.cpp cannot do runs=0",
+               row("llama.cpp", "", FORCED).replace("context-tokens=2048 ", ""):
+                   "it names no context-tokens= of its own, and nothing else tells it from another row of its job",
+               row("litert-lm", "").replace(QWEN["litert-lm"], "org/Unknown"):
+                   "the published iPhone app of litert-lm does not know this model, and models/extra-catalog.json has no entry for it"}
+        self.write([*good, *bad, row("llama.cpp", "", FORCED)])
+        text = self.week("--dry-run")
+        for why in bad.values():
+            self.assertIn(f": {why}", text)
+        self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
+        text = self.week(code=1)
+        for why in bad.values():
+            self.assertLess(text.index(f"left out: "), text.index(why), "before the first job")
+            self.assertLess(text.index(why), text.index("qwen: "), "before the first job")
+        doc, records = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 3, 6))
+        self.assertEqual({r["row"]: r["reason"] for r in doc["rows_without_number"]}, bad)
+        self.write(list(bad)[:1])
+        self.fake.ahead += 7 * 86400
+        self.assertIn("cannot do ynnpack=1", self.week(code=4))
+        self.assertEqual(len(self.fake.paid), 1, "nothing is left to measure, nothing is paid")
+
+    def test_one_command_for_an_android_phone_and_an_iphone(self):
+        android = [test_week.counted(row) + " turns=tiny" for row in (test_week.LITERT.format(test_week.CPU, "tiny"), test_week.LLAMA.format("", "tiny"))]
+        (self.folder / "android.cells").write_text("\n".join(android) + "\n")
+        (self.folder / "android.files.json").write_text(json.dumps({
+            f"org/Tiny{kind}": {f"tiny.{end}": self.fake.model(f"org/Tiny{kind}", f"tiny.{end}", end.encode())} for kind, end in (("", "litertlm"), ("-GGUF", "gguf"))}))
+        both = {"devices": ["m1q-36", PHONE], "lists": {"android": "android.cells", "iphone": "my.cells"}}
+        self.settings(**both, dollars_per_week=5)
+        text = self.week()
+        self.assertRegex(text.splitlines()[-1], r"run 0001: complete; 8\.0 minutes, 0\.66 of 5 dollars; page: ")
+        self.assertEqual(sorted(json.loads(path.read_text())["device_name"] for path in self.folder.glob("cloud-week-results/raw/*/SESSION.json")),
+                         ["Galaxy S26", "iPhone 16 Pro"])
+        page, digest = ((self.folder / "cloud-week-results/page" / name).read_text() for name in ("index.html", "digest.txt"))
+        for name in ("Galaxy S26", "iPhone 16 Pro"):
+            self.assertIn(name, page)
+        self.assertLessEqual(len(digest.strip().splitlines()), 5, digest)
+        self.assertRegex(digest, r"iPhone 16 Pro.* and Galaxy S26")
+        # one limit for both: it takes the last model of the last phone. Two jobs are paid 0.33 each, the third could cost `most`
+        most = float(re.search(r"iphone16pro-18-3-qwen: sent, .* at most ([\d.]+) dollars", text)[1])
+        self.write([form.format(rt, model).replace("turns=qwen", f"turns={turns}") for turns in ("qwen", "again")
+                    for form in (TEXT, FORCED) for rt, model in QWEN.items() if (turns == "qwen") == (form == TEXT)])
+        self.settings(**both, name="less", dollars_per_week=round(most + 0.5, 2))
+        self.week(code=3)
+        self.assertEqual([re.sub(r"^elb-0001-|-1-[0-9a-f]{8}$", "", name) for name in self.fake.paid[2:]], ["m1q-36-tiny", "iphone16pro-18-3-qwen"])
+
+    def test_a_job_that_was_cut_off_says_so(self):
+        launches = [{"row": name, "launch": name, "label": name, "model": "org/a", "task": "short-chat"} for name in ("first", "second", "third", "fourth")]
+        record = {"metrics": {"decodeTokensPerSecond": 1.5}}
+        written = {"first": [record], "second": [], "third": [record], "fourth": []}
+        said = iphone.why_not({"launches": launches}, written, {}, self.folder / "nothing here", "the time of the test is over")
+        self.assertEqual(said, {"first": "", "second": "the app ended before its first run was over", "third": "",
+                                "fourth": "the time of the test is over"})
+
+    def test_a_file_that_is_gone_costs_its_own_rows_only(self):
+        self.fake.hub_says = {"Qwen3-1.7B-Q4_0-pure": 404}
+        self.week(code=1)
+        doc, records = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"], doc["records"]), ("partial", 4, 8))
+        self.assertEqual({(r["row"].split()[1], r["reason"].split(": ")[-1]) for r in doc["rows_without_number"]},
+                         {("llama.cpp", "the Hub answers HTTP 404")})
+        self.assertEqual({key[0] for key in records}, {"litert-lm", "mlx-swift"})
+
+    def test_the_first_models_of_the_own_list(self):
+        """As on the Android phones: so many as the settings say, and as many of them as the phone's part of the money pays for,
+        without the rows of a new version: those fall before a model does (cloud.py)."""
+        names = ["one", "two", "three", "four"]
+        listed = [{**row, "turns": turns, "row": row["row"].replace("turns=qwen", f"turns={turns}")}
+                  for turns in names for row in iphone.rows(str(self.folder / "my.cells"))]
+        pinned = iphone.job(PHONE, iphone.jobs_of(listed, "v0.21.0", None)[0])["minutes"] * 0.083
+        for models, dollars, want in ((3, 100, 3), (4, 4.1 * pinned, 4), (4, 2.5 * pinned, 2), (4, 0.01, 1)):
+            ctx = types.SimpleNamespace(device=PHONE, phones=2, settings={"models": models}, cloud=types.SimpleNamespace(limit=dollars * 2 / 1.25, price=0.083))
+            for newer in (None, "v0.22.0"):
+                jobs, later, over = iphone.first_jobs(ctx, iphone.jobs_of(listed, "v0.21.0", newer))
+                self.assertEqual(([group[0]["turns"] for group in jobs], list(over), later), (names[:want], names[want:models], names[models:]))
+                self.assertEqual({len(group) for group in over.values()} - {6}, set(), "the pinned rows alone")
+
+    def test_no_two_jobs_have_one_name(self):
+        """Two files of one repository and two tasks of one model, all without turns=."""
+        rows = [form.format(rt, model).removesuffix(" turns=qwen") for form in (TEXT, FORCED) for rt, model in QWEN.items()]
+        self.write(rows)
+        self.week()
+        doc, _ = self.results()
+        self.assertEqual((len(self.fake.paid), doc["rows_with_records"], len({job["name"] for job in doc["jobs"]})), (6, 6, 6))
+
+    def test_our_newest_list_names_a_model_of_a_later_version(self):
+        """The model takes no other model's place and is told once. The run is complete."""
+        new = [form.format("litert-lm", "org/Unknown").replace("turns=qwen", "turns=next") for form in (TEXT, FORCED)]
+        self.write([*new, *(TEXT.format(rt, model) for rt, model in QWEN.items())])
+        (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
+        self.settings(models=1, tell="sh tell.sh")
+        with mock.patch.dict(os.environ, FAKE_OWN_LIST="1"):
+            for _ in range(2):
+                self.week()
+                doc, _ = self.results()
+                self.assertEqual((doc["state"], doc["rows_with_records"], doc["rows_without_number"]),
+                                 ("complete", 3, [{"row": row, "reason": iphone.release.AHEAD} for row in new]))
+                self.fake.ahead += 7 * 86400
+            self.assertIn(f"left out: 2 rows of org/Unknown: {iphone.release.AHEAD}", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+        told = [line for line in (self.folder / "told.txt").read_text().splitlines() if iphone.release.AHEAD in line]
+        self.assertEqual(len(told), 1, told)
+
+    def test_a_model_the_money_does_not_pay_for(self):
+        """It is named, and the run does not end as complete."""
+        self.write([TEXT.format("litert-lm", QWEN["litert-lm"]).replace("turns=qwen", "backend=cpu turns=one"),
+                    *(form.format(rt, model) for form in (TEXT, FORCED) for rt, model in QWEN.items())])
+        jobs = [iphone.job(PHONE, group) for group in iphone.jobs_of(iphone.rows(str(self.folder / "my.cells")), "v0.21.0", None)]
+        limit = settings.LIMITS["normal"]
+        price = limit / (jobs[0]["most_minutes"] + cloud.MARGIN_MIN)       # the first one fits at its most, both together do not
+        self.assertGreater(sum(job["minutes"] for job in jobs) * price, 1.25 * limit)
+        self.settings(dollars_per_minute=price)
+        with mock.patch.dict(os.environ, FAKE_OWN_LIST="1"):
+            self.assertIn(f"over the limit, not measured: {PHONE}-qwen", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+            text = self.week(code=3)
+        self.assertIn("run 0001: the limit cut the list", text.splitlines()[-1])
+        doc, _ = self.results()
+        self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], len(self.fake.paid)), ("complete", 7, 1, 1))
+        self.assertEqual([r["reason"] for r in doc["rows_without_number"]], [f"over the limit of {limit} dollars by the estimate"] * 6)
+
+    def test_no_phone(self):
+        self.fake.behave = {"qwen": "no phone"}
+        text = self.week(code=4)
+        self.assertIn("no phone came", text)
+        doc, records = self.results()
+        self.assertEqual((records, doc["money"]["billed"], len(doc["rows_without_number"])), ({}, 0, 6))
+
+    def test_a_bundle_with_a_wrong_hash_costs_nothing(self):
+        index = index_of({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz"})
+        index["releases"][0]["archives"][0]["sha256"] = "0" * 64
+        (self.fake.folder / "index.json").write_text(json.dumps(index))
+        os.environ["BENCH_RELEASES_DOWNLOAD"] = self.apps.as_uri() + "/.."
+        self.addCleanup(os.environ.pop, "BENCH_RELEASES_DOWNLOAD")
+        (self.folder / "ios-v0.21.0").symlink_to(self.apps)
+        self.assertIn(f"the index says {'0' * 64}: not used", self.week(code=4))
+        self.assertEqual(self.fake.paid, [])
+
+    def test_a_start_that_is_cut_off_is_taken_up(self):
+        self.fake.behave = {"qwen": 3}      # the job takes three seconds
+        start = self.fake.start(self.folder / "cloud-week.json")
+        until = time.time() + 60
+        while not self.fake.paid and time.time() < until:
+            time.sleep(0.05)
+        start.kill()
+        start.communicate()
+        self.fake.ahead += 16 * 60          # the lease of the dead start runs out
+        self.assertIn("run 0001: complete", self.week())
+        self.assertEqual(len(self.fake.paid), 1, "the job of the first start counts")
+        self.assertEqual(self.results()[0]["rows_with_records"], 6)
+
+    # ------------------------------------------------------------ the list
+    def test_the_lists_of_this_repository(self):
+        """Every model has a row or a reason for each runtime, three runs that count, and files that fit into one job."""
+        for name in ("weekly", "first"):
+            path = ROOT / f"matrices/ddp-iphone-{name}-v1.cells"
+            found, listed = iphone.rows(str(path)), json.loads(path.with_suffix(".files.json").read_text())
+            self.assertEqual([row["row"] for row in found if row.get("refused")], [])
+            for group in iphone.jobs_of(found, "v0.21.0", None):
+                self.assertEqual({row["runtime"] for row in group}, {"litert-lm", "llama.cpp", "mlx-swift"}, group[0]["turns"])
+                runs = iphone.that_run(group)
+                self.assertGreaterEqual(min(row["runs"] for row in runs), 4, "the first run of a launch does not count")
+                self.assertLessEqual(len(iphone.once(runs)) + len(runs) + 1, iphone.PUSH_LIMIT)
+            named = {(f["hub"]["repo"], f["hub"]["file"]) for row in found for f in row.get("files", [])}
+            self.assertEqual(named, {(repo, file) for repo, files in listed.items() for file in files}, "a file no row uses")
+
+    def test_the_name_of_a_phone(self):
+        for device, name in (("iphone16pro-18-3", "iPhone 16 Pro"), ("iphone17promax-26-5", "iPhone 17 Pro Max"), ("iphonese3-18-4", "iphonese3-18-4")):
+            self.assertEqual(iphone.device_name(device), name)
+            self.assertEqual(settings.kind_of(device), "iphone")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

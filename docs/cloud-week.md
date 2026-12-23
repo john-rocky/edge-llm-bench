@@ -1,0 +1,177 @@
+# LiteRT-LM, llama.cpp and MLX on cloud phones, every week
+
+`./bench cloud-week` rents phones from Google's Device Run (part of the Developer Device Platform, DDP) and pays for them from your own Cloud project. On each Android phone, LiteRT-LM and llama.cpp run in turns, on the CPU and on the GPU. (llama.cpp's GPU build needs an Adreno GPU. The Pixel 9 has none, so there it runs on the CPU only.) On an iPhone, MLX (Swift package) takes its turn beside them. All three use the GPU there, and LiteRT-LM also runs small models on the CPU. The iPhone needs no Mac, no Apple account and no signing key.
+
+For all phones together you get the records, one page and one short text about what changed since the last run.
+
+For a first result you set up four things, for the weekly run on GitHub eleven. The weekly run starts from a repository of your own whose branch is called `main`.
+
+## The first result
+
+You need [`gcloud`](https://docs.cloud.google.com/sdk/docs/install), `python3` (tested with 3.12) and a Cloud project with billing.
+
+1. Sign in: `gcloud auth login`.
+2. Turn on Device Run: `gcloud services enable devicerun.googleapis.com --project=<Cloud project>`.
+3. Make a bucket: `gcloud storage buckets create gs://<bucket> --project=<Cloud project>`.
+4. If the project is not your own, ask its owner to do 2 and 3 and to give you two roles:
+
+```bash
+gcloud projects add-iam-policy-binding <Cloud project> --member=user:<your address> --role=roles/devicerun.admin --condition=None
+gcloud storage buckets add-iam-policy-binding gs://<bucket> --member=user:<your address> --role=roles/storage.objectUser
+```
+
+A role with only `devicerun.sessions.create`, `devicerun.sessions.get` and `devicerun.sessions.delete` does in place of the first one.
+
+Then write two values and start:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/john-rocky/edge-llm-bench
+cd edge-llm-bench
+git sparse-checkout set --no-cone '/*' '!/results/'
+export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
+./bench cloud-week --first --dry-run    # what it would do and cost; needs no account
+./bench cloud-week --first
+```
+
+This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 1.83 dollars at most. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
+
+For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
+
+The last line of the output says how it ended and where the page is.
+
+The short text lies beside the page, in `digest.txt`. The output itself holds no speed.
+
+## Every week
+
+Do eleven things once, with the commands started in your clone. You have 1, 2 and 4 from the first result, and 9 to 11 are only for a message in your chat.
+
+1. A Cloud project with billing.
+2. Sign in to Google: `gcloud auth login`.
+3. Sign in to GitHub: `gh auth login` ([`gh`](https://cli.github.com) is GitHub's own program).
+4. Make a bucket: `gcloud storage buckets create gs://<bucket> --project=<Cloud project>`.
+5. Turn on four services: `gcloud services enable devicerun.googleapis.com iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project=<Cloud project>`.
+6. Let one workflow of your GitHub repository start phones, without a key: `PROJECT=<Cloud project> BUCKET=<bucket> REPOSITORY=<owner/name> sh scripts/cloud_week/sign_in.sh --go`. It makes a role, an account, the sign-in and four secrets. Without `--go` it only prints its commands, and `--undo` takes them back: [Sign-in without a key](cloud-week-sign-in.md).
+7. Copy [weekly-phones.yml](examples/weekly-phones.yml) to `.github/workflows/` of your repository, on the branch `main`.
+8. Put the full sha of a commit of this repository into it. Take the newest commit of main: `git rev-parse HEAD` in your clone.
+9. Copy [tell-chat.sh](examples/tell-chat.sh) to the top of your repository. It posts to a chat whose incoming webhook takes `{"text": "..."}` (Slack's does).
+10. Write `{"tell": "sh tell-chat.sh"}` into a file `cloud-week.json` beside it.
+11. Store the address of the webhook as a secret: `gh secret set TELL_TO --repo=<owner/name>` asks for it.
+
+The workflow starts every day. Once a week it measures, on all other days it ends within minutes and costs nothing. The first week also copies 23 GB of model files into the bucket; Google bills the storage separately.
+
+A run that was cut off goes on at the next start, and its jobs are not paid again. A run that gave no number at all is started anew, at most twice, and those phone minutes are paid again.
+
+If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when a number is lower and only the next run can decide whether it stays so, and when that run shows it again. If that run does not show it, the text says so and the job stays green. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
+
+In a public repository GitHub switches a schedule off after 60 days without activity in the repository. The workflow runs every day: if its newest run in the Actions tab is older than two days, the schedule is off, and `gh workflow enable weekly-phones.yml --repo=<owner/name>` turns it on again.
+
+**If your company does not allow a workflow of another owner,** copy [cloud-week.yml](../.github/workflows/cloud-week.yml) too and call the copy; the lines for it are in weekly-phones.yml. The copy still uses two actions, one of GitHub and one of Google.
+
+**A daily run beside the weekly one** needs a second settings file with its own `name`. The name keeps runs, money and page apart: the limits of both files add up. Take [cloud-daily.json](examples/cloud-daily.json): the measurements of the first result, each day, about 6 dollars a week and 8 at most. From April 2027, at 0.20 dollars a minute, that is 14 and 17 dollars a week: set `dollars_per_week` to 17 then. Both runs belong in the one file weekly-phones.yml, because the sign-in lets only that file in; the lines for it are there. To stop a daily run, add `--settings cloud-daily.json` to `./bench cloud-week --stop`.
+
+**Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:
+
+```
+17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> ./bench cloud-week >> cloud-week.log 2>&1
+```
+
+That computer has to stay signed in. A company can let a sign-in with `gcloud auth login` end after 1 to 24 hours. A virtual machine in Google Cloud signs in as its own service account: give that account the two roles above, and the machine the access scope `cloud-platform`.
+
+## What it costs
+
+| | Phone minutes | Dollars |
+|---|---|---|
+| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 380 | 31.57 |
+| The iPhone alone | 103 | 8.54 |
+| The three phones, with a new LiteRT-LM release beside the old one | 625 | 51.85 |
+| The iPhone alone, with it | 144 | 11.94 |
+| The three phones, with ExecuTorch too (`"executorch": true`) | 392 | 32.52 |
+
+These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute. That is Google's price during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 84 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
+
+Two of the five models, Qwen3.5 0.8B and LFM3 1.7B, have a second job. It runs on the first Android phone alone, with a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
+
+In a week with a new version, each row that both versions run on an Android phone's CPU starts once more than usual, in both versions: a phone sometimes lowers its CPU clock between two starts, and such a pair does not count.
+
+`dollars_per_week` is the limit: 35 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
+
+On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
+
+To stop a run, start `./bench cloud-week --stop` on any computer with your sign-in and the two values: it cancels the jobs that are on a phone. To end the weekly run for good, take weekly-phones.yml out of your repository, run `sign_in.sh --undo` and delete the secret `TELL_TO`. The bucket stays, and Google bills its storage until you delete it.
+
+In a private repository GitHub counts the minutes of the job against your plan. The job waits while the phones measure, at most 350 minutes a start.
+
+## ExecuTorch beside them
+
+`"executorch": true` in the settings adds ExecuTorch for Qwen3 0.6B and 1.7B on the Android phones, on the CPU only. It adds about 11 minutes and 0.95 dollars to a week, and once 1.6 GB of model files. `./bench cloud-week --dry-run` prints a week with it and without it.
+
+ExecuTorch then runs in turns with the two others. The bench publishes the ExecuTorch files of these two models, made from the original weights at the same 4 bits: [how](executorch-arm-v1.md#on-cloud-phones). ExecuTorch's speeds come from the first pass of a new process, those of the two others from a pass after a warm-up, so the page names no faster one between them.
+
+## Whose code runs with your sign-in
+
+The workflow runs the code of this repository at the commit whose sha you wrote. A later change here does not reach you until you write another sha. The last line of each run says how old your version is.
+
+Each run reads two things from the newest state of this repository: the list of models, and the index of the engine programs we publish, with the size and sha256 of every file. The programs run on the phone, not on the machine that holds your sign-in. `"new_models": false` and `"new_releases": false` turn this off. If your version cannot read the newest list, a run measures the list of its own version, and `tell` says so every time until you write a newer sha.
+
+We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX are inside our app, so their versions change only when we release a new app.
+
+## Settings
+
+A file `cloud-week.json` changes the defaults. It lies where you start the command, or at the top of the repository that holds the workflow. In a fork of this repository git ignores the file, so that the names of your project and bucket do not become public by accident: leave these two out of it and add it with `git add -f cloud-week.json`.
+
+| Setting | Default | |
+|---|---|---|
+| `project`, `bucket` | | or the two variables above |
+| `devices` | `["m1q-36", "iphone16pro-18-3", "tokay-35"]` | Device Run's ids; these are a Galaxy S26, an iPhone 16 Pro and a Pixel 9 |
+| `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
+| `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
+| `days_between_runs` | `7` | |
+| `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own |
+| `models` | `5` | how many models of our list, from its top |
+| `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
+| `executorch` | `false` | `true` also runs ExecuTorch for two models: [ExecuTorch beside them](#executorch-beside-them) |
+| `engines` | | your own builds of LiteRT-LM: `[{"label": …, "archive": "gs://…", "sha256": …}]` |
+| `tell` | | a command that gets the path of a text when a number changed, when a lower number waits for the next run to decide, when that run confirms it or does not show it any more, when a build of your own gave no number, or when a run did not end well; examples for [a chat](examples/tell-chat.sh) and [a file](examples/tell.sh) |
+| `hook` | | a command that gets the results folder of each phone, once |
+| `results` | `"cloud-week-results"` | the folder for the results; on GitHub inside your repository, because the job looks only there for a changed number |
+| `page_url` | | the address of the page, if you publish it yourself; the text and the last line name it |
+
+An archive of `engines` is a `.tar.gz` with the Android programs `litert_lm_main` and `litert_lm_advanced_main` and the `.so` files they load, those for the GPU included. A build that cannot be used costs its own rows and no others.
+
+A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release; a change from one nightly build to the next is not told.
+
+A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend` and `turns`. A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
+
+A model file from a private repository on Hugging Face can be measured when you start the command on your own computer: set `HF_TOKEN`, and name the file in `my.files.json` beside your list `my.cells`, as [ours](../matrices/ddp-weekly-v1.files.json) does. From GitHub the command reads public files only.
+
+## Where the results are
+
+They are in `cloud-week-results/` beside your settings, and in the bucket under `edge-llm-bench/week/`:
+
+| | |
+|---|---|
+| `page/index.html` | the page |
+| `page/digest.txt` | the short text |
+| `page/changes.json` | what changed, as data |
+| `raw/` | the records of every phone and run; in the bucket one `.tar.gz` each |
+| `summary/` | all records as one table (CSV) |
+
+No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
+
+The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. A record that comes back damaged is named and does not count; the other records of the phone do.
+
+What a run adds is mostly the phones' own logs: `automation/sessions/` in the bucket, and the folders `ddp` and `ddp-raw` of each run on your computer. Nothing reads them after the run has ended, so you can delete them then. `automation/inputs/` holds the models and the engine programs; what is missing there is copied again. Keep all of `edge-llm-bench/week/`: every run reads the records of all runs before it. Old ones count too: the last run of the version before, and repeated runs of one version, which show how much a number moves by itself.
+
+On GitHub the log hides the name of your bucket. Open `https://storage.cloud.google.com/<bucket>/edge-llm-bench/week/page/index.html` in a browser that is signed in with an account that may read the bucket.
+
+`./bench check-against mine.csv` says whether a table of your own numbers agrees with the numbers stored in this repository ([how](check-against.md)).
+
+## How a run ends
+
+| Exit code | |
+|---|---|
+| 0 | complete, or nothing was due |
+| 1 | a part is missing, for example the page or the number of a row; or the run is not finished, and the next start goes on with it; or the command of `hook` or `tell` failed; the text of `tell` is sent again by the next start. The last line says which |
+| 2 | a setting, the sign-in, the bucket or a right is wrong; nothing was billed |
+| 3 | the limit cut the list |
+| 4 | no number at all; it is tried again after six hours, twice at most |

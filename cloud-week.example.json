@@ -1,0 +1,4 @@
+{
+  "project": "your-project",
+  "bucket": "gs://your-bucket"
+}

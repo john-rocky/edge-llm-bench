@@ -1,0 +1,150 @@
+"""The one settings file of ./bench cloud-week (cloud-week.example.json; docs/cloud-week.md)."""
+import calendar
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+for _folder in ("scripts", "android/bench", "android/ddp", "android/scripts"):
+    if os.path.join(ROOT, _folder) not in sys.path:
+        sys.path.insert(0, os.path.join(ROOT, _folder))
+
+THIS_MAC = "this-mac"
+PHONES = ("m1q-36", "iphone16pro-18-3", "tokay-35")     # of a week whose settings name none, if this version can drive them
+# The one place of the money limit. test_week.py names the texts that have to follow a change (docs/cloud-week.md, README.md).
+LIMITS = {"normal": 35, "release": 55}
+FILE = "cloud-week.json"        # it may be missing: every setting has its default then
+# Google's list, dollars a minute on a phone: https://cloud.google.com/products/developer-device-platform (read 2026-12-23: "April 2027")
+PRICE, NEXT_PRICE, NEXT_FROM = 0.083, 0.2, calendar.timegm((2027, 4, 1, 0, 0, 0))
+DEFAULTS = {
+    "project": "", "bucket": "", "name": "week",
+    "devices": [],
+    "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
+    "models": 5, "new_releases": True, "new_models": True, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
+    "subject": "litert-lm", "executorch": False,
+    "results": "cloud-week-results", THIS_MAC: {}}
+LISTS = {"android": "matrices/ddp-weekly-v1.cells", "iphone": "matrices/ddp-iphone-weekly-v1.cells",
+         THIS_MAC: "matrices/mac-weekly-v1.cells"}
+FIRST_LISTS = {"android": "matrices/ddp-first-v1.cells", "iphone": "matrices/ddp-iphone-first-v1.cells"}
+# a public repository keeps these two out of the file: its secrets reach the command as variables
+FROM_ENV = {"project": "BENCH_CLOUD_PROJECT", "bucket": "BENCH_CLOUD_BUCKET"}
+ASKED = "#executorch:"      # before a row that runs only with "executorch": true (scripts/model_list.py writes it)
+LABEL = re.compile(r"[a-z0-9][a-z0-9._-]{0,40}")
+
+
+def kind_of(device):
+    """android, iphone or this-mac: which driver runs a device id."""
+    if device == THIS_MAC:
+        return THIS_MAC
+    return "iphone" if device.startswith(("iphone", "ipad")) else "android"
+
+
+def driven(device):
+    """Has this version a driver for this kind of device?"""
+    return os.path.isfile(os.path.join(HERE, f"{kind_of(device).replace('-', '_')}.py"))
+
+
+DEFAULTS["devices"] = [d for d in PHONES if driven(d)]
+
+
+def in_cloud(device):
+    """A phone of the platform, billed by the minute; the others are computers of your own."""
+    return kind_of(device) != THIS_MAC
+
+
+def waits(path):
+    """Has a list rows that run only with "executorch": true?"""
+    with open(path) as fh:
+        return ASKED in fh.read()
+
+
+def price_of(s, now):
+    """What a minute counts: the price of the settings, else the one that Google's list names for this day."""
+    return s["dollars_per_minute"] or (NEXT_PRICE if now >= NEXT_FROM else PRICE)
+
+
+def limit_of(s, release=False):
+    """The most dollars a week may cost. A week that also measures a new release may have a limit of its own."""
+    limit = s["dollars_per_week"]
+    return limit["release" if release else "normal"] if isinstance(limit, dict) else limit
+
+
+def load(path, dry_run=False, env=os.environ):
+    """The settings with the defaults filled in. A wrong key or value stops here with one line: nothing was billed.
+    Without cloud-week.json every setting has its default, if the two variables name the project and the bucket; a file of
+    another name has to be there. --dry-run shows the default list without any of them."""
+    try:
+        with open(path) as fh:
+            given = json.load(fh)
+    except FileNotFoundError:
+        if os.path.basename(path) != FILE:
+            raise SystemExit(f"{path}: there is no such file")
+        lacks, given = [name for name in FROM_ENV.values() if not env.get(name)], {}
+        if lacks and not dry_run:
+            raise SystemExit(f"{' and '.join(lacks)} {'is' if len(lacks) == 1 else 'are'} not set, and there is no {path}. Set the Cloud project "
+                             f"and its bucket: export {' '.join(f'{name}=…' for name in lacks)}, or copy cloud-week.example.json to {path}")
+    except ValueError as exc:
+        raise SystemExit(f"{path}: not valid JSON: {exc}")
+    if not isinstance(given, dict):
+        raise SystemExit(f"{path}: one JSON object expected")
+    given = {k: v for k, v in given.items() if not k.startswith("_")}
+    unknown = sorted(set(given) - set(DEFAULTS))
+    if unknown:
+        raise SystemExit(f"{path}: unknown setting {', '.join(unknown)} (known: {', '.join(DEFAULTS)})")
+    s = {**DEFAULTS, **given}
+    for key, name in FROM_ENV.items():
+        s[key] = env.get(name) or s[key]
+        if key == "bucket" and s[key] and "://" not in str(s[key]):
+            s[key] = f"gs://{s[key]}"
+        if dry_run and not s[key]:
+            s[key] = {"project": "your-project", "bucket": "gs://your-bucket"}[key]
+
+    def need(ok, key, what):
+        if not ok:
+            raise SystemExit(f"{path}: {key}: {what}")
+
+    def number(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    need(isinstance(s["devices"], list) and s["devices"] and all(isinstance(d, str) and d for d in s["devices"])
+         and len(set(s["devices"])) == len(s["devices"]), "devices", "a list of different device ids")
+    need(all(map(driven, s["devices"])), "devices", f"this version cannot measure on {', '.join(d for d in s['devices'] if not driven(d))}")
+    limit = s["dollars_per_week"]
+    need(all(number(v) and v >= 0 for v in (limit.values() if isinstance(limit, dict) else [limit]))
+         and (not isinstance(limit, dict) or set(limit) == {"normal", "release"}), "dollars_per_week",
+         f"a number, or {json.dumps(LIMITS)}: a week with a new release measures more")
+    need(s["dollars_per_minute"] is None or number(s["dollars_per_minute"]) and s["dollars_per_minute"] > 0, "dollars_per_minute", "a number above 0")
+    need(isinstance(s["days_between_runs"], int) and s["days_between_runs"] >= 1, "days_between_runs", "a whole number of days")
+    need(isinstance(s["models"], int) and s["models"] >= 1, "models", "how many models of the bench's own list a week takes, from its top")
+    need(re.fullmatch(r"[a-z0-9]{1,16}", str(s["name"])) and s["name"] != "first", "name", "1 to 16 small letters and digits, not first")
+    for key in ("hook", "tell"):
+        need(isinstance(s[key], str), key, "a command as one string, empty for none")
+    need(isinstance(s["subject"], str), "subject", "the runtime the page and the text speak of, empty for none")
+    for key in ("new_releases", "new_models", "executorch"):
+        need(isinstance(s[key], bool), key, "true or false")
+    need(isinstance(s["lists"], dict) and all(isinstance(v, str) and v for v in s["lists"].values()), "lists",
+         f"an object: a device id or one of {', '.join(LISTS)}, and a cells file")
+    need(isinstance(s[THIS_MAC], dict), THIS_MAC, "an object")
+    need(isinstance(s["engines"], list), "engines", "a list of builds")
+    for e in s["engines"]:
+        need(isinstance(e, dict) and set(e) == {"label", "archive", "sha256"} and LABEL.fullmatch(str(e["label"]))
+             and re.fullmatch(r"[0-9a-f]{64}", str(e["sha256"])) and str(e["archive"]).startswith("gs://"), "engines",
+             '{"label": "main-0a1b2c3", "archive": "gs://<bucket>/<file>.tar.gz", "sha256": "<64 digits>"}')
+    s["cloud"] = any(in_cloud(d) for d in s["devices"])
+    if s["cloud"]:
+        need(re.fullmatch(r"([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]", str(s["project"])), "project",
+             f"the id of a Cloud project, here or in ${FROM_ENV['project']}")
+        need(str(s["bucket"]).startswith("gs://"), "bucket", f"gs://<bucket>, here or in ${FROM_ENV['bucket']}")
+        s["bucket"] = s["bucket"].rstrip("/")
+    s["folder"] = os.path.dirname(os.path.abspath(path))
+    s["results"] = os.path.join(s["folder"], os.path.expanduser(s["results"]))
+    return s
+
+
+def list_of(s, device, first=False):
+    """The cells file of a device: the settings' own for this id or for its kind, else the one of this repository."""
+    kind = kind_of(device)
+    value = FIRST_LISTS.get(kind, "") if first else s["lists"].get(device) or s["lists"].get(kind) or LISTS[kind]
+    beside = os.path.join(s["folder"], os.path.expanduser(value))
+    return beside if os.path.isfile(beside) else os.path.join(ROOT, value)

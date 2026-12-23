@@ -1,0 +1,104 @@
+# LiteRT-LM and llama.cpp on cloud phones, in your own Cloud project (docs/cloud-week.md).
+#
+# Called by a workflow of your repository: docs/examples/weekly-phones.yml. It signs in without a key, does what is due
+# today (most days nothing) and leaves the numbers and the page in your bucket. The log and the summary of the job hold
+# states, minutes and dollars, never a speed: the log of a public repository is public. When a number changed, the job says
+# only that, and ends red, so that GitHub can send you a mail.
+#
+# A copy of this file in another repository works too: there, bench-repository and bench-ref say where the bench is.
+name: cloud week
+
+on:
+  workflow_call:
+    inputs:
+      settings:
+        description: Your settings file in the calling repository. Without one, every setting has its default.
+        type: string
+        default: cloud-week.json
+      environment:
+        description: A GitHub environment of the calling repository, for example one that asks for an approval
+        type: string
+        default: ""
+      bench-repository:
+        description: Where the bench is, as owner/name. Without it, the repository that holds this workflow
+        type: string
+        default: ""
+      bench-ref:
+        description: The full sha of a commit of that repository, never a branch or a tag. Without it, the commit of this workflow
+        type: string
+        default: ""
+    secrets:
+      DDP_PROJECT: {required: true, description: The id of the Cloud project that pays for the phones}
+      DDP_BUCKET: {required: true, description: The bucket for the inputs and the results}
+      DDP_WIF_PROVIDER: {required: true, description: The full name of the workload identity provider}
+      DDP_SERVICE_ACCOUNT: {required: true, description: The account it signs in as}
+      TELL_TO: {required: false, description: An address for the command of the setting tell}
+
+permissions: {}
+
+jobs:
+  week:
+    runs-on: ubuntu-24.04       # its image has gcloud and python3
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 350        # a run that is cut off is taken up by the next call; its jobs go on in the cloud
+    permissions:
+      contents: read
+      id-token: write           # the sign-in without a key
+    concurrency:
+      group: cloud-week-${{ inputs.settings }}
+      cancel-in-progress: false
+    steps:
+      - name: The calling repository, for its settings and lists
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: caller
+          persist-credentials: false
+      - name: The bench, at the commit of this workflow or at bench-ref
+        id: bench
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ inputs.bench-repository || job.workflow_repository }}
+          ref: ${{ inputs.bench-ref || job.workflow_sha }}
+          path: bench
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/results/
+      - name: Is it the bench?
+        if: ${{ !cancelled() && steps.bench.outcome != 'skipped' }}
+        env:
+          REF: ${{ inputs.bench-ref }}
+        run: |
+          if [ -n "$REF" ] && ! [[ $REF =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::bench-ref is not the full sha of a commit (40 digits and letters from a to f). A branch or a tag can move to other code."
+              exit 2
+          fi
+          [ -x bench/bench ] && exit
+          echo "::error::There is no bench here. A copy of cloud-week.yml needs both inputs, bench-repository and bench-ref (the full sha of a commit)."
+          exit 2
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77  # v3.1.0
+        with:
+          project_id: ${{ secrets.DDP_PROJECT }}
+          workload_identity_provider: ${{ secrets.DDP_WIF_PROVIDER }}
+          service_account: ${{ secrets.DDP_SERVICE_ACCOUNT }}
+      - name: What is due today
+        working-directory: caller
+        env:
+          BENCH_CLOUD_PROJECT: ${{ secrets.DDP_PROJECT }}
+          BENCH_CLOUD_BUCKET: ${{ secrets.DDP_BUCKET }}
+          TELL_TO: ${{ secrets.TELL_TO }}
+          SETTINGS: ${{ inputs.settings }}
+        run: |
+          set +e
+          touch "$RUNNER_TEMP/start"
+          ../bench/bench cloud-week --settings "$SETTINGS" 2>&1 | tee "$RUNNER_TEMP/cloud-week.txt"
+          code=${PIPESTATUS[0]}
+          tail -n 1 "$RUNNER_TEMP/cloud-week.txt" >> "$GITHUB_STEP_SUMMARY"
+          # The text for the setting tell is written only when there is news. It holds speeds, so only this line says that it is there.
+          if [ -n "$(find . -path '*/log/*-news-*.txt' -newer "$RUNNER_TEMP/start")" ]; then
+              echo "A number changed, may have fallen, is missing or came late: see the page." | tee -a "$GITHUB_STEP_SUMMARY"
+              [ "$code" != 0 ] || code=10
+          fi
+          exit "$code"

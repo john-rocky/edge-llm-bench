@@ -1,0 +1,1602 @@
+#!/usr/bin/env python3
+"""./bench cloud-week from its first call to its last line, against the stand-ins of fake_cloud.py. No account, no network.
+
+    python3 scripts/cloud_week/test_week.py [-k name]
+"""
+import hashlib
+import io
+import itertools
+import json
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fake_cloud
+import android
+import cloud
+import release
+import run_ddp
+import session
+import settings
+from store import Folder
+import week
+from validate_cells import parse_line
+
+DAY = 86400
+ROW = "context-tokens=2048 runs=1 cooldown=0"
+LITERT = f"android litert-lm org/Tiny native-benchmark-1024x256 {{0}} regime=warm file={{1}}.litertlm {ROW}"
+LLAMA = f"android llama.cpp org/Tiny-GGUF native-benchmark-1024x256 {{0}} file={{1}}.gguf {ROW}"
+
+
+def counted(row):
+    """The row with launches that count: LiteRT-LM's first one after an install does not, and with one launch a week has no number."""
+    return row.replace("runs=1", "runs=3")
+
+
+CPU, GPU = "backend=cpu", "backend=gpu engine-build=v0.21.0-pregpu"
+PTE = "Qwen3-Tiny-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048"
+EXECUTORCH = (f"android executorch own-export/{PTE} native-benchmark-1024x256 backend=xnnpack local=1 file={PTE}.pte "
+              f"recipe=et1.5.1-xnnpack-8da4w-g32-emb4 {ROW}")
+
+# what Google says when it turns an account away
+NAMES = "denied on projects/made-up-project (project number 123456789012) for gs://made-up-bucket/x"
+
+
+class WeekTest(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self):
+        environment = mock.patch.dict("os.environ")
+        environment.start().pop("CI", None)     # these tests may run on a CI runner themselves; a test about one sets CI
+        self.addCleanup(environment.stop)
+        folder = tempfile.TemporaryDirectory(prefix="cloud-week-")
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.fake = fake_cloud.Fake(self.folder / "fake")
+        self.addCleanup(self.fake.server.server_close)
+        self.addCleanup(self.fake.server.shutdown)
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", LLAMA.format("", "tiny") + " turns=cpu",
+                         LITERT.format(GPU, "tiny") + " turns=gpu"])
+        self.index()
+        self.put("hook.sh", '#!/bin/sh\necho "$1" >> hooked.txt\n')
+        self.put("tell.sh", '#!/bin/sh\ncat "$1" >> told.txt\n')
+        self.settings()
+
+    # ------------------------------------------------------------ what a test sets
+    def put(self, name, text):
+        (self.folder / name).write_text(text)
+
+    def lines(self, name):
+        path = self.folder / name
+        return path.read_text().splitlines() if path.is_file() else []
+
+    def counted_rows(self):
+        """The three rows of setUp, each with a number."""
+        return [counted(row) for row in (LITERT.format(CPU, "tiny") + " turns=cpu", LLAMA.format("", "tiny") + " turns=cpu", LITERT.format(GPU, "tiny") + " turns=gpu")]
+
+    def write_list(self, rows, name="my"):
+        self.put(f"{name}.cells", "\n".join(rows) + "\n")
+        files = {}
+        for row in rows:
+            words = row.split()
+            file = next(w for w in words if w.startswith("file="))[5:]
+            if words[1] == "executorch":
+                files[words[2]] = {file: self.made_file(file)}
+                continue
+            files.setdefault(words[2], {})[file] = self.fake.model(words[2], file, f"weights of {file}".encode())
+        self.put(f"{name}.files.json", json.dumps(files))
+
+    def made_file(self, file):
+        """An ExecuTorch file on the Hub as the list names it: its place, its tokenizer and how it was made."""
+        repo, at = "org/Made", {}
+        for key, name in (("pte", file), ("tokenizer", "tokenizer.json"), ("how", "HOW_MADE.md")):
+            at[key] = {"file": f"Tiny/{name}", **self.fake.model(repo, f"Tiny/{name}", f"content of {name}".encode())}
+        return {**at["pte"], "repo": repo, "tokenizer": at["tokenizer"], "how": at["how"], "made_from": {"repo": "org/Tiny", "revision": "0" * 40}}
+
+    def settings(self, **more):
+        self.put("cloud-week.json", json.dumps({
+            "project": "made-up-project", "bucket": "gs://made-up-bucket", "devices": ["m1q-36", "tokay-35"],
+            "lists": {"android": "my.cells"}, "hook": "sh hook.sh", "tell": "sh tell.sh", "new_models": False,
+            "dollars_per_week": 30, "dollars_per_minute": settings.PRICE, **more}))
+
+    def index(self, litert=(), llama=None):
+        """The published list of releases, with these LiteRT-LM versions."""
+        self.fake.folder.joinpath("index.json").write_text(json.dumps({
+            "releases": [{"tag": f"litert-lm-{tag}", "platform": "android-arm64", "prerelease": False,
+                          "engines": {"litert-lm": {"version": tag}}, "archives": [
+                {"name": f"litert-lm-{tag}{kind}-android-arm64.tar.gz", "bytes": 1, "sha256": "0" * 64} for kind in ("", "-pregpu")]}
+                for tag in litert],
+            "latest": {"android-arm64": {tag: {
+                build: {"tag": f"litert-lm-{tag}", "archives": [f"litert-lm-{tag}{kind}-android-arm64.tar.gz"]}
+                for build, kind in (("standard", ""), ("pregpu", "-pregpu"))} for tag in litert}},
+            **({"upstream": {"llama.cpp": llama}} if llama else {})}))
+
+    def week(self, *arguments, code=0):
+        got, text = self.fake.week(self.folder / "cloud-week.json", *arguments)
+        self.assertEqual(got, code, text)
+        self.assertNotRegex(text, r"made-up-(project|bucket)", "a name of the account is in the log")
+        self.assertTrue(text.splitlines()[-1].startswith("cloud-week: "), text)
+        self.no_speed(text)
+        return text
+
+    def no_speed(self, text):
+        """No measured speed in what the command prints: the log may be public."""
+        for path in self.folder.glob("cloud-week-results/raw/*/app-path-android/*.json"):
+            metrics = json.loads(path.read_text())["metrics"]
+            for name in ("promptTokensPerSecond", "decodeTokensPerSecond"):
+                if metrics.get(name):
+                    self.assertNotIn(f"{metrics[name]:g}", text, f"{name} of {path.name} is in the log")
+
+    def no_names(self):
+        """Neither the project nor the bucket in the results folder and in the text for tell. Only the page's address holds the bucket."""
+        for path in [*self.folder.glob("cloud-week-results/**/*"), self.folder / "told.txt"]:
+            if path.is_file():
+                text = path.read_bytes().replace(b"https://storage.cloud.google.com/made-up-bucket/", b"")
+                self.assertNotRegex(text, rb"made-up-(project|bucket)|123456789012", f"a name of the account is in {path.name}")
+
+    def session(self, part):
+        found = sorted(self.folder.glob(f"cloud-week-results/raw/*{part}*/SESSION.json"))
+        return json.loads(found[-1].read_text())
+
+    def listed(self):
+        """The rows of the newest run, as they were started."""
+        return sorted(self.folder.glob("cloud-week-results/raw/*/list.cells"))[-1].read_text().splitlines()
+
+    def state(self, name):
+        """The documents below state/ whose name ends so."""
+        return {key.split("/state/")[1]: json.loads(data) for key, data in self.fake.objects.items()
+                if "/state/" in key and key.endswith(name)}
+
+    def wait_for(self, what, seconds=60):
+        end = time.time() + seconds
+        while not what():
+            self.assertLess(time.time(), end, "waited too long")
+            time.sleep(0.05)
+
+    # ------------------------------------------------------------ the week
+    def test_a_week_then_nothing_then_the_next_week(self):
+        text = self.week()
+        self.assertEqual(len(self.fake.paid), 4, self.fake.paid)
+        self.assertRegex(text.splitlines()[-1], r"run 0001: complete; 16\.0 minutes, 1\.33 of 30 dollars; page: \S+/index\.html; text: \S+/digest\.txt; this program is of \d+ \w+ 20\d\d, \d+ days old$")
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["state"], doc["rows_with_records"], doc["rows_without_number"]), ("complete", 3, []))
+        self.assertEqual(doc["money"]["billed"], round(2 * 4 * 0.083, 2))
+        self.assertEqual(len(self.lines("hooked.txt")), 2, "the hook gets each complete folder once")
+        self.assertEqual(self.lines("told.txt"), [], "nothing changed, nobody is told")
+        names = {name for name in self.fake.objects if name.startswith("edge-llm-bench/week/")}
+        self.assertEqual(sum(name.startswith("edge-llm-bench/week/raw/") for name in names), 2)
+        self.assertIn("edge-llm-bench/week/summary/0001.csv", names)
+        self.assertEqual({method for method, _ in self.fake.calls} - {"GET", "POST", "PUT"}, set(), "nothing is deleted")
+        for _ in range(2):
+            self.assertIn("nothing due", self.week())
+        self.assertEqual(len(self.fake.paid), 4, "a week is paid once")
+        self.fake.ahead += 7 * DAY - 3600       # the scheduler comes an hour early
+        self.assertIn("run 0002: complete", self.week())
+        self.assertEqual(len(self.fake.paid), 8)
+        self.assertEqual(len(self.lines("hooked.txt")), 4)
+
+    def test_first_is_one_phone_once(self):
+        (self.folder / "matrices").mkdir()
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=first", LLAMA.format("", "tiny") + " turns=first"],
+                        "matrices/ddp-first-v1")
+        text = self.week("--first")
+        self.assertEqual(len(self.fake.paid), 1)
+        self.assertRegex(text.splitlines()[-1], r"run 0001: complete; 4\.0 minutes, 0\.33 of 30 dollars")
+        self.assertEqual(self.session("first-m1q-36")["rows_without_number"], [])
+        self.assertIn("has its first result", self.week("--first"))
+        self.assertEqual(len(self.fake.paid), 1, "--first a second time is not a second bill")
+        self.assertIn("run 0002: complete", self.week())        # the week is due all the same
+
+    def test_cut_off_and_taken_up(self):
+        self.fake.behave["m1q-36-cpu"] = self.fake.behave["cpu"] = 3
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.fake.paid) >= 2)
+        process.send_signal(signal.SIGTERM)
+        text = process.communicate(timeout=60)[0]
+        self.assertEqual(process.returncode, 1, text)
+        self.assertIn("was cut off here", text.splitlines()[-1])
+        self.assertIn("run 0001: complete", self.week())
+        self.assertEqual(len(self.fake.paid), 4, "the jobs of the first start are not paid again")
+        self.assertEqual(len(self.lines("hooked.txt")), 2)
+
+    def test_killed_without_a_word(self):
+        self.fake.behave["cpu"] = 3
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.fake.paid) >= 2)
+        process.kill()
+        process.communicate()
+        self.assertIn("another start works on run 0001", self.week())
+        self.fake.ahead += 16 * 60          # its lease has run out
+        self.assertIn("run 0001: complete", self.week())
+        self.assertEqual(len(self.fake.paid), 4)
+
+    def test_two_starts_and_a_lost_answer(self):
+        self.fake.lose_answers = 3
+        one, two = (self.fake.start(self.folder / "cloud-week.json") for _ in range(2))
+        texts = [p.communicate(timeout=200)[0].splitlines()[-1] for p in (one, two)]
+        self.assertEqual([one.returncode, two.returncode], [0, 0], texts)
+        self.assertEqual(sum("run 0001: complete" in t for t in texts), 1, texts)
+        self.assertEqual(sum("another start" in t for t in texts), 1, texts)
+        self.assertEqual(len(self.fake.paid), 4, "a create whose answer was lost is asked for again, and is one session")
+
+    # ------------------------------------------------------------ the money
+    def test_the_limit_cuts_the_last_model_on_the_last_phone(self):
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=a", LITERT.format(CPU, "tiny").replace("org/Tiny", "org/Other") + " turns=b"])
+        # a job costs 0.33 and at most 0.083 x (its time limit of 10 minutes + 3) = 1.08: three fit into 1.80
+        self.settings(dollars_per_week=1.8)
+        text = self.week(code=3)
+        self.assertEqual([re.sub(r"^elb-0001-|-1-[0-9a-f]{8}$", "", s) for s in sorted(self.fake.paid)],
+                         ["m1q-36-a", "m1q-36-b", "tokay-35-a"])
+        self.assertIn("the limit cut the list", text.splitlines()[-1])
+        doc = self.session("tokay-35")
+        self.assertEqual([(r["row"].split()[2], r["reason"]) for r in doc["rows_without_number"]],
+                         [("org/Other", "over the limit of 1.8 dollars")])
+        self.assertLessEqual(doc["money"]["week_so_far"], 1.8)
+        self.assertEqual(len(self.lines("hooked.txt")), 2, "what was measured goes out")
+        self.assertIn("nothing due", self.week())
+
+    def test_a_model_the_money_does_not_pay_for(self):
+        """Of the bench's own list, by the estimate and before anything is sent: here the minute gets dearer after the first week."""
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=a", *(
+            row.replace("org/Tiny", "org/Other").replace("runs=1 cooldown=0", "runs=3 cooldown=300") + " turns=b"
+            for row in (LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")))])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || exec /bin/sleep "$1"\n')      # nobody waits five minutes
+        (self.fake.tools / "sleep").chmod(0o755)
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            self.settings(devices=["m1q-36"])
+            self.assertIn("run 0001: complete", self.week())
+            self.settings(devices=["m1q-36"], dollars_per_minute=2)
+            for run in ("0002", "0003"):
+                self.fake.ahead += 7 * DAY
+                self.assertIn(f"run {run}: the limit cut the list; 4.0 minutes, 8.00 of 30 dollars", self.week(code=3).splitlines()[-1])
+                doc = self.session("m1q-36")
+                self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], doc["list"]["over_limit"]), ("complete", 3, 1, ["b"]))
+                self.assertEqual([(r["row"].split()[1], r["reason"]) for r in doc["rows_without_number"]],
+                                 [(runtime, "over the limit of 30 dollars by the estimate") for runtime in ("litert-lm", "llama.cpp")])
+                told = [line for line in self.lines("told.txt") if "gave no number for what had one before: " in line]
+                self.assertEqual(len(told), 1, "told once, not every week")
+            text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1]
+        self.assertEqual(told, ["m1q-36 gave no number for what had one before: all rows of b (over the limit of 30 dollars by the estimate)."])
+        self.assertIn("\n  not in this week, over the limit by the estimate: b\n", text)
+        self.assertNotIn("left out", text)
+        self.assertIn("over the limit, not measured: m1q-36-b", text)
+        self.assertNotIn("all jobs are within the limit", text)
+        self.assertEqual(len(self.fake.paid), 4)
+
+    def test_a_second_job_with_each_runtimes_own_file(self):
+        """On the first phone alone, beside the first models and not one of them; and the first to be left out when a week would pass its cost limit."""
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=a", LITERT.format(CPU, "tiny").replace("org/Tiny", "org/Other") + " turns=b",
+                         LITERT.format(CPU, "own") + " turns=a-own", LLAMA.format("", "own") + " turns=a-own"])
+        paid = lambda: [re.sub(r"^elb-000\d-|-1-[0-9a-f]{8}$", "", name) for name in self.fake.paid]  # noqa: E731
+        self.settings(models=1)
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1]
+            self.assertEqual(text.count("  not in this week, further down in the list: b\n"), 2, text)
+            self.assertIn("run 0001: complete", self.week())
+            self.assertEqual(sorted(paid()), ["m1q-36-a", "m1q-36-a-own", "tokay-35-a"])
+            self.assertEqual([self.session(phone)["rows_with_records"] for phone in ("m1q-36", "tokay-35")], [3, 1])
+            self.settings(models=1, dollars_per_week=1.5)       # a job costs 0.33 and at most 1.08: two fit
+            self.fake.ahead += 7 * DAY
+            self.assertIn("run 0002: the limit cut the list", self.week(code=3))
+        self.assertEqual(sorted(paid()[3:]), ["m1q-36-a", "tokay-35-a"])
+        self.assertIn("m1q-36 gave no number for what had one before: all rows of a-own (over the limit of 1.5 dollars).", self.lines("told.txt"))
+
+    def test_the_money_of_the_first_run_counts_for_the_week(self):
+        (self.folder / "matrices").mkdir()
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=first"], "matrices/ddp-first-v1")
+        self.settings(dollars_per_week=1.2)
+        self.week("--first")
+        self.assertIn("run 0002: the limit cut the list; 0.0 minutes, 0.33 of 1.2 dollars", self.week(code=3).splitlines()[-1])
+        self.assertEqual(len(self.fake.paid), 1)
+        self.assertIn("nothing due", self.week())       # tried again after six hours, not before
+
+    def test_a_lower_limit_holds_for_a_run_that_has_begun(self):
+        self.fake.hub_says["tiny"] = 503
+        self.assertIn("the Hub sends no more data", self.week(code=1).splitlines()[-1])
+        self.assertEqual({c["limit"] for c in self.state("claim.json").values()}, {30})
+        self.fake.hub_says.clear()
+        self.settings(dollars_per_week=0.5)
+        self.assertIn("run 0001: the limit cut the list; 0.0 minutes, 0.00 of 0.5 dollars", self.week(code=3).splitlines()[-1])
+        self.assertEqual(self.fake.paid, [])
+
+    def test_the_price_of_april_2027(self):
+        """The limit holds without a hand: a minute counts what Google's list names for the day. A month before, and when it comes, it is told."""
+        self.settings(devices=["m1q-36"], dollars_per_minute=None)
+        begin, seen = settings.NEXT_FROM - time.time() - 36 * DAY, []
+        for week_ in range(8):          # 36, 29, 22, 15, 8 and 1 days before, 6 and 13 after
+            self.fake.ahead = begin + week_ * 7 * DAY
+            self.week()
+            seen.append((self.session("m1q-36")["money"]["price_per_minute"], sum("this program counts" in line for line in self.lines("told.txt"))))
+        self.assertEqual(seen, [(0.083, 0)] * 2 + [(0.083, 1)] * 4 + [(0.2, 2)] * 2)
+        self.assertEqual(set(self.lines("told.txt")), {
+            "From 1 April 2027 on, this program counts 0.2 dollars for a minute on a cloud phone, as Google's price list says, and not 0.083. The limit of "
+            "30 dollars stays and pays for fewer models then. For the same rows, dollars_per_week has to be about 72."})
+
+    def test_the_limit_cuts_a_model_on_every_phone(self):
+        parts = {}
+        for phone, begins in (("m1q-36", "android "), ("iphone16pro-18-3", "ios ")):
+            weekly = Path(settings.ROOT, settings.LISTS[settings.kind_of(phone)]).read_text().splitlines()
+            rows, _ = release.first_models([line for line in weekly if line.startswith(begins)], settings.DEFAULTS["models"])
+            parts[phone] = [{"rows": list(job)} for _, job in itertools.groupby(rows, lambda row: release.options(row)["turns"])]
+        jobs = week.in_order(parts)
+        models = [release.model_of(job["rows"]) for job in jobs if not release.is_second(job["rows"][0])]
+        self.assertEqual(models, sorted(models, key=models.index), "the jobs of one model stand together")
+        self.assertEqual({models.count(model) for model in models}, {2}, "the first models of our two lists are the same")
+        self.assertTrue(all(release.is_second(job["rows"][0]) for job in jobs[len(models):]), "a model's second job stands behind all others")
+
+    def test_the_texts_name_the_defaults(self):
+        """A limit or a phone that changes in settings.py changes here too, or a reader sets up another week than the one that runs."""
+        normal, new = settings.LIMITS["normal"], settings.LIMITS["release"]
+        guide, readme = (" ".join(Path(settings.ROOT, name).read_text().split()) for name in ("docs/cloud-week.md", "README.md"))
+        self.assertIn(f"`dollars_per_week` is the limit: {normal} dollars, and {new} in a week with a new release.", guide)
+        self.assertIn(f"costs at most {normal} dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most {new}.",
+                      readme)
+        dearer = settings.NEXT_PRICE / settings.PRICE
+        self.assertIn(f"`dollars_per_week` has to be about {normal * dearer:.0f} then, and about {new * dearer:.0f} in a week with a new release.", guide)
+        self.assertIn(f"| `dollars_per_minute` | `{settings.PRICE}`, from April 2027 `{settings.NEXT_PRICE}` |", guide)
+        for key in ("dollars_per_week", "devices", "days_between_runs", "models"):
+            self.assertIn(f"| `{key}` | `{json.dumps(settings.DEFAULTS[key])}` |", guide)
+
+    # ------------------------------------------------------------ the bench's own lists
+    def test_the_lists_of_this_repository(self):
+        """Each names the pinned builds, says how large its files are, and has launches enough for an order."""
+        pins = json.loads(Path(settings.ROOT, "android/engine-pins.json").read_text())["android_pins"]
+        for path in (settings.LISTS["android"], settings.FIRST_LISTS["android"]):
+            path = Path(settings.ROOT, path)
+            rows, files = android.rows_of(path, True), json.loads(path.with_suffix(".files.json").read_text())
+            self.assertEqual(release.as_pinned(rows, {"android_pins": pins}, self.fail), rows)
+            self.assertEqual(android.listed_files(str(path), rows), files)    # every file of the list, and no question to the Hub
+            for row in rows:
+                _, runtime, model, task, opts = parse_line(row)
+                self.assertRegex(files[model][opts["file"]]["sha256"], "^[0-9a-f]{64}$", row)
+                cache = runtime == "litert-lm" or opts.get("backend") == "gpu" and not task.startswith("native-benchmark")
+                self.assertGreaterEqual(int(opts["runs"]) - cache, 3, f"three launches count: {row}")
+                self.assertTrue(opts["turns"], row)
+
+    def test_the_first_models_of_a_list(self):
+        rows = [LITERT.format(CPU, "tiny") + " turns=a", LLAMA.format("", "tiny") + " turns=a", LITERT.format(CPU, "b") + " turns=b",
+                LITERT.format(CPU, "c").replace("org/Tiny", "org/Other")]
+        self.assertEqual(release.first_models(rows, 1), (rows[:2], ["b", "other"]))
+        self.assertEqual(release.first_models(rows, 5), (rows, []))
+        for limit, models in ((9, 3), (7.2, 3), (7, 2), (4, 1), (0.1, 1)):      # a phone's part of 9 dollars is 3, and a quarter more
+            self.assertEqual(release.affordable(rows, {"a": 1, "b": 1, "other": 1}, limit, 3), models, limit)
+        own = LITERT.format(CPU, "own") + " turns=a-own"
+        self.assertEqual(release.first_models([*rows, own], 1), ([*rows[:2], own], ["b", "other"]), "a second job is no model")
+        self.assertEqual(release.affordable([*rows, own], {"a": 1, "b": 1, "other": 1}, 9, 3), 3)
+
+    def test_a_short_limit_takes_new_versions_before_models(self):
+        jobs = [{"name": name.upper(), "minutes": 2, "pinned_only": {"name": name, "minutes": 1}} for name in "abc"]
+        for limit, want in ((7, "ABC"), (6.9, "ABc"), (5.4, "Abc"), (4.4, "abc"), (3.4, "ab"), (2.4, "a"), (1.4, "")):
+            money = SimpleNamespace(limit=limit, price=1, most=lambda job: 1.5 * job["minutes"])
+            self.assertEqual("".join(form["name"] for form in cloud.Cloud.forms(money, jobs) if form), want, limit)
+
+    def test_a_short_limit_takes_second_jobs_first(self):
+        jobs = [{"name": name.upper(), "minutes": 2, "pinned_only": {"name": name, "minutes": 1}} for name in "abs"]
+        jobs[2]["second"] = jobs[2]["pinned_only"]["second"] = True
+        for limit, want in ((7, "ABS"), (6.9, "ABs"), (5.4, "AB"), (4.9, "Ab"), (3.4, "ab"), (2.4, "a")):
+            money = SimpleNamespace(limit=limit, price=1, most=lambda job: 1.5 * job["minutes"])
+            self.assertEqual("".join(form["name"] for form in cloud.Cloud.forms(money, jobs) if form), want, limit)
+
+    def test_the_money_gets_short_in_a_week_with_a_new_release(self):
+        """The last job goes out without its new version, and every pinned row gets its number. A start that takes the run up
+        finds the same job."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        # with minutes between two launches a launch more or less counts; this phone does not wait them out
+        self.write_list([row.replace("cooldown=0", "cooldown=300" if "gpu" in row else "cooldown=150") for row in self.lines("my.cells")])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || [ "$1" = 150 ] || exec /bin/sleep "$1"\n')
+        (self.fake.tools / "sleep").chmod(0o755)
+        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": 2.1})
+        self.assertIn("over the limit, without the new version: m1q-36-gpu", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+        self.fake.behave["gpu"] = 3
+        with mock.patch.object(fake_cloud, "MINUTES", 10):
+            process = self.fake.start(self.folder / "cloud-week.json")
+            self.wait_for(lambda: len(self.fake.paid) == 2)
+            process.kill()
+            process.communicate()
+            self.fake.ahead += 16 * 60          # the lease of the dead start runs out
+            text = self.week(code=3)
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], len(self.fake.paid)), ("complete", 5, 4, 2))
+        self.assertEqual([(r["row"].split()[-1], r["reason"]) for r in doc["rows_without_number"]], [("beside=v0.22.0", "over the limit of 2.1 dollars")])
+        self.assertEqual([len(job["rows"]) for job in doc["jobs"]], [3, 1])
+        self.assertIn("the limit cut the list", text.splitlines()[-1])
+
+    def test_the_money_gets_short_for_a_row_on_the_cpu(self):
+        """Without the new version beside it, the pinned row has one start less in the text. It is the same row, and it has its number."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        # with minutes between two launches a launch more or less counts; this phone does not wait them out
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1 cooldown=0", "runs=2 cooldown=300") + " turns=cpu"])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || exec /bin/sleep "$1"\n')
+        (self.fake.tools / "sleep").chmod(0o755)
+        self.settings(devices=["m1q-36"])
+        self.week()
+        most = float(re.search(r"\n  m1q-36-cpu +1 +\S+ +\S+ +(\S+)", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])[1])
+        self.fake.ahead += 7 * DAY
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": round(most + 0.02, 2)})
+        self.assertIn("sent without its new versions", self.week(code=3))
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["rows_planned"], doc["rows_with_records"]), (2, 1))
+        self.assertEqual([r["row"].split()[-1] for r in doc["rows_without_number"]], ["beside=v0.22.0"])
+        self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line and "v0.22.0" not in line], [])
+
+    def test_a_list_that_is_newer_than_the_pins(self):
+        said, pins = [], {"android_pins": {"litert-lm": "v0.20.0", "llama.cpp": "b13368"}}
+        rows = [LITERT.format(GPU, "tiny"), LITERT.format(CPU, "tiny"), LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny")]
+        self.assertEqual(release.as_pinned(rows, pins, said.append), [rows[0].replace("v0.21.0-pregpu", "v0.20.0-pregpu"), *rows[1:]])
+        self.assertEqual(said, ["the list names v0.21.0-pregpu; this version of the bench runs its pinned v0.20.0-pregpu"])
+
+    # ------------------------------------------------------------ what goes wrong on the way
+    def test_no_phone_comes(self):
+        self.settings(devices=["m1q-36"])
+        self.fake.behave["cpu"] = "no phone"
+        text = self.week(code=1)
+        self.assertEqual(sum("-cpu-" in s for s in self.fake.paid), 2, "tried once more, then given up")
+        self.assertIn("no phone came", text)
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["state"], doc["money"]["billed"]), ("partial", 0.33), "waiting for a phone costs nothing")
+        self.assertEqual(len(doc["rows_without_number"]), 2)
+        self.assertEqual(len(self.lines("hooked.txt")), 1, "a folder with some numbers goes out")
+
+    def test_no_phone_comes_and_the_start_is_killed(self):
+        """A job's time is counted from the day the platform took it, not from the last start of the command."""
+        self.settings(devices=["m1q-36"])
+        self.fake.behave["cpu"], self.fake.jump = "no phone", 0
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.state(".made.json")) == 2)
+        process.kill()
+        process.communicate()
+        self.fake.behave["cpu"] = 1
+        self.fake.ahead += 3600
+        text = self.week()
+        self.assertRegex(text, r"m1q-36-cpu: not over after \d+ minutes, cancelled")
+        self.assertIn("run 0001: complete", text)
+        self.assertEqual(sum("-cpu-" in s for s in self.fake.paid), 2, "the job is tried once more")
+
+    def test_the_platform_fails_once(self):
+        self.settings(devices=["m1q-36"])
+        self.fake.behave["cpu"] = "error"
+        self.assertIn("the phone could not be reached", self.week(code=1))
+        self.assertEqual(sum("-cpu-" in s for s in self.fake.paid), 2)
+        self.fake.behave["cpu"] = "fail"
+        self.fake.ahead += 7 * DAY
+        self.assertIn("the program did not start", self.week(code=1))
+        self.assertEqual(sum("-0002-" in s and "-cpu-" in s for s in self.fake.paid), 1, "a job that ran is not paid twice")
+
+    def test_a_row_that_crashes(self):
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", LLAMA.format("", "crash") + " turns=cpu"])
+        self.settings(devices=["m1q-36"])
+        self.assertIn("run 0001: a part is missing; ", self.week(code=1).splitlines()[-1])
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["state"], doc["rows_with_records"]), ("partial", 1))
+        self.assertEqual([r["reason"] for r in doc["rows_without_number"]], ["every run failed, exit code 3"])
+
+    def test_two_files_of_one_model(self):
+        """Their records have one name up to the time: the job that failed has none."""
+        rows = [row + f" turns={file}" for file in ("w4", "w8") for row in (LITERT.format(CPU, file), " ".join(LLAMA.format("", file).split()))]
+        self.write_list(rows)
+        self.settings(devices=["m1q-36"])
+        self.fake.behave["w8"] = "fail"
+        self.week(code=1)
+        doc = self.session("m1q-36")
+        self.assertEqual([(r["row"], r["reason"]) for r in doc["rows_without_number"]], [(row, "the program did not start") for row in rows[2:]])
+        files = list(self.folder.glob("cloud-week-results/raw/*/app-path-android/*.json"))
+        self.assertEqual((doc["rows_with_records"], doc["records"], len(files)), (2, 2, 2))
+        self.assertRegex(self.lines("told.txt")[0], r"is not complete on m1q-36: m1q-36-w8: the program did not start\.$")
+
+    def test_no_two_jobs_have_one_name(self):
+        """Results and money hang on it. Two files of one model without turns=, two labels alike in the letters that a name can
+        hold, and two that differ in a dot: six jobs, six numbers. A row that stands there twice is one."""
+        long = "the-same-words-in-the-first-forty-letters-"
+        labels = ["", "", f" turns={long}1", f" turns={long}2", " turns=q3.5", " turns=q3-5"]
+        rows = [LITERT.format(CPU, f"file{n}") + label for n, label in enumerate(labels)]
+        self.write_list([*rows, rows[0]])
+        self.settings(devices=["m1q-36"])
+        self.week()
+        doc = self.session("m1q-36")
+        self.assertEqual((len(self.fake.paid), doc["rows_with_records"], doc["rows_without_number"]), (6, 6, []))
+        names = [job["name"] for job in doc["jobs"]]
+        self.assertEqual((len(set(names)), [name for name in names if len(name) > 40]), (6, []))
+
+    def test_a_long_label_with_a_new_version_beside_it(self):
+        """The job without the new version has the name of the whole one, or the limit would drop the model and not the version."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.write_list([LITERT.format(CPU, file) + f" turns=the-same-words-in-the-first-forty-letters-{file}" for file in ("w4", "w8")])
+        self.settings(devices=["m1q-36"])
+        self.week()
+        plan, = self.state("plan-m1q-36.json").values()
+        self.assertEqual([(len(part["rows"]), len(part["pinned_only"]["rows"]), part["pinned_only"]["name"] == part["name"],
+                           cloud.plain(part["rows"][0]) == cloud.plain(part["pinned_only"]["rows"][0])) for part in plan["parts"]],
+                         [(2, 1, True, True)] * 2)
+
+    def test_executorch_in_turns_with_the_others(self):
+        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.write_list([row + " turns=cpu" for row in (LITERT.format(CPU, "tiny"), " ".join(LLAMA.format("", "tiny").split()), EXECUTORCH)])
+        self.settings(devices=["m1q-36"])
+        self.assertIn("run 0001: complete", self.week())
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["rows_with_records"], doc["rows_without_number"], len(self.fake.paid)), (3, [], 1))
+        self.assertEqual(doc["engines"], {"executorch": ["v1.5.1"], "litert-lm": ["v0.21.0"], "llama.cpp": ["b13368"]})
+        got = json.loads(next(self.folder.glob("cloud-week-results/raw/*/app-path-android/executorch*.json")).read_text())
+        self.assertEqual((got["metrics"]["promptTokensPerSecond"], got["metrics"]["decodeTokensPerSecond"]), (819.2, 62.5))
+        self.assertEqual(got["model"]["sha256"], hashlib.sha256(f"content of {PTE}.pte".encode()).hexdigest(), "read on the phone")
+        self.assertIn(f"org/Made@main/Tiny/{PTE}.pte", got["provenance"]["modelProvenance"])
+        self.assertEqual(got["conditions"]["warm"], False)
+        self.assertNotIn("text", " ".join(got.get("flags") or []))
+
+    def test_executorch_only_when_the_settings_ask_for_it(self):
+        self.fake.executorch("v1.5.1", 1250, 4080)
+        plain = [row + " turns=cpu" for row in (LITERT.format(CPU, "tiny"), " ".join(LLAMA.format("", "tiny").split()))]
+        waiting = f"{settings.ASKED} {EXECUTORCH} turns=cpu"
+        self.write_list([*plain, EXECUTORCH])
+        self.put("my.cells", "\n".join([*plain, waiting.replace("runs=1 cooldown=0", "runs=9 cooldown=60")]) + "\n")
+        seen = {}
+        for on in (None, False, True):
+            self.settings(devices=["m1q-36"], **({} if on is None else {"executorch": on}))
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual(code, 0, text)
+            seen[on] = [line.partition("about ")[::2] for line in text.splitlines() if "about " in line and " dollars" in line]
+        self.assertEqual(seen[None], seen[False], "it is off without a word")
+        (_, off), (_, other) = seen[False]
+        self.assertEqual([words for words, _ in seen[True]], ["", "without ExecuTorch: "])
+        self.assertEqual((seen[True][0][1].split(" dollars")[0], seen[True][1][1]), (other.split(" dollars")[0], off.split(" at ")[0]))
+        self.assertGreater(float(other.split()[2]), float(off.split()[2]))
+        self.put("my.cells", "\n".join([*plain, waiting]) + "\n")
+        self.settings(devices=["m1q-36"])
+        self.assertIn("run 0001: complete", self.week())
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["rows_with_records"], doc["rows_without_number"], sorted(doc["engines"])), (2, [], ["litert-lm", "llama.cpp"]))
+        self.settings(devices=["m1q-36"], executorch=True)
+        self.fake.ahead += 7 * DAY
+        self.assertIn("run 0002: complete", self.week())
+        self.assertEqual(sorted(self.session("m1q-36")["engines"]), ["executorch", "litert-lm", "llama.cpp"])
+        self.settings(devices=["m1q-36"], executorch="yes")
+        self.assertIn("executorch: true or false", self.week(code=2))
+
+    def test_no_price_for_an_executorch_that_cannot_be_had(self):
+        """Who has not asked for it reads one line about it and no failure."""
+        self.fake.pins["android_pins"]["executorch"] = "v1.5.1"
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", EXECUTORCH])
+        self.put("my.cells", f"{LITERT.format(CPU, 'tiny')} turns=cpu\n{settings.ASKED} {EXECUTORCH} turns=cpu\n")
+        self.settings(devices=["m1q-36"])
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        said = [line for line in text.splitlines() if re.search("executorch|et_native", line, re.I)]
+        self.assertEqual((code, said), (0, ['with ExecuTorch too ("executorch": true in the settings): no price, its engine build could not be fetched']))
+        self.settings(devices=["m1q-36"], executorch=True)
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("the rows of ExecuTorch v1.5.1: its build could not be fetched", text)
+        self.assertIn("without ExecuTorch: about ", text)
+
+    def test_the_other_price_beside_a_build_that_cannot_be_used(self):
+        self.fake.executorch("v1.5.1", 1250, 4080)
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu", EXECUTORCH])
+        self.put("my.cells", f"{LITERT.format(CPU, 'tiny')} turns=cpu\n{settings.ASKED} {EXECUTORCH} turns=cpu\n")
+        for on in (False, True):
+            self.settings(devices=["m1q-36"], executorch=on, engines=[
+                {"label": "mine", "archive": "gs://made-up-builds/builds/no-such-file.tar.gz", "sha256": "0" * 64}])
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual((code, text.count("the build mine of the settings could not be used")), (0, 1), text)
+            self.assertRegex(text, r"(?m)^with(out)? ExecuTorch.*: about \d+ minutes, \d+\.\d\d dollars$")
+
+    def test_the_list_of_the_bench_runs_executorch_only_when_asked(self):
+        path = Path(settings.ROOT, settings.LISTS["android"])
+        off, on = android.rows_of(path), android.rows_of(path, True)
+        self.assertEqual([row for row in on if row not in off], [row for row in on if row.split()[1] == "executorch"])
+        self.assertEqual(([row for row in on if row in off], settings.waits(path)), (off, True))
+        for n, row in enumerate(on):
+            if row.split()[1] == "executorch":      # behind the CPU rows of its own job
+                self.assertEqual((release.label_of(on[n - 1]), "backend=gpu" in on[n - 1]), (release.label_of(row), False))
+
+    def test_an_executorch_build_that_cannot_be_had(self):
+        """It costs its own rows alone; so does a file that the list does not name."""
+        self.fake.pins["android_pins"]["executorch"] = "v1.5.1"
+        rows = [row + " turns=cpu" for row in (LITERT.format(CPU, "tiny"), EXECUTORCH)]
+        self.write_list(rows)
+        self.settings(devices=["m1q-36"])
+        self.week(code=1)
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["state"], doc["rows_with_records"], [r["row"] for r in doc["rows_without_number"]]), ("partial", 1, rows[1:]))
+        self.assertRegex(self.lines("told.txt")[0], "the rows of ExecuTorch v1.5.1: its build could not be fetched")
+        self.fake.executorch("v1.5.1", 1250, 4080)
+        files = json.loads((self.folder / "my.files.json").read_text())
+        self.put("my.files.json", json.dumps({repo: names for repo, names in files.items() if not repo.startswith("own-export/")}))
+        self.fake.ahead += 7 * DAY
+        self.week()
+        self.assertEqual([r["reason"] for r in self.session("m1q-36")["rows_without_number"]],
+                         [android.REASONS["executorch-model-not-on-this-host"]])
+
+    def test_an_executorch_row_that_a_listed_file_cannot_run(self):
+        listed, named, alias = android.run_ddp.run_cell.parsers.executorch_listed, self.made_file(f"{PTE}.pte"), "et1.5.1-xnnpack-8da4w-g32-emb4"
+        got = listed(named, f"{PTE}.pte", "native-benchmark-1024x256", alias)
+        self.assertEqual((got["native"], got["contextTokens"], got["prompt"]), ((1024, 256), 2048, None))
+        for file, task, name, words in ((f"{PTE}.pte", "short-chat", alias, "native-benchmark rows"),
+                                        ("gemma-4-E2B-it-ET1.5.1-ctx2048.pte", "native-benchmark-1024x256", alias, "of Qwen 3 exports only"),
+                                        ("Qwen3-Tiny.pte", "native-benchmark-1024x256", alias, "does not end in -ctx<N>.pte"),
+                                        (f"{PTE}.pte", "native-benchmark-1024x256", "et9", "'et9' has no label")):
+            with self.assertRaisesRegex(ValueError, words):
+                listed(named, file, task, name)
+
+    def test_the_build_of_executorch_from_its_archive(self):
+        names = {"et_native_bench": b"a program", "llama_main": b"another", "NOTICE.txt": b"notice", "THIRD_PARTY_LICENSES.txt": b"licences"}
+        info = {"runners": {name: {"commit": "c" * 40} for name in ("et_native_bench", "llama_main")}}
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            for name, data in {**names, "BUILD_INFO.json": json.dumps(info).encode(), "SHA256SUMS": b""}.items():
+                one = tarfile.TarInfo(f"build/{name}")
+                one.size = len(data)
+                tar.addfile(one, io.BytesIO(data))
+        sha = {name: hashlib.sha256(data).hexdigest() for name, data in names.items()}
+        archive = {"name": "build.tar.gz", "bytes": len(packed.getvalue()), "sha256": "", "variant": "xnnpack", "files": sha}
+        index = {"releases": [{"tag": "android-executorch-v1.5.1", "archives": [archive]}]}
+        give = mock.patch.object(release.side_build_fetch.pin_bump, "download_archive",
+                                 lambda tag, row, path, pause=None: path.write_bytes(packed.getvalue()))
+        with give:
+            archive["files"] = {**sha, "llama_main": "0" * 64}
+            with self.assertRaisesRegex(ValueError, "llama_main is not the listed file"):
+                release.fetch(str(self.folder / "bin"), "executorch", "v1.5.1", index, self.lines)
+            self.assertEqual(list((self.folder / "bin").iterdir()), [], "nothing of it stays")
+            archive["files"] = sha
+            entry = release.fetch(str(self.folder / "bin"), "executorch", "v1.5.1", index, self.lines)
+        self.assertEqual((entry["requested_tag"], entry["commit"], entry["et_native_bench_sha256"]), ("v1.5.1", "c" * 40, sha["et_native_bench"]))
+        folder = self.folder / "bin/executorch-v1.5.1"
+        self.assertEqual({p.name for p in folder.iterdir()}, {*names, "BUILD_INFO.json", "SHA256SUMS", release.ENTRY})
+        self.assertEqual([bool((folder / name).stat().st_mode & 0o100) for name in ("et_native_bench", "NOTICE.txt")], [True, False])
+        self.assertEqual(release.fetch(str(self.folder / "bin"), "executorch", "v1.5.1", {}, self.lines), entry, "fetched once")
+
+    def test_a_file_the_hub_does_not_give(self):
+        """It costs its own rows, on every phone, and nothing else."""
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=a", LLAMA.format("", "gone") + " turns=a", LITERT.format(CPU, "other") + " turns=b"])
+        self.fake.hub_says["gone"] = 404
+        text = self.week(code=1)
+        self.assertIn("run 0001: a part is missing; 16.0 minutes", text.splitlines()[-1])
+        for phone in ("m1q-36", "tokay-35"):
+            doc = self.session(phone)
+            self.assertEqual((doc["rows_with_records"], [r["reason"] for r in doc["rows_without_number"]]),
+                             (2, ["org/Tiny-GGUF/gone.gguf: the Hub answers HTTP 404"]))
+        self.assertRegex(self.lines("told.txt")[0], r"is not complete on m1q-36: org/Tiny-GGUF/gone\.gguf: the Hub answers HTTP 404\.$")
+
+    def test_the_hub_is_down(self):
+        self.fake.hub_says["tiny"] = 503
+        for _ in range(2):
+            self.assertIn("the Hub sends no more data", self.week(code=1).splitlines()[-1])
+        self.assertEqual(self.fake.paid, [])
+        self.fake.ahead += 2 * DAY
+        text = self.week(code=1)
+        self.assertIn("run 0001: no number; 0.0 minutes", text, "it is not waited for for ever")
+        self.assertIn("run 0002 stopped: ", text.splitlines()[-1], "a run without a number is tried again")
+        self.assertRegex(self.lines("told.txt")[0], "has no number from m1q-36 .*the Hub sends no more data")
+        self.fake.hub_says.clear()
+        self.fake.ahead += DAY
+        self.assertIn("run 0002: complete", self.week())
+
+    def test_a_number_that_is_not_there_any_more(self):
+        self.settings(devices=["m1q-36"])
+        self.week()
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        for build, what, name, gpu in (
+                ("v0.22.0", "what is new in the list", "litert-lm v0.22.0", [("v0.21.0-pregpu", None), ("v0.22.0-pregpu", "v0.22.0")]),
+                ("v0.21.0", "what had one before", "litert-lm", [("v0.22.0-pregpu", None)])):
+            (self.fake.out / f"{build}.litert").write_text("cannot load the model\n")
+            for _ in range(2):
+                self.fake.ahead += 7 * DAY
+                self.week(code=1)
+                told = [line for line in self.lines("told.txt") if f"gave no number for {what}: " in line]
+                self.assertEqual(len(told), 1, "told once, not every week")
+            self.assertIn(f": {name} org/Tiny native-benchmark-1024x256 backend=cpu (", told[0])
+            builds = [(release.options(row).get("engine-build"), release.options(row).get("beside")) for row in self.listed()]
+            self.assertEqual(builds, [(None, None), ("v0.22.0", "v0.22.0"), (None, None), *gpu],
+                             "beside each other for two weeks, and longer only where the new version has no number")
+
+    def test_a_new_version_that_runs_nothing_is_one_name(self):
+        """And not a dozen rows for each model: a chat takes no longer text."""
+        rows = [form.format(more, "tiny").replace("org/Tiny", f"org/{name}") + f" turns={name}" for name in ("a", "b")
+                for form, more in ((LITERT, CPU), (LITERT, GPU), (LLAMA, ""))]
+        self.write_list(rows)
+        self.settings(devices=["m1q-36"])
+        for build in ("v0.22.0", "v0.22.0-pregpu"):
+            self.fake.litert(build, 501.25, 33.75, pinned=False)
+            (self.fake.out / f"{build}.litert").write_text("cannot load the model\n")
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.week(code=1)
+        self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [
+            "m1q-36 gave no number for what is new in the list: all rows of a, b with litert-lm v0.22.0 (it ran and printed no speed)."])
+
+    def test_what_the_limit_leaves_out_is_told_in_the_second_week(self):
+        """And every fourth week after the first. A model that never had a number too."""
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=a", *(
+            row.replace("org/Tiny", "org/Other").replace("runs=1 cooldown=0", "runs=3 cooldown=300") + " turns=b"
+            for row in (LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")))])
+        self.settings(devices=["m1q-36"], dollars_per_minute=2)
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            for run in range(1, 10):
+                self.week(code=3)
+                told = [line for line in self.lines("told.txt") if "gave no number" in line]
+                self.assertEqual(len(told), (run > 1) + (run - 1) // 4, run)
+                self.fake.ahead += 7 * DAY
+        self.assertEqual(set(told), {"m1q-36 gave no number for what the limit leaves out week after week: all rows of b (over the limit of 30 dollars by the estimate)."})
+
+    def test_a_model_that_leaves_the_list_is_told(self):
+        """Of the bench's own list, which changes without a hand: a new model stands above it, or it is taken out."""
+        a, b, c = (LITERT.format(CPU, "tiny").replace("org/Tiny", f"org/{name}") + f" turns={name}" for name in "abc")
+        self.settings(devices=["m1q-36"], models=2)
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            for rows in ([a, b], [c, a, b], [c, a, b], [c]):
+                self.write_list(rows)
+                self.week()
+                self.fake.ahead += 7 * DAY
+        self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [
+            f"m1q-36 gave no number for what had one before: litert-lm org/{name} native-benchmark-1024x256 backend=cpu ({why})."
+            for name, why in (("b", "it is no longer one of the first 2 models of the list"), ("a", "it is no longer in the list"))])
+
+    def test_a_damaged_file_in_the_bucket(self):
+        self.fake.objects["edge-llm-bench/week/raw/2026-12-01-cloud-week-m1q-36-android.tar.gz"] = b"not a tar"
+        self.assertIn("not readable", self.week())
+
+    def test_the_hook_fails(self):
+        self.put("hook.sh", '#!/bin/sh\necho "" >> hooked.txt; echo "speed 31.75"; exit 7\n')
+        text = self.week(code=1)
+        self.assertRegex(text.splitlines()[-1], r"run 0001: complete; .*; the command of the setting hook failed for \S+-m1q-36-android "
+                                                r"\(exit code 7\), \S+-tokay-35-android \(exit code 7\)$")
+        self.assertRegex(self.lines("told.txt")[0], r"^The command of the setting hook failed for \S+-m1q-36-android \(exit code 7\), .*\. It gets a folder once")
+        self.assertIn("nothing due", self.week())
+        self.assertEqual((len(self.lines("hooked.txt")), len(self.lines("told.txt"))), (2, 1), "neither again")
+
+    def test_stop(self):
+        self.fake.behave.update({"cpu": 30, "gpu": 30})
+        self.assertIn("nothing runs", self.week("--stop"))
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.fake.paid) == 4)
+        text = self.week("--stop")
+        self.assertIn("is told to stop", text)
+        self.assertEqual(text.splitlines()[-1], "cloud-week: run 0001: stopped", "it waits until the other start has ended the run")
+        text = process.communicate(timeout=60)[0]
+        self.assertEqual(process.returncode, 4, text)
+        self.assertIn("stopped with --stop", text)
+        self.assertEqual(len(self.fake.paid), 4, "a stopped job is not sent again")
+
+    def test_stop_after_a_start_that_was_killed(self):
+        self.fake.behave.update({"cpu": 60, "gpu": 60})
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.fake.paid) == 4)
+        process.kill()
+        process.communicate()
+        process = self.fake.start(self.folder / "cloud-week.json", "--stop")
+        time.sleep(1)
+        self.assertIsNone(process.poll(), "the lease of the killed start still counts")
+        self.fake.ahead += 16 * 60
+        text = process.communicate(timeout=60)[0]
+        self.assertEqual((process.returncode, sum(s["cancel"].is_set() for s in self.fake.sessions.values())), (0, 4), text)
+        self.assertIn("run 0001: stopped", text.splitlines()[-1])
+
+    # ------------------------------------------------------------ what the platform answers, and what it means for the money
+    def test_a_refused_look_does_not_end_a_job(self):
+        self.fake.behave["cpu"] = 2
+        self.fake.instead = [{"method": "GET", "part": "-cpu-", "status": s, "times": n} for s, n in ((403, 2), (400, 2), (404, 3))]
+        text = self.week()
+        self.assertIn("HTTP 403 made up; asked again later", text)
+        self.assertRegex(text.splitlines()[-1], r"run 0001: complete; 16\.0 minutes, 1\.33 of 30 dollars")
+        self.assertEqual(len(self.fake.paid), 4)
+        self.assertIn("nothing due", self.week())
+
+    def test_the_platform_takes_no_job(self):
+        self.fake.instead = [{"method": "POST", "part": "elb-", "status": 429, "times": 10 ** 6, "wait": 120}]
+        text = self.week(code=4)
+        self.assertIn("the platform took no job for 45 minutes (HTTP 429 made up)", text)
+        self.assertEqual(self.fake.paid, [])
+        self.assertEqual(self.session("m1q-36")["money"]["billed"], 0)
+        self.fake.instead = []
+        self.assertIn("nothing due", self.week())
+        self.fake.ahead += 6 * 3600
+        self.assertIn("run 0002: complete; 16.0 minutes, 1.33 of 30 dollars", self.week())
+        self.assertEqual(len(self.fake.paid), 4)
+
+    def test_a_job_waits_for_a_place(self):
+        self.fake.behave["cpu"] = 3
+        self.fake.instead = [{"method": "POST", "part": "-gpu-", "status": 429, "times": 6, "wait": 500}]
+        self.assertIn("run 0001: complete", self.week(), "it waits as long as another job of the run is there")
+        self.assertEqual(len(self.fake.paid), 4)
+
+    def nothing_usable(self, part, status, words="made up"):
+        """Four jobs run, and from now on the platform answers a look at some of them with this status."""
+        self.fake.behave.update({"cpu": 1, "gpu": 1})
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.fake.paid) == 4)
+        self.fake.instead = [{"method": "GET", "part": part, "status": status, "times": 10 ** 6, "wait": 900, "words": words}]
+        text = process.communicate(timeout=60)[0]
+        self.assertEqual(process.returncode, 1, text)
+        self.wait_for(lambda: all(s["doc"]["sessionReport"]["status"]["statusType"] == "DONE" for s in self.fake.sessions.values()))
+        return text
+
+    def test_nothing_usable_is_heard(self):
+        text = self.nothing_usable("elb-", 403, NAMES)
+        self.assertIn("says nothing usable about", text.splitlines()[-1])
+        self.assertNotIn("0001/end.json", self.state("end.json"), "the run stays open")
+        self.assertEqual(self.lines("told.txt"), [], "the next call may heal it")
+        self.fake.ahead += DAY
+        self.put("tell.sh", "#!/bin/sh\nexit 7\n")
+        self.week(code=1)
+        self.put("tell.sh", '#!/bin/sh\ncat "$1" >> told.txt\n')
+        for _ in range(2):          # once, by the first start whose command works
+            self.assertIn("says nothing usable about", self.week(code=1))
+        self.assertRegex(self.lines("told.txt")[0], r"^The run of \d+ \w+ is not finished: the platform says nothing usable about .*HTTP 403")
+        self.no_names()
+        self.fake.instead = []
+        self.assertIn("run 0001: complete; 16.0 minutes, 1.33 of 30 dollars", self.week())
+        self.assertEqual((len(self.fake.paid), len(self.lines("told.txt"))), (4, 1))
+
+    def test_a_job_that_somebody_deleted(self):
+        """The platform shows three jobs and not the fourth: its most is counted, and the numbers of the others go out."""
+        text = self.nothing_usable("m1q-36-gpu", 404)
+        self.assertIn("m1q-36-gpu: nobody says what it did and cost (HTTP 404 made up), counted as 13.0 minutes, 1.08 dollars", text)
+        self.assertRegex(text.splitlines()[-1], r"run 0001: a part is missing; 25\.0 minutes, 2\.08 of 30 dollars")
+        self.assertEqual((len(self.fake.paid), len(self.lines("hooked.txt"))), (4, 2))
+        self.assertRegex(self.lines("told.txt")[0], r"is not complete on m1q-36: m1q-36-gpu: nobody says what it did and cost")
+        self.assertIn("nothing due", self.week())
+
+    def test_the_last_job_is_deleted(self):
+        """No other job runs any more. The platform still shows those that are over, so this one is gone and not the sign-in."""
+        self.settings(devices=["m1q-36"])
+        self.fake.behave["gpu"] = 60
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: self.state("-cpu.1.end.json"))
+        process.kill()
+        process.communicate()
+        self.fake.ahead += 16 * 60          # its lease has run out
+        self.fake.instead = [{"method": "GET", "part": "-gpu-", "status": 404, "times": 10 ** 6, "wait": 900}]
+        text = self.week(code=1)
+        self.assertIn("m1q-36-gpu: nobody says what it did and cost (HTTP 404 made up), counted as 13.0 minutes, 1.08 dollars", text)
+        self.assertEqual(len(self.lines("hooked.txt")), 1, "the numbers of the other job go out")
+        self.assertIn("nothing due", self.week())
+
+    def test_nobody_ever_says_what_the_jobs_did(self):
+        """For example the settings name another project while a run is open."""
+        self.nothing_usable("-0001-", 404)
+        self.fake.ahead += 8 * DAY
+        text = self.week()
+        self.assertIn("run 0001: no number; 52.0 minutes, 4.32 of 30 dollars", text)
+        self.assertIn("run 0002: complete; 16.0 minutes, 1.33 of 30 dollars", text.splitlines()[-1], "the next week begins all the same")
+        told = self.lines("told.txt")
+        self.assertRegex(told[0], "did not end in its week")
+        self.assertRegex(told[1], r"has no number from m1q-36 \(nobody says what it did and cost \(HTTP 404 made up\)\)")
+
+    def test_stop_when_nobody_says_what_the_jobs_do(self):
+        self.nothing_usable("elb-", 403)
+        self.assertIn("run 0001: stopped; 52.0 minutes, 4.32 of 30 dollars", self.week("--stop").splitlines()[-1])
+        self.assertTrue(all(s["cancel"].is_set() for s in self.fake.sessions.values()), "told to end all the same")
+
+    def cut_before_the_platform_has_a_job(self):
+        self.fake.instead = [{"method": "POST", "part": "elb-", "status": None, "times": 10 ** 6}]
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: sum("/jobs/" in name for name in self.fake.objects) == 4)
+        process.kill()
+        process.communicate()
+        self.fake.instead = []
+
+    def test_cut_off_before_the_platform_had_the_jobs(self):
+        self.cut_before_the_platform_has_a_job()
+        self.fake.ahead += DAY
+        text = self.week()
+        self.assertNotIn("cancelled", text)
+        self.assertIn("run 0001: complete; 16.0 minutes, 1.33 of 30 dollars", text)
+        self.assertEqual(len(self.fake.paid), 4)
+
+    def test_stop_hands_nothing_in(self):
+        self.cut_before_the_platform_has_a_job()
+        self.fake.ahead += DAY
+        self.assertIn("run 0001: stopped; 0.0 minutes", self.week("--stop"))
+        self.assertEqual(self.fake.paid, [])
+        self.fake.ahead += DAY
+        self.assertIn("nothing due", self.week(), "who stops a week does not get it the next night")
+        self.assertEqual((self.fake.paid, self.lines("told.txt")), ([], []))
+
+    def test_a_run_nobody_ended_in_its_week(self):
+        self.fake.behave.update({"cpu": 3, "gpu": 3})
+        process = self.fake.start(self.folder / "cloud-week.json")
+        self.wait_for(lambda: len(self.fake.paid) == 4)
+        process.kill()
+        process.communicate()
+        self.wait_for(lambda: all(s["doc"]["sessionReport"]["status"]["statusType"] == "DONE" for s in self.fake.sessions.values()))
+        self.fake.behave.clear()
+        self.fake.ahead += 8 * DAY
+        text = self.week()
+        self.assertIn("run 0001: complete; 16.0 minutes, 1.33 of 30 dollars", text, "what was paid is fetched")
+        self.assertIn("run 0002: complete", text.splitlines()[-1], "and the new week begins with the same call")
+        self.assertEqual((len(self.fake.paid), len(self.lines("hooked.txt"))), (8, 4))
+        self.assertIn("did not end in its week", self.lines("told.txt")[0])
+
+    # ------------------------------------------------------------ who hears of it
+    def test_a_week_without_a_number_is_told(self):
+        self.fake.behave["cpu"] = self.fake.behave["gpu"] = "no phone"
+        for run in (1, 2, 3):
+            self.week(code=4)
+            self.assertEqual(len(self.lines("told.txt")), run)
+            self.fake.ahead += DAY
+        self.assertRegex(self.lines("told.txt")[0], r"^The run of \d+ \w+ has no number from m1q-36 \(no phone came: .*\), tokay-35 \(no")
+        self.assertIn("nothing due", self.week(), "two more tries, then the next week")
+
+    def test_a_start_that_fails_is_told_once_a_day(self):
+        (self.fake.tools / "gcloud").write_text("#!/bin/sh\necho 'no account made-up-project' >&2; exit 1\n")
+        for _ in range(2):
+            self.week(code=2)
+        self.assertEqual(len(self.lines("told.txt")), 1)
+        self.assertRegex(self.lines("told.txt")[0], "^The weekly run did not start. Nothing was billed: ")
+        self.assertNotIn("made-up-project", self.lines("told.txt")[0])
+
+    def test_a_bucket_that_does_not_exist(self):
+        self.settings(bucket="gs://made-up-bukket")
+        self.assertRegex(self.week(code=2).splitlines()[-1],
+                         r"nothing was billed: there is no bucket <bucket>\. .* gcloud storage buckets create gs://<bucket> ")
+        self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
+
+    def test_an_account_that_can_start_no_phone(self):
+        """It is told so before anything goes up. No run is written down, so the next start begins one."""
+        self.fake.service = False
+        self.assertIn("Device Run is off in this project. Turn it on: gcloud services enable devicerun", self.week(code=2).splitlines()[-1])
+        self.fake.service, rights, self.fake.rights = True, self.fake.rights, ["devicerun.sessions.get"]
+        self.assertIn("this account lacks devicerun.sessions.create, devicerun.sessions.delete in this project.", self.week(code=2).splitlines()[-1])
+        self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
+        self.fake.rights = rights
+        self.fake.instead = [{"method": "GET", "part": "no-such-session", "status": 403, "times": 1}]
+        self.assertIn("Device Run turns this account away: made up", self.week(code=2).splitlines()[-1])
+        self.assertIn("run 0001: complete", self.week())
+
+    def test_the_log_hides_the_project_and_the_bucket(self):
+        log = week.Log({"project": "made-up-project", "bucket": "gs://made-up-bucket/part"})
+        for words in ("Device Run API has not been used in project 123456789012 before or it is disabled. Enable it by visiting "
+                      "https://console.developers.google.com/apis/api/devicerun.googleapis.com/overview?project=123456789012 then retry.",
+                      "Quota exceeded for quota metric 'Requests' of service 'devicerun.googleapis.com' for consumer 'project_number:123456789012'.",
+                      "denied on resource //devicerun.googleapis.com/projects/123456789012/locations/global", "Project number: 123456789012",
+                      "no access for project '123456789012'", "overview?x=1&url=%3Fproject%3D123456789012",
+                      "service-123456789012@gcp-sa-devicerun.iam.gserviceaccount.com", "123456789012-compute@developer.gserviceaccount.com",
+                      "edge-llm-bench@made-up-project.iam.gserviceaccount.com may not read gs://made-up-bucket/part/x"):
+            self.assertNotRegex(log.clean(words), r"123456|made-up", words)
+        line = "run 0001: complete; 16.0 minutes, 1.33 of 30 dollars; page: week/page/0001.html"
+        self.assertEqual(log.clean(line), line)
+        said = 'denied on "projects/made-up-project" (or it may not exist), and on "projects/another" of project 123456789012'
+        self.assertEqual(json.loads(log.clean(json.dumps({"projectNumber": 123, "said": said}))), {"projectNumber": 123, "said": (
+            'denied on "projects/<project>" (or it may not exist), and on "projects/<project>" of project <number>')}, "a session's document stays one")
+
+    def test_the_results_folder_hides_the_project_and_the_bucket(self):
+        """It may be published, and its page too. Google's words for a refusal hold the names."""
+        self.fake.instead = [{"method": "POST", "part": "-gpu-", "status": 403, "times": 10 ** 6, "words": NAMES}]
+        self.week(code=1)
+        self.assertIn("HTTP 403 denied on projects/<project>", json.dumps(self.session("m1q")))
+        self.no_names()
+
+    def test_an_error_of_a_device_hides_the_project_and_the_bucket(self):
+        this = week.Week.__new__(week.Week)
+        this.s, this.run = {"project": "made-up-project", "bucket": "gs://made-up-bucket", "results": str(self.folder / "cloud-week-results")}, "0001"
+        this.log = week.Log(this.s)
+        answer = this.ask("m1q-36", mock.Mock(side_effect=SystemExit(NAMES)))
+        self.assertEqual((answer["state"], answer["why"]), ("failed", "denied on projects/<project> (project number <number>) for gs://<bucket>/x"))
+        self.assertIn("SystemExit: denied on projects/<project>", (self.folder / "cloud-week-results/log/0001.txt").read_text())
+        self.no_names()
+
+    def test_nobody_is_signed_in(self):
+        (self.fake.tools / "gcloud").write_text('#!/bin/sh\necho "ERROR: ($2) made up" >&2; exit 1\n')
+        self.assertIn("nothing was billed: gcloud has no valid sign-in here. Run: gcloud auth login (ERROR: (print-access-token) made up; ERROR: "
+                      "(application-default) made up)", self.week(code=2).splitlines()[-1])
+        with mock.patch.dict(run_ddp._TOKEN_CACHE, {"use_adc": None, "token": None}), \
+                mock.patch.object(run_ddp.subprocess, "run", side_effect=FileNotFoundError("gcloud")), \
+                self.assertRaisesRegex(SystemExit, "gcloud is not on this computer: https://"):
+            run_ddp.access_token()
+
+    def test_a_late_start_is_told(self):
+        self.week()
+        self.fake.ahead += 10 * DAY
+        self.week()
+        self.assertRegex(self.lines("told.txt")[0], r"^The run that was due on \d+ \w+ began on \d+ \w+\.")
+
+    def test_a_text_that_does_not_go_out_is_sent_again(self):
+        """By every later start until it does, on another computer too: the bucket keeps it."""
+        self.settings(devices=["m1q-36"])
+        self.week()
+        self.put("tell.sh", '#!/bin/sh\necho "$1" >> tried.txt; exit 7\n')
+        self.fake.ahead += 10 * DAY         # a late start is news
+        text = self.week(code=1)
+        self.assertIn("the command of the setting tell failed (exit code 7)", text)
+        self.assertRegex(text.splitlines()[-1], r"run 0002: complete; .* did not go out, the next start sends it again$")
+        shutil.rmtree(self.folder / "cloud-week-results")
+        self.fake.ahead += DAY
+        self.assertRegex(self.week(code=1).splitlines()[-1], r"nothing due: .* did not go out, the next start sends it again$")
+        self.put("tell.sh", '#!/bin/sh\ncat "$1" >> told.txt\n')
+        for late in (True, False):
+            self.fake.ahead += DAY
+            text = self.week()
+            self.assertRegex(text.splitlines()[-1], r"nothing due: the next run may begin \S+$")
+            self.assertEqual("m1q-36: the text of run 0002 for the setting tell went out late, at try 3" in text, late, text)
+        self.assertRegex("\n".join(self.lines("told.txt")), r"^The run that was due on \d+ \w+ began on \d+ \w+\.$")
+        self.assertEqual((len(self.lines("tried.txt")), len(self.fake.paid)), (2, 4))
+
+    def test_not_finished_is_told_only_while_it_is_true(self):
+        self.nothing_usable("elb-", 403)
+        self.put("tell.sh", "#!/bin/sh\nexit 7\n")
+        self.fake.ahead += DAY
+        self.assertRegex(self.week(code=1), "the command of the setting tell failed")
+        self.put("tell.sh", '#!/bin/sh\ncat "$1" >> told.txt\n')
+        self.fake.instead = []
+        self.assertIn("run 0001: complete", self.week().splitlines()[-1])
+        self.assertEqual(self.lines("told.txt"), [])
+
+    def test_what_a_results_folder_says(self):
+        self.week()
+        doc, first = self.session("m1q-36"), min(s["doc"]["sessionReport"]["jobReports"][0]["executionReports"][0]["startTime"]
+                                                 for s in self.fake.sessions.values())
+        self.assertLessEqual(doc["started"][:19], first[:19], "the run began before its first job did")
+        for path in (self.folder / "cloud-week-results" / "raw").rglob("*"):
+            if path.is_file():
+                self.assertNotIn(b"made-up-project", path.read_bytes(), path)
+                self.assertNotIn(b"made-up-bucket", path.read_bytes(), path)
+        text = next((self.folder / "cloud-week-results" / "raw").glob("*/digest.txt")).read_text()
+        self.assertIn("page/0001.html", text, "the page by its name in the bucket")
+
+    def test_git_leaves_settings_and_results_out(self):
+        """git add -A in a public fork."""
+        ignored = (Path(settings.ROOT) / ".gitignore").read_text().splitlines()
+        news = re.search(r">> (\S+)", (Path(settings.ROOT) / "docs/examples/tell.sh").read_text())[1]
+        for name in ("cloud-week.json", f"{settings.DEFAULTS['results']}/", news):
+            self.assertIn(name, ignored)
+
+    def test_the_commit_that_measured(self):
+        self.settings(devices=["m1q-36"])
+        self.week()
+        self.assertEqual(self.session("m1q-36")["bench_commit"], session.bench_commit())
+        root = self.folder / "bench"
+        (root / "inside").mkdir(parents=True)
+        (root / "file").write_text("one")
+        self.assertIsNone(session.bench_commit(root), "no git")
+        self.assertEqual(session.bench_age(time.time(), root), "")
+
+        def git(*words):
+            return subprocess.run(["git", "-C", root, "-c", "user.name=a", "-c", "user.email=a@b.example", *words], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+        for words in (("init", "-q"), ("add", "file"), ("commit", "-q", "-m", "one"), ("tag", "v1")):
+            git(*words)
+        self.assertEqual(session.bench_commit(root), git("rev-parse", "HEAD"))
+        self.assertRegex(session.bench_age(time.time() + 400 * DAY, root), r"^; this program is of \d+ \w+ 20\d\d, 400 days old$")
+        self.assertIsNone(session.bench_commit(root / "inside"), "a copy in somebody else's repository")
+        (root / "file").write_text("two")
+        self.assertEqual(session.bench_commit(root), git("rev-parse", "HEAD") + "-dirty")
+
+    def test_the_short_text_lies_in_the_bucket(self):
+        """Beside the page, as files with their data: the newest one, and that of each run."""
+        self.settings(devices=["m1q-36"])
+        self.write_list(self.counted_rows())
+        storage, texts = self.fake.storage, []
+
+        def may_replace(method, path, query, *more):
+            if path.endswith("testPermissions"):
+                return 200, {"permissions": ["storage.objects.delete"]}
+            if method == "POST" and "ifGenerationMatch" not in query:
+                self.fake.objects.pop(query["name"], None)
+            return storage(method, path, query, *more)
+        self.fake.storage = may_replace
+        for run, way, code in (("0001", {}, 0), ("0002", {"cpu": "fail", "gpu": "fail"}, 4)):
+            self.fake.behave.update(way)
+            with mock.patch.dict("os.environ", CI="true"):       # on a computer that is gone afterwards
+                self.assertIn(f"/week/page/{run}.html; text: https://storage.cloud.google.com/<bucket>/edge-llm-bench/week/page/{run}.txt; this program is of ",
+                              self.week(code=code).splitlines()[-1])
+            for name in ("index.html", "digest.txt", "changes.json"):
+                here = (self.folder / "cloud-week-results" / "page" / name).read_bytes()
+                for there in (name, run + Path(name).suffix):
+                    self.assertEqual(self.fake.objects[f"edge-llm-bench/week/page/{there}"], here, there)
+            self.assertEqual(json.loads(here)["run"], run)
+            texts.append(self.fake.objects[f"edge-llm-bench/week/page/{run}.txt"].decode())
+            self.fake.ahead += 7 * DAY
+        self.assertRegex(texts[1], "no new number.*No number for 3 rows", "a week without a number says so")
+        self.assertNotIn("no new number", texts[0])
+
+    def test_a_page_that_could_not_be_made(self):
+        """The records go out, somebody is told, and the page and the text of the week before do not pass for this week's."""
+        self.settings(devices=["m1q-36"])
+        self.write_list(self.counted_rows())
+        self.week()
+        self.settings(devices=["m1q-36"], subject="made-up")        # a runtime that neither of them knows
+        self.fake.ahead += 7 * DAY
+        self.assertRegex(self.week(code=1).splitlines()[-1],
+                         r"run 0002: a part is missing; 8\.0 minutes, 0\.66 of 30 dollars; not made: the page, the short text; this program is of ")
+        there = {name.split("/week/")[1] for name in self.fake.objects if "/week/" in name}
+        self.assertEqual({name for name in there if name.startswith(("page/0002", "summary/0002"))}, {"summary/0002.csv"})
+        self.assertEqual((sum(name.startswith("raw/") for name in there), len(self.lines("hooked.txt"))), (2, 2))
+        self.assertIn(b"made-up", self.fake.objects["edge-llm-bench/week/log/0002.txt"], "the reason, for who comes later")
+        self.assertRegex("\n".join(self.lines("told.txt")), r"^The run of \d+ \w+ has its records, but the page \(.*made-up.*\) and the short "
+                                                            r"text \(.*made-up.*\) could not be made\.$")
+        self.settings(devices=["m1q-36"])
+        page = self.folder / "cloud-week-results/page/index.html"
+        page.unlink()
+        page.mkdir()                                                # nobody can write this file
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4")])       # one run alone is no number that the short text names
+        self.fake.ahead += 7 * DAY
+        self.assertRegex(self.week(code=1).splitlines()[-1], r"run 0003: a part is missing; .*; not made: the page; this program is of ")
+        self.assertNotIn("edge-llm-bench/week/page/0003.html", self.fake.objects)
+        text = self.fake.objects["edge-llm-bench/week/page/0003.txt"].decode()
+        self.assertIn("LiteRT-LM v0.21.0 on Galaxy S26", text)
+        self.assertNotIn("://", text, "no address of a page that is not there")
+
+    def test_wrong_settings_bill_nothing(self):
+        for more, words in (({"bukket": "gs://x"}, "unknown setting bukket"), ({"devices": []}, "devices"), ({"project": ""}, "project"),
+                            ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines")):
+            self.settings(**more)
+            self.assertIn(words, self.week(code=2))
+        with mock.patch.object(settings, "HERE", "/nowhere"), self.assertRaisesRegex(SystemExit, "cannot measure on m1q-36"):
+            self.settings(devices=["m1q-36"])
+            settings.load(self.folder / "cloud-week.json")
+        self.put("cloud-week.json", "{")
+        self.assertIn("not valid JSON", self.week(code=2))
+        self.assertEqual(self.fake.calls, [])
+
+    def test_the_two_values_are_missing(self):
+        one, other = settings.FROM_ENV.values()
+        for env, words in (({}, f"{one} and {other} are not set, "), ({one: "made-up-project"}, f"{other} is not set, "), ({other: "x"}, f"{one} is not set, ")):
+            with self.assertRaisesRegex(SystemExit, f"^{words}and there is no cloud-week.json"):
+                settings.load("cloud-week.json", env=env)
+        settings.load("cloud-week.json", env={one: "made-up-project", other: "made-up-bucket"})
+        settings.load("cloud-week.json", dry_run=True, env={})
+
+    def test_a_settings_file_that_is_not_there(self):
+        """A slip in its name does not begin the default week, which costs more than a small one."""
+        with mock.patch.dict("os.environ", {"BENCH_CLOUD_PROJECT": "made-up-project", "BENCH_CLOUD_BUCKET": "made-up-bucket"}):
+            for more in ((), ("--dry-run",)):
+                code, text = self.fake.week(self.folder / "cloud-dayly.json", *more)
+                self.assertEqual((code, text), (2, f"cloud-week: {self.folder}/cloud-dayly.json: there is no such file\n"))
+            (self.folder / "cloud-week.json").unlink(missing_ok=True)
+            text = self.fake.week(self.folder / "cloud-week.json", "--first", "--device", "this-mac")[1]
+            self.assertIn("/cloud-week.json here: every setting has its default", text)
+        self.assertEqual(self.fake.calls, [])
+
+    # ------------------------------------------------------------ new builds
+    def test_a_new_release_beside_the_pinned_one(self):
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"])
+        self.assertIn("litert-lm v0.22.0 is newer than v0.21.0: measured beside it until both have numbers from two runs, then alone", self.week())
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["beside"], doc["rows_with_records"], len(self.fake.paid)), ({"litert-lm": "v0.22.0"}, 5, 2))
+        self.assertEqual(doc["engines"]["litert-lm"], ["v0.21.0", "v0.22.0"])
+        self.assertEqual({c["releases"].get("litert-lm") for c in self.state("claim.json").values()}, {"v0.22.0"})
+
+    def test_without_new_releases_nobody_asks_what_is_published(self):
+        """The run then goes by the index of this checkout, and what is published later does not reach it."""
+        self.fake.index = f"{self.fake.url}/releases/index.json"
+        for new, arguments in ((True, ["--dry-run"]), (False, ["--dry-run"]), (False, [])):
+            self.settings(devices=["m1q-36"], new_releases=new)
+            self.fake.calls.clear()
+            code, text = self.fake.week(self.folder / "cloud-week.json", *arguments)
+            self.assertEqual((code, ("GET", "/releases/index.json") in self.fake.calls), (0, new), text)
+        self.assertIn("run 0001: complete", text)
+
+    def test_a_new_version_on_the_cpu_starts_once_more(self):
+        """So does the pinned row beside it. Without the new version the list is as it was written."""
+        rows = [row.replace("runs=1", f"runs={runs}") for row, runs in ((LITERT.format(CPU, "tiny"), 4), (LLAMA.format("", "tiny"), 3), (LITERT.format(GPU, "tiny"), 4))]
+        out, _ = release.with_twins(rows, {}, ["own-a", "own-b"], {}, self.fail)
+        self.assertEqual([(opts.get("beside", ""), opts["runs"]) for opts in map(release.options, out)],
+                         [("", "5"), ("own-a", "5"), ("own-b", "5"), ("", "3"), ("", "4"), ("own-a", "4"), ("own-b", "4")])
+        self.assertEqual(release.alone(out), rows)
+        self.assertEqual(week.same_row(out[0]), week.same_row(rows[0]), "one row from week to week")
+
+    def test_a_new_release_is_paid_twice_once(self):
+        """After two weeks with numbers from both versions the new one runs alone, with the limit of every week. So it does on a computer
+        that has nothing but the bucket. The next release stands beside the pinned one again."""
+        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 30, "release": 40})
+        self.fake.litert("v0.23.0", 551.25, 34.75, pinned=False)
+        self.fake.litert("v0.23.0-pregpu", 2601.25, 86.75, pinned=False)
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        seen = []
+        for tags in (["v0.21.0"], *[["v0.21.0", "v0.22.0"]] * 4, *[["v0.21.0", "v0.22.0", "v0.23.0"]] * 2):
+            self.index(litert=tags)
+            shutil.rmtree(self.folder / "cloud-week-results", ignore_errors=True)
+            self.week()
+            doc = self.session("m1q-36")
+            seen.append((doc["money"]["limit"], doc["rows_planned"], doc["rows_with_records"], doc["engines"]["litert-lm"], doc["beside"]))
+            self.fake.ahead += 7 * DAY
+        self.assertEqual(seen, [(30, 3, 3, ["v0.21.0"], {}), *[(40, 5, 5, ["v0.21.0", "v0.22.0"], {"litert-lm": "v0.22.0"})] * 2,
+                                (30, 3, 3, ["v0.22.0"], {}), (30, 3, 3, ["v0.22.0"], {}),
+                                *[(40, 5, 5, ["v0.21.0", "v0.23.0"], {"litert-lm": "v0.23.0"})] * 2])
+        self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [])
+        self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"\n  m1q-36-gpu +1 (.*\n)*.*, limit 30; ")
+
+    def test_a_fall_that_one_night_cannot_decide(self):
+        """The new release reads the prompt 18 % slower. The first week says that the next one decides, the second week decides."""
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=3") + " turns=cpu"])
+        self.fake.litert("v0.22.0", 330.25, 31.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2001.25, 81.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        told = []
+        for _ in range(3):
+            self.week()
+            told.append(self.lines("told.txt")[sum(map(len, told)):])
+            self.fake.ahead += 7 * DAY
+        self.assertRegex("\n".join(told[0]), r"Not decided yet: .*18 % lower in one session")
+        self.assertRegex("\n".join(told[1]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*on 2 nights")
+        self.assertEqual((told[2], self.session("m1q-36")["engines"]["litert-lm"]), ([], ["v0.22.0"]))
+
+    def test_a_folder_without_its_last_file(self):
+        """A run that broke off left it: the dry run does not end there."""
+        (self.folder / "cloud-week-results/raw/2026-12-01-cloud-week-m1q-36-android").mkdir(parents=True)
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+
+    def test_two_files_of_a_model(self):
+        """pair= in turns: in a second job, behind the models; it is the model's own and takes no new version. Without one of the files the other
+        row is left out too, and never the phone."""
+        two = [LITERT.format(GPU, name).replace("runs=1", "runs=2") + " turns=tiny-own pair=tiny-files" for name in ("tiny", "newer")]
+        self.write_list([*two, LITERT.format(CPU, "tiny") + " turns=tiny", LITERT.format(CPU, "tiny") + " turns=other"])
+        self.settings(devices=["m1q-36"])
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.assertEqual(release.first_models(two + self.lines("my.cells")[2:], 1), (two + self.lines("my.cells")[2:3], ["other"]))
+        self.week()
+        doc = self.session("m1q-36")
+        self.assertEqual([(job["name"], len(job["rows"])) for job in week.in_order({"m1q-36": doc["jobs"]})],
+                         [("m1q-36-tiny", 2), ("m1q-36-other", 2), ("m1q-36-tiny-own", 2)])
+        records = [json.loads(path.read_text()) for path in self.folder.glob("cloud-week-results/raw/*/app-path-android/*.json")]
+        self.assertEqual({(r["model"]["file"], r["conditions"]["ddp"]["pairSide"]) for r in records if "pair" in r["conditions"]["ddp"]},
+                         {("org_Tiny_tiny.litertlm", "a"), ("org_Tiny_newer.litertlm", "b")})
+        self.fake.ahead += 7 * DAY
+        self.write_list([row.replace("newer", "gone") for row in self.lines("my.cells")])
+        self.fake.hub_says["gone"] = 404
+        self.week(code=1)
+        doc = self.session("m1q-36")
+        self.assertEqual({(release.options(r["row"])["file"], r["reason"]) for r in doc["rows_without_number"]},
+                         {("tiny.litertlm", android.HALF), ("gone.litertlm", "org/Tiny/gone.litertlm: the Hub answers HTTP 404")})
+        self.assertEqual([job["name"] for job in doc["jobs"]], ["m1q-36-tiny", "m1q-36-other"])
+
+    def test_a_job_has_a_place_for_26_rows(self):
+        """Two new releases and a build of one's own, for a model with twelve rows: the last of the list go, and never the phone."""
+        pins = {"android_pins": {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, "litert-lm": {}, "llama.cpp": {}}
+        rows = [LITERT.format(CPU, f"file{n}") + f" turns={label}" for label in "ab" for n in range(12)]
+        out, dropped = release.with_twins(rows, {}, ["own-1", "own-2"], pins, self.fail)
+        self.assertEqual([sum(release.label_of(row) == label for row in out) for label in "ab"], [26, 26])
+        self.assertEqual([release.options(row)["file"] for row in dropped if release.label_of(row) == "a"],
+                         [f"file{n}.litertlm" for n in range(11, 6, -1) for _ in range(2)])
+        self.assertEqual({same for same, build in map(release.same_row, out) if not build}, {release.same_row(row)[0] for row in rows}, "every pinned row")
+
+    def test_a_missing_file_in_a_week_with_a_new_release(self):
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=a", LITERT.format(CPU, "gone") + " turns=a"])
+        self.fake.hub_says["gone"] = 404
+        self.week(code=1)
+        doc, why = self.session("m1q-36"), "org/Tiny/gone.litertlm: the Hub answers HTTP 404"
+        self.assertEqual((doc["rows_planned"], doc["rows_with_records"], doc["records"]), (4, 2, 4))
+        self.assertEqual([(release.options(r["row"]).get("beside"), r["reason"]) for r in doc["rows_without_number"]], [(None, why), ("v0.22.0", why)])
+
+    def test_a_new_llama_cpp_beside_the_pinned_one(self):
+        """On the CPU and on the GPU, where its build has a name of its own."""
+        self.fake.llama("b20000", 171.25, 71.25, pinned=False)
+        self.fake.llama("b20000-snapdragon", 801.25, 61.25, pinned=False)
+        self.index(llama="b20000")
+        self.settings(devices=["m1q-36"])
+        self.write_list([LLAMA.format("", "tiny") + " turns=cpu", LITERT.format(CPU, "tiny") + " turns=cpu",
+                         LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=gpu", LITERT.format(GPU, "tiny") + " turns=gpu"])
+        text = self.week()
+        self.assertIn("llama.cpp b20000 is newer than b13368: measured beside it until both have numbers from two runs, then alone", text)
+        self.assertNotIn("no row of the new release", text)
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["beside"], doc["rows_with_records"], len(self.fake.paid)), ({"llama.cpp": "b20000"}, 6, 2))
+        self.assertEqual(doc["engines"]["llama.cpp"], ["b13368", "b13368-snapdragon", "b20000", "b20000-snapdragon"])
+
+    def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
+        """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
+        short text and changes.json say it with the day of the next weekly run."""
+        self.fake.litert("v0.22.0", 330.0, 33.5, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        text = self.week()
+        page = self.folder / "cloud-week-results" / "page"
+        found = json.loads((page / "changes.json").read_text())
+        began = next(iter(self.state("claim.json").values()))["epoch"]
+        self.assertEqual(found["next_session"], time.strftime("%Y-%m-%d", time.gmtime(began + 7 * DAY)))
+        self.assertNotIn("not decided", text.lower(), "the log may be public")
+        (fall,) = [c for c in found["open"] if c["tell"]]
+        said = f"ot decided yet: 18 % lower in one session; the next session is {int(found['next_session'][8:])} "
+        self.assertEqual((found["tell"], found["changed"], fall["metric"]), (True, False, "prefill_tps"))
+        self.assertIn(said, fall["said"])
+        for name in ("digest.txt", "index.html"):
+            self.assertIn(said, (page / name).read_text().replace("\u00a0", " "))
+        self.assertEqual((self.folder / "told.txt").read_text().replace("\u00a0", " ").count(said), 1, "the command of the setting tell gets it")
+
+    def test_a_new_llama_cpp_runs_on_its_own_cpu_part(self):
+        """The pinned build has a better one for this phone, as when a release drops a kind of processor. Neither the new build nor the
+        ones for the GPU, all in one job, may take it."""
+        for build, cpu in (("b13368", 7), ("b20000", 6), ("b20000-snapdragon", None)):
+            self.fake.llama(build, 171.25, 71.25, pinned=build == "b13368", cpu=cpu)
+        self.index(llama="b20000")
+        self.settings(devices=["m1q-36"])
+        self.write_list([LLAMA.format("", "tiny") + " turns=cpu", LITERT.format(CPU, "tiny") + " turns=cpu",
+                         LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=cpu"])
+        self.week()
+        seen = {}
+        for path in self.folder.glob("cloud-week-results/raw/*/app-path-android/llama.cpp*.json"):
+            engine = json.loads(path.read_text())["engineVersion"]
+            seen.setdefault(engine, set()).update(re.findall(
+                r"loaded CPU backend from /data/local/tmp/llmbench/(?:engines/(\S+?)/)?\S*libggml-cpu-one\.so", path.with_suffix(".log").read_text()))
+        self.assertEqual(seen, {"b13368": {""}, "b20000": {"b20000"}, "b13368-snapdragon": set(), "b20000-snapdragon": set()})
+
+    def test_a_list_for_a_newer_program(self):
+        """The newest list may hold an option that this version does not know. Then the list of the checkout counts, and not none."""
+        (self.folder / "matrices").mkdir()
+        here, folder, said = str(self.folder / "my.cells"), str(self.folder / "newest"), []
+        with mock.patch.object(release, "INDEX", f"file://{self.folder}/releases/index.json"), mock.patch.object(release, "ours", lambda path: True):
+            self.write_list([LITERT.format(CPU, "tiny") + " an-option-of-next-year=1"], "matrices/my")
+            self.assertEqual(release.newest_list(here, folder, said.append), (here, self.TOO_NEW))
+            self.assertRegex(said[0], r"^my\.cells: the newest one is for a newer version of this program \(my\.cells:1: .*an-option-of-next-year.*\), the one of this checkout counts$")
+            self.write_list([LITERT.format(GPU, "other")], "matrices/my")
+            found, older = release.newest_list(here, folder, said.append)
+            self.assertEqual((android.rows_of(found), older), ([LITERT.format(GPU, "other")], ""))
+        self.assertEqual(len(said), 1)
+
+    def test_the_second_week_answers_the_first(self):
+        """A release that is much slower is told after one night. The next week confirms it, the one after that has nothing to tell, and
+        where the next week does not show the fall that is told too: each once. The end of a fall is no red job (cloud-week.yml looks for
+        */log/*-news-*.txt)."""
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        for name, course in (("holds", ((120.0, "one night so far", True), (120.0, "Confirmed on a second night: ", True), (120.0, "", False),
+                                        (402.0, "No longer slower: ", False))),
+                             ("gone", ((120.0, "one night so far", True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False)))):
+            self.settings(devices=["m1q-36"], name=name, results=f"results-{name}")
+            for week, (speed, said, red) in enumerate(course):
+                self.fake.litert("v0.22.0", speed, 31.75, pinned=False)      # the reply is as fast as the older one's
+                before, news = len("\n".join(self.lines("told.txt"))), set(self.folder.glob("*/log/*-news-*.txt"))
+                self.week()
+                told = "\n".join(self.lines("told.txt"))[before:]
+                self.assertTrue(said in told if said else not told, (name, week, told))
+                self.assertEqual(set(self.folder.glob("*/log/*-news-*.txt")) != news, red, (name, week))
+                self.fake.ahead += 7 * DAY
+
+    TOO_NEW = ("The newest list of models is for a newer version of this program; this run measured the list of its own version. "
+               "Write the sha of a newer commit into your workflow, or update your clone.")
+
+    def test_a_list_for_a_newer_program_is_told_every_week(self):
+        """The model that only the newest list has is gone from the week, and the week is no plain "complete". Nobody is told in a week with
+        the newest list, before and after. A list that is not there any more is the same; one that the network holds back has its own words."""
+        (self.fake.folder / "matrices").mkdir()
+        self.fake.index = f"{self.fake.url}/releases/index.json"
+        self.settings(devices=["m1q-36"], new_models=True)
+        good = [LITERT.format(CPU, "tiny") + " turns=tiny", LITERT.format(CPU, "other") + " turns=other"]
+        self.write_list(good)
+        shutil.copy(self.folder / "my.files.json", self.fake.folder / "matrices/my.files.json")
+        self.write_list(good[:1])
+        newest = self.fake.folder / "matrices/my.cells"
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
+            for last, rows, text in (("", 2, []), *[(" an-option-of-next-year=1", 1, [self.TOO_NEW])] * 3, ("", 2, []), (None, 1, [self.TOO_NEW]),
+                                     (503, 1, ["The newest list of models could not be fetched; this run measured the list of its own version."])):
+                if last is None:
+                    newest.unlink()
+                elif last == 503:
+                    self.fake.hub_says["my.cells"] = 503
+                else:
+                    newest.write_text("\n".join(good) + last + "\n")
+                before = self.lines("told.txt")
+                line = self.week().splitlines()[-1]
+                doc = self.session("m1q-36")
+                self.assertEqual((doc["rows_with_records"], self.lines("told.txt")[len(before):], doc["list"].get("older")), (rows, text, (text or [None])[0]))
+                self.assertEqual("complete; not with the newest list of models; " in line, bool(text), line)
+                self.fake.ahead += 7 * DAY
+
+    def test_the_dry_run_of_a_week_with_a_new_release(self):
+        """It names the limit the run will have, and --first stays what it is."""
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 7, "release": 9})
+        (self.folder / "matrices").mkdir()
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=first"], "matrices/ddp-first-v1")
+        for litert, limit, rows in ((["v0.21.0"], 7, 3), (["v0.21.0", "v0.22.0"], 9, 5)):
+            self.index(litert=litert)
+            for more, dollars, count in (([], limit, rows), (["--first"], 7, 1)):
+                code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run", *more)
+                self.assertEqual(code, 0, text)
+                self.assertIn(f"limit {dollars}; nothing was billed", text)
+                jobs = re.findall(r"^  m1q-36-\S+ +(\d+) .* (\S+)$", text, re.M)
+                self.assertEqual((sum(int(n) for n, _ in jobs), {model for _, model in jobs}), (count, {"Tiny"}), text)
+        self.assertEqual(self.fake.paid, [])
+        self.assertIn("of 9 dollars", self.week())
+
+    def test_the_dry_run_names_the_models_that_wait(self):
+        """The end of a generated list, once a list and each reason once."""
+        self.settings()
+        self.assertNotIn("followed, but", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
+        with open(self.folder / "my.cells", "a") as fh:
+            fh.write("\n# Not in this list yet:\n#   Big A: its files are 16.9 GB, over the 4.5 GB of this run\n#   Small: no LiteRT-LM file of it is in this list\n"
+                     "#   Big B (Q2_0): its files are 5.1 GB, over the 4.5 GB of this run\n")
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual((code, text.splitlines()[-3:]), (0, [
+            "followed, but not in the list for android yet:", "  files over the 4.5 GB of this run: Big A (16.9 GB), Big B (Q2_0) (5.1 GB)",
+            "  no LiteRT-LM file of it is in this list: Small"]))
+
+    def test_the_dry_run_says_a_reason_once(self):
+        gpu = "backend=gpu engine-build=b13368-snapdragon"
+        self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format(gpu, "tiny"), LLAMA.format(gpu, "other")])
+        self.settings(devices=["tokay-35"])
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("  left out: 2 rows of llama.cpp: llama.cpp's GPU build runs on Adreno GPUs only, this phone has none\n", text)
+        self.write_list([LITERT.format(CPU, "tiny") + " no-such-option=1"])
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 2, text)
+        self.assertRegex(text.splitlines()[-1], "^cloud-week: nothing was billed: .*no-such-option")
+
+    def test_a_private_build_from_a_bucket(self):
+        folder = self.fake.litert("own-main-0a1b2c3-SHA", 451.25, 35.75, pinned=False)
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(folder, "build")
+        sha = hashlib.sha256(packed.getvalue()).hexdigest()
+        self.fake.objects["builds/main.tar.gz"] = packed.getvalue()
+        engine = {"label": "main-0a1b2c3", "archive": "gs://made-up-builds/builds/main.tar.gz", "sha256": sha}
+        self.settings(devices=["m1q-36"], engines=[engine])
+        self.week()
+        doc = self.session("m1q-36")
+        self.assertIn(f"own-main-0a1b2c3-{sha[:8]}", doc["engines"]["litert-lm"])
+        self.assertEqual((doc["rows_with_records"], doc["rows_without_number"]), (5, []))
+        self.assertEqual(self.lines("told.txt"), [])
+
+    def told(self):
+        """What the command of the setting tell got since the last look."""
+        path = self.folder / "told.txt"
+        text = path.read_text() if path.is_file() else ""
+        path.write_text("")
+        return text
+
+    def test_a_fall_in_its_first_session_is_told(self):
+        """Nothing counts as changed yet, and the next session is a week away: somebody hears of it now."""
+        self.fake.litert("v0.22.0", 330.0, 33.5, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        self.week()
+        self.assertEqual(self.session("m1q-36")["changed"], [])
+        self.assertRegex(self.told(), r"Not decided yet: 18 % lower in one session; the next session is \d+ \w+ \d{4}\. LiteRT-LM prompt speed with ")
+        self.assertIn("nothing due", self.week())
+        self.assertEqual(self.told(), "")
+
+    def test_a_fall_of_the_same_version_is_told(self):
+        """Half the prompt speed and no new version: told in the first run as not decided yet, and as slower in the second."""
+        self.settings(devices=["m1q-36"])
+        self.write_list([f"{row} turns=a".replace("runs=1", "runs=4") for row in (LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny"))])
+        self.week()
+        self.fake.litert("v0.21.0", 200.5, 31.75)
+        for said in ("", r"Not decided yet: 50 % lower in one session; the next session is \d+ \w+ \d{4}\. LiteRT-LM v0\.21\.0 prompt speed with .* read 200 tokens per "
+                         r"second, the run before \(\d+ \w+\) 401\.", r"(?m)^Slower: LiteRT-LM v0\.21\.0 prompt speed with .* 50 % slower with the same version in 2 runs in a row\."):
+            told = self.told()
+            self.assertRegex(told, said) if said else self.assertEqual(told, "")
+            self.fake.ahead += 7 * DAY
+            self.week()
+        self.assertEqual(self.told(), "", "said once")
+
+    def test_an_own_build_that_got_slower_is_told(self):
+        folder = self.fake.litert("own-tenth", 40.125, 3.175, pinned=False)
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(folder, "build")
+        self.fake.objects["builds/tenth.tar.gz"] = packed.getvalue()
+        self.settings(devices=["m1q-36"], engines=[{"label": "tenth", "archive": "gs://made-up-builds/builds/tenth.tar.gz",
+                                                  "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        self.week()
+        self.assertRegex(self.told(), r"Slower: LiteRT-LM \(own build tenth\) is 90 % slower in ")
+
+    def test_a_first_run_between_two_weeks_hides_no_lost_number(self):
+        self.week()
+        (self.folder / "matrices").mkdir()
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=first"], "matrices/ddp-first-v1")
+        self.fake.ahead += 2 * DAY
+        self.week("--first")
+        (self.fake.out / "v0.21.0.litert").write_text("cannot load the model\n")
+        self.fake.ahead += 5 * DAY
+        self.week(code=1)
+        self.assertEqual(len([line for line in self.lines("told.txt") if re.match(r"m1q-36 gave no number for what had one before: litert-lm ", line)]), 1)
+
+    def test_an_own_build_that_gives_no_number_is_told(self):
+        """In the first week it stands in the settings, and not in every week after it. So is a pinned row that never gives one."""
+        folder = self.fake.litert("own-broken", 451.25, 35.75, pinned=False)
+        for build in ("own-broken", "v0.21.0"):
+            (self.fake.out / f"{build}.litert").write_text("cannot load the model\n")
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(folder, "build")
+        self.fake.objects["builds/broken.tar.gz"] = packed.getvalue()
+        self.settings(devices=["m1q-36"], engines=[{"label": "broken", "archive": "gs://made-up-builds/builds/broken.tar.gz",
+                                                  "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
+        for _ in range(2):
+            self.week(code=1)
+            self.assertEqual(self.session("m1q-36")["rows_with_records"], 2)
+            told = [line for line in self.lines("told.txt") if "gave no number" in line]
+            self.assertEqual(len(told), 1)
+            self.fake.ahead += 7 * DAY
+        self.assertRegex(told[0], r"^m1q-36 gave no number for what is new in the list: litert-lm org/Tiny .* backend=cpu \(.*\); "
+                                  r"litert-lm own-broken-\w{8} org/Tiny .* backend=cpu \(.*\); litert-lm own-broken-\w{8} org/Tiny .* backend=gpu \(.*\)\.$")
+
+    def test_a_wrong_archive_costs_its_own_rows(self):
+        folder = self.fake.litert("own", 451.25, 35.75, pinned=False)
+        (folder / "litert_lm_advanced_main").unlink()
+        packed = io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(folder, "build")
+        engines = []
+        for label, data in (("half", packed.getvalue()), ("text", b"no archive"), ("old", b"x"), ("gone", None)):
+            if data:
+                self.fake.objects[f"builds/{label}.tar.gz"] = data
+            engines.append({"label": label, "archive": f"gs://made-up-builds/builds/{label}.tar.gz",
+                            "sha256": "0" * 64 if label == "old" else hashlib.sha256(data or b"").hexdigest()})
+        self.settings(devices=["m1q-36"], engines=engines)
+        words = {"half": "no litert_lm_advanced_main", "text": "not a gzip file", "old": "not the one with the listed sha256", "gone": "not in its bucket"}
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        for told in (text, self.week(code=1), "\n".join(self.lines("told.txt"))):
+            for label, why in words.items():
+                self.assertRegex(told, rf"the build {label} of the settings could not be used \(.*{why}")
+            self.assertNotIn(str(self.folder), told, "a path of this computer")
+        self.assertEqual((self.session("m1q-36")["rows_with_records"], len(self.fake.paid)), (3, 2))
+
+
+class TellTest(unittest.TestCase):
+    """The command of the setting tell alone, with a store in a folder."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="tell-")
+        self.addCleanup(folder.cleanup)
+        self.folder, self.store = Path(folder.name), Folder(f"{folder.name}/store")
+        self.s = {"tell": "sh tell.sh", "folder": folder.name, "results": folder.name}
+        (self.folder / "log").mkdir()
+        (self.folder / "text").write_text("news\n")
+        (self.folder / "told.txt").touch()
+        self.command('cat "$1" >> told.txt')
+
+    def command(self, line):
+        (self.folder / "tell.sh").write_text(f"{line}\n")
+
+    def tell(self):
+        return week.tell(self.s, lambda line: None, self.store, "0002", "m1q-36", str(self.folder / "text"))
+
+    def again(self, ahead=0):
+        """The next start, so many seconds later -> (is all out, what the command got until now)"""
+        with mock.patch.object(self.store, "now", lambda: time.time() + ahead):
+            return week.tell_again(self.s, lambda line: None, self.store, ["0002"]), (self.folder / "told.txt").read_text()
+
+    def test_two_starts_at_a_time_send_it_once(self):
+        self.command("exit 7")
+        self.assertFalse(self.tell())
+        self.command('cat "$1" >> told.txt')
+        with mock.patch.object(self.store, "list", return_value=self.store.list("state/0002/tell/")):   # both have looked before
+            self.assertEqual([self.again() for _ in range(2)], [(True, "news\n")] * 2)
+
+    def test_a_start_that_dies_during_the_call(self):
+        with mock.patch.object(week, "call", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.tell()
+        self.assertEqual(self.again(week.CALL_S), (True, ""), "the command may still be at work")
+        for _ in range(2):
+            self.assertEqual(self.again(DAY), (True, "news\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

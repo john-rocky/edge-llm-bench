@@ -1,0 +1,371 @@
+"""The engine builds of a list: the pinned releases, a newer release beside them, and a build the settings name.
+
+A build is a folder of <bin dir>, checked against android/engine-pins.json. One that is not there is fetched: LiteRT-LM
+and ExecuTorch from the public archives releases/index.json names, llama.cpp from its own release. A build that is not in the pins
+gets an entry in a file of the run (BENCH_EXTRA_PINS), never in the repository's.
+"""
+import collections
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import tarfile
+import tempfile
+import time
+import urllib.request
+import zlib
+
+from settings import ROOT
+import pin_bump
+import pin_watch
+from pins_add import TOOLS, Refused, build_entry
+from release_manifest import by_key
+import run_cell
+import run_ddp
+import side_build_fetch
+from store import Bucket
+from validate_cells import parse_line, validate_file
+from version_trigger import twin_of, twin_options, version_key
+import turns
+
+INDEX = os.environ.get("BENCH_RELEASES_INDEX") or pin_bump.PUBLIC_INDEX
+Build = collections.namedtuple("Build", "engine label local")      # the fields side_build_fetch reads
+ENTRY = "pins-entry.json"
+OWN = "-own"         # ends the turns= label of a model's second job: each runtime's own file, whatever its bits
+
+
+def read_index():
+    """The published index of this repository's releases; the copy in the checkout when nobody answers."""
+    for wait in (5, 30, None):
+        try:
+            if "://" not in INDEX:
+                break
+            with urllib.request.urlopen(INDEX, timeout=60) as answer:
+                return json.load(answer)
+        except (OSError, ValueError):
+            if wait:
+                time.sleep(wait)
+    return own_index()
+
+
+def own_index():
+    """The index this checkout holds."""
+    with open(INDEX if "://" not in INDEX else side_build_fetch.INDEX) as fh:
+        return json.load(fh)
+
+
+def index_for(s):
+    """The index a run goes by. With "new_releases": false nobody asks what was published after this checkout."""
+    return read_index() if s["new_releases"] else own_index()
+
+
+def ours(path):
+    """A list of this repository, not one that somebody wrote beside the settings."""
+    return os.path.realpath(path).startswith(os.path.join(os.path.realpath(ROOT), "matrices") + os.sep)
+
+
+def not_yet(path):
+    """{why: [models]} of the models that are followed and that no job of this list measures. scripts/model_list.py writes
+    them at the end of its lists, one a line. Models that are only too large for the phone share one reason."""
+    with open(path) as fh:
+        end = fh.read().partition("\n# Not in this list yet:\n")[2]
+    out = {}
+    for name, _, why in (line.strip("# ").partition(": ") for line in end.splitlines()):
+        size = re.fullmatch(r"its files are (\S+ GB), (over .+)", why)
+        out.setdefault(f"files {size[2]}" if size else why, []).append(f"{name} ({size[1]})" if size else name)
+    return out
+
+
+AHEAD = "only a newer version of this program knows this model"
+
+
+def label_of(line):
+    """The rows of one turns= label are one job and one model. The job LABEL-own, a model's second one, is LABEL's."""
+    return options(line).get("turns", "").removesuffix(OWN) or model_of([line])
+
+
+def is_second(line):
+    """Is this row one of a model's second job? It stands behind all models and is the first to be left out when a week would pass its cost limit."""
+    return options(line).get("turns", "").endswith(OWN)
+
+
+def first_models(lines, count):
+    """(the rows of the first models of a list, the names of the others)"""
+    names = list(dict.fromkeys(map(label_of, lines)))
+    return [line for line in lines if label_of(line) in names[:count]], names[count:]
+
+
+def affordable(lines, dollars, limit, phones):
+    """How many models of a list one phone can pay for, from its front and by estimate; dollars = {name: its job}. The files
+    of the others are not even copied. A phone may take a quarter more than its even part, since phones differ; what the
+    week really spends is held by the limit itself (cloud.py)."""
+    left = 1.25 * limit / phones
+    for n, name in enumerate(dict.fromkeys(map(label_of, lines))):
+        left -= dollars.get(name, 0)
+        if left < 0:
+            return max(1, n)
+    return len(set(map(label_of, lines)))
+
+
+def as_pinned(lines, pins, log):
+    """The rows of the bench's own list with the builds this checkout pins. The newest list may come from a day after them:
+    a newer build then stands beside the pinned one (with_twins), and not in its place."""
+    out, others = [], {}
+    for line in lines:
+        runtime, build = line.split()[1], options(line).get("engine-build", "")
+        pin, named = pins["android_pins"].get(runtime), re.fullmatch(r"(v[0-9.]+|b\d+)(-pregpu|-snapdragon|)", build)
+        if pin and named and named[1] != pin and "beside" not in options(line):
+            line = line.replace(f"engine-build={build}", f"engine-build={pin}{named[2]}")
+            others[build] = f"{pin}{named[2]}"
+        out.append(line)
+    for build, pinned in others.items():
+        log(f"the list names {build}; this version of the bench runs its pinned {pinned}")
+    return out
+
+
+def newest_list(path, folder, log):
+    """(a list of this repository as its newest main has it, with its <list>.files.json, ""): a model added there is measured in the
+    next run without a hand. The user's own list stays as it is here. So does every list when the newest one has a row that this
+    version cannot read, or is not to be had; then the second is what to tell the user, each time."""
+    if "://" not in INDEX or not ours(path):
+        return path, ""
+
+    def own(words, why, cure=""):
+        log(f"{os.path.basename(path)}: the newest one {words} ({why}), the one of this checkout counts")
+        return path, f"The newest list of models {words}; this run measured the list of its own version.{cure}"
+    later = "is for a newer version of this program", " Write the sha of a newer commit into your workflow, or update your clone."
+    texts = {}
+    for name in (os.path.basename(path), os.path.basename(path).removesuffix(".cells") + ".files.json"):
+        for wait in (5, None):
+            try:
+                with urllib.request.urlopen(f"{INDEX.rsplit('/releases/', 1)[0]}/matrices/{name}", timeout=60) as answer:
+                    texts[name] = answer.read()
+                break
+            except (OSError, http.client.HTTPException) as exc:
+                if getattr(exc, "code", None) == 404:
+                    if name.endswith(".cells"):
+                        return own(later[0], f"{name} is not there any more", later[1])
+                    break
+                if wait is None:
+                    return own("could not be fetched", f"{name}: {exc}")
+                time.sleep(wait)
+    os.makedirs(folder, exist_ok=True)
+    for name, text in texts.items():
+        with open(os.path.join(folder, name), "wb") as fh:
+            fh.write(text)
+    newest = os.path.join(folder, os.path.basename(path))
+    if errors := validate_file(newest)[0]:
+        return own(later[0], errors[0].replace(folder + os.sep, ""), later[1])
+    return newest, ""
+
+
+def newer(index, pins):
+    """{runtime: the newest release above the pinned one}. LiteRT-LM needs both Android archives; llama.cpp's newest
+    checked release is a word of the index ("upstream")."""
+    pinned, out = pins["android_pins"], {}
+    try:
+        bundles = pin_watch.indexed_bundles(index, "android-arm64", ("standard", "pregpu"), by_key(index["releases"], "tag"))
+        found = {"litert-lm": [tag for tag, builds in bundles.items() if len(builds) == 2],
+                 "llama.cpp": [tag for tag in [(index.get("upstream") or {}).get("llama.cpp")] if tag]}
+        for runtime, tags in found.items():
+            above = [t for t in tags if version_key(runtime, t) > version_key(runtime, pinned[runtime])]
+            if above:
+                out[runtime] = max(above, key=lambda t: version_key(runtime, t))
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        print(f"releases/index.json is not in the form this version knows ({type(exc).__name__}: {exc}): no new release")
+        return {}
+    return out
+
+
+def options(line):
+    return parse_line(line)[4]
+
+
+def same_row(row):
+    """(a row without its builds and the number of its starts, the build that stands beside the pinned one or "")"""
+    words = row.split()
+    return (" ".join(w for w in words if not w.startswith(("engine-build=", "beside=", "runs="))),
+            next((w[len("beside="):] for w in words if w.startswith("beside=")), ""))
+
+
+def model_of(rows):
+    """The model a job is about: the repository name of its first row (ORG/REPO, on an iPhone ORG/REPO/FILE) without the
+    words for a file format."""
+    return re.sub(r"-(it|litert|lm|gguf|mlx|[0-9]bit)(?=-|$)", "", rows[0].split()[2].split("/")[1].lower())
+
+
+def build_of(line, pins):
+    """(runtime, label) of the build a row runs; None for a runtime whose builds have no public archive."""
+    _, runtime, _, _, opts = parse_line(line)
+    if runtime not in ("litert-lm", "llama.cpp") and (runtime, opts.get("backend")) != ("executorch", "xnnpack"):
+        return None
+    return runtime, opts.get("engine-build") or pins["android_pins"][runtime]
+
+
+def folder_of(bin_dir, runtime, label):
+    return os.path.join(bin_dir, {"litert-lm": "", "llama.cpp": "llama-", "executorch": "executorch-"}[runtime] + label)
+
+
+def fetch(bin_dir, runtime, label, index, log):
+    """The build's folder on this computer, fetched when it is not there -> its pins entry, which lies in the folder. None
+    for a folder somebody else put there."""
+    local = folder_of(bin_dir, runtime, label)
+    if os.path.isdir(local):
+        entry = os.path.join(local, ENTRY)
+        return json.load(open(entry)) if os.path.isfile(entry) else None
+    source = side_build_fetch.source(Build(runtime, label, local), index)
+    if source is None:
+        raise SystemExit(f"{runtime} {label}: no published archive of this build")
+    log(f"{runtime} {label}: fetching {source.name}")
+    os.makedirs(bin_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".fetch-", dir=bin_dir) as scratch:
+        staged = source.get(Path(scratch), lambda: None)
+        if runtime == "litert-lm":
+            tag = label.removesuffix("-pregpu")
+            entry = build_entry(label, str(staged), requested=tag, observed=tag, note=f"archive {source.name}",
+                                engine_version=tag if tag != label else None)
+        elif runtime == "executorch":
+            with open(os.path.join(staged, "BUILD_INFO.json")) as fh:
+                built = json.load(fh)["runners"]
+            entry = {"requested_tag": label, "observed": label, "commit": next(iter(built.values()))["commit"],
+                     **{f"{name}_sha256": side_build_fetch.pin_bump.sha256_file(Path(staged, name)) for name in sorted(built)},
+                     "note": f"archive {source.name}"}
+        else:
+            with open(os.path.join(scratch, "pins.json")) as fh:
+                entry = json.load(fh)["llama.cpp"][label]
+        with open(os.path.join(staged, ENTRY), "w") as fh:
+            json.dump(entry, fh, indent=1)
+        try:
+            os.rename(staged, local)
+        except OSError:
+            if not os.path.isdir(local):        # else another start on this computer was faster
+                raise
+    return entry
+
+
+def named_build(store, bin_dir, engine, log):
+    """A build of the settings: an archive with litert_lm_main, litert_lm_advanced_main and their .so files, in a
+    bucket this account can read -> (label with the archive's hash, pins entry)."""
+    label = f"own-{engine['label']}-{engine['sha256'][:8]}"
+    local = folder_of(bin_dir, "litert-lm", label)
+    if not os.path.isdir(local):
+        log(f"litert-lm {label}: fetching {engine['archive'].rsplit('/', 1)[-1]}")
+        os.makedirs(bin_dir, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".fetch-", dir=bin_dir) as scratch:
+            data = store.read_url(engine["archive"])
+            if hashlib.sha256(data).hexdigest() != engine["sha256"]:
+                raise SystemExit(f"engines: {engine['label']}: the archive is not the one with the listed sha256")
+            packed, out = os.path.join(scratch, "build.tar.gz"), os.path.join(scratch, "build")
+            with open(packed, "wb") as fh:
+                fh.write(data)
+            os.mkdir(out)
+            with tarfile.open(packed) as tar:
+                for member in tar:
+                    name = os.path.basename(member.name)
+                    if member.isfile() and (name in TOOLS or name.endswith(".so")):
+                        with tar.extractfile(member) as source, open(os.path.join(out, name), "xb") as fh:
+                            shutil.copyfileobj(source, fh)
+            os.rename(out, local)
+    return label, build_entry(label, local, requested=label, observed=label, note="named in the settings of cloud-week",
+                              engine_version=label)
+
+
+def runs_more(line, more):
+    """A row on the phone's CPU with so many starts more; a row on the GPU stays as it is."""
+    opts = options(line)
+    return line if opts.get("backend", "cpu") != "cpu" else twin_of(line, {"runs": int(opts.get("runs", 3)) + more})
+
+
+def alone(lines):
+    """The list without the rows beside the pinned ones, and those as they are written there."""
+    beside = ["beside" in options(line) for line in lines] + [False]
+    return [runs_more(line, -1) if beside[n + 1] else line for n, line in enumerate(lines) if not beside[n]]
+
+
+def with_twins(lines, versions, labels, pins, log, measured=()):
+    """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
+    their job has no place). On the CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts
+    side by side count only when both began at the same clock, and three such pairs have to remain. measured = {(same_row, release)} of the
+    rows that have numbers from both, from two nights: the newer release runs alone there, and is not paid twice any more."""
+    groups, left, dropped = [], {}, []
+    for line in lines:
+        _, runtime, model, task, opts = parse_line(line)
+        group = [line]
+        groups.append(group)
+        if "pair" in opts:      # two files of one model: two rows, no third
+            continue
+        if runtime in versions:
+            # llama.cpp's build for the GPU is a release of its own name: its records say b13368-snapdragon
+            kind = "-snapdragon" if opts.get("engine-build", "").endswith("-snapdragon") else ""
+            pinned = {**pins, "android_pins": {name: tag + kind for name, tag in pins["android_pins"].items()}}
+            more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {})
+            if more and (same_row(line)[0], more["beside"]) in measured:
+                group[0] = twin_of(line, {"engine-build": more["engine-build"]})
+            elif more:
+                group.append(twin_of(line, more))
+            else:
+                left[why] = left.get(why, 0) + 1
+        if runtime == "litert-lm" and not {"anchor", "manual", "exclude", "beside"} & set(opts):
+            group += [twin_of(line, {"engine-build": label, "beside": label}) for label in labels]
+    for why, count in left.items():
+        log(f"{count} rows have no row of the new release beside them: {why}")
+    jobs = {}
+    for group in groups:
+        jobs.setdefault(options(group[0]).get("turns"), []).append(group)
+    for job in (job for label, job in jobs.items() if label):       # the end of a list is what is wanted least
+        for group in reversed(job):
+            while len(group) > 1 and sum(map(len, job)) > len(turns.LETTERS):
+                dropped.append(group.pop())
+    return [runs_more(row, 1) if len(group) > 1 else row for group in groups for row in group], dropped
+
+
+def prepare(lines, ctx, bin_dir):
+    """The rows this run measures, with every build they need on this computer -> (rows, extra pins, versions beside,
+    what could not be had, the rows that are left out with the reason)."""
+    pins, extra, labels, lost = run_cell.load_pins(), {}, [], []
+    if ctx.own_list:
+        lines = as_pinned(lines, pins, ctx.log)
+    index = ctx.index
+    versions = newer(index, pins) if ctx.settings["new_releases"] else {}
+
+    def add(runtime, label, entry):
+        if entry and label not in pins.setdefault(runtime, {}):
+            pins[runtime][label] = extra.setdefault(runtime, {})[label] = entry
+    for runtime, tag in list(versions.items()):
+        try:
+            for label in (tag, f"{tag}-pregpu") if runtime == "litert-lm" else (tag, f"{tag}-snapdragon"):
+                entry = fetch(bin_dir, runtime, label, index, ctx.log)
+                if entry is None and label not in pins[runtime] and runtime == "litert-lm":
+                    entry = build_entry(label, folder_of(bin_dir, runtime, label), requested=tag, observed=tag,
+                                        engine_version=tag if tag != label else None)
+                add(runtime, label, entry)
+            ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until both have numbers from two runs, then alone")
+        except (OSError, ValueError, RuntimeError, SystemExit) as exc:
+            lost.append(f"{runtime} {tag} is new, but its build could not be fetched ({str(exc)[:160]})")
+            ctx.log(f"{lost[-1]}: this run goes without it")
+            del versions[runtime]
+    for engine in ctx.settings["engines"]:
+        try:
+            label, entry = named_build(Bucket(ctx.settings["bucket"]), bin_dir, engine, ctx.log)
+        except (OSError, EOFError, ValueError, RuntimeError, SystemExit, Refused, tarfile.TarError, zlib.error) as exc:
+            why = ctx.log.clean(" ".join(str(exc).split()).replace(bin_dir + os.sep, ""))
+            lost.append(f"the build {engine['label']} of the settings could not be used ({why[:160]})")
+            ctx.log(f"{lost[-1]}: this run goes without it")
+            continue
+        add("litert-lm", label, entry)
+        labels.append(label)
+    rows, dropped = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured)
+    beside = {(row.split()[1], options(row)["beside"]) for row in rows if "beside" in options(row)}
+    versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}
+    for runtime, label in sorted({b for b in (build_of(row, pins) for row in rows) if b}):
+        try:
+            add(runtime, label, fetch(bin_dir, runtime, label, index, ctx.log))
+        except (OSError, ValueError, RuntimeError, SystemExit) as exc:
+            if runtime != "executorch":     # the two others are what the week is about
+                raise
+            lost.append(f"the rows of ExecuTorch {label}: its build could not be fetched ({str(exc)[:160]})")
+            ctx.log(f"{lost[-1]}: this run goes without them")
+    return rows, extra, versions, lost, [{"row": row, "reason": f"a job has at most {len(turns.LETTERS)} rows"} for row in dropped]

@@ -1,0 +1,216 @@
+"""The Android phones of a weekly run: the plan of android/ddp/run_ddp.py with one session per job, and its records."""
+import contextlib
+import glob
+import json
+import os
+import re
+import tempfile
+from types import SimpleNamespace
+import urllib.error
+import urllib.request
+
+import cloud
+import files
+import release
+import run_campaign
+import run_cell
+import run_ddp
+import session
+import settings
+from store import read_doc, write_doc
+
+HALF = "the other row of its pair= cannot be measured"
+REASONS = {
+    "llama.cpp-opencl-needs-an-adreno-gpu": "llama.cpp's GPU build runs on Adreno GPUs only, this phone has none",
+    "executorch-model-not-on-this-host": "the list names no public file for this ExecuTorch row, and it is not on this computer",
+    "engine-build-not-on-this-host": "its engine build could not be fetched",
+    "runtime-not-wired-on-ddp": "no driver runs this runtime on a cloud phone",
+    "side-build-not-wired-on-ddp": "no driver runs the NPU on a cloud phone"}
+
+
+def rows_of(path, executorch=False):
+    """The Android rows of a cells file as they are written, in order, each once, and with `executorch` those that wait for this
+    setting. A row with exclude= is a note that nothing is measured there: it names no file and is left out."""
+    with open(path) as fh:
+        lines = list(dict.fromkeys((line.removeprefix(settings.ASKED) if executorch else line).partition("#")[0].strip() for line in fh))
+    return [line for line in lines if line.split()[:1] == ["android"] and "exclude" not in release.options(line)]
+
+
+def listed_files(path, rows):
+    """{repo: {file: {sha256, bytes, revision}}} for every model of the rows: from <list>.files.json beside the list,
+    else asked from the Hub."""
+    named = {}
+    if os.path.isfile(beside := re.sub(r"\.cells$", "", path) + ".files.json"):
+        with open(beside) as fh:
+            named = json.load(fh)
+    out = {}
+    for runtime, repo, file in {(*row.split()[1:3], release.options(row)["file"]) for row in rows}:
+        entry = (named.get(repo) or {}).get(file)
+        if entry or runtime != "executorch":        # its rows name no repository, so the Hub cannot be asked
+            out.setdefault(repo, {})[file] = entry or on_hub(repo, file)
+    return out
+
+
+def on_hub(repo, file):
+    try:
+        with urllib.request.urlopen(f"{files.HUB}/api/models/{repo}?blobs=true", timeout=60) as answer:
+            info = json.load(answer)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"{repo}: the Hub does not say what its files are ({exc})")
+    entry = next((f for f in info["siblings"] if f["rfilename"] == file), None)
+    if not entry or not entry.get("lfs"):
+        raise SystemExit(f"{repo}: no model file {file} on the Hub")
+    return {"sha256": entry["lfs"]["sha256"], "bytes": entry["lfs"]["size"], "revision": info["sha"]}
+
+
+def plan(ctx):
+    """What this phone would run, and what it would cost. Bills nothing; a run that goes on keeps its first plan."""
+    kept = None if ctx.dry_run else read_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json")
+    if kept:
+        return kept
+    path = ctx.settings["lists"][ctx.device]
+    rows, later, over = rows_of(path, ctx.settings["executorch"]), [], {}       # over = {model: its rows} of those the money does not pay for
+    if ctx.own_list:
+        rows, later = release.first_models([row for row in rows if ctx.second_jobs or not release.is_second(row)], ctx.settings["models"])
+    if not rows:
+        raise SystemExit(f"{path}: no Android row")
+    bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
+    rows, extra, versions, lost, dropped = release.prepare(rows, ctx, bin_dir)
+    args = SimpleNamespace(bin_dir=bin_dir, job_timeout=3600, jobs_per_session=1, dry_run=True, litert_only=False,
+                           engine_build=None, files=listed_files(path, rows), bucket=ctx.settings["bucket"],
+                           project=ctx.settings["project"])
+    gone = {}       # cloud.plain(row): why its file cannot be had
+    with tempfile.TemporaryDirectory() as scratch, extra_pins(extra, scratch):
+        def jobs_of(rows):
+            cells = os.path.join(scratch, "list.cells")
+            with open(cells, "w") as fh:
+                fh.write("".join(f"{row}\n" for row in rows if cloud.plain(row) not in gone))
+            return run_ddp.plan(cells, ctx.device, os.path.basename(ctx.folder("android")), args)
+        while True:
+            p, pinned = jobs_of(rows), release.alone(rows)
+            alone = jobs_of(pinned) if 0 < len(pinned) < len(rows) else p      # the same jobs without the new versions
+            if ctx.own_list:
+                cells, dollars = {}, {}         # of each model: the rows of its jobs, and what they cost
+                for job in (s["jobs"][0] for s in alone["sessions"]):
+                    lines = [c["cell"]["row"] for c in job.get("cells", [job])]
+                    model = release.label_of(lines[0])
+                    cells.setdefault(model, []).extend(lines)
+                    if not release.is_second(lines[0]):         # the limit cuts a second job before any model
+                        dollars[model] = dollars.get(model, 0) + job["estimate"]["jobSeconds"] / 60 * ctx.cloud.price
+                rows, more = release.first_models(rows, release.affordable(rows, dollars, ctx.cloud.limit, ctx.phones))
+                if more:
+                    over = {**{model: cells.get(model, []) for model in more}, **over}
+                    continue
+            missing = {} if ctx.dry_run else files.put_files(
+                ctx.store, [f for j in p["jobs"] + alone["jobs"] for f in [*j["push"], j["wrapper"]]],
+                os.path.join(scratch, "inputs"), ctx.log, ctx.keep, ctx.patient)
+            if not missing:
+                break
+            more = {cloud.plain(c["cell"]["row"]): missing[f["object"]] for j in p["jobs"] for c in j.get("cells", [j]) for f in c["push"]
+                    if f["object"] in missing}
+            gone.update(more)
+            pairs = {release.options(row).get("pair") for row in rows if cloud.plain(row) in gone} - {None}
+            gone.update({cloud.plain(row): HALF for row in rows if release.options(row).get("pair") in pairs and cloud.plain(row) not in gone})
+            if not more or not set(map(cloud.plain, rows)) - set(gone):
+                raise SystemExit("; ".join(dict.fromkeys(missing.values())))
+    parts, short = parts_of(p, ctx.device), {part["name"]: part for part in parts_of(alone, ctx.device)}
+    for part in parts:
+        if part["name"] in short and len(short[part["name"]]["rows"]) < len(part["rows"]):
+            part["pinned_only"] = short[part["name"]]
+    unpaid = [row for lines in over.values() for row in lines]
+    dropped = [skip for skip in dropped if release.label_of(skip["row"]) in set(map(release.label_of, rows))]
+    planned = {"parts": parts, "device_name": p["device"].get("display", ctx.device), "extra_pins": extra, "beside": versions,
+               "skips": [*dropped, *({"row": cell["row"], "reason": REASONS.get(why, why.replace("-", " "))} for cell, why, _ in p["skips"]),
+                         *({"row": row, "reason": gone[cloud.plain(row)]} for row in rows if cloud.plain(row) in gone),
+                         *({"row": row, "reason": cloud.OVER_BEFORE.format(ctx.cloud.limit)} for row in unpaid)],
+               "lost": [*lost, *(why for why in dict.fromkeys(gone.values()) if why != HALF)],
+               "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),
+                        **({"over_limit": list(over)} if over else {})},
+               "rows": rows + [skip["row"] for skip in dropped] + unpaid}
+    if not ctx.dry_run and not write_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json", planned):
+        return read_doc(ctx.store, f"state/{ctx.run}/plan-{ctx.device}.json")
+    return planned
+
+
+def parts_of(p, device):
+    """The jobs of a plan in the form that cloud.py takes."""
+    parts, jobs = [], [one["jobs"][0] for one in p["sessions"]]
+    names = cloud.job_names(device, [(job.get("turns"), job["displayName"].split("-", 1)[1], job.get("cells", [job])[0]["cell"]["row"])
+                                     for job in jobs])
+    for one, job, name in zip(p["sessions"], jobs, names):
+        parts.append({"name": name,
+                      "rows": (rows := [c["cell"]["row"] for c in job.get("cells", [job])]),
+                      **({"second": True} if release.is_second(rows[0]) else {}),
+                      "minutes": round(job["estimate"]["jobSeconds"] / 60, 1),
+                      "most_minutes": round(job["executionTimeout"] / 60, 1),
+                      "request": one["request"], "session": run_ddp.stored_plan(one)})
+    return parts
+
+
+@contextlib.contextmanager
+def extra_pins(extra, folder):
+    """The builds that are not in the repository's pins, for the plan and for the records (run_cell.load_pins)."""
+    if not extra:
+        yield
+        return
+    path = os.path.join(folder, "extra-pins.json")
+    with open(path, "w") as fh:
+        json.dump(extra, fh, indent=1)
+    before = os.environ.get("BENCH_EXTRA_PINS")
+    os.environ["BENCH_EXTRA_PINS"] = path
+    try:
+        yield
+    finally:
+        os.environ.pop("BENCH_EXTRA_PINS")
+        if before:
+            os.environ["BENCH_EXTRA_PINS"] = before
+
+
+def run(ctx, planned):
+    """The jobs that are still missing, then the records of all of them. The folder has the form of
+    `bench matrix --ddp`, so `run_ddp.py --records-only` reads it too."""
+    folder = ctx.folder("android")
+    ddp, out = os.path.join(folder, "ddp"), os.path.join(folder, "app-path-android")
+    os.makedirs(ddp, exist_ok=True)
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(folder, "list.cells"), "w") as fh:
+        fh.write("\n".join(planned["rows"]) + "\n")
+    started = ctx.store.now()
+    index = {part["name"]: part["session"]["index"] for part in planned["parts"]}
+
+    def on_done(job, document):
+        n = index[job["name"]]
+        run_ddp.write_json(os.path.join(ddp, f"plan-{n}.json"), job["session"])
+        run_ddp.write_json(os.path.join(ddp, f"session-{n}.json"), document)
+    results = ctx.cloud.run_jobs(planned["parts"], ddp, on_done)
+    if glob.glob(os.path.join(ddp, "plan-*.json")):
+        with extra_pins(planned["extra_pins"], folder):
+            run_ddp.records_only(folder)
+    records = []        # of this run's jobs: nothing else is in the folder
+    for path in sorted(glob.glob(os.path.join(out, "*.json"))):
+        with open(path) as fh:
+            records.append((os.path.basename(path), json.load(fh)))
+    numbers = {}
+    for part, result in zip(map(ctx.cloud.ran, planned["parts"]), results):
+        for cell in part["session"]["jobs"][0].get("cells", part["session"]["jobs"]):
+            numbers[cell["cell"]["row"]] = why_not(cell, part, result, records, ddp)
+    return session.finish(ctx, folder, planned, results, numbers, [r for _, r in records], started)
+
+
+def why_not(cell, part, result, records, ddp):
+    """"" when a row has a number, else one sentence why it has none. Rows of two jobs may write records of one name (two
+    files of one model): the session in the record tells them apart, and in one job the names differ."""
+    mine = [r for name, r in records if r["conditions"]["ddp"]["sessionId"] == result["session"]
+            and re.match(re.escape(cell["stem"]) + r"_\d{4}-\d\d-\d\dT", name)]
+    if any((r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")
+           for r in mine):
+        return ""
+    if result["state"] != "complete" and not mine:
+        return result["reason"]
+    side = chr(ord("a") + part["session"]["jobs"][0].get("cells", [cell]).index(cell))
+    outputs = os.path.join(ddp, str(result["session"]), "**", "ddp-out")
+    told = [open(p).read().strip() for p in sorted(glob.glob(os.path.join(outputs, side, "run*.skipped"), recursive=True))]
+    codes = [open(p).read().strip() for p in sorted(glob.glob(os.path.join(outputs, side, "run*.exit"), recursive=True))]
+    return (next((t for t in told if "failed" in t or "time limit" in t), "") or
+            (f"every run failed, exit code {codes[0]}" if any(c != "0" for c in codes) else "") or
+            next(iter(told), "") or "it ran and printed no speed")

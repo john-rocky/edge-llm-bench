@@ -1,0 +1,932 @@
+#!/usr/bin/env python3
+"""./bench cloud-week: LiteRT-LM beside other runtimes on the same phones, every week, in your own Cloud project.
+
+    ./bench cloud-week --dry-run            the jobs with minutes and dollars; no account, nothing billed
+    ./bench cloud-week --first              one phone, one model: a first result in about 20 minutes, under a dollar
+    ./bench cloud-week                      what is due today; nothing when nothing is
+    ./bench cloud-week --stop               cancel what runs and end the run
+
+Settings: cloud-week.json (copy cloud-week.example.json). Text: docs/cloud-week.md.
+
+Any scheduler may call it as often as it likes: a week is measured and paid once, two calls at a time get one run, and
+a run that was cut off is taken up where it stopped. The last line says what happened. No line holds a speed, because
+the log of a public repository is public; the numbers are in the results folder and in the bucket.
+
+Exit codes: 0 complete, nothing due, or another start works on it; 1 a part is missing, or a text for the setting tell did
+not go out; 2 settings or sign-in wrong, nothing billed; 3 the limit cut the list; 4 no number at all.
+"""
+import argparse
+import contextlib
+import glob
+import importlib
+import io
+import itertools
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import traceback
+import uuid
+import zlib
+
+import settings
+import changed
+import cloud
+import release
+import run_cell
+import run_ddp
+import session
+from release import same_row
+from store import Bucket, Folder, StoreError, read_doc, write_doc
+try:
+    import first_look               # a new release starts a run of its own
+except ImportError:
+    first_look = None
+try:
+    import schedule                 # starts the command every night on this computer
+except ImportError:
+    schedule = None
+
+BENCH = os.path.join(settings.ROOT, "bench")
+DAY, SLACK = 86400, 12 * 3600       # a scheduler that comes a little early does not lose a day
+AGAIN_S, MORE_TRIES = 6 * 3600, 2   # a run that gave no number does not use up the week: the next tries
+LATE_S = 36 * 3600                  # a run that begins so long after its day is told as late
+MONTH = 28 * DAY                    # so often what the limit leaves out is told again
+FIRST_S = 20 * 3600                 # --first measures one phone once in this time
+DRIVERS = {"android": "android", "iphone": "iphone", settings.THIS_MAC: "this_mac"}
+CHANGED = 10                        # ./bench digest: something changed
+WORDS = {0: "complete", 1: "a part is missing", 3: "the limit cut the list", 4: "no number"}
+CALL_S = 1800                       # so long a command of the settings may take
+STUCK = "stuck"                     # the name of the text that a run is not finished
+KINDS = {".csv": "text/csv", ".html": "text/html", ".txt": "text/plain; charset=utf-8", ".json": "application/json"}
+
+
+class Cut(BaseException):
+    """The computer or its scheduler ends this start."""
+
+
+class Log:
+    """The lines for the screen, without the names of the project and the bucket."""
+
+    def __init__(self, s):
+        self.out = sys.stdout
+        self.hide = [(s["project"], "<project>"), (s["bucket"].removeprefix("gs://").split("/")[0], "<bucket>")]
+
+    def clean(self, text):
+        for name, word in self.hide:
+            if name:
+                text = text.replace(name, word)
+        # A whole JSON document comes here too: a backslash or a double quote mark that went with a name would break it.
+        text = re.sub(r"projects/[^/\s'\"\\]+", "projects/<project>", text)
+        # Google's own sentences and accounts name a project by its number
+        return re.sub(r"(?i)(project(?:[ _]?(?:number|id))?(?:[ '=:/]|%3d)+|\bservice-)\d+|\b\d+(?=-compute@)", lambda m: f"{m[1] or ''}<number>", text)
+
+    def __call__(self, line):
+        print(f"{time.strftime('%H:%M:%S')} {self.clean(str(line))}", file=self.out, flush=True)
+
+
+class Context:
+    """What a device driver gets: plan(ctx) and run(ctx, planned) are its two functions."""
+
+    def __init__(self, week, device):
+        claim = week.claim
+        self.run, self.store, self.cloud, self.log, self.index = week.run, week.store, week.cloud, week.log, week.index
+        path = settings.list_of(week.s, device, claim["kind"] == "first")
+        self.own_list = release.ours(path)      # the bench's own: its first models only, on the pinned builds
+        android = [d for d in claim["devices"] if settings.kind_of(d) == "android"]
+        self.second_jobs = claim["kind"] == "week" and android[:1] == [device]     # those of the bench's own list run on one phone
+        self.phones, older = max(1, sum(map(settings.in_cloud, claim["devices"]))), ""
+        if week.s["new_models"]:
+            path, older = release.newest_list(path, os.path.join(week.s["results"], "log", f"{week.run}-lists"), week.log)
+        self.older = {"older": older} if older else {}      # goes with the list into the plan, which a later start of this run keeps
+        # here: the cells file of this device in this run; --first is one model on the pinned builds, whatever is new
+        self.settings = {**week.s, "lists": {device: path}, "new_releases": week.s["new_releases"] and claim["kind"] != "first"}
+        self.keep = week.lease.keep if week.lease else (lambda: None)
+        self.device, self.dry_run, self.results, self.date = device, week.dry_run, week.s["results"], claim["started"][:10]
+        self.measured = measured_beside(self.results, device)
+        again = any(run != week.run and c["epoch"] <= claim["epoch"] and c["started"][:10] == self.date
+                    and c["kind"] == claim["kind"] and device in c["devices"] for run, c in week.runs.items())
+        # the runs before this one that measured on this device and gave numbers, the last one first
+        self.earlier = [run for run, c in reversed(week.runs.items())
+                        if run != week.run and device in c["devices"] and (c["end"] or {}).get("numbers")]
+        self.patient = self.store.now() - claim["epoch"] < LATE_S      # what the next call may heal stops this one
+        self.name = f"{self.date}-cloud-{week.series}-{device}" + (f"-r{week.run}" if again else "")
+
+    def folder(self, platform):
+        """The results folder of this device in this run: every start of the run gets the same one."""
+        return os.path.join(self.results, "raw", f"{self.name}-{platform}")
+
+
+class Week:
+    """One start of the command, working on one run. The claim holds the devices and lists the run began with, and the limit
+    it cannot go above."""
+
+    def __init__(self, s, log, store, run, claim, lease, runs, index, dry_run=False):
+        limit = min(claim["limit"], settings.limit_of(s, bool(claim["releases"])))      # a lower one in the settings holds at once
+        self.s = {**s, "lists": claim["lists"], "dollars_per_week": limit, "dollars_per_minute": settings.price_of(s, store.now())}
+        self.own_price = bool(s["dollars_per_minute"])
+        self.log, self.store, self.run, self.claim, self.lease = log, store, run, claim, lease
+        self.runs, self.index, self.dry_run = runs, index, dry_run
+        self.series = s["name"] if claim["kind"] == "week" else claim["kind"]      # the word in the names of its results folders
+        self.made, self.unmade = [], {}     # the files of the page folder and the table that this start wrote; {what it could not: why}
+        self.untold = False                 # a text for the setting tell did not go out
+        self.unhooked = []                  # the folders for which the command of the setting hook failed, each with the reason
+        self.older = {}                     # {device: why it did not measure the newest list}
+        # a release run has a purse of its own; every other run shares the purse of its week
+        others = [r for r, c in runs.items() if r != run and "release" not in (c["kind"], claim["kind"])
+                  and abs(claim["epoch"] - c["epoch"]) < 7 * DAY - SLACK]
+        paid = any(settings.in_cloud(d) for d in claim["devices"])
+        self.cloud = cloud.Cloud(self.s, store, run, claim, lease, others, log) if paid else None
+        self.late = store.now() - claim["epoch"] > lifetime(s)
+        if self.late and self.cloud:
+            self.cloud.shut = cloud.LEFT
+
+    # ------------------------------------------------------------ the devices
+    def driver(self, device):
+        return importlib.import_module(DRIVERS[settings.kind_of(device)])
+
+    def ask(self, device, call):
+        """call() of the device's driver, else the answer "failed": an error of one device does not stop the others."""
+        try:
+            with self.aside():
+                return call()
+        except (cloud.Lost, cloud.NoAnswer, StoreError, Cut, KeyboardInterrupt):
+            raise        # the run stays open: what was paid is fetched by the next start
+        except (Exception, SystemExit) as exc:  # noqa: BLE001
+            words = self.log.clean(str(exc)) or type(exc).__name__
+            self.note(traceback.format_exc())
+            return {"state": "failed", "folders": [], "line": words.splitlines()[0][:300], "why": words.splitlines()[0][:300]}
+
+    def measure(self, devices):
+        """{device: the answer of its driver}. All phones are planned first: their jobs run side by side, and the limit
+        cuts them by model and not by phone."""
+        ctx = {device: Context(self, device) for device in devices}
+        plans = {device: self.ask(device, lambda d=device: self.driver(d).plan(ctx[d])) for device in devices}
+        self.older = {device: p["list"]["older"] for device, p in plans.items() if p.get("list", {}).get("older")}
+        jobs = in_order({d: p["parts"] for d, p in plans.items() if "parts" in p and settings.in_cloud(d)})
+        if jobs:
+            with self.aside():
+                self.cloud.run_all(jobs)
+        return {device: self.answer(device, plans[device] if "state" in plans[device] else
+                                    self.ask(device, lambda d=device: self.driver(d).run(ctx[d], plans[d]))) for device in devices}
+
+    def answer(self, device, answer):
+        self.log(answer["line"] if answer["line"].startswith(device) else f"{device}: {answer['line']}")
+        # a computer of your own measures when it is free: what is left of its list is for the next call
+        answer.setdefault("open", not settings.in_cloud(device) and answer["state"] == "partial")
+        return answer
+
+    @contextlib.contextmanager
+    def aside(self):
+        """What the drivers and tools print holds speeds: it goes to a file of the results folder."""
+        os.makedirs(os.path.join(self.s["results"], "log"), exist_ok=True)
+        with open(os.path.join(self.s["results"], "log", f"{self.run}.txt"), "a", buffering=1) as fh, \
+                contextlib.redirect_stdout(fh), contextlib.redirect_stderr(fh):
+            yield
+
+    def note(self, text):
+        with self.aside():
+            print(self.log.clean(text))
+
+    # ------------------------------------------------------------ after the devices
+    def make(self, what, files, *command, good=(0,)):
+        """A command of this repository that writes these files of the results folder, its output in the run's log file -> did it?
+        A file that it did not write may be there from an earlier run: only those in self.made go out as this run's."""
+        with self.aside():
+            done = subprocess.run([sys.executable, *command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            print(done.stdout)
+        if done.returncode in good:
+            self.made += [name for name in files if os.path.isfile(os.path.join(self.s["results"], name))]
+            return True
+        self.log(f"{what} was not made: the reason is in log/{self.run}.txt, here and in the bucket")
+        words = (done.stdout.strip().splitlines() or [f"exit code {done.returncode}"])[-1]
+        self.unmade[what] = self.log.clean(words.replace(self.s["results"] + os.sep, ""))[:200]
+        return False
+
+    def fetch_earlier(self):
+        """The results of earlier runs that are in the bucket and not on this computer: the page shows them too."""
+        raw = os.path.join(self.s["results"], "raw")
+        for name, _ in self.store.list("raw/") if self.s["cloud"] else []:
+            folder = os.path.join(raw, os.path.basename(name).removesuffix(".tar.gz"))
+            if name.endswith(".tar.gz") and not os.path.isdir(folder):
+                self.lease.keep()
+                os.makedirs(raw, exist_ok=True)
+                try:
+                    with tempfile.TemporaryDirectory(dir=raw, prefix=".fetch-") as scratch:
+                        with tarfile.open(fileobj=io.BytesIO(self.store.read(name))) as tar:
+                            tar.extractall(scratch, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
+                        os.rename(os.path.join(scratch, os.path.basename(folder)), folder)
+                except (tarfile.TarError, EOFError, FileNotFoundError, zlib.error) as exc:
+                    self.log(f"{name}: not readable ({type(exc).__name__}), left out")
+
+    def pages(self, folders):
+        """The summary table, the page and the short text over everything in the results folder. Each folder of this
+        run gets the text and what changed in it -> "news": a number of these folders changed, is lower in a way that
+        only a second run can decide, or this is that second run and shows it too; "over": it does not show it; else """""
+        results, cells, waiting, over, kind, link = self.s["results"], [], set(), set(), "", ""
+        about = ["--results", results, *(["--subject", self.s["subject"]] if self.s["subject"] else [])]
+        about += ["--next", self.next_session()] if self.next_session() else []
+        self.make("the summary table", ["summary/device-runs.csv"], os.path.join(settings.ROOT, "scripts", "build_summary.py"),
+                  "--raw-dir", os.path.join(results, "raw"), "--out-dir", os.path.join(results, "summary"))
+        if self.make("the page", ["page/index.html"], BENCH, "page", *about):
+            link = self.s["page_url"] or (self.page_link() if self.s["cloud"] else "")
+        told = self.make("the short text", ["page/digest.txt", "page/changes.json"], BENCH, "digest", *about,
+                         *(["--link", link] if link else []), good=(0, CHANGED))
+        if told:
+            with open(os.path.join(results, "page", "changes.json")) as fh:
+                found = json.load(fh)
+            cells = found["cells"]
+            waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still"), ("back",)))
+        for folder in folders:
+            path = os.path.join(folder, "SESSION.json")
+            if os.path.isfile(path):
+                with open(path) as fh:
+                    doc = json.load(fh)
+                doc["changed"] = [c for c in cells if c["now"]["sitting"] == os.path.basename(folder)] if told else None
+                session.write(folder, doc)
+                if doc["changed"] or os.path.basename(folder) in waiting:
+                    kind = "news"
+                elif os.path.basename(folder) in over:
+                    kind = kind or "over"
+            for name in ("digest.txt", "changes.json") if told else ():
+                with open(os.path.join(results, "page", name)) as fh:
+                    text = fh.read()
+                with open(os.path.join(folder, name), "w") as fh:       # a folder may be published: without the bucket
+                    fh.write(text.replace(link, f"page/{self.run}.html") if link else text)
+        return kind
+
+    def next_session(self):
+        """The day from which the next weekly run may measure, "" where no weekly run has begun (--first alone)."""
+        weeks = [claim["epoch"] for claim in self.runs.values() if claim["kind"] == "week"]
+        return session.iso(max(max(weeks) + self.s["days_between_runs"] * DAY, self.store.now()))[:10] if weeks else ""
+
+    def page_link(self):
+        """The page's address for a person with access to the bucket."""
+        return f"https://storage.cloud.google.com/{self.store.bucket}/{self.store.at(f'page/{self.run}.html')}"
+
+    def into_bucket(self, folders):
+        """The folders, and what this start made: the table, the page, the short text with its data. page/<run>.* stays as it is;
+        page/index.html, digest.txt and changes.json are the newest. Session outputs are there already."""
+        def left_out(info):
+            parts = info.name.split("/")[1:]
+            return None if parts[:1] == ["ddp-raw"] or (parts[:1] == ["ddp"] and len(parts) == 2 and info.isdir()) else info
+        for folder in folders:
+            packed = io.BytesIO()
+            with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+                tar.add(folder, os.path.basename(folder), filter=left_out)
+            self.store.create(f"raw/{os.path.basename(folder)}.tar.gz", packed.getvalue(), "application/gzip")
+        for path in self.made:
+            with open(os.path.join(self.s["results"], path), "rb") as fh:
+                data = fh.read()
+            folder, end = os.path.dirname(path), os.path.splitext(path)[1]
+            self.store.create(f"{folder}/{self.run}{end}", data, KINDS[end])
+            if folder == "page":
+                self.store.replace(path, data, KINDS[end])
+        if self.unmade:         # the reason may quote a speed, so the screen does not show it; and a hosted runner is gone after the job
+            with open(os.path.join(self.s["results"], "log", f"{self.run}.txt"), "rb") as fh:
+                self.store.create(f"log/{self.run}.txt", fh.read(), KINDS[".txt"])
+
+    def hook(self, folder):
+        """The command of the setting hook with a results folder, at most once: its mark in the store comes before the call."""
+        name = os.path.basename(folder)
+        if not self.s["hook"] or not write_doc(self.store, f"state/{self.run}/hook-{name}.json", {"path": name, "holder": self.lease.holder}):
+            return
+        file = os.path.join("log", f"{self.run}-hook-{name}.txt")
+        if words := call(self.s, "hook", folder, file):
+            self.unhooked.append(f"{name} ({words})")
+            self.log(f"{name}: the command of the setting hook failed ({words}), its output is in {file}; the run counts all the same")
+
+    def tell(self, name, path):
+        self.untold = not tell(self.s, self.log, self.store, self.run, name, path) or self.untold
+
+    def stopped(self):
+        return self.store.size(f"state/{self.run}/stop.json") is not None
+
+    def leave(self, device):
+        """The answer for a device of a run that is only closed. What a computer of your own measured in time counts."""
+        why = cloud.STOPPED if self.stopped() else cloud.LEFT
+        folders = [os.path.dirname(p) for p in glob.glob(os.path.join(Context(self, device).folder("*"), "SESSION.json"))]
+        return {"state": "partial" if folders else "failed", "folders": folders, "line": f"{device}: {why}", "why": why, "open": False}
+
+    def news(self, closed, answers, changed):
+        """The file with the text for the command of the setting tell, or None. What there is to tell: a number changed, is lower and
+        waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or its list
+        was not the newest one. A lower number that did not come back is told too, in a file of another name: a file *-news-* ends the
+        job of cloud-week.yml red."""
+        began, lines = day(self.claim["epoch"]), []
+        if self.claim.get("due") and self.claim["epoch"] - self.claim["due"] > LATE_S:
+            lines.append(f"The run that was due on {day(self.claim['due'])} began on {began}.")
+        if self.late:
+            lines.append(f"The run of {began} did not end in its week.")
+        lines += dict.fromkeys(self.older[d] for d in closed if d in self.older)
+        before = max((c["epoch"] for c in self.runs.values() if c["epoch"] < self.claim["epoch"]), default=None)
+        if self.cloud and before and not self.own_price and any(
+                before < at <= self.claim["epoch"] for at in (settings.NEXT_FROM - MONTH, settings.NEXT_FROM)):
+            lines.append(f"From {day(settings.NEXT_FROM)} 2027 on, this program counts {settings.NEXT_PRICE:g} dollars for a minute on a cloud phone, as Google's "
+                         f"price list says, and not {settings.PRICE:g}. The limit of {self.cloud.limit:g} dollars stays and pays for fewer models then. "
+                         f"For the same rows, dollars_per_week has to be about {self.cloud.limit * settings.NEXT_PRICE / settings.PRICE:.0f}.")
+        none = [f"{d} ({answers[d].get('why') or 'no reason given'})" for d in closed if answers[d]["state"] == "failed"]
+        if none and not self.stopped():
+            lines.append(f"The run of {began} has no number from {', '.join(none)}.")
+        for device in () if self.stopped() else (d for d in closed if answers[d]["state"] != "failed"):
+            if lost := answers[device].get("lost"):
+                lines.append(f"The run of {began} is not complete on {device}: {'; '.join(lost)}.")
+            for what, rows in zip(("what had one before", "what is new in the list", "what the limit leaves out week after week"),
+                                  self.no_more(device, answers[device])):
+                if rows:
+                    lines.append(f"{device} gave no number for {what}: {'; '.join(rows)}.")
+        if self.unmade:
+            what = " and ".join(f"{name} ({why})" for name, why in self.unmade.items())
+            lines.append(f"The run of {began} has its records, but {what} could not be made.")
+        if self.unhooked:
+            lines.append(f"The command of the setting hook failed for {', '.join(self.unhooked)}. It gets a folder once: this one is for you to repeat.")
+        kind = "over" if changed == "over" and not lines else "news"
+        if changed:
+            with open(os.path.join(self.s["results"], "page", "digest.txt")) as fh:
+                lines.append(fh.read().strip())
+        if not lines:
+            return None
+        path = os.path.join(self.s["results"], "log", f"{self.run}-{kind}-{closed[0]}.txt")
+        with open(path, "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        return path
+
+    def no_more(self, device, answer):
+        """The rows without a number that are news, in words with the reason: (those that had one in the device's run before this one, those
+        that are there for the first time and were started, or could have been: the pinned build beside them has a number, or a newer version
+        of this program knows their model, and those that the limit leaves out: in their second week, and then every fourth)."""
+        docs = {}
+        for path in glob.glob(os.path.join(self.s["results"], "raw", f"*-cloud-{self.series}-{device}-*", "SESSION.json")):
+            with open(path) as fh:
+                docs[os.path.dirname(path)] = json.load(fh)
+        now = {folder: docs[folder] for folder in answer["folders"] if folder in docs}
+        if not now:
+            return [], [], []
+        began = min(doc["started"] for doc in now.values())
+        earlier = {folder: doc for folder, doc in docs.items() if doc["device"] == device and doc["started"] < began
+                   and os.path.isfile(os.path.join(folder, "list.cells"))}
+        runs = list(dict.fromkeys(doc["run"] for doc in sorted(earlier.values(), key=lambda doc: doc["started"])))
+        last = runs[-1] if runs else None
+        # a run on a computer of your own can have a folder for each of several nights
+        had, has = with_number({folder: doc for folder, doc in earlier.items() if doc["run"] == last}), with_number(now)
+        before = with_number({folder: doc for folder, doc in earlier.items() if doc["run"] in runs[-2:-1]})
+        times = sorted(cloud.when(doc["started"]) for doc in earlier.values())
+        fourth = times and int((cloud.when(began) - times[0] + SLACK) // MONTH) > int((times[-1] - times[0] + SLACK) // MONTH)
+        lately = with_number({folder: doc for folder, doc in earlier.items() if cloud.when(began) - cloud.when(doc["started"]) < MONTH + SLACK})
+        started = {row for doc in now.values() for job in doc.get("jobs", ()) for row in job.get("rows", ())}
+        gone, new, left = [], [], []
+        for row, why in {r["row"]: r["reason"] for doc in now.values() for r in doc["rows_without_number"]}.items():
+            what, build = key = same_row(row)
+            if has.get(key) or any(why in lost for lost in answer.get("lost", ())):     # measured in another of its nights, or told
+                continue
+            if had.get(key):
+                gone.append((row, why))
+            elif key not in had and "exclude" not in release.options(row) and (
+                    row in started or had.get((what, "")) or has.get((what, "")) or why == release.AHEAD):
+                new.append((row, why))
+            elif why.startswith("over the limit") and (fourth and not lately.get(key) or
+                                                       key in had and key not in before and why.endswith("by the estimate")):
+                left.append((row, why))
+        # a list of one's own changes by one's own hand; and what an older list lacks is told with its reason
+        if release.ours(settings.list_of(self.s, device)) and device not in self.older:
+            here, later = {release.label_of(what) for what, _ in has}, {name for doc in now.values() for name in doc["list"].get("later", ())}
+            for (what, build), number in had.items():
+                if number and not build and (name := release.label_of(what)) not in here:
+                    gone.append((what, f"it is no longer one of the first {self.s['models']} models of the list" if name in later
+                                 else "it is no longer in the list"))
+        return tuple(in_words(rows, has) for rows in (gone, new, left))
+
+    def stuck(self, words):
+        """A run that does not get on: told once, from its second day on. On the first the next call may heal it."""
+        if self.store.now() - self.claim["epoch"] > DAY - SLACK:
+            path = os.path.join(self.s["results"], "log", f"{self.run}-stuck.txt")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as fh:
+                fh.write(f"The run of {day(self.claim['epoch'])} is not finished: {self.log.clean(words)}. Every call tries again until its week is over; "
+                         "./bench cloud-week --stop ends it.\n")
+            self.tell(STUCK, path)
+
+    # ------------------------------------------------------------ the whole run
+    def go(self):
+        self.fetch_earlier()
+        answers = {}
+        for device in self.claim["devices"]:
+            answers[device] = read_doc(self.store, f"state/{self.run}/device-{device}.json")
+        new = [d for d, a in answers.items() if a is None]
+        if self.late or self.stopped():     # nothing new: what was handed in is fetched, the rest is left out
+            answers.update({d: self.leave(d) for d in new if not settings.in_cloud(d) or
+                            self.store.size(f"state/{self.run}/plan-{d}.json") is None})
+        answers.update(self.measure([d for d in new if answers[d] is None]))
+        closed = [d for d in new if not answers[d]["open"]]
+        folders = [f for d in closed for f in answers[d]["folders"]]
+        changed = any(answers[d]["folders"] for d in new) and self.pages(folders)
+        if self.s["cloud"]:
+            self.into_bucket(folders)
+        for device in closed:
+            for folder in answers[device]["folders"] if answers[device]["state"] != "failed" else []:
+                self.hook(folder)       # a run of several nights has several
+        if closed and (news := self.news(closed, answers, changed)):
+            self.tell(closed[0], news)
+        for device in closed:
+            write_doc(self.store, f"state/{self.run}/device-{device}.json",
+                      {**answers[device], "folders": [os.path.basename(f) for f in answers[device]["folders"]],
+                       "beside": still_beside(self.claim.get("newer") or {}, device, self.s["results"], answers[device]["folders"])})
+        code, line = self.end(answers)
+        return (code or 1, f"{line}; the command of the setting hook failed for {', '.join(self.unhooked)}") if self.unhooked else (code, line)
+
+    def end(self, answers):
+        """(exit code, the last line)"""
+        states = {a["state"] for a in answers.values()}
+        paid = f"; {self.cloud.minutes:.1f} minutes, {self.cloud.paid:.2f} of {self.cloud.limit:g} dollars" if self.cloud else ""
+        page = f"; not made: {', '.join(self.unmade)}" if self.unmade else ""
+        if "page/index.html" in self.made:      # a hosted runner is gone after the job: there, the page and the text in the bucket
+            there = self.page_link() if self.cloud and os.environ.get("CI") else os.path.relpath(os.path.join(self.s["results"], "page/index.html"))
+            text = f"{there.removesuffix('.html')}.txt" if "://" in there else os.path.join(os.path.dirname(there), "digest.txt")
+            page += f"; page: {self.s['page_url'] or there}" + (f"; text: {text}" if "page/digest.txt" in self.made else "")
+        if any(a["open"] for a in answers.values()):
+            return 0, f"run {self.run} goes on at the next call{paid}{page}"
+        cut, over = (any(a.get(key) for a in answers.values()) for key in ("cut", "over"))     # jobs, models before the plan
+        numbers = states != {"failed"}
+        code = (3 if cut else 4) if not numbers else 1 if states != {"complete"} or self.unmade else 3 if cut or over else 0
+        stopped = self.stopped()
+        newer, there = self.claim.get("newer") or {}, [read_doc(self.store, f"state/{self.run}/device-{d}.json") for d in self.claim["devices"]]
+        write_doc(self.store, f"state/{self.run}/end.json", {"code": code, "numbers": numbers, "stopped": stopped,
+                                                             "alone": {name: tag for name, tag in newer.items()
+                                                                       if not any(name in doc.get("beside", newer) for doc in there)},
+                                                             "ended": round(self.store.now()),
+                                                             "states": {d: a["state"] for d, a in answers.items()}})
+        older = "; not with the newest list of models" if self.older else ""
+        return code, f"run {self.run}: {'stopped' if stopped else WORDS[code]}{older}{paid}{page}{session.bench_age(self.store.now())}"
+
+
+def call(s, key, path, file):
+    """The command of a setting with one path; what it prints goes to a file of the results -> "" or why it failed."""
+    try:
+        with open(os.path.join(s["results"], file), "w") as fh:
+            code = subprocess.run([*shlex.split(s[key]), path], stdout=fh, stderr=subprocess.STDOUT, cwd=s["folder"],
+                                  timeout=CALL_S).returncode
+        return f"exit code {code}" if code else ""
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return type(exc).__name__
+
+
+def tries(store, run):
+    """{the name of a text for the setting tell: (its last try, does it have to go out again)}. A start can die during the call: a try
+    of which nothing says how it ended counts as failed when the time of the command is long over. So a text may go out twice,
+    and none is lost."""
+    found, out = {}, {}
+    for path, _ in store.list(f"state/{run}/tell/"):
+        name, n, end = os.path.basename(path).split(".", 2)
+        found.setdefault(name, {}).setdefault(int(n), []).append(end)
+    for name, numbers in found.items():
+        n, ends = max(numbers.items())
+        out[name] = n, "failed.json" in ends or "sent.json" not in ends and (
+            read_doc(store, f"state/{run}/tell/{name}.{n}.json")["at"] + 2 * CALL_S < store.now())
+    return out
+
+
+def tell(s, log, store, run, name, path):
+    """The text in this file to the command of the setting tell -> False when it did not go out. Every try has a number, and its text
+    lies in the store before the call: of two starts one sends it, and a later start can send it again, on another computer too."""
+    if not s["tell"]:
+        return True
+    before, again = tries(store, run).get(name, (0, True))
+    this = f"state/{run}/tell/{name}.{before + 1}"
+    with open(path) as fh:
+        text = fh.read()
+    if not again or not write_doc(store, f"{this}.json", {"text": text, "at": round(store.now()), "holder": uuid.uuid4().hex}):
+        return True
+    file = os.path.join("log", f"{run}-tell-{name}.txt")
+    words = call(s, "tell", path, file)
+    write_doc(store, f"{this}.{'failed' if words else 'sent'}.json", {"why": words})
+    if words:
+        log(f"{name}: the command of the setting tell failed ({words}), its output is in {file}")
+    elif before:
+        log(f"{name}: the text of run {run} for the setting tell went out late, at try {before + 1}")
+    return not words
+
+
+def tell_again(s, log, store, runs):
+    """The texts of these runs that did not go out at an earlier start, once more -> False when one still does not. That a run is
+    not finished is not sent from here: it may be over by now, and the start that still finds it open says so (Week.stuck)."""
+    good = True
+    for run in runs if s["tell"] else ():
+        for name, (n, again) in tries(store, run).items():
+            if again and name != STUCK:
+                path = os.path.join(s["results"], "log", f"{run}-again-{name}.txt")
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as fh:
+                    fh.write(read_doc(store, f"state/{run}/tell/{name}.{n}.json")["text"])
+                good = tell(s, log, store, run, name, path) and good
+    return good
+
+
+def in_words(rows, has):
+    """[(row, why it has no number)] as words. A model that has none at all, or none with a new version, is one name and not a dozen rows:
+    a chat takes no longer text. has = with_number() of the run."""
+    job_of = lambda row: release.options(row).get("turns") or release.label_of(row)  # noqa: E731
+    ran = {(job_of(what), build) for (what, build), number in has.items() if number}
+    models, reasons, out = {}, {}, []
+    for row, why in rows:
+        one = job_of(row), same_row(row)[1]
+        models.setdefault(one, []).append(row)
+        reasons.setdefault(one, set()).add(why)
+    whole = {}
+    for (name, build), of in models.items():
+        if len(of) > 1 and (name, build) not in ran and len(reasons[name, build]) == 1:
+            whole.setdefault((build and f" with {of[0].split()[1]} {build}", *reasons[name, build]), []).append(name)
+            continue
+        for row in of:
+            words = [w for w in row.split()[1:] if "=" not in w or w.startswith("backend=")]
+            out.append(f"{' '.join([words[0], *filter(None, [build]), *words[1:]])} ({dict(rows)[row]})")
+    return [*out, *(f"all rows of {', '.join(names)}{build} ({why})" for (build, why), names in whole.items())]
+
+
+def with_number(docs):
+    """{same_row of each row in the lists of these sessions: one of them has a number for it}. docs = {folder: its SESSION.json}"""
+    out = {}
+    for folder, doc in docs.items():
+        none, path = {same_row(r["row"]) for r in doc["rows_without_number"]}, os.path.join(folder, "list.cells")
+        with open(path if os.path.isfile(path) else os.devnull) as fh:
+            for row in fh.read().splitlines():
+                out[same_row(row)] = out.get(same_row(row), False) or same_row(row) not in none
+    return out
+
+
+def measured_beside(results, device):
+    """{(same_row, a build)} of the rows that need the pinned build beside this one no longer: this device has a number from both in one
+    run, and in a second run on another night, which decides what the first left open (changed.py). On an iPhone each of the two was first
+    once by then: they change places from run to run, on an Android phone within a run."""
+    seen = {}
+    for path in glob.glob(os.path.join(results, "raw", f"*-cloud-*-{device}-*", "SESSION.json")):
+        with open(path) as fh:
+            doc = json.load(fh)
+        has = with_number({os.path.dirname(path): doc}) if doc["device"] == device else {}
+        place = {same_row(row): n for n, row in enumerate(row for job in doc.get("jobs", ()) for row in job.get("rows", ()))}
+        for (what, build), number in has.items():
+            if build and number and has.get((what, "")):
+                seen.setdefault((what, build), []).append((doc["started"], place.get((what, build), 0) < place.get((what, ""), 0)))
+    orders = 2 if settings.kind_of(device) == "iphone" else 1
+    return {key for key, runs in seen.items()
+            if max(changed.nights([start for start, _ in runs])) and len({first for _, first in runs}) >= orders}
+
+
+def still_beside(newer, device, results, folders):
+    """The newer releases, by their names in newer, that this phone has to run beside the pinned one once more: in these folders of its last
+    run a row has a number from the pinned build, and is not in measured_beside(). Without a number in them: all."""
+    docs = {}
+    for folder in folders:
+        with open(os.path.join(folder, "SESSION.json")) as fh:
+            docs[folder] = json.load(fh)
+    has, both = with_number(docs), measured_beside(results, device)
+    waits = [build for what, build in has if build and has.get((what, "")) and (what, build) not in both]
+    return [name for name, tag in newer.items() if settings.in_cloud(device) and (name == "iphone") == (settings.kind_of(device) == "iphone")
+            and (not any(has.values()) or any(build.startswith(tag) for build in waits))]
+
+
+def in_order(parts):
+    """The jobs of all phones by model, then by phone, then as listed, and the second jobs of models behind all of them: a limit that is
+    reached takes these first, then the last model of the last phone. parts = {phone: its jobs}."""
+    models = list(dict.fromkeys(release.model_of(part["rows"]) for jobs in parts.values() for part in jobs))
+    return sorted((part for jobs in parts.values() for part in jobs),
+                  key=lambda part: (release.is_second(part["rows"][0]), models.index(release.model_of(part["rows"]))))
+
+
+# ---------------------------------------------------------------- which run
+def known_runs(store, s):
+    """{run: its claim and its end}, oldest first: as far back as a week's money and the next date need."""
+    since, runs = store.now() - (max(7, s["days_between_runs"]) + 1) * DAY, {}
+    for run in sorted((n for n in store.folders("state/") if re.fullmatch(r"\d{4}|f[0-9a-f]{6}", n)), reverse=True):
+        claim = read_doc(store, f"state/{run}/claim.json")
+        if claim:
+            runs[run] = {**claim, "end": read_doc(store, f"state/{run}/end.json")}
+            if run.isdigit() and claim["epoch"] < since:
+                break
+    return dict(sorted(runs.items(), key=lambda one: one[1]["epoch"]))
+
+
+def lifetime(s):
+    """So many seconds after its begin a run is over: nothing more is handed in or measured for it."""
+    return max(s["days_between_runs"] * DAY - SLACK, DAY)
+
+
+def day(seconds):
+    return time.strftime("%-d %B", time.gmtime(seconds))
+
+
+def paid_part_open(store, run, claim):
+    return any(settings.in_cloud(d) and store.size(f"state/{run}/device-{d}.json") is None
+               for d in claim["devices"])
+
+
+def new_releases(s, index):
+    """{runtime: its release above the pinned one}: a run measures it beside the pinned one and has a limit of its own, until it runs alone. The
+    iPhone's apps are published by themselves: under "iphone" stands a LiteRT-LM release above the one that its rows run."""
+    if not s["new_releases"]:
+        return {}
+    found = release.newer(index, run_cell.load_pins())
+    if any(settings.kind_of(d) == "iphone" for d in s["devices"]) and (app := importlib.import_module(DRIVERS["iphone"]).newer_app(index)):
+        found["iphone"] = app
+    return found
+
+
+def choose(store, s, runs, index, first=None):
+    """The run to work on: (run, claim), or (None, why there is nothing to do). A run that may still have jobs in the
+    cloud comes first, so only one run at a time spends money. first = the phone of --first."""
+    now, after, at_night = store.now(), s["days_between_runs"] * DAY - SLACK, None
+    for run, claim in runs.items():
+        if claim["end"]:
+            continue
+        if not paid_part_open(store, run, claim) and now - claim["epoch"] <= lifetime(s):
+            at_night = run
+        elif first and claim["devices"] != [first]:
+            return None, f"run {run} is not finished: ./bench cloud-week goes on with it, --stop ends it"
+        else:
+            return run, claim
+
+    def begin(kind, given, run=None, due=None):
+        if any(map(settings.in_cloud, given["devices"])):
+            cloud.may_start(s["project"])
+        run = run or f"{int(max((r for r in runs if r.isdigit()), default='0')) + 1:04d}"
+        claim = {"kind": kind, "started": session.iso(now), "epoch": round(now), "nonce": uuid.uuid4().hex,
+                 "devices": given["devices"], "lists": given["lists"], "due": due and round(due),
+                 "limit": settings.limit_of(given, bool(releases)), "releases": releases, "newer": newer}
+        if not write_doc(store, f"state/{run}/claim.json", claim):
+            return None, f"another start has just begun run {run}"
+        runs[run] = {**claim, "end": None}
+        return run, runs[run]
+
+    newer = {} if first else new_releases(s, index)
+    alone = next((c["end"].get("alone") or {} for c in reversed(list(runs.values())) if c["kind"] == "week" and c["end"]), {})
+    releases = {name: tag for name, tag in newer.items() if alone.get(name) != tag}
+    if first:
+        done = next((c for c in reversed(list(runs.values())) if c["kind"] == "first" and c["devices"] == [first]), None)
+        if done and now - done["epoch"] < FIRST_S and (done["end"] or {}).get("numbers"):
+            return None, f"nothing to do: {first} has its first result, begun {done['started']}"
+        return begin("first", {**s, "devices": [first]})
+    # a run without a number does not use up the week, but it is tried again twice only; one a person stopped uses it up
+    weeks = [c for c in runs.values() if c["kind"] == "week"]
+    empty = list(itertools.takewhile(lambda c: c["end"] and not c["end"]["numbers"] and not c["end"].get("stopped"), reversed(weeks)))
+    done, again = weeks[-1] if weeks else None, 0 < len(empty) <= MORE_TRIES
+    wait = AGAIN_S if again else after
+    if done is None or now - done["epoch"] >= wait:
+        return begin("week", s, due=None if again or not done else done["epoch"] + s["days_between_runs"] * DAY)
+    look = first_look.due(s, newer, runs) if first_look else None
+    if look:
+        return begin("release", look["settings"], look["run"])
+    if at_night:
+        return at_night, runs[at_night]
+    return None, f"nothing due: the next run may begin {session.iso(done['epoch'] + wait)}"
+
+
+# ---------------------------------------------------------------- --dry-run and --fetch
+def outside_a_run(s, log, store, devices, kind="week", dry_run=False):
+    """The parts of a week without a run, as if one began now: what a plan and a download need."""
+    index = release.index_for(s)
+    newer = {} if kind == "first" else new_releases(s, index)
+    beside = {name for device in devices for name in still_beside(newer, device, s["results"], [os.path.dirname(path) for path in sorted(
+        glob.glob(os.path.join(s["results"], "raw", f"*-cloud-{s['name']}-{device}-*", "SESSION.json")))[-1:]])}
+    releases = {name: tag for name, tag in newer.items() if name in beside}
+    claim = {"kind": kind, "started": session.iso(time.time()), "epoch": time.time(), "nonce": "", "devices": devices,
+             "lists": s["lists"], "limit": settings.limit_of(s, bool(releases)), "releases": releases}
+    return Week(s, log, store, "0000", claim, None, {}, index, dry_run)
+
+
+def within_the_limit(week, paid):
+    """The form of each job that the limit leaves in, and their minutes."""
+    forms = week.cloud.forms(in_order(paid))
+    return forms, sum(job["minutes"] for job in forms if job)
+
+
+def other_way(s, scratch, paid):
+    """The price of the same week with ExecuTorch when the settings leave it out, and without it when they ask for it, as one
+    line; "" when no list has a row that waits for this setting. paid = {device: its jobs} as the settings have it. Whatever
+    this plan says on its way is about a week that nobody asked for, so it is not shown."""
+    line = "without ExecuTorch" if s["executorch"] else 'with ExecuTorch too ("executorch": true in the settings)'
+    plans, silent = {}, Log(s)
+    silent.out = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        week = outside_a_run({**s, "executorch": not s["executorch"]}, silent, Folder(scratch), list(paid), "week", True)
+        for device in paid:
+            context = Context(week, device)
+            if settings.waits(context.settings["lists"][device]):
+                plans[device] = week.driver(device).plan(context)
+    if not plans:
+        return ""
+    why = [skip["reason"] for planned in plans.values() for skip in planned["skips"]
+           if skip["row"].split()[1] == "executorch" and skip["reason"] != cloud.OVER_BEFORE.format(week.cloud.limit)]
+    if why:
+        return f"{line}: no price, {why[0]}"
+    minutes = within_the_limit(week, {**paid, **{device: planned["parts"] for device, planned in plans.items()}})[1]
+    return f"{line}: about {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars"
+
+
+def show(s, log, first):
+    """The plan of every device with its minutes and dollars, and where the limit cuts it."""
+    with tempfile.TemporaryDirectory() as scratch:
+        week = outside_a_run(s, log, Folder(scratch), [first] if first else s["devices"], "first" if first else "week", True)
+        sys.path.append(os.path.join(settings.ROOT, "scripts", "history_page"))
+        model_name = importlib.import_module("names").model_name        # the names of the page
+        paid, over, lists = {}, [], {}
+        for device in week.claim["devices"]:
+            try:
+                driver = week.driver(device)
+            except ImportError:
+                print(f"\n{device}: this version has no driver for it")
+                continue
+            ctx = Context(week, device)
+            planned = driver.plan(ctx)
+            lists[ctx.settings["lists"][device]] = settings.kind_of(device)
+            free = not settings.in_cloud(device)
+            if not free:
+                paid[device] = planned["parts"]
+            print(f"\n{device}  {planned.get('device_name', '')}\n  {'job':<44} {'rows':>4} {'minutes':>8}"
+                  + ("" if free else f" {'dollars':>8} {'at most':>8}") + "  model")
+            for part in planned["parts"]:
+                words = part["rows"][0].split()
+                model = model_name("/".join([words[2], *(w[len("file="):] for w in words if w.startswith("file="))]))
+                print(f"  {part['name']:<44} {len(part['rows']):>4} {part['minutes']:>8.1f}" + (
+                    "" if free else f" {part['minutes'] * week.cloud.price:>8.2f} {week.cloud.most(part):>8.2f}") + f"  {model}")
+            if planned["list"].get("later"):
+                print(f"  not in this week, further down in the list: {', '.join(planned['list']['later'])}")
+            if models := planned["list"].get("over_limit"):
+                print(f"  not in this week, over the limit by the estimate: {', '.join(models)}")
+                over += [cloud.slug(f"{device}-{model}") for model in models]
+            left = {}
+            for skip in planned["skips"]:
+                if not models or skip["reason"] != cloud.OVER_BEFORE.format(week.cloud.limit):      # else a row of these models
+                    left.setdefault(skip["reason"], []).append(skip["row"].split())
+            for why, rows in left.items():
+                word = 2 if why == release.AHEAD else 1       # the models, else the runtimes
+                what = f"{len(rows)} rows of {', '.join(sorted({words[word] for words in rows}))}" if len(rows) > 1 else " ".join(
+                    [*rows[0][1:4], *(w for w in rows[0] if w.startswith(("backend=", "beside=")))])
+                print(f"  left out: {what}: {why}")
+        if week.cloud:
+            jobs, limit = in_order(paid), week.cloud.limit
+            forms, minutes = within_the_limit(week, paid)
+            print(f"\nabout {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars at {week.cloud.price:g} a minute, "
+                  f"limit {limit:g}; nothing was billed")
+            if not first and (line := other_way(s, scratch, paid)):
+                print(line)
+            fell = {"without the new version": [job["name"] for job, form in zip(jobs, forms) if form and form is not job],
+                    "not measured": [*(job["name"] for job, form in zip(jobs, forms) if not form), *over]}
+            for what in filter(fell.get, fell):
+                print(f"over the limit, {what}: {', '.join(fell[what])}")
+            if forms == jobs and not over:
+                print("by the estimate all jobs are within the limit")
+        for path, kind in lists.items():
+            for n, (why, models) in enumerate(release.not_yet(path).items()):
+                print(("" if n else f"\nfollowed, but not in the list for {kind} yet:\n") + f"  {why}: {', '.join(models)}")
+    return 0
+
+
+def fetch(s, log, last):
+    """--fetch: this Mac gets by day what its night needs."""
+    if settings.THIS_MAC not in s["devices"]:
+        return last(2, "--fetch is for this-mac, and the settings do not name it")
+    week = outside_a_run(s, log, Folder(s["results"]), [settings.THIS_MAC])
+    missing = week.driver(settings.THIS_MAC).fetch_all(Context(week, settings.THIS_MAC))
+    for line in missing:
+        log(line)
+    return last(1 if missing else 0, f"{len(missing)} things are still missing" if missing else "everything is here")
+
+
+# ---------------------------------------------------------------- the command
+def arguments(argv):
+    ap = argparse.ArgumentParser(prog="bench cloud-week", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--settings", default=settings.FILE)
+    ap.add_argument("--first", action="store_true", help="one phone, one model, LiteRT-LM and llama.cpp in turns")
+    ap.add_argument("--device", help="with --first: the phone (default: the first one of the settings)")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--stop", action="store_true")
+    ap.add_argument("--fetch", action="store_true", help="this-mac: download by day what its night needs")
+    args = ap.parse_args(argv)
+    if args.device and not args.first:
+        ap.error("--device goes with --first; a weekly run takes the devices of the settings")
+    return args
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if schedule and {"--install-schedule", "--remove-schedule", "--schedule-status"} & set(argv):
+        return schedule.main(argv)
+    args = arguments(argv)
+    try:
+        s = settings.load(args.settings, args.dry_run)
+    except SystemExit as exc:
+        print(f"cloud-week: {exc}")
+        return 2
+    log, untold = Log(s), False
+    if not os.path.isfile(args.settings):
+        log(f"no {args.settings} here: every setting has its default")
+
+    def last(code, line):
+        if untold:
+            code, line = code or 1, f"{line}; a text for the setting tell did not go out, the next start sends it again"
+        print(f"cloud-week: {log.clean(line)}", file=log.out, flush=True)
+        return code
+    first = None
+    if args.first:
+        first = args.device or next((d for d in s["devices"] if os.path.isfile(settings.list_of(s, d, True))), "")
+        if not os.path.isfile(settings.list_of(s, first, True)):
+            return last(2, "--first needs a cloud phone: name one with --device")
+    def nothing(exc):
+        """Settings or sign-in wrong. A start that nobody watches tells it too, once a day."""
+        words = f"nothing was billed: {log.clean(str(exc) or type(exc).__name__)}"
+        path = os.path.join("log", f"{time.strftime('%Y-%m-%d')}-nothing")
+        if s["tell"] and not (args.dry_run or args.fetch or args.stop or sys.stdout.isatty()) \
+                and not os.path.exists(os.path.join(s["results"], f"{path}.txt")):
+            os.makedirs(os.path.join(s["results"], "log"), exist_ok=True)
+            with open(os.path.join(s["results"], f"{path}.txt"), "w") as fh:
+                fh.write(f"The weekly run did not start. {words[0].upper()}{words[1:]}\n")
+            call(s, "tell", os.path.join(s["results"], f"{path}.txt"), f"{path}-told.txt")
+        return last(2, words)
+
+    ends = []
+
+    def cut(*_):
+        ends.append(True)
+        raise Cut()
+
+    def go_on():
+        """Python drops what a handler raises while a finalizer runs, for example one that closes a connection."""
+        if ends:
+            raise Cut()
+    for name in ("SIGTERM", "SIGHUP"):
+        signal.signal(getattr(signal, name), cut)
+    done, seen = None, set()
+    while True:
+        lease = None
+        try:
+            if args.dry_run:
+                return show(s, log, first)
+            if args.fetch:
+                return fetch(s, log, last)
+            if not seen:
+                if s["cloud"]:
+                    run_ddp.access_token()
+                store = Bucket(s["bucket"], s["name"]) if s["cloud"] else Folder(s["results"])
+                runs, index = known_runs(store, s), release.index_for(s)
+                untold = not (args.stop or tell_again(s, log, store, runs))
+            known = set(runs)
+            if args.stop:
+                running = [r for r, c in runs.items() if not c["end"]]
+                if not running:
+                    return last(0, "nothing runs")
+                write_doc(store, f"state/{running[0]}/stop.json", {"at": round(store.now())})
+            run, claim = (running[0], runs[running[0]]) if args.stop else choose(store, s, runs, index, first)
+            if run is None or run in seen:
+                return last(*done or (0, claim))
+            lease = cloud.Lease(store, run, uuid.uuid4().hex[:12], go_on)
+            if not lease.take():
+                if not args.stop:
+                    return last(0, f"another start works on run {run}")
+                log(f"run {run} is told to stop: the start that works on it cancels its jobs. If that start is gone, this one "
+                    f"does it in at most {cloud.LEASE_S / 60:.0f} minutes")
+                while not lease.take():
+                    time.sleep(cloud.POLL_S)
+                    if read_doc(store, f"state/{run}/end.json"):
+                        return last(0, f"run {run}: stopped")
+        except (StoreError, SystemExit, OSError, ValueError) as exc:     # ValueError: a row of a list that nobody can read
+            return nothing(exc)
+        except (Cut, KeyboardInterrupt):
+            return last(1, "cut off before anything was handed in; the next call goes on")
+        seen.add(run)
+        log(f"run {run}: {', '.join(claim['devices'])}")
+        ended, this = False, None
+        try:
+            this = Week(s, log, store, run, claim, lease, runs, index)
+            code, line = this.go()
+            claim["end"] = read_doc(store, f"state/{run}/end.json")
+            ended = claim["end"] is not None
+        except cloud.Lost:
+            return last(0, f"another start has taken run {run} over")
+        except (Cut, KeyboardInterrupt):
+            code, line = 1, f"run {run} was cut off here; its jobs go on in the cloud and the next call takes it up"
+        except (cloud.NoAnswer, StoreError, OSError, SystemExit) as exc:
+            words = str(exc) or type(exc).__name__
+            code, line = 1, f"run {run} stopped: {words}; the next call takes it up"
+            with contextlib.suppress(StoreError, OSError, SystemExit):
+                if this:
+                    this.stuck(words)
+        with contextlib.suppress(StoreError, OSError, SystemExit):
+            lease.give_back()
+        untold = untold or bool(this and this.untold)
+        if args.stop and ended:
+            return last(0, line)
+        if not ended or run not in known:
+            return last(code, line)
+        # this start only ended what an earlier one began: something else may be due today
+        done = code, line
+        log(line)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,28 @@
+# The weekly comparison on your own Mac, started by GitHub. How to set it up: docs/weekly-on-your-mac.md, "As a GitHub Actions
+# runner". Copy this file to .github/workflows/ of a private repository of yours that has the Mac as a self-hosted runner.
+# Never of a public one: a pull request from a stranger could run its code on your Mac.
+name: LLM speed on our Mac
+
+on:
+  schedule:
+    - cron: "10 16 * * *"       # 01:10 in Tokyo, every night: GitHub counts in UTC. A night on which nothing is due ends at once.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 600        # without this line GitHub ends the job after 6 hours, and a night alone has 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: john-rocky/edge-llm-bench
+          ref: FULL_SHA_OF_A_COMMIT     # a newer LiteRT-LM comes with a newer commit
+          persist-credentials: false
+      # The settings lie on the Mac, and the results go beside them: the checkout is emptied at each start.
+      - run: ./bench cloud-week --settings ~/edge-llm-bench-week/cloud-week.json
+        env:
+          # A start by the clock keeps to the hours of the settings, also when it comes late. A start by hand does not wait for them.
+          EDGE_LLM_BENCH_SCHEDULED: ${{ github.event_name == 'schedule' && '1' || '0' }}

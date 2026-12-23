@@ -1,0 +1,31 @@
+# Copy this file to .github/workflows/weekly-phones.yml of your repository. Before the first run, once: the sign-in
+# (docs/cloud-week-sign-in.md). A cloud-week.json at the top of your repository changes what the defaults say.
+name: LLM speed on cloud phones
+
+on:
+  schedule:
+    - cron: "17 3 * * *"        # every day; a day on which nothing is due ends within minutes and costs nothing
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  phones:
+    permissions: {contents: read, id-token: write}
+    # If you may not call a workflow of another owner: copy cloud-week.yml beside this file and write
+    #   uses: ./.github/workflows/cloud-week.yml
+    # and below it, under with:
+    #   bench-repository: john-rocky/edge-llm-bench
+    #   bench-ref: FULL_SHA_OF_A_COMMIT
+    uses: john-rocky/edge-llm-bench/.github/workflows/cloud-week.yml@FULL_SHA_OF_A_COMMIT
+    # A daily run beside the weekly one: copy docs/examples/cloud-daily.json to the top of your repository, and take the #
+    # away here.
+    # strategy: {fail-fast: false, matrix: {settings: [cloud-week.json, cloud-daily.json]}}
+    # with:
+    #   settings: ${{ matrix.settings }}
+    secrets:
+      DDP_PROJECT: ${{ secrets.DDP_PROJECT }}
+      DDP_BUCKET: ${{ secrets.DDP_BUCKET }}
+      DDP_WIF_PROVIDER: ${{ secrets.DDP_WIF_PROVIDER }}
+      DDP_SERVICE_ACCOUNT: ${{ secrets.DDP_SERVICE_ACCOUNT }}
+      TELL_TO: ${{ secrets.TELL_TO }}       # the address for the command of the setting tell; empty without that secret

@@ -1,0 +1,9 @@
+{
+  "name": "daily",
+  "days_between_runs": 1,
+  "dollars_per_week": 8,
+  "devices": ["m1q-36"],
+  "lists": {"android": "matrices/ddp-first-v1.cells"},
+  "new_releases": false,
+  "results": "cloud-daily-results"
+}

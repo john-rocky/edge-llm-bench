@@ -1,0 +1,373 @@
+{
+ "litert-community/Qwen3.5-0.8B": {
+  "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm": {
+   "bytes": 790659072,
+   "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+   "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0"
+  },
+  "Qwen3.5-0.8B_mixed48_h1024.litertlm": {
+   "bytes": 486539264,
+   "sha256": "61c65dbcaa86461184df1b60a82941c5d3e65fb535411d1b2192ccf222e98b35",
+   "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0"
+  }
+ },
+ "ggml-org/Qwen3.5-0.8B-GGUF": {
+  "Qwen3.5-0.8B-Q8_0.gguf": {
+   "bytes": 833590240,
+   "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+   "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d"
+  },
+  "Qwen3.5-0.8B-Q4_0.gguf": {
+   "bytes": 563036064,
+   "sha256": "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
+   "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d"
+  }
+ },
+ "litert-community/LFM3-1.7B-LiteRT": {
+  "LFM3-1.7B_int8_ekv2048.litertlm": {
+   "bytes": 1801601024,
+   "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
+   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+  },
+  "LFM3-1.7B_mixed_int4_ekv2048.litertlm": {
+   "bytes": 1441677312,
+   "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
+   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+  },
+  "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {
+   "bytes": 1443627008,
+   "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",
+   "revision": "16aa359477b209fd123c21094604c9b880524b8b"
+  }
+ },
+ "LiquidAI/LFM3-1.7B-GGUF": {
+  "LFM3-1.7B-Q8_0.gguf": {
+   "bytes": 1846238496,
+   "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
+   "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2"
+  }
+ },
+ "bartowski/LFM3-1.7B-GGUF": {
+  "LFM3-1.7B-Q4_0.gguf": {
+   "bytes": 1057971776,
+   "sha256": "403eece15abd461b20d4b6a951a4bad2c00f90d625481df19c6af4b22161c765",
+   "revision": "9693095706f068e826377eaf576263ebeda926df"
+  }
+ },
+ "litert-community/gemma-4-E2B-it-litert-lm": {
+  "gemma-4-E2B-it.litertlm": {
+   "bytes": 2481831936,
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+  }
+ },
+ "ggml-org/gemma-4-E2B-it-GGUF": {
+  "gemma-4-E2B-it-Q4_0.gguf": {
+   "bytes": 2841481184,
+   "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
+   "revision": "2a8538c2e2d4687953a86c422c7c623cfd022880"
+  }
+ },
+ "litert-community/Qwen3-0.6B": {
+  "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": {
+   "bytes": 343490560,
+   "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+   "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d"
+  }
+ },
+ "ggml-org/Qwen3-0.6B-GGUF": {
+  "Qwen3-0.6B-Q4_0.gguf": {
+   "bytes": 428970080,
+   "sha256": "da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4",
+   "revision": "afe8ad3577aa22500b3cd1c880f153b3b0e1cae8"
+  }
+ },
+ "own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048": {
+  "Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte": {
+   "bytes": 437619072,
+   "sha256": "39c71d0ca1a58a03abc1a1fe95f92c56bc94821c4bb14a21b4bc063ebd484675",
+   "revision": "805d4341f548ef772adadfcbd5b5ec71864b4634",
+   "repo": "mlboydaisuke/edge-llm-bench-executorch",
+   "file": "Qwen3-0.6B/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte",
+   "tokenizer": {
+    "file": "Qwen3-0.6B/tokenizer.json",
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "bytes": 11422654
+   },
+   "how": {
+    "file": "Qwen3-0.6B/HOW_MADE.md",
+    "sha256": "a45a5ecfd125e258fea2ee72ee894df6e3a962cb27b47d10f3b298345f5126b3"
+   },
+   "made_from": {
+    "repo": "Qwen/Qwen3-0.6B",
+    "revision": "c1899de289a04d12100db370d81485cdf75e47ca"
+   }
+  }
+ },
+ "litert-community/Qwen3-1.7B": {
+  "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": {
+   "bytes": 977184032,
+   "sha256": "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+   "revision": "3e71fdc616e563401dead2e0992fbf39c79390f6"
+  }
+ },
+ "mlboydaisuke/edge-llm-bench-files": {
+  "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf": {
+   "bytes": 1149231488,
+   "sha256": "a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470",
+   "revision": "94846b851b4ae1dd619f387cc07026d781a17f1c"
+  },
+  "MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf": {
+   "bytes": 1555111360,
+   "sha256": "c8b738f8fd857fbf0051abdcbd877de4f7eeba2ed0f0dd9b6e47212d28ad5f0d",
+   "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
+  },
+  "NVIDIA-Nemotron-3.5-Bolt-E4B-BF16/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16-Q4_0-pure.gguf": {
+   "bytes": 4286256544,
+   "sha256": "67806e5f77ccd051a6405ff78d780d1a4dffa3768f8148870c7a603573bc978d",
+   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
+  },
+  "granite-4.2-3b/granite-4.2-3b-Q4_0-emb-Q8_0.gguf": {
+   "bytes": 2191337664,
+   "sha256": "df8f4559d7a5f12f2b26d50f777d10d8914efd428131e8755a9276a191279ec9",
+   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
+  },
+  "LFM2.5-2.6B/LFM2.5-2.6B-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 1657383296,
+   "sha256": "64d0e3b6a8744e2a31978a59c082ab19c5c5fd7264fa01a6701f22858ee3c050",
+   "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
+  },
+  "G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 1954396512,
+   "sha256": "ab5742d09e4b76300de05589b1c8ce9ab8b16a0eea142f6e56073ae1b681da90",
+   "revision": "9eddac9d55e9717a9b1ac69484043e5b68cc4f71"
+  },
+  "MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 813791872,
+   "sha256": "d7b69642a443c602393ff1b62d7b9df453d5e3a211df0d7364685acee5a1539b",
+   "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
+  },
+  "Qwen3.5-4B/Qwen3.5-4B-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 2765739264,
+   "sha256": "4b9aaa7d3179f77419e75e6ab5d47f698bd274c6db1687c1dd188a24bc8e8ff5",
+   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847"
+  },
+  "LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 728261376,
+   "sha256": "7502b6dc906f10a2bc9c359c30bb05eb3aefc44448b660afdb768fe865c3310c",
+   "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
+  },
+  "LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf": {
+   "bytes": 728261376,
+   "sha256": "1c478f7e3a281a3a53d98f35af22a975ad2c326832ffb83a6c7703d7a92ca321",
+   "revision": "ce8c9ba8f94d12826a99c4dbeba325c9c3861294"
+  },
+  "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf": {
+   "bytes": 2269269408,
+   "sha256": "30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b",
+   "revision": "cb4d5877f7cf7df7dbc326666ed4eaf124fd7bc9"
+  }
+ },
+ "own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048": {
+  "Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte": {
+   "bytes": 1167603840,
+   "sha256": "f5b0a86096de143d9b5fcd4c3040d008fc1fca4ad97778c4ce721d8f928f0e0f",
+   "revision": "805d4341f548ef772adadfcbd5b5ec71864b4634",
+   "repo": "mlboydaisuke/edge-llm-bench-executorch",
+   "file": "Qwen3-1.7B/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-g32-emb4g32-ctx2048.pte",
+   "tokenizer": {
+    "file": "Qwen3-1.7B/tokenizer.json",
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "bytes": 11422654
+   },
+   "how": {
+    "file": "Qwen3-1.7B/HOW_MADE.md",
+    "sha256": "16a7826956febf8c03c5b4da85440a53fd448d448443309860d8ddd1b7d4ab7c"
+   },
+   "made_from": {
+    "repo": "Qwen/Qwen3-1.7B",
+    "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+   }
+  }
+ },
+ "litert-community/MiniCPM5-2B": {
+  "MiniCPM5-2B_int4.litertlm": {
+   "bytes": 1553670064,
+   "sha256": "05b78bb57dd5ded8a76907cc953cbc57d6261ee9fa66fbfca21ae677a897da45",
+   "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0"
+  },
+  "MiniCPM5-2B_int4_v0200.litertlm": {
+   "bytes": 1547124736,
+   "sha256": "62a9dc341c76d8714928775be3df072fd48aafb64527bc0d56ac86053efa3d28",
+   "revision": "e3e9d26e21d7a8d9a8a7c42c6db73b2072d25da0"
+  }
+ },
+ "litert-community/Spark-X2.6-4B": {
+  "Spark-X2.6-4B_int8-kv2048.litertlm": {
+   "bytes": 4238163968,
+   "sha256": "1ef3208c84df4c4d8dfbee4b30208cc6ef61d8038aa58ff351125e07c5ece59a",
+   "revision": "992dbbe8809f40bf43625667138701a0ecfc645d"
+  }
+ },
+ "XHToken/Spark-X2.6-4B-GGUF": {
+  "Spark-X2.6-4B-Q8_0.gguf": {
+   "bytes": 4375021824,
+   "sha256": "145c2aa606820663f26ad530b8fc141ed885e2e9ca29f9be7c3bfe8931d58b81",
+   "revision": "0e4e6b12549606d1612300293597d7ed7bb285c4"
+  }
+ },
+ "litert-community/NVIDIA-Nemotron-3.5-Bolt-E4B": {
+  "NVIDIA-Nemotron-3.5-Bolt-E4B_int4.litertlm": {
+   "bytes": 4404805632,
+   "sha256": "aaa6f232d03ead39a799296b31b68f6f281a5ed443e692cc5bc5228af817a2c8",
+   "revision": "f6dc96112135577cf8e37b039b061da9dbe0a4bb"
+  }
+ },
+ "litert-community/granite-4.2-3b": {
+  "granite-4.2-3b_int4.litertlm": {
+   "bytes": 2190819328,
+   "sha256": "91fd94b7b837364511aca2e701a6adfc1b955c681a4cee9e9b22d9342d7990d0",
+   "revision": "12460ee05f6494f3b5f85f0082d8752a5d66219f"
+  }
+ },
+ "litert-community/LFM2.5-2.6B": {
+  "LFM2.5-2.6B_int4.litertlm": {
+   "bytes": 1668251648,
+   "sha256": "9df81c4ebe93f0a2bf227c5c071e7ed39098ea176febc4703d1f74dc533af88a",
+   "revision": "afd88a1ddb4591568977fcdf83a06b9f21ec758c"
+  }
+ },
+ "litert-community/G9v3-3B": {
+  "G9v3-3B_int4.litertlm": {
+   "bytes": 1834565632,
+   "sha256": "2a34894a724103a1b14fc2d28f294c94175b7fd764d89cf129eb3296be0e5a9c",
+   "revision": "36adfab474d21f56be5273f7b34b710be8dabe23"
+  }
+ },
+ "litert-community/Nanbeige4.2-3B": {
+  "model.litertlm": {
+   "bytes": 2579300352,
+   "sha256": "0c5786603301c2aadd7c29ceca4c6d062215794d9f2c17996fc6254ee3a17b9b",
+   "revision": "df4a96d9eba2e02d8a93ae582b42357b7e57d3bf"
+  }
+ },
+ "litert-community/LFM2.5-230M": {
+  "LFM2.5-230M_int8.litertlm": {
+   "bytes": 266108928,
+   "sha256": "2458bc803e435b8e65d3768299cd23b0758ffc701fc15f30de41dcbe7da78169",
+   "revision": "10d71508774780a773405784464516900c55f85a"
+  }
+ },
+ "LiquidAI/LFM2.5-230M-GGUF": {
+  "LFM2.5-230M-Q8_0.gguf": {
+   "bytes": 246598496,
+   "sha256": "855be85429300602eda72958547614703541b7d6dd965a8f8f6052b85a7aa935",
+   "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
+  }
+ },
+ "litert-community/MiniCPM5-1B": {
+  "minicpm_wi4b32_wi8_afp32.litertlm": {
+   "bytes": 792619648,
+   "sha256": "ee1b70697ef583c46d26df5772055946d4ca2a9a80b059149bb51f4ab9646863",
+   "revision": "4f39a7a6864dd0cc1ed9361b4ae51e7acd46d86c"
+  }
+ },
+ "litert-community/LFM2.5-350M": {
+  "LFM2.5-350M_int8.litertlm": {
+   "bytes": 403734528,
+   "sha256": "5666ce3b783fe378c5198c3b6bda1c10518713354f125888643c7bffea80d648",
+   "revision": "a51120746117f97216916a3302e10987c577170e"
+  }
+ },
+ "LiquidAI/LFM2.5-350M-GGUF": {
+  "LFM2.5-350M-Q8_0.gguf": {
+   "bytes": 379217632,
+   "sha256": "be036a757295e550098b85e13f6af2735d0fa73b41e1156a40c7d8e8e32a5766",
+   "revision": "657e078c94084481950a2d555a941481f715536b"
+  }
+ },
+ "litert-community/Nemotron-3-Nano-4B": {
+  "Nemotron-3-Nano-4B_int8.litertlm": {
+   "bytes": 4126734336,
+   "sha256": "5e1060248e9292544c2d737b06cdd2b7a244c500b09fe8755372e09c4be7494b",
+   "revision": "4359b2b7aba6629b9c4ed5cf63587dcc2873d048"
+  }
+ },
+ "ggml-org/Nemotron-3-Nano-4B-GGUF": {
+  "Nemotron-3-Nano-4B-Q8_0.gguf": {
+   "bytes": 4233681088,
+   "sha256": "ca243f216a23f91731ab2a9ba218fcd666db3dbb48c90cfbc16a87706b3e5a2f",
+   "revision": "12f6af4d6fcafbfe54f29c4c7e26ccb6f4bea0c2"
+  }
+ },
+ "litert-community/Qwen3.5-2B": {
+  "Qwen3.5-2B_int8.litertlm": {
+   "bytes": 2119843840,
+   "sha256": "c2438cb9c050220e667366b4beeca4daac56e693b226420674f53fc40f007c49",
+   "revision": "e0d1b27e9b76de8b71228741844646a409328c8c"
+  }
+ },
+ "unsloth/Qwen3.5-2B-GGUF": {
+  "Qwen3.5-2B-Q8_0.gguf": {
+   "bytes": 2012012800,
+   "sha256": "1b04acba824817554f4ce23639bc8495ff70453b8fcb047900c731521021f2c1",
+   "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae"
+  }
+ },
+ "litert-community/Qwen3.5-4B": {
+  "Qwen3.5-4B_mixed_int4.litertlm": {
+   "bytes": 2754166784,
+   "sha256": "878e5d1926ecc4930e24c62de43a7038edeeb0c57446231086b139892984a5fd",
+   "revision": "5335f3f9af0fe301a6582246fe3a680c5c3d5abd"
+  }
+ },
+ "litert-community/LFM2.5-1.2B-Thinking": {
+  "LFM2.5-1.2B-Thinking_int4.litertlm": {
+   "bytes": 736083968,
+   "sha256": "d5e0491428e225027d79c4790443e5cbb3551f6898fb8b03b965da0c0ff2329b",
+   "revision": "c8a3dfd7000dbf233b1a50abd7852b45814a9725"
+  }
+ },
+ "litert-community/LFM2.5-1.2B-Instruct": {
+  "LFM2.5-1.2B-Instruct_int4.litertlm": {
+   "bytes": 736015744,
+   "sha256": "e904729a8a8a0160658cb7cd22992e270a0547c05cc45b08c47ece5c0e29425b",
+   "revision": "c223e2e7893b9ff418d5bc01a6804379f2e4bc44"
+  }
+ },
+ "litert-community/Olmo-3-7B-Think": {
+  "Olmo-3-7B-Think_int4.litertlm": {
+   "bytes": 4309524480,
+   "sha256": "0c14dd6142a1337b4e1589ae437e0f4893023b504f61d3861d406b8e5ca1096e",
+   "revision": "d049e1f5a67066a01534ca296471d097960123f3"
+  }
+ },
+ "litert-community/Ministral-3-3B-Instruct-2512": {
+  "Ministral-3-3B-Instruct-2512_q4_block32_ekv4096.litertlm": {
+   "bytes": 2342895616,
+   "sha256": "2e01bdbef438c1a57da21cfc9c040b271b563c0f77b8b7d1907a6154f962d0f1",
+   "revision": "7e40e95fa9fc01155279b23a74ec04146f37796a"
+  }
+ },
+ "litert-community/granite-4.0-350m-litert-lm": {
+  "granite-4.0-350m_q8_ekv1280.litertlm": {
+   "bytes": 468209584,
+   "sha256": "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76",
+   "revision": "6f1e9bce89b174930a79de82d0dcdede708f8c34"
+  }
+ },
+ "ibm-granite/granite-4.0-350m-GGUF": {
+  "granite-4.0-350m-Q8_0.gguf": {
+   "bytes": 378138016,
+   "sha256": "9595dafb4ed15aa02512c8ea26188744192a6f09530eae0a2747bd3ada96cd36",
+   "revision": "e9eb7109c8415b16669bb0a2207c151babc4d18a"
+  }
+ },
+ "litert-community/Qwen3-4B": {
+  "qwen3_4b_mixed_int4.litertlm": {
+   "bytes": 2272935936,
+   "sha256": "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce",
+   "revision": "69b011704fdc6859cee4413087e4b6487537afbc"
+  }
+ }
+}

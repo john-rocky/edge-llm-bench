@@ -1,0 +1,914 @@
+#!/usr/bin/env python3
+"""Measure the weekly list on this Mac: the device `this-mac` of `./bench cloud-week` (docs/weekly-on-your-mac.md).
+
+`./bench cloud-week` decides when a week is due and calls plan(), fetch_all() and run() here.
+
+It fetches the released program and the model files, waits until the Mac is quiet (quiet_mac.py), and starts the Mac
+runner once per row. A launch that other programs disturbed is set aside and taken again. Runtimes are compared only
+inside one session, so a model is measured whole: one that was cut starts again from its first row the next time, and
+the models that were finished are not repeated in the same week.
+
+Each session writes <results>/raw/<date>-cloud-week-this-mac-mac/ with the records, SESSION.json (what ran, what did
+not and why) and quiet_log.json (what the Mac did before and during each launch).
+"""
+import argparse
+import contextlib
+import datetime
+import fcntl
+import functools
+from http.client import HTTPException
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from bench_common import atomic_write  # noqa: E402
+import answer_check  # noqa: E402
+import bench_setup  # noqa: E402
+import compare  # noqa: E402
+import compare_screen  # noqa: E402
+import mac_list  # noqa: E402
+import mac_program  # noqa: E402
+import model_files  # noqa: E402
+import model_list  # noqa: E402
+import quiet_mac  # noqa: E402
+import run_mac_matrix  # noqa: E402
+from session import bench_commit  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+WORK = Path.home() / ".cache/edge-llm-bench/week"
+DEVICE = "this-mac"
+SCHEMA = "cloud-week-session.v1"  # scripts/cloud_week/week.py: one form for every device
+# memory_share: the largest model file without a record of its memory that is started, as a share of this Mac's memory
+# disk_gb, hours: what the model files of a week and its launches may take; the list is cut there, from its top
+SETTINGS = {"start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": mac_list.MEMORY_SHARE,
+            "quiet": {}}
+SCHEDULED = "EDGE_LLM_BENCH_SCHEDULED"  # set by the schedule (schedule.py): keep to the hours of the settings
+TRIES = 3          # launches of one row that may be disturbed before it stays without a number
+REST = 30          # seconds between two launches; a row's cooldown= replaces it
+GATE_REST = 180    # ... before the one repeat of a launch whose own runs disagree (bench_matrix_mac.sh)
+TORN = "the engine ended while it wrote a record"
+GATE_AGAIN = ("HOT", "SPREAD", "DEAD", "COLLAPSE")
+OVERHEAD = 5       # seconds the runner takes around a launch
+LOOK = 0.5         # seconds between two looks at whether the runner is done
+GPU_LOOK = 10      # seconds between two looks at who uses the GPU during a launch
+ROOM = 2e9         # bytes of memory beside a file whose need no record gives
+SPARE = 20e9, 100e9  # a download leaves a tenth of the disk free, at least and at most so many bytes
+HELD_NIGHTS = 2    # sessions of a week in which a model may find too little free memory or disk
+NOTES = ["LiteRT-LM's packed weights are deleted after each launch, so its load time and its peak memory are those of a "
+         "first start. The speeds do not change by that."]
+GIB = mac_list.GIB
+
+
+class Item:
+    """One model of the list with its rows and files."""
+
+    def __init__(self, tracked):
+        self.name, self.base = tracked["name"], tracked["base"]
+        self.rows, self.files = [], []
+        self.needs = {}  # runtime -> GiB of memory its file held in the records
+        self.launch_seconds = mac_list.SECONDS.get(self.base)
+        self.out = {}  # runtime -> why this Mac does not start its file
+        self.later = False  # its files or its minutes do not fit into this week any more
+
+    def fit(self, memory, share):
+        """Leave out the files that are too large for this Mac."""
+        for file in self.files:
+            if reason := mac_list.too_large(file["bytes"], self.needs.get(file["runtime"]), memory, share):
+                self.out[file["runtime"]] = reason
+        self.files = [f for f in self.files if f["runtime"] not in self.out]
+
+    def why_not(self, row):
+        """Why a row is not measured on this Mac, or ""."""
+        reason = options(row).get("exclude")
+        return mac_list.in_words(reason) if reason else self.out.get(row.split()[1], "")
+
+    def memory(self, runtime):
+        """Bytes of memory that must be free before a launch. Without a record, half of the Mac's memory is enough to try:
+        a small Mac never has a large file and more free, and `trial` tells whether it runs."""
+        size = next(f["bytes"] for f in self.files if f["runtime"] == runtime)
+        return int(self.needs[runtime] * GIB if runtime in self.needs else min(size + ROOM, compare.memory_bytes() / 2))
+
+    def seconds(self, row):
+        """What a row takes on an M4 Max with its rests; a smaller Mac needs longer (docs/weekly-on-your-mac.md)."""
+        launch = self.launch_seconds or 10 + 3 * max((f["bytes"] for f in self.files), default=0) / 1e9
+        return launch + int(options(row).get("cooldown", REST)) + OVERHEAD
+
+    def minutes(self):
+        return sum(self.seconds(row) for row in self.rows if not self.why_not(row)) / 60
+
+
+# ---------------------------------------------------------------- the list and the settings
+def options(row):
+    return dict(o.split("=", 1) for o in row.split()[4:])
+
+
+def mac_settings(settings):
+    """The part of cloud-week.json for this Mac, and the list it measures."""
+    given = settings.get(DEVICE) or {}
+    unknown = sorted(set(given) - set(SETTINGS))
+    if unknown:
+        raise ValueError(f"{DEVICE} has no setting {', '.join(unknown)}; there are {', '.join(SETTINGS)}")
+    out = {**SETTINGS, **given}
+    for key in ("start", "end_by"):
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(out[key])):
+            raise ValueError(f"{DEVICE}: {key} is a time like 01:00, not {out[key]!r}")
+    for key in ("disk_gb", "hours"):
+        if not isinstance(out[key], (int, float)) or isinstance(out[key], bool) or out[key] <= 0:
+            raise ValueError(f"{DEVICE}: {key} is a number above 0, not {out[key]!r}")
+    if not isinstance(out["memory_share"], (int, float)) or not 0 < out["memory_share"] <= 1:
+        raise ValueError(f"{DEVICE}: memory_share is a number like {mac_list.MEMORY_SHARE}, not {out['memory_share']!r}")
+    path = Path((settings.get("lists") or {}).get(DEVICE) or mac_list.CELLS).expanduser()
+    return out, path if path.is_absolute() else ROOT / path
+
+
+def read_list(path):
+    """(the anchor row or "", [Item], the catalog the program reads) of a cells file."""
+    data = model_list.load()
+    known = json.loads(model_files.BITS_FILE.read_text())
+    compiled = model_list.compiled_ids()
+    models, tracked = {m["base"]: m for m in data["models"]}, {}
+    for model in data["models"]:
+        for file in model["files"]:
+            if file["runtime"] in model_files.RUNTIMES:
+                tracked.setdefault((file["runtime"], model_list.catalog_id(file, compiled)), (model, file))
+    anchor, items, catalog, seen = "", {}, {}, set()
+    for row in run_mac_matrix.mac_rows(path):
+        _, runtime, mid, task, *_ = row.split()
+        if "exclude" in options(row) and mid in models:  # a runtime without a file: its row names the model alone
+            items.setdefault(mid, Item(models[mid])).rows.append(row)
+            continue
+        if (runtime, mid) not in tracked:
+            # a list that is newer than this checkout: the other models are measured, and this one says why not
+            item = items.setdefault(mid, Item({"name": mid, "base": mid}))
+            item.rows.append(row)
+            item.out[runtime] = "this checkout does not know the file (docs/model-list.md), git pull may help"
+            continue
+        model, file = tracked[runtime, mid]
+        if (runtime, mid) not in seen:
+            seen.add((runtime, mid))
+            fields = {"id": mid, "displayName": f"{model['name']} ({runtime})", "hfRepoId": file["repo"],
+                      "quantization": model_list.quant_label(file, known), "primaryFile": file["file"],
+                      "hfFilePatterns": model_list.catalog_patterns(file), "onDiskSizeMB": round(file["bytes"] / 1e6)}
+            if model["params_b"]:
+                fields["parameterCountB"] = model["params_b"]
+            if runtime != "mlx-swift" and model["thinking"] is not None:
+                fields["chatTemplateThinking"] = model["thinking"]
+            catalog.setdefault(runtime, []).append(fields)
+        if options(row).get("anchor") == "1":
+            anchor = row
+            continue
+        item = items.setdefault(model["base"], Item(model))
+        item.rows.append(row)
+        if "exclude" not in options(row) and all(f["model_id"] != mid for f in item.files):
+            item.files.append({**file, "model_id": mid, "ref": model_list.ref_of(file)})
+            if held := mac_list.HELD.get(model_list.ref_of(file)):
+                item.needs[runtime] = held
+    if not items:
+        raise ValueError(f"{path.name} has no mac rows")
+    return anchor, list(items.values()), catalog
+
+
+def end_time(mac_settings_, now, scheduled):
+    """(the clock time after which no launch starts, or None when a scheduled run is outside its hours). A run by hand
+    gets as long as a night has."""
+    def at(text, day):
+        hour, minute = map(int, text.split(":"))
+        return day.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    day = datetime.datetime.fromtimestamp(now)
+    start, end = at(mac_settings_["start"], day), at(mac_settings_["end_by"], day)
+    if end <= start:
+        if day < end:
+            start -= datetime.timedelta(days=1)
+        else:
+            end += datetime.timedelta(days=1)
+    if not scheduled:
+        return now + (end - start).total_seconds()
+    # launchd starts a job a few seconds after its minute, never before it
+    return end.timestamp() if start <= day < end else None
+
+
+# ---------------------------------------------------------------- what was done before
+def sessions(raw, run):
+    """The sessions of one weekly run on this Mac, oldest first: [(folder, SESSION.json)]. run=None: of every run."""
+    out = []
+    for path in sorted(Path(raw).glob(f"*-cloud-*-{DEVICE}-*/SESSION.json")):
+        with contextlib.suppress(OSError, ValueError):
+            session = json.loads(path.read_text())
+            if session.get("schema") == SCHEMA and session.get("device") == DEVICE and run in (None, session["run"]):
+                out.append((path.parent, session))
+    return sorted(out, key=lambda pair: pair[1]["started"])
+
+
+def still_open(items, before):
+    """The models without an end in these sessions: neither measured, nor given a reason another night would not
+    change."""
+    jobs = [job for _, session in before for job in session["jobs"]]
+    settled = {job["base"] for job in jobs if job["state"] in ("complete", "skipped", "failed")}
+    held = [job["base"] for job in jobs if job.get("held")]
+    return [item for item in items if item.base not in settled and held.count(item.base) < HELD_NIGHTS]
+
+
+def write_json(path, value):
+    with atomic_write(path, "w") as stream:
+        json.dump(value, stream, indent=1, ensure_ascii=False)
+        stream.write("\n")
+
+
+def set_aside(files, mark):
+    """Rename captures so that no reader counts them; they stay in the folder."""
+    for file in files:
+        target, n = file.with_name(f"{file.name}.{mark}"), 1
+        while target.exists():
+            n += 1
+            target = file.with_name(f"{file.name}.{mark}{n}")
+        file.rename(target)
+
+
+def whole(capture):
+    """Is every record of the file complete? An engine that is ended while it writes leaves half a line."""
+    try:
+        return all(isinstance(json.loads(line), dict) for line in capture.read_text().splitlines())
+    except ValueError:
+        return False
+
+
+def low_power(captures):
+    """Do the records say Low Power Mode was on? They ask macOS itself; `pmset` has other words for it on some Macs."""
+    records = (json.loads(line) for file in captures for line in file.read_text().splitlines())
+    return any((record.get("device") or {}).get("isLowPowerModeEnabled") for record in records)
+
+
+def no_names(folder):
+    """The folder may be shown to others: in what the programs printed, the path of the home folder becomes ~."""
+    home = str(Path.home()).encode()
+    for file in folder.rglob("*"):
+        if file.suffix in (".log", ".txt", ".json") and file.is_file() and home in (data := file.read_bytes()):
+            file.write_bytes(data.replace(home, b"~"))
+
+
+def summed(session):
+    """Fill in what follows from the jobs: the counts, and why a row has no number."""
+    jobs = session["jobs"]
+    without = [{"row": line["row"], "reason": line["reason"]} for job in jobs for line in job["launches"]
+               if line["state"] != "measured"]
+    without += [{"row": row, "reason": job["reason"]} for job in jobs if job["state"] == "left"
+                for row in job["rows"]]
+    states = [job["state"] for job in jobs]
+    notes = [{"row": line["row"], "note": line["note"]} for job in jobs for line in job["launches"] if "note" in line]
+    session.update(rows_planned=sum(len(job["rows"]) for job in jobs), rows_without_number=without, rows_with_note=notes,
+                   rows_with_records=sum(line["state"] == "measured" for job in jobs for line in job["launches"]),
+                   admitted="complete" in states and not session["problem"])
+    session["state"] = ("partial" if "left" in states else
+                        "failed" if not session["admitted"] and set(states) != {"skipped"} else "complete")
+
+
+def close_ended(raw):
+    """A session that a power cut or a kill ended wrote no end: set its unfinished model aside and close it."""
+    for folder, session in sessions(raw, None):
+        if session["ended"]:
+            continue
+        kept = {name for job in session["jobs"] if job["state"] != "running" for name in job["captures"]}
+        set_aside([f for f in folder.glob("*.jsonl") if f.name not in kept | {session["mac"]["anchor"]}], "cut")
+        for job in session["jobs"]:
+            if job["state"] in ("running", "waiting"):
+                job.update(state="left", captures=[], launches=[], reason="the session was ended (power, or a kill)")
+        session["ended"] = session["started"]
+        summed(session)
+        write_json(folder / "SESSION.json", session)
+        no_names(folder)
+    if WORK.is_dir():
+        for left in WORK.iterdir():
+            if left.is_dir() and not left.is_symlink():
+                run_mac_matrix.remove_staged(left.resolve())
+
+
+# ---------------------------------------------------------------- before a model
+def folder_on_disk(path):
+    """The nearest folder that exists, to ask how much its disk has free."""
+    path = Path(path)
+    while not path.is_dir():
+        path = path.parent
+    return path
+
+
+def disk_short(item, absent):
+    """Why the disk is too full for the model's files and caches, or ""."""
+    hub, work = folder_on_disk(compare.hub_cache()), folder_on_disk(WORK)
+    files = sum(f["bytes"] for f in absent)
+    caches = compare.cache_need(item.files)[1]
+    needs = {hub: files, work: caches}
+    if hub.stat().st_dev == work.stat().st_dev:
+        needs = {hub: files + caches}
+    for folder, need in needs.items():
+        disk = shutil.disk_usage(folder)
+        spare = min(max(SPARE[0], disk.total / 10), SPARE[1]) if absent else compare.SPARE_BYTES
+        if disk.free < need + spare:
+            return (f"the disk has {disk.free / 1e9:.1f} GB free and {(need + spare) / 1e9:.1f} GB are needed: "
+                    f"{files / 1e9:.1f} GB to download, caches, and {spare / 1e9:.0f} GB that stay free")
+    return ""
+
+
+def fetch(absent, say):
+    """Download what is not here. -> why it did not work, or ""."""
+    for file in absent:
+        say(f"Fetching {file['ref']} ({file['bytes'] / 1e9:.1f} GB)")
+        try:
+            compare.fetch_published(file)
+        except (OSError, HTTPException) as exc:
+            if getattr(exc, "errno", None) in bench_setup.FULL:
+                return "the disk is full"
+            return bench_setup.network_reason(exc, file["ref"], "./bench cloud-week")
+        except ValueError as exc:
+            return str(exc)
+    return ""
+
+
+def runner_env(folder, models, catalog):
+    """The environment of the runner: this program, and only the model files that were checked."""
+    home = models / ".home"
+    hub = home / ".cache/huggingface/hub"
+    env = {k: v for k, v in os.environ.items() if k not in ("BENCH_RAW_ROOT", "FORCE", "RUNS")}
+    env.update(kv.split("=", 1) for kv in mac_program.runner_env(mac_program.find(ROOT)))
+    if compare.caches_with_the_models():
+        env["BENCH_LITERT_CACHE_DIR"] = str(models / compare.CACHES)
+    env.update(BENCH_EXTRA_CATALOG=str(catalog), BENCH_MODELS_DIR=str(models), HF_HUB_CACHE=str(hub),
+               HF_HOME=str(hub.parent), BENCH_MODEL_HOME=str(home), HF_HUB_OFFLINE="1", ROUNDS="1", GATE_RETRY="0",
+               CAMPAIGN=folder.name, BENCH_OUT_DIR=str(folder))
+    return env
+
+
+# ---------------------------------------------------------------- a session
+class Session:
+    """One run of the list into one campaign folder."""
+
+    def __init__(self, mac, limits, until, folder, session, say):
+        self.mac, self.limits, self.until, self.folder = mac, limits, until, folder
+        self.session, self.say, self.log = session, say, []
+        self.work = WORK / folder.name
+
+    def save(self):
+        write_json(self.folder / "SESSION.json", self.session)
+        write_json(self.folder / "quiet_log.json", self.log)
+
+    def captures(self):
+        return set(self.folder.glob("*.jsonl"))
+
+    def start_runner(self, row, env):
+        """One call of the Mac runner for one row -> the reading after it, with the programs that used the GPU meanwhile
+        and are gone. It gets a session of its own, so `end_session` finds the engine too: gtimeout puts it into a
+        process group of its own."""
+        cells = self.work / "row.cells"
+        cells.write_text(row + "\n")
+        gpu, looked = {}, time.monotonic()
+        with (self.folder / "runner.log").open("a") as log:
+            process = subprocess.Popen(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)], cwd=ROOT,
+                                       env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                       start_new_session=True)
+            try:
+                while True:
+                    with contextlib.suppress(subprocess.TimeoutExpired):
+                        process.wait(LOOK)
+                        break
+                    if time.monotonic() - looked >= GPU_LOOK:
+                        gpu.update(self.mac.gpu())
+                        looked = time.monotonic()
+            except BaseException:
+                if left := compare_screen.end_session(process):
+                    self.say(left)
+                raise
+        now = self.mac.read()
+        return now._replace(gpu={**gpu, **now.gpu})
+
+    def printed(self, start):
+        """What the runner printed since byte `start` of its log."""
+        with (self.folder / "runner.log").open("rb") as log:
+            log.seek(start)
+            return log.read().decode(errors="replace")
+
+    def last_words(self, start):
+        """Why the launch whose output begins at byte `start` of the log wrote no record."""
+        lines = [line.strip() for line in self.printed(start).splitlines()]
+        for pattern in (r"error|.*\b[Ee]rror:|refusing|no yardstick", r"SKIPPED|CELL_SKIP", r"FAIL "):
+            if found := [line for line in lines if re.match(pattern, line)]:
+                return found[-1][:300]
+        return "the launch wrote no record and gave no reason"
+
+    def gate(self, capture, runs):
+        ran = subprocess.run([sys.executable, str(ROOT / "scripts/cell_gate.py"), "--runs", str(runs), "--jsonl",
+                              str(capture)], capture_output=True, text=True)
+        return ran.stdout.strip() or "SHORT 0"
+
+    def flag(self, text):
+        with (self.folder / "FLAGGED.txt").open("a") as stream:
+            stream.write(text + "\n")
+
+    def measure(self, row, env, need):
+        """One row until it has a capture that counts, or a reason. -> (its line for SESSION.json, the capture)"""
+        _, runtime, mid, task, *_ = row.split()
+        opts = options(row)
+        rest, disturbed, first_gate, tries = int(opts.get("cooldown", REST)), [], "", 0
+        while True:
+            start, seen = quiet_mac.wait(self.mac, self.limits, rest, need, self.until, self.say)
+            before, log = self.captures(), self.folder / "runner.log"
+            tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
+            self.say(f"{runtime} {mid} {task}" + (f" (launch {tries})" if tries > 1 else ""))
+            end = self.start_runner(row, env)
+            fresh = sorted(self.captures() - before)
+            torn = [f for f in fresh if not whole(f)]
+            why, told = (quiet_mac.disturbed(start, end, self.limits, named=named) for named in (False, True))
+            if not why and not torn and low_power(fresh):
+                why = told = ["Low Power Mode was on"]
+            self.log.append({"row": row, "launch": tries, "before": quiet_mac.record(seen, start),
+                             "during": quiet_mac.record(quiet_mac.load(start, end), end),
+                             "disturbed": why, "capture": [f.name for f in fresh]})
+            done = {"row": row, "launches": tries, "disturbed": len(disturbed)}
+            if why:
+                disturbed.append("; ".join(why))
+                done["disturbed"] = len(disturbed)
+                set_aside(fresh, "disturbed")
+                self.say(f"  set aside: {'; '.join(told)}")
+                if len(disturbed) == TRIES:
+                    return {**done, "state": "disturbed", "reason": disturbed[-1]}, None
+                continue
+            if torn:
+                set_aside(fresh, "cut")
+                return {**done, "state": "failed", "reason": TORN}, None
+            if not fresh:
+                return {**done, "state": "failed", "reason": self.last_words(logged)}, None
+            if len(fresh) > 1:
+                raise ValueError(f"one row wrote {len(fresh)} captures: {', '.join(f.name for f in fresh)}")
+            verdict = self.gate(fresh[0], opts.get("runs", 4))
+            if verdict.startswith(GATE_AGAIN) and not first_gate:
+                first_gate, rest = verdict, GATE_REST
+                set_aside(fresh, "attempt1")
+                self.say(f"  once more, its runs disagree or were hot: {verdict}")
+                continue
+            if verdict.startswith("DEGENERATE"):
+                self.flag(f"GATE_FAIL {runtime} {mid} {task} verdict='{verdict}' (output is a repetition loop — not "
+                          "retried; the rate is not a measurement)")
+            elif verdict.startswith(GATE_AGAIN):
+                self.flag(f"GATE_FAIL {runtime} {mid} {task} first='{first_gate}' retry='{verdict}' (retry kept; ⚠ "
+                          "downstream)")
+            done["gate"] = verdict
+            if verdict.startswith("SHORT"):
+                return {**done, "state": "failed", "reason": "a run of the launch wrote no record"}, fresh[0]
+            if verdict != "OK":
+                kind, _, value = verdict.partition(" ")
+                words = compare_screen.trouble(kind, value, int(opts.get("runs", 4)))
+                done["note"] = (f"{words}: that speed is not a result" if kind == "DEGENERATE" else
+                                f"measured twice, and the second time {words}" if first_gate else words)
+            done["seconds"] = round(end.awake - start.awake) + int(opts.get("cooldown", REST))
+            return {**done, "state": "measured"}, fresh[0]
+
+    def trial(self, row, env, need):
+        """One launch that never counts, of a file larger than the free memory. -> why the file does not run, or ""."""
+        start, _ = quiet_mac.wait(self.mac, self.limits, REST, need, self.until, self.say)
+        before, log = self.captures(), self.folder / "runner.log"
+        logged = log.stat().st_size if log.exists() else 0
+        self.say(f"{' '.join(row.split()[1:4])} (a trial, not counted)")
+        end = self.start_runner(row, env)
+        fresh = self.captures() - before
+        seen = quiet_mac.load(start, end)
+        self.log.append({"row": row, "launch": "trial", "during": quiet_mac.record(seen, end),
+                         "capture": [f.name for f in fresh]})
+        set_aside(fresh, "trial")
+        if not fresh:
+            return self.last_words(logged)
+        if seen.swapped > 1e6 * self.limits["drop_swapped_mb"]:
+            return f"macOS moved {seen.swapped / 1e6:.0f} MB of memory to the disk"
+        return ""
+
+    def larger_than_free(self, item, runtime):
+        """What to say about a file that cannot be in memory as a whole, or ""."""
+        size = next(f["bytes"] for f in item.files if f["runtime"] == runtime)
+        free, memory = self.mac.read().available, compare.memory_bytes()
+        if size <= free:
+            return ""
+        which = "memory" if size > memory else f"free memory ({free / 1e9:.1f} GB)"
+        return f"the file ({size / 1e9:.1f} GB) is larger than this Mac's {which}, partly read from disk"
+
+    def model(self, item, job, anchor, catalog):
+        """Every row of one model, from links to its checked files."""
+        anchor_files = [compare.anchor_file(item.files)] if anchor and not self.session["mac"]["anchor"] else []
+        anchor_files = [f for f in anchor_files if f]
+        absent = compare.missing_models(item.files + anchor_files, None)
+        full = disk_short(item, absent)
+        if reason := full or fetch(absent, self.say):
+            job.update(state="left", reason=reason, held=bool(full))
+            return
+        models = self.work / "models"
+        compare.stage_models(models, item.files + anchor_files)
+        try:
+            env = runner_env(self.folder, models, catalog)
+            if anchor and not self.session["mac"]["anchor"]:
+                _, capture = self.measure(anchor, env, 0)
+                self.session["mac"]["anchor"] = capture.name if capture else "none"
+                self.save()
+            notes = {}
+            for row in item.rows:
+                runtime = row.split()[1]
+                if not item.why_not(row) and runtime not in notes:
+                    notes[runtime] = self.larger_than_free(item, runtime)
+                    if notes[runtime] and (reason := self.trial(row, env, item.memory(runtime))):
+                        item.out[runtime] = f"{notes[runtime]}, and its trial run failed: {reason}"
+                if reason := item.why_not(row):
+                    job["launches"].append({"row": row, "state": "left out", "reason": reason})
+                    continue
+                line, capture = self.measure(row, env, item.memory(runtime))
+                if line["state"] == "measured":
+                    line["seconds_estimated"] = round(item.seconds(row))
+                if note := "; ".join(filter(None, (line.get("note"), notes[runtime]))):
+                    line["note"] = note
+                job["launches"].append(line)
+                job["captures"] += [capture.name] if capture else []
+                self.save()
+            measured = any(line["state"] == "measured" for line in job["launches"])
+            job["state"] = "complete" if measured else "failed"
+            if not measured:
+                job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
+        except BaseException as exc:
+            # Runtimes are compared inside one session only: half a model is no comparison.
+            kept = {name for other in self.session["jobs"] if other is not job for name in other["captures"]}
+            set_aside([f for f in self.captures() if f.name not in kept | {self.session["mac"]["anchor"]}], "cut")
+            job.update(state="left", captures=[], launches=[], reason=str(exc) or f"ended ({type(exc).__name__})")
+            job["held"] = isinstance(exc, quiet_mac.NoMemory)
+            if not job["held"]:
+                raise
+        finally:
+            run_mac_matrix.remove_staged(models)
+
+
+def new_folder(raw, now, name):
+    """<day of the session>-cloud-week-this-mac-mac, and -r2, -r3 for the later sessions of a day. A run can take several
+    nights, so its own date is not the day."""
+    date = datetime.date.fromtimestamp(now).isoformat()
+    n = 1
+    while True:
+        folder = Path(raw).resolve() / f"{date}-cloud-{name}-{DEVICE}{f'-r{n}' if n > 1 else ''}-mac"
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:
+            n += 1
+
+
+def describe():
+    """What this Mac is. No name of a person or of the computer: the folder may be shown to others."""
+    def ask(name):
+        return bench_setup.output(["sysctl", "-n", name]) or "unknown"
+    return {"model": ask("hw.model"), "chip": ask("machdep.cpu.brand_string"),
+            "macos": bench_setup.output(["sw_vers", "-productVersion"]) or "unknown",
+            "memory_gb": round(compare.memory_bytes() / GIB)}
+
+
+class NotNow(Exception):
+    """Something else measures on this Mac: the next night goes on."""
+
+
+@contextlib.contextmanager
+def alone():
+    """One weekly run at a time on this Mac. The file holds its process number, for the `kill` that ends it cleanly."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    with (WORK / "running").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise NotNow("another weekly run is going on on this Mac") from None
+        lock.truncate(0)
+        lock.write(f"{os.getpid()}\n")
+        lock.flush()
+        try:
+            yield
+        finally:
+            lock.truncate(0)
+
+
+@contextlib.contextmanager
+def awake():
+    """Keep the Mac from sleeping for as long as this program lives and the Mac is on its power cable: macOS drops `-s` on
+    the battery. The display may go dark."""
+    command = shutil.which("caffeinate")
+    process = subprocess.Popen([command, "-s", "-w", str(os.getpid())]) if command else None
+    try:
+        yield
+    finally:
+        if process:
+            process.terminate()
+            process.wait()
+
+
+@contextlib.contextmanager
+def program():
+    """Get the published program. A build of this checkout is never taken: a weekly number names a release anybody can
+    download. $YS_BIN, when set, goes first."""
+    given = os.environ.get("YS_BIN")
+    if not given:
+        bench_setup.setup_mac(ROOT)
+        os.environ["YS_BIN"] = str(mac_program.unpacked(ROOT) / "yardstick")
+    try:
+        yield
+    finally:
+        if not given:
+            del os.environ["YS_BIN"]
+
+
+def not_now(chosen, mac):
+    """Why a start cannot measure anything, or ""."""
+    if os.environ.get(SCHEDULED) == "1" and end_time(chosen, mac.clock(), True) is None:
+        return f"this Mac measures from {chosen['start']} to {chosen['end_by']} only"
+    return "" if mac.read().mains else "this Mac runs on its battery"
+
+
+def in_one_line(function):
+    """A wrong setting or another computer ends `./bench cloud-week` with one line, not with a traceback."""
+    @functools.wraps(function)
+    def call(ctx, **more):
+        try:
+            bench_setup.check_mac("./bench cloud-week")
+            return function(ctx, **more)
+        except (ValueError, bench_setup.Stop) as exc:
+            raise SystemExit(f"{DEVICE}: {exc}") from None
+    return call
+
+
+def pace(earlier):
+    """How long the launches of this Mac took against the estimate for an M4 Max; 1 before its first week. Downloads and
+    waiting are not in it. One digit, so that a list does not change from week to week by chance."""
+    done = [line for _, session in earlier for job in session["jobs"] if job["state"] == "complete"
+            for line in job["launches"] if "seconds_estimated" in line]
+    estimated = sum(line["seconds_estimated"] for line in done)
+    return max(0.1, round(sum(line["seconds"] for line in done) / estimated, 1)) if estimated else 1
+
+
+def cut(items, chosen, speed):
+    """Leave out what the disk and the time of the settings do not hold. The list is in the order of value: each model
+    takes its part before the ones below it."""
+    room, minutes = chosen["disk_gb"] * 1e9, chosen["hours"] * 60
+    for item in items:
+        size, needs = sum(f["bytes"] for f in item.files), item.minutes() * speed
+        if not item.files:
+            continue
+        if size > room:
+            reason = f"left out: {size / 1e9:.0f} GB of files do not fit into what is left of the {chosen['disk_gb']:g} GB of a week (disk_gb)"
+        elif needs > minutes:
+            reason = f"left out: {needs:.0f} minutes do not fit into what is left of the {chosen['hours']:g} hours of a week (hours)"
+        else:
+            room, minutes = room - size, minutes - needs
+            continue
+        item.out.update({f["runtime"]: reason for f in item.files})
+        item.files, item.later = [], True
+
+
+def list_for(ctx):
+    """(settings, path, anchor row, [Item] with the files this Mac measures, catalog)."""
+    chosen, path = mac_settings(ctx.settings)
+    anchor, items, catalog = read_list(path)
+    for item in items:
+        item.fit(compare.memory_bytes(), chosen["memory_share"])
+    # from the weeks before this one, so that a run of several nights keeps its list
+    cut(items, chosen, pace([one for one in sessions(Path(ctx.results) / "raw", None) if one[1]["run"] != ctx.run]))
+    return chosen, path, anchor, items, catalog
+
+
+@in_one_line
+def plan(ctx, *, mac=None):
+    """What this Mac would measure in this run. Reads only: the model files that are here are checked, nothing is
+    downloaded and nothing starts. A start that cannot measure now is answered before any file is read: they are up to
+    200 GB."""
+    chosen, path, _, items, _ = list_for(ctx)
+    if not ctx.dry_run and (why := not_now(chosen, mac or quiet_mac.Mac())):
+        return answer("partial", why)
+    parts, skips = [], []
+    for item in still_open(items, sessions(Path(ctx.results) / "raw", ctx.run)):
+        if item.later:  # a name each, not a line for each of its rows
+            continue
+        skips += [{"row": row, "reason": item.why_not(row)} for row in item.rows if item.why_not(row)]
+        if item.files:
+            absent = compare.missing_models(item.files, None)
+            parts.append({"name": item.name, "rows": [row for row in item.rows if not item.why_not(row)],
+                          "minutes": round(item.minutes(), 1), "most_minutes": round(TRIES * item.minutes(), 1),
+                          "download_gb": round(sum(f["bytes"] for f in absent) / 1e9, 1),
+                          "note": disk_short(item, absent)})
+    return {"parts": parts, "skips": skips,
+            "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older, "later": [i.name for i in items if i.later]}}
+
+
+@in_one_line
+def fetch_all(ctx):
+    """Download by day what the night needs -> the models that are not complete here, with the reason."""
+    with program():
+        short = []
+    _, _, anchor, items, _ = list_for(ctx)
+    for item in items:
+        if not item.files:
+            continue
+        first = compare.anchor_file(item.files) if anchor else None
+        anchor = ""
+        absent = compare.missing_models(item.files + ([first] if first else []), None)
+        if reason := disk_short(item, absent) or fetch(absent, ctx.log):
+            short.append(f"{item.name}: {reason}")
+    return short
+
+
+def answer(state, line, folders=(), more=True):
+    """The driver's answer. `more`: another night goes on with this run."""
+    return {"state": state, "folders": list(map(str, folders)), "line": line, "open": state == "partial" and more}
+
+
+def count(number, one, many):
+    return [f"{number} {one if number == 1 else many}"] if number else []
+
+
+def without(jobs):
+    """The models that have no number, each with its reason."""
+    return [f"no number for {job['name']} ({job['reason']})" for job in jobs if job["state"] == "failed"]
+
+
+def told(jobs, *more):
+    """The jobs in one line: how many models have numbers, and each model that has none with its reason."""
+    states = [job["state"] for job in jobs]
+    gaps = sum(line["state"] in ("disturbed", "failed") for job in jobs if job["state"] == "complete"
+               for line in job["launches"])
+    return ", ".join(count(states.count("complete"), "model measured", "models measured")
+                     + count(states.count("skipped"), "left out on this Mac", "left out on this Mac")
+                     + count(states.count("left"), "left for the next time", "left for the next time")
+                     + count(gaps, "row without a number", "rows without a number")
+                     + without(jobs)
+                     + [text for text in dict.fromkeys(more) if text])
+
+
+def whole_run(before):
+    """The answer of a run that no other night goes on with, from all its nights: every folder, and "complete" only when
+    each model has its numbers or does not belong on this Mac."""
+    last = {}
+    for _, session in before:
+        for job in session["jobs"]:
+            if last.get(job["base"], {}).get("state") == "complete":
+                continue
+            if job["state"] == "complete" and session["problem"]:
+                job = {**job, "state": "failed", "reason": session["problem"]}
+            last[job["base"]] = {**job, "state": "failed"} if job["state"] == "left" else job
+    states = {job["state"] for job in last.values()}
+    state = "complete" if "failed" not in states else "partial" if "complete" in states else "failed"
+    return {**answer(state, told(last.values()), [folder for folder, _ in before], more=False), "lost": without(last.values())}
+
+
+def run(ctx, planned=None, *, mac=None):
+    """Measure what this run still misses -> {"state": complete, partial or failed, "folders": [...], "line": "..."}.
+    The files on the disk say what is missing, so `planned` is not read."""
+    try:
+        bench_setup.check_mac("./bench cloud-week")
+    except bench_setup.Stop as exc:
+        return answer("failed", str(exc))
+    chosen, path, anchor, items, catalog = list_for(ctx)
+    mac = mac or quiet_mac.Mac()
+    limits = quiet_mac.rules(chosen["quiet"], mac.cores)
+    until = end_time(chosen, mac.clock(), os.environ.get(SCHEDULED) == "1")
+    if until is None:
+        return answer("partial", not_now(chosen, mac))
+    raw = Path(ctx.results) / "raw"
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(alone())
+            if signal.getsignal(signal.SIGTERM) == signal.SIG_DFL:  # else `./bench cloud-week` ends a run its own way
+                held.enter_context(compare.ended_by_signals())
+            held.enter_context(awake())
+            close_ended(raw)
+            before = sessions(raw, ctx.run)
+            left = still_open(items, before)
+            if not left:
+                return whole_run(before)
+            if why := not_now(chosen, mac):
+                return answer("partial", why)
+            held.enter_context(program())
+            try:
+                held.enter_context(compare.timing_window("m4max", f"cloud-week {ctx.date}"))
+            except ValueError as exc:
+                raise NotNow(str(exc)) from None
+        except (NotNow, bench_setup.Stop) as exc:  # another measurement, or no program and no network
+            return answer("partial", str(exc))
+        folder = new_folder(raw, mac.clock(), ctx.settings.get("name") or "week")
+        session, stopped = sit(ctx, mac, limits, until, left, anchor, catalog, path, folder)
+    before = sessions(raw, ctx.run)
+    if still_open(items, before):
+        return answer("partial", told(session["jobs"], stopped, session["problem"]), [folder])
+    return whole_run(before)
+
+
+def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder):
+    device = describe()
+    engines = mac_program.versions(mac_program.find(ROOT).pins)
+    session = {"schema": SCHEMA, "bench_commit": bench_commit(ROOT), "run": ctx.run, "device": DEVICE,
+               "device_name": f"{device['model']} ({device['chip']}, {device['memory_gb']} GB)", "platform": "mac",
+               "campaign": folder.name, "started": stamp(mac), "ended": None, "state": "partial", "admitted": False,
+               "engines": {name: [version] for name, version in engines.items()},
+               "list": {"file": path.name, "sha256": answer_check.sha256(path), **ctx.older},
+               "jobs": [{"name": item.name, "base": item.base, "state": "waiting", "reason": "",
+                         "rows": item.rows, "minutes_estimated": round(item.minutes(), 1), "minutes": 0, "captures": [], "launches": []}
+                        for item in items],
+               "rows_planned": 0, "rows_with_records": 0, "rows_without_number": [], "rows_with_note": [],
+               "problem": "", "notes": NOTES,
+               "mac": {**device, "quiet_rules": limits, "anchor": ""}}
+    live = Session(mac, limits, until, folder, session, ctx.log)
+    live.work.mkdir(parents=True, exist_ok=True)
+    (folder / "list.cells").write_text("".join(f"{row}\n" for item in items for row in item.rows))  # week.py, history_page
+    catalog_file = live.work / "catalog.json"
+    write_json(catalog_file, catalog)
+    stopped = ""
+    try:
+        for item, job in zip(items, session["jobs"]):
+            if not item.files:
+                job.update(state="skipped", launches=[{"row": row, "state": "left out", "reason": item.why_not(row)}
+                                                      for row in item.rows])
+                job["reason"] = "; ".join(dict.fromkeys(line["reason"] for line in job["launches"]))
+                ctx.log(f"{item.name} is left out: {job['reason']}.")
+                continue
+            job["state"] = "running"
+            live.save()
+            ctx.log(f"{item.name}: {len(job['rows'])} rows")
+            began = mac.clock()
+            try:
+                live.model(item, job, anchor, catalog_file)
+            except quiet_mac.TimeUp as exc:
+                stopped = str(exc)
+                break
+            finally:
+                job["minutes"] = round((mac.clock() - began) / 60, 1)
+            if job["state"] == "left":
+                ctx.log(f"{item.name} is left for the next time: {job['reason']}.")
+    finally:
+        # A signal comes here too: what is measured stays, and the folder says what is missing.
+        for job in session["jobs"]:
+            if job["state"] in ("waiting", "running"):
+                job.update(state="left", reason=stopped or "the session was stopped")
+        if live.captures():
+            try:
+                with (folder / "runner.log").open("a") as log:
+                    run_mac_matrix.screen_campaign(folder, log)
+            except (OSError, ValueError) as exc:
+                session["problem"] = f"the replies could not be checked: {exc}"
+        session["ended"] = stamp(mac)
+        summed(session)
+        live.save()
+        no_names(folder)
+        run_mac_matrix.remove_staged(live.work.resolve())
+    return session, stopped
+
+
+def stamp(mac):
+    return datetime.datetime.fromtimestamp(mac.clock()).astimezone().isoformat(timespec="seconds")
+
+
+def show(planned):
+    """The plan as --dry-run prints it."""
+    for part in planned["parts"]:
+        print(f"{part['name']}: {len(part['rows'])} launches, about {part['minutes']:.0f} minutes on an M4 Max, "
+              f"{part['download_gb']} GB to download" + (f". Not yet: {part['note']}" if part["note"] else ""))
+    reasons = {}
+    for skip in planned["skips"]:
+        reasons.setdefault((skip["row"].split()[2], skip["reason"]), []).append(skip["row"])
+    for (mid, reason), rows in reasons.items():
+        print(f"Left out, {len(rows)} rows of {mid}: {reason}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="The part of ./bench cloud-week for this Mac, by itself.")
+    parser.add_argument("--settings", type=Path, required=True, help="cloud-week.json")
+    parser.add_argument("--run", required=True, help="the name of the weekly run the records belong to")
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--dry-run", action="store_true", help="say what would run, and start nothing")
+    only.add_argument("--fetch", action="store_true", help="download what is missing, and start nothing")
+    args = parser.parse_args(argv)
+    try:
+        settings = json.loads(args.settings.read_text())
+        results = args.settings.absolute().parent / Path(settings.get("results", "cloud-week-results")).expanduser()
+        ctx = SimpleNamespace(settings=settings, run=args.run, date=datetime.date.today().isoformat(), device=DEVICE,
+                              results=results, log=lambda line: print(line, flush=True), dry_run=args.dry_run)
+        if args.dry_run:
+            show(plan(ctx))
+            return 0
+        if args.fetch:
+            short = fetch_all(ctx)
+            print("\n".join(short) or "Everything is here.")
+            return 1 if short else 0
+        result = run(ctx)
+    except (OSError, ValueError, bench_setup.Stop, SystemExit) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(result["line"])
+    for folder in result["folders"]:
+        print(f"Records: {folder}")
+    return {"complete": 0, "partial": 1, "failed": 4}[result["state"]]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

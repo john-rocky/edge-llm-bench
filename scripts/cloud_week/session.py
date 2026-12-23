@@ -1,0 +1,92 @@
+"""SESSION.json of one device in one weekly run: what ran, what it cost, and why a row has no number."""
+import datetime
+import json
+import os
+import subprocess
+import time
+
+from settings import ROOT
+
+import cloud
+
+SCHEMA = "cloud-week-session.v1"
+
+
+def iso(seconds):
+    return datetime.datetime.fromtimestamp(seconds, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def of_git(root, *words):
+    """What git says about this checkout; None where it does not say, and for a copy that lies in a repository of somebody else."""
+    try:
+        top, said = (subprocess.run(["git", "-C", root, *command], capture_output=True, text=True, timeout=120, check=True).stdout.strip()
+                     for command in (["rev-parse", "--show-toplevel"], words))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return said if os.path.realpath(top) == os.path.realpath(root) else None
+
+
+def bench_commit(root=ROOT):
+    """The commit of the bench that measured, with -dirty behind it when its files were changed."""
+    return of_git(root, "describe", "--always", "--abbrev=40", "--dirty", "--exclude=*")
+
+
+def bench_age(now, root=ROOT):
+    """The day of that commit and how old it is, for the last line of a run: a workflow runs the sha that somebody wrote once."""
+    made = of_git(root, "-c", "log.showSignature=false", "log", "-1", "--format=%ct")
+    return f"; this program is of {time.strftime('%-d %B %Y', time.gmtime(int(made)))}, {max(0, int(now - int(made)) // 86400)} days old" if made else ""
+
+
+def write(folder, doc):
+    path = os.path.join(folder, "SESSION.json")
+    with open(path + ".part", "w") as fh:
+        json.dump(doc, fh, indent=1)
+        fh.write("\n")
+    os.replace(path + ".part", path)
+
+
+def finish(ctx, folder, planned, results, numbers, records, started):
+    """Write the file and give the driver's answer. numbers = {row: "" or why it has no number}, records = the records
+    of the folder, planned["lost"] = sentences for the files and builds that could not be had. What the limit cut off, a model,
+    a job or the new versions of one, does not make the run less complete: it says so itself."""
+    started = min([started, *(r["sent"] for r in results if r.get("sent"))])
+    cut = [r for r in results if r["reason"].startswith("over the limit")]
+    failed = [r for r in results if r["state"] != "complete" and r not in cut]
+    fell = [r for r in results if r.get("over_limit")]
+    missing = [{"row": row, "reason": why} for row, why in numbers.items() if why] + planned["skips"] + [
+        {"row": row, "reason": cloud.OVER.format(ctx.cloud.limit)} for r in fell for row in r["over_limit"]]
+    ran = [row for row, why in numbers.items() if not why]
+    silent = set(numbers) - set(ran) - {row for r in cut for row in r["rows"]}      # they were started and printed no speed
+    lost = [f"{r['name']}: {r['reason']}" for r in failed] + planned.get("lost", [])
+    over = planned["list"].get("over_limit", [])        # models that were not even planned: their rows are in planned["skips"]
+    state = "failed" if not ran else "partial" if lost or silent else "complete"
+    engines = {}
+    for r in records:
+        runtime = next((name for name in ("litert-lm", "llama.cpp", "executorch", "mlx") if r["runtime"].startswith(name)),
+                       r["runtime"])
+        engines.setdefault(runtime, set()).add(r["engineVersion"])
+    identifier = next((r["device"].get("modelIdentifier") for r in records), None)
+    money = ctx.cloud
+    doc = {"schema": SCHEMA, "bench_commit": bench_commit(), "run": ctx.run, "device": ctx.device, "device_name": planned["device_name"],
+           "device_identifier": identifier and f"{identifier} (DDP {ctx.device})", "platform": os.path.basename(folder).rsplit("-", 1)[-1],
+           "campaign": os.path.basename(folder), "started": iso(started), "ended": iso(ctx.store.now()), "state": state,
+           "engines": {name: sorted(found) for name, found in sorted(engines.items())}, "list": planned["list"],
+           "beside": planned.get("beside") or {}, "jobs": results, "rows_planned": len(planned["rows"]),
+           "rows_with_records": len(ran), "records": len(records), "rows_without_number": missing, "changed": None,
+           "money": {"price_per_minute": money.price, "estimated": round(sum(p["minutes"] for p in planned["parts"]) * money.price, 2),
+                     "most": round(sum(money.most(p) for p in planned["parts"]), 2),
+                     "billed": round(sum(r["dollars"] for r in results), 2), "week_so_far": round(money.paid, 2),
+                     "limit": money.limit}}
+    write(folder, doc)
+    minutes = sum(r["minutes_billed"] for r in results)
+    line = (f"{ctx.device}: {state}, {len(ran)} of {len(planned['rows'])} rows have a number, "
+            f"{minutes:.1f} minutes, {doc['money']['billed']:.2f} dollars")
+    if cut:
+        line += f"; {len(cut)} jobs left out, over the limit"
+    if fell:
+        line += f"; {len(fell)} jobs without their new versions, over the limit"
+    if over:
+        line += f"; not measured, over the limit by the estimate: {', '.join(over)}"
+    line = "; ".join([line, *lost])
+    why = "" if ran else next((r["reason"] for r in [*failed, *cut] if r["reason"]), "") or next(iter(missing), {}).get("reason", "")
+    return {"state": state, "folders": [folder], "line": line, "cut": len(cut) + len(fell), "over": len(over), "why": why, "lost": lost}

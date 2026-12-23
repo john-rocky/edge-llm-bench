@@ -1,0 +1,1171 @@
+#!/usr/bin/env python3
+"""python3 scripts/cloud_week/test_this_mac.py: the weekly run on a Mac, with a stand-in for the program and the Mac.
+
+The Mac runner, the staging of the model files, the gate and the reply check are the real ones, so this runs on Linux too.
+"""
+import contextlib
+import datetime
+import io
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import compare  # noqa: E402
+import mac_list  # noqa: E402
+import model_files  # noqa: E402
+import model_list  # noqa: E402
+import quiet_mac  # noqa: E402
+import schedule  # noqa: E402
+import this_mac  # noqa: E402
+
+GB = 10 ** 9
+ANCHOR = "mlx-community/Qwen3-0.6B-4bit"
+MODELS = {  # two models of the real list, so that the runner's own check of the rows knows their names
+    "Qwen/Qwen3.5-0.8B": ("Qwen3.5 0.8B", [
+        ("litert-lm", "litert-community/Qwen3.5-0.8B", "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm"),
+        ("llama.cpp", "ggml-org/Qwen3.5-0.8B-GGUF", "Qwen3.5-0.8B-Q8_0.gguf"),
+        ("mlx-swift", "mlx-community/Qwen3.5-0.8B-8bit", "")]),
+    "LiquidAI/LFM3-1.7B": ("LFM3-1.7B", [
+        ("litert-lm", "litert-community/LFM3-1.7B-LiteRT", "LFM3-1.7B_int8_ekv2048.litertlm"),
+        ("llama.cpp", "LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q8_0.gguf"),
+        ("mlx-swift", "LiquidAI/LFM3-1.7B-MLX-8bit", "")]),
+    "Qwen/Qwen3-0.6B": ("Qwen3-0.6B", [("mlx-swift", ANCHOR, "")]),
+}
+CELLS = f"""mac mlx-swift {ANCHOR} short-chat anchor=1 runs=3
+mac litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048
+mac llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-8bit short-chat runs=4 context-tokens=2048 exclude=no-reader-for-it
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int8_ekv2048 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
+"""
+# The stand-in program: writes records of the real form. $FAKE/<runtime> holds what its next launches do, a line each.
+PROGRAM = r'''#!/usr/bin/env python3
+import json, os, sys, time, uuid
+from pathlib import Path
+if sys.argv[1] == "version":
+    print("yardstick stand-in flavor=xcode harness=r4")
+    sys.exit()
+if sys.argv[1] == "list":
+    print(json.dumps({"models": json.load(open(os.environ["BENCH_EXTRA_CATALOG"]))}))
+    sys.exit()
+pins = json.load(open(os.environ["BENCH_ENGINE_PINS_FILE"]))
+a = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+fake, runtime, model = Path(os.environ["FAKE"]), a["--runtime"], a["--model-id"]
+with (fake / "calls").open("a") as f:
+    f.write(f"{runtime} {model}\n")
+todo = fake / runtime
+lines = todo.read_text().splitlines() if todo.exists() else []
+act = lines.pop(0) if lines else "ok"
+todo.write_text("".join(x + "\n" for x in lines))
+if act == "crash":
+    sys.exit("error: the engine ended")
+entry = next(e for e in json.load(open(os.environ["BENCH_EXTRA_CATALOG"]))[runtime] if e["id"] == model)
+root = Path(os.environ["BENCH_MODELS_DIR"]) / runtime / (model if runtime == "mlx-swift" else entry["hfRepoId"]).replace("/", "__")
+assert (root / (entry["primaryFile"] or "config.json")).exists(), root
+task = next(("native-benchmark-" + v for k, v in a.items() if k.endswith("native-benchmark")), a["--task"])
+heat = "serious" if act == "hot" else "nominal"
+if act == "torn":
+    open(a["--output"], "a").write('{"schemaVersion": 1, "id": "x')
+    sys.exit("error: ended")
+speeds = [90, 100, 80, 100] if act == "spread" else [90, 100, 101, 100]
+with open(a["--output"], "a") as out:
+    for i in range(int(a["--runs"])):
+        if act == "hang" and i == 2:
+            os.setpgid(0, 0)  # as gtimeout does on a Mac: a signal to the runner's process group does not come here
+            (fake / "hanging").write_text(str(os.getpid()))
+            time.sleep(600)
+        text = "The library opens at nine on Monday, and the reading room upstairs stays open until late in the evening."
+        out.write(json.dumps({"schemaVersion": 1, "id": str(uuid.uuid4()), "task": task, "runtime": runtime,
+            "engineVersion": pins.get(runtime, {}).get("version", "v0"), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "outputSample": text, "modelRevision": "a" * 40,
+            "device": {"modelIdentifier": "Mac16,1", "systemName": "macOS", "isLowPowerModeEnabled": act == "low power"},
+            "model": {"id": model, "hfRepoId": entry["hfRepoId"], "primaryFile": entry["primaryFile"]},
+            "metrics": {"decodeTokensPerSecond": speeds[i], "promptTokensPerSecond": 1000, "coldRun": i == 0,
+                "generatedTokenCount": 256, "promptTokenCount": 1024, "firstTokenLatencyMS": 100, "loadTimeSeconds": 1,
+                "initialThermalState": heat, "finalThermalState": heat},
+            "parameters": {"maxTokens": 256}, "conditions": {}}) + "\n")
+        out.flush()
+'''
+
+
+class FakeMac:
+    """A Mac whose clock runs only when somebody sleeps or a launch passes, with other programs on demand."""
+    cores = 8
+
+    def __init__(self, at="2026-12-23T01:00:10"):
+        self.now = datetime.datetime.fromisoformat(at).timestamp()
+        self.slept_away, self.busy, self.gpu_used, self.swapped = 0.0, 0.0, 0.0, 0
+        self.state = {}      # fields of a Reading that differ from a quiet Mac
+        self.cpu = 0.1       # processor cores and share of the GPU other programs use from now on
+        self.gpu_share = 0.0
+        self.waits = []
+        self.on_sleep = lambda: None
+
+    def pass_time(self, seconds, cpu=None, gpu=None):
+        self.now += seconds
+        self.busy += seconds * (self.cpu if cpu is None else cpu)
+        self.gpu_used += seconds * (self.gpu_share if gpu is None else gpu)
+
+    def sleep(self, seconds):
+        self.waits.append(seconds)
+        self.pass_time(seconds)
+        self.on_sleep()
+
+    def clock(self):
+        return self.now
+
+    def gpu(self):
+        return self.read().gpu
+
+    def read(self):
+        return quiet_mac.Reading(**{**dict(
+            awake=self.now - self.slept_away, clock=self.now, ticks=(int(self.busy * 100), 0, 0, 0), own=0.0,
+            cpu={7: (self.busy, "mds_stores")}, gpu={"0x1": (self.gpu_used, "WindowServer")}, swapped=self.swapped,
+            available=20 * GB, pressure=1, heat=0, mains=True, low_power=False, idle=4000.0, backup=False), **self.state})
+
+
+class WeekTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.top = Path(temp.name).resolve()
+        self.fake = self.top / "fake"
+        self.fake.mkdir()
+        program = self.top / "yardstick"
+        program.write_text(PROGRAM)
+        program.chmod(0o755)
+        (self.top / "engine-pins.json").write_text(json.dumps({"litert-lm": {"version": "v9"}}))
+        self.cells = self.top / "week.cells"
+        self.cells.write_text(CELLS)
+        self.data, known = self.model_files()
+        bits = self.top / "bits.json"
+        bits.write_text(json.dumps(known))
+        home = self.top / "home"
+        home.mkdir()
+        environment = {"HOME": str(home), "FAKE": str(self.fake), "YS_BIN": str(program), "BASE_COOLDOWN": "0",
+                       "HF_HOME": str(self.top / "hf"), "HF_HUB_CACHE": str(self.top / "hf/hub"),
+                       "BENCH_MODELS_DIR": str(self.top / "models")}
+        self.memory, self.disk, self.free = 16 * this_mac.GIB, 1000 * GB, 900 * GB
+        for change in (patch.dict(os.environ, environment), patch.object(this_mac, "WORK", self.top / "work"),
+                       patch.object(model_files, "BITS_FILE", bits),
+                       patch.object(model_list, "load", lambda: self.data),
+                       patch.object(compare, "memory_bytes", lambda: self.memory),
+                       patch.object(this_mac.bench_setup, "check_mac"),
+                       patch.object(compare, "fetch_published", side_effect=AssertionError("unexpected download")),
+                       patch.object(this_mac.shutil, "disk_usage", lambda folder: SimpleNamespace(free=self.free, total=self.disk))):
+            change.start()
+            self.addCleanup(change.stop)
+        for name in ("BENCH_RAW_ROOT", "BENCH_ENGINE_PINS_FILE", "DD_MAC", this_mac.SCHEDULED):
+            os.environ.pop(name, None)  # patch.dict puts them back
+        self.mac = FakeMac()
+        self.log = []
+        self.during = []  # what other programs do in the next launches: (cores, share of the GPU, fields)
+        original = this_mac.Session.start_runner
+        def start_runner(session, *args):
+            end = original(session, *args)
+            cores, gpu, change = self.during.pop(0) if self.during else (None, None, None)
+            self.mac.pass_time(20, cores, gpu)
+            if change:
+                change()
+            now = self.mac.read()
+            return now._replace(gpu={**end.gpu, **now.gpu})
+        change = patch.object(this_mac.Session, "start_runner", start_runner)
+        change.start()
+        self.addCleanup(change.stop)
+
+    def model_files(self):
+        """Tiny model files in the Hub's own layout, and the model list that names them."""
+        models, known = [], {}
+        for base, (name, files) in MODELS.items():
+            entry = {"id": name.lower(), "base": base, "name": name, "params_b": 1, "thinking": False, "files": []}
+            for runtime, repo, file in files:
+                folder = self.top / "hf/hub" / ("models--" + repo.replace("/", "--")) / "snapshots" / ("a" * 40)
+                folder.mkdir(parents=True)
+                if file:
+                    (folder / file).write_bytes(repo.encode())
+                else:
+                    for part in ("config.json", "tokenizer_config.json", "tokenizer.json"):
+                        (folder / part).write_text('{"model_type": "qwen3"}')
+                    (folder / "model.safetensors").write_bytes(repo.encode())
+                key = compare.answer_check.content_key(folder / file)
+                known[key] = {"groups": {"body": {"forms": {"INT8": 1.0}}}}
+                entry["files"].append({"runtime": runtime, "repo": repo, "file": file, "sha256": key, "set": "w8",
+                                       "revision": "a" * 40, "bytes": 2 * GB, "shards": 1, "answers": {}})
+            models.append(entry)
+        return {"models": models}, known
+
+    def go(self, run="0001", **settings):
+        ctx = SimpleNamespace(older={}, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
+                              date="2026-12-23", device="this-mac", results=self.top / "results", log=self.log.append,
+                              dry_run=False)
+        self.ctx = ctx
+        result = this_mac.run(ctx, mac=self.mac)
+        folders = [Path(f) for f in result["folders"]]
+        return result, folders[-1] if folders else None  # the folder of this night
+
+    def size(self, name, gb):
+        for model in self.data["models"]:
+            for file in model["files"]:
+                if file["file"] == name:
+                    file["bytes"] = int(gb * GB)
+
+    def session(self, folder):
+        return json.loads((folder / "SESSION.json").read_text())
+
+    def calls(self):
+        path = self.fake / "calls"
+        return path.read_text().splitlines() if path.exists() else []
+
+    # ------------------------------------------------------------ the whole path
+    def test_a_quiet_week(self):
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured"), self.log)
+        self.assertEqual(folder.name, "2026-12-23-cloud-week-this-mac-mac")
+        session = self.session(folder)
+        self.assertEqual((session["schema"], session["run"], session["admitted"], session["platform"]),
+                         ("cloud-week-session.v1", "0001", True, "mac"))
+        self.assertEqual((session["rows_planned"], session["rows_with_records"]), (5, 4))
+        self.assertEqual([r["reason"] for r in session["rows_without_number"]], ["no reader for it"])
+        self.assertEqual(session["engines"], {"litert-lm": ["v9"]})
+        self.assertEqual(len(list(folder.glob("*.jsonl"))), 5)  # the anchor and four rows
+        self.assertEqual(len(self.calls()), 5)
+        self.assertEqual(self.calls()[0], f"mlx-swift {ANCHOR}")
+        self.assertTrue((folder / "text_screen.json").is_file())
+        log = json.loads((folder / "quiet_log.json").read_text())
+        self.assertEqual([e["disturbed"] for e in log], [[]] * 5)
+        self.assertEqual(sorted(p.name for p in (self.top / "work").iterdir()), ["running"])
+        # the model files of the Hub cache were linked, never moved
+        self.assertTrue(all(compare.published_source({**f, "model_id": f["repo"]})
+                            for m in self.data["models"] for f in m["files"]))
+
+    def test_nothing_is_measured_twice_in_one_run(self):
+        self.go()
+        count = len(self.calls())
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"], folder.name),
+                         ("complete", "2 models measured", "2026-12-23-cloud-week-this-mac-mac"))
+        self.assertEqual(len(self.calls()), count)
+        result, folder = self.go(run="0002")  # the next week
+        self.assertEqual((result["state"], folder.name), ("complete", "2026-12-23-cloud-week-this-mac-r2-mac"))
+        self.assertEqual(len(self.calls()), 2 * count)
+
+    def test_a_disturbed_launch_is_taken_again(self):
+        self.during = [(None, None, None), (3.0, None, None), (0.1, 0.2, None)]  # the anchor, then CPU, then GPU
+        result, folder = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        first = self.session(folder)["jobs"][0]["launches"][0]
+        self.assertEqual((first["state"], first["launches"], first["disturbed"]), ("measured", 3, 2))
+        aside = sorted(p.name.split(".jsonl.")[1] for p in folder.glob("*.disturbed*"))
+        self.assertEqual(aside, ["disturbed", "disturbed2"])
+        self.assertEqual(len(list(folder.glob("*.jsonl"))), 5)
+        self.assertTrue(any("3.0 processor cores (mds_stores 3.0)" in line for line in self.log), self.log)
+        self.assertTrue(any("20 % of the GPU (WindowServer 20.0 %)" in line for line in self.log), self.log)
+
+    def test_a_row_that_stays_disturbed_has_a_reason_and_no_number(self):
+        self.during = [(None, None, None)] + [(3.0, None, None)] * 3
+        result, folder = self.go()
+        self.assertEqual(result["line"], "2 models measured, 1 row without a number")
+        session = self.session(folder)
+        self.assertEqual(session["jobs"][0]["launches"][0]["state"], "disturbed")
+        self.assertIn("other programs used 3.0 processor cores", session["rows_without_number"][0]["reason"])
+        self.assertEqual(session["rows_with_records"], 3)
+
+    def test_the_speed_never_decides(self):
+        """Runs that disagree on a quiet Mac are repeated once, as in every Mac run, and then kept with a flag."""
+        (self.fake / "litert-lm").write_text("spread\nspread\n")
+        result, folder = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        launch = self.session(folder)["jobs"][0]["launches"][0]
+        self.assertEqual((launch["launches"], launch["disturbed"], launch["state"]), (2, 0, "measured"))
+        self.assertTrue(launch["gate"].startswith("SPREAD"))
+        self.assertEqual(len(list(folder.glob("*.attempt1"))), 1)
+        self.assertIn("(retry kept; ⚠ downstream)", (folder / "FLAGGED.txt").read_text())
+        self.assertIn(this_mac.GATE_REST, self.mac.waits)
+
+    def test_a_crash_is_a_reason(self):
+        (self.fake / "llama.cpp").write_text("crash\n")
+        result, folder = self.go()
+        launch = self.session(folder)["jobs"][0]["launches"][1]
+        self.assertEqual(launch["state"], "failed")
+        self.assertEqual(launch["reason"], "error: the engine ended")
+        self.assertEqual(result["line"], "2 models measured, 1 row without a number")
+
+    def test_the_night_ends_inside_a_model(self):
+        self.during = [(None, None, None), (None, None, None), (None, None, lambda: self.mac.pass_time(6 * 3600))]
+        result, folder = self.go()
+        self.assertEqual(result["state"], "partial")
+        session = self.session(folder)
+        self.assertEqual(result["folders"], [str(folder)])
+        self.assertEqual([(j["name"], j["state"], len(j["captures"])) for j in session["jobs"]],
+                         [("Qwen3.5 0.8B", "complete", 2), ("LFM3-1.7B", "left", 0)])
+        self.assertIn("hours of the settings are over", session["jobs"][1]["reason"])
+        # the next night takes the model that is missing, and only that one
+        self.mac = FakeMac("2026-12-24T01:00:10")
+        before = len(self.calls())
+        result, second = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        self.assertEqual([j["name"] for j in self.session(second)["jobs"]], ["LFM3-1.7B"])
+        self.assertEqual(len(self.calls()) - before, 3)  # the anchor of the new session and two rows
+
+    def test_half_a_model_is_set_aside(self):
+        self.during = [(None, None, None), (None, None, lambda: self.mac.pass_time(6 * 3600))]
+        result, folder = self.go()
+        self.assertEqual((result["state"], self.session(folder)["admitted"]), ("partial", False))
+        self.assertEqual(len(list(folder.glob("*.jsonl"))), 1)      # the anchor
+        self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 1)  # the one row that was measured
+
+    def test_a_signal_ends_the_engine_and_keeps_what_is_whole(self):
+        (self.fake / "llama.cpp").write_text("ok\nhang\n")
+        def stop():
+            while not (self.fake / "hanging").exists():
+                time.sleep(0.1)
+            os.kill(os.getpid(), signal.SIGTERM)
+        threading.Thread(target=stop, daemon=True).start()
+        original = this_mac.compare_screen.end_session
+        with self.assertRaises(SystemExit), \
+                patch.object(this_mac.compare_screen, "end_session", lambda child: original(child) or "Still running: x"):
+            self.go()
+        self.assertIn("Still running: x", self.log[-1])
+        folder, = (self.top / "results/raw").iterdir()
+        session = self.session(folder)
+        self.assertEqual([j["state"] for j in session["jobs"]], ["complete", "left"])
+        self.assertEqual((session["state"], session["admitted"], session["ended"] is None), ("partial", True, False))
+        self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 2)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int((self.fake / "hanging").read_text()), 0)
+        self.assertEqual((self.top / "work/running").read_text(), "")  # no number that another program may get
+        self.assertEqual(sorted(p.name for p in (self.top / "work").iterdir()), ["running"])
+
+    def test_a_power_cut_is_closed_by_the_next_start(self):
+        _, folder = self.go()
+        session = self.session(folder)
+        job = session["jobs"][1]
+        job.update(state="running", captures=job["captures"][:1])  # what the file says while the second row runs
+        session.update(ended=None, state="partial")
+        (folder / "SESSION.json").write_text(json.dumps(session))
+        (self.top / "work" / folder.name / "models").mkdir(parents=True)
+        result, second = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        first = self.session(folder)
+        self.assertEqual([j["state"] for j in first["jobs"]], ["complete", "left"])
+        self.assertEqual((len(list(folder.glob("*.jsonl"))), len(list(folder.glob("*.cut")))), (3, 2))
+        self.assertEqual([j["name"] for j in self.session(second)["jobs"]], ["LFM3-1.7B"])
+
+    # ------------------------------------------------------------ what a model needs
+    def test_too_little_memory(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 32.9)
+        self.size("LFM3-1.7B_int8_ekv2048.litertlm", 29.4)
+        self.memory = 36 * this_mac.GIB
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
+        reasons = [r["reason"] for r in self.session(folder)["rows_without_number"]]
+        self.assertEqual(reasons, ["no reader for it", "too large for this Mac: 29.4 GB file, 36 GB memory",
+                                   "too large for this Mac: 32.9 GB file, 36 GB memory"])
+        self.assertEqual(self.go()[0]["line"], "1 model measured, 1 left out on this Mac")  # no other night changes it
+        self.memory = 48 * this_mac.GIB  # one of the two fits: it gets its numbers, the other its reason
+        self.mac.state = {"available": 45 * GB}
+        result, folder = self.go(run="0002")
+        job = self.session(folder)["jobs"][1]
+        self.assertEqual([(line["state"], line.get("reason")) for line in job["launches"]],
+                         [("measured", None), ("left out", "too large for this Mac: 32.9 GB file, 48 GB memory")])
+        result, folder = self.go(run="0003", memory_share=0.65)
+        self.assertEqual((result["line"], self.session(folder)["rows_with_records"]), ("2 models measured", 4))
+
+    def test_the_memory_a_file_held_goes_before_its_size(self):
+        self.size("Qwen3.5-0.8B-Q8_0.gguf", 32.9)
+        self.memory = 36 * this_mac.GIB
+        self.mac.state = {"available": 27 * GB}
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured"), self.log)
+        session = self.session(folder)
+        self.assertEqual([(n["row"].split()[1], n["note"]) for n in session["rows_with_note"]], [
+            ("llama.cpp", "the file (32.9 GB) is larger than this Mac's free memory (27.0 GB), partly read from disk")])
+        self.assertEqual(len(list(folder.glob("*.jsonl.trial"))), 1)
+        self.assertEqual(len(self.calls()), 6)  # the trial beside the anchor and four rows
+        # the trial fails: the row says why, and the file is not started again
+        (self.fake / "llama.cpp").write_text("crash\n")
+        self.size("Qwen3.5-0.8B-Q8_0.gguf", 40)
+        result, folder = self.go(run="0002")
+        line, = [x for x in self.session(folder)["jobs"][0]["launches"] if " llama.cpp " in x["row"]]
+        self.assertEqual((line["state"], line["reason"]), ("left out", "the file (40.0 GB) is larger than this Mac's "
+                         "memory, partly read from disk, and its trial run failed: error: the engine ended"))
+
+    def test_a_small_mac_tries_a_file_without_a_record(self):
+        """It never has the whole file and 2 GB more free: half of its memory is enough to try."""
+        self.size("LFM3-1.7B-Q8_0.gguf", 5)
+        self.memory = 8 * this_mac.GIB
+        self.mac.state = {"available": 4.4 * GB}
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "2 models measured"), self.log)
+        self.assertEqual([n["note"] for n in self.session(folder)["rows_with_note"]],
+                         ["the file (5.0 GB) is larger than this Mac's free memory (4.4 GB), partly read from disk"])
+        self.assertEqual(len(list(folder.glob("*.jsonl.trial"))), 1)
+
+    def test_memory_other_programs_hold(self):
+        self.mac.state = {"available": GB}
+        result, folder = self.go()
+        self.assertEqual(result["state"], "partial")
+        self.assertIn("1.0 GB of memory are free and this model needs", self.session(folder)["jobs"][0]["reason"])
+        self.assertLess(self.mac.now - FakeMac().now, 3600)  # a quarter of an hour a model, not the whole night
+        self.assertTrue(result["open"])
+        for _ in range(2):  # two nights are enough, and a third call says the same
+            result, _ = self.go()
+            self.assertEqual((result["state"], result["open"], len(result["folders"])), ("failed", False, 2))
+            self.assertIn("no number for Qwen3.5 0.8B (1.0 GB of memory are free", result["line"])
+            self.assertIn("no number for LFM3-1.7B (1.0 GB of memory are free", result["line"])
+
+    def test_a_model_without_memory_is_named_beside_the_others(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 6)
+        self.memory, self.mac.state = 32 * this_mac.GIB, {"available": 5 * GB}
+        self.assertEqual(self.go()[0]["state"], "partial")
+        result, _ = self.go()
+        self.assertEqual((result["state"], result["open"], len(result["folders"])), ("partial", False, 2))
+        self.assertIn("1 model measured, no number for LFM3-1.7B (5.0 GB of memory are free", result["line"])
+        self.assertEqual(len(result["lost"]), 1)
+
+    def test_a_hot_or_uneven_run_carries_a_note(self):
+        (self.fake / "litert-lm").write_text("hot\nhot\n")
+        (self.fake / "llama.cpp").write_text("hot\n")  # its second launch is fine
+        result, folder = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        note, = self.session(folder)["rows_with_note"]
+        self.assertEqual((note["row"].split()[1], note["note"]), (
+            "litert-lm", "measured twice, and the second time the Mac was already hot when a run began"))
+        self.assertEqual(len(list(folder.glob("*.attempt1"))), 2)
+
+    def test_a_program_that_used_the_gpu_and_ended(self):
+        # a game that runs only while the second program does: neither reading around that launch has it
+        def started():
+            return len(self.calls()) if (self.fake / "calls").exists() else 0
+        over = []
+        self.mac.on_sleep = lambda: over.append(1) if started() == 2 else None
+        self.mac.gpu = lambda: {"0x9": (5.0, "Game")} if started() == 2 and not over else {}
+        with patch.object(this_mac, "GPU_LOOK", 0), patch.object(this_mac, "LOOK", 0.01):
+            result, folder = self.go()
+        first = self.session(folder)["jobs"][0]["launches"][0]
+        self.assertEqual((result["state"], first["launches"], first["disturbed"]), ("complete", 2, 1), self.log)
+        self.assertTrue(any("of the GPU (Game" in line for line in self.log), self.log)
+
+    def test_records_that_say_low_power(self):
+        (self.fake / "litert-lm").write_text("low power\n")
+        result, folder = self.go()
+        first = self.session(folder)["jobs"][0]["launches"][0]
+        self.assertEqual((result["state"], first["launches"], first["disturbed"]), ("complete", 2, 1))
+        self.assertIn("  set aside: Low Power Mode was on", self.log)
+
+    def test_on_its_battery_the_night_ends(self):
+        self.mac.state = {"mains": False}
+        with patch.object(this_mac.subprocess, "Popen", side_effect=AssertionError("nothing may start")):
+            result, folder = self.go()
+        self.assertEqual((result["state"], result["open"], result["line"], folder),
+                         ("partial", True, "this Mac runs on its battery", None))
+        self.assertEqual(self.mac.waits, [])
+        self.mac.state = {}
+        self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.state.update(mains=False))]
+        result, folder = self.go()
+        self.assertEqual([j["state"] for j in self.session(folder)["jobs"]], ["complete", "left"])
+        self.assertIn("this Mac runs on its battery", result["line"])
+        self.assertLess(self.mac.now - FakeMac().now, 3600)
+
+    def test_the_folder_names_no_person_and_no_program(self):
+        os.environ["HOME"] = str(self.top)  # the program and the work folder lie in the home folder, as on a real Mac
+        self.during = [(None, None, None), (3.0, 0.5, None)]
+        _, folder = self.go()
+        self.assertTrue(any("mds_stores 3.0" in line for line in self.log))  # the log tells the owner which one it was
+        self.assertIn("yardstick: ~/yardstick", (folder / "runner.log").read_text())
+        for file in folder.rglob("*"):
+            if file.is_file():
+                text = file.read_text()
+                self.assertFalse("mds_stores" in text or "WindowServer" in text or str(Path.home()) in text, file.name)
+
+    def test_the_list_is_cut_by_disk_and_by_time(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 5)
+        result, folder = self.go(disk_gb=6)  # the first model takes 4 GB, the second would take 7
+        self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
+        self.assertIn("left out: 7 GB of files do not fit into what is left of the 6 GB of a week (disk_gb)",
+                      self.session(folder)["jobs"][1]["reason"])
+        result, folder = self.go(run="0002", hours=0.05)
+        self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
+        self.assertIn("do not fit into what is left of the 0.05 hours of a week (hours)", self.session(folder)["jobs"][1]["reason"])
+
+    def test_a_slow_mac_measures_less_from_its_second_week_on(self):
+        line = {"state": "measured", "seconds": 303, "seconds_estimated": 100}
+        jobs = [{"state": "complete", "launches": [line, {"state": "failed"}]},
+                {"state": "left", "launches": [{**line, "seconds": 9}]}]
+        self.assertEqual((this_mac.pace([]), this_mac.pace([(None, {"jobs": jobs})])), (1, 3))
+
+    def test_downloads_and_waiting_do_not_make_a_mac_slow(self):
+        """A week with three hours of download and four hours in which another program kept the Mac busy."""
+        fetch = this_mac.fetch
+        def slow(absent, say):
+            self.mac.pass_time(3 * 3600)
+            return fetch(absent, say)
+        self.mac.state = {"idle": 5.0}
+        def leave():
+            if self.mac.now - FakeMac().now > 4 * 3600:
+                self.mac.state = {}
+        self.mac.on_sleep = leave
+        with patch.object(this_mac, "fetch", slow):
+            result, folder = self.go(end_by="23:00")
+        self.assertEqual(result["state"], "complete", self.log)
+        jobs = self.session(folder)["jobs"]
+        self.assertGreater(jobs[0]["minutes"], 180)
+        lines = [line for job in jobs for line in job["launches"] if line["state"] == "measured"]
+        self.assertTrue(all(50 <= line["seconds"] < 90 and line["seconds_estimated"] > 30 for line in lines), lines)
+        result, folder = self.go(run="0002", hours=0.1)
+        self.assertEqual(result["line"], "2 models measured", self.log)
+
+    def test_a_start_that_cannot_measure_reads_no_model_file(self):
+        self.go()
+        self.ctx.run = "0002"
+        with patch.object(compare, "missing_models", side_effect=AssertionError("reads whole files")):
+            self.mac.state = {"mains": False}
+            planned = this_mac.plan(self.ctx, mac=self.mac)
+            self.assertEqual((planned["state"], planned["open"], planned["line"]), ("partial", True, "this Mac runs on its battery"))
+            self.mac = FakeMac("2026-12-23T09:30:00")
+            with patch.dict(os.environ, {this_mac.SCHEDULED: "1"}):
+                planned = this_mac.plan(self.ctx, mac=self.mac)
+            self.assertEqual((planned["state"], planned["line"]), ("partial", "this Mac measures from 01:00 to 07:00 only"))
+        self.assertEqual(len(this_mac.plan(self.ctx, mac=self.mac)["parts"]), 2)  # by hand it runs at any hour
+
+    def test_replies_that_could_not_be_checked_are_no_result(self):
+        with patch.object(this_mac.run_mac_matrix, "screen_campaign", side_effect=ValueError("no checker")):
+            result, folder = self.go()
+        self.assertEqual((result["state"], result["open"], self.session(folder)["admitted"]), ("failed", False, False))
+        self.assertIn("no number for LFM3-1.7B (the replies could not be checked: no checker)", result["line"])
+
+    def test_a_record_cut_off_while_it_was_written(self):
+        (self.fake / "llama.cpp").write_text("torn\n")
+        result, folder = self.go()
+        self.assertEqual(result["line"], "2 models measured, 1 row without a number", self.log)
+        launch = self.session(folder)["jobs"][0]["launches"][1]
+        self.assertEqual((launch["state"], launch["reason"]), ("failed", this_mac.TORN))
+        self.assertEqual(len(list(folder.glob("*.jsonl.cut"))), 1)
+
+    def test_too_little_disk(self):
+        self.free = 4 * GB
+        result, folder = self.go()
+        self.assertEqual(result["state"], "partial")
+        self.assertIn("4.0 GB free and 7.6 GB are needed", self.session(folder)["jobs"][0]["reason"])
+        self.assertEqual(self.calls(), [])
+        result, _ = self.go()  # two nights are enough
+        self.assertEqual((result["state"], result["open"]), ("failed", False))
+        self.assertIn("no number for LFM3-1.7B (the disk has 4.0 GB free", result["line"])
+
+    def test_a_download_leaves_room_on_the_disk(self):
+        item = SimpleNamespace(files=[])
+        with patch.object(compare, "cache_need", return_value=(0, 0)):
+            for disk, stays in ((100, 20), (500, 50), (2000, 100)):
+                self.disk = disk * GB
+                for free, words in ((stays + 9, f"{stays} GB that stay free"), (stays + 11, "")):
+                    with self.subTest(disk=disk, free=free):
+                        self.free = free * GB
+                        self.assertIn(words, reason := this_mac.disk_short(item, [{"bytes": 10 * GB}]))
+                        self.assertEqual(bool(reason), bool(words))
+            self.free = 6 * GB  # nothing to download: the owner filled the disk, and the week goes on
+            self.assertEqual(this_mac.disk_short(item, []), "")
+
+    def test_a_missing_file_is_fetched_and_a_dead_network_is_a_reason(self):
+        target = next((self.top / "hf/hub").glob("models--LiquidAI--LFM3-1.7B-GGUF/snapshots/*/*.gguf"))
+        content = target.read_bytes()
+        target.unlink()
+        with patch.object(compare, "fetch_published", side_effect=ConnectionResetError("reset")):
+            result, folder = self.go()
+        self.assertEqual((result["state"], self.session(folder)["jobs"][1]["state"]), ("partial", "left"))
+        with patch.object(compare, "fetch_published", lambda file: target.write_bytes(content)):
+            self.assertEqual(this_mac.fetch_all(self.ctx), [])
+            self.assertTrue(target.exists())
+            result, _ = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+
+    def test_no_program_and_no_network(self):
+        with patch.dict(os.environ), patch.object(this_mac.bench_setup, "setup_mac",
+                                                  side_effect=this_mac.bench_setup.Stop("no network")):
+            del os.environ["YS_BIN"]
+            result, folder = self.go()
+            self.assertNotIn("YS_BIN", os.environ)
+        self.assertEqual((result["state"], result["line"], folder), ("partial", "no network", None))
+
+    def test_a_build_of_this_checkout_is_never_taken(self):
+        """The released program is, and the environment is as before afterwards."""
+        released = self.top / "released"
+        released.mkdir()
+        for name in ("yardstick", "engine-pins.json"):
+            shutil.copy(self.top / name, released / name)
+        (released / "engine-pins.json").write_text(json.dumps({"litert-lm": {"version": "v9-released"}}))
+        with patch.dict(os.environ), patch.object(this_mac.bench_setup, "setup_mac") as setup, \
+                patch.object(this_mac.mac_program, "unpacked", return_value=released):
+            del os.environ["YS_BIN"]
+            result, folder = self.go()
+            self.assertNotIn("YS_BIN", os.environ)
+        setup.assert_called_once()
+        self.assertEqual((result["state"], self.session(folder)["engines"]), ("complete", {"litert-lm": ["v9-released"]}))
+
+    # ------------------------------------------------------------ waiting
+    def test_it_waits_until_the_mac_is_quiet(self):
+        self.mac.state = {"idle": 5.0}
+        def leave():
+            if len(self.mac.waits) == 10:
+                self.mac.state = {}
+        self.mac.on_sleep = leave
+        result, _ = self.go()
+        self.assertEqual(result["state"], "complete")
+        self.assertEqual(sum("somebody uses the keyboard" in line for line in self.log), 1)  # said once, not every look
+
+    def test_a_mac_that_never_gets_quiet(self):
+        self.mac.cpu = 1.5
+        result, folder = self.go()
+        self.assertEqual((result["state"], self.calls()), ("partial", []))
+        self.assertIn("other programs use 1.5 processor cores", result["line"])
+        self.assertTrue(any("other programs use 1.5 processor cores (mds_stores 1.5)" in line for line in self.log))
+        self.assertLess(len(self.log), 10)
+        self.assertFalse(self.session(folder)["admitted"])
+
+    def test_a_scheduled_start_keeps_to_the_hours(self):
+        self.mac = FakeMac("2026-12-23T09:30:00")  # the Mac slept through the night and woke in the morning
+        with patch.dict(os.environ, {this_mac.SCHEDULED: "1"}):
+            result, folder = self.go()
+        self.assertEqual((result["state"], folder, self.calls()), ("partial", None, []))
+        self.assertEqual(self.go()[0]["state"], "complete")  # by hand it runs at any hour
+
+    def test_two_at_a_time(self):
+        with this_mac.alone():
+            self.assertEqual((self.top / "work/running").read_text(), f"{os.getpid()}\n")
+            self.assertEqual(self.go()[0], {"state": "partial", "folders": [], "open": True,
+                                            "line": "another weekly run is going on on this Mac"})
+        with patch.object(compare, "timing_window", side_effect=ValueError("the Mac is measured by another")):
+            self.assertEqual(self.go()[0]["line"], "the Mac is measured by another")
+
+    def test_a_stop_of_the_weekly_command_goes_through(self):
+        """It has a handler of its own: a stopped night is no failed week."""
+        class Cut(BaseException):
+            pass
+        def cut(*_):
+            raise Cut
+        before = signal.signal(signal.SIGTERM, cut)
+        self.addCleanup(signal.signal, signal.SIGTERM, before)
+        self.during = [(None, None, None), (None, None, lambda: os.kill(os.getpid(), signal.SIGTERM))]
+        with self.assertRaises(Cut):
+            self.go()
+        folder, = (self.top / "results/raw").iterdir()
+        self.assertEqual((self.session(folder)["state"], self.session(folder)["ended"] is None), ("partial", False))
+
+    # ------------------------------------------------------------ settings, list, plan
+    def test_settings(self):
+        for settings, message in (({"stat": "01:00"}, "has no setting stat"), ({"start": "1"}, "a time like 01:00"),
+                                  ({"memory_share": 60}, "a number like 0.6"),
+                                  ({"disk_gb": 0}, "a number above 0"),
+                                  ({"quiet": {"cpu": 1}}, "have no cpu"), ({"quiet": {"drop_cpu_cores": -1}}, "from 0")):
+            with self.subTest(settings), self.assertRaisesRegex(ValueError, message):
+                self.go(**settings)
+
+    def test_a_model_of_a_newer_list(self):
+        self.cells.write_text("mac litert-lm nobody/none short-chat\n" + "\n".join(CELLS.splitlines()[:2]) + "\n")
+        result, folder = self.go()
+        self.assertEqual((result["state"], result["line"]), ("complete", "1 model measured, 1 left out on this Mac"))
+        self.assertIn("this checkout does not know the file", self.session(folder)["rows_without_number"][0]["reason"])
+
+    def test_the_plan_starts_nothing(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 12)
+        self.size("LFM3-1.7B_int8_ekv2048.litertlm", 12)
+        self.go(run="0")  # gives self.ctx
+        calls = len(self.calls())
+        self.ctx.run = "0001"
+        planned = this_mac.plan(self.ctx, mac=self.mac)
+        self.assertEqual([(p["name"], len(p["rows"]), p["download_gb"]) for p in planned["parts"]],
+                         [("Qwen3.5 0.8B", 2, 0.0)])
+        self.assertEqual(len(planned["skips"]), 3)
+        self.assertEqual(len(self.calls()), calls)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            this_mac.show(planned)
+        self.assertIn("Qwen3.5 0.8B: 2 launches", out.getvalue())
+
+    def test_hours(self):
+        def end(now, start="01:00", end_by="07:00", scheduled=True):
+            at = datetime.datetime.fromisoformat(f"2026-12-23T{now}").timestamp()
+            until = this_mac.end_time({"start": start, "end_by": end_by}, at, scheduled)
+            return until and datetime.datetime.fromtimestamp(until).strftime("%d %H:%M")
+        self.assertEqual(end("01:00:03"), "23 07:00")
+        self.assertIsNone(end("07:00:00"))
+        self.assertIsNone(end("00:59:00"))
+        self.assertEqual(end("23:30", "23:00", "06:00"), "24 06:00")
+        self.assertEqual(end("02:00", "23:00", "06:00"), "23 06:00")
+        self.assertIsNone(end("12:00", "23:00", "06:00"))
+        self.assertEqual(end("12:00", scheduled=False), "23 18:00")
+
+
+class CommandTest(WeekTest):
+    """The whole command, ./bench cloud-week, with this Mac as its only device."""
+
+    def setUp(self):
+        super().setUp()
+        import week
+        self.week, self.said = week, io.StringIO()
+        self.file = self.top / "cloud-week.json"
+        (self.top / "tell.sh").write_text(f'cat "$1" >> "{self.top}/told"\n')
+        self.tell = f"sh {self.top}/tell.sh"
+        self.write()
+        for change in (patch.object(this_mac.quiet_mac, "Mac", lambda: self.mac),
+                       patch.object(week.release, "read_index", lambda: {"latest": {}, "releases": []})):
+            change.start()
+            self.addCleanup(change.stop)
+        for name in (signal.SIGTERM, signal.SIGHUP):    # the command sets both for its process
+            self.addCleanup(signal.signal, name, signal.getsignal(name))
+
+    def write(self, **more):
+        self.file.write_text(json.dumps({"devices": ["this-mac"], "results": "results",
+                                         "lists": {"this-mac": str(self.cells)}, **more}))
+
+    def a_week_later(self):
+        clock = time.time
+        with patch.object(time, "time", lambda: clock() + 8 * 24 * 3600):
+            return self.command()
+
+    def command(self, *arguments):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = self.week.main(["--settings", str(self.file), *arguments])
+        self.printed = said.getvalue()
+        return code, said.getvalue().splitlines()[-1] if said.getvalue() else ""
+
+    def test_a_week_once(self):
+        code, line = self.command()
+        self.assertEqual(code, 0, line)
+        self.assertIn("run 0001: complete", line)
+        folder, = (self.top / "results/raw").iterdir()
+        session = self.session(folder)
+        self.assertEqual((session["run"], session["rows_with_records"]), ("0001", 4))
+        self.assertEqual(session["bench_commit"], this_mac.bench_commit(this_mac.ROOT))
+        self.assertEqual((folder / "list.cells").read_text().splitlines(), CELLS.splitlines()[1:])
+        calls = len(self.calls())
+        code, line = self.command()
+        self.assertEqual((code, len(self.calls())), (0, calls), line)
+        self.assertIn("nothing due", line)
+
+    def test_a_signal_during_a_finalizer_ends_the_start(self):
+        """Python drops the exception of the handler there, and the week would go on to its end."""
+        class Connection:
+            def __del__(self):
+                signal.raise_signal(signal.SIGTERM)
+
+        def run(ctx, planned):
+            Connection()
+            ctx.keep()
+            self.fail("this start goes on")
+        for name in (signal.SIGTERM, signal.SIGHUP):
+            self.addCleanup(signal.signal, name, signal.getsignal(name))
+        with patch.object(this_mac, "run", run), patch.object(sys, "unraisablehook", lambda *_: None):
+            code, line = self.command()
+        self.assertEqual(code, 1)
+        self.assertIn("run 0001 was cut off here", line)
+
+    def test_a_week_of_two_nights(self):
+        hook = self.top / "hook.sh"
+        hook.write_text(f'echo "$1" >> "{self.top}/hooked"\n')
+        self.write(hook=f"bash {hook}")
+        self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
+        code, line = self.command()
+        self.assertEqual(code, 0)
+        self.assertIn("run 0001 goes on at the next call", line)
+        time.sleep(1)  # the command gives its run back with a time in whole seconds
+        code, line = self.command()
+        self.assertIn("run 0001: complete", line)
+        runs = [self.session(folder)["run"] for folder in (self.top / "results/raw").iterdir()]
+        self.assertEqual(runs, ["0001", "0001"])
+        closed = json.loads((self.top / "results/state/0001/device-this-mac.json").read_text())
+        both = sorted(f.name for f in (self.top / "results/raw").iterdir())
+        self.assertEqual(sorted(closed["folders"]), both)
+        self.assertEqual(sorted(Path(line).name for line in (self.top / "hooked").read_text().splitlines()), both)
+
+    def test_a_model_that_has_no_number_any_more_is_told(self):
+        """Week 1 takes two nights, with a model in each. In week 2 the list has turned round, and the model of the first
+        night finds no room any more."""
+        self.write(tell=self.tell)
+        self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
+        self.command()
+        time.sleep(1)  # as above
+        self.assertIn("run 0001: complete", self.command()[1])
+        self.assertFalse((self.top / "told").exists(), "a row that the list itself leaves out (exclude=) is no news")
+        anchor, *rows = CELLS.splitlines()
+        self.cells.write_text("\n".join([anchor, *rows[3:], *rows[:3]]) + "\n")
+        self.write(**{"tell": self.tell, "this-mac": {"disk_gb": 5}})
+        self.assertIn("run 0002: complete", self.a_week_later()[1], self.printed)
+        told = (self.top / "told").read_text()
+        self.assertEqual(told, "this-mac gave no number for what had one before: all rows of qwen3.5-0.8b (left out: 4 GB of "
+                               "files do not fit into what is left of the 5 GB of a week (disk_gb)).\n")
+
+    def test_a_row_that_was_started_and_gave_no_number_is_told_once(self):
+        """And the row that the list itself leaves out (exclude=) is not named beside it."""
+        self.write(tell=self.tell)
+        for run, go in (("0001", self.command), ("0002", self.a_week_later)):
+            (self.fake / "llama.cpp").write_text("crash\n" * 9)
+            self.assertIn(f"run {run}: complete", go()[1], self.printed)
+            self.assertEqual((self.top / "told").read_text(), "this-mac gave no number for what is new in the list: "
+                             "llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat (error: the engine ended); "
+                             "llama.cpp LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-Q8_0 native-benchmark-1024x256 (error: the engine ended).\n")
+
+    def test_what_the_second_night_measured_is_not_told(self):
+        """Week 1 takes one night, week 2 takes two: the first of them has no number for the model of the second."""
+        self.write(tell=self.tell)
+        self.assertIn("run 0001: complete", self.command()[1])
+        self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
+        self.assertIn("run 0002 goes on at the next call", self.a_week_later()[1])
+        time.sleep(1)  # as above
+        self.assertIn("run 0002: complete", self.a_week_later()[1])
+        self.assertFalse((self.top / "told").exists())
+
+    def test_a_week_that_nobody_ended(self):
+        """The first night left a model, and the Mac was off until the next week."""
+        self.write(tell=self.tell)
+        self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
+        self.command()
+        code, line = self.a_week_later()
+        self.assertIn("run 0002: complete", line, self.printed)
+        self.assertIn("did not end in its week", (self.top / "told").read_text())
+
+    def test_plan_and_download(self):
+        self.assertEqual(self.command("--dry-run")[0], 0)
+        self.write(**{"this-mac": {"disk_gb": 5}})
+        self.assertEqual(self.command("--dry-run")[0], 0)
+        self.assertIn("\n  not in this week, further down in the list: LFM3-1.7B\n", self.printed)
+        self.assertNotIn("LFM3-1.7B_int8", self.printed)  # one name, not a line for each of its rows
+        self.write()
+        self.assertEqual(self.command("--fetch"), (0, "cloud-week: everything is here"))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_wrong_setting_is_one_line(self):
+        self.write(**{"this-mac": {"stat": "01:00"}})
+        for argument in ("--dry-run", "--fetch"):
+            code, line = self.command(argument)
+            self.assertEqual(code, 2)
+            self.assertIn("this-mac has no setting stat", line)
+
+    def test_another_computer_is_one_line(self):
+        with patch.object(this_mac.bench_setup, "check_mac", side_effect=this_mac.bench_setup.Stop("This is not a Mac.")):
+            self.assertEqual(self.command("--dry-run")[0], 2)
+
+
+# the tests of the driver alone are run once, by WeekTest
+for _name in [n for n in dir(WeekTest) if n.startswith("test_")]:
+    setattr(CommandTest, _name, None)
+
+
+class ListTest(unittest.TestCase):
+    def test_the_list_is_what_the_generator_writes(self):
+        self.assertEqual(mac_list.CELLS.read_text(), mac_list.text(),
+                         "run python3 scripts/cloud_week/mac_list.py write")
+
+    def test_every_row_has_a_file(self):
+        anchor, items, catalog = this_mac.read_list(mac_list.CELLS)
+        self.assertEqual(anchor, model_list.MAC_ANCHOR)
+        jobs = model_list.week("mac")["jobs"]
+        self.assertEqual([len(i.rows) for i in items], [len(job["rows"]) for job in jobs])
+        self.assertEqual([sorted(f["sha256"] for f in i.files) for i in items],
+                         [sorted(f["sha256"] for f in job["files"]) for job in jobs])
+        for item in items:
+            self.assertEqual({row.split()[1] for row in item.rows}, set(model_files.RUNTIMES), item.name)
+        self.assertLessEqual(sum(len(i.files) for i in items), sum(len(entries) for entries in catalog.values()))
+
+    def test_what_each_mac_runs(self):
+        """A Mac keeps to its settings, starts at the top, and says of every other model why not."""
+        for size in (8, 16, 24, 48):
+            with self.subTest(size):
+                items = this_mac.read_list(mac_list.CELLS)[1]
+                for item in items:
+                    item.fit(size * mac_list.GIB, mac_list.MEMORY_SHARE)
+                this_mac.cut(items, this_mac.SETTINGS, 1)
+                self.assertTrue(items[0].files)
+                self.assertLessEqual(sum(f["bytes"] for i in items for f in i.files), 200 * GB)
+                self.assertLessEqual(sum(i.minutes() for i in items), 6 * 60)
+                for item in items:
+                    self.assertTrue(item.files or all(map(item.why_not, item.rows)), item.name)
+
+    def test_reasons_in_words(self):
+        self.assertEqual(mac_list.in_words("no-file-with-the-same-bits"), "no file with the same bits")
+        self.assertEqual(mac_list.too_large(5 * GB, 13, 16 * mac_list.GIB),
+                         "too large for this Mac: it holds 13 GB of memory while it runs, 16 GB memory")
+        self.assertEqual(mac_list.too_large(33 * GB, 21, 36 * mac_list.GIB), "")
+
+
+PS = """    1     0 1729:46.44 /sbin/launchd
+ 1067     1 3208:15.98 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer
+  500     1   0:04.10 python3
+  501   500   0:01.00 /bin/bash
+  502   501   0:02.00 yardstick
+99527     1   0:00.11 /Applications/With Space.app/Contents/MacOS/With Space
+"""
+VM = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                  1000.
+Pages active:                                1853980.
+Pages inactive:                              2000.
+Pages speculative:                             300.
+Pages purgeable:                               40.
+"Translation faults":                   252852109367.
+Swapouts:                                    3632707.
+"""
+AGX = """+-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100001464, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ()
+      "IOUserClientCreator" = "pid 1071, runningboardd"
+    }
+
++-o AGXDeviceUserClient  <class AGXDeviceUserClient, id 0x100001512, !registered, !matched, active, busy 0, retain 5>
+    {
+      "AppUsage" = ({"API"="Metal","lastSubmittedTime"=3108610753048541,"accumulatedGPUTime"=35824313663041},{"API"="Metal","lastSubmittedTime"=2364837032345916,"accumulatedGPUTime"=22645750})
+      "IOUserClientCreator" = "pid 1067, WindowServer"
+      "CommandQueueCount" = 2
+    }
+"""
+
+
+class QuietTest(unittest.TestCase):
+    limits = quiet_mac.rules({}, 16)
+
+    def reading(self, **changes):
+        return FakeMac().read()._replace(**changes)
+
+    def test_what_macos_prints(self):
+        table, own = quiet_mac.process_table(PS, 500)
+        self.assertEqual((sorted(table), own), ([1, 1067, 99527], {500, 501, 502}))
+        self.assertAlmostEqual(table[1067][0], 3208 * 60 + 15.98)
+        self.assertEqual((table[1067][1], table[99527][1]), ("WindowServer", "With Space"))
+        gpu = quiet_mac.gpu_table(AGX, {500})
+        self.assertEqual(gpu["0x100001464"], (0.0, "runningboardd"))
+        self.assertAlmostEqual(gpu["0x100001512"][0], 35824.336308791)
+        self.assertEqual(sorted(quiet_mac.gpu_table(AGX, {1067})), ["0x100001464"])
+        self.assertEqual(quiet_mac.memory_table(VM), (16384 * 3340, 16384 * 3632707))
+
+    def test_load(self):
+        before = self.reading(ticks=(2 ** 32 - 100, 50, 7, 0), own=3.0, cpu={5: (10.0, "a"), 6: (50.0, "gone")})
+        after = before._replace(awake=before.awake + 10, clock=before.clock + 70, ticks=(1900, 550, 900, 0), own=8.0,
+                                cpu={5: (14.0, "a"), 8: (6.0, "MTLCompilerService"), 9: (3.0, "new")})
+        seen = quiet_mac.load(before, after)
+        # 25 s of processor time over the wrap of the counter, 5 s of them ours and 6 s a helper's
+        self.assertAlmostEqual(seen.cores, 1.4)
+        self.assertEqual(seen.programs, [("a", 0.4), ("new", 0.3)])
+        self.assertAlmostEqual(seen.slept, 60)
+        self.assertIsNone(quiet_mac.load(before._replace(gpu={}), after._replace(gpu={})).gpu_percent)
+
+    def test_reasons_to_wait(self):
+        mac = FakeMac()
+        before = mac.read()
+        mac.sleep(30)
+        now = mac.read()
+        seen = quiet_mac.load(before, now)
+        self.assertEqual(quiet_mac.not_yet(seen, now, self.limits, 20 * GB), [])
+        for change, words in (({"heat": 1}, "hot"), ({"mains": False}, "battery"), ({"low_power": True}, "Low Power"),
+                              ({"idle": 119.0}, "keyboard"), ({"backup": True}, "Time Machine"),
+                              ({"pressure": 2}, "memory is short"), ({"available": 19 * GB}, "19.0 GB of memory")):
+            with self.subTest(change):
+                reason, = quiet_mac.not_yet(seen, now._replace(**change), self.limits, 20 * GB)
+                self.assertIn(words, reason)
+        self.assertIn("0.6 processor cores", quiet_mac.not_yet(seen._replace(cores=0.6), now, self.limits)[0])
+        self.assertIn("3 % of the GPU", quiet_mac.not_yet(seen._replace(gpu_percent=3), now, self.limits)[0])
+
+    def test_reasons_to_throw_a_launch_away(self):
+        before = self.reading()
+        after = before._replace(awake=before.awake + 10, clock=before.clock + 10)
+        self.assertEqual(quiet_mac.disturbed(before, after, self.limits), [])
+        for change, words in (({"ticks": (2900 + before.ticks[0], 0, 0, 0)}, "2.9 processor cores"),
+                              ({"gpu": {"0x1": (0.6, "Game")}}, "6 % of the GPU (Game 6.0 %)"),
+                              ({"swapped": 5 * 10 ** 8}, "moved 500 MB"), ({"clock": before.clock + 60}, "slept for 50 s"),
+                              ({"mains": False}, "cable"), ({"low_power": True}, "Low Power")):
+            with self.subTest(change):
+                reason, = quiet_mac.disturbed(before, after._replace(**change), self.limits)
+                self.assertIn(words, reason)
+        self.assertEqual(quiet_mac.disturbed(before, after._replace(swapped=5 * 10 ** 7), self.limits), [])
+        # touching the Mac during a launch does not spoil it by itself
+        self.assertEqual(quiet_mac.disturbed(before, after._replace(idle=1.0), self.limits), [])
+
+    def test_the_line_follows_the_size_of_the_mac(self):
+        self.assertEqual([quiet_mac.rules({}, n)["drop_cpu_cores"] for n in (4, 8, 10, 16)], [1.0, 1.0, 1.25, 2.0])
+        self.assertEqual(quiet_mac.rules({"drop_cpu_cores": 3}, 16)["drop_cpu_cores"], 3)
+
+    def test_what_macos_says(self):
+        said = {"pmset -g batt": "Now drawing from 'Battery Power'\n -InternalBattery-0 81%", "pmset -g": " lowpowermode 1",
+                "vm_stat": VM, "ps -Axo pid=,ppid=,time=,comm=": PS, "ioreg -r -c AGXDeviceUserClient -w0": AGX,
+                "notifyutil -g com.apple.system.thermalpressurelevel": "com.apple.system.thermalpressurelevel level 2",
+                "sysctl -n kern.memorystatus_vm_pressure_level": "2", "tmutil status": "Backup session status:\n Running = 1;",
+                "ioreg -c IOHIDSystem -r -d 1 -w0": '  "HIDIdleTime" = 7000000000'}
+        mac = quiet_mac.Mac.__new__(quiet_mac.Mac)
+        mac.say, mac.ticks, mac.used = (lambda *words: said[" ".join(words)]), (lambda: (0, 0, 0, 0)), (lambda pid: 0.0)
+        now = mac.read()
+        self.assertEqual((now.mains, now.low_power, now.heat, now.pressure, now.idle, now.backup), (False, True, 2, 2, 7, True))
+        said.update({"pmset -g batt": "Now drawing from 'AC Power'\n", "pmset -g": " lowpowermode 0", "tmutil status": "Running = 0;"})
+        now = mac.read()
+        self.assertEqual((now.mains, now.low_power, now.backup), (True, False, False))
+
+    @unittest.skipUnless(sys.platform == "darwin", "reads a Mac")
+    def test_this_mac(self):
+        reading = quiet_mac.Mac().read()
+        self.assertGreater(reading.available, 0)
+        self.assertGreater(len(reading.cpu), 10)
+        self.assertTrue(reading.gpu)
+
+    @unittest.skipUnless(sys.platform == "darwin", "reads a Mac")
+    def test_an_engine_that_ended_is_not_another_program(self):
+        """Its processor time is in no list of processes any more; counted as somebody else's it would spoil the launch."""
+        mac = quiet_mac.Mac()
+        burn = f"{sys.executable} -c 'import time\nwhile time.process_time() < 1: pass'"
+        before = mac.read()
+        with subprocess.Popen(["bash", "-c", f"{burn}; echo; sleep 5"], stdout=subprocess.PIPE) as runner:
+            runner.stdout.readline()
+            self.assertGreater(mac.read().own - before.own, 0.9)
+            runner.kill()
+
+
+# Stand-ins for the three programs that hold a schedule. Each keeps its state in $STATE and logs its calls there.
+HOLDERS = {
+    "launchctl": r"""echo "launchctl $*" >> "$STATE/calls"
+case "$1" in
+  bootstrap) [ -e "$STATE/refuse" ] && { echo "Bootstrap failed: 125"; exit 125; }; cp "$3" "$STATE/loaded" ;;
+  bootout) rm "$STATE/loaded" 2>/dev/null || exit 3 ;;
+  print) [ -e "$STATE/loaded" ] || exit 113; printf '\truns = 4\n\tlast exit code = 1\n' ;;
+esac""",
+    "systemctl": r"""echo "systemctl $*" >> "$STATE/calls"
+case "$2" in
+  show-environment) [ ! -e "$STATE/no-systemd" ] ;;
+  enable) [ ! -e "$STATE/refuse" ] || { echo "Unit is bad"; exit 1; } ;;
+  show) echo 0 ;;
+esac""",
+    "crontab": r"""if [ "$1" = -l ]; then cat "$STATE/crontab" 2>/dev/null || { echo "no crontab for you"; exit 1; }; exit; fi
+cat > "$STATE/new" && mv "$STATE/new" "$STATE/crontab" """,
+}
+
+
+class ScheduleTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.top = Path(temp.name).resolve()
+        (self.top / "bin").mkdir()
+        for name, body in HOLDERS.items():
+            (self.top / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
+            (self.top / "bin" / name).chmod(0o755)
+        self.settings = self.top / "my week.json"
+        self.settings.write_text('{"this-mac": {"start": "02:30"}}')
+        change = patch.dict(os.environ, {"HOME": str(self.top), "STATE": str(self.top), "HF_TOKEN": "secret",
+                                         "PATH": f"{self.top / 'bin'}:/usr/bin:/bin"})
+        change.start()
+        self.addCleanup(change.stop)
+        for name in schedule.CARRIED[1:] + ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):
+            os.environ.pop(name, None)
+
+    def do(self, word, platform="linux"):
+        out = io.StringIO()
+        with patch.object(schedule.sys, "platform", platform), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(out):
+            code = schedule.main([word, "--settings", str(self.settings)])
+        self.assertNotIn("secret", out.getvalue())
+        return code, out.getvalue()
+
+    def test_a_mac(self):
+        self.assertEqual(self.do("--schedule-status", "darwin"), (1, "There is no schedule.\n"))
+        self.assertEqual(self.do("--remove-schedule", "darwin"), (0, "There was no schedule.\n"))
+        for _ in range(2):  # a second time replaces the first
+            code, said = self.do("--install-schedule", "darwin")
+            self.assertEqual(code, 0, said)
+        file = self.top / "Library/LaunchAgents/com.edge-llm-bench.cloud-week.plist"
+        self.assertIn(str(file), said)
+        self.assertIn("at 02:30", said)
+        self.assertIn("pmset repeat wakeorpoweron MTWRFSU 02:25:00", said)
+        agent = plistlib.loads(file.read_bytes())
+        self.assertEqual(agent["ProgramArguments"],
+                         [str(schedule.ROOT / "bench"), "cloud-week", "--settings", str(self.settings)])
+        self.assertEqual((agent["StartCalendarInterval"], agent["ProcessType"], agent["RunAtLoad"]),
+                         ({"Hour": 2, "Minute": 30}, "Interactive", False))
+        self.assertEqual(sorted(agent["EnvironmentVariables"]), ["EDGE_LLM_BENCH_SCHEDULED", "PATH"])
+        self.assertIn("started 4 times since the last login, last exit code 1", self.do("--schedule-status", "darwin")[1])
+        self.assertIn("one repeating wake-up: this command replaces one of your own", said)
+        repo = model_list.week("mac")["jobs"][0]["files"][0]["repo"]
+        model = self.top / ".cache/huggingface/hub" / ("models--" + repo.replace("/", "--"))
+        (model / "blobs").mkdir(parents=True)
+        (model / "blobs/x").write_bytes(b"x" * 10 ** 8)
+        said = self.do("--remove-schedule", "darwin")[1]
+        self.assertIn("sudo pmset repeat cancel", said)
+        self.assertIn(f"Still on the disk, 0.1 GB: the model files of the list. Other programs may use them too. To delete:\n  rm -r {model}\n", said)
+        self.assertFalse(file.exists() or (self.top / "loaded").exists())
+
+    def test_a_mac_that_refuses(self):
+        (self.top / "refuse").touch()
+        code, said = self.do("--install-schedule", "darwin")
+        self.assertEqual(code, 2)
+        self.assertIn("Log in at this Mac's own screen", said)
+        self.assertEqual(list((self.top / "Library/LaunchAgents").iterdir()), [])
+        (self.top / "refuse").unlink()
+        self.assertEqual(self.do("--install-schedule", "darwin")[0], 0)
+        file, = (self.top / "Library/LaunchAgents").iterdir()
+        before = file.read_text()
+        self.settings.write_text('{"this-mac": {"start": "04:00"}}')
+        (self.top / "refuse").touch()
+        self.assertEqual(self.do("--install-schedule", "darwin")[0], 2)
+        self.assertEqual(file.read_text(), before)  # a refused change leaves the schedule that was there
+
+    def test_folders_macos_guards(self):
+        with patch.object(schedule, "ROOT", self.top / "Documents/bench"):
+            self.assertIn("This checkout lies in ~/Documents", self.do("--install-schedule", "darwin")[1])
+
+    def test_systemd(self):
+        code, said = self.do("--install-schedule")
+        self.assertEqual(code, 0, said)
+        units = self.top / ".config/systemd/user"
+        timer = units / "edge-llm-bench-cloud-week.timer"
+        service = (units / "edge-llm-bench-cloud-week.service").read_text()
+        self.assertIn("OnCalendar=*-*-* 02:30:00\nPersistent=true", timer.read_text())
+        self.assertIn(f'ExecStart="{schedule.ROOT / "bench"}" "cloud-week" "--settings" "{self.settings}"', service)
+        self.assertIn('Environment="EDGE_LLM_BENCH_SCHEDULED=1"', service)
+        if shutil.which("systemd-analyze", path="/usr/bin:/bin"):  # the real reader of these two files
+            checked = subprocess.run(["systemd-analyze", "verify", "--user", "--man=no", str(timer)],
+                                     capture_output=True, text=True)
+            self.assertNotIn("edge-llm-bench", checked.stderr)
+        self.assertEqual(self.do("--schedule-status")[0], 0)
+        self.assertEqual(self.do("--remove-schedule")[0], 0)
+        self.assertEqual(list(units.iterdir()), [])
+        self.assertEqual(self.do("--schedule-status")[0], 1)
+        self.assertEqual(self.do("--install-schedule")[0], 0)
+        before = timer.read_text()
+        self.settings.write_text('{"this-mac": {"start": "04:00"}}')
+        (self.top / "refuse").touch()
+        self.assertEqual(self.do("--install-schedule")[0], 2)
+        self.assertEqual(timer.read_text(), before)
+        self.assertEqual(self.do("--remove-schedule")[0], 0)
+        self.assertEqual(self.do("--install-schedule")[0], 2)
+        self.assertEqual(list(units.iterdir()), [])
+
+    def test_cron(self):
+        (self.top / "no-systemd").touch()
+        (self.top / "crontab").write_text("0 4 * * * my own line\n")
+        for _ in range(2):
+            self.assertEqual(self.do("--install-schedule")[0], 0)
+        lines = (self.top / "crontab").read_text().splitlines()
+        self.assertEqual((len(lines), lines[0]), (2, "0 4 * * * my own line"))
+        self.assertTrue(lines[1].startswith(f"30 2 * * * cd {schedule.ROOT} && "))
+        self.assertIn(f"cloud-week --settings '{self.settings}' >> ", lines[1])
+        self.assertEqual(self.do("--schedule-status")[0], 0)
+        self.assertEqual(self.do("--remove-schedule")[0], 0)
+        self.assertEqual((self.top / "crontab").read_text(), "0 4 * * * my own line\n")
+        self.assertEqual(self.do("--remove-schedule"), (0, "There was no schedule.\n"))
+
+    def test_settings_first(self):
+        self.settings.unlink()
+        self.assertEqual(self.do("--install-schedule")[0], 2)
+        self.settings.write_text('{"this-mac": {"start": "2:30"}}')
+        self.assertIn("a time like 01:00", self.do("--install-schedule")[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -40,6 +40,11 @@ Pods/
 # Per-instance results — keep raw/ structure but ignore device-private dumps unless contributed via PR
 results/raw/local-*
 
+# ./bench cloud-week: your settings name your project and bucket, the results hold speeds
+cloud-week.json
+cloud-week-results/
+cloud-week-news.txt
+
 # Editor
 .vscode/
 .idea/
@@ -66,7 +71,7 @@ results/raw/**/pulled/
 !results/raw/**/*.log
 android/bin/
 windows/bin/
-results/raw/*/ddp-raw/
+results/raw/**/ddp-raw/
 # DDP: a Device Run execution's own logcat.txt (ddp/<session>/<job>/execution-<id>/logcat.txt, the unit's whole
 # log, lines outside the runs included) stays on disk and out of every commit, as d6077c6b and the earlier DDP
 # campaigns kept it out by hand (f231ad66 scrubs every pulled logcat, the original bytes in ddp-raw/); each run's
