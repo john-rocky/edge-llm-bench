@@ -26,8 +26,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TABLE = ".github/tests.tsv"
 WORKFLOW = ".github/workflows/data-pipeline.yml"
 NO_JOB = "none"
-# The tests of one job may take this long by the table, so that a job stays far from ten minutes on a slow day.
-JOB_SECONDS = 360
+# By the table the tests of a job that GitHub stops after 15 minutes may take this long, and those of a job with another limit as much
+# of theirs: the rest is for a slow day.
+JOB_SECONDS = 480
 START = f"      # the tests of {TABLE}, written by scripts/every_test_runs.py --write"
 END = "      # end of the tests"
 SUFFIXES = (".py", ".sh", ".swift", ".kt", ".java", ".js", ".mjs", ".ps1")
@@ -141,9 +142,11 @@ def check(root):
                      if row.job != NO_JOB and (row.job, row.command) not in steps and written == workflow]
     for job, text in job_texts(workflow).items():
         seconds = sum(row.seconds for row in rows if row.job == job)
-        if seconds > JOB_SECONDS:
-            problems.append(f"{TABLE}: the tests of job {job} take {seconds} s, more than {JOB_SECONDS}: move some to another job")
-        if START in text and not re.search(r"^    timeout-minutes: \d+", text, re.M):
+        minutes = re.search(r"^    timeout-minutes: (\d+)", text, re.M)
+        most = JOB_SECONDS * int(minutes[1]) // 15 if minutes else JOB_SECONDS
+        if seconds > most:
+            problems.append(f"{TABLE}: the tests of job {job} take {seconds} s, more than {most}: move some to another job")
+        if START in text and not minutes:
             problems.append(f"{WORKFLOW}: job {job} needs timeout-minutes: without it a test that hangs is red after six hours")
     return rows, problems
 

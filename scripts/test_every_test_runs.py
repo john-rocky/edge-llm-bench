@@ -156,6 +156,9 @@ class Repository(unittest.TestCase):
     def test_the_time_of_a_job(self):
         self.change(every_test_runs.TABLE, "first\t3", f"first\t{every_test_runs.JOB_SECONDS + 1}")
         self.refused("the tests of job first take")
+        # a job that may run twice as long holds twice as much
+        self.put(every_test_runs.WORKFLOW, WORKFLOW.replace("timeout-minutes: 15", "timeout-minutes: 30", 1))
+        self.assertEqual(self.call("--write"), 0, self.said)
         self.put(every_test_runs.TABLE, TABLE)
         self.put(every_test_runs.WORKFLOW, WORKFLOW.replace("    timeout-minutes: 15\n", "", 1))
         self.refused("job first needs timeout-minutes", args=["--write"])

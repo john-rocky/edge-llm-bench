@@ -58,9 +58,6 @@ jobs:
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
-      - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
-        if: ${{ !cancelled() }}
-        run: python scripts/test_track.py
       - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
         if: ${{ !cancelled() }}
         run: python scripts/model_bits_selftest.py
@@ -273,6 +270,9 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_track.py
       - name: a row whose model file is not here is left out, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_rows_without_file.py
@@ -315,6 +315,9 @@ jobs:
       - name: switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/switches_selftest.py
+      - name: a request to move a pin, from the release to the patch
+        if: ${{ !cancelled() }}
+        run: python scripts/version_trigger_selftest.py
       # end of the tests
 
   page-job-selftest:
@@ -530,9 +533,6 @@ jobs:
       - name: which runtimes have a newer release, and where it is looked for (made-up answers; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_release_watch.py
-      - name: a request to move a pin, from the release to the patch
-        if: ${{ !cancelled() }}
-        run: python scripts/version_trigger_selftest.py
       - name: how a firing of the weekly job begins, on the newest main (its own small checkout and origin; no phone, no network)
         if: ${{ !cancelled() }}
         run: python scripts/dashboard_job_forward_selftest.py

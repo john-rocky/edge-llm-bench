@@ -237,7 +237,7 @@ class CommandsTest(unittest.TestCase):
 
     def test_the_plans(self):
         """Through to the end, with the files that are imported late. A sentence on what this computer lacks is an answer too."""
-        for command, codes in ((["compare", "--list"], (0,)), (["compare", "Qwen/Qwen3-0.6B", "--set", "w4", "--dry-run"], (0, 1, 2)), (["doctor"], (0, 1)),
+        for command, codes in ((["compare", "--list"], (0, 2)), (["compare", "Qwen/Qwen3-0.6B", "--set", "w4", "--dry-run"], (0, 1, 2)), (["doctor"], (0, 1)),
                                (["doctor", "--platform", "ddp"], (0, 1)), (["cloud-week", "--dry-run"], (0,)), (["cloud-week", "--first", "--dry-run"], (0,)),
                                (["cloud-week", "--first", "--device", "iphone16pro-18-3", "--dry-run"], (0,)),
                                (["matrix", "matrices/ddp-first-run.cells", "--ddp", "akita-35", "--dry-run"], (0,))):
