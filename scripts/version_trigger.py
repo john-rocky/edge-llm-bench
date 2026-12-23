@@ -3,10 +3,12 @@
 
 import argparse
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 import hashlib
 from http.client import HTTPException
 import io
+import itertools
 import fcntl
 import json
 import os
@@ -20,6 +22,8 @@ import sys
 import tarfile
 import tempfile
 import textwrap
+import threading
+import time
 
 sys.dont_write_bytecode = True
 
@@ -60,6 +64,8 @@ LOCAL_GIT_VARIABLES = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CO
                        "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
                        "GIT_SHALLOW_FILE", "GIT_COMMON_DIR")
 RED = 3     # apply's exit code when the checks do not carry the part
+STEP_TIMEOUT = 3600     # seconds a step of the checks may take: some take minutes alone and many times that on a full computer
+AGAIN = 2   # how often a check that is red with a part alone is run again before it counts against the part
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError,
           subprocess.SubprocessError)
 
@@ -68,8 +74,8 @@ class Red(Exception):
     """The checks do not carry the part that was asked for."""
 
 
-def git(root, *args):
-    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+def git(root, *args, stdin=None):
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, input=stdin)
     require(result.returncode == 0, result.stderr.decode(errors="replace").strip()
             or f"git {args[0]} exited {result.returncode}")
     return result.stdout
@@ -599,81 +605,318 @@ def workflow_steps(path):
         yield job, body
 
 
-def run_checks(root, workflow, timeout, log=None, temp_parent=None, fresh_from=None):
-    """Run the workflow's steps in ROOT. With fresh_from (the repository that holds ROOT's commit), each
-    job runs in a new clone of that commit instead (its own files, index, config, refs and hooks), as CI
-    starts every job from a fresh checkout."""
-    require(timeout > 0, "step timeout must be positive")
-    steps = list(workflow_steps(workflow))
-    start = revision(root, "HEAD") if fresh_from else None
-    passed = failed = 0
-    lines, failed_steps, unfinished = [], [], []
-    with tempfile.TemporaryDirectory(prefix="version-trigger-checks-", dir=temp_parent) as temp:
-        temp = Path(temp).resolve()
-        bin_dir = temp / "bin"
-        bin_dir.mkdir()
-        for name in ("python", "python3"):
-            (bin_dir / name).symlink_to(Path(sys.executable).resolve())
-        current, cwd = None, root
-        for number, (job, step) in enumerate(steps):
-            if job != current:
-                current = job
-                if fresh_from:
-                    if cwd != root:
-                        shutil.rmtree(cwd)  # one checkout at a time: each holds every raw record
-                    cwd = temp / f"job-{number}"
-                    git(temp, "clone", "-q", "--shared", "--no-checkout", str(fresh_from), str(cwd))
-                    git(cwd, "checkout", "-q", "--detach", start)
-                runner_temp = temp / f"runner-{number}"
-                runner_temp.mkdir()
-                step_temp = temp / f"tmp-{number}"
-                step_temp.mkdir()
-                env = dict(os.environ, RUNNER_TEMP=str(runner_temp), TMPDIR=str(step_temp),
-                           PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
-            # A job started in the background (nohup, a host queue) inherits SIGINT ignored, which bash
-            # cannot undo and which fails the release tests' interrupt case; CI steps start with the default.
-            with subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step],
-                                  cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  start_new_session=True,
-                                  preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)) as process:
-                try:
-                    output, _ = process.communicate(timeout=timeout)
-                    status = "PASS" if process.returncode == 0 else f"FAIL({process.returncode})"
-                except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    output, _ = process.communicate()
-                    status = "FAIL(timeout)"
-            passed += status == "PASS"
-            failed += status != "PASS"
-            title = (step.splitlines() or [''])[0][:110]
-            lines.append(f"{status} {title}")
-            if status != "PASS":
-                failed_steps.append(title)
-                if status == "FAIL(timeout)":
-                    unfinished.append(title)
-                # The step's own output is indented, so none of its lines reads as a step result.
-                lines.extend("    " + line[:400] for line in output.decode(errors="replace").splitlines()[-12:])
-    total = passed + failed
-    lines.append(f"checks: {passed} passed, {failed} failed, {total} total")
-    report = "\n".join(lines) + "\n"
-    print(report, end="")
-    if log:
-        log.write_text(report, encoding="utf-8")
-    return dict(passed=passed, failed=failed, total=total, log=log.name if log else None,
-                failed_steps=failed_steps, **({"unfinished": unfinished} if unfinished else {}))
+RUNNING = set()     # the steps that run now
 
 
-def check_tree(scratch, ref, directory, folder, part):
-    worktree = (directory / f"check-{part}").resolve()
-    git(scratch, "worktree", "add", "-q", "--detach", str(worktree), ref)
+def end_step(process):
     try:
-        return run_checks(worktree, worktree / ".github/workflows/data-pipeline.yml", 1800,
-                          folder / f"checks-{part}.txt", temp_parent=directory, fresh_from=scratch)
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def run_step(step, cwd, env, timeout):
+    """One step as CI starts it -> (PASS, FAIL(its exit code) or FAIL(timeout), its output)."""
+    # A job started in the background (nohup) inherits SIGINT ignored, which bash
+    # cannot undo and which fails the release tests' interrupt case; CI steps start with the default.
+    with subprocess.Popen(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step],
+                          cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          start_new_session=True,
+                          preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)) as process:
+        RUNNING.add(process)
+        try:
+            output, _ = process.communicate(timeout=timeout)
+            return "PASS" if process.returncode == 0 else f"FAIL({process.returncode})", output
+        except subprocess.TimeoutExpired:
+            end_step(process)
+            output, _ = process.communicate()
+            return "FAIL(timeout)", output
+        finally:
+            RUNNING.discard(process)
+
+
+def red_lines(output):
+    """What the report keeps of a red step: its lines that begin with FAIL or ERROR, wherever they stand, and its last twelve,
+    indented, so that none of them reads as a step's result."""
+    lines = output.decode(errors="replace").splitlines()
+    named = [line for line in lines[:-12] if re.match(r"\s*(FAIL|ERROR)\b", line)]
+    return ["    " + line[:400] for line in named[:12] + lines[-12:]]
+
+
+def cases(status, output):
+    """The cases that a red step names, counted: what stands behind FAIL, FAILED or ERROR at the start of a line, without what differs
+    from run to run (the values in brackets, paths, numbers that stand alone). None when it names none, or when a time limit or an
+    exception ended it: what it did not come to is not known then."""
+    lines = output.decode(errors="replace").splitlines()
+    crash = max((n for n, line in enumerate(lines) if line.startswith("Traceback (most recent call last):")), default=len(lines))
+    ended = crash == len(lines) or any(re.match(r" {0,2}(\d+ )?(ok\b|pass|fail|ran \d)", line, re.I) for line in lines[crash:])
+    found = Counter()
+    for line in lines if ended and status != "FAIL(timeout)" else []:
+        said = re.match(r"\s*(?:FAIL(?:ED)?|ERROR)\b:?\s+(.+)", line)
+        test = said and re.match(r"\w+ \([A-Za-z_]\w*(\.\w+)+\)", said[1])      # unittest: the test and its class
+        if test:
+            found[test[0]] += 1
+        elif said:
+            name = re.split(r"(?:^|\s+)[(\[{]|: got\b", said[1])[0]
+            name = re.sub(r"(?<![\w.-])\d+(?:[.,]\d+)*(?![\w-])", "#", re.sub(r"(?<![\w.])/[^\s,;:)'\"]+", "<path>", name)).strip()
+            found.update([name] if name else [])
+    return found or None
+
+
+def in_order(steps):
+    """STEPS [(job, script)] as lists of their numbers: the steps of a list run one after the other, the lists side by side. A job
+    that looks at what its steps did to the checkout (git diff) is one list. In every other job the steps that name $RUNNER_TEMP
+    are one, as a later one takes what an earlier one put there, and each other step is a list of its own."""
+    jobs, lists = defaultdict(list), []
+    for number, (job, _) in enumerate(steps):
+        jobs[job].append(number)
+    for numbers in sorted(jobs.values(), key=len, reverse=True):      # the job with the most steps takes longest: it begins first
+        shared = [n for n in numbers if "RUNNER_TEMP" in steps[n][1]]
+        if any("git diff" in steps[n][1] for n in numbers):
+            shared = numbers
+        lists += ([shared] if shared else []) + [[n] for n in numbers if n not in shared]
+    return lists
+
+
+RECORDS = threading.Lock()
+
+
+def check_out(clone, commit, beside):
+    """COMMIT's files in a new clone, HEAD on it. The raw records are most of a checkout and no step writes into one: every checkout has
+    them as hard links to one copy in the folder BESIDE, so that eighteen checkouts cost little more than one (written_records)."""
+    git(clone, "config", "core.trustctime", "false")      # each new link to a record changes its ctime
+    git(clone, "update-ref", "--no-deref", "HEAD", commit)
+    records = subprocess.run(["git", "-C", str(clone), "rev-parse", "-q", "--verify", f"{commit}:results/raw"],
+                             capture_output=True, text=True)
+    if records.returncode:
+        git(clone, "reset", "-q", "--hard")
+        return
+    copy = beside / f"records-{records.stdout.strip()}"
+    index = Path(f"{copy}.index")
+
+    def fill():
+        # git keeps what it knows of a file (its size and time) in the index: with the first one's it does not read the records again
+        if index.exists():
+            shutil.copyfile(index, clone / ".git/index")
+        git(clone, "read-tree", *(["-m"] if index.exists() else []), "HEAD")
+        for folder, _, names in os.walk(copy):
+            here = clone / os.path.relpath(folder, copy)
+            here.mkdir(parents=True, exist_ok=True)
+            for name in names:
+                os.link(os.path.join(folder, name), here / name)
+        git(clone, "checkout-index", "-q", "--stdin", stdin=git(clone, "ls-files", "--deleted"))
+        require(not git(clone, "status", "--porcelain"), f"the checkout in {clone} is not {commit}")
+    with RECORDS:
+        first = not index.exists()
+        if first:
+            copy.mkdir()
+            git(clone, "read-tree", "HEAD")
+            git(clone, "--work-tree", str(copy), "checkout-index", "-q", "--stdin", stdin=git(clone, "ls-files", "results/raw"))
+            write_json(Path(f"{copy}.json"), stamps(copy))
+            fill()
+            shutil.copyfile(clone / ".git/index", index)
+    if not first:
+        fill()
+
+
+def stamps(folder):
+    """{file: its size and the time it was written}"""
+    return {os.path.relpath(path, folder): [info.st_size, info.st_mtime_ns]
+            for here, _, names in os.walk(folder) for path in (os.path.join(here, name) for name in names) for info in [os.stat(path)]}
+
+
+def written_records(beside):
+    """The raw records that a step wrote into: they are the same files in every checkout (check_out), so what ran beside it read them."""
+    return sorted({name for known in beside.glob("records-*.json") for before, now in [(read_json(known), stamps(known.with_suffix("")))]
+                   for name in before.keys() | now.keys() if before.get(name) != now.get(name)})
+
+
+class Tree:
+    """The checks of one tree: the workflow's steps, each with the place it runs in, its result and its output."""
+
+    def __init__(self, name, workflow, temp, root=None, fresh=None):
+        self.name, self.temp, self.root, self.fresh = name, Path(temp).resolve(), root, fresh
+        self.steps = list(workflow_steps(workflow))
+        self.lists, self.places, self.done = in_order(self.steps), {}, {}
+        self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
+        self.known = {}     # main: the cases of a step that is red without the part each time (cases)
+        self.bin = self.temp / "bin"
+        self.bin.mkdir()
+        for python in ("python", "python3"):
+            (self.bin / python).symlink_to(Path(sys.executable).resolve())
+
+    def place(self, job):
+        """Where JOB runs: with fresh (the repository, the commit) in a new clone of that commit (its own files, index, config, refs
+        and hooks), as CI starts every job from a fresh checkout; else in root."""
+        folder = self.temp / f"job-{job}"
+        folder.mkdir()
+        cwd = self.root
+        if self.fresh:
+            repository, commit = self.fresh
+            cwd = folder / "checkout"
+            git(folder, "clone", "-q", "--shared", "--no-checkout", str(repository), str(cwd))
+            check_out(cwd, commit, self.temp.parent)
+        (folder / "runner").mkdir()
+        self.places[job] = cwd, dict(os.environ, RUNNER_TEMP=str(folder / "runner"),
+                                     PATH=str(self.bin) + os.pathsep + os.environ.get("PATH", ""))
+
+    def run(self, number, timeout, name=""):
+        """Run one step, with a temporary folder of its own -> its result, which is also kept in what the step said."""
+        job, step = self.steps[number]
+        cwd, env = self.places[job]
+        own = self.temp / f"tmp-{number}{name}"
+        own.mkdir()
+        began = time.monotonic()
+        status, output = run_step(step, cwd, dict(env, TMPDIR=str(own)), timeout)
+        self.said[number].append(status)
+        if self.name:       # several trees: what has ended is said at once, the reports come at the end
+            print(f"{self.name}: {status} in {time.monotonic() - began:.0f} s: {title(step)}", flush=True)
+        return status, output
+
+    def once_more(self, number, timeout):
+        """Main: a step that is red here and with a part runs again by itself, where it ran, before the part is compared with it. Green
+        now, it counts as green here: a time limit met on a busy computer must not hide what the part breaks. Red again, it is red
+        without the part, with the cases that both runs name."""
+        first = self.done[number]
+        again = self.run(number, timeout, "-again")
+        self.lines[number] += [f"again: {again[0]} {title(self.steps[number][1])}",
+                               *red_lines(first[1] if again[0] == "PASS" else again[1])]
+        if again[0] == "PASS":
+            self.done[number] = again
+        else:
+            before, now = cases(*first), cases(*again)
+            self.known[number] = before & now if before and now else None
+
+    def run_again(self, number, main, timeout):
+        """What is red with a part and not on MAIN, a step or, in a step that is red there too, cases that main does not name, runs
+        again by itself where it ran, with what the steps before it made there, at most AGAIN times. Only a run with the part that
+        is green, or red in no other case than main, takes it off: a case may have another name in every run. When it stays,
+        main's step runs once more if it ran only once: for the report alone. -> (whether it counts against the part, what each
+        run said, lines for the report)."""
+        step, known, lines = title(self.steps[number][1]), main.known.get(number), []
+        left = new = cases(*self.done[number]) - known if known else Counter([step])
+        for i in range(AGAIN):
+            status, output = self.run(number, timeout, f"-again-{i}")
+            lines += [f"again with it: {status} {step}", *(red_lines(output) if status != "PASS" else [])]
+            named = cases(status, output) if known and status != "PASS" else None
+            if status == "PASS" or named and not named - known:
+                left = Counter()
+                break
+            left = left & (named - known) or named - known if named else left
+            if status == "FAIL(timeout)":
+                break       # by itself, and cut off all the same: one more run would only take as long again
+        if left and len(main.said[number]) == 1:
+            status, output = main.run(number, timeout, "-after")
+            lines += [f"again without it: {status} {step}", *(red_lines(output) if status != "PASS" else [])]
+        said = {"with it": self.said[number], "without it": list(main.said[number])}
+        return bool(left), dict(step=step, **({"cases": sorted((left or new).elements())} if known else {}), **said), lines
+
+    def report(self, timeout, log=None, main=None):
+        """What the steps said, in the workflow's order. With MAIN (the checks of the tree without the part, once_more behind it) what
+        is red here alone runs again (run_again): what stays stands under "new_failures", what was not red every time under
+        "unsteady", and a step that is red on main too and whose cases cannot be compared under "untold"."""
+        lines, failed, unfinished, unsteady, new, untold = [], [], [], [], [], []
+        for number, (_, step) in enumerate(self.steps):
+            status, output = self.done[number]
+            there = main.done[number][0] if main and number < len(main.steps) and main.steps[number] == self.steps[number] else None
+            if status == "FAIL(timeout)" and there not in (None, "PASS"):      # the time limit hid its cases
+                status, output = self.done[number] = self.run(number, timeout, "-again")
+            lines.append(f"{status} {title(step)}")
+            if status == "PASS":
+                lines.extend(self.lines[number])
+                if "PASS" != self.said[number][0]:
+                    unsteady.append({"step": title(step), "with it" if main else "without it": self.said[number]})
+                continue
+            failed.append(title(step))
+            if status == "FAIL(timeout)":
+                unfinished.append(title(step))
+            lines.extend(red_lines(output) + self.lines[number])
+            if main and there is None:
+                new.append(title(step))
+            elif main and there != "PASS" and not (main.known[number] and cases(status, output)):
+                untold.append(title(step))
+            elif main and (there == "PASS" or cases(status, output) - main.known[number]):
+                counts, row, more = self.run_again(number, main, timeout)
+                lines.extend(more)
+                if counts:
+                    new += [f"{row['step']}: {case}" for case in row["cases"]] if "cases" in row else [row["step"]]
+                else:
+                    unsteady.append(row)
+        total = len(self.steps)
+        lines.append(f"checks: {total - len(failed)} passed, {len(failed)} failed, {total} total")
+        text = "\n".join(lines) + "\n"
+        print(text, end="", flush=True)
+        if log:
+            log.write_text(text, encoding="utf-8")
+        return dict(passed=total - len(failed), failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
+                    **({"new_failures": new} if main else {}),
+                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold)) if rows})
+
+
+def title(step):
+    return (step.splitlines() or [''])[0][:110]
+
+
+def run_trees(trees, timeout, at_once=1):
+    """Run the checks of all TREES, AT_ONCE steps at a time over all of them. However it ends, no step is left running."""
+    ended, waiting = threading.Event(), []
+
+    def one_after_the_other(tree, numbers, place):
+        place.result()
+        for number in numbers:
+            if ended.is_set():
+                return
+            tree.done[number] = tree.run(number, timeout)
+    pool = ThreadPoolExecutor(at_once)
+    try:
+        # the clones stand in the line before every step, so that a step never waits for a clone that waits for a step
+        places = {(tree.name, job): pool.submit(tree.place, job) for tree in trees for job in dict.fromkeys(job for job, _ in tree.steps)}
+        waiting += places.values()
+        for lists in itertools.zip_longest(*(tree.lists for tree in trees)):
+            waiting += [pool.submit(one_after_the_other, tree, numbers, places[tree.name, tree.steps[numbers[0]][0]])
+                        for tree, numbers in zip(trees, lists) if numbers]
+        for one in waiting:
+            one.result()
     finally:
-        git(scratch, "worktree", "remove", "--force", str(worktree))
+        ended.set()
+        pool.shutdown(wait=False, cancel_futures=True)
+        while not all(one.done() for one in waiting):
+            for process in list(RUNNING):
+                end_step(process)
+            time.sleep(0.05)
+
+
+def run_checks(root, workflow, timeout, log=None):
+    """Run the workflow's steps in ROOT, one after the other."""
+    require(timeout > 0, "step timeout must be positive")
+    with tempfile.TemporaryDirectory(prefix="version-trigger-checks-") as temp:
+        tree = Tree("", workflow, temp, root=root)
+        tree.lists = [list(range(len(tree.steps)))]
+        run_trees([tree], timeout)
+        return tree.report(timeout, log)
+
+
+def check_trees(scratch, refs, directory, folder, at_once=1):
+    """Run the checks on every commit of REFS {"base": commit, part: commit, ...} of the repository SCRATCH, AT_ONCE steps at a time ->
+    {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before."""
+    trees = {}
+    for name, ref in refs.items():
+        temp = directory / f"checks-{name}"
+        temp.mkdir()
+        workflow = temp / "workflow.yml"
+        workflow.write_bytes(git(scratch, "show", f"{ref}:.github/workflows/data-pipeline.yml"))
+        trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)))
+    run_trees(list(trees.values()), STEP_TIMEOUT, at_once)
+    written = written_records(directory)
+    require(not written, f"a step of the checks wrote into a raw record, which all checkouts share: {', '.join(written[:3])}")
+    # nothing else runs any more: first main's red steps run again, then what is red with a part alone
+    for number, step in enumerate(trees["base"].steps):
+        if trees["base"].done[number][0] != "PASS" and any(
+                number < len(tree.steps) and tree.steps[number] == step and tree.done[number][0] != "PASS"
+                for name, tree in trees.items() if name != "base"):
+            trees["base"].once_more(number, STEP_TIMEOUT)
+    return {name: tree.report(STEP_TIMEOUT, folder / f"checks-{name}.txt", main=trees["base"] if name != "base" else None)
+            for name, tree in trees.items()}
 
 
 def bump_command(args, folder, request):
@@ -769,6 +1012,15 @@ def nothing_to_run(runtime, platforms):
         f"{count} {reason}" for reason, count in sorted(kinds.items(), key=lambda kind: -kind[1]))
 
 
+def not_every_time(row):
+    """A step, or cases of one, that was not red every time, in words."""
+    said = "; ".join(f"{how} {', '.join(row[how])}" for how in ("with it", "without it") if how in row)
+    return f"not red every time: {': '.join([row['step'], *row.get('cases', [])])} ({said})"
+
+
+UNTOLD = "red on main as well, its cases cannot be told apart"
+
+
 def summary(folder, request, destination):
     runtime, version, pinned = (request[key] for key in ("runtime", "version", "pinned"))
     name = release_of(request).get("release")
@@ -821,6 +1073,8 @@ def summary(folder, request, destination):
             if "new_failures" in result:
                 lines.append(f"  Failing here but passing on the base: {len(result['new_failures'])}"
                              + "".join(f"\n  - {step}" for step in result["new_failures"]))
+            lines.extend(f"  Not counted, {not_every_time(row)}" for row in result.get("unsteady", []))
+            lines.extend(f"  Not compared, {UNTOLD}: {step}" for step in result.get("untold", []))
         else:
             lines.append(f"Checks for {part}: {result or 'no patch'}.")
     target = shlex.quote(str(destination))
@@ -872,17 +1126,9 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
     if args.no_checks:
         request["checks"] = dict(base="skipped", beside="skipped", move="skipped")
     else:
-        # The base tree's own result tells which failures the patches bring and which were there before.
-        checks = request["checks"] = dict(base=check_tree(scratch, base, directory, folder, "base"),
-                                          beside=None, move=None)
-        if beside_commit != base:
-            checks["beside"] = check_tree(scratch, beside_commit, directory, folder, "beside")
-        if move_commit:
-            checks["move"] = check_tree(scratch, move_commit, directory, folder, "move")
-        for part in ("beside", "move"):
-            if checks[part]:
-                before = set(checks["base"]["failed_steps"])
-                checks[part]["new_failures"] = [step for step in checks[part]["failed_steps"] if step not in before]
+        refs = dict(base=base, **({"beside": beside_commit} if beside_commit != base else {}),
+                    **({"move": move_commit} if move_commit else {}))
+        request["checks"] = dict(base=None, beside=None, move=None) | check_trees(scratch, refs, directory, folder, args.at_once)
     write_json(folder / "REQUEST.json", request)
     summary(folder, request, destination)
 
@@ -996,15 +1242,17 @@ def verify_patches(folder, request):
 
 
 def red_checks(request, part):
-    """What in the checks speaks against applying PART: each check that fails with it and passed without it, each that did not
-    finish, and checks that are missing. A check that fails on main too is main's own trouble, and stands in SUMMARY.md."""
+    """What in the checks speaks against applying PART: each check, and each case of a check that is red on main too, that fails with
+    it and not without it, each check that did not finish, and checks that are missing. What fails on main too is main's own
+    trouble, and what was not red every time with the part (Tree.run_again) its own: both stand in SUMMARY.md."""
     before, checks = request["checks"].get("base"), request["checks"].get(part)
     if checks == "skipped":
         return []       # a request made with --no-checks: apply says so
     if not isinstance(before, dict) or not isinstance(checks, dict) or not checks["total"]:
         return [f"no check of the {part} part ran"]
-    said = [f"fails only with it: {step}" for step in (Counter(checks["failed_steps"]) - Counter(before["failed_steps"])).elements()]
-    said += [f"did not finish: {step}" for step in checks.get("unfinished", [])]
+    unsteady = Counter(row["step"] for row in checks.get("unsteady", []))
+    said = [f"fails only with it: {step}" for step in checks["new_failures"]]
+    said += [f"did not finish: {step}" for step in (Counter(checks.get("unfinished", [])) - unsteady).elements()]
     if checks["total"] < before["total"]:
         said.append(f"{before['total'] - checks['total']} of {before['total']} checks did not run")
     return said
@@ -1027,6 +1275,11 @@ def approve(args):
     for part in ("beside", "move"):
         for said in red_checks(request, part) if request[part]["patch"] else []:
             print(f"apply will refuse the {part} part, a check {said}")
+        checks = request["checks"].get(part)
+        for row in checks.get("unsteady", []) if isinstance(checks, dict) else []:
+            print(f"not counted against the {part} part, {not_every_time(row)}")
+        for step in checks.get("untold", []) if isinstance(checks, dict) else []:
+            print(f"not compared for the {part} part, {UNTOLD}: {step}")
 
 
 def patched_tree(root, base, patches, directory):
@@ -1122,6 +1375,8 @@ def main(argv=None):
     runner.add_argument("--keep-work", action="store_true")
     runner.add_argument("--no-download", action="store_true")
     runner.add_argument("--no-checks", action="store_true")
+    runner.add_argument("--at-once", type=int, default=1, metavar="N",
+                        help="how many steps of the checks run at the same time, over the two or three trees together (default 1)")
     runner.add_argument("--only", choices=RUNTIMES)
     runner.add_argument("--pin-bump", type=Path, default=ROOT / "scripts/pin_bump.py")
     runner.add_argument("--lengths", type=Path, metavar="JSON",
@@ -1132,7 +1387,7 @@ def main(argv=None):
     checker.add_argument("checkout", type=Path)
     checker.add_argument("--workflow", type=Path)
     checker.add_argument("--log", type=Path)
-    checker.add_argument("--step-timeout", type=float, default=1800)
+    checker.add_argument("--step-timeout", type=float, default=STEP_TIMEOUT)
     approver = sub.add_parser("approve", help="record a person's approval of the request")
     approver.add_argument("folder", type=Path)
     approver.add_argument("--by", required=True)
