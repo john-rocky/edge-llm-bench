@@ -7,6 +7,8 @@ same repository with the same bits. From then on:
   the newer file has no usable answer yet     the week goes on with the older one alone
   it has                                      the cloud Android phones' week runs both, in turns, in the model's one job
   both have three counted runs from one job   the older one leaves (`replaced` names a file that is still on the Hub)
+  the same, and the newer one is slower       both stay until a person takes the newer one (`newer --take REF`) or a later
+                                              job says otherwise
   no room for both on a phone                 the newer one runs alone, and the older one leaves
 
 Only the forced task (native-benchmark-1024x256) runs with both. docs/model-list.md, "A newer file of a model".
@@ -15,9 +17,11 @@ from __future__ import annotations
 
 import json
 import re
+import statistics
 from pathlib import Path
 
 import build_summary
+import changed
 import lab_pairs
 
 COUNTED = 3  # runs of each side, the one that writes the engine's cache files left out
@@ -129,14 +133,15 @@ def counts(path: Path, r: dict, task: str) -> bool:
             and not (c.get("launchFirstEver") or lab_pairs.built_cache(r) or build_summary.wrote_cache(str(path), r)))
 
 
-def measured(p: dict, new: dict, raw: Path, task: str) -> str | None:
-    """The folder of results/raw in which one job ran both files of a pair and each has COUNTED runs that count, on every
-    processor on which either has any. None: not yet."""
-    shas = {p["old"]["sha256"]: 0, new["sha256"]: 1}
+def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list[str]]:
+    """(the newest comparison of a pair on each phone, what the last job without one lacks). A comparison is one job in which
+    each file has COUNTED runs that count, on every processor on which either has any: {folder, phone, speeds: [(processor,
+    "prompt speed" or "decode", median of the older file, of the newer one)]}."""
+    shas, found, lacks = {p["old"]["sha256"]: 0, new["sha256"]: 1}, {}, []
     for folder in sorted(raw.glob("20*-android")):
         if folder.name[:10] < p["since"]:
             continue
-        jobs: dict[str, dict[str, dict]] = {}
+        jobs: dict[tuple, dict[str, dict]] = {}
         for path in sorted(folder.glob("app-path-android/*.json")):
             text = path.read_text(errors="replace")
             if not any(sha in text for sha in shas):
@@ -147,13 +152,41 @@ def measured(p: dict, new: dict, raw: Path, task: str) -> str | None:
                 continue
             side = shas.get((r.get("model") or {}).get("sha256"))
             ddp = (r.get("conditions") or {}).get("ddp") or {}
-            if side is not None and ddp.get("turns") and counts(path, r, task):
-                job = jobs.setdefault(f"{ddp.get('sessionId')} {ddp.get('jobId')} {ddp.get('executionId')}", {})
+            if side is not None and ddp.get("turns") and r.get("task") == task:
+                job = jobs.setdefault((ddp.get("deviceId"), ddp.get("sessionId"), ddp.get("jobId"), ddp.get("executionId")), {})
                 # a newer engine build may run beside the pinned one in the same job: its runs are counted for themselves
-                job.setdefault(r.get("runtime"), {}).setdefault(r.get("engineVersion"), [0, 0])[side] += 1
-        if any(all(any(min(runs) >= COUNTED for runs in arm.values()) for arm in job.values()) for job in jobs.values()):
-            return folder.name
-    return None
+                runs = job.setdefault(r.get("runtime"), {}).setdefault(r.get("engineVersion"), ([], []))
+                if counts(path, r, task):
+                    runs[side].append(r["metrics"])
+        for (phone, *_), job in jobs.items():
+            best = {arm: max(builds.values(), key=lambda runs: min(map(len, runs))) for arm, builds in job.items()}
+            best = {arm: runs for arm, runs in best.items() if any(runs)}  # neither file runs there: nothing to wait for
+            short = [f"{changed.processor('android', arm)}: {len(runs[1])} of the newer file, {len(runs[0])} of the older one"
+                     for arm, runs in sorted(best.items()) if min(map(len, runs)) < COUNTED]
+            if short or not best:
+                lacks = [f"{folder.name}, counted runs on the {x}" for x in short]
+                continue
+            found[phone] = {"folder": folder.name, "phone": phone, "speeds": [
+                (changed.processor("android", arm), name, *(statistics.median(x[key] for x in runs[side]) for side in (0, 1)))
+                for arm, runs in sorted(best.items())
+                for name, key in (("prompt speed", "promptTokensPerSecond"), ("decode", "decodeTokensPerSecond"))]}
+    return list(found.values()), lacks
+
+
+def change(old: float, new: float) -> float:
+    return changed.percent({"median": old}, {"median": new})
+
+
+def slower(comparison: dict) -> bool:
+    """The newer file is lower by more than scripts/changed.py asks of one night, in any speed. The larger limits that file has
+    for some phones are not used here: they say when a change is certain, and here a doubt keeps the older file for another week."""
+    return any(change(old, new) < -changed.ONE_NIGHT for _, _, old, new in comparison["speeds"])
+
+
+def numbers(comparison: dict) -> str:
+    return f"{comparison['folder']}: " + "; ".join(
+        f"{where} {name} {new:.1f} tokens/s with the newer file, {old:.1f} with the older one ({change(old, new):+.1f} %)"
+        for where, name, old, new in comparison["speeds"])
 
 
 def errors(m: dict, known: dict) -> list[str]:

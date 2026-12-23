@@ -172,13 +172,18 @@ into the next list. `--dry-run` prints the changes and the rows, and writes noth
 |---|---|
 | the newer file has no usable answer yet, or failed | the older file alone, at its own commit |
 | it passed the answer check | both, in turns, in the model's one job: each `native-benchmark-1024x256` row of the newer file is followed by the same row of the older one. The comment above the rows gives both names, commits and sizes. Other tasks run the newer file alone |
-| one job has three counted runs of both files on every processor it measured | the newer file alone. `newer` reads this from the records in `results/raw` (`--raw DIR` for another folder) |
+| one job has three counted runs of both files on every processor it measured | the newer file alone. `newer` prints both speeds of both files and the difference |
+| the same, and on a phone's newest such job a speed of the newer file is more than 5 % lower | both, every week, until a later job shows no such loss or a person takes the newer file: `newer --take ORG/REPO/FILE` |
 | a phone has no room for both | the newer file alone, with the reason above its rows |
 
 Two files of one name need two names on a phone: the older one's row says `file=NAME_at-COMMIT.litertlm`, and
 `matrices/ddp-weekly-v1.files.json` holds its commit, size, sha256 and its `name` on the Hub.
 Room is `week.room_gb`: the GB one job may take, each file once and a file LiteRT-LM runs on the CPU once more for its weight
 cache. A job never has more than 26 rows.
+
+`newer` reads the runs from `results/raw`. Where `./bench cloud-week` keeps its results in another folder, name it, or the
+two files never part: `newer --raw cloud-week-results/raw`. While a pair is not finished, `newer` says which processor lacks
+which runs in the last job.
 
 So after a new file: `newer`, the answer check of the file, `answer` with its record, the next weekly run, and `newer` again.
 The tables of the other devices change to a file of the same name as soon as it passes the answer check, and to a file with a new

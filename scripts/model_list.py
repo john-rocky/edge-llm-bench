@@ -8,8 +8,9 @@
     python3 scripts/model_list.py add ORG/NAME --why pipeline [--name "Display name"]
                                                      # find the files of every runtime, read their bits and the licence
     python3 scripts/model_list.py intake [--dry-run]   # add the text models whose .litertlm is new on the Hub
-    python3 scripts/model_list.py newer [--dry-run]    # files of the weekly run that have a newer one on the Hub: both run
-                                                     # in the next list, and the older one leaves after that
+    python3 scripts/model_list.py newer [--dry-run] [--take REF]   # files of the weekly run that have a newer one on the Hub:
+                                                     # both run in the next list, and the older one leaves after that,
+                                                     # unless the newer one is slower: then a person takes it by its ref
     python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"     # a person read the whole text
     python3 scripts/model_list.py answer RECORD.json [...]   # take the verdict of scripts/answer_check.py records
     python3 scripts/model_list.py write              # regenerate the tables and the catalog below
@@ -489,9 +490,10 @@ def on_hub_now(m: dict, ran: list[dict]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def newer(d: dict, today: str, known: dict, raw: Path) -> tuple[dict, list[str], bool]:
+def newer(d: dict, today: str, known: dict, raw: Path, take=()) -> tuple[dict, list[str], bool]:
     """(the list as the Hub and the records make it today, what changed as sentences, whether every model was read). A model
-    the Hub did not give stays as it is; the next call tries again."""
+    the Hub did not give stays as it is; the next call tries again. `take`: refs of newer files that a person takes although
+    they are slower."""
     said, well = [], True
     for m in [m for m in d["models"] if not m.get("retired")]:
         base, ran = m["base"], week_ran(d, m)
@@ -526,12 +528,18 @@ def newer(d: dict, today: str, known: dict, raw: Path) -> tuple[dict, list[str],
                             "its answer check has not run yet" if not_asked([new]) else "it did not pass the answer check")
                             + (": the older one runs alone" if not usable(new) else ""))
                 continue
-            folder = newer_files.measured(p, new, raw, WEEK_FORCED)
-            if mine["room"] and not folder:
-                said.append(f"{m['name']}: {p['new']} runs beside the older one until both have {newer_files.COUNTED} counted runs from one job")
+            compared, lacks = newer_files.measured(p, new, raw, WEEK_FORCED)
+            said += [f"{m['name']}: {newer_files.numbers(x)}" for x in compared]
+            if mine["room"] and not compared:
+                said.append(f"{m['name']}: {p['new']} runs beside the older one until both have {newer_files.COUNTED} counted runs from one job"
+                            + "".join(f"; {x}" for x in lacks))
                 continue
-            said.append(f"{m['name']}: {old} at {p['old']['revision'][:12]} leaves: " + (f"both were measured in {folder}" if folder else
-                        "a phone has no room for both"))
+            if any(map(newer_files.slower, compared)) and mine["room"] and p["new"] not in take:
+                said.append(f"{m['name']}: {p['new']} is SLOWER than the older one: both stay in the list. To take it all the same: "
+                            f"newer --take {p['new']}")
+                continue
+            said.append(f"{m['name']}: {old} at {p['old']['revision'][:12]} leaves: " + ("both were measured" if compared else
+                        "a phone has no room for both, so the two were never compared"))
             newer_files.keep(m, [x for x in m["beside"] if x is not p], {**m.get("replaced", {}), **({old: p["new"]} if old != p["new"] else {})})
     return d, said, well
 
@@ -2046,6 +2054,7 @@ def main() -> int:
     p = sub.add_parser("newer", help="files of the weekly run that have a newer one on the Hub: write both into the next list")
     p.add_argument("--dry-run", action="store_true", help="say what would change, with the rows, and write nothing")
     p.add_argument("--raw", type=Path, default=ROOT / "results" / "raw", help="the folder of the stored runs (default: results/raw)")
+    p.add_argument("--take", action="append", default=[], metavar="REF", help="ORG/REPO/FILE of a newer file that takes the place although it is slower")
     p = sub.add_parser("licence")
     p.add_argument("base", help="ORG/NAME or the short name")
     p.add_argument("--note", required=True, help="what the text allows, after reading all of it")
@@ -2101,7 +2110,10 @@ def main() -> int:
     if a.cmd == "newer":
         before = week("android", d)["jobs"]
         known = json.loads(model_files.BITS_FILE.read_text())
-        d, said, well = newer(d, today, known, a.raw)
+        pairs = {p["new"] for m in d["models"] for p in m.get("beside", [])}
+        if bad := [x for x in a.take if x not in pairs]:
+            ap.error(f"--take {bad[0]}: no newer file of this name stands beside an older one")
+        d, said, well = newer(d, today, known, a.raw, a.take)
         print("\n".join(said) or "no newer file")
         rows = {j["model"]: j["rows"] for j in before}
         for j in week("android", d)["jobs"]:

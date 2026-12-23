@@ -100,16 +100,17 @@ class NewerFiles(unittest.TestCase):
     def table(self):
         return json.loads(ml.week_file_table(self.d, "android"))[self.repo]
 
-    def runs(self, folder, sides, job="1", **change):
+    def runs(self, folder, sides, job="1", speeds={}, phone="m1q-36", **change):
         """Stored runs of one job: sides = [(sha, processor, how many)], the first of each the one that writes the caches."""
         out = self.raw / folder / "app-path-android"
         out.mkdir(parents=True, exist_ok=True)
         for sha, backend, count in sides:
             for n in range(count):
                 r = {"runtime": f"litert-lm-{backend}", "engineVersion": "v0.21.0", "task": FORCED, "model": {"sha256": sha},
-                     "metrics": {"promptTokensPerSecond": 100.0, "decodeTokensPerSecond": 10.0, "firstEver": n == 0},
+                     "metrics": {"promptTokensPerSecond": speeds.get(sha, (100.0, 10.0))[0] + n, "firstEver": n == 0,
+                                 "decodeTokensPerSecond": speeds.get(sha, (100.0, 10.0))[1]},
                      "device": {"systemName": "Android"}, "provenance": {},
-                     "conditions": {"launchFirstEver": False, "exitCode": 0, "protocolFlags": [], "ddp": {"sessionId": "s", "jobId": job, "executionId": "e", "turns": "x"}}}
+                     "conditions": {"launchFirstEver": False, "exitCode": 0, "protocolFlags": [], "ddp": {"deviceId": phone, "sessionId": "s", "jobId": job, "executionId": "e", "turns": "x"}}}
                 for k, v in change.items():
                     (r["conditions"] if k in r["conditions"] else r["metrics"] if k in r["metrics"] else r)[k] = v
                 if log := r["provenance"].get("rawLog"):
@@ -145,7 +146,7 @@ class NewerFiles(unittest.TestCase):
                       f"beside the older one: {aside}, commit {self.old['revision'][:12]}, {self.old['bytes']:,} bytes"):
             self.assertIn(words, text)
         self.runs("2026-12-28-cloud-week-m1q-36-android", [(s, b, 4) for s in (sha, self.old["sha256"]) for b in ("cpu", "gpu")])
-        self.assertIn("leaves: both were measured in 2026-12-28-cloud-week-m1q-36-android", self.newer())
+        self.assertIn("leaves: both were measured", self.newer())
         self.assertEqual((self.rows(), self.table()[self.name]["sha256"], "beside" in self.m, "replaced" in self.m), (was, sha, False, False))
         self.assertEqual(self.newer(), "")
 
@@ -231,6 +232,62 @@ class NewerFiles(unittest.TestCase):
         self.runs("2026-12-30-cloud-week-m1q-36-android", [(s, b, 4) for s in both for b in ("cpu", "gpu")])
         self.newer()
         self.assertNotIn("beside", self.m)
+
+    def both(self):
+        sha = self.publish(self.name, "b", "c")
+        self.answered(sha, self.name)
+        self.newer()
+        return sha, self.old["sha256"]
+
+    def test_a_slower_file_stays_beside_the_older_one(self):
+        new, old = self.both()
+        cpu = [(new, "cpu", 4), (old, "cpu", 4)]
+        slow = {new: (100.0, 6.3), old: (100.0, 10.0)}      # the prompt speed is the same: one loss is enough
+        self.runs("2026-12-28-cloud-week-m1q-36-android", cpu, speeds=slow)
+        self.runs("2026-12-28-cloud-week-akita-35-android", cpu, phone="akita-35")
+        text = self.newer()
+        self.assertIn("CPU prompt speed 102.0 tokens/s with the newer file, 102.0 with the older one (+0.0 %); "
+                      "CPU decode 6.3 tokens/s with the newer file, 10.0 with the older one (-37.0 %)", text)
+        self.assertIn(f"is SLOWER than the older one: both stay in the list. To take it all the same: newer --take {self.repo}/{self.name}", text)
+        self.assertEqual(len(self.rows()), 4)
+        with self.subTest("the other phone does not outvote it, a week later either"):
+            self.runs("2027-01-04-cloud-week-akita-35-android", cpu, phone="akita-35")
+            self.newer()
+            self.assertIn("beside", self.m)
+        with self.subTest("a person takes it"):
+            d, said, _ = ml.newer(copy.deepcopy(self.d), "2027-01-05", self.known, self.raw, [f"{self.repo}/{self.name}"])
+            self.assertNotIn("beside", d["models"][0])
+            self.assertIn("-37.0 %", " ".join(said))
+        self.runs("2027-01-04-cloud-week-m1q-36-android", cpu)
+        self.assertIn("leaves: both were measured", self.newer(), "the newest job of that phone shows no loss")
+
+    def test_the_limit_of_a_loss(self):
+        for speed, stays in ((9.6, False), (9.5, False), (9.4, True), (20.0, False)):
+            with self.subTest(speed=speed):
+                self.assertEqual(newer_files.slower({"speeds": [("CPU", "decode", 10.0, speed)]}), stays)
+
+    def test_what_a_pair_still_lacks(self):
+        new, old = self.both()
+        self.runs("2026-12-28-cloud-week-m1q-36-android", [(new, "cpu", 4), (old, "cpu", 4), (old, "gpu", 4)])
+        self.runs("2026-12-28-cloud-week-m1q-36-android", [(new, "gpu", 4)], exitCode=1)
+        self.assertIn("until both have 3 counted runs from one job; 2026-12-28-cloud-week-m1q-36-android, counted runs on the GPU: "
+                      "0 of the newer file, 3 of the older one", self.newer())
+
+    def test_a_processor_on_which_neither_file_runs(self):
+        new, old = self.both()
+        day = "2026-12-28-cloud-week-m1q-36-android"
+        self.runs(day, [(new, "gpu", 4), (old, "gpu", 4)], exitCode=1)
+        self.newer()
+        self.assertIn("beside", self.m, "no run that counts at all compares nothing")
+        self.runs(day, [(new, "cpu", 4), (old, "cpu", 4)])
+        self.assertIn("leaves: both were measured", self.newer())
+
+    def test_a_ref_that_is_no_newer_file_is_refused(self):
+        with mock.patch.object(ml, "load", lambda: self.d), mock.patch.object(ml, "write") as write, redirect_stderr(io.StringIO()) as err, \
+                mock.patch.object(sys, "argv", ["model_list.py", "newer", "--take", "a/b/c.litertlm"]):
+            self.assertRaises(SystemExit, ml.main)
+            write.assert_not_called()
+        self.assertIn("--take a/b/c.litertlm: no newer file of this name", err.getvalue())
 
     def test_the_hub_does_not_answer(self):
         before = copy.deepcopy(self.d)
