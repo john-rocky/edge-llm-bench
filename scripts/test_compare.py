@@ -1017,6 +1017,39 @@ class CompareTest(unittest.TestCase):
     LONG_REPLY = ("On-device AI keeps the data on the phone, answers without a network, costs nothing for each request and starts at once. A "
                   "camera can name a plant, a microphone can turn speech into text, and a keyboard can finish a sentence while nobody listens.")
 
+    def test_a_mac_that_reads_eight_times_as_fast_still_gets_its_answer(self):
+        """There a prompt of 1,024 tokens takes 10 to 26 ms, and the first text some reply steps more: up to three times the prompt's time. An honest
+        record is not refused; one whose prompt speed is not true still is. Both on the long text and in the engines' own benchmark."""
+        known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
+        # tokens a second of the prompt, s from there to the first text
+        true = {"litert-lm": (100000, .012), "llama.cpp": (40000, .018)}
+        for who, over, faster in ((None, 1, 2), ("llama.cpp", 8, 0), ("llama.cpp", 40, 0)):
+            def record(runtime, model, task, i, _speed, revision=""):
+                out, (prompt, late), reply = self.mac_record(runtime, model, task, i, 1, revision), true.get(runtime, (40000, .018)), 170 + i / 10
+                first = 1024 / prompt + late
+                out["metrics"].update(promptTokensPerSecond=prompt * (over if runtime == who else 1), decodeTokensPerSecond=reply, firstTokenLatencyMS=1000 * first,  # noqa: B023
+                                      harnessStamp="r4+litert-one-engine", firstStepAtMostMS=1000 * late)
+                if task == compare.TASKS[0]:
+                    out["metrics"].update(promptTokensPerSecondWallClock=1024 / first, decodeTokensPerSecondWallClock=reply)
+                    out["outputSample"] = self.LONG_REPLY
+                else:
+                    out["metrics"]["wallSeconds"] = 1024 / prompt + 256 / reply + .003
+                turn = [(t, r) for t in compare.TASKS for r in true].index((task, runtime)) if runtime in true else 9
+                out["timestamp"] = f"2026-12-21T00:0{turn}:0{i}Z"
+                return out
+            with self.subTest(who=who, over=over), patch.object(render_leaderboard, "_bits", lambda _: known):
+                one = CompareTest("measured")   # a comparison has a checkout of its own
+                one.setUp()
+                one.mac_record = record
+                try:
+                    _, out, err, _ = one.measured()
+                finally:
+                    one.doCleanups()
+                self.assertEqual(out.count("prompt: litert-lm is faster (same bits)"), faster, out + err)
+                self.assertNotIn("llama.cpp is faster", out)
+                for words in ("the side with the higher prompt speed was not ahead with its first text", "the speeds of one side do not fit the time its runs took"):
+                    self.assertEqual(out.count(words), 0 if who is None else 1, words)
+
     def measured(self, *args, said={}, lost=(), looping=(), reading={}, writing={}, hot=(), replies={}, code=0):
         """compare.py in the foreground. A stand-in runner prints the real one's lines (its own, and `said` for a
         measurement) and writes its records, none for the `lost` ones, with the `reading` and

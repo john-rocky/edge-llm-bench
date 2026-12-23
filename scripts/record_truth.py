@@ -18,12 +18,14 @@ What a reply says (loops, word salad) is not asked here.
 import collections
 import functools
 import json
+import math
 import os
 import re
 import statistics
 
 import build_summary
 import parsers
+import prompt_clock
 import run_flags
 from bench_common import bandwidth_utilization
 
@@ -56,8 +58,11 @@ FILE_TODO = ("if the Hub replaced the file, read its bits (scripts/model_files.p
 
 class Run:
     """One record with what its log and its reply say; `floor` = the fewest tokens any engine ever counted for its prompt
-    with the same model, `ran` = the sha256 of every file that ran under this name in an earlier set of runs."""
-    def __init__(self, path, record, log=None, reply=None, floor=None, ran=()):
+    with the same model, `ran` = the sha256 of every file that ran under this name in an earlier set of runs. `ordered`: the caller also asks
+    the order of two numbers, which reads the prompt's second clock itself (render_leaderboard._second_clock); then two_clocks leaves the
+    prompt to it, and the first token has the same room as there. A sitting is held by the narrower limits here: a person looks at it."""
+    def __init__(self, path, record, log=None, reply=None, floor=None, ran=(), ordered=False):
+        self.ordered = ordered
         self.path, self.record, self.log, self.reply, self.floor, self.ran = path, record, log or "", reply, floor, set(ran)
         if reply and record.get("runtime", "").startswith("llama"): self.reply = reply.rsplit("(truncated)", 1)[-1]     # llama-cli's echo of the prompt
         self.metrics, self.conditions = record.get("metrics") or {}, record.get("conditions") or {}
@@ -264,7 +269,10 @@ def speed_time(run):
     # an endurance run counts the prompts of all its turns together
     if first is not None and prompt and tokens and tokens >= LONG_PROMPT and not str(run.record.get("task")).startswith("endurance"):
         asked, need = True, tokens / prompt * 1000
-        if not FIRST_TOKEN[0] <= first / need <= FIRST_TOKEN[1]:
+        latest = need * FIRST_TOKEN[1]
+        if run.ordered and reply:       # a first pass is in no number of theirs, and its first text may come late
+            latest = math.inf if run.metrics.get("coldRun") else prompt_clock.latest_first_text(need / 1000, reply) * 1000
+        if not need * FIRST_TOKEN[0] <= first <= latest:
             return f"the first token after {first:g} ms, but {tokens:g} prompt tokens at {prompt:g} a second take {need:.0f} ms"
     wall, slack = run.number("elapsedSeconds", "launchWallSeconds", "wallSeconds"), CLOCK_SLACK
     if wall is None: wall, slack = run.number("totalGenerationTimeSeconds"), RUN_SLACK
@@ -345,6 +353,7 @@ def two_clocks(runs):
     for what, name, least in (("prompt", "promptTokensPerSecond", LONG_PROMPT), ("reply", "decodeTokensPerSecond", 0)):
         both = [(own, clock) for r in runs if r.metrics.get("coldRun") is False and (r.number("promptTokenCount") or 0) >= least
                 and (own := r.number(name)) and (clock := r.number(name + "WallClock"))
+                and not (what == "prompt" and r.ordered)
                 and not (what == "prompt" and run_flags.PROMPT_CLOCK_EARLY in run_flags.flags_of(r.record))]
         if both and not TWO_CLOCKS[0] <= (ratio := statistics.median(a / b for a, b in both)) <= TWO_CLOCKS[1]:
             own, clock = (statistics.median(x) for x in zip(*both))

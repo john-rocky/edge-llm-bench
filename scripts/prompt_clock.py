@@ -31,6 +31,10 @@ AT_THE_FIRST_TOKEN = {
     "mac": ("llama.cpp", "mlx-swift", "core-ai", "executorch", "onnxruntime-genai"),
     "ios": ("llama.cpp", "mlx-swift", "core-ai", "executorch", "onnxruntime-genai"),
 }
+# The clock of the test app (Mac, iPhone) beside the engine's own. TEXT_STEPS: so many reply steps the first text of a long text may come after
+# the prompt. In counted runs of today's builds it came up to 8 late, with older llama.cpp builds up to 38. CLOCK_ROOM, s: what a call takes
+# beside its prompt and its reply; no stored run took more than 0.013.
+TEXT_STEPS, CLOCK_ROOM = 20, 0.02
 TOO_FEW = "too few prompt tokens for a speed"
 UNKNOWN_CLOCK = "it is not known where this runtime's prompt clock stops"
 NO_COUNT = "a LiteRT-LM run does not say how many tokens its prompt had"
@@ -42,6 +46,12 @@ class Speed(collections.namedtuple("Speed", "least value most engines why open",
     """One run's prompt speed in tokens a second, the least and the most it may truly be (all three the same where the first output
     token was timed), and the rate its engine reports. None in the first three = no speed that may be held against another, and
     why. open: why the least and the most are not the same."""
+
+
+def latest_first_text(prompt, rate):
+    """How many s after its start a run may show its first text at the latest, where the engine says that the prompt took `prompt` s and that it
+    writes `rate` tokens a second: twice the prompt, and the steps. On a machine that reads very fast the steps are most of it."""
+    return 2 * prompt + TEXT_STEPS / rate + CLOCK_ROOM
 
 
 def _number(text):

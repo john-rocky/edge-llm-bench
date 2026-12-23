@@ -934,16 +934,12 @@ def _other_replies(task, a, b):
 CLOCKS_APART = 1.1  # times: the reply speed by the engine's clock and by the wall clock of the same run
 
 
-CLOCK_ROOM = 0.02   # s: what a benchmark call of the test app may take beside its prompt and its reply. No stored run took more than 0.013
-TEXT_STEPS = 20     # reply steps that the first text of a long text may come after the prompt; llama.cpp's came up to 18 late
-
-
 @functools.cache
 def _second_clock(task, records):
     """The engine's own speeds beside the clock of the test app (Mac, iPhone), for the runs behind a number: (the metrics whose number does not
     fit it, (prompt tokens, s until the first text) or None). A benchmark's record has the time of the whole call: prompt and reply take that
     time, to a tenth of the one asked about. A text task's has the time to the first text: that is the prompt and what the first words take
-    (TEXT_STEPS), never the prompt once more besides. The older program's LiteRT-LM call also made its engine, so nothing can be read from its time. No second clock in the record
+    (prompt_clock.latest_first_text), never the prompt once more besides. The older program's LiteRT-LM call also made its engine, so nothing can be read from its time. No second clock in the record
     = nothing is said."""
     unfit, first = collections.defaultdict(list), []
     for m, runtime in ((d.get("metrics") or {}, d.get("runtime") or "") for d in _records({"records": records})):
@@ -955,10 +951,10 @@ def _second_clock(task, records):
             if m.get("wallSeconds") and not (runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")):
                 rest = abs(m["wallSeconds"] - prompt - reply)
                 for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
-                    unfit[metric].append(rest > own / 10 + CLOCK_ROOM)
+                    unfit[metric].append(rest > own / 10 + prompt_clock.CLOCK_ROOM)
         elif m.get("promptTokensPerSecondWallClock"):
             first.append((counts[0], counts[0] / m["promptTokensPerSecondWallClock"]))
-            unfit["prefill_tps"].append(first[-1][1] > 2 * prompt + TEXT_STEPS / counts[3] + CLOCK_ROOM)
+            unfit["prefill_tps"].append(first[-1][1] > prompt_clock.latest_first_text(prompt, counts[3]))
     return {metric for metric, runs in unfit.items() if 2 * sum(runs) >= len(runs)}, first and tuple(map(statistics.median, zip(*first))) or None
 
 

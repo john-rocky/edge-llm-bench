@@ -1970,7 +1970,7 @@ def doubts(records):
     runs, mine, older = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(list))
     for row, record in records:
         cell = row["runtime"], row["model_id"], row["task"]
-        runs[cell] += [] if run_flags.left_out(row) else [record_truth.Run("", record, reply=record.get("outputSample"))]
+        runs[cell] += [] if run_flags.left_out(row) else [record_truth.Run("", record, reply=record.get("outputSample"), ordered=True)]
         mine[build_of(row)].append(build_summary.as_csv_row(row))
     found = {cell: [words for _, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]] for cell, cell_runs in runs.items()}
     for _, words in sitting_facts.pass_facts([record for _, record in records]):

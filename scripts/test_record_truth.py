@@ -190,11 +190,29 @@ class RecordTruth(unittest.TestCase):
             self.assertIn("reply speed 220 by the engine's clock, 109 by the runner's", truth.two_clocks(cell(runtime, own=(4600.0, 220.0)))[0])
             self.assertIn("prompt speed 6700 by the engine's clock", truth.two_clocks(cell(runtime, own=(6700.0, 110.0)))[0])
         self.assertEqual(truth.two_clocks(cell("litert-lm", own=(6700.0, 110.0), tokens=19)), [])       # 19 tokens give no steady prompt speed
+        # beside an order the prompt is left to the order, which knows the first reply steps; the reply is not
+        for own, said in (((6700.0, 110.0), []), ((4600.0, 220.0), ["reply speed 220 by the engine's clock, 109 by the runner's (2.02 times)"])):
+            runs = cell("litert-lm", own=own)
+            for run in runs: run.ordered = True
+            self.assertEqual(truth.two_clocks(runs), said)
         one = cell("litert-lm")
         one[2].metrics["decodeTokensPerSecond"] = 200.0       # one pass of three is the median's to leave out
         self.assertEqual(truth.two_clocks(one), [])
         # llama.cpp's prompt clock before the app was repaired is marked, and that speed is in no number
         self.assertEqual(truth.two_clocks(cell("llama.cpp", own=(6700.0, 110.0), timestamp="2026-11-18T03:00:00Z")), [])
+
+    def test_the_first_token_of_a_machine_that_reads_very_fast(self):
+        """1,000 tokens at 50,000 a second take 20 ms. A first text after 60 ms is honest where a step of the reply takes 10. A sitting is held for a look."""
+        def run(first, cold=False, **more):
+            r = iphone()[0]
+            r["metrics"].update(coldRun=cold, promptTokenCount=1000, promptTokensPerSecond=50000.0, decodeTokensPerSecond=100.0, generatedTokenCount=256,
+                                firstTokenLatencyMS=first)
+            return truth.speed_time(truth.Run("r.json", r, **more)).startswith("the first token after")
+        for first, held, refused in ((25, False, False), (60, True, False), (255, True, False), (265, True, True), (9, True, True)):
+            self.assertEqual((run(first), run(first, ordered=True)), (held, refused), first)
+        # a first pass is in no number that is ordered, and a real one may show its first text later still; its prompt speed cannot be too low either way
+        self.assertEqual((run(400, cold=True), run(400, cold=True, ordered=True), run(9, cold=True, ordered=True)), (True, False, True))
+        self.assertEqual(truth.prompt_clock.latest_first_text(.02, 100), .26)
 
     def test_a_cut_prompt(self):
         """A third of the prompt at 1.6 times the speed: the launch is over 14 seconds sooner."""
