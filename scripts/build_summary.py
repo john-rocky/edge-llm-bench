@@ -356,13 +356,18 @@ def beside_cores_of(d):
         return round(sum(float(m[1]) for x in c["busyOthers"] if (m := re.search(r":([\d.]+)%$", str(x)))) / 100, 3)
     if isinstance(c.get("busyCoresBeforeLaunch"), (int, float)):
         return round(c["busyCoresBeforeLaunch"], 3)
+    host = (d.get("provenance") or {}).get("hostBefore") if isinstance(d.get("provenance"), dict) else None      # ONNX Runtime on the Mac keeps it there
+    others = (host.get("snapshot") if isinstance(host.get("snapshot"), dict) else host).get("others") if isinstance(host, dict) else None
+    if isinstance(others, list):
+        return beside_cores_of({"conditions": {"busyOthers": others}})
     launches = [x for x in c.get("launches") or [] if isinstance(x, dict) and "hostBefore" in x] if isinstance(c.get("launches"), list) else []
     cores = []
     for one in launches or [c]:
         processors = [k for k in (one.get("hostCpu") or {}).get("busyPercent") or {} if k != "_Total"]
         for when in ("hostBefore", "hostAfter"):
             share = (one.get(when) or {}).get("cpuBusyPercent")
-            if share is None or not processors:
+            # without processorTimePercent the job is older than 9ffa57be6 and read another counter, far above the programs' own time
+            if share is None or not processors or "processorTimePercent" not in (one.get("hostBefore") or {}):
                 return None
             cores.append(share / 100 * len(processors))
     return round(max(cores), 3)      # one step of the read is 0.016 on 16 processors: two decimals would lift 0.496 to half a core

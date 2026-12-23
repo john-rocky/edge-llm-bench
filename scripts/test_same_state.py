@@ -672,6 +672,9 @@ class SameState(unittest.TestCase):
                     self.assertEqual(got, [(1, board.SAME_BITS), (0, board.SAME_BITS)] if stands else [None, None], (plat, arms, cores, busy, fast))
                     self.assertEqual([w for w in board.not_ranked(plat, NATIVE, *pair) if "other programs" in w], [] if stands else said, (plat, arms, cores, busy, fast))
                     self.assertEqual(board.order_words(plat, NATIVE, *pair, names=("A", "B")).endswith("; other programs ran beside B; it was faster all the same"), stands and not free)
+        # a side with a clear lead that something else stops: its other programs are no reason, and nothing says that its lead is small
+        fast, slow = cell("mac", "mlx-swift", (40, 41, 42), NATIVE, beside_cores="2.1"), cell("mac", "llama.cpp", (20, 20.5, 21), NATIVE)
+        self.assertEqual(board.not_ranked("mac", NATIVE, fast, (slow[0], {**slow[1], "builds": 2})), ["the launches of one side are not one build"])
         # each number stands by itself. Qwen3 4B on a PC's GPU: LiteRT-LM's reply is 6.6 % faster, and only llama.cpp's prompt was still rising
         lite = cell("windows", "litert-lm-gpu", (144.9, 145.1, 145.3), NATIVE, prefill_tps="900", ttft_ms="1100")
         for prompt, first in (("700", "1400"), ("1200", "800")):
@@ -691,7 +694,9 @@ class SameState(unittest.TestCase):
         self.assertEqual(board.arm_row(rows)["beside_cores"], 0.3)
         # each platform's own fields
         for conditions, want in (({"busyOthers": ["du:52%", "mds_stores:103%"]}, 1.55), ({"busyOthers": []}, 0), ({"busyCoresBeforeLaunch": 0.6251}, 0.625), ({}, None),
-                                 ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 3.1}, "hostAfter": {"cpuBusyPercent": 2}}, 0.496)):
+                                 ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 3.1, "processorTimePercent": 9}, "hostAfter": {"cpuBusyPercent": 2}}, 0.496),
+                                 # the older job read another counter, which stands far above the programs' own time
+                                 ({"hostCpu": {"busyPercent": {str(n): 1 for n in range(16)}}, "hostBefore": {"cpuBusyPercent": 26}, "hostAfter": {"cpuBusyPercent": 20}}, None)):
             self.assertEqual(build_summary.beside_cores_of({"conditions": conditions}), want, conditions)
 
     def test_a_token_count_that_is_not_recorded_leaves_no_order(self):

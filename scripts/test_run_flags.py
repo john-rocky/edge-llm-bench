@@ -348,7 +348,7 @@ class Pool(unittest.TestCase):
 
     def test_the_cores_of_other_programs_beside_a_launch(self):
         def host(before, after, processors=16):
-            return {**({} if before is None else {"hostBefore": {"quietGate": "quiet", "cpuBusyPercent": before}}),
+            return {**({} if before is None else {"hostBefore": {"quietGate": "quiet", "cpuBusyPercent": before, "processorTimePercent": 1}}),
                     **({} if after is None else {"hostAfter": {"cpuBusyPercent": after}}),
                     "hostCpu": {"busyPercent": {**{f"0,{i}": 50.0 for i in range(processors)}, "_Total": 50.0}} if processors else
                                {"reason": "Processor Information not read: x"}}

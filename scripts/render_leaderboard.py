@@ -884,8 +884,12 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2):
             reasons.append(f"measured {how} and no more than {needs[1]:g} % apart")
     held = [held_back(plat, x, metric) for x in (one, other)]
     if any(held) and not order(plat, task, one, other, metric, digits):
-        few = f", and a lead of {BESIDE_APART} % or less beside them proves nothing" if not all(held) and a and b and any(
-            h and h[-1][2] and _ahead(x[1], y[2], metric, digits, needs) for h, x, y in zip(held, (a, b), (b, a))) else ""
+        few = ""
+        for who, x, y in ((0, a, b), (1, b, a)) if a and b and not all(held) else ():
+            if held[who] and _ahead(x[1], y[2], metric, digits, needs):       # the faster side alone was held back: only a small lead stops it
+                small = held[who][-1][2] and not _ahead(x[1], y[2], metric, digits, (needs[0], max(needs[1], BESIDE_APART)))
+                few = f", and a lead of {BESIDE_APART} % or less beside them proves nothing" if small else ""
+                held = held if small else [[], []]
         reasons += [why + (few if lead else "") for why, _, lead in dict.fromkeys(sum(held, []))]
     if files := _own_files(plat, task, one, other):
         reasons.append(files)
@@ -1564,7 +1568,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # its records without the depth stamp did (methodology/android.md)
         "times": sorted({r["timestamp"] for r in p_runs}),
         "launches": sorted({r["timestamp"] for r in p_launched}),
-        "beside_cores": max((v for r in meas if (v := fnum(r.get("beside_cores"))) is not None), default=None),    # of the launches that count
+        "beside_cores": max((v for r in p_runs if (v := fnum(r.get("beside_cores"))) is not None), default=None),    # of the launches that count
         "start_heat": sorted({r.get("thermal_initial") or "" for r in sess if r["cold_run"] == "True"} - {""}),
         "device": sess[0].get("device") or "" if sess else "",
         **{key: statistics.median(n) if (n := [v for r in p_runs if (v := fnum(r.get(key)))]) else None

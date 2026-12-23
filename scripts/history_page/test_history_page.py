@@ -1329,7 +1329,7 @@ class HistoryPage(unittest.TestCase):
         """What the judge says to those who know the bench: a sitting, a launch, a pass."""
         import inspect
         import words
-        source = "".join(inspect.getsource(f) for f in (judge.unlike, judge._phone_cpu_unlike, judge._blocked, judge._own_files, judge.not_ranked, judge._asked))
+        source = "".join(inspect.getsource(f) for f in (judge.unlike, judge._phone_cpu_unlike, judge._blocked, judge.held_back, judge._own_files, judge.not_ranked, judge._asked))
         bench_words = r"sitting|launch|\bpass(es)?\b|direction|heat state|kind of number"
         phrases = {re.sub(r"\{[^}]*\}", "3", p) for p in re.findall(r'"([a-z][^"]{14,})"', source)}
         # without the words of one side, which the page does not show, and a part of the two notes below

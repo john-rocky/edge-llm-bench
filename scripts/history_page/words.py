@@ -181,6 +181,7 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
         "measured in different sessions, and how far two sessions differ here is not known",
     "measured in different sittings, one side with two builds of its engine": "measured in different sessions, with two builds on one side",
     "the launches of one side are not one build": "the runs of one side are not all of one build",
+    "other programs ran beside a launch": "other programs were busy beside a run",
     "the clock's ceiling fell by more than 15 % during the launches of one side":
         "the phone lowered its CPU clock by more than 15 % during the runs of one side",
     "each of the launches of one side also built the engine's file cache": "every run of one side also built the engine's cache files",
