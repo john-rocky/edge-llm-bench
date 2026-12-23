@@ -62,6 +62,7 @@ import os
 import re
 import statistics
 import sys
+import typing
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -90,6 +91,8 @@ PROFILE_S = 600.0          # a retake's profile pair, none on record (2026-10-20
 # one row of a rerun run counted whole (an iPhone's): the longest iPhone row with its cooldown in the 2026-11-06 and
 # 11-07 parts was 9.1 min (Qwen3 4B ONNX 1K, 300 s + 248 s); the session anchor row counts as one
 RERUN_ROW_S = 600.0
+REST_S = 120               # android/bench/run_campaign.py COOLDOWN: the rest before a launch whose row has no cooldown=
+RESTS = 300, REST_S        # the cooldown= of the weekly lists' rows, the longest first
 HISTORY_LOGS = 16          # the device's newest job logs read for lengths (a week's sitting among by-hand days)
 HISTORY_DEEP = 120         # and older ones, for a planned run those have no length of (history `want`)
 HISTORY_KEEP = 5           # newest lengths per launch / run kept for the median
@@ -106,7 +109,7 @@ RELEASED = re.compile(r"^hold released")
 # a beside=<tag> row's launch (a newer release beside the pinned row) goes by its pinned row's label: one length for both
 BESIDE = r"(?: beside=\S+)?"
 LAUNCH = re.compile(r"^=== (\S+) (\S+) (\S+)" + BESIDE + r" \((\d\d):(\d\d):(\d\d)\)\s*$")
-RUN_LINE = re.compile(r"^run \d+/(\d+)\b")
+RUN_LINE = re.compile(r"^run \d+/(\d+)\b(?:.* passes=(\d+)\s*$)?")
 ROUND = re.compile(r"^--- round (\d+)/(\d+) complete")
 GATE_AHEAD = re.compile(r"^gate ahead: (\S+ \S+ \S+)" + BESIDE + r" \(")
 GATE_PLAN = re.compile(r"^gate plan: re-run (\d+) of \d+ payload cells[^:]*(?::\s*(.*))?$")
@@ -155,7 +158,7 @@ def _serious(verdict):
 
 
 class Launch:
-    __slots__ = ("label", "start", "runs", "end", "rerun", "tail", "before_gate", "waited")
+    __slots__ = ("label", "start", "runs", "end", "rerun", "tail", "before_gate", "waited", "passes")
 
     def __init__(self, label, start, runs, rerun, tail=False):
         self.label, self.start, self.runs, self.rerun = label, start, runs, rerun
@@ -163,6 +166,7 @@ class Launch:
         self.end = None
         self.before_gate = False   # its end is the gate's start, not a launch's: no length
         self.waited = 0.0          # of it, the phone waited for this host
+        self.passes = 1            # how often it replied, as its run line says (passes=); 1 when that says nothing
 
     def seconds(self):
         return max((self.end - self.start).total_seconds() - self.waited, 0.0)
@@ -172,6 +176,15 @@ class Launch:
         return (self.label, self.runs)
 
 
+class Replies(typing.NamedTuple):
+    """How often a row's launches reply now, by the runner's own rules (phone_replies), beside a launch from a log that does not
+    say how often it did."""
+    before: tuple       # seconds the phone may have rested up to the next launch: the next row's of the list, the row's own, REST_S
+    between: float      # and between two replies of one launch
+    now: int            # the replies of a launch
+    then: int           # those of a launch whose run line does not say
+
+
 class Stage:
     """One run of the sitting: `bench matrix <cells>` (or a retake's `bench profile <cells>`)."""
 
@@ -179,6 +192,7 @@ class Stage:
         self.kind, self.cells, self.tag = kind, cells, tag
         self.rows = rows            # [(launch label, runs, anchor)] of an Android run, else None
         self.expected = expected    # seconds, a run counted whole
+        self.replies, self.caches = {}, {}      # phone_replies of its cells file
         self.start = self.end = self.rc = None
         self.skipped = False
         self.again = False          # started once more after one slow run (dashboard_job.long_list): counts by its median
@@ -325,6 +339,7 @@ class Sitting:
         m = RUN_LINE.match(line)
         if m and st.launches and st.launches[-1].end is None:
             st.launches[-1].runs = int(m.group(1))
+            st.launches[-1].passes = int(m.group(2) or 1)
             return False
         m = ROUND.match(line)
         if m:
@@ -519,28 +534,77 @@ class Sitting:
                     out[l.key].append(l.seconds())
         return out
 
-    def _known(self, key, own):
-        v = own.get(key)
-        if v:
-            return _median(v)
-        v = self.hist["launches"].get(f"{key[0]}|{key[1]}")
-        return _median(v[:HISTORY_KEEP]) if v else None
+    def _records(self, name, key, st, rests=()):
+        """[(a length on record of the launch `name` ("<label>|<runs>"), the replies it says, the seconds a launch of `key` in the
+        run `st` takes more: _added)], newest first."""
+        said, rested = ((self.hist.get(what) or {}).get(name, []) for what in ("replies", "rests"))
+        out = []
+        for i, s in enumerate(self.hist["launches"].get(name, [])):
+            n, rest = (said[i] if i < len(said) else None), (rested[i] if i < len(rested) else None)
+            out.append((s, n, self._added(key, s, st, rests if rest is None else (rest, *RESTS)) if n == 1 else 0.0))
+        return out
 
-    def _typical(self, own):
+    def _on_record(self, name, key, st, rests=()):
+        """The newest lengths on record of the launch `name`, each as long as a launch of `key` in the run `st` is with all its
+        replies."""
+        return [s + more for s, _, more in self._records(name, key, st, rests)[:HISTORY_KEEP]]
+
+    def _added(self, key, seconds, st, rests=()):
+        """Seconds a launch of `key` takes beyond the `seconds` of one whose log says no number of replies: the replies it makes
+        more, each as long as one of those was, and the rests between them. `rests`: how long the phone
+        may have rested in those seconds (history "rests"), by the rows of `st` when no log says it. The engine's start is counted with each
+        reply, so this is on the long side."""
+        row = st.replies.get(key[0]) if key and st is not None else None
+        if row is None:
+            return 0.0
+        runs = key[1]
+        rest = next((r for r in rests or row.before if r <= seconds), 0.0) if runs == 1 else runs * REST_S
+        worked = max(seconds - rest, 0.0)
+        return worked * max(row.now - row.then, 0) / row.then + runs * (row.now - 1) * row.between
+
+    def _lacks(self, name, key, st):
+        """Seconds a launch of the run `st` takes more than the same one (`name` = `key`) did in a run of one reply: by the logs
+        of that form alone, for another list may have run the row since with all its replies."""
+        once = [more for _, n, more in self._records(name, key, st) if n == 1][:HISTORY_KEEP]
+        return _median(once) if once else self._added(key, self.length(key, {}), st)
+
+    def _known(self, key, own, st=None):
+        return _median(own.get(key) or self._on_record(f"{key[0]}|{key[1]}", key, st))
+
+    def _typical(self, own, key=None, st=None):
         singles = [x for (lbl, runs), v in own.items() if runs == 1 for x in v]
-        singles += [x for k, v in self.hist["launches"].items() if k.endswith("|1") for x in v[:HISTORY_KEEP]]
+        singles += [x for k in self.hist["launches"] if k.endswith("|1") for x in self._on_record(k, key, st, RESTS)]
         return _median(singles) or DEFAULT_LAUNCH_S
 
-    def length(self, key, own):
-        """Seconds one launch of `key` = (label, runs) takes."""
-        v = self._known(key, own)
+    def length(self, key, own, st=None):
+        """Seconds one launch of `key` = (label, runs) takes, in the run `st`."""
+        v = self._known(key, own, st)
         if v is not None:
             return v
         label, runs = key
-        single = self._known((label, 1), own)
+        single = self._known((label, 1), own, st)
         if single is None:
-            single = self._typical(own)
+            single = self._typical(own, (label, 1), st)
         return single if runs <= 1 else single * block_launches(runs)
+
+    def _built(self, label, then, st):
+        """Whether a launch of this sitting or on record has built the cache of the row `label`; `then`: one that replied as
+        often as launches did when their logs did not say it has. A log that names no launch of the run says nothing on it."""
+        replies, passes = self.hist.get("replies"), (self.hist.get("passes") or {}).get(st.key, [])[:1]
+        if replies is None or passes == [0]:
+            return True
+        said = [n for name, v in replies.items() if name.rsplit("|", 1)[0] == label for n in v]
+        said += [x.passes for s in self.stages for x in s.launches if x.label == label and x.end is not None]
+        made = ((self.hist.get("made") or {}).get(st.key) or [{}])[0]       # an older log's, where the newest ones have none
+        if any(name.rsplit("|", 1)[0] == label for name in made):
+            said += passes
+        return any(then or n > 1 for n in said)
+
+    def _builds(self, st, own):
+        """Seconds of the launches that only build an engine's cache: one for each cache that is not there yet, and it counts for
+        no number, so the runner makes one more (run_cell.py)."""
+        return sum(max(self.length((label, 1), own, st) for label in labels) for (then, *_), labels in st.caches.items()
+                   if not any(self._built(label, then, st) for label in labels))
 
     def _whole(self, st):
         v = self.hist["stages"].get(st.key)
@@ -568,11 +632,12 @@ class Sitting:
             gone = (now - st.start).total_seconds()
             return max(whole - (gone - st.waited), 0.0), 0.0, f"{fmt_span(gone)} in", False
         done = st.made()
-        left = sum(max(n - done[key], 0) * self.length(key, own) for key, n in st.owed().items())
+        left = sum(max(n - done[key], 0) * self.length(key, own, st) for key, n in st.owed().items())
+        left += self._builds(st, own) if not st.rounds else 0.0
         gate = 0.0
         cur = st.launches[-1] if st.launches else None
         if cur is not None and cur.end is None:
-            cur_left = max(self.length(cur.key, own) - ((now - cur.start).total_seconds() - cur.waited), 0.0)
+            cur_left = max(self.length(cur.key, own, st) - ((now - cur.start).total_seconds() - cur.waited), 0.0)
             if cur.tail:
                 gate += cur_left
             else:
@@ -584,7 +649,7 @@ class Sitting:
             # each gate line resolves the plan's next cell: a re-run started, or one deferred (release_by)
             for label in st.gate[started + st.deferred:]:
                 if label:
-                    gate += GATE_COOLDOWN_S + self.length((label, st.runs_of(label)), own)
+                    gate += GATE_COOLDOWN_S + self.length((label, st.runs_of(label)), own, st)
                 else:   # a plan line whose names did not parse: the device's median launch
                     gate += GATE_COOLDOWN_S + self._typical(own) * block_launches(3)
             if st.announced > started + st.deferred_late and st.announced_at is not None:
@@ -599,7 +664,7 @@ class Sitting:
             # the rounds still run: the re-runs the runner already named (`gate ahead:`), and the
             # cells still to finish their last round may add more
             for label in st.ahead:
-                gate += GATE_COOLDOWN_S + self.length((label, st.runs_of(label)), own)
+                gate += GATE_COOLDOWN_S + self.length((label, st.runs_of(label)), own, st)
             gate_open = payload   # until the plan line (seconds after the last round) names them all
         if st.start is None:
             left += self._lead(st)
@@ -655,7 +720,10 @@ class Sitting:
         when longer, the newest length on record of the file's rounds (history "rounds": the file's last
         run on this device that exited 0, to the end of its last round), and CAP_WAIT_S on an Android run
         that follows a payload run of the sitting. That length is of the rows the file had then: the launches of
-        rows it did not have yet are added to it, those of rows it has no more are taken off (history "made").
+        rows it did not have yet are added to it, those of rows it has no more are taken off (history "made"). A run whose
+        launches replied less often than they do now is longer by what each of them takes more (_added), and by the launches
+        that build a cache first (_builds); one with a passes= in its lines has them in its length. The same goes for a
+        file without a run on record: its expected_hours are of one reply a launch.
         Not the gate's re-runs: on a device with a release_by
         the runner starts one only when it ends by then (BENCH_GATE_DEADLINE), so the run's rounds are
         the part that cannot give way (2026-11-02 S26 b1: rounds 2h11m, then two re-runs to 2h33m). The
@@ -673,14 +741,23 @@ class Sitting:
         counted = self.stage_split(st, datetime.datetime.now(), own)[0] if st.start is None else 0.0
         rounds = self.hist.get("rounds")
         found = list((rounds.get(st.key) if rounds is not None else self.hist["stages"].get(st.key)) or ())
-        made = (self.hist.get("made") or {}).get(st.key) or ()
-        owed = {f"{label}|{runs}": n for (label, runs), n in st.owed().items()} if made and st.rows else {}
-        for i, had in enumerate(made[:len(found)] if owed else ()):
-            if found[i] and had:
-                found[i] += sum((owed.get(k, 0) - had.get(k, 0))
-                                * self.length((k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])), own)
-                                for k in owed.keys() | had.keys())
-        return [max(counted, s or 0.0) for s in found or [st.expected if st.rows is not None else None]]
+        made, passes = ((self.hist.get(what) or {}).get(st.key) or [] for what in ("made", "passes"))
+        if not found and st.rows is not None:
+            found, passes = [st.expected], [1]
+        if st.rows:
+            found = [s and s + self._more_now(st, made[i] if i < len(made) else {}, passes[i:i + 1] == [1], own) for i, s in enumerate(found)]
+        return [max(counted, s or 0.0) for s in found or [None]]
+
+    def _more_now(self, st, had, once, own):
+        """Seconds the run of `st` takes more than one on record: what each of its launches `had` ({"<label>|<runs>": n}; empty:
+        those it owes) takes more when they replied `once` (_lacks), the launches of rows it did not have, less those of rows it
+        has no more, and the launches that build a cache first (_builds)."""
+        owed = {f"{label}|{runs}": n for (label, runs), n in st.owed().items()}
+        keys = {k: (k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])) for k in owed.keys() | had.keys()}
+        more = sum(n * self._lacks(k, keys[k], st) for k, n in (had or owed).items()) if once else 0.0
+        if had:
+            more += sum((owed.get(k, 0) - had.get(k, 0)) * self.length(keys[k], own, st) for k in keys)
+        return more + self._builds(st, own)
 
     def estimate(self, now):
         """(expected release datetime, basis) at `now`. With a deadline (release_by), a run not yet started
@@ -756,7 +833,10 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     dated before `before` when given) -> {"launches": {"<label>|<runs>": [s, ...]},
     "stages": {"<kind>|<cells>": [s, ...]}, "leads": {...}, "rounds": {"<kind>|<cells>": [s, ...]}},
     newest first ("rounds": a run to the end of its last round, its gate re-runs left out; "made": the
-    launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them), each without the
+    launches of that run, {"<kind>|<cells>": [{"<label>|<runs>": n}, ...]}, beside each of them; "replies" and "passes": how
+    often a launch replied, beside each of "launches" and of "stages": 1 where its line does not say, 0 for a run whose log
+    has no launch; "rests": the rest at the end of each of "launches", which ends where the next one starts, None when the list
+    of that run no longer says it), each without the
     time the phone waited for this host (HOST_WAIT). Only runs
     that exited 0 count ("stopped", {"<kind>|<cells>": n}: how often the clock has stopped the file's run, exit 124, since
     the newest of them); a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
@@ -765,7 +845,8 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     (only its own lengths are taken there: a launch length stays the newest logs')."""
     out = {"launches": collections.defaultdict(list), "stages": collections.defaultdict(list),
            "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list),
-           "made": collections.defaultdict(list), "stopped": collections.Counter()}
+           "made": collections.defaultdict(list), "stopped": collections.Counter(), "replies": collections.defaultdict(list),
+           "passes": collections.defaultdict(list), "rests": collections.defaultdict(list)}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
         paths = [p for p in paths if os.path.basename(p)[:10] < before]
@@ -792,6 +873,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
                 continue
             worked = max((st.end - st.start).total_seconds() - st.waited, 0.0)
             out["stages"][st.key].append(worked)
+            out["passes"][st.key].append(max((x.passes for x in st.launches), default=0))
             if st.ios:
                 # an iPhone run: its cells without the gate's re-runs of its payload rows (each re-run follows
                 # its cell at once, bench_matrix_iphone.sh), which BENCH_GATE_DEADLINE bounds
@@ -806,9 +888,12 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
                 continue    # an older log: the run's own lengths only, the launches' stay the newest logs'
             if st.launches:
                 out["leads"][st.key].append(max((st.launches[0].start - st.start).total_seconds() - st.lead_waited, 0.0))
-            for l in reversed(st.launches):
+            cooldowns = _cooldowns(st.cells)
+            for l, then in reversed([*zip(st.launches, [*st.launches[1:], None])]):
                 if l.end is not None and not l.before_gate:
                     out["launches"][f"{l.label}|{l.runs}"].append(l.seconds())
+                    out["replies"][f"{l.label}|{l.runs}"].append(l.passes)
+                    out["rests"][f"{l.label}|{l.runs}"].append(None if then is None or then.rerun else cooldowns.get(then.label))
     return {k: dict(v) for k, v in out.items()}
 
 
@@ -838,6 +923,44 @@ def releases_beside(cells_path, key):
                 if "beside" in c["opts"] and c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"]}
     except (OSError, ValueError, KeyError):
         return set()
+
+
+def _cooldowns(cells_path):
+    """{launch label: the rest before it} of an Android cells file as it is now; {} when it does not read."""
+    try:
+        return {launch_row("android", c["runtime"], c["model_id"], c["task"], c["opts"])[0]: int(c["opts"].get("cooldown", REST_S))
+                for c in load_cells(os.path.join(ROOT, cells_path)) if c["platform"] == "android"}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def phone_replies(cells_path, key):
+    """What android/bench/run_cell.py does with the text rows of a cells file on the phone `key`, asked of it, so that a changed
+    number of replies or a changed rest is planned as it runs -> ({launch label: Replies}, {(whether launches had it before their
+    logs said how often they reply, a cache an engine builds in its first launch): [labels of the rows that use it]})."""
+    folder = os.path.join(ROOT, "android", "bench")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import run_cell
+    replies, caches = {}, {}
+    rows = [c for c in load_cells(cells_path) if c["platform"] == "android" and not c["exclude"] and not (key and key in c["exclude_on"])]
+    rest = [int(c["opts"].get("cooldown", REST_S)) for c in rows if not c["anchor"]] or [REST_S]
+    for c in rows:
+        runtime, opts = c["runtime"], c["opts"]
+        own, n = int(opts.get("cooldown", REST_S)), sum(not x["anchor"] for x in rows[:rows.index(c)])
+        if not run_cell.counts_second_pass(runtime, c["task"]):
+            continue
+        label = launch_row("android", runtime, c["model_id"], c["task"], opts)[0]
+        backend, build, context = (opts.get(k) for k in ("backend", "engine-build", "context-tokens"))
+        # a LiteRT-LM row that names its context has always replied twice, without a rest
+        then = 2 if run_cell.context_prompt(runtime, c["task"], context) else 1
+        row = Replies((rest[(n + 1) % len(rest)], own, REST_S), run_cell.second_pass_rest(runtime, backend, build), run_cell.PASSES, then)
+        other = replies.get(label, row)     # two files of one model: the longer of the two
+        replies[label] = Replies(other.before, max(row.between, other.between), row.now, min(then, other.then))
+        if runtime == "litert-lm" or build and backend == "gpu":
+            there = then > 1 or runtime != "litert-lm" or backend == "npu"      # else the cache goes by the context it now names
+            caches.setdefault((there, runtime, backend, opts.get("ynnpack"), opts.get("file") or c["model_id"], build, context), []).append(label)
+    return replies, caches
 
 
 def _rows(cells_path, platform_token, key):
@@ -870,6 +993,7 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
                 rows = None
         st = Stage(kind, cells, tag, rows=rows)
         if rows is not None:
+            st.replies, st.caches = phone_replies(os.path.join(root, cells), key)
             # until a log has a length of this run, the release_by test takes its entry's expected_hours
             # (schedule.json extra_cells, split): DEFAULT_LAUNCH_S a launch is short for a list's long runs
             hours = next((e.get("expected_hours") for e in (*(dev.get("extra_cells") or ()), *(dev.get("split") or ()))
@@ -932,7 +1056,9 @@ class PhoneWeek:
 
     def need(self, run, rows=()):
         """Seconds of a run (one of self.runs) with its anchor phase, `rows` (stage_rows' form) beside its own."""
-        run = Stage(run.kind, run.cells, run.tag, rows=[*run.rows, *rows])
+        more = Stage(run.kind, run.cells, run.tag, rows=[*run.rows, *rows])
+        more.replies, more.caches = run.replies, run.caches
+        run = more
         s = Sitting([self.anchor, run], self.lengths)
         return s.start_length(self.anchor) + s.start_length(run)
 

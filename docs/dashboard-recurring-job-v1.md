@@ -1076,6 +1076,17 @@ What the job does (`scripts/dashboard_job.py`):
   the sitting: that run leaves the phone hot (2026-11-02 S26 b1 after a:
   90 s; 2026-10-14 b2: 100 s). The gate's re-runs are not in it; the next
   point bounds them.
+- A launch's length holds all its replies. The runner's `run` line says how often a
+  launch replied (`passes=2`). A log without that word is of a launch that made fewer:
+  its length gets the missing replies, each as long as one of those it made, and the rest
+  between them. How often a row replies and how long it rests is asked of
+  `android/bench/run_cell.py` (`counts_second_pass`, `PASSES`, `second_pass_rest`), so a
+  change there is planned with. A LiteRT-LM row with `context-tokens=` replied twice
+  before, without a rest: it gets the rest alone. A launch that builds an engine's cache
+  counts for nothing and the runner makes one more: it is counted for each cache that no
+  launch in the logs has built. The first run in the new form says all of this itself.
+  `expected_hours` of a list is written for one reply a launch, and gets the same on top
+  while the list has no log.
 - The gate's block re-runs come after a run's last round, inside the runner
   (`run_campaign.py`). On an Android device the job hands the runner
   `BENCH_GATE_DEADLINE`, release_by less 2 min (`hold_eta.GATE_RESERVE_S`:

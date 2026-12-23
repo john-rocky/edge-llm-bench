@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""How long the job takes a phone's list to be when a log is older than its launches' second reply (scripts/hold_eta.py). The
+number of replies and the rest between them are android/bench/run_cell.py's; the lengths are of logs from 2026-12-08 to 12-22.
+No phone.
+
+  python3 scripts/test_launch_replies.py
+"""
+import datetime
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "android", "bench")]
+import hold_eta  # noqa: E402
+import run_cell  # noqa: E402
+
+ANCHOR = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf anchor=1"
+Q17, E2B = "litert-community/Qwen3-1.7B", "litert-community/gemma-4-E2B-it-litert-lm"
+LONG = "long-context-1024-gen256"
+
+
+class Lists(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+
+    def plan(self, rows, lengths, passes=1, rounds=None, runs=None, hours=None):
+        """(the run of a list with these rows, its Sitting) after logs with these launch lengths, each of `passes` replies.
+        `rounds`: seconds of the whole run on record, `runs`: the launches it made (every row's, when None)."""
+        path = os.path.join(self.dir, "list.cells")
+        with open(path, "w") as fh:
+            fh.write("".join(f"android {row}\n" for row in rows))
+        key = f"matrix|{path}"
+        hist = {"launches": {k: [float(s)] for k, s in lengths.items()}, "replies": {k: [passes] for k in lengths},
+                "stages": {key: [rounds]} if rounds else {}, "rounds": {key: [rounds]} if rounds else {}, "leads": {},
+                "made": {}, "passes": {key: [passes]} if rounds else {}}
+        dev = {"extra_cells": [{"cells": path, "expected_hours": hours}] if hours else []}
+        st = hold_eta.plan_stages([("matrix", path, "x")], dev, "s26", hist, root=self.dir)[0]
+        if rounds:
+            hist["made"][key] = [runs or {f"{label}|{n}": k for (label, n), k in st.owed().items()}]
+        return st, hold_eta.Sitting([st], hist)
+
+    def test_a_launch_of_each_kind(self):
+        """Seconds of a launch up to the next one: with one reply on record, and with every reply now."""
+        for row, label, took, takes in (
+                # its reply once more, and 120 s of rest: 173 s are 53 of work and the next row's 120 s of rest
+                (f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat", 173, 173 + 53 + 120),
+                # a LiteRT-LM row that names its context has replied twice all along, without the rest (Galaxy S26, list a)
+                (f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048", f"litert-lm/cpu {Q17} {LONG}", 164, 164 + 120),
+                # llama.cpp has not, whatever its row names
+                (f"llama.cpp unsloth/Qwen3-1.7B-GGUF {LONG} file=x.gguf context-tokens=2048", f"llama.cpp unsloth/Qwen3-1.7B-GGUF {LONG}",
+                 150, 150 + 30 + 120),
+                # the GPU and the NPU do not rest, and reply twice as well
+                (f"litert-lm {Q17} short-chat backend=gpu", f"litert-lm/gpu {Q17} short-chat", 150, 150 + 30),
+                (f"litert-lm {Q17} short-chat backend=npu", f"litert-lm/npu {Q17} short-chat", 131, 131 + 11),
+                # LiteRT-LM before 0.21 cannot rest between two replies
+                (f"litert-lm {Q17} short-chat backend=cpu engine-build=v0.20.0", f"litert-lm/cpu {Q17} short-chat", 173, 173 + 53),
+                # these reply once
+                (f"litert-lm {Q17} native-benchmark-1024x256 backend=cpu", f"litert-lm/cpu {Q17} native-benchmark-1024x256", 190, 190),
+                ("executorch Qwen/Qwen3-0.6B short-chat file=x.pte backend=xnnpack", "executorch/xnnpack Qwen/Qwen3-0.6B short-chat", 140, 140),
+                # a row with a longer rest of its own
+                (f"litert-lm {E2B} short-chat backend=cpu cooldown=300", f"litert-lm/cpu {E2B} short-chat", 320, 320 + 20 + 120)):
+            st, sitting = self.plan([row], {f"{label}|1": took})
+            self.assertEqual(sitting.length((label, 1), {}, st), takes, row)
+            # a log whose launches say how often they replied counts as it is, and so does a history without a word on it
+            st, sitting = self.plan([row], {f"{label}|1": took}, passes=2)
+            self.assertEqual(sitting.length((label, 1), {}, st), took, row)
+            del sitting.hist["replies"]
+            self.assertEqual(sitting.length((label, 1), {}, st), took, row)
+
+    def test_the_rest_after_a_launch_is_the_next_rows(self):
+        # the Galaxy S26's list a: 350 s of Qwen3 1.7B are 50 of work, then the 300 s the next row asks for; 310 s before a row
+        # with 120 are 190 of work
+        # (a row that this phone leaves out is not the next one)
+        rows = [f"llama.cpp unsloth/Qwen3-1.7B-GGUF {LONG} file=x.gguf", f"llama.cpp m/A {LONG} file=z.gguf cooldown=60 exclude-on=s26:no-room",
+                f"llama.cpp unsloth/gemma-4-E2B-it-GGUF {LONG} file=y.gguf cooldown=300"]
+        labels = [f"llama.cpp {m} {LONG}" for m in ("unsloth/Qwen3-1.7B-GGUF", "unsloth/gemma-4-E2B-it-GGUF")]
+        st, sitting = self.plan(rows, {f"{labels[0]}|1": 350, f"{labels[1]}|1": 192})
+        self.assertEqual([sitting.length((label, 1), {}, st) for label in labels], [350 + 50 + 120, 192 + 72 + 120])
+
+    def test_the_rest_a_log_had_in_it(self):
+        """The same row in another list: how long the phone rested in its length on record is that list's, read with the log."""
+        first, second = f"llama.cpp unsloth/Qwen3-1.7B-GGUF {LONG}", f"llama.cpp unsloth/gemma-4-E2B-it-GGUF {LONG}"
+        old = os.path.join(self.dir, "old.cells")
+        with open(old, "w") as fh:
+            fh.write(f"android {first} file=x.gguf\nandroid {second} file=y.gguf cooldown=300\n")
+        with open(os.path.join(self.dir, "2026-12-22-s26.log"), "w") as fh:
+            fh.write(f"[2026-12-22 02:00:00] $ gtimeout --kill-after=30 3600 ./bench matrix {old} --platform android\n"
+                     f"=== {first} (02:02:00)\nrun 1/1 OK decode=30.1\n=== {second} (02:07:47)\nrun 1/1 OK decode=20.1\n"
+                     f"=== {first} (02:10:59)\nrun 1/1 OK decode=30.1\n--- round 2/2 complete\n[2026-12-22 02:12:00] bench matrix exit 0\n")
+        hist = hold_eta.history(self.dir, "s26")
+        self.assertEqual((hist["launches"], hist["rests"]), ({f"{first}|1": [347.0], f"{second}|1": [192.0]}, {f"{first}|1": [300], f"{second}|1": [120]}))
+        # a list whose next row rests 120 s: 47 s of work and not 227
+        st, sitting = self.plan([f"{first} file=x.gguf"], {})
+        sitting.hist = hist
+        self.assertEqual(sitting.length((first, 1), {}, st), 347 + 47 + 120)
+        # the list of that log is gone: by the rows of the new one
+        os.unlink(old)
+        sitting.hist = hold_eta.history(self.dir, "s26")
+        self.assertEqual((sitting.hist["rests"][f"{first}|1"], sitting.length((first, 1), {}, st)), ([None], 347 + 227 + 120))
+
+    def test_lists_of_two_phones(self):
+        """Minutes, before and after: the Galaxy S26's native-cpu, where only the anchor row has text, and the CPU rows of the
+        Pixel 11 Pro's list a for one model."""
+        native = [f"{rt} native-benchmark-1024x256 {more}" for rt, more in (
+            (f"litert-lm {Q17}", "backend=cpu"), ("llama.cpp unsloth/Qwen3-1.7B-GGUF", "file=x.gguf"))]
+        lengths = {"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 369, f"litert-lm/cpu {Q17} native-benchmark-1024x256|1": 190,
+                   "llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256|1": 400}
+        whole = 60 + 369 + 3 * (190 + 400)          # a minute before its first launch
+        st, sitting = self.plan([ANCHOR, *native], lengths, rounds=whole)
+        self.assertEqual(sitting.start_length(st) - whole, 3 * 120 + 9)
+        text = [f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048",
+                "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf"]
+        lengths = {f"litert-lm/cpu {Q17} short-chat|1": 204, f"litert-lm/cpu {Q17} {LONG}|1": 196, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 134}
+        whole = 60 + 3 * (204 + 196 + 134)
+        added = 3 * ((84 + 120) + 120 + (14 + 120))
+        cache = 204 + 84 + 120                      # LiteRT-LM's cache goes by the context, which a short chat names now
+        st, sitting = self.plan(text, lengths, rounds=whole)
+        self.assertEqual(sitting.start_length(st), whole + added + cache)
+        # after its first run with two replies the log has it all
+        st, sitting = self.plan(text, {k: v + 200 for k, v in lengths.items()}, passes=2, rounds=whole + added + cache)
+        self.assertEqual(sitting.start_length(st), whole + added + cache)
+        # another list has run one of its rows since, with two replies: the older run of this list lacks no more than it did
+        st, sitting = self.plan(text, lengths, rounds=whole)
+        name = f"litert-lm/cpu {Q17} short-chat|1"
+        sitting.hist["launches"][name], sitting.hist["replies"][name] = [408.0, 204.0], [2, 1]
+        self.assertEqual(sitting.start_length(st), whole + added)       # and its cache is there now
+        # and a row that came new into the list since is added with its replies
+        had = {k: 3 for k in list(lengths)[:2]}
+        st, sitting = self.plan(text, lengths, rounds=whole - 3 * 134, runs=had)
+        self.assertEqual(sitting.start_length(st), whole + added + cache)
+
+    def test_hours_written_by_hand(self):
+        """expected_hours of a list that no log has: of one reply a launch, so the rest comes on top; not used once a log has it."""
+        row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"
+        now = 173 + 53 + 120
+        for lengths, takes in (({f"{label}|1": 173}, 3600 + 3 * (53 + 120) + now),      # with the launch that builds the cache
+                               ({}, 3600 + 3 * (180 + 120) + 300)):                     # nothing on record: DEFAULT_LAUNCH_S
+            st, sitting = self.plan([row], lengths, hours=1.0)
+            self.assertEqual(sitting.start_length(st), takes)
+        st, sitting = self.plan([f"litert-lm {Q17} native-benchmark-1024x256 backend=cpu"], {}, hours=1.0)
+        self.assertEqual(sitting.start_length(st), 3600)
+        st, sitting = self.plan([row], {f"{label}|1": now}, passes=2, rounds=1500, hours=1.0)
+        self.assertEqual(sitting.start_length(st), 1500)
+
+    def test_another_rest_or_another_number_of_replies(self):
+        row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"
+        for what, value, takes in (("SECOND_PASS_REST", 30, 173 + 53 + 30), ("PASSES", 3, 173 + 2 * (53 + 120)), ("TWO_PASS", False, 173)):
+            with mock.patch.object(run_cell, what, value):
+                st, sitting = self.plan([row], {f"{label}|1": 173})
+                self.assertEqual(sitting.length((label, 1), {}, st), takes, what)
+
+    def test_a_cache_is_built_once(self):
+        """The launch that builds an engine's cache counts for nothing and one more is made: once for a file and a context."""
+        short = [f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} short-chat-2 backend=cpu"]
+        labels = [f"litert-lm/cpu {Q17} {task}" for task in ("short-chat", "short-chat-2")]
+        named, npu = f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048", f"litert-lm {Q17} short-chat backend=npu"
+        gpu = "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf backend=gpu engine-build=b13368-snapdragon"
+        cpu = "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf"
+        all_labels = [*labels, f"litert-lm/cpu {Q17} {LONG}", f"litert-lm/npu {Q17} short-chat",
+                      "llama.cpp/gpu unsloth/Qwen3-1.7B-GGUF short-chat", "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat"]
+        rows = [*short, named, npu, gpu, cpu]
+        for lengths, passes, caches in (
+                ({f"{label}|1": 200 for label in all_labels}, 1, [short]),                  # only the short chats' has a new name
+                ({f"{label}|1": 200 for label in all_labels}, 2, []),
+                ({f"{labels[1]}|1": 200}, 2, [[named], [npu], [gpu]]),                      # one of the two built it for both
+                ({f"{labels[0]}|3": 700}, 2, [[named], [npu], [gpu]])):
+            st, sitting = self.plan(rows, lengths, passes)
+            want = sum(max(sitting.length((hold_eta.launch_row("android", *row.split()[:3], dict(x.split("=") for x in row.split()[3:]))[0], 1), {}, st)
+                           for row in group) for group in caches)
+            self.assertEqual(sitting._builds(st, {}), want, (lengths, passes))
+        # a list that ran last in a log older than those the launches are read from: its own launches of then
+        for passes, row, there in ((2, short[0], True), (1, short[0], False), (1, named, True)):
+            st, sitting = self.plan([row], {}, passes, rounds=2000)
+            self.assertEqual(sitting._builds(st, {}) == 0, there, (passes, row))
+        # a launch of this sitting has built it as well, once it ended
+        st, sitting = self.plan(short[:1], {f"{labels[0]}|1": 200})
+        # it is part of the list's time until its first round is through: the runner makes it in that one
+        now, caches = datetime.datetime(2026, 12, 28, 2), st.caches
+        with_it, st.caches = sitting.stage_split(st, now, {})[0], {}
+        without, st.caches = sitting.stage_split(st, now, {})[0], caches
+        self.assertEqual(with_it - without, sitting.length((labels[0], 1), {}, st))
+        st.rounds = 1
+        self.assertEqual(sitting.stage_split(st, now, {})[0], without)
+        st.rounds = 0
+        at = datetime.datetime(2026, 12, 28, 2)
+        st.start, launch = at, hold_eta.Launch(labels[0], at, 1, False)
+        st.launches.append(launch)
+        self.assertGreater(sitting._builds(st, {}), 0)
+        launch.end, launch.passes = at, 2
+        self.assertEqual(sitting._builds(st, {}), 0)
+
+    def test_a_phones_week(self):
+        """A run of the week with its anchor phase (what scripts/version_trigger.py asks) is as long as the job takes it."""
+        with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")) as fh:
+            schedule = json.load(fh)
+        week = hold_eta.PhoneWeek(schedule, "s26", {"launches": {"llama.cpp m/A short-chat|1": [200.0]}, "replies": {"llama.cpp m/A short-chat|1": [1]},
+                                                    "stages": {}, "rounds": {}, "leads": {}, "made": {}, "passes": {}})
+        for run in week.runs:
+            run.expected = None         # by its launches alone
+            sitting = hold_eta.Sitting([week.anchor, run], week.lengths)
+            self.assertEqual(week.need(run), sitting.start_length(week.anchor) + sitting.start_length(run), run.tag)
+
+    def test_the_log_says_how_often_a_launch_replied(self):
+        rows = [f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} native-benchmark-1024x256 backend=cpu"]
+        path = os.path.join(self.dir, "list.cells")
+        with open(path, "w") as fh:
+            fh.write("".join(f"android {row}\n" for row in rows))
+
+        def log(day, ends):
+            """A job log of one run of the list: its two rows, and what the runner prints after each reply."""
+            lines = [f"[{day} 02:00:00] $ gtimeout --kill-after=30 3600 ./bench matrix {path} --platform android"]
+            for n in range(3):
+                for m, (row, end) in enumerate(zip(rows, ends)):
+                    runtime, model, task, *_ = row.split()
+                    lines += [f"=== {runtime}/cpu {model} {task} (02:{10 * n + 5 * m:02d}:30)", f"run 1/1 OK decode=30.1 thermal=nominal->nominal{end}"]
+            lines += ["--- round 3/3 complete (publish every round)", f"[{day} 02:31:00] bench matrix exit 0"]
+            with open(os.path.join(self.dir, f"{day}-s26.log"), "w") as fh:
+                fh.write("\n".join(lines) + "\n")
+        log("2026-12-22", ("", ""))
+        log("2026-12-24", (" passes=2", ""))
+        hist = hold_eta.history(self.dir, "s26")
+        label = f"litert-lm/cpu {Q17} short-chat|1"
+        self.assertEqual((hist["launches"][label], hist["replies"][label]), ([300.0] * 6, [2] * 3 + [1] * 3))
+        self.assertEqual(hist["passes"][f"matrix|{path}"], [2, 1])
+        self.assertEqual(hist["replies"][f"litert-lm/cpu {Q17} native-benchmark-1024x256|1"], [1] * 4)
+        st = hold_eta.plan_stages([("matrix", path, "x")], {}, "s26", hist)[0]
+        # the newest five: three as they are, two with 180 s of work once more and the rest
+        self.assertEqual(hold_eta.Sitting([st], hist)._on_record(label, (label[:-2], 1), st), [300.0] * 3 + [600.0] * 2)
+        # a run whose log has no launch in it says nothing about replies: its length stays
+        with open(os.path.join(self.dir, "2026-12-26-s26.log"), "w") as fh:
+            fh.write(f"[2026-12-26 02:00:00] $ gtimeout --kill-after=30 3600 ./bench matrix {path} --platform android\n"
+                     "[2026-12-26 03:00:00] bench matrix exit 0\n")
+        hist = hold_eta.history(self.dir, "s26")
+        self.assertEqual((hist["passes"][f"matrix|{path}"], hist["rounds"][f"matrix|{path}"][0]), ([0, 2, 1], 3600.0))
+        st = hold_eta.plan_stages([("matrix", path, "x")], {}, "s26", hist)[0]
+        self.assertEqual(hold_eta.Sitting([st], hist).start_length(st), 3600.0)
+        hist["launches"], hist["replies"] = {}, {}          # nor about the cache
+        self.assertEqual(hold_eta.Sitting([st], hist).start_length(st), 3600.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

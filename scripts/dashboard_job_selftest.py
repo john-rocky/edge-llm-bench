@@ -2360,7 +2360,7 @@ def beside_night_cases(tmp, dj):
         for arm, s in (("gpu", 100), ("gpu beside", 100), ("cpu", 200), ("cpu beside", 200)):
             backend, _, tag = arm.partition(" ")
             say(f"=== litert-lm/{backend} m/A short-chat{' beside=v2.0.0' if tag else ''} (#)")
-            say("run 1/1 OK")
+            say("run 1/1 OK passes=2")
             at += datetime.timedelta(seconds=s)
         say(f"--- round {n}/3 complete #")
     say("[@] bench matrix exit 0")
@@ -4064,7 +4064,8 @@ def gate_deadline_cases(tmp, dj):
        f"(seconds: rounds {[rnd.get(b1f), rnd.get(af)]}, whole {[whole.get(b1f), whole.get(af)]})")
     stages = hold_eta.plan_stages([("matrix", "matrices/anchors.cells", "anchor"), ("matrix", af, "a"),
                                    ("matrix", b1f, "b1")], sched26["devices"]["s26"], "s26", h, root=HOLD_ETA_DATA)
-    sit = hold_eta.Sitting(stages, h, deadline=dl)
+    # the lengths as they are: what the second reply of a launch adds to them is scripts/test_launch_replies.py's
+    sit = hold_eta.Sitting(stages, {k: v for k, v in h.items() if k not in ("replies", "passes")}, deadline=dl)
     sa, sb = sit.start_length(stages[1]), sit.start_length(stages[2])
     cb = sit.stage_split(stages[2], D.now(), {})[0]
     ok(abs(sa - max(sit.stage_split(stages[1], D.now(), {})[0], 11561.0)) < 61
@@ -8486,10 +8487,11 @@ def native_nights(tmp, dj):
 
 
 def schedule_hours_case(tmp, dj):
-    """A run with no length on record is taken to need its entry's expected_hours (schedule.json)."""
+    """A run with no length on record is taken to need its entry's expected_hours (schedule.json); what a text row's second
+    reply adds to them is scripts/test_launch_replies.py's."""
     cells = os.path.join(tmp, "hours-new-list.cells")
     with open(cells, "w") as fh:
-        fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=x.gguf\n")
+        fh.write("android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=3 file=x.gguf\n")
     lengths = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}
     need = {}
     for name, dev in (("with", {"extra_cells": [{"cells": cells, "expected_hours": 2.5}]}), ("without", {"extra_cells": [{"cells": cells}]}),

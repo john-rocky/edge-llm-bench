@@ -3472,7 +3472,8 @@ def main():
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
                  and not backend_flags and not bench_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
-        print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}")
+        print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
+              + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
         if rebuilt and not warm:
             print(f"weight-cache-rebuilt {stem}_{stamp}_run{i}: the phone's marker says the cache is there, the "
                   "engine built it again — labelled firstEver, no cold number pools it")

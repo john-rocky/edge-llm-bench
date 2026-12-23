@@ -363,7 +363,7 @@ class Records(unittest.TestCase):
                 ("litert-lm", litert_console(steps=steps), [60.0, 55.0])):
             ran = self.run_cell(console, runtime)
             self.assertEqual(ran.rc, 0, ran.printed)
-            self.assertIn(f"decode={rates[1]}", ran.printed)
+            self.assertRegex(ran.printed, rf"(?m)^run 1/1 .* decode={rates[1]} .* passes=2$")    # scripts/hold_eta.py RUN_LINE
             first, second = ran.rows
             self.assertEqual([r["metrics"]["decodeTokensPerSecond"] for r in ran.rows], rates)
             self.assertEqual([r["metrics"]["coldRun"] for r in ran.rows], [True, False])
