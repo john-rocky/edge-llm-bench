@@ -685,12 +685,21 @@ TRIED_BUILD, TRIED_ON, TRIED_WITH = "b13368", "Galaxy S26", "Qwen3 0.6B and Gemm
 
 def _asked_phone(plat, arm, a):
     """The phone on whose CPU llama.cpp ran its general Android build, where that is a question, else "". A release's name without
-    "-snapdragon" is the general build (android/engine-pins.json)."""
+    "-snapdragon" is the general build (android/engine-pins.json), but for a newer release beside the pinned one: its rows are stamped with
+    the release alone, and the record's engineBuild says which of the two builds ran."""
     if plat != "android" or not arm.startswith("llama.cpp") or place(plat, arm) != "CPU" or not re.fullmatch(r"b\d+", a["engine"] or ""):
         return ""
     phone = a["device"].split(" (DDP ")[0]
     phone = TRIED_ON if phone.startswith("SM-S942") else phone
-    return phone if phone == TRIED_ON or phone in PROMPT_STEP_GAIN else ""
+    if phone != TRIED_ON and phone not in PROMPT_STEP_GAIN or any(str(c.get("engineBuild") or "").endswith("-snapdragon") for c in _conditions(a)):
+        return ""
+    return phone
+
+
+def _conditions(a):
+    """The conditions of the records behind a number, as far as this clone has them."""
+    files = [(_raw_file(source) or {}).get(key) or {} for source, key in a["records"] if source]
+    return [d.get("conditions") or {} for d in files]
 
 
 def _short_prompt(task):

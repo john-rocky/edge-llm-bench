@@ -975,7 +975,7 @@ def missing(folder, lines, last):
     good = [(row, p["engine"]) for row, p, _ in ran if p["decode_tps"] or p["prefill_tps"]]     # with any file of the model
     for row, p, line in ran:
         if (not p["status"].startswith(("text-fail", "run-ended")) or any(row == other and same_version(engine, p["engine"]) for other, engine in good)
-                or (row in known and known[row]["version"] in ("", p["engine"]))):
+                or (row in known and (not known[row]["version"] or same_version(known[row]["version"], p["engine"])))):
             continue
         known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"], label="", file=p["file"],
                           why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut="", skipped=False)
