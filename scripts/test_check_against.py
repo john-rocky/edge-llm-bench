@@ -1012,6 +1012,7 @@ class LlamaBench(Case):
                            ("prefill 1 of 5 after 5 other passes; decode 2 of 5", ours, ca.DIFFERS),
                            (ours + " after 5 prompt passes and 5 other passes", ours + " after 5 prompt passes", ca.DIFFERS),
                            ("runs 2 to 4 of 4", "runs 2-10", ca.SAME), ("run 3", "runs 2 to 4", ca.SAME), ("run 1 of 4", "runs 2 to 4", ca.DIFFERS),
+                           ("runs 1 to 5", "runs 2 to 4", ca.DIFFERS), ("runs 1 to 5", "run 1", ca.DIFFERS),
                            ("runs 2 to 4", ours, ca.DIFFERS), (ours + " after a pause of 5 passes", ours, ca.UNKNOWN), (ours + " after 5 prompt passes",) * 2 + (ca.SAME,),
                            ("decode mean, no log; prefill mean, no log",) * 2 + (ca.UNKNOWN,)):
             rows = [SimpleNamespace(counted=c, medians={("prefill", None): 1.0, ("decode", None): 1.0}) for c in (a, b)]

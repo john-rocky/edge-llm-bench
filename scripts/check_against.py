@@ -1708,9 +1708,9 @@ def _one_pass(a, b):
     if a == b:  # a mean that does not say of how many repetitions is not known to be the other one
         return UNKNOWN if "mean" in a[0] and not re.search(r"\d", a[0]) else SAME
     runs = [re.fullmatch(r"run (\d+)-(\d+)", x[0]) for x in (a, b)]
-    if all(runs):  # run 3 is one of runs 2 to 4: each has whole runs before it
+    if all(runs):  # run 3 is one of runs 2 to 4: each has whole runs before it. The first has none: a mean with it is no later run
         (low, high), (other_low, other_high) = (tuple(map(int, r.groups())) for r in runs)
-        return SAME if low <= other_high and other_low <= high else DIFFERS
+        return SAME if 1 not in (low, other_low) and low <= other_high and other_low <= high else DIFFERS
     return UNKNOWN if None in (a[1], b[1]) else DIFFERS
 
 
