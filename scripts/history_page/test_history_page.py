@@ -728,6 +728,59 @@ class HistoryPage(unittest.TestCase):
             {"row": one, "reason": "the phone was lost"} for one in (row.split(" beside=")[0], row)])
         self.assertEqual(sorted(str(m["own_build"]) for m in self.digest()[1]["without_number"]), ["None", "main-0a1b2c3"])
 
+    def nightly(self, *weeks, limit=5.0):
+        """A label with one archive a week beside the release: weeks = (decode of the own build, of the release or {release: decode}, the build).
+        -> (text, changes)"""
+        self.results, day = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), datetime.date(2026, 12, 2)
+        self.place(limit, True)
+        for n, (own, release, build, *more) in enumerate(weeks, 1):
+            beside = release if isinstance(release, dict) else {"v0.21.0": release} if release else {}
+            rows = [("litert-lm-gpu", f"own-nightly-{build}", own, 1000, *more)] + [("litert-lm-gpu", version, speed, 1000) for version, speed in beside.items()]
+            self.results.session(str(day + datetime.timedelta(days=7 * n)), rows, run=f"{n:04d}")
+        return self.digest()
+
+    def test_a_build_of_ones_own_that_loses_what_it_had_won(self):
+        """It is no slower than the release, so beside it nothing has changed; and somebody has to hear of it."""
+        text, changes = self.nightly((130, 100, "aaaa1111"), (102, 100, "bbbb2222"))
+        self.assertTrue(text.startswith("Lower than in the run before: LiteRT-LM (own build nightly) decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 130 with aaaa1111 "
+                                        "(9 Dec), 102 tokens per second with bbbb2222 (16 Dec), 22 % lower; the release beside it, v0.21.0, read 100 both times.\n"
+                                        "LiteRT-LM v0.21.0 on Galaxy S26 (cloud), 16 December 2026"), text)
+        self.assertIn("othing else changed (", text)
+        self.assertEqual((changes["changed"], changes["tell"], changes["open"], [(c["metric"], c["own_build"], c["before"]["value"], c["now"]["value"], c["tell"]) for c in changes["moved"]]),
+                         (False, True, [], [("decode_tps", "nightly", 130, 102, True)]))
+        page = self.page()
+        self.assertIn("<h3>Your own build against the one of the run before: 1</h3>", page)
+        self.assertIn("Your own build against the one of the run before</a>: 1 number lower, 0 higher.", page)
+
+    def test_when_a_build_of_ones_own_has_not_moved(self):
+        a, b, c = "aaaa1111", "bbbb2222", "cccc3333"
+        for what, weeks, limit, moved, tell in (
+                ("told once", ((130, 100, a), (102, 100, b), (102, 100, c)), 5.0, [], False),
+                ("the release fell with it", ((130, 100, a), (104, 80, b)), 5.0, [], False),
+                ("the release rose, and it did not", ((130, 100, a), (130, 125, b)), 5.0, [], False),
+                ("a rise is said and not told", ((80, 100, a), (102, 100, b)), 5.0, [27.5], False),
+                ("no further than one version moves there", ((130, 100, a), (104, 100, b)), 30.0, [-20.0], True),
+                ("a fall below the release is said beside it", ((100, 100, a), (60, 100, b)), 5.0, [], False),
+                ("the same archive", ((130, 100, a), (102, 100, a)), 5.0, [-21.5], True),
+                ("its runs overlap", ((130, 100, a, {"spread": 0.4}), (102, 100, b)), 5.0, [], False),
+                ("the second week of a new release", ((130, {"v0.21.0": 100, "v0.22.0": 80}, a), (102, {"v0.22.0": 80}, b)), 5.0, [-21.5], True),
+                ("the first week of a new release", ((130, 100, a), (102, {"v0.22.0": 80, "v0.21.0": 100}, b)), 5.0, [-21.5], True),
+                ("two releases beside both, and the newer one fell with it", ((130, {"v0.21.0": 100, "v0.22.0": 80}, a), (102, {"v0.21.0": 100, "v0.22.0": 64}, b)), 5.0, [], False),
+                ("without the release beside both", ((130, 100, a), (102, {"v0.22.0": 80}, b)), 5.0, [-21.5], True),
+                ("without the release", ((130, None, a), (102, None, b)), 5.0, [-21.5], True),
+                ("without the release, no further than one version moves there", ((130, None, a), (102, None, b)), 30.0, [], False)):
+            with self.subTest(what):
+                text, changes = self.nightly(*weeks, limit=limit)
+                self.assertEqual(([c["change_pct"] for c in changes["moved"]], any(c["tell"] for c in changes["moved"])), (moved, tell), text)
+                self.assertEqual(bool(moved), "than in the run before: " in text)
+                self.assertEqual("without" in what and bool(moved), "; no release was measured beside both." in text)
+                self.assertEqual("no further" in what and bool(moved), "; one version can move as far there from one night to the next." in text)
+        # a run of two sessions is held against the run before it, not against itself
+        self.nightly((130, 100, a))
+        for day, decode in (("2026-12-16", 102), ("2026-12-17", 101)):
+            self.results.session(day, [("litert-lm-gpu", "v0.21.0", 100, 1000), ("litert-lm-gpu", f"own-nightly-{b}", decode, 1000)], run="0002")
+        self.assertEqual([(c["before"]["value"], c["tell"]) for c in self.digest()[1]["moved"]], [(130, True)])
+
     def test_a_quiet_week_with_a_build_of_ones_own_tells_nobody(self):
         text, changes = self.own_build(102.0)
         self.assertEqual((changes["changed"], changes["tell"], changes["open"], len(text.splitlines())), (False, False, [], 1))

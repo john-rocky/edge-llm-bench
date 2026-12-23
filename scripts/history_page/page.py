@@ -192,6 +192,9 @@ def top(data):
     if own:
         down, up = (digest.numbers([c for c in own if (c["pct"] < 0) is side]) for side in (True, False))
         more += f' <a href="#changed">Your own build against the release beside it</a>: {plural(down, "number")} worse, {up} better.'
+    if moved := data["changes"]["moved"]:
+        down, up = (digest.numbers([c for c in moved if (c["pct"] < 0) is side]) for side in (True, False))
+        more += f' <a href="#changed">Your own build against the one of the run before</a>: {plural(down, "number")} lower, {up} higher.'
     if found:
         worse, better = (digest.numbers([c for c in found if (c["pct"] < 0) is side]) for side in (True, False))
         beside = digest.numbers([c for c in found if c["beside"]])
@@ -530,6 +533,8 @@ def changed(data):
         out.append(change_block(data, f"Slower than before with the same version: {len(same)}", same)
                    + "<p>The version and the model file did not change. What is left: the phone, its system, the bench, or a program that was built "
                      "again under the same version.</p>")
+    if found["moved"]:
+        out.append(change_block(data, f"Your own build against the one of the run before: {digest.numbers(found['moved'])}", found["moved"]))
     if found["gaps"]:
         out.append(f"<h3>{f'Distance to the other runtimes, where it moved' if data['subject'] else 'Another runtime is ahead now'}: "
                    f"{len(found['gaps'])}</h3>{gap_table(data, found['gaps'])}")

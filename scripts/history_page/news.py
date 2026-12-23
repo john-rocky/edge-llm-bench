@@ -69,6 +69,7 @@ def compare(lines, last):
         line["steps"] = {m: () if not _compared(line, m) else _own_steps(line, release, m, last) if line["own"] else _steps(line, m, last)
                          for m in JUDGED}
         line["again"] = {m: _same_version(line, m, last) for m in SPEEDS if _compared(line, m)}
+        line["moved"] = {m: _moved(line, release, m, last) for m in SPEEDS if line["own"] and _compared(line, m)}
         for metric, steps in line["steps"].items():
             for step in steps[:1]:
                 if step["beside"]:   # one rule for one pair: the chart shows what the table says
@@ -138,6 +139,40 @@ def _own_steps(line, release, metric, last):
     both = dict(line, **{k: release[k] + line[k] for k in ("points", "every")})
     found = [_side_by_side(both, engine, metric, last) for engine in (release["current"]["engine"], *older_versions(release))]
     return [step for step in found if step][:1]
+
+
+def before_run(line, last):
+    """The sessions of a line before the last run whose numbers can be held against the one that stands for it."""
+    new = line["current"]
+    return [p for p in line["points"] if p["sitting"] not in last and p["began"] < new["began"] and not why_unlike(line, p, new)]
+
+
+def _moved(line, release, metric, last):
+    """A build of one's own against the one of the same label in the run before, or None. Both are judged beside the release (_own_steps),
+    and there a build that lost what it had won looks as if nothing had happened. So it is said, with what the release beside it read:
+    no run of the two overlaps, and the release did not move with them. Without a release beside both they have to lie further apart
+    than one version moves there by itself. It calls nothing, for the two ran on two days."""
+    new, place = line["current"], changed.place_limit(*_where(line, metric))
+    old = next((p for p in reversed(before_run(line, last)) if regression_value(p, metric)), None)
+    if not old or new["sitting"] not in last or not regression_value(new, metric):
+        return None
+    was, now = _side(old, metric), _side(new, metric)
+    reads = [{p["engine"]: regression_value(p, metric) for p in (release["every"] if release else ()) if p["sitting"] == one["sitting"]} for one in (old, new)]
+    # around a release two versions run beside the build, or another one than before: the newest of those that ran beside both
+    same = max((e for e, value in reads[0].items() if value and reads[1].get(e)), key=lambda e: order_of(release, e), default=None)
+    then, today = (read.get(same) for read in reads)
+    ratio = (now["median"] / was["median"]) / (today / then) if same else None
+    limit = changed.ONE_NIGHT if ratio else min(place, THIRD)
+    if min(was["n"], now["n"]) < 2 or not (now["high"] < was["low"] or now["low"] > was["high"]) or changed.swing(was, now) <= limit:
+        return None
+    if ratio and (max(ratio, 1 / ratio) - 1) * 100 <= limit:
+        return None
+    beside = (f"the release beside it, {version_name(same)}, read {number(metric, today)}" + (" both times" if number(metric, then) == number(metric, today) else
+              f", and {number(metric, then)} then") if same else "no release was measured beside both")
+    first = FIRST_ANSWERS if answer_of(old) or answer_of(new) else _start(line, old, new, metric)
+    return _step(old, new, metric, beside=False, times=1, verdict="open", news=True, limit=changed.least(limit, 1 if now["median"] > was["median"] else -1),
+                 why=[*filter(None, [first]), beside, *(["one version can move as far there from one night to the next"] if changed.swing(was, now) < place else [])],
+                 waits=int(not first))
 
 
 def _runs(point, metric):
@@ -458,6 +493,8 @@ def changes(tables, last, subject=None):
            session, every run of the new version below every run of the old one, and only the second night is missing: whoever reads
            the text hears of it in the run that saw it first. On a lab phone's processor also a rise, and another runtime's move, that one
            session would call anywhere else
+    moved  a build of one's own that lies further from the one of the same label in the run before than one version moves by itself, where
+           the release beside it says nothing of it. tell: it fell
     unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
     gaps   the distance between two runtimes, where a new change moved it
     worse  (of an item) the number got worse; with a subject: worse for it, so also another runtime that got faster
@@ -465,7 +502,7 @@ def changes(tables, last, subject=None):
     compared, again: how many numbers met one of an older version, and one of an earlier run of the same version. checked: both, for
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
-    out = {"new": [], "still": [], "back": [], "open": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
+    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
@@ -500,9 +537,13 @@ def changes(tables, last, subject=None):
                             out["still"].append(item)
                         elif step["verdict"] == "open" and abs(step["pct"]) > SPREAD_FLAG:
                             out["open"].append(item)
+                    step = line["moved"].get(metric) if own else None
+                    if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0) for s in line["steps"][metric]):
+                        out["moved"].append({**step, "row": row, "runtime": runtime, "line": line, "worse": step["pct"] < 0,
+                                             "tell": bool(step["waits"]) and step["pct"] < 0})
             if any(line["current"]["sitting"] in last for line in row["cells"].values()):
                 out["gaps"] += _gaps(row, subject)
-    for key in ("new", "still", "back", "open"):
+    for key in ("new", "still", "back", "open", "moved"):
         out[key].sort(key=lambda c: (not c["worse"], c["runtime"] != subject, JUDGED.index(c["metric"]), -abs(c["pct"])))
     out["gaps"].sort(key=lambda g: (not g["grew"], g["metric"], -abs(g["now_pct"] - g["before_pct"])))
     return out

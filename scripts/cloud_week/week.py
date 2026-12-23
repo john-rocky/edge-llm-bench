@@ -247,7 +247,7 @@ class Week:
             with open(os.path.join(results, "page", "changes.json")) as fh:
                 found = json.load(fh)
             cells = found["cells"]
-            waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still"), ("back",)))
+            waiting, over = ({c["now"]["sitting"] for key in keys for c in found[key] if c["tell"]} for keys in (("open", "still", "moved"), ("back",)))
             waiting |= {m["sitting"] for m in found["failed_runs"] if m["tell"]}      # some runs of a version crashed, for the first time
         for folder in folders:
             path = os.path.join(folder, "SESSION.json")

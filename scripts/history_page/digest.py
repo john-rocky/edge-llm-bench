@@ -81,7 +81,7 @@ def state(data):
     yet = " yet" if any(c.get("waits") for c in found["open"]) else ""        # only where a later night can decide it
     nothing = "no number changed" if data["failed_runs"] else "nothing changed"
     words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if found["open"] else (
-        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] else nothing)
+        "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] else nothing)
     return words, f"({', '.join(filter(None, (older, again if found['again'] else '')))})"
 
 
@@ -270,7 +270,8 @@ def change_line(data, items, word):
 def change_sentence(data, c):
     """One change in words. Only versions that ran side by side, with enough runs, are called slower or faster than each other."""
     metric, row, own = c["metric"], c["row"], c["line"]["own"]     # a build of one's own has its label in the runtime's name
-    name, unit, old, new = speed_name(c), METRIC[metric][1], version_name(c["prev_engine"]), "the own build" if own else version_name(c["point"]["engine"])
+    name, unit, old, new = speed_name(c), METRIC[metric][1], version_name(c["prev_engine"]), version_name(c["point"]["engine"])
+    new = "the own build" if own and not own_build(c["prev_engine"]) else new
     sure = c["beside"] and c["verdict"] in CALLED
     what = change_words(metric, c["prev_value"], c["value"], beside=sure)
     task = f" ({task_name(row['task'])})" if task_name(row["task"]) else ""
@@ -432,8 +433,19 @@ def _still_line(data, items, short):
             + (f" {plural(numbers(more), 'more number')} {'is' if numbers(more) == 1 else 'are'} still worse ({by_runtime(data, more)})." if more else ""))
 
 
+def moved_line(data, items):
+    """A build of one's own that lies lower or higher than the one of the run before."""
+    if not items:
+        return ""
+    c = _largest(data, items)
+    more = others(items, [c])
+    return (f"{'Lower' if c['pct'] < 0 else 'Higher'} than in the run before: {change_sentence(data, c)}"
+            + (f" {plural(numbers(more), 'more number')} like this." if more else ""))
+
+
 def own_lines(data):
-    """A line for each build of one's own that got faster or slower than the release beside it, or that gave no number."""
+    """A line for each build of one's own that got faster or slower than the release beside it, that moved since the run before, or that
+    gave no number."""
     builds = collections.defaultdict(lambda: ([], []))
     for c in data["changes"]["new"]:
         if c["line"]["own"]:
@@ -441,12 +453,17 @@ def own_lines(data):
     for m in data["missing"]:
         if own_build(m["version"]):
             builds[own_build(m["version"])][1].append(m)
+    moved = collections.defaultdict(list)
+    for c in data["changes"]["moved"]:
+        moved[c["line"]["own"]].append(c)
+        builds[c["line"]["own"]]
     out = []
-    for _, (items, lost) in sorted(builds.items()):
+    for label, (items, lost) in sorted(builds.items()):
         worse, better = ([c for c in items if (c["pct"] < 0) is side] for side in (True, False))
         parts = [lost_line(data, lost)] if lost else []
         parts.append(change_line(data, worse, "worse"))
         parts.append(f"{plural(numbers(better), 'number')} got better." if worse and better else change_line(data, better, "better"))
+        parts += [moved_line(data, [c for c in moved[label] if (c["pct"] < 0) is side]) for side in (True, False)]
         out.append(" ".join(filter(None, parts)))
     return out
 
@@ -550,17 +567,19 @@ def empty_reason(data):
 # ---------------------------------------------------------------- changes.json
 
 def changes(data):
-    found = data["changes"] if data["lines"] else {"new": [], "still": [], "back": [], "open": [], "unlike": [], "gaps": [], "versions": {}}
+    found = data["changes"] if data["lines"] else {
+        "new": [], "still": [], "back": [], "open": [], "moved": [], "unlike": [], "gaps": [], "versions": {}}
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),
             "next_session": data["next_session"] or None,
-            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *data["failed_runs"])),
+            "tell": any(c["tell"] for c in (*found["open"], *found["still"], *found["back"], *found["moved"], *data["failed_runs"])),
             "changed": bool(found["new"]), "cells": [_cell(data, c) for c in found["new"]],
             "open": [{**_cell(data, c), "tell": c["tell"], **({"said": not_decided_yet(c, data["next_session"])} if c["tell"] else {})}
                      for c in found["open"]], "gaps": [_gap(data, g) for g in found["gaps"]],
             "still": [{**_cell(data, c), "tell": c["tell"], **({"said": confirmed_words(c)} if c["tell"] else {})} for c in found["still"]],
             "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
+            "moved": [{**_cell(data, c), "tell": c["tell"]} for c in found["moved"]],
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
             "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),

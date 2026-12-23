@@ -1583,6 +1583,24 @@ class WeekTest(unittest.TestCase):
         self.week()
         self.assertRegex(self.told(), r"Slower: LiteRT-LM \(own build tenth\) is 90 % slower in ")
 
+    def test_a_nightly_build_that_loses_what_it_had_won_is_told(self):
+        """Above the release in both weeks. The label is the same in both, the archive behind it is another one."""
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        for name, prompt in (("own-one", 520.25), ("own-two", 410.25)):
+            packed = io.BytesIO()
+            with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+                tar.add(self.fake.litert(name, prompt, 31.75, pinned=False), "build")
+            self.fake.objects["builds/nightly.tar.gz"], news = packed.getvalue(), set(self.folder.glob("*/log/*-news-*.txt"))
+            self.settings(devices=["m1q-36"], engines=[{"label": "nightly", "archive": "gs://made-up-builds/builds/nightly.tar.gz",
+                                                      "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
+            self.week()
+            told = self.told()
+            self.assertEqual("Lower than in the run before: " in told, name == "own-two", told)
+            self.fake.ahead += 7 * DAY
+        self.assertRegex(told, r"prompt speed with Tiny on the Galaxy S26 \(cloud\), CPU: 520 with \w{8} \(\d+ \w+\), 410 tokens per second with \w{8} \(\d+ \w+\), 21 % lower; "
+                               r"the release beside it, v0\.21\.0, read 401 both times")
+        self.assertNotEqual(set(self.folder.glob("*/log/*-news-*.txt")), news)
+
     def test_a_first_run_between_two_weeks_hides_no_lost_number(self):
         self.week()
         (self.folder / "matrices").mkdir()
