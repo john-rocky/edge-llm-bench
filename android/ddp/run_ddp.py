@@ -126,8 +126,11 @@ class NotHere(Exception):
 def device_entry(device_id):
     devices = load_json(DEVICES)
     if device_id not in devices or device_id.startswith("_"):
-        raise SystemExit(f"--device {device_id}: not in {os.path.relpath(DEVICES, ROOT)} "
-                         f"({', '.join(sorted(k for k in devices if not k.startswith('_')))})")
+        phones = {}
+        for key in sorted(k for k in devices if not k.startswith("_")):
+            phones.setdefault(devices[key]["display"], []).append(key)
+        raise SystemExit(f"--device {device_id}: not in {os.path.relpath(DEVICES, ROOT)}, which has "
+                         + ", ".join(f"{name} ({', '.join(ids)})" for name, ids in sorted(phones.items())))
     entry = dict(devices[device_id])
     key = entry.get("scheduleKey")
     sched = load_json(SCHEDULE).get("devices", {}) if key else {}

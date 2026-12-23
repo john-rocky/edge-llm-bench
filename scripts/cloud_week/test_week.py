@@ -1615,6 +1615,27 @@ class WeekTest(unittest.TestCase):
         found = json.loads((results / "changes.json").read_text())["without_number"]
         self.assertEqual([(m["runtime"], m["reason"], m["never"]) for m in found], [("llama.cpp", "no public file with the same bits", True)])
 
+    def test_an_unknown_phone_is_answered_with_the_phones_by_name(self):
+        self.settings()
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--first", "--dry-run", "--device", "pixel-10-pro")
+        self.assertEqual(code, 2, text)
+        self.assertRegex(text.splitlines()[-1], r"--device pixel-10-pro: not in android/ddp/devices\.json, which has .*Galaxy S26 \(m1q-36\).*Pixel 8a \(akita-34, akita-35\)")
+
+    def test_the_other_price_names_what_the_limit_takes_from_it(self):
+        """A week with ExecuTorch can cost less than one without it, for a job that no longer fits."""
+        self.fake.executorch("v1.5.1", 1250, 4080)
+        rows = [LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(CPU, "own") + " turns=cpu-own"]
+        long = EXECUTORCH.replace("runs=1 cooldown=0", "runs=9 cooldown=60") + " turns=cpu"
+        self.write_list([*rows, long])
+        self.put("my.cells", "\n".join([*rows, f"{settings.ASKED} {long}"]) + "\n")
+        self.settings(devices=["m1q-36"], dollars_per_week=1.85)
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("by the estimate all jobs are within the limit", text)
+        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: about \d+ minutes, [0-9.]+ dollars, without m1q-36-cpu-own \(over the limit\)$")
+        self.settings(devices=["m1q-36"], dollars_per_week=100)
+        self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"(?m)^with ExecuTorch too .* dollars$")
+
     def test_the_dry_run_says_a_reason_once(self):
         gpu = "backend=gpu engine-build=b13368-snapdragon"
         self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format(gpu, "tiny"), LLAMA.format(gpu, "other")])

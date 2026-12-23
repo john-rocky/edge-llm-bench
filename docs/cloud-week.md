@@ -124,7 +124,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | Setting | Default | |
 |---|---|---|
 | `project`, `bucket` | | or the two variables above |
-| `devices` | `["m1q-36", "iphone16pro-18-3", "tokay-35"]` | Device Run's ids; these are a Galaxy S26, an iPhone 16 Pro and a Pixel 9 |
+| `devices` | `["m1q-36", "iphone16pro-18-3", "tokay-35"]` | Device Run's ids; these are a Galaxy S26, an iPhone 16 Pro and a Pixel 9. Android: only the phones of [android/ddp/devices.json](../android/ddp/devices.json), which names the phone of each id |
 | `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
 | `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |

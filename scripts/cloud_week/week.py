@@ -772,10 +772,18 @@ def within_the_limit(week, paid):
     return forms, sum(job["minutes"] for job in forms if job)
 
 
-def other_way(s, scratch, paid):
+def cut_of(week, paid):
+    """(the jobs that the limit leaves out, those that it leaves without their new version)"""
+    pairs = list(zip(in_order(paid), within_the_limit(week, paid)[0]))
+    return [job["name"] for job, form in pairs if not form], [job["name"] for job, form in pairs if form and form is not job]
+
+
+def other_way(s, scratch, paid, over):
     """The price of the same week with ExecuTorch when the settings leave it out, and without it when they ask for it, as one
-    line; "" when no list has a row that waits for this setting. paid = {device: its jobs} as the settings have it. Whatever
-    this plan says on its way is about a week that nobody asked for, so it is not shown."""
+    line; "" when no list has a row that waits for this setting. paid = {device: its jobs} as the settings have it, over =
+    the jobs of it that were not planned for the limit. What the limit takes of the other week and not of this one stands in
+    the line, for it makes the other price lower. Whatever this plan says on its way is about a week that nobody asked for,
+    so it is not shown."""
     line = "without ExecuTorch" if s["executorch"] else 'with ExecuTorch too ("executorch": true in the settings)'
     plans, silent = {}, Log(s)
     silent.out = io.StringIO()
@@ -791,8 +799,15 @@ def other_way(s, scratch, paid):
            if skip["row"].split()[1] == "executorch" and skip["reason"] != cloud.OVER_BEFORE.format(week.cloud.limit)]
     if why:
         return f"{line}: no price, {why[0]}"
-    minutes = within_the_limit(week, {**paid, **{device: planned["parts"] for device, planned in plans.items()}})[1]
-    return f"{line}: about {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars"
+    other = {**paid, **{device: planned["parts"] for device, planned in plans.items()}}
+    minutes = within_the_limit(week, other)[1]
+    out, older = cut_of(week, other)
+    out += [cloud.slug(f"{device}-{model}") for device, planned in plans.items() for model in planned["list"].get("over_limit") or []]
+    here, here_older = cut_of(week, paid)
+    less = [name for name in out if name not in {*here, *over}]
+    less += [f"the new version in {name}" for name in older if name not in here_older]
+    return (f"{line}: about {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars"
+            + (f", without {', '.join(less)} (over the limit)" if less else ""))
 
 
 def show(s, log, first):
@@ -842,7 +857,7 @@ def show(s, log, first):
             forms, minutes = within_the_limit(week, paid)
             print(f"\nabout {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars at {week.cloud.price:g} a minute, "
                   f"limit {limit:g}; nothing was billed")
-            if not first and (line := other_way(s, scratch, paid)):
+            if not first and (line := other_way(s, scratch, paid, over)):
                 print(line)
             fell = {"without the new version": [job["name"] for job, form in zip(jobs, forms) if form and form is not job],
                     "not measured": [*(job["name"] for job, form in zip(jobs, forms) if not form), *over]}
