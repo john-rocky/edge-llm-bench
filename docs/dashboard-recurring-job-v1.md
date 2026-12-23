@@ -1962,6 +1962,13 @@ The iPhone's parts are one group. The Mac's keep the schedule's order, since its
 
 Without the two limits, a phone with little room (75 GB on the Galaxy S26) never came to its last lists, week after week.
 
+**A list whose sittings are cut goes behind all of them** (`cut_lists`). A sitting that lost the phone's hold or was killed
+counts for nothing, so its list stays the longest without a session: it would come first every night, be cut every night, and no
+other list would run. After two such tries since its last counted session it goes behind the others, in the evening step too, until
+a sitting of it counts. Each new week begins with the list at its own place, for one try: a week with more lists than nights is
+never finished, and from behind the others the list would not come again. The ledger says once
+`list <tag> was cut on <date> and again on <date>: it goes behind the others`.
+
 - A run without room or side build, or one too long for a night (§11), keeps its turn. The firing passes it over the same
   night, so it costs the others nothing, and it runs on the first night that holds it.
 

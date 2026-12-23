@@ -7220,6 +7220,7 @@ class WeekBench(NightBench):
         self.envs = {}          # tag -> the environment of its last run
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
         self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
+        self.cut, self.tries = None, {}     # (a list's tag, from when on each run of it loses the hold half way); {campaign: when}
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
         self.limits = []        # (tag, begin, seconds it needs, the time limit the job gave it) of every weekly run
@@ -7359,6 +7360,11 @@ class WeekBench(NightBench):
 
     def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
         begin, rel = self.clock.now(), self.dj.campaign_rel(camp, platform)
+        if self.cut and self.tags.get(cells) == self.cut[0] and begin >= self.cut[1]:
+            os.makedirs(os.path.join(self.base, rel), exist_ok=True)
+            self.tries[re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)] = begin
+            self.pass_time(self.need[cells] / 2)
+            raise self.dj.HoldLost("the phone's hold is another job's")
         missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
         need = self.need.get(cells, 900)                # a retake's file: a quarter of an hour
         self.pass_time(min(need, timeout_s))
@@ -7433,6 +7439,9 @@ class WeekBench(NightBench):
         self.stayed += [at] if any("/engines/" in p for p in self.phone.files) else []
         shutil.rmtree(os.path.join(self.base, "results", "raw"))
         os.makedirs(os.path.join(self.base, "results", "raw"))
+        for rel in self.tries:      # what a cut run leaves behind, under the day of the week's own clock
+            os.makedirs(os.path.join(self.base, rel))
+            Path(self.base, rel, "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST"}))
 
 
 def window_cases(tmp, dj):
@@ -8055,6 +8064,95 @@ def release_order_cases(tmp, dj):
     ok(before and len(with_lines) > 1 and with_lines[0] in ran and all(
         nights.get(tag) and nights[tag][0] <= monday + datetime.timedelta(days=n) for n, tag in enumerate(with_lines)),
        f"a release whose lines are new in {with_lines}: the first list's numbers come the first night, the others' one a night at least ({ran}; {nights})")
+
+
+def cut_list_cases(tmp, dj):
+    """A list whose sittings are cut again and again goes behind the others (§16, cut_lists): by the folders that such
+    sittings leave, then in weeks by the job's own code."""
+    print("--- the order of a week: a list that is cut every night keeps none of the others from coming")
+    zone = datetime.datetime.now().astimezone().tzinfo
+    at = lambda d, h=2: datetime.datetime(2099, 1, d, h, tzinfo=zone)  # noqa: E731  (Monday: the 12th)
+    phone = {"platform": "android", "identifier": "NB", "display": "p", "split": [{"cells": f"m-android-{h}.cells"} for h in ("a", "b1")],
+             "extra_cells": [{"cells": "w.cells", "tag": "w", "every_week": True}, {"cells": "x.cells", "tag": "native-b1"}]}
+    iphone = {"platform": "iphone", "identifier": "IP", "display": "i", "parts": [{"tag": t, "cells": f"{t}.cells"} for t in ("t", "k", "b1")]}
+    schedule = {"cells": "whole.cells", "devices": {"nb": phone, "ip": iphone}}
+    tags = {"nb": {"a": "m-android-a.cells", "b1": "m-android-b1.cells", "w": "w.cells", "native-b1": "x.cells", "": "whole.cells"},
+            "ip": {t: f"{t}.cells" for t in ("t", "k", "b1")}}
+    counted = {"nb": (("m-android-b1.cells", 5), ("w.cells", 6), ("x.cells", 7)), "ip": (("t.cells", 5), ("b1.cells", 6))}
+
+    def order(name, key, day, *tries, made=()):
+        """The runs of the night of `day` after these tries: (tag, day, "lost", "killed" or "hand"[, the name's end])."""
+        base = os.path.join(tmp, "cut-" + re.sub(r"\W", "-", name))
+        raw, platform = os.path.join(base, "results", "raw"), {"nb": "android", "ip": "ios"}[key]
+        os.makedirs(raw)
+        for tag, d, how, *end in tries:
+            stem = f"2099-01-{d:02d}-dashboard-v1-{key}"
+            stem, last = (stem + "".join(end), f"-{tag}" if tag else "") if key == "nb" else (f"{stem}-{tag}" + "".join(end), "")
+            for camp in (f"{stem}{last}", *(() if how == "hand" else (f"{stem}-anchor",))):
+                os.makedirs(os.path.join(raw, f"{camp}-{platform}"), exist_ok=True)
+            if how == "lost":
+                Path(raw, f"{stem}{last}-{platform}", "SESSION.json").write_text(json.dumps({"admitted": False, "verdict": "LOST"}))
+        rows, camps = [], {}
+        for i, (f, d) in enumerate((*counted[key], *made)):
+            camps[f"results/raw/2099-01-{d:02d}-dashboard-v1-{key}-c{i}-{platform}"] = f
+            rows.append({"campaign": list(camps)[-1], "platform": platform, "device": schedule["devices"][key]["identifier"],
+                         "timestamp": at(d).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        dev, said = schedule["devices"][key], []
+        with mock.patch.multiple(dj, ROOT=base, LOG_DIR=base, load_rows=lambda path=None: rows, load_admission=dict, load_session_cells=lambda: camps,
+                                 load_session_gate=dict, device_key_of=lambda d: key), \
+                mock.patch.object(dj.regression_watch, "retake_sitting_dirs", lambda root: set()):
+            args = argparse.Namespace(cells=None, part_entry=None, rerun_files={}, release_by=None)
+            if key == "ip":
+                runs = [p["cells"] for p in dj.week_parts(schedule, key, dev, at(day))[0]]
+            else:
+                args.week_left = dj.sitting_left(schedule, key, dev, args, now=at(day))
+                runs = [p.cells for p in dj.payload_plan(schedule, dev, args, {"window_halves": ("whole.cells" not in [tags[key][t[0]] for t in tries])})]
+                evening = dj.week_files(schedule, key, dev, at(day))[1]
+                ok(evening == runs or "whole.cells" in runs, f"cut lists: {name}: the evening step has the night's order ({evening}; {runs})")
+            for _ in range(2):
+                said.append(dj.behind_untold(schedule, key, dev, at(day)))
+                Path(base, "ledger.tsv").write_text(f"2099-01-{day}\t{key}\tx{said[-1]}\n")
+        name_of = {f: t or "set" for t, f in tags[key].items()}
+        return " ".join(name_of[f] for f in runs), said
+    lost = [("a", 12, "lost"), ("a", 13, "lost")]
+    got = {
+        "one try": order("one try", "nb", 13, lost[0]), "two": order("two", "nb", 14, *lost),
+        "both the same night": order("both the same night", "nb", 13, lost[0], ("a", 12, "lost", "-r2")),
+        "killed": order("killed", "nb", 14, ("a", 12, "killed"), ("a", 13, "killed")),
+        "by hand": order("by hand", "nb", 14, ("a", 12, "hand"), ("a", 13, "hand")),
+        "one counted since": order("one counted since", "nb", 13, ("a", 5, "lost"), ("a", 6, "lost"), lost[0], made=(("m-android-a.cells", 8),)),
+        "the end of the week": order("the end of the week", "nb", 18, *lost), "a new week": order("a new week", "nb", 19, *lost),
+        "and cut again": order("and cut again", "nb", 20, *lost, ("a", 19, "lost")),
+        "tries of two weeks": order("tries of two weeks", "nb", 20, lost[0], ("a", 19, "lost")),
+        "an extra list": order("an extra list", "nb", 14, ("w", 12, "lost"), ("w", 13, "killed")),
+        "a name that ends like another": order("a name that ends like another", "nb", 14, ("native-b1", 12, "lost"), ("native-b1", 13, "lost")),
+        "two lists": order("two lists", "nb", 16, *lost, ("w", 14, "lost"), ("w", 15, "lost")),
+        "the whole set": order("the whole set", "nb", 14, ("", 12, "lost"), ("", 13, "lost")),
+        "a part, one try": order("a part, one try", "ip", 13, ("k", 12, "lost")),
+        "a part": order("a part", "ip", 14, ("k", 12, "lost"), ("k", 13, "killed", "-r2"))}
+    want = {"one try": "a b1 w native-b1", "two": "b1 w native-b1 a", "both the same night": "b1 w native-b1 a", "killed": "b1 w native-b1 a",
+            "by hand": "a b1 w native-b1", "one counted since": "b1 a w native-b1", "the end of the week": "b1 w native-b1 a", "a new week": "a b1 w native-b1",
+            "and cut again": "b1 w native-b1 a", "tries of two weeks": "b1 w native-b1 a", "an extra list": "a b1 native-b1 w",
+            "a name that ends like another": "a b1 w native-b1", "two lists": "b1 native-b1 a w", "the whole set": "w native-b1 set",
+            "a part, one try": "k t b1", "a part": "t b1 k"}
+    ok({n: g[0] for n, g in got.items()} == want, f"cut lists: two tries since the last counted session, then behind the others, one try a week "
+       f"({ {n: g[0] for n, g in got.items() if g[0] != want[n]} or 'all as wanted'})")
+    late = {n for n, w in want.items() if w.split()[-1] != "native-b1" and n != "a part, one try"} | {"a name that ends like another"}
+    ok(all(bool(g[1][0]) == (n in late) and g[1][1] == "" for n, g in got.items()) and got["a part"][1][0] == (
+        "; list k was cut on 2099-01-12 and again on 2099-01-13: it goes behind the others, with one try a week, until a sitting of it counts"),
+       f"cut lists: the ledger says it once ({ {n: g[1] for n, g in got.items() if bool(g[1][0]) != (n in late) or g[1][1]} or got['a part'][1][0]})")
+
+    sunday = datetime.datetime(2099, 1, 4)
+    w = WeekBench(tmp, dj, "pixel8a", "cut-every-night", 25.3, ("t",), str(pinned_tree(tmp, "cut-pinned")))
+    weeks = [w.week(sunday)]
+    w.cut = "a", sunday + datetime.timedelta(days=7)
+    for n in (1, 2, 3):
+        weeks.append(w.week(sunday + datetime.timedelta(days=7 * n)))
+    others = set(w.tags.values()) - {"a"}
+    nights = [sum((t.date() - w.cut[1].date()).days // 7 == n for t in w.tries.values()) for n in range(3)]
+    ok("a" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(1 <= n <= 3 for n in nights),
+       f"cut lists: a storage half that is cut every night: every other list comes in each week ({[len(x) for x in weeks]} of {len(w.tags)}, "
+       f"missing {[sorted(others - set(x)) for x in weeks]}; its tries a week: {nights})")
 
 
 class FakeIPhone:
@@ -10103,7 +10201,7 @@ GROUPS = {
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, gate_deadline_cases),
-    "long": (long_list_cases, long_night_cases),
+    "long": (long_list_cases, long_night_cases, cut_list_cases),
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),

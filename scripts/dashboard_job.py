@@ -2282,10 +2282,15 @@ def week_reruns(schedule, key, dev, left, date):
 
 
 def first_of_week(runs, left, files=lambda f: [f]):
-    """`runs` with those of the week's "first" (`left`: plan_left) before the others, in its order; the others as they come.
-    `files`: the cells files a run stands for (the whole set: its halves too)."""
-    first = (left or {}).get("first") or []
-    return sorted(runs, key=lambda run: min((first.index(f) for f in files(run) if f in first), default=len(first)))
+    """`runs` with those of the week's "first" (`left`: plan_left) before the others, in its order, and those of its "behind"
+    after them; the others as they come. `files`: the cells files a run stands for, its own first (the whole set: its halves
+    too)."""
+    first, behind = (left or {}).get("first") or [], (left or {}).get("behind") or []
+
+    def place(run):
+        own = files(run)
+        return (1, behind.index(own[0])) if own[0] in behind else (0, min((first.index(f) for f in own if f in first), default=len(first)))
+    return sorted(runs, key=place)
 
 
 def payload_plan(schedule, dev, args, info):
@@ -4962,7 +4967,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     part, part_why = sitting_part(schedule, key, dev, args)
     # the weekly plan's runs that earlier sittings this week left (a sitting stopped at release_by, §11)
     left = sitting_left(schedule, key, dev, args)
-    cuts = "" if args.dry_run or args.cells else cuts_untold(key, dev, week_start(datetime.datetime.now()))
+    cuts = "" if args.dry_run or args.cells else (cuts_untold(key, dev, week_start(datetime.datetime.now()))
+                                                  + behind_untold(schedule, key, dev, datetime.datetime.now()))
     # the rows the week's runs left open (week_rerun), grouped by catalog after the anchor phase
     rerun_files = week_reruns(schedule, key, dev, left, date)
     # the runs made or given up, not tried again: this firing's (own_firing's set, one for all its sittings) or, for a
@@ -6068,6 +6074,84 @@ def cuts_untold(key, dev, monday):
     return "".join(f"; {s}" for s in said if not any(s in ln for ln in told))
 
 
+CUT_TRIES = 2
+
+
+def list_tags(schedule, dev):
+    """{cells file: its tag in the names of its campaigns ("" for the whole set)} of a phone's weekly lists."""
+    parts = device_parts(dev)
+    if parts:
+        return {p["cells"]: p["tag"] for p in parts}
+    extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
+    whole = {schedule["cells"]: ""} if schedule.get("cells") else {}
+    return {**whole, **{f: run_tag(f, extras) for f in [*(h["cells"] for h in dev.get("split") or []), *extras]}}
+
+
+def cut_tries(schedule, key, dev, now):
+    """{cells file: [the days it was tried and cut on, oldest first]} of a phone's lists in the last three months: the phone's
+    hold was lost (SESSION.json: LOST), or the job ended before its SESSION.json (cut_sitting)."""
+    out, tail = {}, PLATFORM_TOKEN.get(dev.get("platform"))
+    if not key or dev.get("platform") not in FIRING_PLATFORMS:
+        return out
+    tags = list_tags(schedule, dev)
+    for folder in sorted(glob.glob(os.path.join(ROOT, "results", "raw", f"*{DASHBOARD_CAMPAIGN}{key}-*"))):
+        name = os.path.basename(folder)
+        m = re.fullmatch(rf"(\d{{4}}-\d\d-\d\d){re.escape(DASHBOARD_CAMPAIGN + key)}(?:-r\d+)?-?(.*?)(?:-r\d+)?-{tail}", name)
+        f = next((f for f, tag in tags.items() if m and tag == m[2]), None)
+        if f is None or not 0 <= (now.date() - datetime.date.fromisoformat(m[1])).days < 92:
+            continue
+        rel = f"results/raw/{name}"
+        if read_session_json(rel).get("verdict") == "LOST" or cut_sitting(rel, key, dev):
+            out.setdefault(f, []).append(datetime.date.fromisoformat(m[1]))
+    return out
+
+
+def cut_lists(schedule, dev, last, now, tries=None):
+    """The lists of a phone that go behind all others at `now` -> {cells file: the days of cut_tries since its last counted
+    session (`last`: cells file -> its time)}: CUT_TRIES or more, the newest in this week (week_start). Such a list stays the
+    longest without a session, so it would be the first of every night, and the others would not come. A new week begins with
+    the list at its own place, for one try: in a week that is never finished it would not come from behind the others."""
+    tries = cut_tries(schedule, device_key_of(dev), dev, now) if tries is None else tries
+    since = {f: [d for d in days if not last.get(f) or d > last[f].astimezone().date()] for f, days in tries.items()}
+    behind = {f: days for f, days in since.items() if len(days) >= CUT_TRIES and days[-1] >= week_start(now).date()}
+    return dict(sorted(behind.items(), key=lambda fd: fd[1][-1]))
+
+
+def behind_untold(schedule, key, dev, now):
+    """The words for a sitting's ledger line about the lists that go behind the others (cut_lists), once until a session of
+    the list counts."""
+    tries = cut_tries(schedule, key, dev, now)
+    if not any(len(days) >= CUT_TRIES for days in tries.values()):
+        return ""
+    sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(), regression_watch.retake_sitting_dirs(ROOT))[key]
+    last = last_counted(schedule, dev, sessions, load_session_cells())
+    lines, tags = [ln for ln in read_lines(os.path.join(LOG_DIR, "ledger.tsv")) if f"\t{key}\t" in ln], list_tags(schedule, dev)
+    out = ""
+    for f, days in cut_lists(schedule, dev, last, now, tries).items():
+        word = f"list {tags[f] or 'set'} was cut on "
+        if not any(word in ln and (not last.get(f) or ln[:10] >= f"{last[f].astimezone():%F}") for ln in lines):
+            out += (f"; {word}{days[0]} and again on {days[1]}: it goes behind the others, with one try a week, until a sitting of "
+                    "it counts")
+    return out
+
+
+def last_counted(schedule, dev, sessions, session_cells):
+    """{cells file: the time of its last counted session} of a phone's weekly lists: a part's by part_sessions; a storage half's
+    is the whole set's or a hand run's too."""
+    if device_parts(dev):
+        covered = part_sessions(device_parts(dev), sessions, session_cells, schedule.get("cells"))
+        return {p["cells"]: covered[p["tag"]][0][0] for p in device_parts(dev) if covered[p["tag"]]}
+    last = {}
+    for t, camp in sessions:
+        f = session_cells.get(camp)
+        last[f] = max(t, last.get(f, t))
+    for half in [h["cells"] for h in dev.get("split", [])]:
+        times = [last[x] for x in {half, schedule.get("cells"), None} if x in last]
+        if times:
+            last[half] = max(times)
+    return last
+
+
 def device_sessions(schedule, rows, admitted, skip=()):
     """key -> [(ended, campaign)] of the device's admitted dashboard sessions,
     newest first. A session is a `-dashboard-v1-` campaign that is not the
@@ -6253,14 +6337,17 @@ def release_first(schedule, dev, files, sessions, session_cells, session_gate, m
     return [] if waits and len(nights) >= RELEASE_NIGHTS else owing
 
 
-def parts_in_order(schedule, dev, parts, covered):
+def parts_in_order(schedule, dev, parts, covered, now=None):
     """These parts of a device as its sittings take them (`covered`: part_sessions): a phone's in week_order, the monthly
-    ones last; the Mac's in the schedule's order (its timing queue takes them)."""
+    ones after them, those that go behind all others at `now` (cut_lists) last; the Mac's in the schedule's order (its timing
+    queue takes them)."""
     if dev.get("platform") not in FIRING_PLATFORMS:
         return list(parts)
-    order = week_order(schedule, dev, [p["cells"] for p in parts],
-                       {p["cells"]: covered[p["tag"]][0][0] for p in parts if covered[p["tag"]]})
-    return sorted(parts, key=lambda p: (bool(p.get("every")), order.index(p["cells"])))
+    last = {p["cells"]: covered[p["tag"]][0][0] for p in parts if covered[p["tag"]]}
+    order = week_order(schedule, dev, [p["cells"] for p in parts], last)
+    behind = list(cut_lists(schedule, dev, last, now or datetime.datetime.now().astimezone()))
+    return sorted(parts, key=lambda p: (behind.index(p["cells"]) + 1 if p["cells"] in behind else 0, bool(p.get("every")),
+                                        order.index(p["cells"])))
 
 
 def parts_pending(parts, covered, monday):
@@ -6298,7 +6385,7 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
                 if p["tag"] not in pending]
         # a part this firing made or gave up is not its next one, nor one too long for a night (all of them: the first,
         # which part_state skips); one that starts once more goes first
-        left = parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered)
+        left = parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered, now)
         again, long = long_parts(schedule, key, dev, args, left, now.replace(tzinfo=None))
         tried = set(getattr(args, "skip_tonight", None) or ()) | set(long)
         return (next((p for p in sorted(left, key=lambda p: p["cells"] != again) if p["cells"] not in tried), left[0]),
@@ -6334,7 +6421,8 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
     its SESSION.json names) -> {"set": "whole" (none of it: the sitting runs the set whole or in its
     storage halves, phase_b_halves) | [its split files still to run] | None (done), "extras": [its extra files still
     to run]}, both in week_order; "halves": all the split files in it, there only with a whole set and when it is not the
-    schedule's order; "first": those of both that go before all others at `now` (release_first), there only when one does.
+    schedule's order; "first": those of both that go before all others at `now` (release_first), "behind": those that go
+    behind all others (cut_lists), each there only when one does.
     A session counts for the file its
     SESSION.json names: the set's file covers the set and its halves, a half or an extra file itself; a
     hand run with no SESSION.json covers the whole plan, as any admitted session covered the week until
@@ -6351,14 +6439,9 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
         hand = hand or f is None
         files.add(f)
     files -= runs_again(dev, sessions, session_cells, monday)
-    last = {}
-    for t, camp in sessions:
-        f = session_cells.get(camp)
-        last[f] = max(t, last.get(f, t))
+    last, now = last_counted(schedule, dev, sessions, session_cells), now or datetime.datetime.now().astimezone()
     halves = [h["cells"] for h in dev.get("split", [])]
-    # the set's session and a hand run's cover each half
-    split = week_order(schedule, dev, halves, {f: max((last[x] for x in {f, schedule.get("cells"), None} if x in last),
-                                                      default=None) for f in halves})
+    split = week_order(schedule, dev, halves, last)
     if hand or (schedule.get("cells") and schedule["cells"] in files):
         rest = None
     elif split and any(f in files for f in split):
@@ -6373,9 +6456,10 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
         out["halves"] = split
     todo = [f for f in (halves or [schedule.get("cells")] if rest == "whole" else rest or []) if f] + extras
     first = release_first(schedule, dev, [f for f in [*(halves or [schedule.get("cells")]), *(e["cells"] for e in entries)] if f],
-                          sessions, session_cells, session_gate, monday, now or datetime.datetime.now().astimezone())
-    if any(f in todo for f in first):
-        out["first"] = [f for f in first if f in todo]
+                          sessions, session_cells, session_gate, monday, now)
+    behind = [f for f in cut_lists(schedule, dev, last, now) if f in todo or (rest == "whole" and f == schedule.get("cells"))]
+    first = [f for f in first if f in todo and f not in behind]
+    out.update({"first": first} if first else {}, **({"behind": behind} if behind else {}))
     catalogs = {}
     rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs)
     if rerun:
@@ -6448,7 +6532,7 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
         return ({"set": None, "extras": [], "rerun": rerun,
                  **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
     left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate, now=now)
-    if not left.get("rerun") and "first" not in left and ((left["set"] is None and not left["extras"]) or (
+    if not left.get("rerun") and "first" not in left and "behind" not in left and ((left["set"] is None and not left["extras"]) or (
             left["set"] == "whole" and "halves" not in left
             and left["extras"] == [e["cells"] for e in dev.get("extra_cells", [])])):
         return None
@@ -7389,7 +7473,7 @@ def week_parts(schedule, key, dev, now):
                                regression_watch.retake_sitting_dirs(ROOT))[key]
     covered = part_sessions(parts, sessions, load_session_cells(), schedule.get("cells"))
     pending = parts_pending(parts, covered, week_start(now))
-    return (parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered),
+    return (parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered, now),
             sorted((p for p in parts if p["tag"] not in pending), key=lambda p: covered[p["tag"]][0][0], reverse=True))
 
 
