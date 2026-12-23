@@ -4,7 +4,6 @@ A build is a folder of <bin dir>, checked against android/engine-pins.json. One 
 and ExecuTorch from the public archives releases/index.json names, llama.cpp from its own release. A build that is not in the pins
 gets an entry in a file of the run (BENCH_EXTRA_PINS), never in the repository's.
 """
-import calendar
 import collections
 import hashlib
 import http.client
@@ -34,7 +33,7 @@ from version_trigger import twin_of, twin_options, version_key
 import turns
 
 INDEX = os.environ.get("BENCH_RELEASES_INDEX") or pin_bump.PUBLIC_INDEX
-RAW, GIT, API = "https://raw.githubusercontent.com", "https://github.com", "https://api.github.com"
+RAW, GIT = "https://raw.githubusercontent.com", "https://github.com"
 Build = collections.namedtuple("Build", "engine label local")      # the fields side_build_fetch reads
 ENTRY = "pins-entry.json"
 OWN = "-own"         # ends the turns= label of a model's second job: each runtime's own file, whatever its bits
@@ -171,14 +170,14 @@ def on_this_phone(lines, device, pins):
             else line for line in lines]
 
 
-def fetched(url):
-    """What stands behind this address, asked for twice."""
+def fetched(url, sure=False):
+    """What stands behind this address, asked for twice. "Not found" is an answer the first time, unless the file must be there (sure)."""
     for wait in (*RETRY_S[:1], None):
         try:
             with urllib.request.urlopen(url, timeout=60) as answer:
                 return answer.read()
         except (OSError, http.client.HTTPException) as exc:
-            if wait is None or getattr(exc, "code", None) == 404:
+            if wait is None or getattr(exc, "code", None) == 404 and not sure:
                 raise
             time.sleep(wait)
 
@@ -192,21 +191,13 @@ def newest_commit(repo):
     return found[1].decode()
 
 
-def which_is_later(path, repo, commit):
-    """A sentence that says by the times of the commits whether main's list or the one here is the later one; "" where a time is not known."""
+def beside_main(path, commit):
+    """A sentence on how the list here stands to main's newest commit, from the history of this checkout; "" where there is none."""
     import session      # it imports this module
     if session.of_git(ROOT, "status", "--porcelain", "--", path):
         return "The one here has changes that are in no commit. "
-    here = session.of_git(ROOT, "-c", "log.showSignature=false", "log", "-1", "--format=%ct")
-    try:
-        there = json.loads(fetched(f"{API}/repos/{repo}/commits/{commit}"))["commit"]["committer"]["date"]
-        there, here = calendar.timegm(time.strptime(there, "%Y-%m-%dT%H:%M:%SZ")), int(here)
-    except (OSError, http.client.HTTPException, *NO_FORM):
-        return ""
-    mains, yours = (time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(t)) for t in (there, here))
-    if there == here:
-        return ""
-    return f"That commit is the later one ({mains}; the one here {yours}). " if there > here else f"The commit here is the later one ({yours}; main's {mains}). "
+    history = session.of_git(ROOT, "rev-list", "HEAD")
+    return "" if history is None else "The one here builds on that commit. " if commit in history.split() else "This clone does not have that commit yet. "
 
 
 def newest_list(path, folder, log):
@@ -229,7 +220,7 @@ def newest_list(path, folder, log):
         where = f"{RAW}/{main[1]}/{commit}"
     for name in (os.path.basename(path), os.path.basename(path).removesuffix(".cells") + ".files.json"):
         try:
-            texts[name] = fetched(f"{where}/matrices/{name}")
+            texts[name] = fetched(f"{where}/matrices/{name}", sure=bool(commit) and name.endswith(".cells"))      # the host may not know a new sha yet
         except (OSError, http.client.HTTPException) as exc:
             if getattr(exc, "code", None) != 404:
                 return own("could not be fetched", f"{name}: {exc}")
@@ -246,7 +237,7 @@ def newest_list(path, folder, log):
     if yours != public:
         alone = dict.fromkeys(name for name in map(label_of, yours) if name not in set(map(label_of, public)))
         log(f"{os.path.basename(path)}: the list {f'of main at its newest commit, {commit[:9]},' if commit else 'beside BENCH_RELEASES_INDEX'} counts, "
-            f"not the one here{', which also has ' * bool(alone)}{', '.join(alone)}. {which_is_later(path, main[1], commit) if commit else ''}"
+            f"not the one here{', which also has ' * bool(alone)}{', '.join(alone)}. {beside_main(path, commit) if commit else ''}"
             'To measure the one here, set "new_models": false')
     return newest, ""
 

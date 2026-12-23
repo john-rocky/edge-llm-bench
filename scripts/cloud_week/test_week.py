@@ -1586,13 +1586,13 @@ class WeekTest(unittest.TestCase):
             'the list beside BENCH_RELEASES_INDEX counts, not the one here, which also has my-model. To measure the one here, set "new_models": false'])
 
     def test_the_list_in_the_minutes_after_a_push(self):
-        """The host of the files still has the older list under the name "main". The one of main's newest commit counts, and which of two lists
-        is the later one is said by the times of their commits, or not at all."""
+        """The host of the files still has the older list under the name "main". The one of main's newest commit counts, and how the
+        list here stands to it is said from the history of the clone, or not at all."""
         class Old(http.server.BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802
                 asked.append(self.path)
-                body = served.get(self.path)
-                self.send_response(200 if body is not None else 503 if "refs" in self.path else 403 if "/repos/" in self.path else 404)
+                body = served.get(self.path) if asked.count(self.path) > late else None
+                self.send_response(200 if body is not None else 503 if "refs" in self.path else 404)
                 self.end_headers()
                 self.wfile.write(body or b"")
 
@@ -1602,18 +1602,14 @@ class WeekTest(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        host, root, sha, asked = f"http://127.0.0.1:{server.server_port}", self.folder / "clone", "a1" * 20, []
+        host, root, asked, late = f"http://127.0.0.1:{server.server_port}", self.folder / "clone", [], 0
         old, new, mine = (f"{LITERT.format(CPU, name)} turns={name}\n" for name in ("tiny", "other", "mine"))
-        git = f"003e{'b2' * 20} refs/heads/a\n003d{sha} refs/heads/main\n0000".encode()
-        refs, times = "/o/bench/info/refs?service=git-upload-pack", f"/repos/o/bench/commits/{sha}"
-        served = {"/o/bench/main/matrices/my.cells": old.encode(), f"/o/bench/{sha}/matrices/my.cells": new.encode(), refs: git,
-                  times: b'{"commit": {"author": {"date": "2026-01-01T00:00:00Z"}, "committer": {"date": "2026-01-02T10:00:00Z"}}}'}
 
-        def commit(text, day):
+        def commit(text):
             (root / "matrices/my.cells").write_text(text)
             for words in (["add", "."], ["commit", "-q", "--allow-empty", "-m", "a list"]):
-                subprocess.run(["git", "-C", root, "-c", "user.name=a", "-c", "user.email=a@b.example", *words], check=True,
-                               env={**os.environ, "GIT_COMMITTER_DATE": f"2026-01-{day}T09:30:00Z"})
+                subprocess.run(["git", "-C", root, "-c", "user.name=a", "-c", "user.email=a@b.example", *words], check=True)
+            return subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
 
         def newest():
             said.clear()
@@ -1621,20 +1617,27 @@ class WeekTest(unittest.TestCase):
             return Path(path).read_text(), older
         (root / "matrices").mkdir(parents=True)
         subprocess.run(["git", "init", "-q", root], check=True)
+        before, sha = commit(old), commit(new)
+        refs = "/o/bench/info/refs?service=git-upload-pack"
+        served = {"/o/bench/main/matrices/my.cells": old.encode(), f"/o/bench/{sha}/matrices/my.cells": new.encode(),
+                  refs: f"003e{'b2' * 20} refs/heads/a\n003d{sha} refs/heads/main\n0000".encode()}
         said, head = [], f"my.cells: the list of main at its newest commit, {sha[:9]}, counts, not the one here"
         cure = 'To measure the one here, set "new_models": false'
-        with mock.patch.multiple(release, INDEX=f"{host}/o/bench/main/releases/index.json", RAW=host, GIT=host, API=host, ROOT=str(root),
+        with mock.patch.multiple(release, INDEX=f"{host}/o/bench/main/releases/index.json", RAW=host, GIT=host, ROOT=str(root),
                                  RETRY_S=(0, 0), ours=lambda path: True):
-            commit(new, "02")
             self.assertEqual((newest(), said), ((new, ""), []), "a clone at main's newest commit")
-            commit(old, "01")
-            self.assertEqual((newest(), said), ((new, ""), [
-                f"{head}, which also has tiny. That commit is the later one (2026-01-02 10:00 UTC; the one here 2026-01-01 09:30 UTC). {cure}"]))
-            commit(mine, "03")
-            self.assertEqual((newest(), said), ((new, ""), [
-                f"{head}, which also has mine. The commit here is the later one (2026-01-03 09:30 UTC; main's 2026-01-02 10:00 UTC). {cure}"]))
-            del served[times]
-            self.assertEqual((newest(), said), ((new, ""), [f"{head}, which also has mine. {cure}"]), "no time, no word about it")
+            late = 2
+            self.assertEqual((newest(), said), ((new, ""), []), "the host knows the new sha only when it is asked again")
+            late = 0
+            commit(mine)
+            self.assertEqual((newest(), said), ((new, ""), [f"{head}, which also has mine. The one here builds on that commit. {cure}"]))
+            subprocess.run(["git", "-C", root, "checkout", "-q", "--detach", before], check=True)
+            self.assertEqual((newest(), said), ((new, ""), [f"{head}, which also has tiny. This clone does not have that commit yet. {cure}"]))
+            commit(old + mine)
+            self.assertEqual((newest(), said), ((new, ""), [f"{head}, which also has tiny, mine. This clone does not have that commit yet. {cure}"]),
+                             "an old clone with a commit of one's own on top, made after main's")
+            with mock.patch.object(session, "of_git", lambda *_: None):
+                self.assertEqual((newest(), said), ((new, ""), [f"{head}, which also has tiny, mine. {cure}"]), "a folder without git")
             (root / "matrices/my.cells").write_text(old)
             self.assertEqual((newest(), said), ((new, ""), [f"{head}, which also has tiny. The one here has changes that are in no commit. {cure}"]))
             for answer in (None, b"0000"):
