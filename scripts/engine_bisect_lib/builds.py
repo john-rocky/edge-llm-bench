@@ -22,6 +22,7 @@ FACT_FIELDS = ("label", "tool_sha256", "commit", "ndk", "clang", "bazel", "host"
 DOWNLOAD = "https://github.com/john-rocky/edge-llm-bench/releases/download"
 STEP_SCRIPT = os.path.join(ROOT, "android", "scripts", "build_litert_lm_step.sh")
 TOOL = "litert_lm_advanced_main"
+OWN_BIN = "~/.cache/edge-llm-bench/android-bin"  # named to a person whose android/bin holds another build
 LABEL = re.compile(r"^(v\d+\.\d+\.\d+)(-pregpu)?(-\d{4})?$")  # -1209 = a second build of that version, by its date
 BUILD_MINUTES = 30  # planning figure for one build on a 24-core Linux host that also does other work
 
@@ -141,6 +142,17 @@ class Registry:
             inner = sorted((k, v) for k, v in best.items())
         return [good] + [label for _, label in inner] + [bad]
 
+    def not_pinned(self, folder, label, have, want):
+        """What a person needs when the folder of a published build holds another one. Others may measure from that folder, so
+        the way out leaves it alone: the pinned builds go into a folder of their own."""
+        other = next((x for x, e in self.pins.items() if e.get(f"{TOOL}_sha256") == have), None)
+        words = (f"{folder} does not hold the build that android/engine-pins.json names for {label}: its {TOOL} is {have[:12]} (sha256"
+                 f"{f', the build {other}' if other else ''}), expected {str(want)[:12]}. Leave the folder as it is, others may measure from it. ")
+        if not self.archive(label):
+            return words + f"There is no published archive of {label}: name a folder that holds it with BENCH_ANDROID_BIN_DIR"
+        own = next(x for x in (OWN_BIN + n for n in ("", "-2", "-3", "-4")) if os.path.expanduser(x) != os.path.dirname(folder))
+        return words + f"Start the same command again with BENCH_ANDROID_BIN_DIR={own} in front: the pinned build is fetched into it and checked"
+
     def facts(self, label):
         """What is on record about a build. ndk / clang None = not on record here (never guessed)."""
         entry = self.pins.get(label)
@@ -161,8 +173,9 @@ class Registry:
         if out["folder"]:
             info = read_info(out["folder"])
             path = os.path.join(out["folder"], TOOL)
-            if sha256_file(path) != tool:
-                raise BuildError(f"{out['folder']}: {TOOL} is not the one android/engine-pins.json names")
+            have = sha256_file(path)
+            if have != tool:
+                raise BuildError(self.not_pinned(out["folder"], label, have, tool))
             out["ndk"], out["host"] = info.get("ndk") or out["ndk"], info.get("host") or info.get("host_arch") or out["host"]
             out["commit"] = info.get("commit") or out["commit"]
             out["clang"] = clang_of(path) or out["clang"]
@@ -210,7 +223,12 @@ def same_source_pairs(registry, backend, first=None):
     seen, out = {}, []
     for label in registry.pins:
         if LABEL.match(label) or label in (first or ()):
-            f = registry.facts(label)
+            try:
+                f = registry.facts(label)
+            except BuildError:      # its folder here holds another build: no pair, and no reason to stop the walk
+                if label in (first or ()):
+                    raise
+                continue
             if f["commit"]:
                 seen.setdefault(f["commit"], []).append(f)
     for group in seen.values():

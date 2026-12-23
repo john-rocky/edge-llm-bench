@@ -183,6 +183,10 @@ class Phone:
     def stand_in(self, s):
         return None
 
+    def within_reach(self, arm):
+        """A published build that can be put on a phone: its folder is here or its archive can be fetched."""
+        return bool(arm.get("folder") or arm.get("archive"))
+
     def leg(self, out=None):
         """Seconds of one launch with its rest: a quarter more than the longest of this walk's own sessions (they lie beside
         out), before the first one what the row took in the records of these versions."""

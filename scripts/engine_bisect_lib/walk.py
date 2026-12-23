@@ -395,6 +395,10 @@ class Walk:
                 a, b = b, a
             elif not (builds.same_recipe(a, good, self.case["backend"]) and builds.same_recipe(b, bad, self.case["backend"])):
                 continue
+            gone = [f["label"] for f in (a, b) if not self.route.replay and not self.route.within_reach(f)]
+            if gone:
+                self.say(f"  {a['label']} and {b['label']} are one source built both ways, but {gone[0]} is neither here nor published: passed over")
+                continue
             try:
                 word, d, m, _ = self.pair("Does our own building change the speed? One source, the two recipes", a, b, 2 * OWN_SHARE * self.drop)
             except Needs:

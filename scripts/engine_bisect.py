@@ -1988,6 +1988,10 @@ def walk_main(args, parts=None):
             raise Stop("usage", "--build-host needs --build-work and --build-ndk")
         linux = builds.LinuxBuilder(None if args.build_host == "local" else args.build_host, args.build_work, args.build_ndk, args.jobs)
     try:
+        if not args.replay:  # a folder that holds another build is said now, not after an hour on the phone
+            for label in registry.labels(good, bad):
+                if label in registry.pins:
+                    registry.facts(label)
         if parts.get("route"):
             route = parts["route"]
         elif args.replay:

@@ -23,6 +23,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
@@ -139,6 +140,11 @@ class Phone(routes.Phone):
         self.recipe, self.cache = recipe or {}, cache or {}
         self.random, self.name, self.count, self.asked = random.Random(seed), "ddp:made-up", 0, []
         self.case = {"backend": "cpu"}
+
+    absent = ()  # published builds that are neither here nor there as an archive
+
+    def within_reach(self, arm):
+        return arm["label"] not in self.absent
 
     def speed(self, arm):
         inside = self.world.parts(arm)
@@ -353,6 +359,22 @@ def test_early_ends(world, root):
     res, w, _ = go(world, root, Phone(world, {world.x[30]: 0.25}), clang={"v1.3.0": "21.0.0"})
     check("another compiler, but the drop stays with both built one way: ruled out, the commit found", res["status"] == "commit"
           and any(a == "our own build" and "one way" in b for a, b in w.state["ruledOut"]), res["words"])
+    world.tag["v1.1.0-1209"] = world.tag["v1.1.0"]
+    ask, both = "One source, the two recipes", {"v1.3.0": "21.0.0", "v1.1.0-1209": "21.0.0"}
+    phone = Phone(world, {world.x[30]: 0.25})
+    res, w, _ = go(world, root, phone, clang=both)
+    check("one version was built with both compilers: that pair rules our own build out in one session", res["status"] == "commit"
+          and any(ask in q and set(x) == {"v1.1.0", "v1.1.0-1209"} for q, x in phone.asked) and not any("built one way" in q for q, _ in phone.asked)
+          and any(a == "our own build" and "one source built both ways" in b for a, b in w.state["ruledOut"]), f"{res['words']} {phone.asked[:3]}")
+    phone, said = Phone(world, {world.x[30]: 0.25}), []
+    phone.absent = ("v1.1.0-1209",)
+    res, w, _ = go(world, root, phone, clang=both, say=said.append)
+    check("... one build of the pair is neither here nor published: said, and both versions are built one way instead", res["status"] == "commit"
+          and not any(ask in q for q, _ in phone.asked) and any("built one way" in q for q, _ in phone.asked)
+          and any("v1.1.0-1209 is neither here nor published" in x for x in said), f"{res['words']} {phone.asked[:3]}")
+    del world.tag["v1.1.0-1209"]
+    real = [routes.Phone().within_reach({"label": "v1", "folder": f, "archive": a}) for f, a in ((None, None), ("/x", None), (None, {"url": "u"}))]
+    check("a phone gets a build that has a folder here or a published archive", real == [False, True, True], str(real))
     res, _, _ = go(world, root, Phone(world, {world.x[30]: 0.05}, noise=0.12), drop=0.05)
     check("too much noise for a small drop: no commit is named",
           res["status"] in ("undecided", "stopped", "narrowed", "not-reproduced"), res["words"])
@@ -962,6 +984,70 @@ exec {shutil.which("git")} "${{a[@]}}"
         check("build: the folder this script made is used again and cleaned, with an old git too", first == second == 1 and fh.read() == "one\n", f"{first} {second}")
 
 
+def published(root, label, text):
+    """A build in <root>/their bin and as a published archive -> (its sha256, the index row, the folder of the builds)."""
+    bins, dl = os.path.join(root, "their bin"), os.path.join(root, "dl", f"android-{label}")
+    folder = os.path.join(bins, label)
+    os.makedirs(folder)
+    os.makedirs(dl)
+    script(os.path.join(folder, builds.TOOL), text)
+    sha = builds.sha256_file(os.path.join(folder, builds.TOOL))
+    script(os.path.join(folder, "SHA256SUMS"), f"{sha}  {builds.TOOL}\n")
+    tar = os.path.join(dl, f"{label}.tar.gz")
+    with tarfile.open(tar, "w:gz") as t:
+        t.add(folder, arcname=label)
+    return sha, {"tag": f"android-{label}", "archives": [{"name": f"{label}.tar.gz", "sha256": builds.sha256_file(tar), "bytes": os.path.getsize(tar)}]}, bins
+
+
+def wrong_folder(world, root):
+    """A registry whose folder of v1.2.0 holds other bytes than android/engine-pins.json names."""
+    reg = world.registry(root)
+    want, row, bins = published(root, "v1.2.0", "the pinned build")
+    reg.pins["v1.2.0"][f"{builds.TOOL}_sha256"] = want
+    reg.index = {"latest": {"android-arm64": {"v1.2.0": {"standard": {"tag": row["tag"], "archives": ["v1.2.0.tar.gz"]}}}}, "releases": [row]}
+    tool = os.path.join(bins, "v1.2.0", builds.TOOL)
+    script(tool, "another build of it")
+    reg.folders = [bins]
+    return reg, tool, want, builds.sha256_file(tool)
+
+
+def test_wrong_folder(world, root):
+    """A person must see which folder, which build is in it, which one was expected, and what to do; the way named has to work."""
+    root = os.path.join(root, "wrong")
+    os.makedirs(root)
+    reg, tool, want, have = wrong_folder(world, root)
+
+    def said():
+        try:
+            return str(reg.facts("v1.2.0"))
+        except builds.BuildError as exc:
+            return str(exc)
+    words = said()
+    check("build: a folder that is not the pinned build: the folder, the version, what it holds, what was expected", os.path.dirname(tool) in words
+          and "v1.2.0" in words and have[:12] in words and want[:12] in words, words)
+    reg.pins["v1.2.0-1209"] = {f"{builds.TOOL}_sha256": have}
+    check("... and which build that is, when it is a known one", "v1.2.0-1209" in said(), said())
+    m = re.search(r" with BENCH_ANDROID_BIN_DIR=(\S+) in front", words)
+    own = os.path.join(root, "own")
+    with patch.object(builds, "DOWNLOAD", os.path.join(root, "dl")), patch.object(builds.urllib.request, "urlopen", lambda url, timeout=0: open(url, "rb")):
+        fresh = builds.Registry([own], *(os.path.join(root, n) for n in ("pins.json", "index.json", "facts.tsv")))
+        fresh.pins, fresh.index = reg.pins, reg.index
+        folder, files = routes.engine_files(fresh.facts("v1.2.0"), own)
+    check("... the way out that it names: with a folder of its own the pinned build is fetched, checked and used", m and m.group(1).startswith("~/.cache/")
+          and files == {builds.TOOL: want} and fresh.facts("v1.2.0")["folder"] == folder == os.path.join(own, "v1.2.0"), f"{m} {files} {folder}")
+    with open(tool, encoding="utf-8") as fh:
+        check("... and the folder that others may measure from is as it was", fh.read() == "another build of it")
+    reg.index = {}
+    check("... no published archive: it does not promise to fetch one", "no published archive" in said() and "is fetched" not in said(), said())
+    pairs = [(a["label"], b["label"]) for a, b, _ in builds.same_source_pairs(world.registry(root), "cpu")]
+    reg.known = {}
+    try:
+        got = builds.same_source_pairs(reg, "cpu", ("v1.0.0", "v1.3.0"))
+    except builds.BuildError as exc:
+        got = str(exc)
+    check("a wrong folder of a version that nobody measures makes no pair and stops nothing", got == [] and pairs == [], f"{got} {pairs}")
+
+
 def test_host(root):
     """The build host with a script in the place of the build script."""
     step = os.path.join(root, "step.sh")
@@ -1053,6 +1139,15 @@ def test_command(world, root):
             code = eb.main([*argv, "--requests", requests], parts=parts)
         return code, out.getvalue()
     slow = {world.x[30]: 0.25}
+    os.makedirs(os.path.join(root, "early"))
+    reg = wrong_folder(world, os.path.join(root, "early"))[0]
+    for more in ([], ["--dry-run"]):
+        phone, out = Phone(world, slow, files=True), io.StringIO()
+        with redirect_stdout(out):
+            code = eb.main(["2026-01-01-x", "--campaign", "early", "--go", *more, "--requests", requests],
+                           parts={"registry": reg, "sources": world.sources, "route": phone, "builder": Maker(world)})
+        check(f"a release on the way whose folder holds another build: said before the first session{' and in --dry-run' if more else ''}, exit 2", code == 2
+              and phone.count == 0 and "BENCH_ANDROID_BIN_DIR=" in out.getvalue(), f"{code} {phone.count} {out.getvalue()[-400:]}")
     code, out = run("2026-01-01-x", "--campaign", "a", "--max-sessions", "30", "--go", phone=Phone(world, slow, files=True))
     with open(os.path.join(raw, "a", "bisect.json"), encoding="utf-8") as fh:
         st = json.load(fh)
@@ -1233,7 +1328,7 @@ def main():
         tests = {"judge": lambda: (test_judge(), test_records(world, root)), "answers": lambda: test_answers(world, root), "early": lambda: test_early_ends(world, root),
                  "undecided": lambda: test_undecided(world, root),
                  "limits": lambda: test_limits(world, root), "unit": lambda: test_unit(root), "routes": lambda: test_routes(root),
-                 "host": lambda: (test_build_folder(root), test_host(root)), "command": lambda: test_command(world, root), "noise": lambda: test_noise(world, root)}
+                 "host": lambda: (test_wrong_folder(world, root), test_build_folder(root), test_host(root)), "command": lambda: test_command(world, root), "noise": lambda: test_noise(world, root)}
         for name in sys.argv[1:] or tests:  # routes needs the folders unit makes
             tests[name]()
     finally:

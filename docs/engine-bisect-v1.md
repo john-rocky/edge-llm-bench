@@ -129,7 +129,7 @@ long a launch takes comes from the records of the row at these versions, later f
 |---|---|
 | 0 | a commit was found, and shown by taking it out |
 | 1 | not decided yet, and the next step is a build or a billed session (`--go`); narrowed to several commits, one candidate that was not shown to be the cause, only parts of the drop, not decided, or a replay whose records end |
-| 2 | usage |
+| 2 | usage, or a folder in `android/bin` that holds another build than `android/engine-pins.json` names (the line says how to go on) |
 | 3 | the two ends of the search stopped showing the drop |
 | 4, 5 | a needed end does not build or `--max-builds`; `--max-sessions` |
 | 6, 7 | the route or the build machine refused; a time limit |
