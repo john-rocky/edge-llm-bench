@@ -65,6 +65,22 @@ class Commands(unittest.TestCase):
             for one in rows + litert:
                 self.assertNotIn("taskset", campaign.planned_command(one, phone=S26)[0])
 
+    def test_without_a_mask_from_the_caller_a_phone_gets_its_own(self):
+        for phone, want in ((S26, ""), (PIXEL_8A, "f0"), (PIXEL_11_PRO, ""), ("SM-S942B", ""), ("Some Phone", ""), (None, "")):
+            self.assertEqual(phone_settings.cpu_mask("llama.cpp", phone), want, phone)
+            self.assertEqual(phone_settings.cpu_mask("litert-lm", phone), "", phone)
+            self.assertEqual(phone_settings.cpu_mask("llama.cpp", phone, "ff"), "ff", phone)
+            with patch.object(campaign, "CPU_MASK", None):
+                command = campaign.planned_command(row("llama.cpp"), phone=phone)[0]
+            self.assertEqual(" taskset f0 " in command, want == "f0", command)
+            self.assertEqual("taskset" in command, bool(want), command)
+
+    def test_the_printed_line_tells_a_known_phone_from_an_unknown_one(self):
+        for runtime, phone, want in (("llama.cpp", PIXEL_8A, "taskset f0, as this bench measures this phone"), ("llama.cpp", S26, "no mask, as this bench measures"),
+                                     ("llama.cpp", "SM-S942B", "no mask, because this bench has not measured this phone"),
+                                     ("litert-lm", PIXEL_8A, "no mask, LiteRT-LM sets its own cores")):
+            self.assertIn(want, phone_settings.mask_words(runtime, phone))
+
     def test_the_masks_of_our_phones(self):
         with open(phone_settings.SCHEDULE, encoding="utf-8") as fh:
             devices = json.load(fh)["devices"]
@@ -146,6 +162,10 @@ class Records(unittest.TestCase):
             rows, runs, _ = self.run_main(args, phone=phone, mask="f0")
             self.assertEqual({r.kwargs["mask"] for r in runs}, {want}, (args, phone))
             self.assertEqual({r["conditions"]["cpuAffinity"] for r in rows}, {"taskset f0" if want else "none"}, (args, phone))
+        for phone, want in ((PIXEL_8A, "f0"), (S26, ""), ("Some Phone", "")):   # nobody sets BENCH_CPU_MASK
+            rows, runs, _ = self.run_main(["--runtime", "llama.cpp", "--task", SHORT], phone=phone, mask=None)
+            self.assertEqual({r.kwargs["mask"] for r in runs}, {want}, phone)
+            self.assertEqual({r["conditions"]["cpuAffinity"] for r in rows}, {"taskset f0" if want else "none"}, phone)
 
     def test_a_cpu_launch_waits_for_the_clock(self):
         args = ["--runtime", "llama.cpp", "--task", NATIVE]

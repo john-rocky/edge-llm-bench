@@ -59,9 +59,9 @@ Design decisions (methodology/android.md):
     .pte, recipe.json, tokenizer, the prompt the runner reads). Its stderr goes
     to a file of its own, read after the launch: one stream would put a log
     line into the text (llama_main logs right after the first token).
-  - CPU affinity: BENCH_CPU_MASK (default f0 — upstream recommendation, tuned
-    on Pixel 8a; empty = no taskset). Recorded per run in conditions; the mask
-    is a per-device choice, see CPU_MASK below and devices/*.md, and it goes in
+  - CPU affinity: BENCH_CPU_MASK (empty = no taskset); not set, the mask this bench
+    sets on this phone, none on a phone it does not know. Recorded per run in
+    conditions; see CPU_MASK below and devices/*.md. It goes in
     front of every engine that does not set its own cores (phone_settings.py,
     with the thread counts and the wait before a CPU launch).
   - RSS is sampled from /proc/<pid>/status by an on-device loop (RSS_BASIS):
@@ -173,9 +173,10 @@ HARNESS_STAMP = "2026-08-android-cli-v1"
 # Galaxy S26 (6 perf + 2 prime, no little cores) f0 spans the cluster boundary
 # and collapses ggml's thread sync — 15 tok/s vs 105.6 unmasked on the same
 # binary/model (probes: results/raw/2026-08-25-s26-llama-affinity-probes/).
+# So without BENCH_CPU_MASK (None) each phone gets its own: phone_settings.cpu_mask.
 # Empty string = no taskset. The actual value is recorded per run in
 # conditions.cpuAffinity either way; devices/*.md states each device's choice.
-CPU_MASK = os.environ.get("BENCH_CPU_MASK", "f0")
+CPU_MASK = os.environ.get("BENCH_CPU_MASK")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
 # llama.cpp side builds (cells engine-build=<tag>): the release asset unpacked on the device as
 # {ENGINES_DIR}/<tag>/{bin,lib} (android/README.md), never into the flat DEV_DIR, where the
@@ -2727,6 +2728,8 @@ def main():
         ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass)
     dev = device_info(args.serial)
     mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
+    if CPU_MASK is None:
+        print(phone_settings.mask_words(args.runtime, dev.get("modelIdentifier")))
     cpu_threads = phone_settings.threads(args.runtime, args.backend)
     clock_limit, clock_back = clock_limits(args.backend, args.clock_wait)
     pass_files = push_two_pass(args.task, model_dev, args.serial) if two_pass and args.runtime == "llama.cpp" else {}

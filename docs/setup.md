@@ -107,4 +107,6 @@ On the Mac and the iPhone, a run that starts hot, whose trials spread widely, or
 and repeated once (`scripts/cell_gate.py`). What still fails is marked ⚠ in the leaderboard and the charts.
 
 On Android, a run waits until the phone reports its normal temperature, and only one benchmark at a time can use a phone
-([methodology](../methodology/android.md)).
+([methodology](../methodology/android.md)). The engine starts on the cores that this bench uses on that phone, and each launch
+prints that choice. A phone that the bench has not measured gets no core mask. `BENCH_CPU_MASK=f0` sets one and `BENCH_CPU_MASK=` none;
+the wrong one can cost most of the speed ([an example](../devices/galaxy-s26.md)).

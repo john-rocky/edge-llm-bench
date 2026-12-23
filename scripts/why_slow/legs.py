@@ -38,6 +38,13 @@ def raw_file(record):
     return os.path.basename(record["model"]["file"]).removeprefix(record["model"]["id"].replace("/", "_") + "_")
 
 
+def mask_of(record):
+    """The cores the row's engine was held to, "" for none, as the record says (conditions.cpuAffinity); None where it does not."""
+    said = record.get("conditions", {}).get("cpuAffinity") or ""
+    mask = re.fullmatch(r"taskset ([0-9a-fA-F]+)", said)
+    return mask[1] if mask else "" if said == "none" else None
+
+
 def side_of(record, label=None, engine=None):
     runtime, backend, ynnpack = rows_mod.arm(record["runtime"])
     if runtime not in ("litert-lm", "llama.cpp", "executorch") or backend in ("npu", "qnn"):
@@ -47,7 +54,7 @@ def side_of(record, label=None, engine=None):
     context = record.get("conditions", {}).get("contextTokens")
     return {"label": label or f"{record['runtime']} {tag}", "arm": record["runtime"], "runtime": runtime, "backend": backend,
             "ynnpack": ynnpack, "engine": tag, "modelId": record["model"]["id"], "repo": record["model"].get("hfRepoId"), "file": raw_file(record),
-            "phone": (record.get("device") or {}).get("modelIdentifier"),
+            "phone": (record.get("device") or {}).get("modelIdentifier"), "mask": mask_of(record),
             "modelSha256": record["model"].get("sha256"), "modelBytes": record["model"].get("bytes"), "task": record["task"],
             "context": context if isinstance(context, int) else None,
             "cores": record.get("conditions", {}).get("cpuAffinity"),
@@ -141,6 +148,8 @@ def commands(side, model_dev, prompt_dev, budget):
         command, tool, _, _ = run_cell.engine_command(side["runtime"], side["backend"], model_dev, side["task"], prompt_dev,
                                                       budget, None, side["context"], ynnpack=side["ynnpack"],
                                                       engine_build=side["engine"], bench_phase=phase)
+        if side["runtime"] == "llama.cpp" and not side["backend"] and side["engine"].endswith("-snapdragon"):
+            command += run_cell.SNAPDRAGON_CPU_FLAGS  # this file takes the GPU unless told: engine_command says it to a side build only
         if side["runtime"] == "llama.cpp" and not phase:  # its log then says how long prompt and decode took, not only the speeds
             command += " -lv 3"
         out.append((phase, ITERATIONS.sub(" --num_iterations=1", command), tool))
@@ -158,7 +167,8 @@ def with_tokens(command, tokens):
 
 
 def make(sides, mask, cool, limit, budgets, functions=True, controls=1):
-    """[{name, kind, side, phase, tokens, ...}] in running order: every kind goes round the sides before the next kind."""
+    """[{name, kind, side, phase, tokens, ...}] in running order: every kind goes round the sides before the next kind. A side
+    runs on its own row's cores; mask = for a row that does not name them (None: what the bench sets on this phone)."""
     out = []
 
     def add(kind, side, command, phase=None, tokens=None, cooldown=cool):
@@ -167,7 +177,7 @@ def make(sides, mask, cool, limit, budgets, functions=True, controls=1):
         suffix = f"-{phase}" if phase else f"-{tokens}" if kind == "timers" else ""
         out.append({"name": f"{n:02d}-{kind}-{side['key']}{suffix}", "kind": kind, "side": side["key"], "phase": phase,
                     "tokens": tokens, "dir": folder, "cool": cooldown, "limit": limit,
-                    "mask": phone_settings.cpu_mask(side["runtime"], side.get("phone"), mask) or "none",
+                    "mask": phone_settings.cpu_mask(side["runtime"], side.get("phone"), mask if side["mask"] is None else side["mask"]) or "none",
                     "env": "LD_LIBRARY_PATH=.", "link": f"{side['modelDevice']}={side['modelName']}", "command": command})
 
     for side in sides:

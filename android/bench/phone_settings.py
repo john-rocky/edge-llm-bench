@@ -43,10 +43,31 @@ def threads(runtime, backend):
     return THREADS.get(runtime) if on_cpu(backend) else None
 
 
-def cpu_mask(runtime, phone, mask):
-    """The launch mask of one engine: the phone's own (BENCH_CPU_MASK, "" = none), and none for an engine that sets its cores
-    itself. phone = ro.product.model, None where a plan does not know it."""
-    return "" if runtime.startswith("litert-lm") and phone in LITERT_SETS_ITS_CORES else mask
+def phone_mask(phone):
+    """The mask this bench sets on a phone (cpu_mask in SCHEDULE), "" = none. A phone that is not in there gets none: another
+    phone's mask can cost most of the speed (devices/galaxy-s26.md: 15.0 tok/s under f0, 105.6 without a mask)."""
+    with open(SCHEDULE, encoding="utf-8") as fh:
+        devices = json.load(fh).get("devices", {}).values()
+    return next((d.get("cpu_mask") or "" for d in devices if d.get("platform") == "android" and d.get("identifier") == phone), "")
+
+
+def cpu_mask(runtime, phone, mask=None):
+    """The launch mask of one engine, "" = none: `mask` (BENCH_CPU_MASK), the phone's own where nobody set that (None), and none
+    for an engine that sets its cores itself. phone = ro.product.model, None where a plan does not know it."""
+    if runtime.startswith("litert-lm") and phone in LITERT_SETS_ITS_CORES:
+        return ""
+    return phone_mask(phone) if mask is None else mask
+
+
+def mask_words(runtime, phone):
+    """The line a launch prints when nobody set BENCH_CPU_MASK: which cores the engine gets, and why."""
+    if runtime.startswith("litert-lm") and phone in LITERT_SETS_ITS_CORES:
+        return f"cores for {runtime} on {phone}: no mask, LiteRT-LM sets its own cores on this phone"
+    with open(SCHEDULE, encoding="utf-8") as fh:
+        known = any(d.get("platform") == "android" and d.get("identifier") == phone for d in json.load(fh).get("devices", {}).values())
+    mask = phone_mask(phone)
+    return (f"cores for {runtime} on {phone}: {'taskset ' + mask if mask else 'no mask'}, "
+            + ("as this bench measures this phone" if known else "because this bench has not measured this phone") + " (BENCH_CPU_MASK=<hex> sets a mask)")
 
 
 def phone_of(serial):

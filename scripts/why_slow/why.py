@@ -167,7 +167,7 @@ def on_phone(record, stored, name, args, all_rows, out):
     sides = legs.sides_for(record, args.beside, all_rows, pins)
     if args.ddp or not args.dry_run:
         phone.same_phone(record, args)
-    mask = phone.mask_of(record, legs.run_ddp.device_entry(args.ddp)["cpuMask"] if args.ddp else legs.run_cell.CPU_MASK)
+    mask = legs.run_ddp.device_entry(args.ddp)["cpuMask"] if args.ddp else legs.run_cell.CPU_MASK
     push, launches = phone.prepare(sides, args, pins, mask)
     seconds = int(args.max_minutes * 60)
     if len(sides) > 1:

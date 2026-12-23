@@ -724,6 +724,8 @@ def main():
         for cell, key, reason in skipped_on:
             print(json.dumps({"skip": cell_id(cell), "excludeOn": key, "reason": reason}))
         before, phone = 0, phone_settings.phone_of(SERIAL)
+        if CPU_MASK is None and phone is None:
+            print("no core mask in these commands: the plan does not know the phone; a launch asks it (phone_settings.cpu_mask)", file=sys.stderr)
         for rnd, launch, cell in round_schedule(anchors, payload, rounds):
             if rounds is None and rnd:
                 rest, whose = rest_before(cell, before)

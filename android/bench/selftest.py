@@ -50,6 +50,8 @@ import sys
 import tempfile
 import time
 
+os.environ["BENCH_CPU_MASK"] = "f0"  # the stand-in phone is in no schedule, so it would get none
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass.py checks the default
 os.environ["BENCH_TWO_PASS"] = "0"
