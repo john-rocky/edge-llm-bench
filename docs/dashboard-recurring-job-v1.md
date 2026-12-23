@@ -2022,6 +2022,10 @@ Two things notice it now (`scripts/iphone_screen.py`):
   session, or the second in a row, the session ends there, the job takes a picture, and
   the ledger names the box in place of `anchor-short` alone. There is no second try.
 
+What a box says stays on this computer, in the ledger and the log. A screen can show
+an address or a code of the phone's owner, and the campaign folder is committed. So
+`SESSION.json` says only that a box was there.
+
 The pictures stay in `logs/dashboard-job/screens/`, the last 20. The program that reads
 them (`scripts/screen_words.swift`) is compiled once, by the evening check, and works on
 the CPU alone. A launch the phone refuses as busy, as after a copy of several GB, is

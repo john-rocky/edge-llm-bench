@@ -1183,6 +1183,13 @@ def iphone_storage(dev, env):
 
 
 BOXED = "a box is on the phone's screen"
+BOX_TAP = "a person has to tap it away (OK or Later, never Install)"
+
+
+def box_words(said):
+    """What a box on the phone's screen says, in the words of the ledger and the log, which stay on this computer. A screen
+    can show anything of the phone's owner (an address, a code): a file that is committed gets BOXED without it."""
+    return f'{BOXED} ("{said}"): {BOX_TAP}'
 
 
 def screen_reader():
@@ -1191,8 +1198,8 @@ def screen_reader():
 
 
 def iphone_box(key, dev, env):
-    """What stands over the bench app on the phone this process holds, in the ledger's words; "" when nothing is seen. The
-    picture stays in the log folder."""
+    """What the box over the bench app says on the phone this process holds; "" when nothing is seen. The picture stays in
+    the log folder, the words in the log and the ledger (box_words)."""
     path = os.path.join(LOG_DIR, "screens", f"{key}-{datetime.datetime.now():%Y-%m-%d-%H%M%S}.png")
     with light_step("iPhone screen", env=env, logger=log):
         failed = iphone_screen.picture(iphone_store.call, dev, path)
@@ -1203,16 +1210,20 @@ def iphone_box(key, dev, env):
         return ""
     said = iphone_screen.box_of(lines or [])
     log(f"screen: {path}: " + (f"a box: {said}" if said else "no box seen" if lines is not None else "its text was not read"))
-    return f'{BOXED} ("{said}"): a person has to tap it away (OK or Later, never Install)' if said else ""
+    return said
 
 
 def iphone_silent(key, dev, env, failed):
-    """`failed` (failed_cells), with what stands over the app in place of a launch that began nothing."""
+    """`failed` (failed_cells), with a box over the app in place of a launch that began nothing, twice: (for SESSION.json,
+    which is committed: that there is a box; for the ledger, which is not: what it says too)."""
     if not any(why.startswith(iphone_store.SILENT) for _, why in failed):
-        return failed
-    box = iphone_box(key, dev, env)
-    return [(cell, (box or f"{why}: a person has to look at the phone's screen") if why.startswith(iphone_store.SILENT) else why)
-            for cell, why in failed]
+        return failed, failed
+    said = iphone_box(key, dev, env)
+
+    def named(box):
+        return [(cell, (box or f"{why}: a person has to look at the phone's screen") if why.startswith(iphone_store.SILENT)
+                 else why) for cell, why in failed]
+    return (named(f"{BOXED}: {BOX_TAP}"), named(box_words(said))) if said else (named(""), named(""))
 
 
 NEURAL_OK = "the Neural Engine gives as before"
@@ -5015,8 +5026,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 return EXIT_TIMEOUT, "anchor phase timed out", anchor_rel, sitting_dirs()
             with light_step("admission scan", env=gate, logger=log):
                 admitted, reason, details = admit(schedule, dev, anchor_rel, platform, sitting=created)
-            failed = (iphone_silent(key, dev, env, failed_cells(anchor_rel, schedule["anchors"], dev, rows_out))
-                      if platform == "iphone" and not admitted else [])
+            failed, failed_said = (iphone_silent(key, dev, env, failed_cells(anchor_rel, schedule["anchors"], dev, rows_out))
+                                   if platform == "iphone" and not admitted else ([], []))
             write_session(anchor_rel, {"campaign": anchor_rel, "phase": "anchor",
                                        "cells": schedule["anchors"], "device_key": key,
                                        "device_display": dev["display"],
@@ -5029,7 +5040,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                        **({"cells_failed": failed} if failed else {}),
                                        "runner_exit": rc, **campaign_notes(anchor_rel)})
             if failed:
-                reason += ": " + failed_words(failed)
+                reason += ": " + failed_words(failed_said)     # after SESSION.json: the ledger's alone
             log(f"admission: {'ADMITTED' if admitted else 'ABORTED'} — {reason}")
             unknown += details.get("unknown_flags", [])
             if not admitted:
@@ -5231,9 +5242,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     rung_rows = measured & payload
             else:
                 expected, have = cells_with_records(rel_path, cells_file, platform, dev["identifier"], key)
-            failed = (iphone_silent(key, dev, env, failed_cells(rel_path, cells_file, dev, rows_out))
-                      if platform == "iphone" else [])
-            no_number += failed
+            failed, failed_said = (iphone_silent(key, dev, env, failed_cells(rel_path, cells_file, dev, rows_out))
+                                   if platform == "iphone" else ([], []))
+            no_number += failed_said
             if platform == "iphone" and rc != 124:
                 iphone_model_files(dev, rel_path, cells_file, env)
             stayed_out = [{"cell": cell, "why": why} for cell, why in out_cells(rel_path, cells_file, dev, rows_out)]
@@ -7322,7 +7333,8 @@ def iphone_evening(schedule, key, dev, args, start, end):
             if busy:
                 raise Busy(busy)
             if box is None and not dry:
-                box = iphone_box(key, dev, env)
+                said = iphone_box(key, dev, env)
+                box = box_words(said) if said else ""
             store = iphone_storage(dev, env)
             if store is None:
                 stop = "the phone did not tell its files"

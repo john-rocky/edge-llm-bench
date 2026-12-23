@@ -8428,6 +8428,38 @@ def iphone_reason_cases(tmp, dj):
         ok(code == dj.EXIT_ABORTED and len(w.runs_made) == 1 and said == [
             f"anchor-short: {says}: litert-lm {lrt[1]} short-chat, mlx-swift {mlx[1]} short-chat"]
            and not [s for s in w.slept if s > 60], f"a silent first launch, {name}: said, not tried again ({code} {said})")
+    # what the box says can be the owner's: it is in the ledger and the log, never in a file of the run, which is committed
+    private = ("some.person@example.com", "481516", "Enter the password", "Verification code")
+
+    def last_silent(cells, platform, camp, env, *a, **k):
+        failing(silent)(cells, platform, camp, env)
+        w.run(cells, platform, camp, env, 0, False)
+        return 0
+    for name, screen in (("password", 'Apple Account Verification\nEnter the password for "some.person@example.com" in\nSettings.\nOK\n'),
+                         ("code", "20:31\nVerification code: 481516 is for some.person@example.com\n")):
+        for phase in ("anchor", "payload"):
+            w.runs_made, w.iphone.screen, w.done, seen = [], screen, {}, {}
+            rows = {mlx, lrt} if phase == "anchor" else {mlx, mlx35}
+
+            def cleaned(path, *a, **k):
+                """The run's files as they stand when the firing has ended (the next line of a_night deletes them)."""
+                for d, _, names in os.walk(path):
+                    for n in names:
+                        with open(os.path.join(d, n), encoding="utf-8", errors="replace") as fh:
+                            seen[os.path.join(d, n)] = fh.read()
+                return rmtree(path, *a, **k)
+            rmtree = shutil.rmtree
+            with mock.patch.object(shutil, "rmtree", cleaned):
+                code, said = w.a_night(datetime.datetime(2099, 1, 5, 5, 30), run_matrix=last_silent,
+                                       **({"admit": lambda *a, **k: (False, "anchor-short", {})} if phase == "anchor" else {}),
+                                       recorded_cells=lambda rel, f, *a: (rows if phase == "anchor" or "-t-" in rel else set(), set()))
+            told = [c for s in w.sessions.values() for c in s.get("cells_failed") or []]
+            leaked = sorted({f"{os.path.basename(p)}: {x}" for p, text in seen.items() for x in private if x in text})
+            ok(told and {why for _, why in told} == {"a box is on the phone's screen: a person has to tap it away (OK or Later, never Install)"}
+               and any(p.endswith("SESSION.json") for p in seen) and not leaked and "some.person@example.com" in said[0],
+               f"a box with the owner's words ({name}, {phase} phase): the ledger has them, no file of the run does "
+               f"({len(seen)} files read; {leaked}; {told}; {said[:1]})")
+    w.done = {}
     more = [st.error_words(t) for t in (
         "YARDSTICK_BEGIN runtime=core-ai model=q\nYARDSTICK_RUN_FAIL run=1 error=The operation couldn’t be completed. No such file or directory\n",
         "YARDSTICK_BEGIN runtime=mlx-swift model=q\nYARDSTICK_RUN_FAIL run=1 error=No such file or directory\n",
