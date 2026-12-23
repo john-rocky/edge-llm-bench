@@ -161,6 +161,10 @@ Stored numbers known to read wrong until they are measured again:
 - Too low: ExecuTorch v1.5.1 on the Pixel 8a's CPU with Qwen3 0.6B, rows of 2026-10-07 and 10-08. ExecuTorch counts all 9 cores of this phone and starts 9 threads, but our launch leaves it 4 cores (`taskset f0`). With `--cpu_threads=4` the same file replies at 59.3 and 58.9 tok/s against 33.4 and 32.9 (launches in turn, 2026-12-23; their records are not in this repository). Short chat: reply 32.6 tok/s (low by 44 %), prompt 204.3 (by 7 %); 1K text: reply 11.6 (by 30 %), prompt 203.9 (by 9 %). The other ExecuTorch rows of this phone ran with 9 threads too; 4 were not tried with them.
 - Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
 
+`beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
+beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:
+the programs at 20 % of a core or more). Empty: not on record, which is not zero.
+
 Release-regression diffing over this layer: `scripts/regression_diff.py`
 (quality joins on tag; device cells join on device/runtime/model/task/cold-warm
 with budget-mode-rule/spread-rule/cross-session guardrails). The capture+diff loop is
