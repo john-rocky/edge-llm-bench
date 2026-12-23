@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import compare_screen
 from compare_screen import Screen
@@ -29,7 +29,8 @@ FILES = [{"runtime": "litert-lm", "model_id": "org/m/litert", "repo": "org/m", "
          {"runtime": "llama.cpp", "model_id": "org/m/llama", "repo": "org/m", "file": "m.gguf", "bytes": 428_969_632}]
 START = "=== CELL {} / {} / {} ctx=2048 runs=4 round=1 (10:00:00) ==="
 # The runner as far as signals go: the engine runs under gtimeout, in a process group of its own, and ignores SIGTERM
-# when IGNORE is set.
+# when IGNORE is set. Its line in compare.log says that the program under test has read everything before it: the engine
+# writes STARTED first. It prints a second line when the test asks for it.
 RUNNER = """#!/bin/bash
 [ "$1" = --dry-run ] && { echo "DRY-RUN env x"; exit 0; }
 echo "=== CELL mlx-swift / org/reference / short-chat runs=3 round=1 (10:00:00) ==="
@@ -39,8 +40,14 @@ echo "=== CELL litert-lm / org/m/litert / long-context-1024-gen256 ctx=2048 runs
 import os, signal, sys, time
 if os.environ.get('IGNORE'):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+with open(os.environ['STARTED'], 'w') as file:
+    file.write(f'{os.getpid()} {os.getppid()} $$')
 print('engine at work', flush=True)
-open(os.environ['STARTED'], 'w').write(f'{os.getpid()} {os.getppid()} $$')
+for _ in range(6000):
+    if os.path.exists(os.environ['STARTED'] + '.more'):
+        print('engine still at work', flush=True)
+        break
+    time.sleep(0.05)
 time.sleep(300)"
 """
 DRIVER = """import sys
@@ -69,6 +76,16 @@ def alive(pid):
 
 
 class ScreenTest(unittest.TestCase):
+    LIMIT = 240     # seconds; only a program that hangs meets it
+
+    def wait_for_line(self, log, line, run):
+        """Until the program under test has written this last line into its log."""
+        limit = time.monotonic() + self.LIMIT
+        while not (log.exists() and log.read_text().endswith(f"{line}\n")):
+            self.assertIsNone(run.poll(), f"it ended before {line!r}")
+            self.assertLess(time.monotonic(), limit, f"no {line!r} in its log")
+            time.sleep(0.05)
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -233,7 +250,7 @@ class ScreenTest(unittest.TestCase):
             with self.subTest(signal=number.name, engine_ignores_it=bool(ignore), nohup=nohup):
                 directory = self.work / f"{number.name}{ignore}{'nohup' if nohup else ''}"
                 directory.mkdir()
-                started = directory / "started"
+                started, log = directory / "started", directory / "compare.log"
                 run = subprocess.Popen(
                     [sys.executable, str(self.work / "bench"), "compare", str(SCRIPTS), str(self.work / "runner.sh"),
                      str(directory)],
@@ -242,33 +259,37 @@ class ScreenTest(unittest.TestCase):
                          "TIMEOUT": str(SCRIPTS / "lib/stand-in/gtimeout")},
                     preexec_fn=lambda: (signal.signal(signal.SIGINT, signal.default_int_handler),
                                         signal.signal(signal.SIGHUP, signal.SIG_IGN if nohup else signal.SIG_DFL)))
-                deadline = time.monotonic() + 60
-                while not (started.exists() and started.read_text()) and run.poll() is None and time.monotonic() < deadline:
-                    time.sleep(0.05)
+                said = "engine at work"
+                self.wait_for_line(log, said, run)
                 family = [int(pid) for pid in started.read_text().split()]
                 self.assertTrue(all(map(alive, family)))
                 if nohup:
                     run.send_signal(signal.SIGHUP)
-                    time.sleep(1)
+                    # a program that the signal ends or stops reads nothing after it
+                    said = "engine still at work"
+                    (directory / "started.more").touch()
+                    self.wait_for_line(log, said, run)
                     self.assertTrue(run.poll() is None and all(map(alive, family)))
                 if number == signal.SIGINT:
                     os.killpg(run.pid, number)
                 else:
                     run.send_signal(number)
-                out = run.communicate(timeout=60)[0]
+                out = run.communicate(timeout=self.LIMIT)[0]
                 self.assertEqual(run.returncode, 128 + number, out)
                 self.assertEqual([pid for pid in family if alive(pid)], [])
-                log = f"{directory.name}/compare.log"
+                name = f"{directory.name}/compare.log"
                 self.assertIn("2 of 3  LiteRT-LM reads a long text and writes an answer\n"
                               "compare: Stopped after 1 of 3 measurements. A comparison cannot be continued: run the command "
-                              f"again to start a new one. What the programs printed so far is in {log}\n", out)
-                self.assertIn(f"Everything the programs print is in {log}\n", out)
-                self.assertTrue((directory / "compare.log").read_text().endswith("engine at work\n"))
+                              f"again to start a new one. What the programs printed so far is in {name}\n", out)
+                self.assertIn(f"Everything the programs print is in {name}\n", out)
+                self.assertTrue(log.read_text().endswith(f"{said}\n"))
                 self.assertEqual(re.findall(r"[\x00-\x09\x0b-\x1f\x7f]", out), [])  # a pipe gets plain lines
 
     def test_a_process_that_no_signal_ends_is_named(self):
-        """One that hangs in the kernel ignores even a kill. Here the signals are swallowed; its output stays open too."""
-        screen, real, children = self.screen(), subprocess.Popen, []
+        """One that hangs in the kernel ignores even a kill. Here the signals are swallowed; its output stays open too.
+
+        The clock is the program's own pauses: how long this machine takes for a `ps` between them changes nothing."""
+        screen, real, children, pauses = self.screen(), subprocess.Popen, [], []
 
         def popen(command, *args, **options):
             child = real(command, *args, **options)
@@ -280,13 +301,17 @@ class ScreenTest(unittest.TestCase):
         said = io.StringIO()
         with patch.object(compare_screen.subprocess, "Popen", side_effect=popen), contextlib.redirect_stderr(said), \
                 patch.multiple(compare_screen, STOP_SECONDS=1, GIVE_UP_SECONDS=2), patch.object(compare_screen.os, "kill") as kill, \
+                patch.object(compare_screen, "time", Mock(monotonic=lambda: sum(pauses), sleep=pauses.append)), \
                 self.assertRaises(compare_screen.Stopped):
-            began = time.monotonic()
-            screen.step("run", ["sleep", "60"], self.work)
-        self.assertLess(time.monotonic() - began, 30)
-        self.assertRegex(said.getvalue(), rf"^compare: Still running \d+ seconds after the stop, .*: sleep \(process {children[0].pid}\)\.")
-        self.assertEqual([call.args[1] for call in (kill.call_args_list[0], kill.call_args_list[-1])], [signal.SIGTERM, signal.SIGKILL])
+            screen.step("run", ["sleep", str(self.LIMIT)], self.work)
+        # it gave up, and did not wait for the end of the output
         self.assertTrue(alive(children[0].pid))
+        self.assertRegex(said.getvalue(), rf"^compare: Still running 2 seconds after the stop, .*: sleep \(process {children[0].pid}\)\.")
+        # one signal before each pause: the friendly one for the first second, the kill in the next
+        clock = [sum(pauses[:n]) for n in range(len(pauses))]
+        self.assertEqual([call.args for call in kill.call_args_list],
+                         [(children[0].pid, signal.SIGKILL if now > 1 else signal.SIGTERM) for now in clock])
+        self.assertTrue(clock[-1] > 1 and sum(pauses) > 2)
         children[0].kill()
         children[0].wait()
 
