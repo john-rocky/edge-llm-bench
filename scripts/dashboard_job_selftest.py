@@ -3490,10 +3490,6 @@ def release_by_cases(tmp, dj):
     ok(dj.left_tags(sx, got["none"]) == ["set", "x"] and dj.left_tags(sx, got["h1"]) == ["h2", "x"],
        "left_tags names the runs left by their campaign tags")
 
-    # the week count in auto: a device with runs left is a candidate and its report names them
-    with open(os.path.join(tmp, "state", "devices.txt"), "w") as fh:
-        fh.write("FAKE-X\nFAKE-Y\n")
-    real_pgrep = dj.pgrep
     # a list that a week leaves out is the first of its kind in the next: the longest without a session first, one never run before all
     row = [{"cells": c, "tag": c} for c in ("w", "x", "y", "z")]
     row[3]["every_week"] = True
@@ -3502,6 +3498,10 @@ def release_by_cases(tmp, dj):
                          {"s-" + c: c for c in "wyz"}, monday)["extras"]
     ok(order == ["z", "x", "y", "w"], f"plan_left: the lists of every week, then those that waited longest ({order})")
 
+    # the week count in auto: a device with runs left is a candidate and its report names them
+    with open(os.path.join(tmp, "state", "devices.txt"), "w") as fh:
+        fh.write("FAKE-X\nFAKE-Y\n")
+    real_pgrep = dj.pgrep
     dj.pgrep = lambda pattern: []
 
     def row(tag, **ago):
@@ -7657,7 +7657,7 @@ def native_nights(tmp, dj):
         schedule = json.load(fh)
     if not schedule.get("for_now"):
         return
-    ok(schedule["for_now"]["until"] == "2026-12-27T12:00", "the change ends on Sunday 2026-12-27 at noon, after its last night")
+    ok(schedule["for_now"]["until"] == "2026-12-27T20:00", "the change ends on Sunday 2026-12-27 at 20:00, before the evening step of the next night")
     pinned = str(pinned_tree(tmp, "native-nights"))
     # the same lists after a newer llama.cpp has come beside the pinned one in the text list t
     beside, text = str(pinned_tree(tmp, "native-nights-beside")), "matrices/dashboard-text-v1-android-t.cells"
@@ -7684,27 +7684,34 @@ def native_nights(tmp, dj):
             for arm, name, *_ in rows[tag]:
                 model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm2(?:\.5)?-[\d.]+[mb]", name.split("/")[-1].lower().replace("_", "-"))
                 has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
+            if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
+                has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
             alone += [f"{tag} {model}{' GPU' if gpu else ''}: {' '.join(have)}" for (model, gpu), have in has.items()
                       if len(have) < 2 and not (gpu and "litert" in have)]
         ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
            f"GPU ({alone})")
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now: its night}
     for key, free, done, want, tree in (
-            ("s26", 79.6, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}, pinned),
-            # with less room one model waits a night, and the others keep theirs
-            ("s26", 74.0, ("t", "a", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 2, "native-gpu-2": 2}, pinned),
-            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-gpu-1": 0, "native-cpu": 1, "native-cpu-e2b": 1, "native-gpu-2": 2}, pinned),
-            ("pixel11pro", 249.8, ("t",), {"native-qwen4b": 1, "native-gemma2b": 2, "native-qwen06": 2}, pinned),
-            ("pixel11pro", 249.8, ("t", "a"), {"native-qwen4b": 0, "native-gemma2b": 1, "native-qwen06": 1}, pinned),
-            ("pixel8a", 24.8, (), {"native-qwen06": 1}, pinned), ("pixel8a", 21.8, (), {"native-qwen06": 1}, pinned),
+            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, pinned),
+            # with less room one model waits a night, and the last list falls out
+            ("s26", 74.0, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 1, "native-gpu-1": 2}, pinned),
+            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, pinned),
+            ("pixel11pro", 249.8, ("t",), {"native-qwen06": 0, "qwen4b-1k": 0, "qwen4b-chat": 0, "native-gemma2b": 2, "native-qwen4b": 2}, pinned),
+            ("pixel11pro", 249.8, ("t", "a"), {"native-qwen06": 0, "native-gemma2b": 0, "qwen4b-1k": 0, "native-qwen4b": 1, "qwen4b-chat": 1}, pinned),
+            ("pixel8a", 24.8, (), {"native-qwen06": 2}, pinned), ("pixel8a", 21.8, (), {"native-qwen06": 1}, pinned),
             # t has run this week: it runs again, first of all, when it has lines of a newer release, and only then
-            ("pixel8a", 24.8, ("t", "b1", "b2"), {"native-qwen06": 1}, pinned),
-            ("pixel8a", 24.8, ("t", "b1", "b2"), {"native-qwen06": 1}, beside)):
-        w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, done or ("t",), tree,
-                      until="2099-01-11T12:00")
+            ("pixel8a", 24.8, ("t",), {"native-qwen06": 2}, pinned), ("pixel8a", 24.8, ("t",), {"native-qwen06": 2}, beside),
+            ("pixel11pro", 249.8, ("t",), {"native-qwen06": 0, "qwen4b-1k": 0, "native-gemma2b": 2, "native-qwen4b": 2}, beside),
+            # on the S26 its place is behind the pairs on the GPU
+            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, beside),
+            # and it comes also after two sessions of the week, the S26's state on the evening of 12-23
+            ("s26", 79.6, ("t", "t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, beside)):
+        # the Pixel 11 Pro has room for the files of every list, so those of b1 and b2 are there from an earlier week
+        there = (*(done or ("t",)), *(("b1", "b2") if key == "pixel11pro" else ()))
+        w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, there, tree, until="2099-01-11T12:00")
         files = {t: f for f, t in w.tags.items()}
         for n, t in enumerate(done):
-            w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
+            w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-{key}-{t}-{n}", "android")] = (files[t], monday + datetime.timedelta(hours=9 + n))
         change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
         ours, resting = {e["tag"] for e in change["first"] if isinstance(e, dict)}, dj.for_now_rests(change)
         halves = {dj.run_tag(h["cells"], {}) for h in schedule["devices"][key]["split"]}
@@ -7721,11 +7728,12 @@ def native_nights(tmp, dj):
         rows = [protocol_rows(dj, files[t], key) for t in ran]
         rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
         twice = sorted(" ".join(r) for r, n in rows.items() if n > 1)
-        first_night = [t for t in nights[0] if t in halves][:1] == ["t"]
+        # t runs in these nights when it has not run this week, or when it has got lines since: first of all, on the S26 in the third night
+        when = [n for n, night in enumerate(nights) if ("t" in night if key == "s26" else night[:1] == ["t"])]
         late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
-           and (key != "pixel8a" or first_night == ("t" not in done or tree == beside))
+           and when == ([2 if key == "s26" else 0] if "t" not in done or tree == beside else [])
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
            and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
