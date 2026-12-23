@@ -135,15 +135,15 @@
    "parameterCountB": 1.17
   },
   {
-   "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4",
+   "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200",
    "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
    "quantization": "body INT4 block 32; embedding INT8 per channel",
    "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
    "hfFilePatterns": [
-    "LFM2.5-1.2B-Thinking_int4.litertlm"
+    "LFM2.5-1.2B-Thinking_int4_v0200.litertlm"
    ],
-   "primaryFile": "LFM2.5-1.2B-Thinking_int4.litertlm",
-   "onDiskSizeMB": 736,
+   "primaryFile": "LFM2.5-1.2B-Thinking_int4_v0200.litertlm",
+   "onDiskSizeMB": 737,
    "parameterCountB": 1.17
   },
   {
@@ -691,6 +691,18 @@
    ],
    "primaryFile": "LFM2.5-1.2B-Thinking_int8.litertlm",
    "onDiskSizeMB": 1245,
+   "parameterCountB": 1.17
+  },
+  {
+   "id": "litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4",
+   "displayName": "LFM2.5-1.2B-Thinking (w4h8)",
+   "quantization": "body INT4 block 32; embedding INT8 per channel",
+   "hfRepoId": "litert-community/LFM2.5-1.2B-Thinking",
+   "hfFilePatterns": [
+    "LFM2.5-1.2B-Thinking_int4.litertlm"
+   ],
+   "primaryFile": "LFM2.5-1.2B-Thinking_int4.litertlm",
+   "onDiskSizeMB": 736,
    "parameterCountB": 1.17
   },
   {

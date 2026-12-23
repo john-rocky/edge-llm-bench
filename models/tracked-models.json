@@ -3578,9 +3578,9 @@
      "set": "w4h8",
      "answers": {
       "cpu": {
-       "result": "fail",
+       "result": "pass",
        "right": 4,
-       "usable": false,
+       "usable": true,
        "on": "Linux x86_64",
        "date": "2026-12-21",
        "record": "results/answer-check/2026-12-21/litert-lm__litert-community_LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_v0200.litertlm__cpu.json"
@@ -10511,7 +10511,7 @@
      "set": "w8",
      "answers": {
       "cpu": {
-       "result": "fail",
+       "result": "cut",
        "right": 3,
        "usable": false,
        "on": "Linux x86_64",

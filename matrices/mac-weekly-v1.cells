@@ -428,17 +428,17 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3.5-9B/Qwen3.5-9B-Q4_0-head-
 
 # --- LFM2.5-1.2B-Thinking w4h8 ---
 # From a Mac with 8 GB, 2.3 GB of files:
-#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4.litertlm revision c8a3dfd7000d
+#   litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200.litertlm revision c8a3dfd7000d
 #   mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d
 #   mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 revision 54bdbf6d383c
-mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 short-chat runs=4 context-tokens=2048
-mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 short-chat runs=4 context-tokens=2048
+mac litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4_v0200 short-chat runs=4 context-tokens=2048
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048
 
 # --- LFM2.5-1.2B-Instruct w4h8 ---
