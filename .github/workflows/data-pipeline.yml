@@ -172,6 +172,9 @@ jobs:
       - name: import of LiteRT-LM command line logs
         if: ${{ !cancelled() }}
         run: python scripts/test_import_litert_cli.py
+      - name: one run's memory with the load, the prompt and the reply apart, from the words each engine prints (small logs made by the test)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_memory_over_time.py
       - name: "what a stored reply says of its speed: a reply that repeats itself, one that stopped early, a lost prompt"
         if: ${{ !cancelled() }}
         run: python scripts/test_stored_reply.py

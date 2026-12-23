@@ -15,6 +15,8 @@
                   [--platform ...] [--campaign NAME]
   ./bench profile <row> [--beside <version|runtime|row>] [--ddp <DDP device id>]   # a row name, a record or a cells file
                   # where its time goes: one HTML page (docs/profiling-subcommand-design.md)
+  ./bench memory  <record | row>            # one stored run's memory over time: load, prompt and reply apart
+                  # (docs/memory-of-one-run.md)
   ./bench compare --list
   ./bench compare <model> [--set w8|w4|...] [--device s26|...] [--dry-run | --fetch] [--now] [--verbose]
                   # one model's files of the same bits across runtimes, on this computer (a Mac, or the CPU of
@@ -359,6 +361,10 @@ def main():
     sub.add_parser("profile", help="where an Android row's time goes: it runs again with a profiler")
     if forwarded[:1] == ["profile"]:
         return do_profile(forwarded[1:])
+
+    sub.add_parser("memory", help="one stored run's memory over time: is it the load, the prompt or the reply")
+    if forwarded[:1] == ["memory"]:
+        return subprocess.call([PY, os.path.join(ROOT, "scripts", "memory_over_time.py"), *forwarded[1:]])
 
     sub.add_parser("compare", help="measure one model in several runtimes, on this computer or a phone")
     if forwarded[:1] == ["compare"]:

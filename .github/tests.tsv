@@ -35,6 +35,7 @@ leaderboard-check	1	python scripts/test_first_step.py	LiteRT-LM's first output t
 leaderboard-check	2	python scripts/test_parity_gsm8k.py	the accuracy script writes no score for a run that could not answer (a shell stand-in for the model)
 leaderboard-check	5	python scripts/test_import_native_benchmark.py	import of native benchmark logs
 leaderboard-check	3	python scripts/test_import_litert_cli.py	import of LiteRT-LM command line logs
+leaderboard-check	10	python scripts/test_memory_over_time.py	one run's memory with the load, the prompt and the reply apart, from the words each engine prints (small logs made by the test)
 leaderboard-check	5	python scripts/test_stored_reply.py	what a stored reply says of its speed: a reply that repeats itself, one that stopped early, a lost prompt
 leaderboard-check	45	python scripts/test_check_against.py	comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
 

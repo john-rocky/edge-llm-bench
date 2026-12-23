@@ -428,6 +428,47 @@ class Others:
         return dict(runSeconds=round(seconds, 3), othersCpuPercent=round(min(max(share, 0), 100), 1))
 
 
+class Memory(threading.Thread):
+    """An engine's memory while it runs: VmRSS and VmHWM of its /proc/<pid>/status, twice a second from its start. This program
+    reads the two lines itself, so no process starts beside the engine. `./bench memory` lays them over load, prompt and reply."""
+    EVERY = 0.5
+    BASIS = ("VmRSS and VmHWM (the highest since the start) of /proc/<engine pid>/status every 0.5 s; reads = [seconds after the start, "
+             "VmRSS, VmHWM], parts = [part, from, to], MB = 2^20 bytes")
+
+    def __init__(self, pid):
+        super().__init__(daemon=True)
+        self.began, self.status, self.reads = time.monotonic(), PROC / str(pid) / "status", []
+        self.ended, self.last = threading.Event(), None
+        self.start()
+
+    def run(self):
+        while True:
+            try:
+                kb = dict(re.findall(r"^(VmRSS|VmHWM):\s+(\d+) kB", self.status.read_text(), re.M))
+            except OSError:
+                return
+            if len(kb) == 2:  # an engine that has ended keeps the file, without these lines
+                self.reads.append([round(time.monotonic() - self.began, 2), *(round(int(kb[k]) / 1024, 1) for k in ("VmRSS", "VmHWM"))])
+            if self.ended.wait(self.EVERY):
+                return
+
+    def of_run(self, metrics):
+        """What the record of the run that has just ended keeps: the reads since the run before, and where its parts lie. The
+        engine gives the length of the prompt and of the reply, and they end now. Counts or speeds that are none leave the
+        parts out; check_metrics refuses such a run."""
+        end, begin, parts = time.monotonic() - self.began, self.last, []
+        try:
+            reply = end - metrics["generatedTokenCount"] / metrics["decodeTokensPerSecond"]
+            prompt = reply - metrics["promptTokenCount"] / metrics["promptTokensPerSecond"]
+            if math.isfinite(prompt):
+                parts = [["load", 0, prompt]] if begin is None else []
+                parts += [["prompt", prompt if begin is None else begin, reply], ["reply", reply, end]]
+        except (KeyError, TypeError, ZeroDivisionError):
+            pass
+        reads, self.reads, self.last = self.reads, [], end
+        return dict(basis=self.BASIS, reads=reads, parts=[[part, round(a, 2), round(b, 2)] for part, a, b in parts])
+
+
 def busy_cores(during):
     """(cores in use, [(program, cores)], the busiest first) over so many seconds. It catches a job that just started, before
     the load of the last minute shows it."""
@@ -558,7 +599,7 @@ class StartDied(ValueError):
 
 @contextlib.contextmanager
 def llama_server(argv, env, log, wait):
-    """A server that is ready: (its socket, its process, what wait() read before it started, the open log)."""
+    """A server that is ready: (its socket, its process, what wait() read before it started, the open log, its memory)."""
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
         cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
@@ -566,6 +607,7 @@ def llama_server(argv, env, log, wait):
                "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none"]
         launch = wait()
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
+        memory = Memory(server.pid)
         try:
             deadline = time.monotonic() + 300
             while server.poll() is None and time.monotonic() < deadline:
@@ -581,13 +623,14 @@ def llama_server(argv, env, log, wait):
                 raise ValueError("llama.cpp did not load the file in 5 minutes")
             if gpu := re.search(r"offloaded [1-9]\d*/\d+ layers to GPU.*", log.read_text(errors="replace")):
                 raise ValueError(f"llama.cpp did not run on the CPU alone: {gpu[0].strip()}")
-            yield sock, server, launch, stream
+            yield sock, server, launch, stream, memory
         except socket.timeout as exc:
             raise ValueError(f"llama.cpp gave no answer in {compare_screen.minutes(ANSWER_SECONDS)}: this machine is too "
                              "slow for the file, or other programs keep it busy") from exc
         except (ConnectionError, FileNotFoundError, http.client.HTTPException) as exc:
             raise StartDied("llama.cpp ended before its answers were through") from exc
         finally:
+            memory.ended.set()
             server.terminate()
             try:
                 server.wait(timeout=10)
@@ -597,9 +640,10 @@ def llama_server(argv, env, log, wait):
 
 
 def llama_runs(argv, env, task, thinking, log, wait, cpus):
-    """(metrics, reply, what the records keep of the launch and of this run, cold) of each run. wait: gate(), with its words."""
+    """(metrics, reply, what the records keep of the launch and of this run, its memory, cold) of each run. wait: gate(), with
+    its words."""
     route, payload = llama_request(task, thinking)
-    with llama_server(argv, env, log, wait) as (sock, server, launch, stream):
+    with llama_server(argv, env, log, wait) as (sock, server, launch, stream, memory):
         made = request(sock, "/props")["default_generation_settings"]["n_ctx"]
         others = Others(cpus, server.pid)
         for i in range(RUNS):
@@ -607,12 +651,12 @@ def llama_runs(argv, env, task, thinking, log, wait, cpus):
             run = others.run()
             print(json.dumps(response["timings"]), file=stream, flush=True)
             metrics, reply = llama_result(task, response)
-            yield metrics, reply, dict(launch, contextTokens=made, **run), i == 0
+            yield metrics, reply, dict(launch, contextTokens=made, **run), memory.of_run(metrics), i == 0
 
 
 def llama_answers(argv, env, log):
     """[(text, did the limit cut it)]: llama.cpp's answers to the short questions."""
-    with llama_server(argv, env, log, dict) as (sock, _, _, _):
+    with llama_server(argv, env, log, dict) as (sock, *_):
         choices = [request(sock, "/v1/chat/completions", {
             "messages": [{"role": "user", "content": question}], "temperature": 0, "max_tokens": answer_check.LIMIT,
             "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}})["choices"][0]
@@ -708,17 +752,22 @@ def launch_checks(output, asked=CONTEXT, fixed=None):
                 cpuLibraries=libraries)
 
 
+def litert_result(line):
+    """The metrics of a run, from the counts and speeds the engine reported (litertlm_package_bench.py)."""
+    row = json.loads(line[len(RUN_MARK):])
+    return dict(promptTokenCount=row["last_prefill_token_count"],
+                promptTokensPerSecond=row["last_prefill_tokens_per_second"],
+                generatedTokenCount=row["last_decode_token_count"],
+                decodeTokensPerSecond=row["last_decode_tokens_per_second"],
+                firstTokenLatencyMS=row["time_to_first_token_in_second"] * 1000)
+
+
 def litert_results(output):
-    """One metrics dict per run, from the counts and speeds the engine reported (litertlm_package_bench.py)."""
-    rows = [json.loads(line[len(RUN_MARK):]) for line in output.splitlines() if line.startswith(RUN_MARK)]
+    """One metrics dict per run."""
+    rows = [line for line in output.splitlines() if line.startswith(RUN_MARK)]
     if len(rows) != RUNS:
         raise ValueError(f"LiteRT-LM printed {len(rows)} runs, {RUNS} were asked for")
-    for row in rows:
-        yield dict(promptTokenCount=row["last_prefill_token_count"],
-                   promptTokensPerSecond=row["last_prefill_tokens_per_second"],
-                   generatedTokenCount=row["last_decode_token_count"],
-                   decodeTokensPerSecond=row["last_decode_tokens_per_second"],
-                   firstTokenLatencyMS=row["time_to_first_token_in_second"] * 1000)
+    yield from map(litert_result, rows)
 
 
 def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
@@ -729,6 +778,7 @@ def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         launch = wait()
         engine = Popen(cmd, env=env, cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        memory = Memory(engine.pid)
         out_of_time = threading.Event()
         late = threading.Timer(START_SECONDS, lambda: (out_of_time.set(), engine.kill()))
         try:
@@ -736,12 +786,13 @@ def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
             others = Others(cpus, engine.pid)
             for line in engine.stdout:
                 if line.startswith(RUN_MARK):
-                    seen.append(others.run())
+                    seen.append((others.run(), memory.of_run(litert_result(line))))
                 output.append(line)
                 stream.write(line)
             code = engine.wait()
         finally:
             late.cancel()
+            memory.ended.set()
             engine.kill()  # nothing, when it has ended
             engine.wait()
             engine.stdout.close()
@@ -750,8 +801,8 @@ def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
     if code or len(seen) < RUNS:
         raise StartDied(f"LiteRT-LM ended after {len(seen)} of its {RUNS} runs (exit code {code})")
     launch = dict(launch, **launch_checks("".join(output), asked, fixed))
-    for i, (metrics, run) in enumerate(zip(list(litert_results("".join(output))), seen)):
-        yield metrics, None, dict(launch, **run), i == 0
+    for i, (metrics, (run, reads)) in enumerate(zip(list(litert_results("".join(output))), seen)):
+        yield metrics, None, dict(launch, **run), reads, i == 0
 
 
 def text_check(text):
@@ -861,7 +912,7 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
     if "revision" in file:
         model["hfRevision"] = file["revision"]
     records = []
-    for i, (metrics, reply, launch, cold) in enumerate(runs, 1):
+    for i, (metrics, reply, launch, reads, cold) in enumerate(runs, 1):
         check_metrics(metrics, task)
         if not cold:  # LiteRT-LM loads the file in the time of its first run
             try:
@@ -875,7 +926,7 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
                       runtime=runtime, engineVersion=version, engineArtifact="sha256:" + asset["artifact_sha256"],
                       task=task, model=model, metrics=metrics,
                       conditions=dict(conditions, **launch, run=i, runs=RUNS, warm=not cold),
-                      provenance=dict(campaign=directory.name, rawLog=log.name, instrument=instrument))
+                      provenance=dict(campaign=directory.name, rawLog=log.name, instrument=instrument, memoryReads=reads))
         if task == TEXT:
             # text-check-rule: the runner's own screen, as the Android runner stamps it (build_summary reads it)
             text = reply or ""

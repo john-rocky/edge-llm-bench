@@ -41,6 +41,11 @@ The interesting deltas:
 - `peak_during_decode_mb - after_load_mb` ≈ KV cache + transient buffers
 - `after_generation_mb - after_load_mb` ≈ steady-state cost of an idle loaded model
 
+## Over time
+
+`./bench memory <record>` prints one run's memory with the load, the prompt and the reply apart, where the record holds that:
+[memory-of-one-run.md](../docs/memory-of-one-run.md).
+
 ## Peak memory
 
 The high-water fields, per writer, and the `results/summary/device-runs.csv`

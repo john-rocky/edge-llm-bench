@@ -2,12 +2,14 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -184,6 +186,46 @@ class LinuxTest(unittest.TestCase):
         self.assertEqual(cpu.why_busy([dict(run, othersCpuPercent=90), run, dict(run, othersCpuPercent=10)]), "")
         self.assertEqual(cpu.why_busy([dict(run, quietHost=False, busyCoresBeforeLaunch=3), run, dict(run, othersCpuPercent=10.4), run]),
                          "before it started (load 1.0, 3.0 busy threads) and while it ran (other programs took 10.4 % of the engine's cores)")
+
+    @unittest.skipUnless(sys.platform == "linux", "reads /proc")
+    def test_the_memory_of_an_engine_while_it_runs(self):
+        """A real process that takes 200 MB after a while: each run keeps its own reads, laid over its parts."""
+        code = "import sys, time; time.sleep(0.4); data = bytearray(b'x') * (200 << 20); print(1, flush=True); sys.stdin.readline(); print(2, flush=True); time.sleep(0.6)"
+        engine = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        with patch.object(cpu.Memory, "EVERY", 0.05):
+            memory = cpu.Memory(engine.pid)
+            metrics = dict(promptTokenCount=10, promptTokensPerSecond=200, generatedTokenCount=10, decodeTokensPerSecond=100)
+            engine.stdout.readline()
+            time.sleep(0.4)
+            first = memory.of_run(metrics)
+            engine.stdin.write("\n")
+            engine.stdin.flush()
+            engine.stdout.readline()
+            time.sleep(0.3)
+            second = memory.of_run(metrics)
+            engine.wait()
+            memory.join(5)
+        engine.stdin.close()
+        engine.stdout.close()
+        self.assertFalse(memory.is_alive(), "it ends with the engine")
+        self.assertEqual([part for part, *_ in first["parts"]], ["load", "prompt", "reply"])
+        self.assertEqual([part for part, *_ in second["parts"]], ["prompt", "reply"], "the second run loads nothing")
+        self.assertEqual(second["parts"][0][1], first["parts"][-1][2], "one run begins where the other ended")
+        self.assertAlmostEqual(first["parts"][-1][2] - first["parts"][-1][1], 0.1, delta=0.011)
+        self.assertLess(first["reads"][0][1], 100)
+        self.assertGreater(first["reads"][-1][1], 200)
+        self.assertGreater(second["reads"][0][0], first["reads"][-1][0], "no read stands in two records")
+        self.assertTrue(all(now <= top + 0.2 for _, now, top in first["reads"] + second["reads"]))
+        json.dumps(first, allow_nan=False)
+
+    def test_a_run_without_counts_keeps_its_reads(self):
+        """check_metrics refuses such a run in its own words; the memory does not come before it with another error."""
+        memory = cpu.Memory(os.getpid())
+        self.addCleanup(memory.ended.set)
+        for metrics in ({}, dict(promptTokenCount=1, promptTokensPerSecond=0, generatedTokenCount=1, decodeTokensPerSecond=1),
+                        dict(promptTokenCount=1, promptTokensPerSecond=None, generatedTokenCount=1, decodeTokensPerSecond=1),
+                        dict(promptTokenCount=1, promptTokensPerSecond=1, generatedTokenCount=1, decodeTokensPerSecond=float("nan"))):
+            self.assertEqual(memory.of_run(metrics)["parts"], [])
 
     def test_an_engine_that_is_not_steady_within_its_starts(self):
         """No run comes after the last one, so it shows whether the numbers still climb."""
