@@ -7832,11 +7832,11 @@ def night_plan(runs, dev, start, without=(), passed=None):
 
 def day_plan(runs, plan, windows, without=()):
     """The runs of `runs` (night_runs) that the phone's hours by day (`windows`: day_windows of the day after) are expected
-    to take once the night has made `plan` (night_plan) -> [Part], in order. `without`: as night_plan. Retakes are the
-    nights' own. As at night the runs of one set have one anchor phase, so only the first of these hours counts its time
+    to take once the night has made `plan` (night_plan) -> [Part], in order. `without`: as night_plan. Retakes and the
+    runs of the page's open cells (GAP) are the nights' own. As at night the runs of one set have one anchor phase, so only the first of these hours counts its time
     alone, and one that would end after the hours is passed over for a shorter one behind it."""
     made, out = {p.cells for p in plan} | set(without), []
-    rest = [run for run in runs if run[0].kind != RETAKE and run[0].cells not in made]
+    rest = [run for run in runs if run[0].kind not in (RETAKE, GAP) and run[0].cells not in made]
     for t, until, _ in windows:
         follows = False
         for run in list(rest):
@@ -7904,17 +7904,19 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
     file (`copy` None), its `drops` alone, once (`roomed`: the tags that had theirs). `sent`: the paths taken as sent (a
     dry run's). `by_day` (day_windows, given once the night lacks nothing more): the runs of the next day's hours
     (day_plan) come after the night's, each only with the room left free that all of the night's still take; for one of
-    the night's their copies may go."""
+    the night's their copies may go. Last come the night's gap runs (GAP), with the room left free that all of these take; what is there for them goes for any of these."""
     now = now or datetime.datetime.now()
     words, out, stuck_runs, dfloor = {}, set(), {}, free_floor_gb(dev)
     held = [schedule["anchors"], *(p.cells for p, *_ in runs if p.kind == RETAKE)]
     while True:
         nights, reserved, counted = night_plan(runs, dev, start, out), 0.0, set()
-        plan = nights + day_plan(runs, nights, by_day, out)
-        keep, spare = models_of(held + [p.cells for p in nights], dev), evening_spare(dev, week, nights) if week else []
+        week_runs = [p for p in nights if p.kind != GAP]
+        plan = week_runs + day_plan(runs, nights, by_day, out) + [p for p in nights if p.kind == GAP]
+        keep, spare = models_of(held + [p.cells for p in week_runs], dev), evening_spare(dev, week, nights) if week else []
         for p in plan:
-            if p not in nights:
-                keep, spare = models_of(held + [q.cells for q in plan], dev), evening_spare(dev, week, plan) if week else []
+            if p not in week_runs:
+                own = [q.cells for q in plan if q.kind != GAP or p.kind == GAP]     # a gap run's copies go for a list by day too
+                keep, spare = models_of(held + own, dev), evening_spare(dev, week, plan) if week else []
             lacks = phone.lacks(p.cells)
             if lacks is None:
                 words[p.tag] = "the phone's model files could not be read: nothing sent for it"
@@ -8205,6 +8207,7 @@ def evening_turns(schedule, key, dev, args, start, end):
             gaps = gap_fill.evening(sys.modules[__name__], schedule, key, dev, args, start,
                                     [(p, seconds) for p, seconds, *_ in runs if p in plan], ask, log)
             runs = runs + [(p, 0.0) for p in gaps]      # their time is counted: they fit after the week's (gap_fill.sittings)
+            week = week[0] | {p.cells for p in gaps}, week[1]       # what is sent for them goes first when the week needs the room
             if gaps:
                 continue
         if send is None:

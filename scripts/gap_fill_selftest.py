@@ -16,6 +16,8 @@ import re
 import shutil
 import sys
 import tempfile
+import threading
+import time
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -139,11 +141,15 @@ def case_derive(tmp):
     seen = 0
     for k, want in protocol.items():
         cell = gf.Cell(0, "s26", *k[:4], "", k[5], "m", "excluded:x")
-        got, why = gf.derive(cell, {t: r for t, r in texts.items()})
+        got, why = gf.derive(cell, {**texts, **protocol})
         same = got is not None and set(got.text.split()) == set(gf.without(want.text, "runs").split())
         ok(same, f"derive: {k[1]} {k[2]}: the committed 1,024 / 256 row is the 1K text row with its task changed ({why})")
         seen += same
     ok(seen >= 2, f"derive: both runtimes have such a pair ({seen})")
+    k, row = next((k, r) for k, r in protocol.items() if k[1].startswith("onnx"))
+    forms = {(*k[:2], name, *k[3:]): row._replace(cells=dict(row.cells, opts=dict(row.cells["opts"], regime=name))) for name in ("warm", "cold")}
+    got, why = gf.derive(gf.Cell(0, "s26", *k[:4], "", k[5], "m", "excluded:x"), {**texts, **forms})
+    ok(got is None and "more than one regime" in why, f"derive: rows of two regimes, none is chosen ({why})")
     text = next(r for k, r in texts.items() if k[1].startswith("executorch") and "gemma" in k[2])
     c = text.cells
     cell = gf.Cell(0, "s26", "android", c["arm"], c["model_id"], gf.PROTOCOL_TASK, "", gf.page_file(c["opts"]["file"]), "m", "x")
@@ -157,6 +163,14 @@ def case_derive(tmp):
     ok(got is None and "2 1K text rows" in why, f"derive: two rows it could come from, none is chosen ({why})")
     got, why = gf.derive(cell._replace(task="short-chat"), texts)
     ok(got is None, f"derive: the 1,024 / 256 task only ({why})")
+    # the page names the files of its cells, not every file with a row of this task: the form is found all the same
+    schedule, d = small_week(tmp), os.path.join(tmp, "derive")
+    row = next(r for k, r in texts.items() if k[1].startswith("onnx") and "1.7B" in k[2])
+    form = {r.cells["opts"].get("regime") for k, r in protocol.items() if k[1].startswith("onnx")}
+    with machine(d, [page_cell(schedule, "pixel11pro", row, task=gf.PROTOCOL_TASK)]):
+        made = look(schedule, d)[1][0]
+    ok(made.row is not None and "written from" in made.why and {made.row.cells["opts"].get("regime")} == form,
+       f"derive: a row for the page has the form of the task's rows, also of a file the page does not name ({made.row and made.row.text})")
 
 
 def case_classes(tmp):
@@ -555,15 +569,9 @@ class GapWeek(jobtest.WeekBench):
             return [self.rc.Copy(c.path, c.prefix, None, None) for c in self.real_copies(*a, **k)]
         return super().copies(*a, **k)
 
-    def a_night(self, at):
-        super().a_night(at)
-        with self.week_on(self.clock.at):
-            named = dj.models_of([self.schedule["anchors"], *self.tags, *gf.leftovers(dj, self.key, self.dev)], self.dev)
-            self.strays |= {f"{at:%m-%d}: {n}" for n in dj.PhoneNow(self.dev).sizes if not dj.of_models(n, named)}
-
     def week_on(self, now, **patches):
         def rows(path=None):    # read when asked, as the job reads the table a sitting's end has written
-            return [{"campaign": c, "platform": "android", "device": self.dev["identifier"],
+            return [{"campaign": c, "platform": "android", "device": self.dev["identifier"], "runtime": "", "model_id": "", "task": "",
                      "timestamp": at.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
                     for c, (_, at) in self.done.items()] + [dict(r) for r in self.gap_rows]
         stack = super().week_on(now, **{"load_rows": rows, **patches})
@@ -631,7 +639,8 @@ class GapWeek(jobtest.WeekBench):
         return 124 if need > timeout_s else 0
 
     def a_night(self, at):
-        """WeekBench's, but the records of gap runs stay, and the page is built in the morning."""
+        """WeekBench's, but the records of gap runs stay, the phone is searched for files that no list names, and the page is built in
+        the morning."""
         kept = os.path.join(self.base, "kept")
         os.makedirs(kept, exist_ok=True)
         real = shutil.rmtree
@@ -649,6 +658,9 @@ class GapWeek(jobtest.WeekBench):
             for d in before:
                 real(os.path.join(kept, d))
             super().a_night(at)
+        with self.week_on(self.clock.at):
+            named = dj.models_of([self.schedule["anchors"], *self.tags, *gf.leftovers(dj, self.key, self.dev)], self.dev)
+            self.strays |= {f"{at:%m-%d}: {n}" for n in dj.PhoneNow(self.dev).sizes if not dj.of_models(n, named)}
         for r in self.gap_rows:
             for c in self.cells:
                 if (c["arm"], c["model_id"], c["task"]) == (r["runtime"], r["model_id"], r["task"]):
@@ -693,7 +705,7 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
     longer, and which run of the week finds room on which night is not known days before."""
     name, sunday = key + ("-light" if light else f"-{free:g}"), datetime.datetime(2099, 1, 4)
     files = GapWeek.files = (ORT, ET) + ((NPU,) if key == "s26" else ())
-    noon, ran = sunday + datetime.timedelta(hours=12), {}
+    noon, ran, unnamed = sunday + datetime.timedelta(hours=12), {}, {}
     for how in ("alone", "beside"):
         w = GapWeek(tmp, key, f"gapweek-{name}-{how}", free, ("t",), files, not_here=("Qwen3-4B-ONNX",), light=light)
         if how == "alone":
@@ -701,10 +713,12 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
         else:
             opened, (text, planned), coming = len(w.open_cells()), w.plan(noon), w.coming(noon)
             if key == "pixel11pro":
-                day = datetime.date(2099, 1, 8)
+                def gaps():
+                    with w.week_on(sunday):
+                        return {c.cell.index for c in gf.Book(dj, w.schedule, only=key).classes() if c.word == gf.GAP}
+                day = min(planned[i] for i in gaps() if i in planned) + datetime.timedelta(days=2)     # two nights after the first one
                 w.tasks = {task: (day, "x") for task in ("short-chat", gf.TEXT_TASK, gf.PROTOCOL_TASK)}
-                with w.week_on(sunday):
-                    waits = {c.cell.index for c in gf.Book(dj, w.schedule, only=key).classes() if c.word == gf.GAP}
+                waits = gaps()
                 later = {i: str(d) for i, d in w.plan(noon)[1].items() if i in waits}
                 ok(later and min(later.values()) >= str(day) > min(str(planned[i]) for i in later if i in planned),
                    f"plan: no gap run before its first night ({later})")
@@ -712,6 +726,7 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
         for n in range(weeks):
             w.week(sunday + datetime.timedelta(days=7 * n))
         ran[how] = {tag: [begin.date() for f, begin, _ in w.ended if f == cells] for cells, tag in w.tags.items()}
+        unnamed[how] = {n.split(": ", 1)[1] for n in w.strays}
     moved = {tag: [[f"{d:%m-%d}" for d in days] for days in (alone, ran["beside"][tag])] for tag, alone in ran["alone"].items()
              if ran["beside"][tag] != alone}
     late_runs = {tag: moved[tag] for tag, alone in ran["alone"].items() if len(ran["beside"][tag]) < len(alone)
@@ -738,8 +753,9 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
     ok(all(end.hour * 60 + end.minute <= 8 * 60 for _, begin, end in w.ended if begin.hour < 12),
        f"weeks: {name}: the phone is back by 08:00 after every run ({max(e.strftime('%H:%M') for _, b, e in w.ended if b.hour < 12)})")
     ok(not any(lacks for *_, lacks, _ in w.gap_runs), f"weeks: {name}: every gap run finds its files on the phone")
-    ok(not w.strays, f"weeks: {name}: every model file on the phone is in a list of the week or of a gap run, so it can go when room is "
-       f"needed ({sorted(w.strays)[:4]})")
+    print(f"  {name}: on the phone and in no list, without gap runs too: {sorted(unnamed['alone'])}")
+    ok(not unnamed["beside"] - unnamed["alone"], f"weeks: {name}: every model file a gap run leaves on the phone is in a list of the week or of a "
+       f"gap run, so it can go when room is needed ({sorted(unnamed['beside'] - unnamed['alone'])[:4]})")
     ok(w.low >= dj.free_floor_gb(w.dev), f"weeks: {name}: the phone never falls under its floor ({w.low:.1f} GB)")
     late = {i: (str(planned.get(i)), str(w.nights.get(i))) for i in set(planned) | set(w.nights)
             if i not in planned or i not in w.nights or planned[i] != w.nights[i]}
@@ -842,7 +858,7 @@ def case_bad_cell(tmp):
     print("--- a cell that fails")
     GapWeek.files = (ORT,)
     w = GapWeek(tmp, "pixel11pro", "gapweek-bad", 232.6, ("t",), (ORT,), bad=("Qwen3-0.6B-ONNX",), not_here=("Qwen3-4B-ONNX",),
-                light=("native",))      # the first night has time for two models
+                light=("native", "tracked", "executorch", "a"))      # the first night with hours left has time for two models
     w.week(datetime.datetime(2099, 1, 4))
     w.week(datetime.datetime(2099, 1, 11))
     tries = [(f"{b:%m-%d}", rows) for b, _, _, rows, *_ in w.gap_runs if any("Qwen3-0.6B-ONNX long" in r for r in rows)]
@@ -862,7 +878,8 @@ def case_long_run(tmp):
     """A gap run that takes three times what was estimated is stopped when the phone is due back."""
     print("--- a gap run longer than its estimate")
     GapWeek.files = (ORT,)
-    w = GapWeek(tmp, "pixel11pro", "gapweek-long", 232.6, ("t",), (ORT,), not_here=("Qwen3-4B-ONNX",), taken=6.0)
+    w = GapWeek(tmp, "pixel11pro", "gapweek-long", 232.6, ("t",), (ORT,), not_here=("Qwen3-4B-ONNX",), taken=6.0,
+                light=("native", "tracked", "ort", "executorch"))      # a week that leaves its nights some hours
     w.week(datetime.datetime(2099, 1, 4), nights=3)
     runs = [(f"{b:%a %H:%M}", f"{e:%H:%M}") for b, e, *_ in w.gap_runs]
     ok(runs and all(e.hour * 60 + e.minute <= 8 * 60 for _, e, *_ in w.gap_runs) and any(e.hour * 60 + e.minute >= 7 * 60 + 50
@@ -909,6 +926,25 @@ def case_week_first(tmp):
     ok(out[0] == dj.EXIT_OK and out[2] == 0 and "stayed behind origin/main" in out[1] and out[1].endswith("the fetch failed; the next "
        "firing asks again") and sent == [] and len(told) == 1 and "the fetch failed" in told[0],
        f"week first: a checkout behind origin/main, which may know more of the week, makes no gap run and sends no file ({out}, {told})")
+    # the choice of the gap runs has a time of its own: over it the evening sends what it sends without them
+    got, asked, took = {}, [], 0.0
+
+    def slow(*a, **k):
+        asked.append(1)
+        threading.Event().wait(25)
+    for how, patches in (("alone", {}), ("slow", {"Book": slow, "EVENING_LIMIT_S": 0.5})):
+        late, lines = jobtest.NightBench(tmp, dj, f"gapslow-{how}"), []
+        with contextlib.ExitStack() as held:
+            for name, value in patches.items():
+                held.enter_context(mock.patch.object(gf, name, value))
+            took = time.perf_counter()
+            code, sent, night = late.evening(at - datetime.timedelta(hours=5), ledger=lines.append)
+            took = time.perf_counter() - took
+        got[how] = code, [name for name, _ in sent], sorted(os.path.basename(f) for f in night)
+    lines = [e["reason"] for e in lines if e["reason"].startswith("gap: ")]
+    ok(got["slow"] == got["alone"] and got["alone"][1] and got["alone"][2] and asked == [1] and took < 20 and len(lines) == 1
+       and "TooLong: longer than 0.5 s" in lines[0],
+       f"evening: gap runs that take too long to choose leave the week's files as they are, with one ledger line ({got}, {lines})")
     done, dirs = [], ["results/raw/2099-01-05-dashboard-v1-nb-gap-android"]
     look_at = argparse.Namespace(dj=dj, schedule=schedule, rows=lambda items: [])
     with n.on(at), mock.patch.object(gf, "write_list", lambda *a: "gap.cells"), mock.patch.object(gf, "gap_args", lambda *a, **k: args), \
@@ -941,7 +977,7 @@ def case_week_first(tmp):
        f"records: a run that was cut off is judged by the rows of its own list, not by the evening's longer one ({began}, {got})")
     made = []
     one = gf.Class(gf.Cell(0, "nb", "android", "llama.cpp", "m/x", "short-chat", "", "f", "m", gf.OPEN), gf.GAP, "x")
-    free = argparse.Namespace(classes=lambda: [one])
+    free = argparse.Namespace(dj=dj, schedule=schedule, classes=lambda: [one])
     for waits, want in (("b1 of the week can still start until 04:00", 0), ("", 1)):
         made.clear()
         with n.on(at), mock.patch.object(gf, "Book", lambda *a, **k: free), mock.patch.object(gf, "week_waits", lambda *a: waits), \
@@ -1043,6 +1079,82 @@ def case_storage(tmp):
            "week: a row a gap run set aside never becomes a rerun run of the week")
 
 
+def case_by_day(tmp):
+    """The lists of the phone's hours by day are the week's: a gap run leaves them their place, their files and their room."""
+    print("--- the lists by day come first")
+    n = jobtest.NightBench(tmp, dj, "gapday")
+    at, hour, gap = datetime.datetime(2099, 1, 5, 2), 3600.0, n.cells("gapmodel", ("m/g1", 2.0))
+    before, end = at.replace(day=4, hour=21), at.replace(hour=1, minute=50)
+    x, b, own = dj.Part(n.x, 2.0, "x", dj.EXTRA), dj.Part(n.b, 3.0, "b", dj.HALF), dj.Part(gap, 0.0, "gap", dj.GAP)
+    # x takes the night's first hour, b is too long for the rest of it and runs by day
+    runs, windows = [(x, hour), (b, 5.5 * hour), (own, 0.0)], [(at.replace(hour=9), at.replace(hour=20), 600)]
+    longer = [(p, s, s) for p, s in runs]       # a run of the night with one more figure (night_runs) is taken as well
+    ok([[p.tag for p in dj.day_plan(some, night, windows)] for some in (runs, longer) for night in ([x, own], [x])] == [["b"]] * 4
+       and [p.tag for p in dj.night_plan(longer, n.dev, at)] == ["x", "gap"],
+       "by day: a gap run is no run of the day, also when the night has no place for it")
+    n.stage(n.anchors, n.a, n.b, n.x)
+
+    def room(free):
+        n.phone.gb = sum(f[0] for f in n.phone.files.values()) / 1e9 + free
+
+    def ask(free, by_day, done=()):
+        room(free)
+        with n.on(before):
+            send, words, *_ = dj.evening_next(n.schedule, "nb", n.dev, runs, (list(done), [n.b, n.x]), dj.NightBuilds(True, None),
+                                              dj.PhoneNow(n.dev), at, end, by_day=by_day)
+            return send and send.part.tag, words.get("gap", ""), set(send.drops) if send else set()
+    # x and b have their files and add 1 GB each, the gap run brings 2 GB and its cache may take as much
+    got = [ask(free, by_day)[:2] for free, by_day in ((5.2, ()), (5.2, windows), (6.2, windows))]
+    ok([tag for tag, _ in got] == ["gap", None, "gap"] and "too little" in got[1][1],
+       f"by day: in the evening a gap run gets only the room the next day's list leaves ({got})")
+    tag, _, drops = ask(2.5, windows, done=[n.a])
+    with n.on(before):
+        mine, theirs = dj.models_of([n.a], n.dev), dj.models_of([n.b, n.x], n.dev)
+    ok(tag == "gap" and drops and all(dj.of_models(d, mine) and not dj.of_models(d, theirs) for d in drops),
+       f"by day: the copies that go for it are of lists the week is done with, not the day's ({tag}, {drops})")
+    # the gap run's copy is there and another program has filled the phone since: x of the same night needs 1 GB, b by day 1 more
+    n.stage(gap)
+    with n.on(before):
+        brought = dj.models_of([gap], n.dev)
+    gave = [ask(room_left, windows, done=[gap])[::2] for room_left in (0.5, 1.5)]
+    ok([tag for tag, _ in gave] == ["x", "b"] and all(drops and all(dj.of_models(d, brought) for d in drops) for _, drops in gave),
+       f"by day: a run of the week in the same night takes the room of a copy sent for a gap run, and so does a list of the day ({gave})")
+    asked = []
+
+    def next_file(*a, by_day=(), **k):
+        asked.append((bool(by_day), [p.tag for p, *_ in a[3]], gap in a[4][0]))
+        return None, {}, [x], {}
+
+    def nights(schedule, key, dev, args, start, builds):
+        builds.dev = dev        # as the real one notes it
+        return longer[:2]
+    with n.on(before), mock.patch.object(dj, "night_runs", nights), mock.patch.object(dj, "stray_builds", lambda *a: []), \
+            mock.patch.object(dj, "week_files", lambda *a: ([n.a], [n.b])), mock.patch.object(dj, "day_windows", lambda *a: windows), \
+            mock.patch.object(gf, "evening", lambda *a: a[7]([own]) and [own]), mock.patch.object(dj, "evening_next", next_file):
+        dj.evening_turns(n.schedule, "nb", n.dev, argparse.Namespace(suffix=None, dry_run=True), at, end)
+    ok([(day, tags) for day, tags, _ in asked] == [(False, ["x", "b"]), (True, ["x", "b"]), (True, ["x", "b", "gap"]), (True, ["x", "b", "gap"])],
+       f"by day: the evening asks for the night, then for the day, then for gap runs beside both ({asked})")
+    ok(asked[-1][2], f"by day: from then on the gap run's copies are among the first to go for the week ({asked})")
+    # the night: the gap run's file is there and it adds 2 GB; b adds 1 by day
+    one = gf.Class(gf.Cell(0, "nb", "android", "a", "m/x", "short-chat", "", "f", "m", gf.OPEN), gf.GAP, "x")
+    args = argparse.Namespace(suffix=None, dry_run=False, cells=None, part=None, one_part=True, skip_tonight=set(), week_left=None,
+                              part_entry=None, rerun_files={}, started_at=at, release_by=None)
+    gargs = argparse.Namespace(**dict(vars(args), cells=gap, gap={"rows": [], "cells": [], "launches": {}, "env": {}}))
+    book, told = argparse.Namespace(dj=dj, schedule=n.schedule, classes=lambda: [one], known={}), []
+    for free, by_day, there in ((2.2, (), True), (2.2, windows, True), (3.2, windows, True), (2.2, windows, False)):
+        n.phone.files.clear()
+        n.stage(n.anchors, n.x, gap, *([n.b] if there else []))
+        room(free)
+        with n.on(at), mock.patch.object(gf, "Book", lambda *a, **k: book), mock.patch.object(gf, "week_waits", lambda *a: ""), \
+                mock.patch.object(gf, "stays_behind", lambda job: ""), mock.patch.object(dj, "day_windows", lambda *a: by_day), \
+                mock.patch.object(gf, "week_look", lambda *a: (args, [b])), mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])), \
+                mock.patch.object(gf, "gap_args", lambda *a, **k: gargs), \
+                mock.patch.object(gf, "sittings", lambda *a: told.append(a[6]([gap], 0, [one])) or ([], {})):
+            gf.fill(dj, n.schedule, "nb", n.dev, args)
+    ok([not w for w in told] == [True, False, True, True] and told[1].endswith(" GB too little beside what b of the week takes by day"),
+       f"by day: at night a gap run leaves the room of the day's list, and of none that cannot run by day ({told})")
+
+
 PRUNE = dj.android_prune
 
 
@@ -1076,7 +1188,8 @@ def evening(tmp, at):
     with n.on(at):
         plan = [p.tag for p in dj.night_plan([(b, 4 * hour), (x, 3 * hour), (dj.Part(n.a, 8.0, "a", dj.HALF), hour), (own, 0.0)],
                                              n.dev, start)]
-        ok(plan == ["b", "gap"], f"evening: after the week's first run too long for the night only gap runs follow ({plan})")
+        ok(plan == ["b", "a", "gap"], f"evening: a run of the week too long for the hours left gives them to a shorter one after it, as the "
+           f"firing does; gap runs come behind both ({plan})")
         ok(gf.list_gb(dj, dict(n.dev, split=[{"cells": n.a, "min_free_gb": 50}]), n.a) == dj.files_footprint(n.a, n.dev) < 50
            and gf.list_gb(dj, n.dev, n.a) == 8, "plan: a weekly list takes its figure or the size of its files, whichever is smaller")
         # anchors 0.4 GB; b 2 GB, 3 with its caches by its figure; x 1 GB, 2 by its figure; z 1 GB, 4 with its caches
@@ -1133,6 +1246,7 @@ def evening(tmp, at):
 def case_monthly(tmp):
     """The lists a device runs once a month are not the gap runs'."""
     print("--- lists that run once a month")
+    import compare      # noqa: F401 (its imports have the script too: read before it is replaced here)
     schedule, path = small_week(tmp), os.path.join(tmp, "monthly.cells")
     rows = [r for r in gf.rows_of(ORT).values() if r.cells["platform"] == "android" and not r.cells["anchor"]][:3]
     with open(path, "w") as fh:
@@ -1182,7 +1296,8 @@ def case_changed_week(tmp):
         fh.write(row.text + "\n")
     noon = datetime.datetime.combine(datetime.date.today(), datetime.time(12))
     until = noon + datetime.timedelta(days=3)
-    schedule["for_now"] = {"until": f"{until:%Y-%m-%dT%H:%M}", "devices": {key: {"first": [
+    # one half of the set stays before the list: they fit into the first night together
+    schedule["for_now"] = {"until": f"{until:%Y-%m-%dT%H:%M}", "devices": {key: {"set": ["b1"], "first": [
         {"cells": path, "tag": "some-days", "expected_hours": 1, "timeout_hours": 2}]}}}
     d = os.path.join(tmp, "changed-week")
     with machine(d, [page_cell(schedule, key, row)]):
@@ -1194,6 +1309,18 @@ def case_changed_week(tmp):
     ok(not any(n.gaps for n in nights) and got[0].night == ran[0],
        f"changed week: a cell its list has is the week's, not a gap run's ({[n.gaps for n in nights]}, {got[0].night})")
     ok(book.schedule is schedule, "changed week: the look goes on with the schedule it was given")
+    # the firing gives the hours a long list does not fit into to a shorter one after it, when its files are there
+    # (late_parts); the plan ahead too. Here the phone has every file
+    home = os.path.join(tmp, "past")
+    os.makedirs(home)
+    plain, hours = small_week(home), {"t": 4.0, "a": 5.0, "b1": 1.0}
+    with machine(os.path.join(home, "page"), [page_cell(plain, key, row)]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()), \
+            mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs: [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
+        book, got = look(plain, os.path.join(home, "page"))
+        nights = gf.forecast(book, key, plain["devices"][key], argparse.Namespace(only=None, release_by=None), list(got.values()),
+                             datetime.datetime.combine(datetime.date.today(), datetime.time(12)), least=2)[0]
+    ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a"]],
+       f"plan: a list too long for the rest of a night holds up no shorter one after it ({[[w[0] for w in n.week] for n in nights[:2]]})")
 
 
 def case_sittings(tmp):
@@ -1296,7 +1423,7 @@ def case_battery(tmp):
 
 
 CASES = [case_derive, case_page_day, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records,
-         case_changed_week, case_sittings, case_week_first, case_storage, case_battery, case_plan_form, case_bad_cell, case_long_run,
+         case_changed_week, case_sittings, case_week_first, case_storage, case_by_day, case_battery, case_plan_form, case_bad_cell, case_long_run,
          case_weeks_pixel8a, case_weeks_pixel8a_24, case_weeks_pixel8a_21, case_weeks_pixel11pro, case_weeks_s26_light, case_weeks_s26]
 
 
@@ -1304,6 +1431,7 @@ def main():
     names = sys.argv[1:]
     with tempfile.TemporaryDirectory(prefix="gap-fill-selftest-") as tmp:
         dj.ANDROID_LOCK_DIR = tmp
+        dj.LOCAL_PATHS = os.path.join(tmp, "no-local-paths.json")     # what this computer has set for itself is no part of a case
         for case in CASES:
             if not names or case.__name__[len("case_"):] in names:
                 case(tmp)

@@ -2545,6 +2545,9 @@ cell that would not run without it does not run with it.
   (2 GB) cost the Galaxy S26 two weekly runs in a simulated week. Without that room
   the cell waits for the night of that run.
 - A gap run without room is left out; the evening's line names only weekly runs that lack room.
+- The lists of the phone's hours by day (§19) are the week's. The evening step sends their files
+  first. A gap run gets only the room that these lists leave, in the evening and again at night:
+  no evening step comes between the night and the day.
 - A gap run is stopped when the phone is due back.
 - A gap session never counts as a session of the week, whatever it left behind.
 - A fault in this part ends in one ledger line, in the evening and at night. The
@@ -2578,6 +2581,10 @@ capture was put aside counts as a failed night, a phone that was taken away does
 Whatever ended them, two gap runs of a cell in one week without a number are the last
 of that week: the cell waits until Monday. A cell that was tried and has no number goes
 behind all others, so it does not take the next free hours again.
+
+The evening step gives the choice of the gap runs 300 seconds (`EVENING_LIMIT_S` in
+`scripts/gap_fill.py`), after it has sent the week's files. Over it, or after any fault in it, the evening
+goes on without gap runs and the ledger has one line that says so.
 
 **The coming nights, for the page.** The jobs of the coming seven nights of every device
 that has a `release_by`, in the form of `schema/night-plan.v1.json`:

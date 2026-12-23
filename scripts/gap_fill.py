@@ -60,10 +60,12 @@ import collections
 import contextlib
 import datetime
 import difflib
+import functools
 import glob
 import json
 import os
 import re
+import signal
 import statistics
 import struct
 import sys
@@ -123,6 +125,10 @@ class Off(Exception):
 
 class NoPage(Off):
     """The page this machine names is not there or cannot be read: nothing to do, and the night's ledger line says so."""
+
+
+class TooLong(BaseException):
+    """A step took longer than its time. No Exception, so that no broad `except` on the way keeps it."""
 
 
 class Broken(Exception):
@@ -357,10 +363,24 @@ def without(text, *options):
     return " ".join(w for w in text.split() if w.split("=", 1)[0] not in options)
 
 
+@functools.lru_cache(None)
+def protocol_rows():
+    """{cell id and file: the row} of every 1,024 / 256 row of matrices/: the page does not name every file that has one, and
+    derive needs their form."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "matrices", "*.cells"))):
+        with open(path, encoding="utf-8") as fh:
+            if PROTOCOL_TASK in fh.read():
+                name = os.path.relpath(path, ROOT)
+                out.update({(*k, name): r for k, r in rows_of(name).items() if k[3] == PROTOCOL_TASK})
+    return out
+
+
 def derive(cell, texts):
     """(the row of a 1,024 / 256 cell that no file has one for, "") or (None, why there is none): the one 1K text row of the
-    same arm, model and file with its task changed, every option as written. The rows of matrices/ that exist for both
-    tasks on ONNX Runtime and ExecuTorch differ in nothing else (the selftest holds them to it)."""
+    same arm, model and file with its task changed, every option as written, and the regime= that the runtime's other rows of
+    the task have. The rows of matrices/ that exist for both tasks on ONNX Runtime and ExecuTorch differ in nothing else
+    (the selftest holds them to it)."""
     if cell.task != PROTOCOL_TASK:
         return None, "no file that defines the page's cells and no weekly list has a row for it"
     found = [r for k, r in texts.items() if (k[0], k[1], k[2], k[3], k[5]) == (
@@ -368,8 +388,14 @@ def derive(cell, texts):
     if len(found) != 1:
         return None, f"no row can be written: {len(found) or 'no'} 1K text rows of this model file"
     src = found[0]
+    # the task's own form on this runtime: the rows that measure after a warm-up iteration say so
+    form = {r.cells["opts"].get("regime") for k, r in texts.items()
+            if (k[0], k[3]) == (cell.platform, PROTOCOL_TASK) and r.cells["runtime"] == src.cells["runtime"]}
+    if len(form) > 1:
+        return None, "no row can be written: this runtime's rows of the task are of more than one regime"
     words = src.text.split()
     words[3] = PROTOCOL_TASK
+    words[5:5] = [f"regime={r}" for r in form if r]
     text = " ".join(words)
     if exclusion(src.cells, {cell.key}):
         return Row(src.list, src.line, text, dict(src.cells, task=PROTOCOL_TASK)), ""
@@ -791,7 +817,7 @@ class Book:
                 MONTHLY, f"{path}, once a month: " + ("still owed this month" if owed else "measured this month"), row)
         row, made = listed[0][1] if listed else self.listed_rows(dev).get(cell_id(cell)) or self.definition(cell), ""
         if row is None:
-            row, why = derive(cell, self.defined)
+            row, why = derive(cell, {**protocol_rows(), **self.defined})
             if row is None:
                 return say(NO_TEST if why.startswith("no row can be written: ") and " 1K text rows" not in why else
                            CANNOT if cell.status.startswith("excluded:") else NEEDS, why)
@@ -1159,7 +1185,45 @@ def open_runs(book, night):
     return [c for c in book.classes() if c.word == GAP and c.first_day <= night]
 
 
+EVENING_LIMIT_S = 300       # the evening step has the phone's lock while it asks for the gap runs, and the night begins after it
+
+
+@contextlib.contextmanager
+def at_most(seconds):
+    """TooLong in the main thread once the body has taken `seconds`, and again every 5 s: a first one raised where nothing can
+    be raised (a finalizer) is lost."""
+    def ring(*_):
+        raise TooLong(f"longer than {seconds:g} s")
+    before = signal.signal(signal.SIGALRM, ring)
+    signal.setitimer(signal.ITIMER_REAL, seconds, 5)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before or signal.SIG_DFL)
+
+
 def evening(dj, schedule, key, dev, args, start, plan, ask, log):
+    """evening_runs in at most EVENING_LIMIT_S -> [Part]. Over it the evening is as it was without gap runs, and one ledger line."""
+    began = time.strftime("%F %T")
+    try:
+        with at_most(EVENING_LIMIT_S):
+            return evening_runs(dj, schedule, key, dev, args, start, plan, ask, log)
+    except (Exception, TooLong) as e:  # noqa: BLE001 — a gap run never costs the week its evening
+        no_evening(dj, key, began, e, log)
+    return []
+
+
+def no_evening(dj, key, began, e, log):
+    """The log line and the ledger line of an evening whose gap runs could not be chosen."""
+    log(f"gap: none tonight: {type(e).__name__}: {e}")
+    dj.ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
+               "verdict": dj.VERDICT_NAME.get(dj.EXIT_CONFIG, str(dj.EXIT_CONFIG)), "exit": dj.EXIT_CONFIG, "minutes": 0.0,
+               "reason": f"gap: no file sent this evening: {type(e).__name__}: {dj.one_line(str(e))}{next_step(key)}",
+               "attempt": 1})
+
+
+def evening_runs(dj, schedule, key, dev, args, start, plan, ask, log):
     """The gap sittings expected in the night that begins at `start`, as runs of the job (Part) whose files the evening
     step sends after the week's -> [Part]. `plan`: the runs expected in it, [(Part, seconds)] (dashboard_job.night_runs);
     the hours of a run of the week that cannot start then (its files not there, no room) are free, a pending retake's are
@@ -1219,11 +1283,7 @@ def evening(dj, schedule, key, dev, args, start, plan, ask, log):
     except Off as e:
         log(f"gap: none: {e}")
     except Exception as e:  # noqa: BLE001 — a gap run never costs the week its evening
-        log(f"gap: none tonight: {type(e).__name__}: {e}")
-        dj.ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
-                   "verdict": dj.VERDICT_NAME.get(dj.EXIT_CONFIG, str(dj.EXIT_CONFIG)), "exit": dj.EXIT_CONFIG, "minutes": 0.0,
-                   "reason": f"gap: no file sent this evening: {type(e).__name__}: {dj.one_line(str(e))}{next_step(key)}",
-                   "attempt": 1})
+        no_evening(dj, key, began, e, log)
     return []
 
 
@@ -1248,6 +1308,24 @@ def firing(dj, schedule, largs):
         dj.ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
                    "verdict": dj.VERDICT_NAME.get(code, str(code)), "reason": f"gap: {page_day(dj)}{dj.one_line(words)}", "exit": code,
                    "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+
+
+def day_room(book, key, dev, args, now, phone):
+    """(the tags of the week's lists expected in the phone's hours by day today, the GB they still write there). A gap run of
+    the night before leaves that room free: no evening step comes in between, and by day nothing on the phone is deleted. A
+    list whose files are not there cannot run by day, when nothing is sent, and holds no room."""
+    dj = book.dj
+    try:
+        windows = dj.day_windows(book.schedule, key, now)
+    except ValueError:      # no list runs by day then; the evening step has said so
+        windows = []
+    largs, runs = week_look(book, key, dev, args, now, book.known) if windows else (None, [])
+    if largs is None:
+        return [], 0.0
+    runs = [p for p in runs if not any(c.local for c, _ in phone.lacks(p.cells) or ())]
+    lists = dj.day_plan([(p, sum(need) + dj.hold_eta.GATE_RESERVE_S) for p, need in zip(
+        runs, run_seconds(book, key, dev, largs, runs))], [], windows)
+    return [p.tag for p in lists], sum(dj.part_takes(book.schedule, dev, p, phone)[1] for p in lists)
 
 
 def fill(dj, schedule, key, dev, args):
@@ -1281,6 +1359,7 @@ def fill(dj, schedule, key, dev, args):
         if waits:
             return code, f"{made} made; the week first: {waits}", made
         phone = dj.PhoneNow(dev)
+        by_day, day_gb = day_room(book, key, dev, args, now, phone)
 
         def fits(lists, n, items):
             path = lists[n]
@@ -1288,7 +1367,10 @@ def fill(dj, schedule, key, dev, args):
                 dev["serial"], [path], dev=dev)}
             st = dj.part_state(schedule, key, dev, gap_args(args, path, items, book, key), info, part, phone=phone,
                                now=now)
-            return "" if st.word == dj.RUNS else st.why
+            if st.word != dj.RUNS or not by_day or phone.free is None:
+                return "" if st.word == dj.RUNS else st.why
+            short = dj.part_takes(schedule, dev, part, phone)[1] + day_gb + (dj.free_floor_gb(dev) or 0.0) - phone.free
+            return f"{short:.1f} GB too little beside what {', '.join(by_day)} of the week takes by day" if short > 0 else ""
         chosen, words = sittings(book, key, dev, args, cells, (deadline - now).total_seconds(), fits)
         if not chosen:
             return code, (f"{made} made; " if made else "nothing run: ") + "; ".join(
@@ -1459,8 +1541,8 @@ def forecast_nights(book, key, args, classes, now, nights, least):
     """([Night], [the weekly runs that have no room on the phone]): the coming nights, until no open cell waits for one, at
     least `least`.
     Each is counted as the job makes it: in the evening the runs that fit one after another (night_plan) get their files
-    (Shelf), in the night the first run of the week whose files are there starts, then the next, until that one would not
-    end in time; what is left is the gap runs'. Every run is taken to go well and to take as long as it did before."""
+    (Shelf), in the night the first run of the week whose files are there and that ends in time starts, then the next;
+    what is left is the gap runs'. Every run is taken to go well and to take as long as it did before."""
     dj, known = book.dj, dict(book.known, rows=list(book.known["rows"]), session_cells=dict(book.known["session_cells"]))
     first = dj.next_firing(dj.slot_times(book.schedule, key) or dj.slot_times(book.schedule), now.astimezone())
     standing, weeks = book.schedule, {}     # the week changes at one moment at most: {its cells files: the schedule}
@@ -1530,12 +1612,9 @@ def forecast_nights(book, key, args, classes, now, nights, least):
         if shelf:
             without, p = set(tight), True
             while p is not None:        # a run without room gives its hours to the next one (dashboard_job.evening_next)
-                end, expected = t, []       # night_plan: an anchor phase and the reserve for each
-                for p in (p for p in runs if p.cells not in without):
-                    end += datetime.timedelta(seconds=sum(needs[p.cells]) + hold_eta.GATE_RESERVE_S)
-                    if end > deadline:
-                        break
-                    expected.append(p)
+                expected = dj.night_plan([(p, sum(needs[p.cells]) + hold_eta.GATE_RESERVE_S, needs[p.cells][1] + hold_eta.CAP_WAIT_S
+                                           + hold_eta.GATE_RESERVE_S)
+                                          for p in runs], dev, t, without)      # as the evening step reckons it
                 p = shelf.short(expected)
                 without |= {p.cells} if p is not None else set()
             end = t + datetime.timedelta(seconds=one_after_another(book, [needs[p.cells] for p in expected]))
@@ -1548,15 +1627,17 @@ def forecast_nights(book, key, args, classes, now, nights, least):
             for m in sorted(idle, key=lambda m: -shelf.sizes.get(m, 0.0)):
                 if lists and shelf.room is not None and shelf.used() > shelf.room:
                     shelf.there.discard(m)
+        late = set()
         while True:
-            p = next((p for p in left if not shelf or shelf.models(p.cells) <= shelf.there), None)
+            p = next((p for p in left if p.cells not in late and (not shelf or shelf.models(p.cells) <= shelf.there)), None)
             if p is None:
                 break
             anchor, need = needs[p.cells]
             follows = any(f for _, f, _, _ in week) and one_after_another(book, [(1.0, 0.0)] * 2) == 1.0
             end = t + datetime.timedelta(seconds=need + (0.0 if follows else anchor))
             if end + datetime.timedelta(seconds=0 if follows else hold_eta.GATE_RESERVE_S) > deadline:
-                break
+                late.add(p.cells)       # the firing goes on to the next one that ends in time
+                continue
             week.append((p.tag, p.cells, t, end))
             t = end
             left.remove(p)
