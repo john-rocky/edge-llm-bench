@@ -263,7 +263,9 @@ MARK_LEGEND = (
     "⚠ other programs ran beside a launch = just before it, on Windows also just after it, they kept half a core or more busy (a CPU row) "
     "or one core or more (a GPU or NPU row): such a number is called the faster one only with a lead of more than 10 %. It is called the slower "
     "one only on a Mac's GPU or Neural Engine and beside at most four cores, where the other number leads by more than 10 %, or by more than "
-    "16 % from two cores on; elsewhere never, because it could have been the faster one.")
+    "16 % from two cores on; elsewhere never, because it could have been the faster one. "
+    "⚠ a release that reads a long prompt too slowly, ⚠ more threads than cores = what is known to hold this number down. The number stays, and is "
+    "never called the slower one.")
 
 
 @functools.cache
@@ -962,6 +964,28 @@ BESIDE_CPU, BESIDE_OTHER, BESIDE_APART = 0.5, 1.0, 10
 BESIDE_MANY, BESIDE_MOST, BESIDE_MANY_APART = 2.0, 4.0, 16    # beside the slower side on a Mac's GPU or Neural Engine: from this many cores on, up to this many, the lead in %
 
 
+def known_low(plat, arm, a):
+    """What is known to hold a phone's number down, in the words that stand at it, "" = nothing: a fault of the release, or a
+    setting of the bench. No number here says how much faster a row would be, so an order cannot allow for it. It counts for all three
+    speeds: a reply comes after its prompt, on a warmer phone. ONNX Runtime 1.30.0 works through a long prompt in the smallest steps where
+    a phone does not say how large its L2 cache is: with 1,338 tokens of Qwen3 0.6B a Galaxy S26 reads 32.5 and 25.8 tok/s, and 425 and
+    416 with the fix added to the same release (results/raw/2026-10-09-ortgenai-33202-rebench-s26-android); a Pixel 8a reads 1,355 tokens at
+    28 tok/s, and at 196 with 1.32.0. ExecuTorch on the Pixel 8a: bench_common.KNOWN_WRONG."""
+    if plat != "android":
+        return ""
+    engine, where, s26, p8a = a["engine"] or "", place(plat, arm), a["device"].startswith("SM-S942"), a["device"].startswith("Pixel 8a")
+    if (arm.startswith("onnxruntime-genai") and where == "CPU" and (a["prompt_tokens"] or 0) >= LONG_INPUT_TOKENS
+            and re.search(r"\bonnxruntime-android 1\.30\.0(?![.\d])", engine)):
+        phone = "this phone" if s26 or p8a else "a Galaxy S26 and a Pixel 8a, not checked on this phone"
+        return f"a release that reads a long prompt too slowly on {phone} (microsoft/onnxruntime#33196)"
+    if arm.startswith("executorch") and where == "CPU" and p8a:
+        for threads, mask in ((t, m.split(",")[0]) for t in a["cpu_threads"] for m in a["cpu_masks"]):
+            cores = bin(int(mask, 16)).count("1") if re.fullmatch("[0-9a-f]+", mask) else 0
+            if threads.isdigit() and 0 < cores < int(threads):
+                return f"more threads than cores ({threads} on {cores})"
+    return ""
+
+
 def held_back(plat, task, one, metric):
     """What held a number back when it was timed: [(why, what a line says of its runtime, the lead in % that an order needs where this is the
     better number, the same where it is the worse one; None = no lead is enough, because it could have been the better one)], [] = nothing.
@@ -974,14 +998,16 @@ def held_back(plat, task, one, metric):
     if cores is not None and cores >= (BESIDE_CPU if on_cpu else BESIDE_OTHER):
         behind = None if never or cores > BESIDE_MOST else BESIDE_MANY_APART if cores >= BESIDE_MANY else BESIDE_APART
         out.append((f"other programs ran beside a launch ({cores:.1f} cores)", "other programs ran beside {}", BESIDE_APART, behind))
+    if low := known_low(plat, arm, a):
+        out.append((low, "{} may read too low", 0, None))
     return out      # a load that is not on record says nothing
 
 
 def beside_mark(plat, arm, a):
-    """What a number says of other programs beside its launches, also where it stands alone in its row; "" = nothing. The rule and its
-    words are held_back's; a launch that was still getting faster has a mark of its own (render_dashboard.rising_mark)."""
-    return "".join(f"⚠ {why}; " + ("never called the slower one" if behind is None else f"called the slower one only where the other leads by more than {behind} %")
-                   for why, _, ahead, behind in held_back(plat, "", (arm, a), "decode_tps") if ahead == BESIDE_APART)
+    """What a number says of other programs beside its launches and of what is known to hold it down, also where it stands alone in its row; "" =
+    nothing. The rule and its words are held_back's; a launch that was still getting faster has a mark of its own (render_dashboard.rising_mark)."""
+    return " ".join(f"⚠ {why}; " + ("never called the slower one" if behind is None else f"called the slower one only where the other leads by more than {behind} %")
+                    for why, _, _, behind in held_back(plat, "", (arm, a), "decode_tps") if why != rising_reason(a, "decode_tps"))
 
 
 # A program that we built ourselves and that lacks what its maker's own package has: no order for the models for which the package uses

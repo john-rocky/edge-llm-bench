@@ -555,6 +555,11 @@ def runs_apart(point, metric):
     return f"runs {number(metric, min(values))} to {number(metric, max(values))}"
 
 
+def low_words(point):
+    """What is known to hold a number down (render_leaderboard.known_low), without the link; "" = nothing."""
+    return re.sub(r" \(\S+#\d+\)$", "", judge.known_low(point["platform"], point["arm"], point["a"]))
+
+
 def small_cell(row, rt, metric, versions, ranks, notes, last):
     line = row["cells"].get(rt)
     value = line and S.regression_value(line["current"], metric)
@@ -564,7 +569,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), runs_apart(point, metric), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
@@ -907,6 +912,8 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
     if metric in S.SPEEDS and (apart := runs_apart(point, metric)):
         small.append(esc(apart))
+    if metric in judge.SPEEDS and low_words(point):
+        small.append(esc(low_words(point)))
     if metric == "decode_tps":
         if point["engine"] != versions.get(rt):
             small.append(esc(version_name(point["engine"])))

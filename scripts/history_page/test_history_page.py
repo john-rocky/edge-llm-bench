@@ -34,7 +34,8 @@ PHONE = {"modelIdentifier": "SM-S942U1", "systemName": "Android", "systemVersion
 # two files whose bits models/file-bits.json knows, 4 in every group, and one whose bits neither it nor its name tells
 FILES = {"litert-lm": ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "int4"),
          "llama.cpp": ("ggml-org/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_0.gguf", "Q4_0"),
-         "executorch": ("fixture/Qwen3-0.6B-ExecuTorch", "Qwen3-0.6B.pte", "int4")}
+         "executorch": ("fixture/Qwen3-0.6B-ExecuTorch", "Qwen3-0.6B.pte", "int4"),
+         "onnxruntime": ("onnx-community/Qwen3-0.6B-ONNX", "cpu-int4-kld-block-128", "int4 + int8 mixed")}
 
 
 class Results:
@@ -124,6 +125,22 @@ class HistoryPage(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     subject = ("--subject", "litert-lm")
+
+    def test_a_number_says_what_is_known_to_hold_it_down(self):
+        """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
+        for day, phone, ort in (("2026-10-08", "SM-S942Q", "1.30.0"), ("2026-10-15", "Pixel 8a", "1.30.0"), ("2026-10-16", "Pixel 9", "1.31.0")):
+            self.results.session(day, [("litert-lm-cpu", "v0.20.0", 50.0, 500.0),
+                                       ("onnxruntime-genai-cpu", f"onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android {ort} (Maven)", 40.0, 41.0)],
+                                 tag=phone.replace(" ", ""), phone={"modelIdentifier": phone, "ddp": None})
+        self.assertEqual(self.run_command("page")[0], 0)
+        with open(os.path.join(self.results.path, "page", "index.html")) as fh:
+            text = fh.read()
+        sections = [("front", text.split('<section id="changed">')[0]), *re.findall(r'<section id="([^"]+)">(.*?)</section>', text, re.S)]
+        cells = {name: [re.sub(r"(<[^>]*>|\s)+", " ", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", text, re.S)] for name, text in sections}
+        words = "a release that reads a long prompt too slowly on this phone"
+        at = {name: sum(words in c for c in found) for name, found in cells.items()}
+        self.assertEqual({name: n for name, n in at.items() if n}, {"front": 4, "pixel-8a": 6, "sm-s942q": 6})     # both speeds; the two and the first token, twice
+        self.assertFalse([c for found in cells.values() for c in found if words in c and not re.search(r"\b(4[01]|24,976)\b", c)])     # at ONNX Runtime's numbers only
 
     def run_command(self, *args):
         """-> (exit code, what the command printed)."""

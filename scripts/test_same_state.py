@@ -738,6 +738,42 @@ class SameState(unittest.TestCase):
         asked = lambda **q: board._asked("android", LONG, "llama.cpp", dict(a, open={"decode_tps": {"words": ["w"], **q}}), "decode_tps")["times"]  # noqa: E731
         self.assertEqual([asked(times=1.2, llama_file=True), asked(times=2.2, llama_file=True), asked(times=2), asked(times=None)], [1.95, 2.2, 3.9, None])
 
+    def test_a_number_that_is_known_to_read_too_low_says_so_and_is_never_the_slower_one(self):
+        def side(arm, engine, times=1, task=LONG, device="SM-S942Q", tokens=1338, **more):
+            minutes = (0, 10) if arm.startswith("litert") else (5, 9)
+            return arm, dict(board.arm_row([
+                row("android", arm, task, True, 20 * times, minute=m, prefill_tps=str(100 * times), ttft_ms=str(tokens * 10 / times), prompt_tokens=str(tokens), pass_state=FULL,
+                    cpu_cap_start_drop_pct="0", engine_version=engine, device=device, **{**FOUR, **more}) for m in minutes]), first_token_clock="one clock")
+        ort, et = "onnxruntime-genai-cpu", "executorch-xnnpack"
+        old, new, snap = (f"onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android {v} (Maven)" for v in ("1.30.0", "1.31.0", "1.30.0-snapshot"))
+        slow = "a release that reads a long prompt too slowly on this phone (microsoft/onnxruntime#33196)"
+        other = slow.replace("this phone", "a Galaxy S26 and a Pixel 8a, not checked on this phone")
+        crowd = "more threads than cores (9 on 4)"
+        nine, chat = {"cpu_mask": "f0", "cpu_threads": "9"}, {"task": SHORT, "tokens": 19}
+        for arm, engine, more, words in (
+                (ort, old, {}, slow), (ort, old, {"task": NATIVE, "tokens": 1024}, slow), (ort, old, {"device": "Pixel 8a"}, slow), (ort, old, {"device": "Pixel 9"}, other),
+                (ort, new, {}, ""), (ort, old.replace("1.30.0", "1.30.01"), {}, ""), (ort, old, chat, ""),
+                (et, "v1.5.1", {"device": "Pixel 8a", **nine}, crowd), (et, "v1.5.1", {"device": "Pixel 8a", **nine, **chat}, crowd),
+                (et, "v1.5.1", {"device": "Pixel 8a", **nine, "cpu_threads": "4"}, ""), (et, "v1.5.1", {"cpu_mask": "none", "cpu_threads": "8"}, "")):
+            with self.subTest(arm=arm, engine=engine, **more):
+                one, task = side(arm, engine, **more), more.get("task", LONG)
+                self.assertEqual(board.beside_mark("android", *one), words and f"⚠ {words}; never called the slower one")
+                self.assertEqual((one[1]["cold_median"], one[1]["prefill"]), (20, 100))     # the numbers stay
+                for metric in board.SPEEDS:
+                    held = [w for w in board.held_back("android", task, one, metric) if "still getting faster" not in w[1]]
+                    self.assertEqual(held, [(words, "{} may read too low", 0, None)] if words else [], metric)
+        for arm, engine, more in ((ort, old, {}), (et, "v1.5.1", {"device": "Pixel 8a", **nine})):      # both sides on the CPU: an order is at stake
+            one, same = side(arm, engine, **more), {k: v for k, v in more.items() if k == "device"}
+            for metric in board.SPEEDS:
+                with self.subTest(arm=arm, metric=metric):
+                    behind, ahead = (one, side("litert-lm-cpu", "v1", 3, **same)), (one, side("litert-lm-cpu", "v1", 0.3, **same))
+                    self.assertIsNone(board.order("android", LONG, *behind, metric))
+                    self.assertIn(board.known_low("android", *one), board.not_ranked("android", LONG, *behind, metric))
+                    self.assertNotIn(board.known_low("android", *one), board.not_ranked("android", LONG, *ahead, metric))      # ahead in spite of it is ahead
+        self.assertEqual([board.known_low(plat, ort, side(ort, old)[1]) for plat in ("mac", "ios", "windows")], [""] * 3)
+        for start in ("a release that reads a long prompt too slowly", "more threads than cores"):
+            self.assertIn("⚠ " + start, board.MARK_LEGEND)
+
     def test_a_launch_that_built_the_file_cache_is_in_no_number(self):
         def record(launch, i, value, cache, plat="android", first=False):
             return {"runtime": "litert-lm-cpu", "task": LONG, "timestamp": f"2026-12-23T01:{launch}0:00Z", "engineVersion": "v0.21.0",

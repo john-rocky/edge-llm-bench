@@ -378,9 +378,12 @@ measured as the released libraries behave (`official-sdk`), and the workaround
 is a process environment variable, not a session option. A row measured with
 the workaround would be a different arm and is not added. When a release
 carries the fix, the S26 cells are re-measured on that release and the pin
-registry gains its entry. Until then the S26 1K cells read "no valid run": a
-50 s prefill at full load drops the CPU clock ceiling below the cpu-cap-rule
-line within a few seconds (`methodology/fairness-rules.md` §13).
+registry gains its entry. Until then the S26 1K cells show the speed of the
+released library, and each says that this release reads a long prompt too
+slowly (`known_low` in `scripts/render_leaderboard.py`). A 50 s prefill at full
+load drops the CPU clock ceiling below the cpu-cap-rule line within a few
+seconds; a run with a long input counts all the same
+(`methodology/fairness-rules.md` §13).
 
 Re-measured on 2026-10-09 with the upstream fix,
 [microsoft/onnxruntime#33202](https://github.com/microsoft/onnxruntime/pull/33202)
