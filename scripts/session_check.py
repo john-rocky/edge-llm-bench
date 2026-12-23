@@ -68,6 +68,7 @@ from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_
 from parsers import GPU_ACCELERATOR_PREBUILT, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, is_full_and_counted, shallow_cap  # noqa: E402
 import measured_files  # noqa: E402
+import not_run  # noqa: E402
 import record_truth  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
@@ -1008,30 +1009,14 @@ class Check:
         explained = [r for r in (s.get("cloud_week") or {}).get("rows_without_number") or [] if isinstance(r, dict)] if s.get("cloud_week") else None
         if phase == "payload":
             exp, have = s.get("cells_expected"), s.get("cells_with_records")
-            # a cell whose gate re-run release_by deferred has its capture quarantined and no record here; the
-            # job's week takes it at a later sitting (SESSION.json gate_deferred, docs/dashboard-recurring-job-v1.md
-            # §11)
-            deferred = [d for d in s.get("gate_deferred") or [] if isinstance(d, dict)]
-            # rows of a list with a battery stop that the phone was too warm for, or had no time for any more
-            out = [r for r in s.get("left_out") or [] if isinstance(r, dict)]
-            # a row whose model was not on the phone did not start (SESSION.json rows_out, §17): the rest of the part stands
-            out = [d for d in s.get("rows_out") or [] if isinstance(d, dict)]
+            # the rows without a record that the job knows a reason for, each once (SESSION.json not_run, scripts/not_run.py)
+            known = not_run.excused(s)
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
                 if explained is not None and have + len(explained) >= exp:
                     self.note(f"{have} of {exp} configurations with a number; SESSION.json gives a reason for each other: "
                               + "; ".join(sorted({short(r.get("reason"), 90) for r in explained})))
-                elif out and have + len(deferred) + len(out) >= exp:
-                    self.note(f"{have} of {exp} cells with records: {len(out)} left out"
-                              + (f", {len(deferred)} gate re-runs deferred" if deferred else "") + ": "
-                              + "; ".join(f"{short(r.get('cell'), 90)}: {short(r.get('reason'), 90)}" for r in out))
-                elif out and have + len(out) + len(deferred) >= exp:
-                    self.note(f"{have} of {exp} cells with records: {len(out)} did not start: "
-                              + "; ".join(f"{short(d.get('cell'), 90)}: {short(d.get('why'), 90)}" for d in out)
-                              + (f"; the gate deferred {len(deferred)} at release_by" if deferred else ""))
-                elif deferred and have + len(deferred) >= exp:
-                    self.note(f"{have} of {exp} cells with records: the gate deferred {len(deferred)} re-run"
-                              f"{'s' if len(deferred) > 1 else ''} at release_by (quarantined, left for a later "
-                              f"sitting this week): " + "; ".join(short(d.get("cell"), 90) for d in deferred))
+                elif known and have + len(known) >= exp:
+                    self.note(f"{have} of {exp} cells with records: {not_run.text(known, lambda t: short(t, 90))}")
                 else:
                     self.add("partial", f"{have} of {exp} cells with records (SESSION.json)")
         for line in self.lines("FAILURES.txt"):

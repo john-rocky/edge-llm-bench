@@ -948,9 +948,12 @@ def commit_message(f, lines_a, lines_b, waived):
     retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln)]
     if retries:
         msg += f"; spread-check retries kept: {len(retries)} (`FLAGGED.txt`)"
-    if f.get("deferred"):
-        msg += (f"; spread-check re-runs deferred at release_by: {len(f['deferred'])} (`GATE_DEFERRED.txt`; quarantined, "
-                "taken at a later run this week)")
+    no_tool = [ln for ln in f.get("deferred") or [] if " verdict=NO_TOOL " in ln]
+    if len(f.get("deferred") or []) > len(no_tool):
+        msg += (f"; spread-check re-runs deferred at release_by: {len(f['deferred']) - len(no_tool)} (`GATE_DEFERRED.txt`; "
+                "quarantined, taken at a later run this week)")
+    if no_tool:
+        msg += f"; not run, the engine was not on the phone: {len(no_tool)} (`GATE_DEFERRED.txt`)"
     if f["skipped"]:
         msg += f"; SKIPPED: {len(f['skipped'])} lines"
     if waived:

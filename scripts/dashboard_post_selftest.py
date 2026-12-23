@@ -1435,6 +1435,10 @@ def public_message_case(facts):
     facts["screen"] = {"cells": 1, "fail": [("runtime", "model", "task", 1, 2)]}
     quoted = " ".join(MESSAGE_WORDS[12:])
     bench = dp.commit_message(facts, 1, 3, [("source", "other", quoted)])
+    ok("; spread-check re-runs deferred at release_by: 1 (" in bench and "not on the phone" not in bench, "a deferred re-run")
+    lacking = dp.commit_message(dict(facts, deferred=["GATE_DEFERRED c verdict=NO_TOOL engines/x is not on the phone: row=r"]), 1, 3, [])
+    ok("; not run, the engine was not on the phone: 1 (" in lacking and "re-runs deferred" not in lacking,
+       "a row whose engine was not on the phone is not called a re-run")
     page = dp.page_message("12345678", facts, set(), {"row"}, [("fixture", 0, 0)],
                            "rows with a number before and none now: 1")
     ok(not message_words(bench) and "(spread-check retry) pass=1" in bench, "public bench wording")

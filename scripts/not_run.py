@@ -1,0 +1,145 @@
+"""The rows of a list that came home without a number, each once, with the reason: "not_run" in a payload run's SESSION.json.
+
+    {"row": the row as its cells file has it, "cell": its name, "why": one of the words below, "said": the reason in words,
+     "again": when it is due again: "week", until a session has it; "once", one more try; "no"}
+
+    why               the row                                                             again    session check
+    no-model          did not start: its model is not on the phone                        no       excused
+    no-tool           did not start: the engine it starts is not on the phone             week     excused
+    release-left-out  of a newer release beside the pinned one, which was left out        no       excused
+    gate-deferred     ran; its gate re-run did not fit before release_by                  week     excused
+    no-number         has no number, and nothing says why                                 once     missing
+
+A row with two reasons has the first of this table, and is due again when one of them says so. A row of a newer release
+(beside=) is never due again alone, whatever the reason: its number says something only beside the pinned row's of the same
+session. A word this table does not have counts as excused, and the session check calls it by its name. A row that the runner
+skipped (CELL_SKIP: excluded, by hand) is in no list: a run that expected it all the same has it missing.
+
+scripts/dashboard_job.py makes the list after the run (rows_not_run) out of what the runners write: GATE_DEFERRED.txt and
+SKIPPED.txt. Everybody else reads it here: which rows are due again (dashboard_job.week_rerun), which ones the session check
+excuses (session_check.py `partial`), what the ledger says of them. "recorded": true marks a row that has a record all the
+same (its launch ended without a number, or its release was left out after a launch): it counts among the cells with records.
+"""
+import re
+
+NO_MODEL, NO_TOOL, LEFT_OUT, DEFERRED, NO_NUMBER = REASONS = (
+    "no-model", "no-tool", "release-left-out", "gate-deferred", "no-number")
+WEEK, ONCE, NO = "week", "once", "no"
+AGAIN = {NO_MODEL: NO, NO_TOOL: WEEK, LEFT_OUT: NO, DEFERRED: WEEK, NO_NUMBER: ONCE}
+SKIPPED = "skipped"         # skip_lines' word for a row that is in no list
+
+GATE_LINE = re.compile(r"^GATE_DEFERRED (.*?) verdict=(\S+(?: [\d.]+)?) (.*?): row=(.*)$")
+SKIP_LINE = re.compile(r"^(CELL_SKIP|CELL_LEFT_OUT|SKIPPED) (?:(?:ios|android|mac|windows) )?(\S+) (\S+) (\S+)"
+                       r"((?: [\w-]+=\S*)*)(.*)$")
+
+
+def entry(row, cell, why, said):
+    """One row of the list."""
+    alone = any(word.startswith("beside=") for word in (row or "").split())
+    return {"row": row, "cell": cell, "why": why, "said": said, "again": NO if alone else AGAIN[why]}
+
+
+def gate_lines(lines):
+    """The entries of GATE_DEFERRED.txt: the rows whose gate re-run was left for later, and
+    those the runner did not start because the phone lacks their engine (verdict NO_TOOL)."""
+    out = []
+    for m in filter(None, map(GATE_LINE.match, lines)):
+        if m[4].strip():
+            none = m[2] == "NO_TOOL"
+            out.append(entry(m[4].strip(), m[1], NO_TOOL if none else DEFERRED, m[3].strip() if none else f"verdict {m[2]}"))
+    return out
+
+
+def skip_lines(lines):
+    """{(name, model, task, newer release or None, regime or None): (why, words)} of SKIPPED.txt. `name` is the runtime or
+    the runtime with its processor, as the runner wrote it. The first line of a row counts."""
+    out = {}
+    for m in filter(None, map(SKIP_LINE.match, lines)):
+        said = dict(kv.split("=", 1) for kv in m[5].split())
+        left = m[1] == "CELL_LEFT_OUT"
+        words = (f"{said['beside']}: {said.get('cause', 'left out')}" if left and "beside" in said else
+                 (m[5] + m[6]).partition("reason=")[2] or (m[5] + m[6]).strip())
+        out.setdefault((m[2], m[3], m[4], said.get("beside"), said.get("regime")),
+                       (LEFT_OUT if left else SKIPPED, words))
+    return out
+
+
+def made(rows, gate, skips, out, open_rows):
+    """The list of one run. `rows`: [{"row", "cell", "names" (runtime, arm), "model", "task", "beside", "regime", "anchor",
+    "number", "recorded"}] of the rows the phone was to run, in their file's order; `gate`: gate_lines; `skips`: skip_lines;
+    `out`: {"<runtime> <model>": why} of the models that are not on the phone; `open_rows`: whether a row without a number and
+    without a reason belongs in it (a phone's weekly list; its anchor row is the admission's)."""
+    listed, here = [], set()
+    for r in rows:
+        here.add(r["row"])
+        found = [g for g in gate if g["row"] == r["row"]]
+        skipped = False
+        if not r["number"]:
+            model = f"{r['names'][0]} {r['model']}"
+            if model in out:
+                found.append(entry(r["row"], r["cell"], NO_MODEL, out[model]))
+            # a skip may leave the regime out, the line of a release that was left out names it
+            for name, regime in ((n, g) for g in dict.fromkeys((r["regime"], None)) for n in r["names"]):
+                why, said = skips.get((name, r["model"], r["task"], r["beside"], regime), (None, ""))
+                if why == LEFT_OUT and regime == r["regime"]:
+                    found.append(entry(r["row"], r["cell"], LEFT_OUT, said))
+                skipped = skipped or why == SKIPPED
+            if not found and not skipped and open_rows and not r["anchor"]:
+                found.append(entry(r["row"], r["cell"], NO_NUMBER, "no number"))
+        if found:
+            first = min(found, key=lambda e: REASONS.index(e["why"]))
+            again = min((e["again"] for e in found), key=(WEEK, ONCE, NO).index)
+            listed.append({**first, "again": again, **({"recorded": True} if r["recorded"] else {})})
+    # a deferred row that the file does not hold as it is written is due all the same; no cell of the count stands for it
+    return listed + [{**g, "recorded": True} for i, g in enumerate(gate)
+                     if g["row"] not in here and g["row"] not in [e["row"] for e in gate[:i]]]
+
+
+def of(session, *why):
+    """The entries of a SESSION.json, of these reasons only when some are given. A session from before the list has them
+    under gate_deferred, rows_out and rows_missing. A row that two entries name is one row: the first entry counts."""
+    got = session.get("not_run")
+    if not isinstance(got, list):
+        old = {k: [d for d in session.get(k) or [] if isinstance(d, kind)] for k, kind in
+               (("rows_out", dict), ("gate_deferred", dict), ("rows_missing", str))}
+        deferred = [entry(d.get("row"), d.get("cell"), NO_TOOL if d.get("verdict") == "NO_TOOL" else DEFERRED,
+                          f"verdict {d.get('verdict')}") for d in old["gate_deferred"]]
+        got = (deferred + [entry(None, d.get("cell"), NO_MODEL, d.get("why")) for d in old["rows_out"]]
+               + [entry(r, r, NO_NUMBER, "no number") for r in old["rows_missing"]])
+    rows, seen = [], set()
+    for d in got:
+        names = {str(d[k]) for k in ("row", "cell") if d.get(k)} if isinstance(d, dict) else set()
+        if names and not names & seen:
+            rows.append(d)
+        seen |= names
+    return [d for d in rows if not why or d.get("why") in why]
+
+
+def due(session, again=WEEK):
+    """The rows, as their cells file has them, that are due again in the week: until a session has them (WEEK), or ONCE."""
+    return [d["row"] for d in of(session) if d.get("again") == again and isinstance(d.get("row"), str)]
+
+
+def excused(session):
+    """The rows without a record that the session check counts as said."""
+    return [d for d in of(session) if d.get("why") != NO_NUMBER and not d.get("recorded")]
+
+
+WORDS = {NO_MODEL: "{n} did not start",
+         NO_TOOL: "{n} not run, the engine was not on the phone (a pinned row is left for a later sitting this week)",
+         LEFT_OUT: "{n} of a newer release left out",
+         DEFERRED: "the gate deferred {n} re-run{s} at release_by (quarantined, a pinned row is left for a later sitting this "
+                   "week)"}
+OWN = (NO_TOOL, DEFERRED)       # the reason says all there is to say; the others have words of their own
+
+
+def text(listed, short=str):
+    """`listed` in words, reason by reason, each row named."""
+    parts = []
+    for why in dict.fromkeys([w for w in REASONS if w in WORDS] + [str(d.get("why")) for d in listed]):
+        mine = [d for d in listed if str(d.get("why")) == why]
+        if mine:
+            words = WORDS.get(why, f"{{n}} with the reason {why}, which this check does not know")
+            parts.append(words.format(n=len(mine), s="s" if len(mine) > 1 else "") + ": " + "; ".join(
+                short(d.get("cell") or d.get("row")) + ("" if why in OWN else f": {short(d.get('said'))}") for d in mine))
+    return "; ".join(parts)

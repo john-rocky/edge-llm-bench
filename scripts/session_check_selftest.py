@@ -1074,6 +1074,34 @@ def main():
         ok(r["verdict"] == want and ("partial" in rules(r)) == (want == "HOLD") and len(said) == (want == "PASS"),
            f"{have} of 3 with records, one row not started{', one deferred' if deferred else ''}: {want} ({sorted(rules(r))}; {said})")
 
+    print("--- partial: one list of the rows that did not run, each counted once")
+    row = {"row": "mac llama.cpp m/x short-chat", "cell": "llama.cpp m/x short-chat"}
+    reasons = [{"row": f"{row['row']} n={why}", "cell": f"{row['cell']} n={why}", "why": why, "said": f"said {why}"}
+               for why in ("no-model", "no-tool", "release-left-out", "gate-deferred", "a-word-of-tomorrow")]
+    for day, exp, listed, want in (("07", 6, reasons, "PASS"), ("08", 7, reasons, "HOLD"),
+                                   ("12", 3, [{**row, "why": "no-tool"}, {**row, "why": "gate-deferred"}], "HOLD"),
+                                   ("09", 2, [{**reasons[2], "recorded": True}], "HOLD"),
+                                   ("10", 2, [{**row, "why": "no-number"}], "HOLD"), ("11", 2, [], "HOLD")):
+        da = anchor_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-anchor-mac")
+        dp = payload_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-mac", os.path.basename(da), cells_expected=exp,
+                         cells_with_records=1, not_run=listed)
+        rc, res, out = run([da, dp], history=hist)
+        r = res[os.path.basename(dp)]
+        said = next((n for n in r["notes"] if n.startswith(f"1 of {exp} cells with records: ")), "")
+        ok(r["verdict"] == want and ("partial" in rules(r)) == (want == "HOLD") and bool(said) == (want == "PASS")
+           and all(words in said for words in (("the gate deferred 1 re-run at release_by", "1 not run, the engine was not on the "
+                                               "phone", "1 did not start: ", "1 of a newer release left out: ", "said release-left-out",
+                                               "1 with the reason a-word-of-tomorrow, which this check does not know: ")
+                                              if said else ())),
+           f"1 of {exp} with records, listed: {', '.join(d['why'] for d in listed)}: {want} ({sorted(rules(r))}; {said[:200]})")
+
+    print("--- partial: a session from before that list, where two of its lists name one row, has another row missing")
+    da = anchor_dir(raw, "2099-03-13-dashboard-v1-m4max-anchor-mac")
+    dp = payload_dir(raw, "2099-03-13-dashboard-v1-m4max-mac", os.path.basename(da), cells_expected=3, cells_with_records=1,
+                     rows_out=[{"cell": row["cell"], "why": "not on the phone"}], gate_deferred=[{**row, "verdict": "SPREAD"}])
+    rc, res, out = run([da, dp], history=hist)
+    ok("partial" in rules(res[os.path.basename(dp)]), f"1 of 3 with records, one row in two lists: HOLD ({rules(res[os.path.basename(dp)])})")
+
     print("--- the text screen: a Mac / iPhone text cell's reply proxies per run go into text_screen.json, a note")
     # a llama.cpp cell, so the screen's cases read no LiteRT-LM pin (engine-stamp, pin-drift)
     llama = f"llama.cpp {LLAMA_MODEL} short-chat ({LLAMA})"

@@ -3668,10 +3668,10 @@ def release_by_cases(tmp, dj):
                 out.append({"campaign": f"results/raw/{d}", "platform": "android", "timestamp": t, "device": "FakeX",
                             "runtime": "llama.cpp", "model_id": "m/A", "task": "short-chat"})
         return out
-    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.rows_missing)
+    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.rows_not_run)
     dj.ROOT, dj.load_rows, dj.load_admission = froot, rows_now, (lambda: {})
     dj.admit = lambda schedule, dev, rel, platform, sitting=(): (True, "anchor nominal (selftest)", {"anchors": []})
-    dj.rows_missing = lambda *a: []     # the fake bench writes no records
+    dj.rows_not_run = lambda *a: []     # the fake bench writes no records
     try:
         code1, lines1 = job(sched_real, "sx", "--once", "--no-post", "--no-retake", "--release-by", at_hhmm(hours=2))
         dj._unlock(".job.lock.sx")      # main() keeps its device lock to the process's end
@@ -3704,7 +3704,7 @@ def release_by_cases(tmp, dj):
                                       retakes={}, skip=set())
         ok(rep[0]["state"] == "done", f"after both sittings the week is done: {rep[0]['state']} ({rep[0]['detail']})")
     finally:
-        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.rows_missing = real
+        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.rows_not_run = real
         dj.pgrep, dj.NO_POST = real_pgrep, False
         for s in ("FAKE-X", "FAKE-Y"):
             lock = os.path.join(dj.ANDROID_LOCK_DIR, f"edge-llm-bench-android-{s}.lock")
@@ -3974,10 +3974,11 @@ def gate_deadline_cases(tmp, dj):
             sys.argv = saved_argv
         dj._unlock(".job.lock.sz")
         return code, buf.getvalue().splitlines()
-    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep, dj.rows_missing)
+    real = (dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep, dj.rows_not_run)
     dj.ROOT, dj.load_rows, dj.load_admission = froot, rows_now, (lambda: {})
     dj.admit = lambda schedule, dev, rel, platform, sitting=(): (True, "anchor nominal (selftest)", {"anchors": []})
-    dj.rows_missing = lambda *a: []     # the fake bench writes no records
+    # the fake bench writes no records: only the rows with a reason are listed
+    dj.rows_not_run = lambda *a, _made=real[-1]: _made(*a[:6])
     dj.pgrep = lambda pattern: []
     os.environ["FAKE_DEFER_ROW"] = rowA
     try:
@@ -3990,10 +3991,10 @@ def gate_deadline_cases(tmp, dj):
         dl_line = next((ln for ln in lines1 if "the gate starts a block re-run only when it ends by" in ln), "")
         ok(code1 == dj.EXIT_OK and [c[0] for c in calls1] == ["matrices/anchors.cells", h1]
            and all(len(c) == 3 and c[2].startswith("deadline=") for c in calls1)
-           and [d["row"] for d in s1.get("gate_deferred", [])] == [rowA]
+           and [(d["row"], d["why"]) for d in s1.get("not_run", [])] == [(rowA, "gate-deferred")]
            and any("gate: 1 re-run deferred at release_by" in ln for ln in lines1) and dl_line,
            f"sitting 1 (release_by 2 h ahead): anchor + h1 run with BENCH_GATE_DEADLINE, the runner defers m/A, "
-           f"h1's SESSION.json names it (gate_deferred) and the log says so (exit {code1}; {calls1}; "
+           f"h1's SESSION.json names it (not_run) and the log says so (exit {code1}; {calls1}; "
            f"{dl_line.split('] ', 1)[-1][:90]})")
         k3, _, rep3 = dj.resolve_device(sched, "auto", rows=rows_now(), admitted={}, retakes={}, skip=set())
         code2, lines2 = job("sz", "--once", "--no-post", "--no-retake", "--release-by", "none")
@@ -4024,7 +4025,7 @@ def gate_deadline_cases(tmp, dj):
            f"estimate counts it ({eta.split('expected_release', 1)[-1][:110]})")
     finally:
         os.environ.pop("FAKE_DEFER_ROW", None)
-        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep, dj.rows_missing = real
+        dj.ROOT, dj.load_rows, dj.load_admission, dj.admit, dj.pgrep, dj.rows_not_run = real
         lock = os.path.join(dj.ANDROID_LOCK_DIR, "edge-llm-bench-android-FAKE-Z.lock")
         if os.path.exists(lock):
             os.remove(lock)
@@ -5419,7 +5420,10 @@ class NightBench:
                       "load_admission": lambda: {}, "load_session_cells": lambda: {}, "load_session_gate": lambda: {},
                       "admit": lambda *a, **k: (True, "nominal", {"anchors": []}), "run_matrix": self.run,
                       "cells_with_records": lambda rel, f, *a: self.records.get(f, (1, 1)),
-                      "rows_missing": lambda rel, f, *a: self.missing.get(f, []),
+                      # the made-up runs write no records: a row whose model is not there is listed as in a real one
+                      "rows_not_run": lambda rel, f, *a, _made=dj.rows_not_run: (_made(rel, f, *a[:4]) if a[3] else []) + [
+                                                          dj.not_run.entry(r, r, "no-number", "no number")
+                                                          for r in self.missing.get(f, [])],
                       "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
                       "line_join": self.join, "check_holds": lambda *a, **k: None, "line_waiting": lambda d: "",
                       "pgrep": lambda p: [], **patches}
@@ -8569,7 +8573,7 @@ def iphone_evening_cases(tmp, dj):
     ok(code == dj.EXIT_DEVICE and "b2: the model bundle qwen3_4b_gpu is not whole on the phone and this host has no copy of "
        "it: its row stays out" in said[0] and mcode in (dj.EXIT_OK, dj.EXIT_BUSY) and ("b2", "core-ai core-ai/qwen3-4b-gpu the model bundle "
                                                                        "qwen3_4b_gpu is not on the phone") in envs
-       and out.get("admitted") is True and [r["cell"] for r in out.get("rows_out") or []] == ["core-ai core-ai/qwen3-4b-gpu short-chat"]
+       and out.get("admitted") is True and [(r["cell"], r["again"]) for r in dj.not_run.of(out, "no-model")] == [("core-ai core-ai/qwen3-4b-gpu short-chat", "no")]
        and msaid[0] == "ok; not started: core-ai core-ai/qwen3-4b-gpu: the model bundle qwen3_4b_gpu is not on the phone",
        f"a bundle nobody has: named in the evening, its row does not start, the part is made and admitted ({said}; {msaid})")
 
@@ -8691,7 +8695,9 @@ def iphone_evening_cases(tmp, dj):
     out = [line.split(" its model does not fit")[0] for line in w.missed["t"][0]]
     s = next((s for c, s in w.sessions.items() if "-t-ios" in c), {})
     ok(code in (dj.EXIT_OK, dj.EXIT_BUSY) and list(w.took) == ["t"] and 0 < len(out) < len(w.items[t_cells]) and w.low > 0
-       and s.get("admitted") is True and sorted(r["cell"] for r in s.get("rows_out") or []) == sorted(f"{n} short-chat" for n in out)
+       and s.get("admitted") is True and sorted(r["cell"] for r in dj.not_run.of(s, "no-model")) == sorted(
+           f"{c['runtime']} {c['model_id']} {c['task']}" for c in dj.load_cells(os.path.join(ROOT, t_cells))
+           if c["platform"] == "ios" and not c["exclude"] and f"{c['runtime']} {c['model_id']}" in out)
        and all(n in said[0] for n in out) and said[0].count("a person has to make room") == 1,
        f"morning: of a part whose models do not all fit the rows that do run ({len(w.items[t_cells]) - len(out)} of "
        f"{len(w.items[t_cells])}, least free {w.low:.1f} GB), the others are in the ledger and SESSION.json ({said})")
@@ -8761,8 +8767,9 @@ def iphone_missing_case(tmp, dj):
         fh.write("CELL_SKIP ios litert-lm m/A short-chat reason=its model is not on the phone\n")
     made = [{"campaign": rel, "device": "I", "runtime": "llama.cpp", "model_id": "m/C", "task": "short-chat", "decode_tps": "9"}]
     with mock.patch.object(dj, "ROOT", base), mock.patch.object(dj, "sitting_rows", lambda dirs: made):
-        got = dj.rows_missing(rel, "list.cells", "iphone", "I")
-    ok(got == [rows[1]], f"an iPhone's row that did not start for a known reason is not due again, one that gave no number is ({got})")
+        got = dj.rows_not_run(rel, "list.cells", "iphone", "I", open_rows=True)
+    ok([(d["row"], d["why"]) for d in got] == [(rows[1], "no-number")]
+       and dj.not_run.due({"not_run": got}, dj.not_run.ONCE) == [rows[1]] and not dj.not_run.due({"not_run": got}), f"an iPhone's row that did not start for a known reason is not due again, one that gave no number is ({got})")
 
 
 def iphone_length_cases(tmp, dj):
@@ -8888,8 +8895,8 @@ def iphone_list_cases(tmp, dj):
     code, said = w.a_night(morning, run_matrix=run,
                            recorded_cells=lambda rel, f, *a: (set(cells), set(cells) - lost) if f == k else (set(), set()))
     s = next((s for c, s in w.sessions.items() if "-k-ios" in c), {})
-    ok(len(lost) > 20 and s.get("admitted") is True and len(s.get("rows_out") or []) == len(lost) and not s.get("cells_failed")
-       and {r["why"] for r in s["rows_out"]} == {st.UNTOLD} and said[0].startswith("ok; not started: ") and said[0].count(st.UNTOLD) == 1,
+    ok(len(lost) > 20 and s.get("admitted") is True and len(dj.not_run.of(s, "no-model")) == len(lost) and not s.get("cells_failed")
+       and {r["said"] for r in dj.not_run.of(s, "no-model")} == {st.UNTOLD} and said[0].startswith("ok; not started: ") and said[0].count(st.UNTOLD) == 1,
        f"rows the runner left out for want of the list: named once in the ledger and in SESSION.json, the others stand ({said[:1]})")
 
     # by hand, one part, in the middle of a day on which another part is next
@@ -9711,7 +9718,7 @@ def owed_cases(tmp, dj):
        f"owed post: the shared firing passes over a phone, or makes an aborted sitting once more: the whole part goes, once ({cut})")
 
     # --- a part that came home whole is posted, whatever became of the part after it
-    faults = {"killed": None, "gone": {"rows_missing": ["r"], "runner_exit": 1}, "limit": {"verdict": "TIMEOUT", "runner_exit": 124},
+    faults = {"killed": None, "gone": {"not_run": [dj.not_run.entry("r", "r", "no-number", "")], "runner_exit": 1}, "limit": {"verdict": "TIMEOUT", "runner_exit": 124},
               "refused": {"admitted": False}}
     seen = {}
     for name, fault in faults.items():
@@ -9821,8 +9828,10 @@ def short_list_cases(tmp, dj):
     # --- which rows came home without a number, and which have a reason known beforehand
     path = os.path.join(nb.base, "short.cells")
     row = {m: f"android litert-lm m/{m} short-chat backend=cpu file={m}.litertlm" for m in
-           ("anchor", "number", "nothing", "empty", "skipped", "deferred")}
+           ("anchor", "number", "nothing", "empty", "skipped", "deferred", "tool", "pair", "whole")}
     row["anchor"] += " anchor=1"
+    new = " beside=v9.9.9 engine-build=v9.9.9-cpu"
+    row.update({"pair, newer": row["pair"] + new, "whole, newer": row["whole"] + new, "number, newer": row["number"] + new})
     row["elsewhere"] = "android litert-lm m/elsewhere short-chat backend=cpu file=e.litertlm exclude-on=nb:no-memory"
     row["out"] = "android litert-lm m/out short-chat backend=cpu file=o.litertlm exclude=too-big"
     with open(path, "w") as fh:
@@ -9830,15 +9839,48 @@ def short_list_cases(tmp, dj):
     rel = "results/raw/2099-01-05-dashboard-v1-nb-s-android"
     os.makedirs(os.path.join(nb.base, rel, "app-path-android"))
     with open(os.path.join(nb.base, rel, "app-path-android", "SKIPPED.txt"), "w") as fh:
-        fh.write("CELL_SKIP litert-lm m/skipped short-chat reason=no-such-entry\n")
+        fh.write("CELL_SKIP litert-lm m/skipped short-chat reason=no-such-entry\n"
+                 "CELL_SKIP litert-lm m/deferred short-chat reason=named-twice\n"
+                 "CELL_LEFT_OUT litert-lm-cpu m/pair short-chat beside=v9.9.9 cause=hung limit=600 launches=0 build=v9.9.9-cpu\n"
+                 "CELL_LEFT_OUT litert-lm-cpu m/whole short-chat beside=v9.9.9 cause=crashed exit=139 launches=1 build=v9.9.9-cpu\n")
+    with open(os.path.join(nb.base, rel, "app-path-android", "GATE_DEFERRED.txt"), "w") as fh:
+        fh.write(f"GATE_DEFERRED litert-lm-cpu m/deferred short-chat verdict=COLLAPSE 30 ~9 min would end 08:01:00, past the "
+                 f"deadline 07:58:00; 3 records quarantined, not re-run: row={row['deferred']}\n"
+                 f"GATE_DEFERRED litert-lm-cpu m/tool short-chat verdict=NO_TOOL engines/x/bin is not on the phone, not run: "
+                 f"row={row['tool']}\n")
+    beside = "litert-lm-cpu_m_whole_short-chat__beside" + "v9.9.9_1.json"
     have = [{"campaign": rel, "device": "NB", "runtime": "litert-lm-cpu", "model_id": f"m/{m}", "task": "short-chat",
-             "decode_tps": tps, "prefill_tps": ""} for m, tps in (("number", "12.5"), ("empty", ""))]
+             "decode_tps": tps, "prefill_tps": "", "source": src}
+            for m, tps, src in (("number", "12.5", ""), ("empty", "", ""), ("whole", "9.5", ""), ("whole", "", beside))]
     with mock.patch.object(dj, "ROOT", nb.base), mock.patch.object(dj, "sitting_rows", lambda dirs: have):
-        lacks = dj.rows_missing(rel, path, "android", "NB", "nb", [{"row": row["deferred"]}])
+        lacks = dj.rows_not_run(rel, path, "android", "NB", "nb", open_rows=True)
+        plain = dj.rows_not_run(rel, path, "android", "NB", "nb")
         counted = dj.cells_with_records(rel, path, "android", "NB", "nb")
-    ok(lacks == [row["nothing"], row["empty"]] and counted == (6, 2),
-       f"short list: a row with no record and one whose record has no number are missing; an excluded, a skipped and a "
-       f"deferred one are not ({[ln.split()[2] for ln in lacks]}; {counted})")
+    said = {"not_run": lacks}
+    name = {text: m for m, text in row.items()}
+    ok([(name[d["row"]], d["why"], bool(d.get("recorded"))) for d in lacks] == [
+           ("nothing", "no-number", False), ("empty", "no-number", True),
+           ("deferred", "gate-deferred", False), ("tool", "no-tool", False), ("pair", "no-number", False),
+           ("pair, newer", "release-left-out", False), ("whole, newer", "release-left-out", True), ("number, newer", "no-number", False)]
+       and [d["why"] for d in plain] == ["gate-deferred", "no-tool", "release-left-out", "release-left-out"] and counted == (12, 4),
+       f"rows that did not run: one list, each row once with its reason, also one that two files name; a pinned row whose newer release was left out is not "
+       f"taken for that one ({[(name[d['row']], d['why']) for d in lacks]}; {counted})")
+    ok([name[r] for r in dj.not_run.due(said, dj.not_run.ONCE)] == ["nothing", "empty", "pair"]
+       and [name[r] for r in dj.not_run.due(said)] == ["deferred", "tool"]
+       and [name[d["row"]] for d in dj.not_run.excused(said)] == ["deferred", "tool", "pair, newer"],
+       "rows that did not run: which are due again until a session has them, which once more, and which the check excuses; a "
+       "newer release's row is never due alone, and one with a record is not counted twice")
+    r = {"row": "R", "cell": "C", "names": ("a", "a-cpu"), "model": "m", "task": "t", "beside": None, "regime": None, "anchor": False,
+         "number": False, "recorded": False}
+    gate = dj.not_run.gate_lines([f"GATE_DEFERRED C verdict={v} text: row=R" for v in ("SPREAD", "NO_TOOL", "SPREAD")])
+    two = dj.not_run.made([r], gate, {}, {}, True), dj.not_run.made([r], gate[:1], {}, {"a m": "not there"}, True)
+    ok([[(d["why"], d["again"]) for d in got] for got in two] == [[("no-tool", "week")], [("no-model", "week")]],
+       f"rows that did not run: a row with two reasons is one row, with the first of the table, and due when one says so ({two})")
+    old = {"gate_deferred": [{"cell": "c", "verdict": "SPREAD", "row": row["deferred"]}], "rows_missing": [row["nothing"]],
+           "rows_out": [{"cell": "x", "why": "not there"}]}
+    ok([d["why"] for d in dj.not_run.of(old)] == ["gate-deferred", "no-model", "no-number"]
+       and dj.not_run.due(old) == [row["deferred"]] and dj.not_run.due(old, dj.not_run.ONCE) == [row["nothing"]]
+       and dj.not_run.of({}) == [], "rows that did not run: a session from before the list is read as before")
 
 
 def cut_cases(tmp, dj):

@@ -168,6 +168,7 @@ import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
 import hold_eta  # noqa: E402
 import measured_files  # noqa: E402
+import not_run  # noqa: E402
 import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
 import adb_throttle  # noqa: E402
@@ -2061,20 +2062,6 @@ RERUN_TAG = "rerun"   # the run that takes the rows the week's runs left open (w
 # the runners that take BENCH_GATE_DEADLINE: android/bench/run_campaign.py (since 2026-11-02) and
 # scripts/bench_matrix_iphone.sh (since 2026-11-07); the Mac has no device hold and no release_by
 GATE_DEADLINE_PLATFORMS = ("android", "iphone")
-
-
-def gate_deferred(rel_path):
-    """The cells whose gate re-run the runner deferred in a payload run (GATE_DEFERRED.txt, written under
-    BENCH_GATE_DEADLINE by android/bench/run_campaign.py in app-path-android/ and by scripts/bench_matrix_iphone.sh
-    at the campaign dir's top) -> [{"cell", "verdict", "row"}]: each row as its cells file has it, for the run
-    that takes the cell later in the week (plan_left "rerun", parts_rerun)."""
-    out = []
-    for ln in (read_lines(os.path.join(ROOT, rel_path, "app-path-android", "GATE_DEFERRED.txt"))
-               + read_lines(os.path.join(ROOT, rel_path, "GATE_DEFERRED.txt"))):
-        m = re.match(r"^GATE_DEFERRED (.*?) verdict=(\S+(?: [\d.]+)?) .*?: row=(.*)$", ln)
-        if m and m.group(3).strip():
-            out.append({"cell": m.group(1), "verdict": m.group(2), "row": m.group(3).strip()})
-    return out
 
 
 def rows_left_out(rel_path):
@@ -4437,7 +4424,8 @@ def failed_cells(rel_path, cells_file, dev, out=()):
     d = os.path.join(ROOT, rel_path)
     rows = {(c["arm"], c["model_id"], c["task"]): c for c in load_cells(os.path.join(ROOT, cells_file))}
     want, have = recorded_cells(rel_path, cells_file, dev["platform"], dev["identifier"])
-    later = {d["cell"] for d in gate_deferred(rel_path)}
+    later = {g["cell"] for sub in ("app-path-android", "")
+             for g in not_run.gate_lines(read_lines(os.path.join(d, sub, "GATE_DEFERRED.txt")))}
     failed = []
     for arm, model, task, _ in sorted(want - have, key=lambda c: (rows[c[:3]]["line"], c[:3])):
         runtime = rows[arm, model, task]["runtime"]
@@ -4452,16 +4440,6 @@ def failed_cells(rel_path, cells_file, dev, out=()):
                     said = iphone_store.error_words(fh.read()) or "the app printed no error"
         failed.append((cell, said or "not started"))
     return failed
-
-
-def out_cells(rel_path, cells_file, dev, out):
-    """[(cell, why)] of the cells of a run that did not start because their model is not on the phone (`out`: iphone_start)."""
-    if not out:
-        return []
-    want, have = recorded_cells(rel_path, cells_file, dev["platform"], dev["identifier"])
-    cells = {(c["arm"], c["model_id"], c["task"]): c["runtime"] for c in load_cells(os.path.join(ROOT, cells_file))}
-    names = [(f"{cells[c[:3]]} {c[1]}", c[2]) for c in sorted(want - have, key=str)]
-    return [(f"{name} {task}", out[name]) for name, task in names if name in out]
 
 
 def failed_words(failed, most=3):
@@ -4516,21 +4494,26 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     return len(want), len(want.keys() & have)
 
 
-def rows_missing(rel_path, cells_file, platform, ident, key=None, deferred=()):
-    """The rows of a phone's list, as its cells file has them, that a payload run left without a number and without a
-    reason known beforehand: not the excluded ones, those the runner names in SKIPPED.txt, or those whose gate re-run it
-    left for later (`deferred`: gate_deferred). They are due again, once (week_rerun). The anchor row is the admission's."""
-    want, have = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
-    skipped = [ln.split()[1:] for sub in ("app-path-android", "")
-               for ln in read_lines(os.path.join(ROOT, rel_path, sub, "SKIPPED.txt")) if ln.startswith(("CELL_SKIP ", "SKIPPED "))]
-    # the iPhone's runner names the platform before the row
-    known = {tuple(w[1:4] if w[:1] == [PLATFORM_TOKEN[platform]] else w[:3]) for w in skipped}
+def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open_rows=False):
+    """The rows a phone's payload run left without a number, each once with the reason (scripts/not_run.py), from the runner's
+    GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
+    iphone_start). `open_rows`: also those without a number and without a reason; they are due again, once (week_rerun)."""
+    path = os.path.join(ROOT, rel_path)
+    lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
+             for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
+    want, recorded = cells_measured(rel_path, cells_file, platform, ident, key)
+    _, numbers = cells_measured(rel_path, cells_file, platform, ident, key, numbers=True)
     with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
         text = [ln.split("#", 1)[0].strip() for ln in fh]
-    rows = [text[c["line"] - 1] for k, c in want.items() if k not in have and not c["anchor"] and not any(
-        (name, c["model_id"], c["task"]) in known for name in (c["runtime"], c["arm"], c.get("base_arm")))]
-    later = {d["row"] for d in deferred}
-    return [r for r in rows if r not in later]
+    rows = []
+    for k, c in sorted(want.items(), key=lambda kc: kc[1]["line"]):
+        beside, regime = c["opts"].get("beside"), c["opts"].get("regime")
+        rows.append({"row": text[c["line"] - 1], "names": (c["runtime"], c.get("base_arm") or c["arm"], c["arm"]),
+                     "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (f" beside={beside}" if beside else ""),
+                     "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
+                     "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded})
+    return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]), not_run.skip_lines(lines["SKIPPED.txt"]),
+                        out or {}, open_rows)
 
 
 def mac_rung_cells(cells_file):
@@ -4795,10 +4778,10 @@ def post_args(args, dirs):
 
 def came_whole(rel_path):
     """Whether a payload run came home whole, by its SESSION.json: admitted, the runner at its end without an error, the
-    phone there to the last, a number or a known reason for every row (rows_missing)."""
+    phone there to the last, a number or a known reason for every row (not_run.ONCE)."""
     s = read_session_json(rel_path)
     return not (s.get("admitted") is False or s.get("verdict") in ("TIMEOUT", "DEVICE") or s.get("runner_exit")
-                or s.get("device_lost") or s.get("rows_missing"))
+                or s.get("device_lost") or not_run.due(s, not_run.ONCE))
 
 
 def sitting_posts(args, code, dirs):
@@ -5218,7 +5201,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
-        came_short = []     # the lists that left rows without a number (rows_missing)
+        came_short = []     # the lists that left rows without a number (not_run.ONCE)
         no_number = []  # an iPhone run's cells without a record, each with the app's own reason
         lost_hold = ""
         as_if = dry and platform == "android" and first is None
@@ -5391,8 +5374,13 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             no_number += failed_said
             if platform == "iphone" and rc != 124:
                 iphone_model_files(dev, rel_path, cells_file, env)
-            stayed_out = [{"cell": cell, "why": why} for cell, why in out_cells(rel_path, cells_file, dev, rows_out)]
-            deferred = gate_deferred(rel_path) if platform in GATE_DEADLINE_PLATFORMS else []
+            lacking = rows_not_run(rel_path, cells_file, platform, dev["identifier"], key, rows_out,
+                                   cells_file not in rerun_files and not args.cells) if platform in FIRING_PLATFORMS else []
+            no_tool = [d["cell"] for d in lacking if d["why"] == not_run.NO_TOOL]
+            if no_tool:
+                log(f"{tag}: {len(no_tool)} of {expected} rows not run, their engine is not on the phone; left for a later "
+                    f"firing this week (the rerun run): {'; '.join(no_tool)}")
+            deferred = [d for d in lacking if d["why"] == not_run.DEFERRED]
             if deferred:
                 log(f"gate: {len(deferred)} re-run{'s' if len(deferred) > 1 else ''} deferred at release_by "
                     f"({'; '.join(d['cell'] for d in deferred)}): quarantined, the cell"
@@ -5400,9 +5388,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             left_out = rows_left_out(rel_path)
             for r in left_out:
                 log(f"left out: {r['cell']}: {r['reason'].replace('-', ' ')}")
-            missing = []
-            if platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells:
-                missing = rows_missing(rel_path, cells_file, platform, dev["identifier"], key, deferred)
+            missing = not_run.due({"not_run": lacking}, not_run.ONCE)
             if missing:
                 came_short.append(f"{tag} ({len(missing)} of {expected})")
                 log(f"{tag}: {len(missing)} of {expected} rows without a number; due again at a later firing this week, once "
@@ -5436,12 +5422,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      "anchor_phase": anchor_rel, "runner_exit": rc,
                                      "cells_expected": expected, "cells_with_records": have,
                                      **({"cells_failed": failed} if failed else {}),
-                                     **({"rows_out": stayed_out} if stayed_out else {}),
+                                     **({"not_run": lacking} if lacking else {}),
                                      **({"rung_rows": sorted(rung_rows)} if rung_rows is not None else {}),
                                      **({"device_lost": lost} if lost else {}),
-                                     **({"gate_deferred": deferred} if deferred else {}),
                                      **({"left_out": left_out} if left_out else {}),
-                                     **({"rows_missing": missing} if missing else {}),
                                      **({"carries": rerun_files[cells_file]} if cells_file in rerun_files else {}),
                                      **({"releases": releases} if releases else {}),
                                      **({"extra_catalog": catalog} if catalog else {}),
@@ -5599,9 +5583,11 @@ def retake_result(code, reason, sessions):
         return (code if ran else EXIT_BUSY), reason
     if not made:
         return EXIT_BUSY, f"{reason}; its run was not made"
-    held = [str(s.get("campaign")) for s in made if s.get("gate_deferred")]
-    if held:
-        return EXIT_BUSY, f"{reason}; the gate's re-run was deferred at release_by in {', '.join(held)}"
+    for why, words in ((not_run.DEFERRED, "the gate's re-run was deferred at release_by in"),
+                       (not_run.NO_TOOL, "an engine was not on the phone in")):
+        held = [str(s.get("campaign")) for s in made if not_run.of(s, why)]
+        if held:
+            return EXIT_BUSY, f"{reason}; {words} {', '.join(held)}"
     short = [f"{s.get('cells_with_records')} of {s.get('cells_expected')} rows of {s.get('campaign')}" for s in made
              if (s.get("cells_with_records") or 0) < (s.get("cells_expected") or 0)]
     if short:
@@ -6196,8 +6182,8 @@ def load_session_cells():
 
 
 def load_session_gate():
-    """campaign (results/raw/<name>) -> {"deferred": [rows], "missing": [rows], "carries": [rows]}: the rows whose gate
-    re-run release_by deferred in that session (SESSION.json gate_deferred), those it left without a number (rows_missing),
+    """campaign (results/raw/<name>) -> {"deferred": [rows], "missing": [rows], "carries": [rows]}: the rows of that session
+    that are due until one has them and those that are due once more (scripts/not_run.py: due),
     the rows a rerun run took (carries), and "releases": the newer releases it has records of (measured_releases)."""
     out = {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
@@ -6206,13 +6192,12 @@ def load_session_gate():
                 d = json.load(fh)
         except (OSError, ValueError):
             continue
-        if not isinstance(d, dict) or not (d.get("gate_deferred") or d.get("carries") or d.get("rows_missing")
-                                       or d.get("releases")):
+        if not isinstance(d, dict) or not (not_run.of(d) or d.get("carries") or d.get("releases")):
             continue
         out[os.path.relpath(os.path.dirname(f), ROOT)] = {
-            "deferred": [x.get("row") for x in d.get("gate_deferred") or [] if isinstance(x, dict) and x.get("row")],
+            "deferred": not_run.due(d),
             "carries": [r for r in d.get("carries") or [] if isinstance(r, str)],
-            "missing": [r for r in d.get("rows_missing") or [] if isinstance(r, str)],
+            "missing": not_run.due(d, not_run.ONCE),
             **({"releases": [r for r in d["releases"] if isinstance(r, str)]} if isinstance(d.get("releases"), list) else {}),
             **({"extra_catalog": d["extra_catalog"]} if d.get("extra_catalog") else {})}
     return out
@@ -6478,7 +6463,7 @@ def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, cat
     """The rows of the device's lists that are due again: what the admitted sessions since `monday` left open and none
     after them took, in order (`session_gate`: load_session_gate). This is what says that a list which ran is not over
     (plan_left "rerun", sitting_left, week_state and the morning check all ask here). A row whose gate re-run release_by
-    deferred stays until a session takes it (its "carries") without deferring it again. A row without a number (rows_missing)
+    deferred stays until a session takes it (its "carries") without deferring it again. A row without a number (not_run.ONCE)
     is tried twice in a week: a rerun run that carried it, or a second session of its list, ends it whatever came of it.
     None when a hand run (no SESSION.json) is among the sessions: it covers the plan."""
     rerun, hand, lacked = [], False, {}

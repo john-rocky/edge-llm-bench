@@ -1078,7 +1078,7 @@ What the job does (`scripts/dashboard_job.py`):
   later one is deferred: the flagged capture is quarantined as before
   (`*.json.attempt1`), no record of the cell stands, `GATE_DEFERRED.txt`
   names the cell, its verdict and its row, and the run's SESSION.json lists
-  it under `gate_deferred`. An anchor row's re-run is never deferred (it runs
+  it under `not_run`. An anchor row's re-run is never deferred (it runs
   first, and the session's admission reads it). `session_check.py` reads a
   payload dir whose cells without records are only those as PASS with a
   note, and the post step's commit message counts them. Why: on 2026-11-02
@@ -1834,12 +1834,31 @@ follows. Either way the other lists run, and the evening step sends their files.
 its rows has a number or a reason known beforehand (an excluded row, a row the
 runner names in `SKIPPED.txt`), or when the rows without one were tried twice. After
 a phone's payload run the job writes the others into its `SESSION.json`
-(`rows_missing`) and names their count in the ledger line. A later firing of the week
+(`not_run`, below) and names their count in the ledger line. A later firing of the week
 takes these rows alone, in the rerun run above, and never the firing that lost them:
 what kept them from their number is still there. After the rerun run, or a second
 session of the whole list, the list is over whatever came of it. `week_rerun` in
 `scripts/dashboard_job.py` is the one place that says which rows are due. The Mac's
 lists and the lab units' keep their own rules.
+
+**One list of the rows that did not run.** `not_run` in a payload run's `SESSION.json`
+names each row without a number once, with the reason (`why`, in words `said`) and
+whether it is due again (`again`), as `scripts/not_run.py` has them. The week, the session check and the ledger read this list and nothing else.
+
+| `why` | The row | `again` | Session check |
+|---|---|---|---|
+| `no-model` | did not start: its model is not on the phone (§17) | `no` | excused |
+| `no-tool` | did not start: its engine is not on the phone | `week`: until a session has it | excused |
+| `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
+| `gate-deferred` | its gate re-run did not fit before release_by (§11) | `week` | excused |
+| `no-number` | nothing says why it has none | `once`: one more try | missing |
+
+A row with two reasons has the first of the table, and is due again when one of them
+says so. A row of a newer release (`beside=`) is never due again alone: its number says something only beside the pinned row's of the
+same session. A word the check does not know counts as excused and is named in its note.
+A row that the runner skipped (`CELL_SKIP`) is in no list. The check counts rows, not
+entries, and a row that has a record all the same is marked `recorded`, so none counts
+twice.
 
 **A sitting that was cut.** A sitting that ended before its `SESSION.json` (a crash,
 a restart, a kill) counts for nothing: its lists are still due, and the phone's next
@@ -2019,7 +2038,7 @@ process group: the phone stays taken so long.
 **At the sitting** (`iphone_start`, before the anchor phase) the phone is read once more.
 
 - A row whose bundle is not there does not start. The part goes on, and the session is
-  admitted on its anchors as always. `SESSION.json` lists the row in `rows_out`, the
+  admitted on its anchors as always. `SESSION.json` lists the row in `not_run`, the
   ledger names it, and the session check counts it as said, not as a fault.
 - When the models a part still has to download do not all fit, the rows that fit run: the
   smallest models first, each with the cache its engine writes, and 0.5 GB stays free. The
@@ -2046,7 +2065,7 @@ twice) whenever a row needs it, and only then:
 - at the sitting, before the anchor phase (`iphone_tell`). When the copy fails, the part
   is not started, it stays to make, and the morning goes to the next part.
 - in the runner, before the first row, for a run by hand too. When the copy fails there,
-  the rows that need the file stay out (`rows_out`) and the others run.
+  the rows that need the file stay out (`not_run`) and the others run.
 
 The file stays in the app: it only adds models, and each run that needs it sends its own again.
 
