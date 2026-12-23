@@ -1292,7 +1292,7 @@ class HistoryPage(unittest.TestCase):
 
     def test_with_three_runtimes_the_memory_stands_in_a_table_of_its_own(self):
         def heads(page):
-            return [re.findall(r'<th colspan="\d+" class="first left">([^<]+)', table) for table in re.findall(r'<table class="wide">.*?</table>', page, re.S)]
+            return [re.findall(r'<th colspan="\d+" class="first left">(?:<a [^>]+>)?([^<]+)', table) for table in re.findall(r'<table class="wide">.*?</table>', page, re.S)]
         rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)]
         self.results.session("2026-12-23", rows, run="0001")
         self.assertEqual(heads(self.page()), [["Decode", "Prompt speed", "First token", "Memory"]])
@@ -1791,12 +1791,13 @@ class HistoryPage(unittest.TestCase):
 
     def test_the_later_answers_speak_where_both_versions_have_them(self):
         """With the new version the first answer reads the prompt slower, the second one faster."""
-        changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})[1]
+        text, changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})
         self.assertEqual((self.called(changes), self.waiting(changes)), ([], [("prefill_tps", 40.0, True, news.changed.ONE_NIGHT_WORDS)]))
+        self.assertNotRegex(text, "slower|lower")       # one night of the first answers says nothing beside them
         text, changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})
         self.assertEqual((self.called(changes), changes["tell"]), ([("prefill_tps", "faster", 40.0, "later")], False))
         self.assertIn("LiteRT-LM v1.4.0 is 40 % faster in prompt speed of the later answers than v1.3.0 with ", text)
-        self.assertNotRegex(text, "slower|lower")       # one night of the first answers says nothing beside them
+        self.assertIn("The first answer after the start is 30 % slower than before, in both sessions; the later ones are not. ", text)
         page = self.page()
         self.assertIn(">210</a>", page)      # the table keeps the first answer
         self.assertRegex(page, "40.% vs v1.3.0, the later answers</small>")
