@@ -1131,6 +1131,10 @@ class SameState(unittest.TestCase):
             pair = thinking("llama.cpp", 8000, .13, "<think>\nOkay"), thinking("litert-lm", 12000, first, text)
             got = board.order("mac", LONG, *pair, "prefill_tps")
             self.assertEqual([got and got[0], late in board.not_ranked("mac", LONG, *pair, "prefill_tps")], [want, want is None], (text, first))
+        # a Mac that reads 100 times as fast as it writes, both engines with their first text 18 steps after the prompt: honest, and the order stands
+        quick = side("llama.cpp", LONG, prompt=10000, rest=.18), side("mlx-swift", LONG, prompt=20000, rest=.12)
+        self.assertEqual([board._second_clock(LONG, tuple(x[1]["records"]))[0] for x in quick], [set(), set()])
+        self.assertEqual(board.order("mac", LONG, *quick, "prefill_tps"), (1, board.SAME_BITS))
         # a chat's few tokens have no prompt speed, so their clock is not asked
         self.assertEqual(board._second_clock(SHORT, tuple(side("mlx-swift", NATIVE)[1]["records"])), (set(), None))
 

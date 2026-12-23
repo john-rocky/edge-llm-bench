@@ -693,9 +693,9 @@ between them.
   whole call (`wallSeconds`): the engine's prompt time and reply time have to add up to it, to a tenth of the time asked about plus
   0.02 s. Where they do not in half of the runs or more, that number has no order. LiteRT-LM is asked only where all passes ran on
   one engine: the call of the older program also made its engine. In a text task it is the time to the first text. That may be twice
-  the engine's prompt time plus 0.02 s at most, and the side with the higher prompt speed has to be ahead with its first text by more
-  than 5 % as well. In December 2026 the first two limits refused none of 111 stored numbers of the benchmark and none of 559 of the
-  long texts. A prompt that an engine keeps from an earlier run and does not read again truly takes that little time: no clock shows it.
+  the engine's prompt time plus 20 steps of its reply and 0.02 s at most, and the side with the higher prompt speed has to be ahead
+  with its first text by more than 5 % as well. In December 2026 the first two limits refused none of 111 stored numbers of the
+  benchmark and none of 559 of the long texts. A prompt that an engine keeps from an earlier run and does not read again truly takes that little time: no clock shows it.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
   that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
   the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of
