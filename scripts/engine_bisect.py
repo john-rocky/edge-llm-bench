@@ -104,7 +104,7 @@ MAX_BUILD_FAILURES = 3
 POLL_S = 10
 UPLOAD_LIMIT_S = 1800  # run_ddp's uploads before the POST
 
-EXIT = {"found": 0, "inconclusive": 1, "usage": 2, "endpoint": 3, "builds": 4, "sessions": 5,
+EXIT = {"found": 0, "inconclusive": 1, "usage": 2, "endpoint": 3, "builds": 4, "sessions": 5, "dollars": 5,
         "route": 6, "timeout": 7, "no-change": 8, "word": 1}
 
 
@@ -1842,6 +1842,8 @@ def parse_args(argv):
     sp.add_argument("--build-ndk", help="its Android NDK folder")
     sp.add_argument("--jobs", type=int, help="bazel --jobs there")
     sp.add_argument("--max-builds", type=int, default=16, help="builds at most (default 16)")
+    sp.add_argument("--max-dollars", type=float, default=20.0, metavar="N", help="ddp: the whole search stops before a session that could take its cost past "
+                    "this, at Google's list price; the same command with more goes on (default 20)")
     sp.add_argument("--turns", type=int, default=2, help="rounds of a session, two launches of each build a round (default 2)")
     sp.add_argument("--release-by", help="adb: 'HH:MM' or none, in place of the phone's release_by")
     sp.add_argument("--go", action="store_true", help="a person's word: builds and billed sessions may start although "
@@ -1982,6 +1984,8 @@ def walk_main(args, parts=None):
     if not args.replay and not parts.get("route") and (kind not in ("ddp", "adb") or not ident):
         raise Stop("usage", "--route ddp:<id> or adb:<key>, or --replay <folder>")
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-bisect-{'replay' if args.replay else ident or 'walk'}-{good}-{bad}-{metric}"
+    if not args.max_dollars > 0:
+        raise Stop("usage", f"--max-dollars {args.max_dollars:g}: more than 0")
     if good == bad:
         raise Stop("usage", f"--good and --bad are both {good}: there is no change between them to look for")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", campaign):
@@ -2018,7 +2022,7 @@ def walk_main(args, parts=None):
                     raise Stop("usage", f"--route adb:{ident}: no phone with that key; there are {', '.join(keys)} (scheduleKey in android/ddp/devices.json)")
             near = registry.labels(good, bad)
             the_row = routes.Row(row, unit, ddp_plan(args, sorted({v for x in near for v in (x, re.sub(r"-pregpu.*", "", x))})))
-            route = (routes.Ddp(ident, case, the_row, bin_dir, args.project, args.bucket, args.endpoint) if kind == "ddp"
+            route = (routes.Ddp(ident, case, the_row, bin_dir, args.project, args.bucket, args.endpoint, max_dollars=args.max_dollars) if kind == "ddp"
                      else routes.Adb(ident, case, the_row, bin_dir, args.release_by))
         if isinstance(route, routes.Ddp):       # before anything else: a called change starts its first session without a question
             report.money(route, args, print if args.dry_run else say)

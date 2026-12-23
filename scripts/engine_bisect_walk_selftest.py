@@ -827,7 +827,16 @@ def test_routes(root):
     ddp.project, ddp.bucket = "p-one", "gs://p-one-files"
     with patch.object(ddp.d, "run_session", run_session), patch.object(ddp.d, "ensure_uploaded", lambda *a: uploads.append(1)):
         first = halts(lambda: ddp.sessions("q", engines, judge.turns(["v1", "own-x"], 1), False, 0, out))
+        ddp.max_dollars = 0.01      # what is started is paid for: taking it up costs nothing more
         second = halts(lambda: ddp.sessions("q", engines, judge.turns(["v1", "own-x"], 1), False, 0, out))
+        after = halts(lambda: ddp.sessions("the next one", engines, judge.turns(["v1", "own-x"], 1), False, 0, os.path.join(root, "walk", "sessions", "09")))
+    whole = ddp.worst({"executionTimeout": 6 * 11 + routes.START_S + 600})
+    following = ddp.worst({"executionTimeout": ddp.longest(6, ddp.leg(os.path.join(root, "walk", "sessions", "09")))})  # by the launches of the first
+    check("ddp: a session of which no report tells the minutes counts with the most it can cost, and one that passes the limit is not started",
+          after and after.key == "dollars" and f"{whole:.2f} dollars spent, and the next session can take it to {whole + following:.2f}, past the limit of 0.01 " in after.words
+          and after.words.endswith("The next question is: the next one")
+          and not os.path.exists(os.path.join(root, "walk", "sessions", "09")), str(after and after.words))
+    ddp.max_dollars = routes.MAX_DOLLARS
     check("ddp: a started session is taken up again, never paid for twice", first and not second and started == [None, "projects/p-one/operations/7"]
           and len(uploads) == 1, str(started))
     kept = "".join(open(os.path.join(out, "ddp", f), encoding="utf-8").read() for f in ("request-1.json", "operation-create-1.json"))
@@ -1462,8 +1471,9 @@ def test_command(world, root):
     lab = routes.Ddp("m1q-36", case(), lab_row, root)
     minutes = round((10 * (80 + lab_row.cool + 10) + 300) / 60)
     price = cloud_settings.price_of({"dollars_per_minute": None}, time.time())
-    first = (f"billed to your Cloud project: a session of two builds takes about {minutes} minutes of the phone, {minutes * price:.2f} dollars at Google's list price of "
-             f"{price:g} dollars a minute")
+    worst = (10 * (80 + lab_row.cool + 10) + routes.START_S + 600) / 60 + 3     # its launches and 25 minutes, then the service ends it; 3 for the files
+    first = (f"billed to your Cloud project: a session of two builds takes about {minutes} minutes of the phone, about {minutes * price:.2f} dollars at Google's list price of "
+             f"{price:g} dollars a minute, and never more than {worst * price:.2f}")
     said = []
 
     def started(*_a, **_k):
@@ -1471,9 +1481,59 @@ def test_command(world, root):
         raise walk.Halt("route", "stopped by the test")
     lab.sessions = started
     code, out = run(found, "--campaign", "money", "--max-sessions", "4", phone=lab)
-    check("a called change, a cloud phone: the first lines name the price and the most it can cost, before the first session", said == ["a billed session"]
-          and out.splitlines()[0].endswith(f"] {first}") and out.splitlines()[1].partition("] ")[2] == f"at most {4 * 183 * price:.2f} dollars for this search: --max-sessions 4, each counted "
-          "with its longest time, 183 minutes", out[:700])
+    enough = int((20 - worst * price) / (minutes * price)) + 1
+    check("a called change, a cloud phone: the first lines name the price and the limit, before the first session", said == ["a billed session"]
+          and out.splitlines()[0].endswith(f"] {first}") and out.splitlines()[1].partition("] ")[2] == "the search stops before it costs more than 20 dollars "
+          f"(--max-dollars), about {enough} sessions like this one", out[:700])
+    posts, bills = [], {}
+
+    class Billed(routes.Ddp):
+        """The real route up to the service: every session is billed until its time limit and the files are through, the launches are made up."""
+        def sessions(self, *a):
+            self.asked = a
+            return super().sessions(*a)
+
+        def session_of(self, out):
+            return Phone(world, slow).sessions(*self.asked)
+
+    def to_the_limit(s, folder, args, operation=None):
+        seconds = s["jobs"][0]["executionTimeout"] + 180
+        posts.append(folder)
+        bills[folder] = seconds / 60 * price
+        run_ddp.write_json(os.path.join(folder, "ddp", "operation-create-1.json"), {"name": "operations/1"})
+        run_ddp.write_json(os.path.join(folder, "ddp", "session-1.json"), {"sessionReport": {"jobReports": [{"billingReport": {"physicalDeviceDuration": f"{seconds}s"}}]}})
+    kept_ddp = {n: getattr(run_ddp, n) for n in ("run_session", "ensure_uploaded")}
+    run_ddp.run_session, run_ddp.ensure_uploaded = to_the_limit, lambda *a: None
+    kept_files, routes.engine_files = routes.engine_files, lambda arm, bin_dir: ("", {builds.TOOL: "x"})
+    try:
+        for limit, ends in ((20, 5), (40, 5), (500, 0)):
+            before = len(posts)
+            billed_row = FakeRow("/m.litertlm", "/p.txt")
+            billed_row.job["estimate"].update(elapsedSeconds=80, basis="made up")
+            code, out = run(found, "--campaign", "dear", "--max-sessions", "40", "--max-builds", "40", *(("--max-dollars", str(limit)) if limit != 20 else ()),
+                            phone=Billed("m1q-36", case(), billed_row, root, project="p", bucket="gs://b", max_dollars=float(limit)))
+            spent = sum(bills.values())
+            check(f"a search whose sessions all run to their time limit stays under {limit} dollars" + (", and stops with what it has cost" if ends else " and finds the commit"),
+                  code == ends and len(posts) > before and spent <= limit and len(posts) == len(bills)
+                  and (not ends or re.search(rf"stopped: {spent:.2f} dollars spent, and the next session can take it to (\d+\.\d\d), past the limit of {limit} \(--max-dollars\)\. "
+                                    "Nothing more is started\\. A person decides ", out) and not re.search(r"--max-dollars \d", out)
+                       and "BISECT_DONE status=stopped exit=5" in out), f"{code} {spent:.2f} {len(posts)} {out[-500:]}")
+        code, out = run(found, "--campaign", "dear-plan", "--dry-run", phone=Billed("m1q-36", case(), billed_row, root, project="p", bucket="gs://b", max_dollars=5.0))
+        forecast = next((i for i, x in enumerate(out.splitlines()) if "expected: " in x), None)
+        check("a forecast above the limit in dollars: the limit stands beside it, and no higher one", forecast is not None
+              and "that can pass the limit of 5 dollars (--max-dollars)" in out.splitlines()[forecast + 1] and not re.search(r"--max-dollars \d", out), out[-900:])
+    finally:
+        routes.engine_files = kept_files
+        for name, what in kept_ddp.items():
+            setattr(run_ddp, name, what)
+    small = routes.Ddp("m1q-36", case(), lab_row, root, max_dollars=1.0)
+    lines = []
+    report.money(small, argparse.Namespace(turns=2), lines.append)
+    check("a limit below one session: said at the start", lines[1] == "no session starts: the limit of 1 dollars (--max-dollars) is below that", str(lines))
+    for wrong in ("0", "-3", "nan"):
+        with redirect_stdout(io.StringIO()):
+            code, out = run(found, "--max-dollars", wrong, "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
+        check(f"--max-dollars {wrong}: refused", code == 2 and "--max-dollars" in out, out[:200])
     lab_row.job["push"] = []
     code, out = run(found, "--campaign", "money", "--dry-run", phone=lab)
     check("... and --dry-run shows the same lines", len(said) == 1 and out.splitlines()[0] == first and " dollars)" in out, out[-900:])

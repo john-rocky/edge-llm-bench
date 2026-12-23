@@ -38,7 +38,7 @@ second fall of that file, and without a number the command lists them all. After
     --campaign my-search --dry-run
 ```
 
-It prints the price and the most that the search can cost, the minutes of the first session, the libraries that changed between the two versions, and how many sessions,
+It prints the price and the minutes of a session, the libraries that changed between the two versions, and how many sessions,
 phone minutes and builds the whole search may take. That can be more than a day of phone time: read it before you go on.
 
 **2. One session: does the drop come back?** The same command with `--max-sessions 1 --go` in place of `--dry-run`. The answer is
@@ -51,9 +51,10 @@ step 3. With any other exit the last line says what the next step needs.
 `--go` is your word that a billed session, and later a build, may start. Whether a version is slower is decided by one rule,
 `scripts/changed.py`; until it has, this tool says "lower in this session, not decided yet" and spends nothing without `--go`.
 
-**3. The search.** The same command again with higher limits and your build machine. It reads the first session from disk
-and goes on from there. After a break, start the same command again. Keep `--campaign`: without it the name holds the date,
-and the next day a new search would start.
+**3. The search.** The same command again with higher limits and your build machine. On a cloud phone it stops before it costs more
+than 20 dollars and says what it has cost. Whether it may cost more is for you to decide, with `--max-dollars` in the same command.
+The search reads the first session from disk and goes on from there. After a break, start the same command again. Keep
+`--campaign`: without it the name holds the date, and the next day a new search would start.
 
 ```bash
     ... --campaign my-search --go --max-sessions 25 --max-builds 20 \

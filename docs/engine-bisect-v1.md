@@ -97,7 +97,7 @@ None called a wrong commit shown; the walks that did not reach the commit said s
 ## What it needs
 
 - **A phone.** `ddp:<id>`: one Device Run job per session, all builds in it (billed; the first two lines of the output name the
-  price of a session and the most that the search can cost). `adb:<key of
+  price of a session and the limit of the search). `adb:<key of
   ops/dashboard-v1/schedule.json>`: an attached phone, only one that is entered in that file (the phones this repository
   measures at night), under the same hold and `release_by` as every other driver. A computer without the hold program
   (`hold_cli` of that file) takes the lock file of `android/bench/run_campaign.py` instead. Both run
@@ -124,6 +124,8 @@ shows it, how to repeat it with git, bazel and adb alone, what was ruled out, wh
 launch's whole log) and `builds/`. Starting the walk again with the same arguments goes on where it stopped (on another
 day add `--campaign <the first name>`: the default name holds the date). Steps on record are read, not measured, and a
 cloud session that was started is taken up again, never started twice. `--max-sessions` (10) and `--max-builds` (16) bound it.
+On a cloud phone `--max-dollars` (20) does too. Before a session is started, what the platform billed for the sessions before it and the
+most that this one can cost must fit under the limit together. The service ends a session 25 minutes after its launches should be over.
 Before the first session, and in `--dry-run`, it prints how many sessions, minutes of the phone and builds to expect; how
 long a launch takes comes from the records of the row at these versions, later from the walk's own sessions.
 
@@ -133,7 +135,7 @@ long a launch takes comes from the records of the row at these versions, later f
 | 1 | not decided yet, and the next step is a build or a billed session (`--go`); narrowed to several commits, one candidate that was not shown to be the cause, only parts of the drop, not decided, or a replay whose records end |
 | 2 | usage, or a folder in `android/bin` that holds another build than `android/engine-pins.json` names (the line says how to go on) |
 | 3 | the two ends of the search stopped showing the drop |
-| 4, 5 | a needed end does not build or `--max-builds`; `--max-sessions` |
+| 4, 5 | a needed end does not build or `--max-builds`; `--max-sessions` or `--max-dollars` |
 | 6, 7 | the route or the build machine refused; a time limit |
 | 8 | there is no slower version: there is no drop, was the state of the caches, or our own build |
 

@@ -3,7 +3,6 @@ short text for the maintainers of the code. Both are made from bisect.json alone
 """
 import math
 import os
-import time
 
 from . import builds, judge, launches, sources, walk
 
@@ -158,23 +157,16 @@ def write(state, folder):
         os.remove(draft)
 
 
-def price():
-    """Dollars for a minute of a cloud phone: Google's list, in the one place that holds it."""
-    from cloud_week.settings import price_of
-    return price_of({"dollars_per_minute": None}, time.time())
-
-
-AROUND_MIN = 3      # pushing and pulling files, beside a job's own time limit (cloud_week/cloud.py, MARGIN_MIN)
-
-
 def money(route, args, say=print):
-    """What a search on a cloud phone costs, said before its first session: one session, and the most that this command can start."""
-    minutes = round(((2 + 4 * args.turns) * route.leg() + 300) / 60)
-    longest = route.d.JOB_TIMEOUT_CAP // 60 + AROUND_MIN
-    say(f"billed to your Cloud project: a session of two builds takes about {minutes} minutes of the phone, {minutes * price():.2f} dollars at Google's "
-        f"list price of {price():g} dollars a minute")
-    say(f"at most {args.max_sessions * longest * price():.2f} dollars for this search: --max-sessions {args.max_sessions}, each counted with its longest "
-        f"time, {longest} minutes")
+    """What a search on a cloud phone costs, said before its first session: one session, the most of one, and the limit of the search."""
+    launches_ = 2 + 4 * args.turns
+    minutes = round((launches_ * route.leg() + 300) / 60)
+    usual, most = minutes * route.price, route.worst({"executionTimeout": route.longest(launches_, route.leg())})
+    say(f"billed to your Cloud project: a session of two builds takes about {minutes} minutes of the phone, about {usual:.2f} dollars at Google's "
+        f"list price of {route.price:g} dollars a minute, and never more than {most:.2f}")
+    if most > route.max_dollars:
+        return say(f"no session starts: the limit of {route.max_dollars:g} dollars (--max-dollars) is below that")
+    say(f"the search stops before it costs more than {route.max_dollars:g} dollars (--max-dollars), about {int((route.max_dollars - most) / usual) + 1} sessions like this one")
 
 
 def outlook(case, registry, src, route, args, say=print):
@@ -219,8 +211,11 @@ def outlook(case, registry, src, route, args, say=print):
     if row:
         each = round((3 + 6 * args.turns) * route.leg() / 60) + 5
         text += (f"; a session of three builds takes about {each} minutes of the phone, so {low * each} to {high * each} minutes in all"
-                 + (f" (billed, {low * each * price():.0f} to {high * each * price():.0f} dollars)" if isinstance(route, routes.Ddp) else "") + f". A launch: {row.read()['estimate']['basis']}")
+                 + (f" (billed, {low * each * route.price:.0f} to {high * each * route.price:.0f} dollars)" if isinstance(route, routes.Ddp) else "") + f". A launch: {row.read()['estimate']['basis']}")
     say(text)
+    if row and isinstance(route, routes.Ddp) and high * each * route.price > route.max_dollars:
+        say(f"that can pass the limit of {route.max_dollars:g} dollars (--max-dollars): the search stops before a session that could take its cost past it, "
+            "and says what it has cost")
     if high > args.max_sessions or made[1] > args.max_builds:
         say(f"the limits are --max-sessions {args.max_sessions} and --max-builds {args.max_builds}: a walk that reaches one stops there, and "
             "the same command with a higher one goes on")
