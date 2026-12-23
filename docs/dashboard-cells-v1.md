@@ -366,8 +366,9 @@ text lines too, for the models that the phone names in `gpu_lines`. Only the lla
 their settings are downloaded and entered; a phone whose file the release does not have is left out of the line
 (`exclude-on=<phone>:release-without-this-phones-file`), and the others run it. A line that a phone has no time for in its week has
 `exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
-anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
-takes its beside lines out; the records stay.
+anchor or the regression alert (`render_dashboard.is_beside_capture`). When LiteRT-LM's pin moves to the
+release, `scripts/pin_bump.py` takes its beside lines out. For the other runtimes nothing does that: take them out in the commit
+that moves the pin. The records stay.
 
 ## Core AI arm (v3, 2026-10-08): the stock arm
 
