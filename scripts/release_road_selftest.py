@@ -2024,6 +2024,62 @@ def long_checks(w):
     assert w.beside() == 3
 
 
+def two_lengths(w, version):
+    """A long check and a short one that is red with VERSION's lines once `broken` is on main; how often the long one ran, and
+    what makes it the long one in the request that is there."""
+    ran = w.temp / "ran"
+    w.push({rr.WORKFLOW: WORKFLOW + f"""      - name: the long one
+        run: echo run >> {ran}
+      - name: the short one
+        run: |
+          test ! -e broken || ! grep -q "beside={version}" matrices/android.cells
+"""})
+
+    def by_length():
+        request = read(w.folder / "request/REQUEST.json")
+        for tree in request["checks"].values():
+            tree["took"] = [[step, 100 if step.startswith("echo run") else 1, 1] for step, *_ in tree["took"]]
+        put(w.folder, "request/REQUEST.json", request)
+    return lambda: ran.read_text().count("run"), by_length
+
+
+@case()
+def short_first(w):
+    """what each check took for the last release goes with the next one's preparation: red in a short one, it does not begin the long ones"""
+    ran, by_length = two_lengths(w, NEXT)
+    w.switch(beside_auto=True)
+    w.tick()
+    assert w.beside() == 3 and ran() == 3 and not (w.folder / "inputs/last.json").exists()
+    by_length()
+    w.push({"broken": ""})
+    next_out(w)
+    assert "the checks speak against the new lines" in w.tick(1)
+    later = w.folder.with_name(f"litert-lm-{NEXT}")
+    assert read(later / "inputs/last.json") == read(w.folder / "request/REQUEST.json")
+    checks = read(later / "request/REQUEST.json")["checks"]
+    assert checks["beside"]["new_failures"] == [f'test ! -e broken || ! grep -q "beside={NEXT}" matrices/android.cells'], checks
+    # the lines did not begin the long one; the pin moved did, and so did main beside it
+    assert ran() == 5 and not any(step.startswith("echo run") for step, *_ in checks["beside"]["took"]), (ran(), checks)
+    assert not [name for name in os.listdir(later / "request") if name.startswith("last")]       # and the older one is no part of it
+    # a damaged one costs the lengths alone
+    (w.folder / "request/REQUEST.json").write_text("{")
+    (later / "request/REQUEST.json").write_text("[]")
+    assert rr.Road(str(w.top)).last_checked() is None
+
+
+@case()
+def short_first_again(w):
+    """and what they took in a request goes with its checks on a main that moved"""
+    ran, by_length = two_lengths(w, NEW)
+    w.tick()
+    assert ran() == 3
+    by_length()
+    w.approve()
+    w.push({"broken": ""})
+    said = w.tick(1)
+    assert w.runs() == 2 and ran() == 3 and not w.beside() and "the checks speak against the new lines" in said, (ran(), said)
+
+
 @case()
 def damaged(w):
     """a preparation that was cut short, or that came back damaged, is started again and never used"""

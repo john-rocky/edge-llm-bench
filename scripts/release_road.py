@@ -250,6 +250,9 @@ def prepared(job, folder, bench, work, sh):
     checks on this base with it are in back/CHECKS.json) or "none" (nothing would run beside the pin: no request)."""
     name = f"{job['runtime']}-{job['version']}"
     back = os.path.join(folder, "back")
+    if os.path.isfile(os.path.join(folder, "last.json")):       # beside the new request, where version_trigger.last_lengths looks
+        os.makedirs(os.path.join(work, "whole", "last"))
+        shutil.copyfile(os.path.join(folder, "last.json"), os.path.join(work, "whole", "last", "REQUEST.json"))
 
     def trigger(out, *more):
         request = os.path.join(out, name, "REQUEST.json")       # its exit is 2 too when only another runtime could not be read
@@ -292,7 +295,8 @@ def prepared(job, folder, bench, work, sh):
         vt.git(scratch, "checkout", "-q", "--detach", job["base"])
         vt.git(scratch, "apply", "--index", patch)
         ref = vt.commit(scratch, f"{name} beside twins again")
-        results = vt.check_trees(scratch, {"base": job["base"], "beside": ref}, Path(work), result, job["at_once"])
+        results = vt.check_trees(scratch, {"base": job["base"], "beside": ref}, Path(work), result, job["at_once"],
+                                 vt.last_lengths(Path(work) / "whole"))
         checks = dict(base=job["base"], patch=job["approved"], without=results["base"], beside=results["beside"])
         write(str(result / "CHECKS.json"), checks)
         hand_over(result)
@@ -859,8 +863,23 @@ class Road:
             write(os.path.join(new, "upstream.json"), upstream)
             write(os.path.join(new, "programs.json"), {PROGRAM_PINS[p]: entries for p, entries in rel.state.get("programs", {}).items() if entries})
             write(os.path.join(new, "day.json"), time.strftime('"%F"\n'))
+            last = self.last_checked()
+            if last:
+                shutil.copyfile(last, os.path.join(new, "last.json"))
             os.rename(new, folder)
         return folder
+
+    def last_checked(self):
+        """The newest request here whose checks say how long each took, or None: the short ones run first in the next preparation."""
+        found = []
+        for rel in self.releases():
+            path = os.path.join(rel.request_dir, "REQUEST.json")
+            try:
+                if any(isinstance(tree, dict) and tree.get("took") for tree in read(path)["checks"].values()):
+                    found.append((os.path.getmtime(path), path))
+            except (OSError, ValueError, KeyError, AttributeError, TypeError):
+                continue            # none yet, or damaged: a length is a help, and never worth a preparation
+        return max(found)[1] if found else None
 
     def scope(self, rel):
         """What REL's request is for (version_trigger.py --on), None for everything that can run it. Where the switch stands for the phones,
@@ -907,6 +926,9 @@ class Road:
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
             for n in ("index.json", "upstream.json", "lengths.json", "programs.json"):
                 shutil.copyfile(os.path.join(folder, n), os.path.join(tmp, n))
+            last = os.path.join(rel.request_dir, "REQUEST.json") if approved else os.path.join(folder, "last.json")
+            if os.path.isfile(last):
+                shutil.copyfile(last, os.path.join(tmp, "last.json"))
             shutil.copyfile(os.path.abspath(__file__), os.path.join(tmp, "road.py"))
             write(os.path.join(tmp, "job.json"), job)
             run = f"{rel.name}-{tip[:12]}-{sha(b''.join(open(os.path.join(tmp, n), 'rb').read() for n in sorted(os.listdir(tmp))))[:12]}"
