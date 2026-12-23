@@ -239,6 +239,16 @@ def week_cases(nr):
        "records of a sitting that still runs are not a done week")
 
 
+def forecast_now_cases(nr):
+    """What the checks beside the forecast ask it about a device: with no time named it is the week of now."""
+    w = Week(nr, files=3)
+    probes = nr.Probes(w.save())
+    week = nr.Forecast(w.schedule, nr.known_now(), probes, at(0))
+    ok(week.today["p1"] == nr.job.schedule_at(w.schedule, at(0))["devices"]["p1"], "the device as a sitting that begins now runs it")
+    ok(week.week_cells("p1") and week.week_cells("p1") == week.week_cells("p1", at(0)), "its lists, no time named: those of now")
+    ok(week.left("p1", at(0)) == week.left("p1", at(0), at(0)), "what is left of them, no time named: as of now")
+
+
 def for_now_case(nr):
     """A change of the week for some days (schedule.json for_now) counts by the time a night begins."""
     w = Week(nr, files=3)
@@ -2577,7 +2587,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

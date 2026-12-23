@@ -1192,8 +1192,14 @@ class Forecast:
         change for some days (schedule.json for_now) whose nights are over."""
         return {f: t for at in (datetime.datetime.min, datetime.datetime.max, self.now) for f, t in self.week_cells(key, at).items()}
 
-    def week_cells(self, key, at):
-        """{cells file: tag} of the device's week for a firing at `at`, in its order."""
+    @property
+    def today(self):
+        """{device: its entry of the schedule} as a sitting that begins now runs it."""
+        return job.schedule_at(self.schedule, self.now)["devices"]
+
+    def week_cells(self, key, at=None):
+        """{cells file: tag} of the device's week for a firing at `at` (now), in its order."""
+        at = at or self.now
         dev = job.schedule_at(self.schedule, at)["devices"][key]
         parts = job.device_parts(dev)
         if parts:
@@ -1202,8 +1208,9 @@ class Forecast:
         files = [h["cells"] for h in dev.get("split") or []] or [dev.get("cells") or self.schedule["cells"]]
         return {f: job.run_tag(f, extras) if dev.get("split") or f in extras else "set" for f in [*files, *extras]}
 
-    def left(self, key, monday, at):
-        """{cells file: tag} of the runs with no admitted session since `monday`, of those the week holds at `at`."""
+    def left(self, key, monday, at=None):
+        """{cells file: tag} of the runs with no admitted session since `monday`, of those the week holds at `at` (now)."""
+        at = at or self.now
         schedule, cells = job.schedule_at(self.schedule, at), self.week_cells(key, at)
         dev = schedule["devices"][key]
         parts = job.device_parts(dev)
