@@ -249,8 +249,12 @@ class MacTest(SetupCase):
                 (TimeoutError("timed out"), ("timed out", "check the network"))):
             with self.subTest(error=error):
                 self.server[self.url] = error
-                self.assert_stops(self.setup_mac(), *words)
+                with patch.object(sys, "platform", "darwin"):
+                    self.assert_stops(self.setup_mac(), *words)
                 self.nothing_there()
+        error = URLError(ssl.SSLCertVerificationError(1, "certificate verify failed"))
+        with patch.object(sys, "platform", "linux"):
+            self.assertIn("sudo apt install ca-certificates), then run ./bench setup again.", bench_setup.network_reason(error, "a.whl", "./bench setup"))
 
     def test_no_disk(self):
         with patch.object(shutil, "disk_usage", return_value=shutil._ntuple_diskusage(10, 10, 0)):

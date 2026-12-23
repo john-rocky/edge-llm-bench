@@ -85,6 +85,9 @@ def network_reason(exc, name, again):
                 f"run {again} again in a few minutes")
         return f"The server answered {exc.code} for {name}: {what}."
     reason = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(reason, ssl.SSLCertVerificationError) and sys.platform.startswith("linux"):
+        return (f"This computer cannot check web certificates: install its package ca-certificates (Ubuntu, Debian: sudo apt install "
+                f"ca-certificates), then run {again} again.")
     if isinstance(reason, ssl.SSLCertVerificationError):
         return (f"This Python ({sys.executable}) cannot check web certificates. Use the one macOS brings: "
                 f"/usr/bin/python3 {again}")
