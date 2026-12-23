@@ -1579,15 +1579,19 @@ def main(argv=None):
         store(os.path.join(campaign_dir, "ddp", f"plan-{s['index']}.json"), stored_plan(s), args)
         store(os.path.join(campaign_dir, "ddp", f"request-{s['index']}.json"), s["request"], args)
     executor_fn = EXECUTORS[args.executor]
-    failed = 0
+    ended = []
     for s, session in executor_fn(p, campaign_dir, args):
         written, notes = record.write_session(s, session, campaign_dir, out_dir)
         for line in notes:
             print(line)
-        failed += sum(1 for _, clean in written if not clean)
-    print(f"\ncampaign dir: {campaign_dir}")
-    return 1 if failed else 0
+        ended += [clean for _, clean in written]
+    print(f"\ncampaign dir: {campaign_dir}", flush=True)
+    if all(ended):
+        return 0
+    print(f"error: {ended.count(False)} of {len(ended)} runs did not end well: {os.path.join(out_dir, 'FAILURES.txt')} names them", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)     # in a file too, the reason of a stop is the last line
     sys.exit(main())

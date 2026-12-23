@@ -2789,10 +2789,11 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     gcloud_for = glog + ".for"
 
     def asked(argv, **given):
-        """-> (exit code, what was printed, gcloud's calls with the project they were for, the paths asked of the service)."""
-        n_calls, n_urls = len(open(gcloud_for).read().splitlines()), len(st["urls"])
-        rc_, printed_ = run_driver([cells] + argv + bare, dict(env, **given))
-        return rc_, printed_, open(gcloud_for).read().splitlines()[n_calls:], st["urls"][n_urls:]
+        """-> (exit code, what was printed, errors last, gcloud's calls with the project they were for, the paths asked of the service)."""
+        n_calls, n_urls, errors = len(open(gcloud_for).read().splitlines()), len(st["urls"]), io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            rc_, printed_ = run_driver([cells] + argv + bare, dict(env, **given))
+        return rc_, printed_ + errors.getvalue(), open(gcloud_for).read().splitlines()[n_calls:], st["urls"][n_urls:]
     with patch.dict(os.environ), patch.object(run_ddp, "model_file", fake_model):
         for name in PAYING:
             os.environ.pop(name, None)
@@ -2812,6 +2813,9 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        and PROJECT not in said5,
        f"BENCH_CLOUD_PROJECT alone: the first line says so, the session is POSTed to it, in gs://<project>-devicerun, and what is not "
        f"printed on a terminal names neither (rc {rc5}, {out5}, {[x for x in said5.splitlines() if PROJECT in x][:3]})")
+    last5, listed5 = said5.splitlines()[-1], os.path.join(raw_root, "selftest-ddp-exported-android", "app-path-android", "FAILURES.txt")
+    ok(rc5 == 1 and re.fullmatch(r"error: [1-9]\d* of [1-9]\d* runs did not end well: (.*) names them", last5) and listed5 in last5
+       and os.path.isfile(listed5), f"runs that did not end well: the last line counts them and names the file that lists them ({last5!r})")
     ok(any(" storage cp " in c for c in calls5) and all(c.startswith(PROJECT + " ") and " config " not in c for c in calls5)
        and urls5 and all(u.startswith(f"/projects/{PROJECT}/") for u in urls5),
        f"gcloud set to another project: each of its {len(calls5)} calls and of the {len(urls5)} questions to the service is for the named one "

@@ -23,7 +23,9 @@ device — every failure it reports comes with the command that fixes it. A
 `matrix` invocation whose platform filter matches zero cells now refuses
 loudly instead of rebuilding the summary and looking like a capture, and one
 that fails before it records anything (no phone, no program) leaves the
-summary and `LEADERBOARD.md` as they are.
+summary and `LEADERBOARD.md` as they are. With `--ddp` the last line of a run
+that failed is its reason; what it had recorded before that is in the summary
+and in `LEADERBOARD.md`.
 
 - Cell files: `matrices/*.cells` (grammar: `matrices/README.md`). CI validates
   them (`cells-valid`).
