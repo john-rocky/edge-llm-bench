@@ -86,6 +86,8 @@ one `[Start thinking]` (76 on the flat build, b8999 and b11721; 30 on the b11469
 Since then a Gemma 4 GGUF row passes the template variable on both builds, its records carry
 `conditions.thinking` `false` and every other llama.cpp prompt row `"template-default"`; the cells it
 re-measures are in `docs/dashboard-cells-v1.md` "Android llama.cpp Gemma 4 thinking (2026-10-19)".
+Rows whose records name a counted pass (`conditions.countedPass`) run `llama-server`, which makes the second pass that
+counts (§2), and the same template variable goes into the request (`parsers.llama_server_request`).
 
 ## 2. Cold and warm runs are reported separately  <!-- slug: cold-warm-split -->
 
@@ -111,7 +113,9 @@ fixed, and a table meant to be checked against official cards must be warm.
 Every number of a cell reads one regime (2026-11-06): decode, prefill and TTFT alike are
 medians over the runs of the regime the cell headlines (`render_leaderboard.headline_regime`: cold
 for a text task on Android, warm on Mac and iPhone, warm for a protocol cell whose
-session has warm runs, and on Windows warm for a text task whose launches make four passes or more, see below). Until then prefill and TTFT pooled both regimes, and a cell whose cold and
+session has warm runs, on Windows warm for a text task whose launches make four passes or more, see below, and on Android
+for one whose records name the second pass of their launch as the one that counts, `conditions.countedPass`:
+`methodology/android.md`, "Regimes"). Before that day prefill and TTFT pooled both regimes, and a cell whose cold and
 warm prefill read apart moved with the mix of its runs: the Pixel 11 Pro's Qwen3 0.6B CPU
 long-context-1024 cell read 168.6 and then 119.3 tok/s in two sittings (a first-ever cold run left
 the first pool; one warm run read like a cold one in the second) where cold against cold read
@@ -256,8 +260,8 @@ that passed every timing check.
   number stands with the reason beside it, in no order (a loop, or a reply off the question).
 - The screen is lexical: PASS means on the subject, not correct. A FAIL on a text a person
   reads as a good answer is a defect of the screen, fixed in `parsers.py` — never a reason to
-  quote the rate. LiteRT-LM's short chats and llama-cli on the GPU and the NPU
-  are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
+  quote the rate. Android's launches of two passes are checked pass by pass. LiteRT-LM's short chats and llama-cli on the GPU and
+  the NPU are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
   chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. On the Mac and the iPhone the cell
   gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
 - **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
@@ -326,10 +330,12 @@ included), so the rule reads where the engine was allowed to run instead of assu
 launch mask (the capped records are kept as
 `results/raw/2026-10-07-dashboard-v1-pixel8a-a-llama-retake*-android/**/*.json.quarantine-cpu-cap`).
 
-- Before each launch the Android runner (`android/bench/run_cell.py`) waits up to
-  `CPUCAP_WAIT` s (default 300) for every cpufreq policy's `scaling_max_freq` to equal its
-  `cpuinfo_max_freq`; when the wait runs out the launch runs anyway and carries the flag
-  `cpu-capped-at-start` (and a line in `THERMAL_GATE.txt`), as the thermal gate does.
+- Before each launch on the CPU the Android runner (`android/bench/run_cell.py`) waits up to
+  20 minutes for every cpufreq policy's `scaling_max_freq` to be back at 95 % of its
+  `cpuinfo_max_freq` or more; when the wait runs out the launch runs anyway and carries the flag
+  `cpu-capped-at-start` (and a line in `THERMAL_GATE.txt`), as the thermal gate does, and no order
+  is read from its number (§16). `conditions.clockWait` says how long it waited. A GPU or NPU launch
+  waits 5 minutes at most (`CPUCAP_WAIT`) for the whole of the maximum.
 - During the launch the on-device sampler reads every policy's `scaling_max_freq` with the
   engine's RSS (every 0.5 s) and the engine's `Cpus_allowed_list`. The record carries each
   policy's lowest read beside its hardware maximum and CPUs
@@ -549,7 +555,9 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
 - The CPU cap of a run (cpu-cap-rule) is read over the whole launch: on a record of five repetitions the fall it states
   can lie after the counted one.
 - The spread gate (`scripts/cell_gate.py`, 5 %, one re-run) reads the generation rate of the record, so the counted
-  repetition. It does not read the prompt rate.
+  repetition. It does not read the prompt rate. A phone's CPU cells are not under its 5 %: their clock alone spreads the
+  launches by 15 to 30 %, and a re-run as one block no longer alternates with the engine beside it. They run again only
+  when a launch falls to half the level of the others (`COLLAPSE`).
 - Not under this rule: the Mac and iPhone rows (four passes in one process on one loaded engine, the first reported as
   cold, the median of the others, for every runtime of the app). For LiteRT-LM this holds since 2026-12-23, harness stamp
   `+litert-one-engine`: the app loads the model once with the forced token counts and opens a new conversation for each
@@ -593,7 +601,7 @@ between them.
   |---|---|---|
   | `first pass` | nothing | Android and Windows: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
   | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: llama-cli (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
-  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
+  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; the second pass of an Android text launch of LiteRT-LM or llama.cpp (the one that counts, `conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
   | `new engine in a used process` | passes of the task's length, each on an engine object of its own | LiteRT-LM's `native-benchmark` runs 2 to N on the Mac and the iPhone without that stamp (`benchmark()` loads the model for every call) |
 
   Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the

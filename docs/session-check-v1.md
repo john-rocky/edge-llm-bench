@@ -61,7 +61,8 @@ run, or dirs that are not this checkout's to change). 77 dirs take about
 - **The reply of each run** — `outputSample` (Apple); the stored `*.decoded.txt` (Android
   context-prompt launches); else read out of the run's engine log: `litert_lm_main` short-chat
   between its `input_prompt:` line and `BenchmarkInfo:`, `litert_lm_advanced_main` through
-  `android/bench/parsers.litert_reply`, llama-cli after its prompt echo and backspace spinner up
+  `android/bench/parsers.litert_reply`, a launch of two passes from its records' own `*.decoded.txt`
+  (one per pass), llama-cli after its prompt echo and backspace spinner up
   to `[ Prompt: … ]` (else `parsers.llama_cli_reply`), ONNX Runtime GenAI between
   `[OUTPUT BEGIN]` and `[OUTPUT END]`. Protocol cells (`native-benchmark-*`, benchmark mode)
   decode no text and have none. A Mac / iPhone text cell's replies go into the text screen

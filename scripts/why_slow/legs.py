@@ -23,6 +23,7 @@ from rows import ROOT, CannotProfile
 
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
+import phone_settings  # noqa: E402
 import run_cell  # noqa: E402
 import run_ddp  # noqa: E402
 
@@ -46,6 +47,7 @@ def side_of(record, label=None, engine=None):
     context = record.get("conditions", {}).get("contextTokens")
     return {"label": label or f"{record['runtime']} {tag}", "arm": record["runtime"], "runtime": runtime, "backend": backend,
             "ynnpack": ynnpack, "engine": tag, "modelId": record["model"]["id"], "repo": record["model"].get("hfRepoId"), "file": raw_file(record),
+            "phone": (record.get("device") or {}).get("modelIdentifier"),
             "modelSha256": record["model"].get("sha256"), "modelBytes": record["model"].get("bytes"), "task": record["task"],
             "context": context if isinstance(context, int) else None,
             "cores": record.get("conditions", {}).get("cpuAffinity"),
@@ -164,7 +166,8 @@ def make(sides, mask, cool, limit, budgets, functions=True, controls=1):
         folder = f"{DEVICE_ROOT}/{side['key']}"
         suffix = f"-{phase}" if phase else f"-{tokens}" if kind == "timers" else ""
         out.append({"name": f"{n:02d}-{kind}-{side['key']}{suffix}", "kind": kind, "side": side["key"], "phase": phase,
-                    "tokens": tokens, "dir": folder, "cool": cooldown, "limit": limit, "mask": mask or "none",
+                    "tokens": tokens, "dir": folder, "cool": cooldown, "limit": limit,
+                    "mask": phone_settings.cpu_mask(side["runtime"], side.get("phone"), mask) or "none",
                     "env": "LD_LIBRARY_PATH=.", "link": f"{side['modelDevice']}={side['modelName']}", "command": command})
 
     for side in sides:

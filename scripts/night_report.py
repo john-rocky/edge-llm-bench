@@ -237,6 +237,10 @@ PASSED = ((re.compile(r"skipped, too little free space on the phone \(needs a hu
 OWN_SITTING = re.compile(r"a (dashboard )?sitting (is running|started) on it \(pid")      # the job's words for a phone another firing of it has
 SKIPPED = re.compile(r"skipped, side build not on the phone: ([^;]+)")
 NOT_HERE = re.compile(r"left out, model file not here: ([^;]+)")       # dashboard_job.no_file_words
+# the rows of a run that ended ok without them, because the tool they start is not on the phone (dashboard_job.ROWS_LEFT_OUT); nights
+# until that needs a person: the evening step sends what this Mac has
+ROWS_LEFT_OUT = re.compile(re.escape(job.ROWS_LEFT_OUT) + r": ((?:\S+ \([^()]*\)(?:, )?)+)")
+ROWS_NIGHTS = 2
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
 NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
 # `step`: the one command to type next, whole, with its folder; or "no command: look at <file>". `then`: what follows on it.
@@ -946,6 +950,12 @@ def passed_over(words):
         m = rx.search(words)
         out.update({x.strip(): (why, nights) for x in re.sub(r" \([^)]*\)", "", m.group(1)).split(", ")} if m else {})
     return out
+
+
+def rows_left_out(words):
+    """[(run's tag, row, the tool it lacks)] of a sitting's ledger line: the rows its lists ran without."""
+    m = ROWS_LEFT_OUT.search(words)
+    return [(tag, *row.split(" needs ", 1)) for tag, rows in re.findall(r"(\S+) \(([^()]*)\)", m.group(1)) for row in rows.split("; ")] if m else []
 
 
 def files_wanted(rows, cut):
@@ -2232,6 +2242,20 @@ def build(schedule, now, probes, before=None, earlier=None):
                                         f"free space on {k}: model copies no weekly list names go first"))
             elif n:
                 stopped.append(f"{k} left out {words}: {why}; a person is called when it was planned for {need} of them, or when no night of the week is left for it")
+    # rows a list ran without: a line for each, so that no list gets shorter in silence
+    for k in plan:
+        short = collections.defaultdict(set)
+        for r in (r for r in rows if r["device"] == k and r["started"] >= monday):
+            for said in rows_left_out(r["words"]):
+                short[said].add(r["started"])
+        for (tag, row, tool), got in sorted((x, got) for x, got in short.items() if max(got) >= cut):
+            n = len({t.date() for t in got})
+            words = f"{k} {tag}: {row} was not measured ({n} night{'s' if n > 1 else ''}): {tool} is not on the phone as android/engine-pins.json has it"
+            if n >= ROWS_NIGHTS:
+                findings.append(Finding(f"row:{k}:{tag}:{row}", True, words, look(f"logs/dashboard-job/{max(got):%F}-{k}.log"), tool,
+                                        "the build goes on the phone by hand: android/README.md, 'Side builds'"))
+            else:
+                stopped.append(f"{words}; the evening step sends it when this host has it; a person is called when it happens on {ROWS_NIGHTS} nights")
     # lists that were ended in the middle, twice
     for k in plan:
         stopped += second_try_cut(k, sessions, monday, cut)

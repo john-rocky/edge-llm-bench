@@ -260,10 +260,11 @@ set -- "${{@/#https:\\/\\/pypi.org/{here}/pypi.org}}"\nexec {shutil.which('curl'
         self.files[f"/api/repos/{path}"] = json.dumps(answer).encode()
 
     def llama(self, name, build, commit, assets=(*release_watch.LLAMA_ASSETS, "llama-{tag}-bin-ubuntu-x64.tar.gz",
-                                                 "llama-{tag}-bin-win-cpu-x64.zip"), sums=True):
+                                                 "llama-{tag}-bin-win-cpu-x64.zip"), sums=True, without=()):
         """A named release of llama.cpp and the build on its commit, with its Android archive -> {file in it: bytes}."""
         repo = "ggml-org/llama.cpp"
-        inside = {n: f"{build} {n}\n".encode() * 3000 for n in ("llama-bench", "llama-cli", "libggml-cpu-a.so", "README")}
+        inside = {n: f"{build} {n}\n".encode() * 3000
+                  for n in ("llama-bench", "llama-cli", "llama-server", "libggml-cpu-a.so", "README") if n not in without}
         out = io.BytesIO()
         with tarfile.open(fileobj=out, mode="w:gz") as tar:
             for file, data in inside.items():
@@ -405,6 +406,7 @@ def llama_builds(temp, root, prepare, case):
     entry = {"artifact": "llama-b300-bin-android-arm64.tar.gz",
              "llama_bench_sha256": hashlib.sha256(inside["llama-bench"]).hexdigest(),
              "llama_cli_sha256": hashlib.sha256(inside["llama-cli"]).hexdigest(),
+             "llama_server_sha256": hashlib.sha256(inside["llama-server"]).hexdigest(),
              "so_files": {"libggml-cpu-a.so": hashlib.sha256(inside["libggml-cpu-a.so"]).hexdigest()}}
 
     def find():
@@ -459,6 +461,19 @@ def llama_builds(temp, root, prepare, case):
         road(f"llama-{fault}", 10, only=())
         assert read(folder / "REQUEST.json")["beside"]["twins"] == 1
     case("a download that is damaged, cut, stuck or not there: no request, one line, LiteRT-LM's goes on, and the next run has it")
+    # the text tasks run llama-server: a build without it is left out, by name, and stops nobody else's
+    whole = dict(hub.files)
+    hub.llama("v1.3.0", "b300", "1" * 40, without=("llama-server",))
+    find()
+    said, folder = road("llama-no-server", 2, only=(), source=temp / "index.json")
+    failed = [ln for ln in said.strip().splitlines() if ln.startswith("failed: ")]
+    assert len(failed) == 1 and failed[0].startswith("failed: llama.cpp b300: no request") and \
+        "llama-b300-bin-android-arm64.tar.gz holds no llama-server" in failed[0], said
+    assert not folder.exists() and read(folder.parent / "litert-lm-v0.21.0/REQUEST.json")["beside"]["twins"] == 3
+    hub.files.clear()
+    hub.files.update(whole)
+    find()
+    case("a release without llama-server: no request, one line that names what is missing, LiteRT-LM's goes on")
     assert (new / "android/engine-pins.json").read_bytes() == before and git(new, "status", "--porcelain") == ""
     said, folder = road("llama-dry", version_trigger.NOTHING_TO_RUN, extra=("--no-download",))
     assert "1 no side build b300 in android/engine-pins.json" in said and not folder.exists()
@@ -1010,15 +1025,17 @@ if '--beside' in sys.argv:
             "(evening_send in ops/dashboard-v1/schedule.json) before the first night that runs one of these files there, "
             "checked against android/engine-pins.json. A person puts it there (android/README.md, \"Side builds\") only "
             "when logs/dashboard-job/<date>-<phone>-evening.log says "
-            "\"not run tonight, nothing sent for it: side build\" and why; the file waits for a later night then. "
-            "A phone that has a folder of that name with other files in it keeps it, and the file stays out there every "
+            "\"not run tonight, nothing sent for it: side build\", or \"rows left out tonight\" when the file has other "
+            "rows too, and why; those rows wait for a later night then. "
+            "A phone that has a folder of that name with other files in it keeps it, and the rows stay out there every "
             "night until a person removes the folder, /data/local/tmp/llmbench/engines/<build>; the next evening sends the "
             "build. That log then says \"never written over\", or only \"its side build is there by name\" when the model "
             "files are all there; the night's log names what differs. A file "
             "the phone has already run this week runs there again from Monday"]
         # the words the request sends a person to are the ones the evening step logs
         job = (SCRIPTS / "dashboard_job.py").read_text(encoding="utf-8")
-        for words in ("not run tonight, nothing sent for it: side build", "never written over", "its side build is there by name"):
+        for words in ("not run tonight, nothing sent for it: side build", "rows left out tonight", "never written over",
+                      "its side build is there by name"):
             assert words in job, words
         assert "On the devices, after the word:\n- Android (phone), after the push: nothing by hand." in (
             folder / "SUMMARY.md").read_text()

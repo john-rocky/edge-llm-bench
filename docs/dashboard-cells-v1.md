@@ -1278,7 +1278,11 @@ below). Since 2026-10-08 a protocol cell headlines the protocol's regime
 first use) on every platform and for every arm: the warm median wherever the session has warm
 runs, with the session's cold first-call median beside it (`cold_tps`), and the cold median only
 where the session has none — the LiteRT-LM protocol sittings before 2026-10-08 made one call per
-launch. The text tasks keep their platform's regime (warm on the Apple lanes, cold on Android).
+launch. The text tasks keep their platform's regime (warm on the Apple lanes, cold on Android), except that an
+Android cell whose records name the second pass of their launch as the one that counts (`conditions.countedPass`)
+reads it, `(warm)`, with the first pass beside it (`cold_tps`, `cold_prefill_tps`,
+`cold_ttft_ms`). `start_to_first_word_ms` is the wall clock from the start of the program to the first word of the
+first pass. Where no second pass is valid the cell has no number and says so.
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
 than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the

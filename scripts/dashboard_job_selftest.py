@@ -162,6 +162,13 @@ def main(argv):
                 if p in have:
                     print(p)
             return 0 if all(p in have for p in paths) else 1
+        elif cmd.startswith("[ -x "):
+            gone = os.path.join(STATE, "not-there.txt")
+            if os.path.exists(gone) and cmd.split()[2] in open(gone).read().split():
+                print("LACKS")
+            other = os.path.join(STATE, "server-sha256.txt")
+            if "sha256sum" in cmd and os.path.exists(other):
+                print(open(other).read().strip() + "  " + cmd.split()[2])
         elif cmd.startswith("dumpsys power"):
             print("  mWakefulness=Awake")
         elif "scaling_max_freq" in cmd:
@@ -646,7 +653,7 @@ def set_up():
 
     import dashboard_job as dj
     read_rows_once(dj)
-    dj.executorch_parsers()     # read from ROOT once a process, before a case has a ROOT of its own
+    dj.phone_runner()       # loaded once a process, before a case sets an environment of its own
     # the per-device job locks live under LOG_DIR; keep the selftest's probes and
     # its held lock inside the temp dir, never under logs/dashboard-job
     dj.LOG_DIR = os.path.join(tmp, "logs")
@@ -1463,7 +1470,8 @@ def choice_cases(tmp, dj, state):
                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf",
                       "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=gpu "
                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf")
-    tool = "/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-cli"
+    snap = "/data/local/tmp/llmbench/engines/b11469-snapdragon"
+    tool = f"{snap}/bin/llama-server"       # a text row's two passes run in it
     sched = {"anchors": "matrices/anchors.cells", "cells": half}
     s26 = {"platform": "android", "display": "Fake S", "identifier": "FakeS", "serial": "FAKE-S",
            "cpu_mask": "", "hold": os.path.join(tmp, "hold_s"), "storage_gb_full": 100,
@@ -1524,6 +1532,67 @@ def choice_cases(tmp, dj, state):
     except dj.NotReady as e:
         ok("side build not on the phone" in str(e),
            f"a --cells retake of a side-build file whose build is absent: device not ready ({e})")
+
+    # the folder of a build laid before its text rows ran in llama-server: it has the other tools, not that one
+    with open(engines, "w") as fh:
+        fh.write(f"{snap}\n{snap}/bin/llama-cli\n{snap}/bin/llama-bench\n")
+    text_row = ("android llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 backend=npu "
+                "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048")
+    mixed = cells_file("mixed-android-s26.cells", anchor, text_row,
+                       "android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=npu "
+                       "engine-build=b11469-snapdragon file=Qwen3-0.6B-Q4_K_M.gguf",
+                       "android llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=Qwen3-1.7B-Q4_K_M.gguf")
+    s26["extra_cells"][0]["cells"], needs = mixed, "engines/b11469-snapdragon/bin/llama-server"
+    code, reason, text = plan()
+    s26["extra_cells"][0]["cells"] = side
+    lacks = f"llama.cpp npu unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256 needs {needs}"
+    ok(code == dj.EXIT_OK and matrix_line(text, half, f"{weekly_base}-h1") and any(
+        f"bench matrix {mixed} --platform android --campaign {weekly_base}-npu " in ln
+        and f"BENCH_TOOLS_NOT_THERE='{tool}'" in ln for ln in text.splitlines())
+       and f"side build not on the phone for {mixed}: {tool} ({dj.NO_TOOL_THERE}) — these rows are left out, the others run: {lacks}\n"
+       in text and reason == f"ok; rows left out, side build not on the phone: npu ({lacks})",
+       f"a folder without llama-server: its text row alone is left out, by name and with the tool it lacks; the list runs "
+       f"({reason!r})")
+    code, reason, text = plan()
+    ok(f"skipping {side}: side build not on the phone ({tool} ({dj.NO_TOOL_THERE});" in text and not matrix_line(
+        text, side, f"{weekly_base}-npu"), f"a list of nothing but such rows does not start ({reason!r})")
+    os.remove(engines)
+    # the flat build, which the anchor runs in too
+    gone = os.path.join(state, "not-there.txt")
+    with open(gone, "w") as fh:
+        fh.write("/data/local/tmp/llmbench/llama-server\n")
+    try:
+        reason = f"it ran: {plan()[1]}"
+    except dj.NotReady as e:
+        reason = str(e)
+    finally:
+        os.remove(gone)
+    ok(reason.startswith("/data/local/tmp/llmbench/llama-server is not on the phone"),
+       f"a phone without the flat build's llama-server is not ready, before anything runs ({reason!r})")
+    # nor is one with the file of another release there, as a phone keeps it when only some files are pushed again
+    pins, bytes_of = dj.phone_runner().load_pins(), os.path.join(state, "server-sha256.txt")
+    pinned = pins["android_pins"]["llama.cpp"]
+    for is_, ready in (("d" * 64, False), (pins["llama.cpp"][pinned]["llama_server_sha256"], True)):
+        with open(bytes_of, "w") as fh:
+            fh.write(is_)
+        try:
+            reason = f"it ran: {plan()[1]}"
+        except dj.NotReady as e:
+            reason = str(e)
+        finally:
+            os.remove(bytes_of)
+        ok(reason.startswith(f"/data/local/tmp/llmbench/llama-server is not the one of {pinned} (its sha256 begins with dddddddddddd, ")
+           is not ready, f"the llama-server of another release: not ready, the pinned one: ready ({reason[:200]!r})")
+    # what the runner does with it, and what the job reads there for a later set of runs of the week
+    raw = os.path.join(tmp, "left-out", "results", "raw")
+    ran = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_campaign.py"),
+                          cells_file("left-out-android.cells", text_row)], capture_output=True, text=True,
+                         env=dict(os.environ, BENCH_TOOLS_NOT_THERE=tool, BENCH_RAW_ROOT=raw, CAMPAIGN="left-out",
+                                  BENCH_ANDROID_SERIAL="FAKE-S", BENCH_LOCK_DIR=tmp))
+    with mock.patch.object(dj, "ROOT", os.path.join(tmp, "left-out")):
+        left_out = dj.gate_deferred("results/raw/left-out")
+    ok(ran.returncode == 0 and [(d["verdict"], d["row"]) for d in left_out] == [("NO_TOOL", text_row)],
+       f"the runner starts no such row and leaves it to a later set of runs of the week, as written ({left_out}; {ran.stderr[-300:]!r})")
 
     print("--- free space: a run file with no measured floor (a --cells file) needs room for the copies it "
           "still pushes plus PUSH_HEADROOM_GB; short of it, the copies no file of the device uses go when that makes "
@@ -1623,8 +1692,22 @@ def choice_cases(tmp, dj, state):
         "/data/local/tmp/llmbench/engines/chat-gpu/litert_lm_advanced_main",
         "/data/local/tmp/llmbench/engines/main-20260821-selfbuilt/litert_lm_advanced_main"]
        and dj.side_build_tools(half) == [] and dj.side_build_tools(side) == [tool],
-       "the tool each side-build row launches: llama-bench for a native benchmark, llama-cli for a "
-       "prompt, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
+       "the tool each side-build row launches: llama-bench for a native benchmark, llama-server for the two passes of a "
+       "text, advanced_main for LiteRT-LM CPU, GPU and NPU; none for an excluded row or a file without side builds")
+    started, asked = {}, {}
+    import run_campaign
+    for cells in sorted(glob.glob(os.path.join(ROOT, "matrices", "dashboard-*android*.cells"))):
+        for c, path in dj.phone_tools(cells):
+            if path and c["runtime"] in ("llama.cpp", "litert-lm", "executorch") and c["opts"].get("file"):
+                try:
+                    binary = run_campaign.planned_command(c)[1]
+                except SystemExit:      # a row the runner refuses before any launch
+                    continue
+                key = c["runtime"], os.path.basename(binary)
+                started[key] = started.get(key, 0) + 1
+                asked[key] = asked.get(key, 0) + (os.path.basename(path) == os.path.basename(binary))
+    ok(started == asked and ("llama.cpp", "llama-server") in started,
+       f"every row of the dashboard's phone lists: the tool the job looks for is the one the runner's command starts ({asked})")
     et = cells_file("et-android-x.cells",
                     "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf",
                     "android executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat "
@@ -2538,7 +2621,7 @@ def hold_estimate_cases(tmp, dj):
     try:
         state = os.path.join(tmp, "state")
         with open(os.path.join(state, "engines.txt"), "w") as fh:
-            fh.write("/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-cli\n")
+            fh.write("/data/local/tmp/llmbench/engines/b11469-snapdragon/bin/llama-server\n")
         cells_dir = os.path.join(tmp, "cells")
         sched = {"anchors": "matrices/anchors.cells", "cells": os.path.join(cells_dir, "set-android-h1.cells")}
         dev = {"platform": "android", "display": "Fake S", "identifier": "FakeS", "serial": "FAKE-S",
@@ -5491,7 +5574,7 @@ class NightBench:
         for model, gb in models:
             file = model.split("/")[1] + ".litertlm"
             self.hub[(model, file)] = self.blob(file, gb)
-            rows.append(f"android litert-lm {model} short-chat backend=cpu file={file}")
+            rows.append(f"android litert-lm {model} short-chat backend=cpu file={file}" + " anchor=1" * (name == "anchors"))
         path = os.path.join(self.base, f"night-android-{name}.cells")
         with open(path, "w") as fh:
             fh.write("\n".join(rows) + "\n")
@@ -6384,10 +6467,11 @@ def side_build_cases(tmp, dj):
     gpu, cpu = files_of(GPU), files_of(CPU)
     pin(GPU, gpu)
     pin(CPU, cpu)
-    snap = {f"{d}/{n}": f"{SNAP} {n}".encode() for d, n in (("bin", "llama-cli"), ("bin", "llama-bench"), ("lib", "libllama.so"),
-                                                            ("lib", "libmtmd.so"))}
+    snap = {f"{d}/{n}": f"{SNAP} {n}".encode() for d, n in (("bin", "llama-cli"), ("bin", "llama-bench"), ("bin", "llama-server"),
+                                                            ("lib", "libllama.so"), ("lib", "libmtmd.so"))}
     pins["llama.cpp"][SNAP] = {"llama_cli_sha256": sha(snap["bin/llama-cli"]), "so_files": {
-        "libllama.so": sha(snap["lib/libllama.so"])}, "llama_bench_sha256": sha(snap["bin/llama-bench"])}
+        "libllama.so": sha(snap["lib/libllama.so"])}, "llama_bench_sha256": sha(snap["bin/llama-bench"]),
+        "llama_server_sha256": sha(snap["bin/llama-server"])}
 
     def names(cells, *rows):
         """The cells file with a side-build row of each (engine, backend, label) beside its own rows."""
@@ -6462,11 +6546,30 @@ def side_build_cases(tmp, dj):
        f"side build: a pending retake gets the build it launches, first of the night's; one whose build cannot be had is "
        f"named and leaves the evening to the week's runs ({r_none}; {sent})")
 
-    # --- one that is there with another library: never written over, its lists skipped, in the evening and at night
+    # --- one that is there with another library: never written over. A list with other rows gets their files and runs them
     lib = os.path.join(phone.dir, "engines", GPU, "libGpu.so")
     with open(lib, "wb") as fh:
         fh.write(b"another library")
     names(nb.b)
+    for f in [f for f in phone.files if "_a1" in f]:
+        del phone.files[f]
+    code, sent, said = step(phone)
+    row = f"litert-lm gpu m/a1 short-chat needs engines/{GPU}/litert_lm_advanced_main"
+    ok(code == dj.EXIT_OK and sent == A[:1] and open(lib, "rb").read() == b"another library"
+       and f"a: every copy on the phone; rows left out, side build not to be had tonight: {row}" in said,
+       f"side build: one with a wrong library costs its own row, named with its tool, not the list ({sent}; {said[-500:]!r})")
+    nb.stage(nb.a, nb.b, nb.x)
+    night = evening.replace(hour=2) + datetime.timedelta(days=1)
+    with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", bins):
+        out, made = nb.sit(night, android_side_builds_missing=real_missing)
+    ok(made == ["anchors", "a", "b", "x"] and f"rows left out, side build not on the phone: a ({row})" in str(out),
+       f"side build: at night the list runs without that row, and the ledger's reason names it ({made}; {str(out)[:400]})")
+
+    # a list of nothing but such rows is skipped, in the evening and at night
+    with open(nb.a) as fh:
+        both = fh.read()
+    with open(nb.a, "w") as fh:
+        fh.writelines(ln + "\n" for ln in both.splitlines() if "engine-build=" in ln)
     for f in [f for f in phone.files if "_b1" in f or "_a1" in f]:
         del phone.files[f]
     code, sent, said = step(phone)
@@ -6477,7 +6580,6 @@ def side_build_cases(tmp, dj):
     ok("expected tonight from 02:00: a, b, x;" in said and "expected tonight from 02:00 now: b, x\n" in said,
        f"side build: a run that will be skipped for its build gives its hours to the next ones ({said[-600:]!r})")
     nb.stage(nb.a, nb.b, nb.x)
-    night = evening.replace(hour=2) + datetime.timedelta(days=1)
     with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", bins):
         out, made = nb.sit(night, android_side_builds_missing=real_missing)
         wrong = nb.said.getvalue()
@@ -6488,12 +6590,28 @@ def side_build_cases(tmp, dj):
        and made2 == ["anchors", "a", "b", "x"],
        f"side build: the start check reads the files too once the phone is held: the list whose build has a wrong library is "
        f"skipped, the others run; with the right library all run ({made}; {made2}; {str(out)[:200]})")
-    os.unlink(os.path.join(phone.dir, "engines", GPU, "litert_lm_advanced_main"))
+
+    # --- a folder laid before its rows began to start another tool: it gets the files it lacks, those that are there stay
+    lacking = os.path.join(phone.dir, "engines", GPU, "litert_lm_advanced_main")
+    marker = os.path.join(phone.dir, "markers", f"m.gpu.{GPU}.sidecache.cachebuilt")
+    open(marker, "w").close()
+    os.unlink(lacking)
+    with open(lib, "wb") as fh:
+        fh.write(b"another library")
     code, sent, said = step(phone)
-    ok(code == dj.EXIT_OK and sent == [] and nb.turns == [] and "its folder is there without it" in said
-       and "a: not run tonight, nothing sent for it" in said and sorted(phone.has(GPU)) == ["libGpu.so", "libdawn.so",
-                                                                                            "litert_lm_main"],
-       f"side build: a folder without the tool is not filled up either ({sent}; {said[-300:]!r})")
+    r_other = sent, os.path.exists(lacking), "did not go through" in said
+    with open(lib, "wb") as fh:
+        fh.write(gpu["libGpu.so"])
+    os.utime(lib, (1e9, 1e9))
+    code, sent, said = step(phone)
+    ok(code == dj.EXIT_OK and sent == [part] and [n for n, _ in phone.pushed[-2:]][-1] == f"{part}/litert_lm_advanced_main"
+       and phone.has(GPU) == gpu and os.access(lacking, os.X_OK) and os.path.getmtime(lib) == 1e9 and os.path.exists(marker)
+       and os.listdir(os.path.join(phone.dir, "engines")).count(f"{GPU}.part") == 0 and "a: every copy on the phone" in said,
+       f"side build: a folder without the tool gets that one file, by its pin; nothing in it is written over, its caches stay "
+       f"known ({sent}; {said[-300:]!r})")
+    ok(r_other == ([], False, True), f"side build: not when a pinned file in the folder has other bytes ({r_other})")
+    with open(nb.a, "w") as fh:
+        fh.write(both)
 
     # --- the free-space floor and the end of the sends count it
     nb.dev["free_floor_gib"] = 15       # 16.1 GB; a adds up to 8, so 24.5 GB free are enough without a build
@@ -6557,7 +6675,8 @@ def side_build_cases(tmp, dj):
     # --- where the bytes come from: the public archive, once for all phones; one whose files are not the pin's; the timing run
     host(GPU, {"libGpu.so": b"another build"})
     code, sent, said = step(fresh())
-    ok(sent == [*B, *X] and f"engines/{GPU}: " in said and "libGpu.so differs from android/engine-pins.json" in said,
+    ok(sent == [*A, *B, *X] and f"engines/{GPU}: " in said and "libGpu.so differs from android/engine-pins.json" in said
+       and "a: rows left out tonight, the others run (" in said,
        f"side build: a copy on this host whose files are not the pin's is not sent, the log names the file ({sent})")
     shutil.rmtree(os.path.join(bins, GPU))
     tar, index = os.path.join(nb.base, "x.tar.gz"), os.path.join(nb.base, "index.json")
@@ -6625,8 +6744,8 @@ def side_build_cases(tmp, dj):
     ok(d_public == ([], 0, True, True, False),
        f"side build: a dry run of one that is only in a public archive names the archive and its size, and fetches nothing "
        f"({d_public})")
-    ok(bad == ([*B, *X], True, [".fetch.lock"]),
-       f"side build: an archive whose files are not the pin's is neither kept nor sent; the other lists get theirs ({bad})")
+    ok(bad == ([*A, *B, *X], True, [".fetch.lock"]),
+       f"side build: an archive whose files are not the pin's is neither kept nor sent; the other rows get their files ({bad})")
     ok(got == ([part, *A, *B, *X], True, [f"{top}.tar.gz"], [""]) and second == ([part], True, 1),
        f"side build: one that is not on this host comes from its public archive, once for every phone, after a timing run on "
        f"this computer ({got}; {second})")
@@ -6648,13 +6767,19 @@ def side_build_cases(tmp, dj):
     with mock.patch.object(side_build_fetch, "INDEX", Path(index)), mock.patch.object(side_build_fetch, "LLAMA_FETCH",
                                                                                      Path(script)):
         code, sent, said = step(phone)
-    ok(code == dj.EXIT_OK and sent == [f"engines/{SNAP}.part", *X] and phone.has(SNAP) == snap
-       and "a: not run tonight, nothing sent for it: side build not on the phone and not to be had here: engines/main-0123abc: "
+    ok(code == dj.EXIT_OK and sent == [*A, *B, f"engines/{SNAP}.part", *X] and phone.has(SNAP) == snap
+       and "a: rows left out tonight, the others run (litert-lm gpu m/a1 short-chat needs engines/main-0123abc/"
+       "litert_lm_advanced_main): side build not on the phone and not to be had here: engines/main-0123abc: "
        in said and "it has no public archive (by hand: android/README.md, 'Side builds')" in said
-       and "engines/v9.9.8: android/engine-pins.json has no entry for it" in said and "expected tonight from 02:00: x;" in said,
+       and "engines/v9.9.8: android/engine-pins.json has no entry for it" in said,
        f"side build: a llama.cpp release comes by its fetch script into bin/ and lib/, a library the pin does not list too; "
-       f"one with no public archive and one with no pin are named with the step by hand, their lists left out of the night's "
-       f"plan ({sent}; {sorted(phone.has(SNAP))}; {said[-700:]!r})")
+       f"one with no public archive and one with no pin are named with the step by hand and the rows they cost "
+       f"({sent}; {sorted(phone.has(SNAP))}; {said[-700:]!r})")
+    no_server = {k: v for k, v in pins["llama.cpp"][SNAP].items() if k != "llama_server_sha256"}
+    with mock.patch.dict(pins["llama.cpp"], {SNAP: no_server}):
+        code, sent, said = step(fresh())
+    ok(sent == [*A, *B, *X] and f"engines/{SNAP}: android/engine-pins.json names no llama-server of it" in said,
+       f"side build: one whose pin does not name the tool a row starts is not sent, the row is named ({sent}; {said[-300:]!r})")
     flat = rc.SideBuild("llama.cpp", SNAP, "/p", os.path.join(nb.base, "flat"))
     for name, data in snap.items():
         os.makedirs(flat.local, exist_ok=True)
@@ -9956,14 +10081,19 @@ def told_cases(tmp, dj):
     # --- runs that lack their side build are left, not done: the firing says so
     nb.stage(nb.anchors, nb.a, nb.b, nb.x)
     lacking = {"/data/local/tmp/llmbench/engines/v0.0.1/litert_lm_advanced_main": ""}
+    real_tools = dj.phone_tools
+
+    def that_build(cells_file, dev=None):
+        """Every row launches the tool of that build."""
+        return [(c, next(iter(lacking))) for c, _ in real_tools(cells_file, dev)]
     out = {}
     for name, files in (("all", (nb.a, nb.b, nb.x)), ("two", (nb.b, nb.x))):
         nb.builds = {f: lacking for f in files}
-        code, made, reasons = nb.fire(night)
+        code, made, reasons = nb.fire(night, phone_tools=that_build)
         out[name] = code, made, [r["verdict"] for r in nb.ledger], sum("side build not on the phone" in r for r in reasons)
     nb.builds = {}
     nb.retake(monday, a1)
-    code, made, reasons = nb.fire(night, no_retake=False, android_side_builds_missing=lambda serial, files, *a, **k: {
+    code, made, reasons = nb.fire(night, no_retake=False, phone_tools=that_build, android_side_builds_missing=lambda serial, files, *a, **k: {
         f: lacking for f in files if os.path.basename(f).startswith("retake")})
     out["retake"] = code, made, [r["verdict"] for r in nb.ledger], sum("side build not on the phone" in r for r in reasons)
     ok(out["all"] == (dj.EXIT_DEVICE, [], ["DEVICE"], 1) and out["two"] == (dj.EXIT_OK, ["anchors", "a"], ["OK"], 1)

@@ -1804,12 +1804,13 @@ def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
                          or "extension/llm/export/export_llm (" + str(recipe.get("config_yaml_path")) + ")")}
 
 
-def executorch_record_fields(parsed, inputs, budget, declared_context=None):
+def executorch_record_fields(parsed, inputs, budget, declared_context=None, cpu_threads=None):
     """What an executorch record carries beyond the runner's harness, the same on Android
     and the Mac -> {"metrics", "model", "conditions", "provenance", "text", "flags"}.
     flags = the parser's, plus prompt-token-count-mismatch (llama_main's count against the
-    host tokenizer's), output-budget-exceeded, context-budget-exceeded and
-    allocation-witness-mismatch (the cell's context-tokens= against the run's allocation)."""
+    host tokenizer's), output-budget-exceeded, context-budget-exceeded,
+    allocation-witness-mismatch (the cell's context-tokens= against the run's allocation) and
+    cpu-threads-mismatch (cpu_threads = the count passed as --cpu_threads; the runner logged another)."""
     runner, log, m = parsed["runner"], parsed["log"], dict(parsed["metrics"])
     flags = list(parsed["flags"])
     if runner == EXECUTORCH_NATIVE_RUNNER:
@@ -1860,11 +1861,13 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None):
         flags.append("context-budget-exceeded")
     if declared_context and context and int(declared_context) != int(context):
         flags.append("allocation-witness-mismatch")
+    if cpu_threads and log.get("cpuThreads") != cpu_threads:
+        flags.append("cpu-threads-mismatch")
     conditions = {"executorchRunner": runner,
                   "sampler": EXECUTORCH_NATIVE_SAMPLER if runner == EXECUTORCH_NATIVE_RUNNER else EXECUTORCH_SAMPLER,
                   "maxOutputTokens": budget, "chatMode": chat, "thinkingPolicy": thinking,
-                  "cpuThreadsPolicy": "engine heuristic (--cpu_threads -1: cpuinfo "
-                                      "get_num_performant_cores)",
+                  "cpuThreadsPolicy": (f"asked for: --cpu_threads={cpu_threads}" if cpu_threads else
+                                       "engine heuristic (--cpu_threads -1: cpuinfo get_num_performant_cores)"),
                   "contextSource": context_source}
     if context:
         conditions.update(contextBudget=int(context), contextTokens=int(context))

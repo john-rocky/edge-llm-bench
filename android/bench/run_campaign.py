@@ -46,21 +46,24 @@ Order and discipline (fairness rules as code):
     re-run expected to end later is not started; its flagged capture is
     quarantined all the same and GATE_DEFERRED.txt names the cell and its
     row, for a later sitting (docs/dashboard-recurring-job-v1.md §11). An
-    anchor row's re-run is never deferred. The cold-only regime trips COLLAPSE (50% bar,
-    slowest/median or median/fastest), not SPREAD — Android cold trials
-    legitimately spread 15-30%. The retry is also judged for LEVEL: its
+    anchor row's re-run is never deferred. A phone's CPU cell, a text task's
+    counted passes and any cold-only cell trip COLLAPSE (50% bar, slowest/median
+    or median/fastest), not SPREAD: the clock alone spreads their launches by
+    15-30%, and a block re-run no longer alternates with the engine it is
+    compared with. The retry is also judged for LEVEL: its
     median under half the quarantined capture's un-collapsed median (a
     uniformly slow block re-run passes every within-capture test; Pixel 8a
     2026-09-08) is flagged and kept, never re-run a third time.
     A first capture is judged for LEVEL too, against the cell's last
     sitting on the same phone with the same engine version
     (last_sitting): three equally slow runs pass every other test.
-    A context-prompt LiteRT cell (context-tokens= on a prompt task, the
-    two-iteration launch of run_cell.context_prompt) writes two records per
-    launch, iteration 1 cold and iteration 2 warm: the gate judges its cold
-    records (cell_gate.py --basis cold) and the quarantine moves both records
-    of every judged launch, so a retry never stands beside part of the
-    capture it replaces.
+    A text task of LiteRT-LM or llama.cpp makes two passes in one launch and
+    writes two records (run_cell.counts_second_pass): the gate judges those of
+    the pass that counts, the second (cell_gate.py --basis counted), and the
+    quarantine moves both records of every judged launch, so a retry never
+    stands beside part of the capture it replaces. Under BENCH_TWO_PASS=0 only a
+    context-prompt LiteRT cell does (context-tokens=), and its cold records are
+    judged (--basis cold).
 """
 import atexit
 import fcntl
@@ -76,9 +79,11 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from device_probe import NO_ADB, battery_wait, thermal_status, adb  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
-from run_cell import (arm_name, capture_stem, context_prompt, engine_command, launch_env, side_model_path,  # noqa: E402
-                      start_dir, ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, DEV_DIR, CPU_MASK,
-                      ENGINES_DIR, LLAMA_BENCH_PHASES, TOO_WARM, beside_builds)
+import phone_settings  # noqa: E402
+from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command,  # noqa: E402
+                      launch_env, side_model_path, start_dir,
+                      ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, tool_in_own_folder, DEV_DIR, CPU_MASK,
+                      ENGINES_DIR, LLAMA_BENCH_PHASES, PASSES, TOO_WARM, beside_builds)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -182,6 +187,14 @@ def skip_on_device(anchors, payload, serial, device_key=None):
     return kept[0], kept[1], out
 
 
+def leave_out(cells):
+    """BENCH_TOOLS_NOT_THERE (the dashboard job): paths of tools the phone does not have as pinned. -> (the cells that launch
+    none of them, [(cell, tool)] of the others): they are left out, and the rest of the file runs."""
+    gone = set(os.environ.get("BENCH_TOOLS_NOT_THERE", "").split())
+    launched = [(c, tool_in_own_folder(c["runtime"], c["model_id"], c["task"], c["opts"])) for c in cells]
+    return [c for c, tool in launched if tool not in gone], [(c, tool) for c, tool in launched if tool in gone]
+
+
 def wait_nominal(out_dir):
     t0 = time.time()
     name = "unavailable"
@@ -255,8 +268,12 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
            "--task", cell["task"], "--runs", str(runs), "--out", out_dir]
     if runs > 1:  # the >=COOLDOWN discipline holds INSIDE a multi-run cell too
         cmd += ["--cooldown", str(COOLDOWN)]
+    elif rnd is None and counts_second_pass(cell["runtime"], cell["task"]):  # and before the launch that replaces a cache-building one
+        cmd += ["--cooldown", str(own_rest(cell))]
     if llama_bench_two_launch(cell["runtime"], cell["task"]):  # and between a run's two launches
         cmd += ["--launch-cooldown", str(launch_cooldown(cell, rnd is not None))]
+    if cell["opts"].get("anchor") and phone_settings.on_cpu(cell["opts"].get("backend")):
+        cmd += ["--clock-wait", str(phone_settings.ANCHOR_CLOCK_WAIT)]
     if cell["opts"].get("backend"):
         cmd += ["--backend", cell["opts"]["backend"]]
     if cell["opts"].get("engine-build"):
@@ -380,11 +397,13 @@ def cell_records(cell, out_dir):
 
 
 def records_per_launch(cell):
-    """2 for a context-prompt LiteRT cell — one launch, two iteration records
-    (cold, warm; run_cell.context_prompt decides, as it does for the launch) —
+    """2 for a launch of two passes (PASSES in a trial) — a text task of LiteRT-LM or llama.cpp, one record per
+    pass (run_cell.counts_second_pass and context_prompt decide, as they do for the launch) —
     else 1."""
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
+    if counts_second_pass(cell["runtime"], cell["task"]):
+        return PASSES
     return 2 if context_prompt(cell["runtime"], cell["task"], ctx) else 1
 
 
@@ -439,10 +458,17 @@ def last_sitting(cell, out_dir):
 def gate_verdict(cell, out_dir, runs, previous=()):
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "cell_gate.py"),
            "--runs", str(runs)]
-    if records_per_launch(cell) == 2:
+    if counts_second_pass(cell["runtime"], cell["task"]):
+        cmd += ["--basis", "counted"]  # the record of each launch that a number reads (same-state-rule)
+    elif records_per_launch(cell) == 2:
         # one cold record per launch is the judged set (Android's headline
         # regime is cold; the warm iteration is information)
         cmd += ["--basis", "cold"]
+    if phone_settings.on_cpu(cell["opts"].get("backend")):
+        # no re-run for the spread that a phone's clock makes: it would replace launches that alternate with the
+        # other engine's by one block that does not. The 5 % is judged where two numbers are put in order
+        # (scripts/render_leaderboard.py). A launch at half the level of the others is still re-run
+        cmd += ["--no-spread"]
     cmd += cell_records(cell, out_dir)
     previous = list(previous) + last_sitting(cell, out_dir)
     if previous:  # the quarantined capture a retry replaces, and the cell's last sitting -> LEVEL can fire
@@ -639,12 +665,15 @@ def rest_before(cell, neighbour):
     return (own, "own") if own >= neighbour else (neighbour, "neighbour")
 
 
-def planned_command(cell, own_link=True, bench_phase=None):
+def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phone=None):
     """Pure command construction: no downloads, probes, locks or device calls. own_link=False
     keeps a LiteRT-LM cpu / gpu side build on the flat model path (the DDP route: one job = one
     lab unit, so no other build's caches sit beside the copy, and the job command carries no
     mkdir / ln for run_cell.side_model_path's link). bench_phase = one launch of a llama-bench
-    run (run_cell.LLAMA_BENCH_PHASES); None = engine_command's one-process form."""
+    run (run_cell.LLAMA_BENCH_PHASES); None = engine_command's one-process form. flat_build = the
+    release a LiteRT-LM row without engine-build= runs, where that is not the pin (the DDP route's
+    --engine-build): its flags follow it. phone = ro.product.model, where it is known: an engine that sets its
+    own cores there gets no mask (phone_settings.cpu_mask)."""
     opts = cell["opts"]
     filename = opts.get("file")
     if not filename:
@@ -667,8 +696,10 @@ def planned_command(cell, own_link=True, bench_phase=None):
         cell["runtime"], opts.get("backend"), model, cell["task"], prompt,
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
         engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
-        engine_build=opts.get("engine-build"), bench_phase=bench_phase, regime=opts.get("regime", "cold"))
-    affinity = f"taskset {CPU_MASK} " if CPU_MASK else ""
+        engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
+        two_pass=counts_second_pass(cell["runtime"], cell["task"]))
+    mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
+    affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"])
     return f"cd {start_dir(env)} && {env} {affinity}{command}", binary, sampler
 
@@ -692,16 +723,16 @@ def main():
             print(json.dumps({"skip": cell_id(cell), "reason": reason}))
         for cell, key, reason in skipped_on:
             print(json.dumps({"skip": cell_id(cell), "excludeOn": key, "reason": reason}))
-        before = 0
+        before, phone = 0, phone_settings.phone_of(SERIAL)
         for rnd, launch, cell in round_schedule(anchors, payload, rounds):
             if rounds is None and rnd:
                 rest, whose = rest_before(cell, before)
             else:  # ROUNDS and the anchor rows: COOLDOWN before every launch but the first
                 rest, whose = COOLDOWN if launch > 1 else 0, None
             before = own_rest(cell)
-            command, binary, sampler = planned_command(cell)
+            command, binary, sampler = planned_command(cell, phone=phone)
             # a llama-bench row's run = two launches (run_cell.LLAMA_BENCH_PHASES): command = the first
-            launches = ([{"phase": phase, "command": planned_command(cell, bench_phase=phase)[0]}
+            launches = ([{"phase": phase, "command": planned_command(cell, bench_phase=phase, phone=phone)[0]}
                          for phase in LLAMA_BENCH_PHASES]
                         if llama_bench_two_launch(cell["runtime"], cell["task"]) else [])
             print(json.dumps({"round": rnd, "launch": launch, "cell": cell_id(cell, True),
@@ -738,6 +769,7 @@ def main():
         lock_key = got if r.returncode == 0 and got and got != "unknown" else "default"
     # exclude-on= is per device: the device is the one this driver locks
     anchors, payload, skipped_on = skip_on_device(anchors, payload, lock_key)
+    payload, no_tool = leave_out(payload)
     lock_dir = os.environ.get("BENCH_LOCK_DIR") or os.environ.get("BENCH_TEST_LOCK_DIR", "/tmp")
     lock = open(os.path.join(lock_dir, f"edge-llm-bench-android-{lock_key}.lock"), "w")
     try:
@@ -770,6 +802,12 @@ def main():
     for cell in payload:
         no_file(cell, out_dir)
     payload = [c for c in payload if not left_out(c)]
+    for cell, tool in no_tool:  # for a later set of runs of the week, as a deferred re-run (defer_rerun)
+        line = (f"GATE_DEFERRED {cell_id(cell, True)} verdict=NO_TOOL {tool[len(DEV_DIR) + 1:]} is not on the phone as "
+                f"android/engine-pins.json has it, not run: row={cell.get('row', '')}")
+        print(line)
+        with open(os.path.join(out_dir, "GATE_DEFERRED.txt"), "a") as fh:
+            fh.write(line + "\n")
     if not anchors and not payload:
         print("no android cells in this file")
         return 0
@@ -853,7 +891,7 @@ def main():
                     pending_stop = "three-non-nominal-launch-starts-after-gate-timeout"
                 if launch % per_round == 0:
                     round_rows = [r for n in range(launch - per_round + 1, launch + 1) for r in launch_records(out_dir, n)]
-                    expected_rows = sum(2 if c["runtime"] == "litert-lm" and c["opts"].get("context-tokens") else 1 for c in anchors + payload)
+                    expected_rows = sum(records_per_launch(c) for c in anchors + payload)
                     complete = len(round_rows) == expected_rows
                     if complete:
                         completed_rounds.append(rnd)

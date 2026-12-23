@@ -630,6 +630,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # cold (first-call) medians of the same session beside it, first use reported separately
                     # (headline_regime)
                     "cold_tps": None, "cold_prefill_tps": None, "cold_ttft_ms": None,
+                    # the wall clock from the start of the program to the first word of the first pass, loading inside
+                    "start_to_first_word_ms": None,
                     # what the engine had done before the counted pass, and the mark it makes beside the
                     # row's other numbers (render_leaderboard.unlike_marks); "" = no number, no mark
                     "pass_state": "", "state_mark": "",
@@ -655,6 +657,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         dec, spread, n = a["warm"], a["spread"], a["warm_n"]
                     else:
                         dec, spread, n = a["cold_median"], a["cold_spread"], a["cold_n"]
+                    rec["start_to_first_word_ms"] = a["first_word"]
                     if regime == "warm" and (c["task"].startswith(PROTOCOL_TASK_PREFIX) or plat in SECOND_PASS_PLATFORMS):
                         rec.update(cold_tps=a["cold_median"], cold_prefill_tps=a["cold_prefill"], cold_ttft_ms=a["cold_ttft"])
                     if dec:
@@ -829,6 +832,9 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "On Windows a text-task launch of four or five passes reads the middle one of its passes 2 to 4, marked "
              "`(warm)`, with the first beside it as the cold number. A launch of fewer passes reads its first one; a "
              "llama.cpp record before 2026-12-23 holds one pass, after its own two-token run at load. "
+             "On Android a text-task launch of LiteRT-LM and llama.cpp makes two passes in one process: "
+             "the second one counts, marked `(warm)`, with the first beside it as the cold number; a cell whose records "
+             "have one pass, and every other engine there, stays `(cold)`. "
              "Short-chat prefill is "
              "overhead-dominated and does "
              "not compare across arms (docs/OPERATIONS.md); it is listed, not headlined. "
@@ -974,7 +980,7 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
               "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
-              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form"]
+              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
@@ -989,7 +995,8 @@ def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):
         for c in out_cells:
             row = {k: c.get(k) for k in csv_fields}
             for k in ("decode_tps", "spread_pct", "prefill_tps", "ttft_ms", "mem_mb", "bw_util_pct",
-                      "mem_peak_mb", "cold_tps", "cold_prefill_tps", "cold_ttft_ms", "cpu_capped_counted_max_drop"):
+                      "mem_peak_mb", "cold_tps", "cold_prefill_tps", "cold_ttft_ms", "start_to_first_word_ms",
+                      "cpu_capped_counted_max_drop"):
                 if k in row and isinstance(row[k], float):
                     row[k] = round(row[k], 2)
             w.writerow(row)

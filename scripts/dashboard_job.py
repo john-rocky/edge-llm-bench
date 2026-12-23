@@ -972,75 +972,53 @@ def mac_guard():
         time.sleep(min(10, left))
 
 
-_EXECUTORCH_PARSERS = []
-
-
-def executorch_parsers():
-    """android/bench/parsers.py (stdlib only), loaded once: its executorch_runner_for is the rule
-    run_cell.py launches by."""
-    if not _EXECUTORCH_PARSERS:
-        spec = importlib.util.spec_from_file_location(
-            "bench_android_parsers", os.path.join(ROOT, "android", "bench", "parsers.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        _EXECUTORCH_PARSERS.append(mod)
-    return _EXECUTORCH_PARSERS[0]
-
-
-def side_build_tools(cells_file, dev=None):
-    """On-device paths of the tools a cells file's side-build rows launch (engine-build=<tag>,
-    android/README.md "Side builds"), laid out as android/bench/run_cell.py looks for them:
-    llama.cpp's release asset keeps its tools in <dev dir>/engines/<tag>/bin/ (llama-bench for a
-    native-benchmark task, llama-cli otherwise), LiteRT-LM's advanced_main sits flat in
-    <dev dir>/engines/<tag>/. Excluded rows launch nothing (on the phone `dev`, those exclude-on= names too);
-    a file that is not there is left
-    to `bench matrix` to report, as before. An ExecuTorch row's runner, pushed by hand as its
-    cells file says, counts the same way (since 2026-12-20, when the S26's weekly round took
-    ExecuTorch): <dev dir>/<run_cell.executorch_binname> of the model family's runner, or of
-    parsers.EXECUTORCH_NATIVE_RUNNER for a native-benchmark row. An ONNX Runtime GenAI row's tool,
-    pushed by hand too, counts the same way (since 2026-12-23, when the Pixels' weekly rounds took
-    it): <dev dir>/ortgenai/ortgenai_run, model_benchmark for a native-benchmark row."""
+def phone_tools(cells_file, dev=None):
+    """[(row, the tool it launches from a folder laid on the phone for it, or None)] of a cells file's Android rows that run
+    on `dev`; the runner says which tool a row starts (run_cell.tool_in_own_folder: a side build's,
+    engine-build=, android/README.md "Side builds"; an ExecuTorch runner; ONNX Runtime GenAI's). Excluded rows launch
+    nothing (on the phone `dev`, those exclude-on= names too); a file that is not there is left to `bench matrix` to
+    report."""
     path = os.path.join(ROOT, cells_file)
     if not os.path.exists(path):
         return []
-    tools, key = set(), device_key_of(dev) if dev else None
-    for c in load_cells(path):
-        if key is not None and key in c["exclude_on"]:
-            continue
-        tag = c["opts"].get("engine-build")
-        if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "executorch":
-            parsers = executorch_parsers()
-            runner = parsers.executorch_runner_for(c["opts"].get("file") or c["model_id"])
-            if c["task"].startswith("native-benchmark-"):
-                # run_cell: forced counts run et_native_bench over llama_main's parts, Qwen 3 only;
-                # it refuses any other family's native row before a launch, so that row needs no tool
-                runner = parsers.EXECUTORCH_NATIVE_RUNNER if runner == "llama_main" else None
-            if runner:
-                backend = c["opts"].get("backend", "xnnpack")
-                label = tag or os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
-                tools.add(f"{ANDROID_DEV_DIR}/executorch-{label}"
-                          f"{'' if backend == 'xnnpack' else '-' + backend}/{runner}")
-            continue
-        if c["platform"] == "android" and not c["exclude"] and c["runtime"] == "onnxruntime-genai":
-            tool = "model_benchmark" if c["task"].startswith("native-benchmark-") else "ortgenai_run"
-            tools.add(f"{ANDROID_DEV_DIR}/ortgenai/{tool}")
-            continue
-        if c["platform"] != "android" or c["exclude"] or not tag:
-            continue
-        build = f"{ANDROID_DEV_DIR}/engines/{tag}"
-        if c["runtime"] == "litert-lm":
-            tools.add(f"{build}/litert_lm_advanced_main")
-        else:
-            tool = "llama-bench" if c["task"].startswith("native-benchmark-") else "llama-cli"
-            tools.add(f"{build}/bin/{tool}")
-    return sorted(tools)
+    key = device_key_of(dev) if dev else None
+    return [(c, phone_runner().tool_in_own_folder(c["runtime"], c["model_id"], c["task"], c["opts"]))
+            for c in load_cells(path) if c["platform"] == "android" and not c["exclude"]
+            and (key is None or key not in c["exclude_on"])]
+
+
+def side_build_tools(cells_file, dev=None):
+    """The on-device paths of the tools a cells file's rows launch from folders of their own (phone_tools)."""
+    return sorted({tool for _, tool in phone_tools(cells_file, dev) if tool})
+
+
+def nothing_left(cells_file, dev, wrong):
+    """Whether the file does not run without the tools of `wrong` ({tool: words}): its anchor row launches one, or every
+    other row does. A newer release's rows (beside=) keep no file going: they say something beside the pinned ones only."""
+    rows = phone_tools(cells_file, dev) if wrong else []
+    return bool(wrong) and (any(tool in wrong for c, tool in rows if c["anchor"])
+                            or all(tool in wrong for c, tool in rows if not c["anchor"] and not c["opts"].get("beside")))
+
+
+def rows_without_tool(cells_file, dev, wrong):
+    """The rows of a file that launch a tool of `wrong`, each with that tool, for a log line."""
+    return "; ".join(" ".join([c["runtime"], *([c["opts"]["backend"]] if c["opts"].get("backend") else []), c["model_id"],
+                               c["task"], "needs", tool[len(ANDROID_DEV_DIR) + 1:]])
+                     for c, tool in phone_tools(cells_file, dev) if tool in wrong)
+
+
+# what android_side_builds_missing says of a build whose folder is there without the tool: the evening step adds the file
+NO_TOOL_THERE = "its folder is there without it"
+# the ledger's words before "<run's tag> (<rows_without_tool>), ..."; scripts/night_report.py makes a line of each row
+ROWS_LEFT_OUT = "rows left out, side build not on the phone"
 
 
 def android_side_builds_missing(serial, cells_files, mine=False, dev=None):
     """cells file -> {side-build tool it launches: what is wrong} for the tools the phone does not have as
     android/engine-pins.json says: "" when the build's folder is not there, else words about what is there in its
-    place. run_cell.py stops each such cell before its launch (observed_engine), so the job skips that file as a whole
-    and runs the others; the evening step sends the builds that are not there. One `ls` tells what is there; on a phone
+    place. run_cell.py stops each such cell before its launch (observed_engine), so the job leaves those rows out
+    (BENCH_TOOLS_NOT_THERE; the whole file when no other row is in it, nothing_left) and runs the others; the evening step
+    sends the builds, or the tools, that are not there. One `ls` tells what is there; on a phone
     that is the caller's (`mine`) the runner's witness reads the files too (run_cell.side_build_witness)."""
     tools = {f: side_build_tools(f, dev) for f in cells_files}
     wanted = {t: phone_runner().side_build(t).path for ts in tools.values() for t in ts}
@@ -1050,11 +1028,33 @@ def android_side_builds_missing(serial, cells_files, mine=False, dev=None):
     there, wrong = set(out.split()), {}
     for tool, folder in wanted.items():
         if tool not in there:
-            wrong[tool] = "its folder is there without it" if folder in there else ""
+            wrong[tool] = NO_TOOL_THERE if folder in there else ""
         elif mine:
             wrong[tool] = phone_runner().side_build_witness(tool, serial)
     wrong = {t: why for t, why in wrong.items() if why is not None}
     return {f: {t: wrong[t] for t in ts if t in wrong} for f, ts in tools.items() if any(t in wrong for t in ts)}
+
+
+def flat_server_missing(serial, cells_files, dev=None):
+    """Words when a row of these files, an anchor row too, runs in the llama-server of the flat llama.cpp build
+    (android/README.md, "Push runtime to the device": by hand, once a release) and the phone has none, or one of another build;
+    else None. An anchor row without its tool leaves a sitting without a verdict, so this is a reason for the whole device."""
+    server = f"{ANDROID_DEV_DIR}/llama-server"
+    if not any(c["runtime"] == "llama.cpp" and tool is None and phone_runner().counts_second_pass("llama.cpp", c["task"])
+               for f in cells_files for c, tool in phone_tools(f, dev)):
+        return None
+    _, out = sh(adb_cmd(serial, "shell", f"[ -x {server} ] && sha256sum {server} || echo LACKS"))
+    pins = phone_runner().load_pins(serial)
+    tag = pins.get("android_pins", {}).get("llama.cpp")
+    want, has = pins.get("llama.cpp", {}).get(tag, {}).get("llama_server_sha256"), re.search(r"\b[0-9a-f]{64}\b", out)
+    if "LACKS" in out.split():
+        wrong = "is not on the phone"
+    elif want and has and has[0] != want:
+        wrong = f"is not the one of {tag} (its sha256 begins with {has[0][:12]}, not {want[:12]})"
+    else:
+        return None
+    return (f"{server} {wrong}: the text rows of llama.cpp and the anchor run in it — push it first, with its libraries "
+            "(android/README.md, 'Push runtime to the device')")
 
 
 def builds_words(tools):
@@ -1122,14 +1122,19 @@ def preflight_android(dev, dry, cells_files=()):
     free = android_free_gb(serial)
     log(f"free on /data: {free:.1f} GB" if free is not None else "free on /data: unknown")
     # a side build that is not on the phone (android/README.md, "Side builds") costs only the
-    # files that launch it: phase B skips them and runs the rest; with nothing left to run the
+    # rows that launch it: phase B leaves them out and runs the rest; with nothing left to run the
     # device is not ready
     missing = android_side_builds_missing(serial, cells_files, dev=dev)
     for f, tools in missing.items():
-        log(f"side build not on the phone for {f}: {builds_words(tools)} — that file is skipped")
-    if cells_files and all(f in missing for f in cells_files):
+        log(f"side build not on the phone for {f}: {builds_words(tools)} — "
+            + ("that file is skipped" if nothing_left(f, dev, tools) else "these rows are left out, the others run")
+            + f": {rows_without_tool(f, dev, tools)}")
+    if cells_files and all(nothing_left(f, dev, missing.get(f)) for f in cells_files):
         raise NotReady("side build not on the phone for " + ", ".join(cells_files)
                        + " — push it first (android/README.md, 'Side builds')")
+    why = flat_server_missing(serial, cells_files, dev)
+    if why:
+        raise NotReady(why)
     return {"free_gb": free, "side_build_missing": missing}
 
 
@@ -2462,8 +2467,8 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
 
     SKIPPED: this firing ran it or gave it up (args.skip_tonight). TOO_LONG: no night holds it, or only one that begins
     with it (info "long": planned_sitting). TOO_LATE: it would not end by release_by, and a run after it does (info "late":
-    late_parts). NO_BUILD: preflight found a side build it launches
-    missing. HELD_BACK: the no-send window (send_block). NO_SPACE: too little free space for the run itself. UNDER_FLOOR:
+    late_parts). NO_BUILD: preflight found the side builds that all its
+    rows launch missing (nothing_left; a row alone is left out). HELD_BACK: the no-send window (send_block). NO_SPACE: too little free space for the run itself. UNDER_FLOOR:
     the run would take the phone below its free-space floor (free_floor_gb; free space unread: below). RUNS otherwise:
     `drops` are the entries of models/ that must go first (android_drop) to make the room (copies_for_room), for the run
     and for the phone's floor alike: the copies of runs the week has done and no run left of it needs, for a storage
@@ -2476,7 +2481,7 @@ def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=N
     if part.cells in info.get("late", ()):
         return PartState(TOO_LATE, info["late"][part.cells], [])
     tools = info.get("side_build_missing", {}).get(part.cells)
-    if tools:
+    if nothing_left(part.cells, dev, tools):
         return PartState(NO_BUILD, f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
     if phone is None:
         return PartState(RUNS, "", [])
@@ -2641,7 +2646,8 @@ def sitting_runs(schedule, dev, args, info):
     file whose side build preflight found missing, those that cannot start as the phone reads with every hold taken
     (first_part_gate, info not_now), those too long for tonight (info long) and those this firing has made or given up
     (args.skip_tonight), a retake file followed by its profile pair."""
-    out = (set(info.get("side_build_missing", {})) | set(info.get("not_now", ())) | set(info.get("long", ()))
+    out = ({f for f, tools in info.get("side_build_missing", {}).items() if nothing_left(f, dev, tools)}
+           | set(info.get("not_now", ())) | set(info.get("long", ()))
            | set(getattr(args, "skip_tonight", None) or ()))
     runs = [("matrix", schedule["anchors"], "anchor")]
     for p in payload_plan(schedule, dev, args, info):
@@ -4696,9 +4702,10 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
 
 
 def per_launch(cell, platform):
-    """The records one launch of a row writes: an Android launch on a long prompt has two passes."""
+    """The records one launch of a row writes: an Android launch on a long prompt has two passes, and so has one that counts its second."""
     ctx = cell["opts"].get("context-tokens")
-    return 1 + (platform == "android" and phone_runner().context_prompt(cell["runtime"], cell["task"], int(ctx) if ctx else None))
+    return 1 + (platform == "android" and bool(phone_runner().context_prompt(cell["runtime"], cell["task"], int(ctx) if ctx else None)
+                                               or phone_runner().counts_second_pass(cell["runtime"], cell["task"])))
 
 
 def phone_campaign():
@@ -5460,6 +5467,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         last_rel = None
         nextturn = []   # one part per sitting (§13): the runs left for this firing's next turn in the phone's line
         out = collections.defaultdict(list)     # PartState word -> the runs it kept from starting
+        no_tool = []    # the rows left out of a run, their tool not on the phone (BENCH_TOOLS_NOT_THERE)
         errors = []     # the runs whose runner ended with an error: the records it wrote stand (§5)
         no_files = []       # (list, its rows that did not start for want of their model file)
         came_short = []     # the lists that left rows without a number or with too few runs (not_run.ONCE)
@@ -5516,6 +5524,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             catalog = entry_catalog(dev, cells_file)
             if catalog:
                 run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
+            gone = info.get("side_build_missing", {}).get(cells_file) if platform == "android" else None
+            if gone:
+                run_env["BENCH_TOOLS_NOT_THERE"] = " ".join(sorted(gone))
             camp = base if kind == WHOLE else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
@@ -5553,6 +5564,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     log(f"storage for {tag} after that: {st.why}")
                     if passed_over(p, st):
                         continue
+            if gone:
+                rows = rows_without_tool(cells_file, dev, gone)
+                no_tool.append(f"{tag} ({rows})")
+                log(f"{tag}: rows left out, side build not on the phone ({builds_words(gone)}): {rows}"
+                    + (" [dry-run]" if dry else ""))
             rel_path = campaign_rel(camp, platform)
             session_timeout = list_limit(dev, p, plan)
             # Capture the runnable payload before launch, independently of later regeneration.
@@ -5642,10 +5658,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if no_file:
                 no_files.append((cells_file, no_file))
                 log(f"{tag}: {len(no_file)} of {expected} rows not started, their model file is not here: {no_file_words(no_files[-1:])}")
-            no_tool = [d["cell"] for d in lacking if d["why"] == not_run.NO_TOOL]
-            if no_tool:
-                log(f"{tag}: {len(no_tool)} of {expected} rows not run, their engine is not on the phone; left for a later "
-                    f"firing this week (the rerun run): {'; '.join(no_tool)}")
+            not_there = [d["cell"] for d in lacking if d["why"] == not_run.NO_TOOL]
+            if not_there:
+                log(f"{tag}: {len(not_there)} of {expected} rows not run, their engine is not on the phone; left for a later "
+                    f"firing this week (the rerun run): {'; '.join(not_there)}")
             deferred = [d for d in lacking if d["why"] == not_run.DEFERRED]
             owed = [d for d in deferred if d.get("recorded")]
             if owed:
@@ -5736,6 +5752,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += f"; left out, model file not here: {no_file_words(no_files)}"
         if came_short:
             reason += f"; rows without all their runs, due again this week: {', '.join(came_short)}"
+        if no_tool:
+            reason += f"; {ROWS_LEFT_OUT}: {', '.join(no_tool)}"
         if errors:
             reason += f"; the runner ended with an error in {', '.join(errors)}"
         if rows_out and last_rel is not None:
@@ -7228,18 +7246,32 @@ class NightBuilds:
         self.dry, self.end, self.copies, self.read, self.pins = dry, end, {}, {}, phone_runner().load_pins()
 
     def lacks(self, phone, cells_file):
-        """([BuildCopy] a run needs sent, words about one that is there with other files, "" when none is). A build that
-        is there is never written over: a person decides about it."""
-        wrong = phone.builds(cells_file)
+        """([BuildCopy] a run needs sent, {tool: words} of those that are there with other files). No file of a build that
+        is there is written over: a person decides about it. One whose folder only lacks the tool gets it."""
+        wrong, side_build = phone.builds(cells_file), phone_runner().side_build
         if phone.mine:
             self.read.update({t: wrong.get(t) for t in side_build_tools(cells_file, phone.dev)})
-        else:
+        else:       # what is not there shows by name: only what was read in a file is carried over
             wrong = {**wrong, **{t: self.read[t] for t in side_build_tools(cells_file, phone.dev)
-                                 if t not in wrong and self.read.get(t)}}
-        if any(wrong.values()):
-            return [], builds_words({t: why for t, why in wrong.items() if why})
-        builds = {b.path: b for b in map(phone_runner().side_build, wrong)}
-        return [self.copy(b, phone.mine) for b in builds.values()], ""
+                                 if t not in wrong and self.read.get(t) not in (None, "", NO_TOOL_THERE)}}
+        bad = {t: why for t, why in wrong.items() if why not in ("", NO_TOOL_THERE)}
+        kept = {side_build(t).path for t in bad}
+        builds, copies = {b.path: b for b in map(side_build, (t for t in wrong if t not in bad)) if b.path not in kept}, []
+        for b in builds.values():
+            listed = phone_runner().side_build_pins(b, self.pins)
+            other = sorted(os.path.basename(t) for t in wrong if t.startswith(b.path + "/") and t[len(b.path) + 1:] not in listed)
+            copies.append(BuildCopy(b.path, None, 0, f"android/engine-pins.json names no {' and no '.join(other)} of it", b)
+                          if listed and other else self.copy(b, phone.mine))
+        return copies, {
+            **bad, **{t: why or "another tool of it differs" for t, why in wrong.items() if t not in bad and side_build(t).path in kept}}
+
+    def lost(self, phone, cells_file, gave_up=()):
+        """({tool: words} of the tools the phone will not have tonight, the BuildCopies that cannot be sent): those of lacks()
+        that are there with other files, and those this host has no copy of or that did not go through (`gave_up`)."""
+        copies, wrong = self.lacks(phone, cells_file)
+        stuck = {c.path: c for c in copies if c.local is None or c.path in gave_up}
+        return {**wrong, **{t: stuck[p].said for t in phone.builds(cells_file)
+                            for p in [phone_runner().side_build(t).path] if p in stuck}}, list(stuck.values())
 
     def copy(self, build, held=False):
         """The BuildCopy of a build, found once an evening; nothing is fetched while the phone is `held`."""
@@ -7354,13 +7386,17 @@ def night_runs(schedule, key, dev, args, start, builds):
         sittings.append((largs, payload_plan(schedule, dev, largs, info)))
     phone, info["side_build_missing"] = PhoneNow(dev), {}
     for p in [p for _, plan in sittings for p in plan]:
-        copies, wrong = builds.lacks(phone, p.cells)
-        stuck = [f"{copy_name(c)}: {c.said}" for c in copies if c.local is None]
-        if wrong or stuck:
-            info["side_build_missing"][p.cells] = phone.builds(p.cells)
-            log(f"{p.tag}: not run tonight, nothing sent for it: side build "
-                + (f"on the phone, not as android/engine-pins.json has it, and never written over: {wrong}" if wrong else
-                   f"not on the phone and not to be had here: {'; '.join(stuck)}")
+        lost, stuck = builds.lost(phone, p.cells)
+        if lost:
+            whole = nothing_left(p.cells, dev, lost)
+            if whole:
+                info["side_build_missing"][p.cells] = lost
+            wrong = {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
+            log(f"{p.tag}: " + ("not run tonight, nothing sent for it: side build " if whole else
+                                f"rows left out tonight, the others run ({rows_without_tool(p.cells, dev, lost)}): side build ")
+                + "; ".join([f"on the phone, not as android/engine-pins.json has it, and never written over: {builds_words(wrong)}"]
+                            * bool(wrong) + [f"not on the phone and not to be had here: "
+                                             f"{'; '.join(f'{copy_name(c)}: {c.said}' for c in stuck)}"] * bool(stuck))
                 + " (by hand: android/README.md, 'Side builds')")
     out = []
     for sargs, plan in sittings:
@@ -7481,17 +7517,18 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
             if lacks is None:
                 words[p.tag] = "the phone's model files could not be read: nothing sent for it"
                 continue
-            engines, wrong = builds.lacks(phone, p.cells)
-            if wrong:
-                words[p.tag] = ("nothing sent for it: its side build on the phone is not as android/engine-pins.json has "
-                                f"it and is never written over, its list is skipped: {wrong}")
+            lost, stuck = builds.lost(phone, p.cells, gave_up)
+            if nothing_left(p.cells, dev, lost):
+                wrong = {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
+                failed = [copy_name(c) for c in stuck if c.local]
+                words[p.tag] = (
+                    "nothing sent for it: its side build on the phone is not as android/engine-pins.json has "
+                    f"it and is never written over, its list is skipped: {builds_words(wrong)}" if wrong else
+                    f"not sent ahead any more this evening: {', '.join(failed)} did not go through" if failed else
+                    f"not sent ahead: side build {'; '.join(f'{copy_name(c)}: {c.said}' for c in stuck)}")
                 out.add(p.cells)
                 break
-            stuck = [f"{copy_name(c)}: {c.said}" for c in engines if c.local is None]
-            if stuck:
-                words[p.tag] = f"not sent ahead: side build {'; '.join(stuck)}"
-                out.add(p.cells)
-                break
+            engines = [c for c in builds.lacks(phone, p.cells)[0] if c.path not in {s.path for s in stuck}]
             # the anchors' files go first: no run starts without them (send_block), and no list of the night need name them
             named = {c.path for c, _ in lacks} | set(sent)
             first = [(c, s) for c, s in phone.lacks(schedule["anchors"]) or [] if c.local and c.path not in named]
@@ -7549,6 +7586,8 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 return Send(p, copy, send_bytes(copy) / 1e9, seconds[0],
                             end - datetime.timedelta(seconds=sum(seconds)), drops), words, nights, stuck_runs
             words[p.tag] = "every copy on the phone"
+            if lost:
+                words[p.tag] += f"; rows left out, side build not to be had tonight: {rows_without_tool(p.cells, dev, lost)}"
             if any(t not in builds.read for t in side_build_tools(p.cells, dev)):
                 words[p.tag] += "; its side build is there by name, its files are read before the run"
         else:
@@ -7688,6 +7727,9 @@ def evening_turns(schedule, key, dev, args, start, end):
             + ", ".join(strays))
     builds = NightBuilds(dry, end)
     runs = night_runs(schedule, key, dev, args, start, builds)
+    why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, _ in runs)] if runs else [], dev)
+    if why:
+        log(f"WARN tonight's firing will not start: {why}")
     week = week_files(schedule, key, dev, start) if runs else None
 
     def tags(plan):

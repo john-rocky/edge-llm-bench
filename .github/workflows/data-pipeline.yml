@@ -151,6 +151,9 @@ jobs:
       - name: "whether a record can be true: its file, engine, clock, token counts and memory against each other (made-up records)"
         if: ${{ !cancelled() }}
         run: python scripts/test_record_truth.py
+      - name: "a phone's launch of two passes: the second is the number, the first the cold one, never pooled with launches of one pass"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_second_pass.py
       - name: "two sides on lab phones: which is faster, pair by pair of launches"
         if: ${{ !cancelled() }}
         run: python scripts/test_lab_pairs.py
@@ -240,6 +243,15 @@ jobs:
       - name: every engine is told not to guess ahead with a second model
         if: ${{ !cancelled() }}
         run: python android/bench/test_guessing_off.py
+      - name: "two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)"
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_two_pass.py
+      - name: one place for threads, cores and the start of a CPU launch, for every engine (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_phone_settings.py
+      - name: which captures the runner makes again, and by which passes (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_campaign_gate.py
       - name: two builds in turns on one phone (fake adb)
         if: ${{ !cancelled() }}
         run: python scripts/pair_selftest.py
@@ -252,6 +264,9 @@ jobs:
       - name: the GPU memory of a lab phone's run, from the plan to the summary (stand-in phone tools)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_ddp_gpu_memory.py
+      - name: "two passes on a lab phone: what is pushed, the time a job needs, the records (fake gcloud)"
+        if: ${{ !cancelled() }}
+        run: python android/ddp/test_two_pass_ddp.py
       - name: an access token that runs out during a long session (made-up tokens and answers)
         if: ${{ !cancelled() }}
         run: python android/ddp/test_token_refresh.py

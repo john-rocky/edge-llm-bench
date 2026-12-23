@@ -130,7 +130,7 @@ TIMEOUT_PREFIX="timeout -k 5 $TIMEOUT "
 OUT_FILE="$DIR/run_out.txt"
 CPUFREQ=/sys/devices/system/cpu/cpufreq
 CPU_HEAD='for p in '"$CPUFREQ"'/policy*; do h=; r=; read h <$p/cpuinfo_max_freq; read r <$p/related_cpus; echo "CPUPOLICY ${p##*/} ${h:--} $r"; done; '
-CPU_TICK='c=CPUMAX; for f in '"$CPUFREQ"'/policy*/scaling_max_freq; do m=; read m <$f; c="$c ${m:--}"; done; [ "$c" = "$pc" ] || echo "$c"; pc=$c; '
+CPU_TICK='c=CPUMAX; for f in '"$CPUFREQ"'/policy*/scaling_max_freq; do m=; read m <$f; c="$c ${m:--}"; done; [ "$c" = "$pc" ] || { echo "$c"; echo "CPUTIME $EPOCHREALTIME"; }; pc=$c; '
 RSS_COMMAND="grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
 # run_cell.start_dir: the flat folder, but a llama.cpp side build's own
 start_dir() {
@@ -264,7 +264,7 @@ PROV="$OUTPUT_DIR/provenance.txt"
   done
   echo "sha256:"
   # every engine file record.witness reads: the flat build, a side build's in either layout (above), ExecuTorch's
-  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2>&1
+  sha256sum "$DIR"/litert_lm_main "$DIR"/litert_lm_advanced_main "$DIR"/llama-cli "$DIR"/llama-bench "$DIR"/llama-server "$DIR"/llama_two_pass.sh "$DIR"/*.so "$DIR"/engines/*/bin/* "$DIR"/engines/*/lib/*.so "$DIR"/engines/*/litert_lm_main "$DIR"/engines/*/litert_lm_advanced_main "$DIR"/engines/*/*.so "$DIR"/executorch-*/* "$DIR"/models/* "$DIR"/models/*/* "$DIR"/prompts/* ${TURNS:+"$TURNS"} 2>&1
 } > "$PROV"
 [ -n "$TURNS" ] && cp "$TURNS" "$OUTPUT_DIR/turns.sh"
 say "provenance written"

@@ -58,10 +58,11 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch", "warmup-mismatch",
           "generated-3-of-256", "real-long-prompt-not-prefilled", "output-budget-exceeded",
           "iteration-2-output-budget-exceeded", "context-budget-exceeded", "iteration-1-context-budget-exceeded",
-          "allocation-witness-missing", "allocation-witness-mismatch",
+          "allocation-witness-missing", "allocation-witness-mismatch", "cpu-threads-mismatch",
           "two-pass-launch-failed", "iteration-1-server-error", "iteration-2-server-answer-missing",
           "iteration-2-server-answer-incomplete", "iteration-2-prompt-cache-used", "iteration-1-prompt-truncated",
-          "prompt-tokens-differ-between-passes", "login-while-running"]
+          "prompt-tokens-differ-between-passes", "reply-tokens-differ-between-passes", "pass-3-not-counted",
+          "rest-between-passes-not-kept", "login-while-running"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",

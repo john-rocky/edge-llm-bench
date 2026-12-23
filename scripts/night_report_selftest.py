@@ -2106,6 +2106,24 @@ def passed_cases(nr):
        "on two nights: a person, though every line says ok and the week is no shorter than its plan")
     w.night(3, "r2")
     ok(not [i for i in w.calls(at(3)) if i.startswith("passed")], "measured since: no more said")
+    # rows a list ran without: the words are the job's own (rows_without_tool, attempt)
+    tool = f"{nr.job.ANDROID_DEV_DIR}/engines/b1-snapdragon/bin/llama-server"
+    lacking = [dict(runtime="llama.cpp", model_id="m/x-GGUF", task=t, opts={"backend": b} if b else {}) for t, b in (("short-chat", "gpu"), ("long-context-1024-gen256", None))]
+    with mock.patch.object(nr.job, "phone_tools", lambda *_: [(c, tool) for c in lacking]):
+        short = f"ok; {nr.job.ROWS_LEFT_OUT}: r1 ({nr.job.rows_without_tool('r1', None, {tool: ''})}), x (litert-lm cpu m/y short-chat needs engines/v9/litert_lm_advanced_main)"
+    w = Week(nr, files=7)
+    w.night(0, "r1", words=short + "; release_by 08:00: not started, left for a later firing this week: r7")
+    f = w.facts(at(0))
+    said = [x for x in f["stopped"] if "was not measured" in x]
+    ok(len(said) == 3 and said[0].startswith("p1 r1: llama.cpp gpu m/x-GGUF short-chat was not measured (1 night): engines/b1-snapdragon/bin/llama-server is not on the phone")
+       and said[1].startswith("p1 r1: llama.cpp m/x-GGUF long-context-1024-gen256 was not measured") and said[2].startswith("p1 x: litert-lm cpu m/y short-chat ")
+       and not [x for x in f["findings"] if x.id.startswith("row:")], f"rows a list ran without: a line each, with the row's name and the reason: {said}")
+    w.night(1, "r2", words=short)
+    c = [x for i, x in w.calls(at(1)).items() if i.startswith("row:p1")]
+    ok(len(c) == 3 and "short-chat was not measured (2 nights): engines/" in c[0].what and "Side builds" in c[0].then, "on two nights: a person")
+    w.night(2, "r3")
+    ok(not [x for x in w.facts(at(2))["stopped"] if "was not measured" in x] and not [i for i in w.calls(at(2)) if i.startswith("row:")],
+       "measured since: no more said")
     copies = "ok; not started, model copies not on the phone in the no-send window: r2 (2 copies, 7.1 GB)"
     for words, step in (("ok; skipped, too little free space on the phone (needs a human look): r2", "no command: look at "), (copies, "./bench dashboard-job p1")):
         w = Week(nr, files=8)

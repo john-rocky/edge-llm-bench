@@ -76,7 +76,7 @@ CAP_START_FIELDS = ["cpu_cap_start_drop_pct"]
 BENCH_FIELDS = ["bench_pass", "prefill_tps_mean", "decode_tps_mean"]
 # appended on 2026-12-23 (LiteRT-LM's first output token after the prompt)
 FIRST_STEP_FIELDS = ["first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out"]
-# appended on 2026-12-23: the passes of a text launch (cold-warm-split)
+# appended on 2026-12-23: the passes of a text launch (cold-warm-split, same-state-rule; scripts/test_second_pass.py)
 PASS_FIELDS = ["counted_pass", "launch_pass", "launch_index"]
 # appended on 2026-12-23 (scripts/test_one_engine.py)
 STATE_FIELDS = ["pass_state", "ttft_clock"]
@@ -90,6 +90,7 @@ GPU_MEMORY_FIELDS = ["gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident
 LIBRARY_FIELDS = ["cpu_library"]
 # appended on 2026-12-23 (where the token counts of llama.cpp's text runs come from; scripts/test_llama_lengths.py)
 LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
+WORD_FIELDS = ["start_to_first_word_ms"]
 
 
 render_leaderboard.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -304,7 +305,7 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + ["source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",
@@ -921,11 +922,11 @@ class Dashboard(unittest.TestCase):
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
         # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
-        # and what the replies say of the number
-        self.assertEqual(render_dashboard.CSV_FIELDS[-14:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        # what the replies say of the number, and the time from the program's start to the first word
+        self.assertEqual(render_dashboard.CSV_FIELDS[-15:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
-                                                             "reply_note", "text_left_out", "faster_form"])
+                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")

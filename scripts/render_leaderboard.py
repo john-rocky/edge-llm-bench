@@ -125,12 +125,13 @@ LONG_CONTEXT_TASK_PREFIX = "long-context-"
 # the Apple harnesses have in-process warm runs, the Android and Windows CLIs compare fresh-process cold
 # runs — the column header says which
 REGIME = {"ios": "warm", "mac": "warm", "android": "cold", "windows": "cold"}
-# cold-warm-split, 2026-12-23: the platforms whose text-task launches may make four passes of the task or more in one process.
-# There a cell reads the middle of passes 2 to 4 (bench_common.launch_rows), and the first stays beside it as the cold number.
-# A cell whose launches make them and none of whose middles is valid has no number: it never goes back to the first
-# (second_pass_due in arm_row). A launch of fewer passes was measured the older way and its cell is read as it always was, by
+# cold-warm-split and same-state-rule, 2026-12-23: the platforms whose text-task launches may do the task several times in one
+# process and count a later pass (_later_pass_due). Windows: a launch of four passes or more, the middle of passes 2 to 4
+# (bench_common.launch_rows). Android: a launch whose records name the pass that counts, the second of two. The first pass stays
+# beside the number as the cold one. A cell of such launches with no valid later pass has no number: it never goes back to the
+# first (second_pass_due in arm_row). Every other launch was measured the older way and its cell is read as it always was, by
 # the first pass (REGIME). Empty this set to go back.
-SECOND_PASS_PLATFORMS = frozenset({"windows"})
+SECOND_PASS_PLATFORMS = frozenset({"windows", "android"})
 # the protocol task family (native-benchmark-<P>x<D>: one launch of an engine's own benchmark
 # entry; methodology/protocol-gemma4.md, docs/dashboard-cells-v1.md)
 PROTOCOL_TASK_PREFIX = "native-benchmark-"
@@ -145,8 +146,8 @@ def headline_regime(plat, task, a):
     launch, Core AI trials 1..N (the trials llm-benchmark averages), llama-bench's in-process
     repeats — and its cold median only where the session has none (one call per launch, as the
     sittings before 2026-10-08 ran). A text task on a platform of SECOND_PASS_PLATFORMS reads
-    warm, and never its cold median, where its launches make four passes or more
-    (a["second_pass_due"]); launches of fewer passes keep the platform's. The one rule for this table
+    warm, and never its cold median, where its launches count a later pass
+    (a["second_pass_due"]); other launches keep the platform's. The one rule for this table
     and arm_row's prefill and TTFT. Reads only a["warm_n"]
     and a["second_pass_due"]."""
     if task.startswith(PROTOCOL_TASK_PREFIX):
@@ -189,10 +190,12 @@ def pass_state(r):
     return FIRST_PASS if rt.startswith(("litert-lm", "llama.cpp", "executorch", "onnxruntime-genai")) else ""
 
 
-def _four_passes(rows):
-    """Do the launches of these summary rows make four passes or more, valid or not? launch_rows leaves the first pass with its
-    counted_pass and names the middle one."""
-    return any(int(r.get("counted_pass") or 0) >= 4 or r.get("launch_pass") == "2-4" for r in rows)
+def _later_pass_due(rows):
+    """Do the launches of these summary rows count a pass after their first one, valid or not? On a phone those whose records name
+    it; elsewhere those of four passes or more (launch_rows leaves the first pass with its counted_pass and names the middle
+    one)."""
+    return any(int(r.get("counted_pass") or 0) >= (1 if r.get("platform") == "android" else 4) or r.get("launch_pass") == "2-4"
+               for r in rows)
 
 
 def _reads_warm(plat, task, a):
@@ -1510,7 +1513,7 @@ def _is_full(sess, counts):
     sess = launch_rows(sess)
     launched = launch_rows(sess, [r for r in sess if counts(r)])
     later = [r for r in launched if r["cold_run"] == "False"]
-    launched = later if _reads_warm(plat, task, {"warm_n": len(later), "second_pass_due": _four_passes(sess)}) else [r for r in launched if r["cold_run"] == "True"]
+    launched = later if _reads_warm(plat, task, {"warm_n": len(later), "second_pass_due": _later_pass_due(sess)}) else [r for r in launched if r["cold_run"] == "True"]
     launches = len({r["timestamp"] for r in launched})
     if _on_phone_cpu(plat, arm):
         return launches >= 2
@@ -1526,7 +1529,7 @@ def is_full_and_counted(sess, include_cpu_capped=False):
 def _reads_later(sess, include_cpu_capped=False):
     """Is a sitting's number one of passes after a first one?"""
     later = any(r["cold_run"] == "False" and _counts(r, include_cpu_capped) and fnum(r.get("decode_tps")) for r in sess)
-    return later and _reads_warm(sess[0].get("platform") or "", sess[0].get("task") or "", {"warm_n": 1, "second_pass_due": _four_passes(sess)})
+    return later and _reads_warm(sess[0].get("platform") or "", sess[0].get("task") or "", {"warm_n": 1, "second_pass_due": _later_pass_due(sess)})
 
 
 def _same_engine_and_file(sess, other):
@@ -1570,8 +1573,8 @@ def latest_session(rows, include_cpu_capped=False):
     for r in rows:
         sittings.setdefault(r["campaign"] or (r["timestamp"] or "")[:10], []).append(r)
     sittings = [_one_chunk([r for r in s if prompt_clock.ONE_ENGINE in (r.get("harness_stamp") or "")] or s) for s in sittings.values()]
-    # launches of four passes and more never share a median with shorter ones (two jobs of one day on Windows)
-    sittings = [[r for r in s if _four_passes([r])] or s for s in sittings]
+    # launches that count a later pass never share a median with shorter ones (two jobs of one day on Windows, two forms on a phone)
+    sittings = [[r for r in s if _later_pass_due([r])] or s for s in sittings]
     sittings.sort(key=lambda s: max(r["timestamp"] or "" for r in s), reverse=True)
     sess, older = sittings[0], sittings[1:]
     if not _is_full(sess, lambda r: True):      # its passes were not all made: a check run
@@ -1717,7 +1720,9 @@ def arm_row(rows, include_cpu_capped=False, later=False):
     """One leaderboard line from one cell's latest-session rows. later: from the later passes of its launches alone, where the
     platform's number is the first one (REGIME)."""
     sess, date = latest_session([r for r in rows if r["cold_run"] == "False"] if later else rows, include_cpu_capped)
-    sess = launch_rows(sess)
+    # same-state-rule: a phone's records that name the pass that counts are never pooled with records of the form before, not
+    # even inside one session; .get: a summary built without the counted_pass column
+    sess = launch_rows([r for r in sess if r.get("platform") == "android" and r.get("counted_pass")] or sess)
     # firstEver rows are the engine-cache build (cold-warm-split: reported
     # separately, never as the engine's speed) — they stay in the session for
     # quant/engine identity but contribute to no metric pool
@@ -1803,13 +1808,12 @@ def arm_row(rows, include_cpu_capped=False, later=False):
     plats = {r.get("platform") or "" for r in sess}
     tasks = {r.get("task") or "" for r in sess}
     p_regime = ""
-    # a text cell whose launches make four passes or more, valid or not (launch_rows leaves the first one with its counted_pass
-    # and names the middle)
+    # a text cell whose launches count a later pass, valid or not (_later_pass_due)
     second_pass_due = False
     if len(plats) == 1 and len(tasks) == 1:
         plat, task = next(iter(plats)), next(iter(tasks))
         second_pass_due = (plat in SECOND_PASS_PLATFORMS and not task.startswith(PROTOCOL_TASK_PREFIX)
-                           and _four_passes(sess))
+                           and _later_pass_due(sess))
         if task.startswith(PROTOCOL_TASK_PREFIX) or plat in REGIME:
             p_regime = "warm" if later else headline_regime(plat, task, {"warm_n": len(warm), "second_pass_due": second_pass_due})
         elif warm:      # Linux: a first pass enters none of the three numbers (_reads_warm)
@@ -1855,6 +1859,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
     first = [r for r in meas if r["cold_run"] == "True"]
     cold_prefill = [v for v in (fnum(r["prefill_tps"]) for r in first) if v]
     cold_ttft = [v for v in (fnum(r["ttft_ms"]) for r in first) if v]
+    first_word = [v for v in (fnum(r.get("start_to_first_word_ms")) for r in first) if v]
     # iOS rows carry phys_footprint; android rows only RSS (no Android
     # equivalent of footprint — never fabricated). Same column, semantics
     # disclosed in the header note.
@@ -1934,6 +1939,8 @@ def arm_row(rows, include_cpu_capped=False, later=False):
                    "ttft_ms": ttft_ends, "prefill_tps": ordered["runs"]},
         "cold_prefill": statistics.median(cold_prefill) if cold_prefill else None,
         "cold_ttft": statistics.median(cold_ttft) if cold_ttft else None,
+        # the wall clock from the start of the program to the first word of the first pass, loading inside
+        "first_word": statistics.median(first_word) if first_word else None,
         "campaign": sess[0]["campaign"] if sess else "",
         # the engine's reply speed as a multiple of the one by the wall clock, the middle one of the runs that have both; None: none has
         "reply_clocks": statistics.median(n) if (n := [v / w for r in p_runs if (v := fnum(r["decode_tps"])) and (w := fnum(r.get("decode_tps_wall")))]) else None,

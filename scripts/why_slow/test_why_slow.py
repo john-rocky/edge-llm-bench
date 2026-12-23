@@ -484,6 +484,11 @@ class Rows(unittest.TestCase):
         self.assertIn("no run counts", page.speed_section({"stored": got, "sides": []}))
         self.assertIn("median of 3 cold", page.speed_section({"stored": rows_mod.stored(runs("android", *cold)), "sides": []}))
 
+    def test_a_launch_of_two_passes_is_read_by_the_one_that_counts(self):
+        first, second = self.table[1:3]
+        passes = [dict(first, counted_pass="2", launch_pass="1", cold_run="True"), dict(second, counted_pass="2", launch_pass="2", cold_run="False")]
+        self.assertEqual((rows_mod.stored(passes)["decode"], rows_mod.stored(passes)["runs"]), (18, 1))
+
     def test_a_full_name_finds_its_own_row(self):
         for row in self.table:
             found = rows_mod.find(rows_mod.name_of(row), self.table)

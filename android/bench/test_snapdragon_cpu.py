@@ -17,19 +17,21 @@ FLAGS, TAG = " -ngl 0 --device none", "b13368-snapdragon"
 SNAPDRAGON, PLAIN = f"/d/engines/{TAG}", "/d/engines/b13368"
 
 
-def command(task, engine_dir, backend=None):
-    return cell.engine_command("llama.cpp", backend, "/m.gguf", task, "/p.txt", 128, None, None, engine_dir=engine_dir)[0]
+def command(task, engine_dir, backend=None, two_pass=False):
+    return cell.engine_command("llama.cpp", backend, "/m.gguf", task, "/p.txt", 128, None, None, engine_dir=engine_dir,
+                               two_pass=two_pass)[0]
 
 
 class SnapdragonCpuTests(unittest.TestCase):
     def test_only_a_cpu_row_with_that_file_gets_the_flags(self):
-        for task in ("short-chat", "native-benchmark-1024x256"):
-            self.assertEqual(command(task, SNAPDRAGON).count(FLAGS), 1)
-            for other in (command(task, PLAIN), command(task, None)):
+        # llama-cli, llama-server (a text task's two passes) and llama-bench
+        for task, two_pass in (("short-chat", False), ("short-chat", True), ("native-benchmark-1024x256", False)):
+            self.assertEqual(command(task, SNAPDRAGON, two_pass=two_pass).count(FLAGS), 1)
+            for other in (command(task, PLAIN, two_pass=two_pass), command(task, None, two_pass=two_pass)):
                 self.assertNotIn("--device", other)
                 self.assertNotIn("-ngl", other)
-            self.assertIn("-ngl 99 ", command(task, SNAPDRAGON, "gpu") + " ")
-            self.assertNotIn("--device none", command(task, SNAPDRAGON, "gpu"))
+            self.assertIn("-ngl 99 ", command(task, SNAPDRAGON, "gpu", two_pass) + " ")
+            self.assertNotIn("--device none", command(task, SNAPDRAGON, "gpu", two_pass))
 
     def test_the_dsp_library_is_looked_for_beside_the_file(self):
         self.assertEqual(cell.launch_env(SNAPDRAGON), f"LD_LIBRARY_PATH={SNAPDRAGON}/lib ADSP_LIBRARY_PATH={SNAPDRAGON}/lib")
@@ -46,6 +48,7 @@ class SnapdragonCpuTests(unittest.TestCase):
                 with patch.object(sys, "argv", argv), patch.dict(os.environ, {}), \
                      patch.object(cell, "ensure_model", return_value=("/m.gguf", str(model))), \
                      patch.object(cell, "push_prompt", return_value=("/p.txt", 128)), \
+                     patch.object(cell, "push_two_pass", return_value={}), \
                      patch.object(cell, "observed_engine", return_value=(tag, "sha")), \
                      patch.object(cell, "load_pins", return_value={}), patch.object(cell, "adb", return_value="present"), \
                      patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": "none"}), \
@@ -54,10 +57,11 @@ class SnapdragonCpuTests(unittest.TestCase):
                      patch.object(cell, "battery", return_value={"batteryLevel": 0.9, "batteryState": "charging"}), \
                      patch.object(cell, "run_once", return_value=(console, 0, 371.0)), contextlib.redirect_stdout(io.StringIO()):
                     cell.main()
-                (record,) = [json.loads(p.read_text()) for p in Path(tmp).glob("*.json")]
-                said = record["conditions"]
-                self.assertEqual((said["engineBuild"], said.get("ggmlDevice"), said.get("nGpuLayers")), (tag, *wanted))
-                self.assertEqual(FLAGS in said["engineCommand"], tag == TAG)
+                records = [json.loads(p.read_text()) for p in Path(tmp).glob("*.json")]
+                self.assertEqual(len(records), 2)  # one a pass
+                for said in (r["conditions"] for r in records):
+                    self.assertEqual((said["engineBuild"], said.get("ggmlDevice"), said.get("nGpuLayers")), (tag, *wanted))
+                    self.assertEqual(FLAGS in said["engineCommand"], tag == TAG)
 
 
 if __name__ == "__main__":

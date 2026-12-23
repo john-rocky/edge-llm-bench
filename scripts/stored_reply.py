@@ -44,8 +44,8 @@ import unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
 from cell_gate import degenerate  # noqa: E402
-from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_reply,  # noqa: E402
-                     llama_cli_reply, text_integrity)
+from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_replies, litert_reply,  # noqa: E402
+                     llama_cli_reply, parse_llama_two_pass, text_integrity)
 import run_flags  # noqa: E402
 from run_flags import BROKEN, LANGUAGE, NO_ANSWER, NO_PROMPT, OFF_TASK, REPEATS, UNCHECKED  # noqa: E402
 
@@ -238,7 +238,13 @@ def from_log(path, rec, read):
     text = read(p)
     if text is None:
         return None, None
-    rt = rec.get("runtime") or ""
+    rt, said = rec.get("runtime") or "", rec.get("conditions") or {}
+    if said.get("countedPass") and said.get("iterationIndex"):      # a phone's launch of two passes: this record's own reply
+        replies = ([one["reply"] for one in parse_llama_two_pass(text)[0]] if rt.startswith("llama.cpp") else
+                   litert_replies(text) if rt.startswith("litert-lm") else [])
+        if replies:
+            at = said["iterationIndex"] - 1
+            return (os.path.basename(p), RE_LITERT_LOG.sub("", replies[at])) if at < len(replies) else (None, None)
     if rt.startswith("llama.cpp"):
         reply = llama_reply(text)
         return (None, None) if reply is None else (os.path.basename(p), reply)

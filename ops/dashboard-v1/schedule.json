@@ -729,7 +729,7 @@
       "display": "Pixel 11 Pro",
       "identifier": "Pixel 11 Pro",
       "serial": null,
-      "cpu_mask": "7c",
+      "cpu_mask": "",
       "hold": "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.pixel11pro",
       "hold_also_check": [
         "~/code/litertlm-convert/community_accel_work/s2_npu_sweep/.device_hold.{serial}"

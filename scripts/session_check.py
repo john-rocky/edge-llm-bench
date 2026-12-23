@@ -1766,17 +1766,19 @@ class Check:
             self.ctx["hist_cache"][key] = idx
         return self.ctx["hist_cache"][key]
 
-    def earlier_prefill(self, k, sha, release, when, only=False):
+    def earlier_prefill(self, k, sha, release, when, only=False, counted=""):
         """(campaign, prefill, release) of the newest earlier admitted sitting that measured this cell on this file: on the
         same release where one did, else (not with `only`) on another. One sitting can hold two releases of a row (beside=):
         a number is held against its own release's, and a release without one against the pinned row, never against the line
-        of a third release. None: no such sitting."""
+        of a third release. A second pass is never held against a first one (same-state-rule): `counted` is the pass that
+        this sitting's rows count. None: no such sitting."""
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         other = None
         for camp, t, hrows in self.prefill_index().get(k, []):
             if t is None or (when and t >= when) or self.ctx["sitting_of"](self.raw, camp) == sitting:
                 continue
-            same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha]  # noqa: E731
+            same = lambda rows: [h for h in rows if self.repo.record_sha(h.get("source") or "", self.raw) == sha  # noqa: E731
+                                 and (h.get("counted_pass") or "") == counted]
             own = same(h for h in hrows if (h.get("engine_version") or "") == release)
             value = arm_row(own)["prefill"] if own else None
             if value:
@@ -1794,8 +1796,8 @@ class Check:
         """prefill-drop: a cell whose prefill (render_leaderboard.arm_row of this sitting's runs, read as
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
         cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
-        id, model sha256 (read from that sitting's records), task, context and prompt version, another
-        sitting. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
+        id, model sha256 (read from that set of runs' records), task, context, prompt version and counted pass,
+        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
         iPhone runners record none) and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
@@ -1812,7 +1814,7 @@ class Check:
             if mine is None or not sha:
                 continue
             release = runs[0][2]["engine_version"]
-            prev = self.earlier_prefill(k, sha, release, when)
+            prev = self.earlier_prefill(k, sha, release, when, counted=runs[0][2]["counted_pass"])
             self.ctx["prefill_seen"].append({"dir": self.name, "cell": cell, "device": k[1], "context": k[5],
                                              "sha": sha, "prefill": mine, "previous": prev})
             if prev is None:
@@ -1891,7 +1893,8 @@ class Check:
         if not older:
             return f"{f['before']} did not run beside it: nothing says whether the phone was well", None
         old = f["before"] if f["before"] in older else max(older, key=release_of)
-        its, back = arm_row(lines[old])["prefill"], self.earlier_prefill(*at, old, f["when"], only=True)
+        its, back = arm_row(lines[old])["prefill"], self.earlier_prefill(
+            *at, old, f["when"], only=True, counted=lines[old][0]["counted_pass"])
         if not its or not back:
             return f"{old} beside it has no {'earlier number' if its else 'counted run'} that says how the phone was", None
         tokens = {tag: sorted({int(float(row["prompt_tokens"] or 0)) for row in lines[tag]}) for tag in (old, mine)}

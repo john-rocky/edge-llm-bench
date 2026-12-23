@@ -51,6 +51,8 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 
 FAKE_ADB = '''#!/usr/bin/env python3
 import hashlib, json, os, re, shutil, sys
@@ -210,7 +212,11 @@ def et_engine(cmd):
         open(mp(err), "w").write("E 00:00:00.000001 executorch:fake] missing " + " ".join(missing) + "\\n")
         return 1
     sys.stdout.write(open(launch["stdout"]).read())
-    open(mp(err), "w").write(open(launch["stderr"]).read())
+    log = open(launch["stderr"]).read()
+    asked = re.search(r" --cpu_threads=(\\d+)", cmd)  # a runner logs the count it was given
+    if asked:
+        log = re.sub(r"(threadpool (?:with num threads =|to)) \\d+", lambda m: m.group(1) + " " + asked.group(1), log)
+    open(mp(err), "w").write(log)
     return 0
 
 
@@ -873,15 +879,17 @@ NPU_REGISTERED = [
 # conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family),
 # conditions.cpuSetupForm and engineCommand after conditions.cpuAffinity in every record (2026-12-23, the threads), and
 # the pair witnesses model.bytes and metrics.firstEver (device.serialSha256, present only
-# under --serial, is left out by key_layout).
+# under --serial, is left out by key_layout), and the battery's temperature and the wait for the
+# clock ceilings after conditions.thermalRawStatusFinal (2026-12-23).
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
               "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
-              "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
-              "conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
+              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
+              "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
+              "conditions.screen conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
               "conditions.exitCode metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
               "metrics.coldRun metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
               "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
@@ -891,11 +899,11 @@ CPU_LLAMA_KEYS = {
              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
-             "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
-             "conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.roundIndex "
-             "conditions.launchIndex conditions.launchID conditions.elapsedScope "
-             "conditions.stateAndMemoryScope conditions.batteryTemperatureInitialC "
-             "conditions.batteryTemperatureFinalC conditions.batteryLevelFinal conditions.thermalGateTimedOut "
+             "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
+             "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
+             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode "
+             "conditions.roundIndex conditions.launchIndex conditions.launchID conditions.elapsedScope "
+             "conditions.stateAndMemoryScope conditions.batteryLevelFinal conditions.thermalGateTimedOut "
              "conditions.thermalGateTimeoutNonNominal conditions.initialThermalNonNominal "
              "conditions.outputTokenBudget conditions.invalidDecodeCount "
              "conditions.protocolFlags conditions.iterationIndex conditions.regime "
@@ -3315,7 +3323,7 @@ def main():
         ok(round(rs["metrics"]["decodeTokensPerSecond"], 2) == 124.51 and rs["metrics"]["promptTokenCount"] == 19
            and rs["metrics"]["firstTokenLatencyMS"] == 57 and round(rl["metrics"]["decodeTokensPerSecond"], 2) == 31.17
            and rl["metrics"]["promptTokenCount"] == 1338 and rs["metrics"]["coldRun"] is True
-           and rs["metrics"]["harnessStamp"] == "2026-08-android-cli-v1+executorch-runner-stats",
+           and rs["metrics"]["harnessStamp"] == "2026-08-android-cli-v1+executorch-runner-stats+threads-4",
            f"metrics recomputed from the replayed stats lines (got {rs['metrics']} / {rl['metrics']})")
         ok(rs["metrics"]["memoryPeakResidentMB"] == 1031.214844 == rs["metrics"]["memoryPeakEngineReportedMB"]
            and "RSS after finishing text generation" in rs["provenance"]["rssBasis"],
@@ -3323,10 +3331,11 @@ def main():
            f"(fake 625 MiB < 1031.2) (got {rs['metrics'].get('memoryPeakResidentMB')})")
         ok(all(r["conditions"].get("contextTokens") == r["conditions"].get("contextBudget") == 2048
                and r["conditions"]["contextSource"] == "runner log (Metadata: get_max_context_len)"
-               and r["conditions"]["cpuThreads"] == 8 and r["conditions"]["sampler"] == parsers.EXECUTORCH_SAMPLER
+               and r["conditions"]["cpuThreads"] == 4 and r["conditions"]["sampler"] == parsers.EXECUTORCH_SAMPLER
+               and r["conditions"]["cpuThreadsPolicy"] == "asked for: --cpu_threads=4"
                and r["conditions"]["warm"] is False and r["conditions"]["executorchRunner"] == "llama_main"
                for r in (rs, rl)),
-           "conditions: the allocation the runner logged (2048), its thread pool (8), greedy, cold")
+           "conditions: the allocation the runner logged (2048), its thread pool (the 4 it was asked for), greedy, cold")
         ok(all(r["conditions"]["textCheck"]["status"] == "PASS" and not r["conditions"].get("protocolFlags")
                and r["outputSample"].startswith("<think>") for r in (rs, rl))
            and open(os.path.join(out_et, rs["provenance"]["decodedText"])).read() == short["text"],
@@ -3341,7 +3350,8 @@ def main():
            and "RSS after" not in log.split("===ENGINE_STDERR===")[0],
            "the stored log keeps the runner's stderr after ===ENGINE_STDERR===, apart from its stdout")
         ok(rl["conditions"]["engineCommand"].startswith(f"sh -c 'exec ./{et_runner_dir}/llama_main --model_path=")
-           and "--temperature=0 --max_new_tokens=256 2>/data/local/tmp/llmbench/run_err.txt'" in rl["conditions"]["engineCommand"],
+           and "--temperature=0 --max_new_tokens=256 --cpu_threads=4 2>/data/local/tmp/llmbench/run_err.txt'"
+           in rl["conditions"]["engineCommand"],
            f"the 1K launch's command: the runner through sh -c, its stderr to its own file "
            f"(got {rl['conditions']['engineCommand'][:120]!r})")
     model_dev = os.path.join(dev, "models", f"own-export_{stem}_{stem}")
@@ -3400,9 +3410,12 @@ def main():
     for runner in ("llama_main", "gemma4_e2e_runner"):
         with open(os.path.join(dev, et_runner_dir, runner), "w") as fh:
             fh.write("sha256=" + pinned[f"{runner}_sha256"])
+    # the Mac's log has no thread line; the phone build of the runner prints it first (e2e_runner.cpp)
+    g4_err = os.path.join(tmp, "g4.stderr.txt")
+    with open(os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stderr.txt")) as src, open(g4_err, "w") as fh:
+        fh.write("I 00:00:00.000200 executorch:e2e_runner.cpp:62] Setting threadpool to 6 threads\n" + src.read())
     json.dump([{"stdout": os.path.join(fx, "s26-short-chat.stdout.txt"), "stderr": os.path.join(fx, "s26-short-chat.stderr.txt")},
-               {"stdout": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stdout.txt"),
-                "stderr": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stderr.txt")}],
+               {"stdout": os.path.join(fx, "mac-gemma-4-E2B-it-short-chat.stdout.txt"), "stderr": g4_err}],
               open(os.path.join(state, "et_launches.json"), "w"))
 
     def sitting_cell(cell_stem, cell_alias, out):

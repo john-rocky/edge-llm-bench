@@ -507,12 +507,13 @@ def clean(r, expected, pin=False):
 
 
 def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minutes=0, admitted=True,
-              runtime="litert-lm-gpu", engine=PINS["litert-lm"]):
+              runtime="litert-lm-gpu", engine=PINS["litert-lm"], two_pass=False):
     """A lab unit's sitting for the gate: one short-chat cell of `model`, run 1 firstEver, prefill
     `runs` (one value a run), the model sha256 `sha`, timed `minutes` from now, one engine log whose
     accelerator line is set by `accel`: field-dynamic / field-static / field-unknown = the record names
     it (the log carries the matching line or none), log-static / log-dynamic = the record names nothing
-    and its log carries the line (a record written before the field), no-log = neither field nor log."""
+    and its log carries the line (a record written before the field), no-log = neither field nor log.
+    two_pass: the records are the second passes of launches that made two (same-state-rule)."""
     log = f"{runtime}_{model.replace('/', '_')}_short-chat_{name}_run1.log"
     line = {"field-dynamic": GPU_DYNAMIC_LINE, "field-static": GPU_STATIC_LINE, "log-static": GPU_STATIC_LINE,
             "log-dynamic": GPU_DYNAMIC_LINE}.get(accel)
@@ -522,6 +523,9 @@ def gate_unit(raw, name, model, runs, accel="field-dynamic", sha="a" * 64, minut
         r["timestamp"] = now(minutes + i)
         r["model"].update(sha256=sha, file=model.split("/")[-1] + ".litertlm")
         r["metrics"]["promptTokensPerSecond"] = v
+        if two_pass:
+            r["conditions"].update(countedPass=2, iterationIndex=2, launchFirstEver=bool(r["metrics"].get("firstEver")))
+            r["metrics"].update(coldRun=False, firstEver=False)
         r["conditions"].pop("gpuAccelerator", None)
         r["conditions"].pop("gpuAcceleratorLine", None)
         if accel.startswith("field-") and runtime == "litert-lm-gpu":
@@ -606,6 +610,10 @@ def check_gpu_gate(tmp):
         # p11, p12: a firstEver run that would move the cell's median if it pooled, up and down
         gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp11-android", "fake/p11", [500, 1000, 1000], minutes=-120),
         gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp12-android", "fake/p12", [500, 1000, 1000], minutes=-120),
+        # p13, p14: a sitting of first passes, and one of second passes
+        gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp13-android", "fake/p13", [500, 1000, 1000], minutes=-120),
+        gate_unit(raw, f"{day}2-dashboard-v1-s26-ddp-m1q-36-hp14-android", "fake/p14", [500, 1000, 1000], minutes=-120,
+                  two_pass=True),
     ]
     p = {"1": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p1-android", "fake/p1", [400, 700, 700]),
          "2": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p2-android", "fake/p2", [400, 800, 800]),
@@ -619,7 +627,9 @@ def check_gpu_gate(tmp):
          "10": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p10-android", "fake/p10", [400, 700, 700],
                          accel="log-dynamic", runtime="llama.cpp"),
          "11": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p11-android", "fake/p11", [2000, 500, 900]),
-         "12": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p12-android", "fake/p12", [100, 700, 900])}
+         "12": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p12-android", "fake/p12", [100, 700, 900]),
+         "13": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p13-android", "fake/p13", [400, 700, 700], two_pass=True),
+         "14": gate_unit(raw, f"{day}3-dashboard-v1-s26-ddp-m1q-36-p14-android", "fake/p14", [2000, 700, 700], two_pass=True)}
     # unknown-flag: rows with a number before (hu*) and what the checked sitting's runs carry; run 1 is firstEver
     unit = lambda d, k, **kw: gate_unit(raw, f"{day}{d}-dashboard-v1-s26-ddp-m1q-36-{k}-android", f"fake/{k.strip('hab')}",
                                         [1000, 1000, 1000], **kw)
@@ -738,6 +748,10 @@ def check_gpu_gate(tmp):
     ok(not drop(p["12"]) and ref("12", "hp12", "-20.0"),
        "a slow firstEver run (100) stays out of the pool: the median of 700 and 900 is 20 % below, no prefill-drop "
        "(pooled it would read 700, 30 % below, a false HOLD)")
+    ok(not drop(p["13"]) and noted(p["13"], "no earlier admitted sitting on this file, not compared"),
+       "a sitting of second passes after one of first passes: not compared (same-state-rule)")
+    ok(drop(p["14"]) and ref("14", "hp14", "-30.0"),
+       "second passes against second passes, the launch that built the caches out with both of its own: 30 % below, prefill-drop")
     # an allow-list line passes each finding, named by its commit and reason
     allow = os.path.join(tmp, "allow-gate.tsv")
     with open(allow, "w") as fh:

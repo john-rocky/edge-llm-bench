@@ -563,8 +563,8 @@ def launch_rows(rows, counted=None):
     """The rows a number reads, of summary rows of which each is one pass of a launch: the one place that puts the passes of a
     launch together. The first pass stays (the cold number), and one more row stands for the launch (_middle_row).
 
-    A launch that names its last pass (counted_pass: Windows text tasks since 2026-12-23) has two or three passes and gives the last
-    one, or four and more and gives the middle of passes 2 to 4; where one of the three is missing, nothing. Its passes share
+    A launch that names its last pass (counted_pass: Windows text tasks since 2026-12-23, and a phone's of LiteRT-LM and llama.cpp,
+    whose passes are a file each) has two or three passes and gives the last one, or four and more and gives the middle of passes 2 to 4; where one of the three is missing, nothing. Its passes share
     their file and its start time. A launch that starts in the same second as the one before it (a stand-in's; an engine
     takes longer) begins where a pass number comes again.
 

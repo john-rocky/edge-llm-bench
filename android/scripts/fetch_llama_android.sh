@@ -5,7 +5,8 @@
 # before) ships llama-<tag>-bin-android-arm64.tar.gz in its GitHub release — an
 # official artifact (fairness rule: prefer the official runtime SDK), so no NDK
 # build. That build is CPU-only (no OpenCL/Vulkan): the `llama.cpp` arm. Its
-# llama-cli / llama-bench are 7 KB launchers (from b10903 on; b11721's are
+# llama-cli / llama-bench / llama-server (the text tasks' two passes,
+# android/bench/llama_two_pass.sh) are 7 KB launchers (from b10903 on; b11721's are
 # byte-identical to b10903's): the pin also records the libs they load
 # (so_files: their DT_NEEDED closure in the tar + the CPU backend variants ggml
 # picks from at run time), which the witness checks beside the tools on the
@@ -57,7 +58,7 @@ esac
 URL="https://github.com/ggml-org/llama.cpp/releases/download/$TAG/$TAR"
 
 mkdir -p "$OUT"
-if [[ ! -x "$TOOLS/llama-bench" ]]; then
+if [[ ! -x "$TOOLS/llama-bench" || ! -x "$TOOLS/llama-server" ]]; then
   command -v curl >/dev/null || {
     echo "ERROR: curl is not installed: install its package curl (Ubuntu, Debian: sudo apt install curl), then run the command again" >&2; exit 1; }
   echo "== fetching $URL"
@@ -69,17 +70,18 @@ if [[ ! -x "$TOOLS/llama-bench" ]]; then
   tar -xzf "$OUT/$TAR" -C "$OUT" --strip-components=1
   rm -f "$OUT/$TAR"
 fi
-[[ -x "$TOOLS/llama-bench" && -x "$TOOLS/llama-cli" ]] || {
-  echo "ERROR: llama-bench / llama-cli not found after extraction — inspect $OUT" >&2; exit 1; }
+MISSING=
+for tool in llama-bench llama-cli llama-server; do [[ -x "$TOOLS/$tool" ]] || MISSING="$MISSING $tool"; done
+[[ -z "$MISSING" ]] || { echo "ERROR: $TAR holds no$MISSING — inspect $OUT" >&2; exit 1; }
 
 if [[ -z "$FLAVOR" ]]; then
-  (cd "$OUT" && shasum -a 256 llama-bench llama-cli | tee SHA256SUMS)
+  (cd "$OUT" && shasum -a 256 llama-bench llama-cli llama-server | tee SHA256SUMS)
 else
   # the witness libs (run_cell.observed_engine): the backends, the CPU backend, the
-  # llama core and the two tools' implementations
-  (cd "$OUT" && shasum -a 256 bin/llama-bench bin/llama-cli lib/libggml-hexagon.so \
+  # llama core and the tools' implementations
+  (cd "$OUT" && shasum -a 256 bin/llama-bench bin/llama-cli bin/llama-server lib/libggml-hexagon.so \
      lib/libggml-htp-v81.so lib/libggml-opencl.so lib/libggml-cpu.so lib/libllama.so \
-     lib/libllama-cli-impl.so lib/libllama-bench-impl.so | tee SHA256SUMS)
+     lib/libllama-cli-impl.so lib/libllama-server-impl.so lib/libllama-bench-impl.so | tee SHA256SUMS)
 fi
 
 python3 - "$PINS_FILE" "$TAG" "$OUT" "$TAR" "$PIN" "$TOOLS" "$FLAVOR" <<'PY'
@@ -120,15 +122,16 @@ entry = {
     "artifact": tar,
     "llama_bench_sha256": sha(os.path.join(tools, "llama-bench")),
     "llama_cli_sha256": sha(os.path.join(tools, "llama-cli")),
+    "llama_server_sha256": sha(os.path.join(tools, "llama-server")),
 }
 if flavor == "snapdragon":
     libs = ["libggml-hexagon.so", "libggml-htp-v81.so", "libggml-opencl.so", "libggml-cpu.so",
-            "libllama.so", "libllama-cli-impl.so", "libllama-bench-impl.so"]
+            "libllama.so", "libllama-cli-impl.so", "libllama-server-impl.so", "libllama-bench-impl.so"]
     entry["so_files"] = {name: sha(os.path.join(out, "lib", name)) for name in libs}
 else:
-    # the libs the two tools load from the flat dir: their DT_NEEDED closure inside the tar
+    # the libs the tools load from the flat dir: their DT_NEEDED closure inside the tar
     # (system libs are not in it) and every CPU backend variant (ggml dlopens the best one)
-    libs, todo = [], ["llama-cli", "llama-bench"]
+    libs, todo = [], ["llama-cli", "llama-bench", "llama-server"]
     while todo:
         for name in dt_needed(os.path.join(out, todo.pop(0))):
             if name not in libs and os.path.isfile(os.path.join(out, name)):

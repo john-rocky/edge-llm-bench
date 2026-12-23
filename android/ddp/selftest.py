@@ -73,6 +73,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, HERE)
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass_ddp.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_ddp  # noqa: E402
@@ -228,8 +230,9 @@ def check_plan(tmp, bin_dir, models):
             affinity = f"taskset {run_cell.CPU_MASK} " if run_cell.CPU_MASK else ""
             core = full[len(f"cd {run_cell.DEV_DIR} && {env} {affinity}"):]
             a = dict(x[2:].split("=", 1) for x in j["args"])
+            own = run_cell.phone_settings.cpu_mask(j["runtime"], p["device"]["identifier"], mask)
             if (a["command"] != core or a["env"] != env or a["binname"] != binname
-                    or a["mask"] != (mask or "none") or a["dir"] != run_cell.DEV_DIR):
+                    or a["mask"] != (own or "none") or a["dir"] != run_cell.DEV_DIR):
                 bad_cmd.append((dev, j["index"], a["command"], core))
         for s in p["sessions"]:
             body = s["request"]
@@ -255,7 +258,8 @@ def check_plan(tmp, bin_dir, models):
                 if problems:
                     bad_req.append((dev, jc["displayName"], problems))
     ok(not bad_cmd, f"every job's --command= = planned_command's engine command, --env / --binname / --mask / --dir "
-                    f"apart (mask = the schedule key's cpu_mask) ({bad_cmd[:1]})")
+                    f"apart (mask = the schedule key's cpu_mask, none for an engine that sets its own cores there) "
+                    f"({bad_cmd[:1]})")
     ok(not bad_req, f"requests: contract field names only, push <= 50, pull = [{run_ddp.OUTPUT_DIR}], labels <= 16 "
                     f"(key <= 32 B, value <= 1024 B), displayName <= 63 B and the regex, executionTimeout '<n>s' in "
                     f"60..10800, args <= 100, one action per type, --command= last ({bad_req[:1]})")
@@ -2514,7 +2518,8 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
             continue
         # the lab phone's short chat is a stored console of v0.21.0, whose engine times its first output token; the fake
         # attached phone prints one of before
-        d, a = set(key_layout(ddp_rec)) - {"metrics.firstStepMS"}, set(key_layout(att_rec))
+        # conditions.clockWait is the attached route's: a lab launch waits by its own limit (cpucapWaitSeconds), said in run<N>.state
+        d, a = set(key_layout(ddp_rec)) - {"metrics.firstStepMS"}, set(key_layout(att_rec)) - {"conditions.clockWait"}
         ok(d >= a and d - a == added, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
            f"{sorted(added)} (missing {sorted(a - d)}, extra {sorted(d - a - added)})")
     pins = run_cell.load_pins()["litert-lm"][TAG]
@@ -2552,11 +2557,12 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     ok(os.path.exists(raw) and pulled and open(raw).read() == open(pulled[0]).read()
        and s1["provenance"]["ddpSessionDir"].startswith("ddp/session-test0001/j01-"),
        "provenance.rawLog = a copy of the pulled run1.log beside the record; ddpSessionDir names the execution")
-    ok(s1.get("conditions", {}).get("cpuAffinity") == "taskset f0" and s1["metrics"].get("harnessStamp")
+    ok(s1.get("conditions", {}).get("cpuAffinity") == "none" and s1["metrics"].get("harnessStamp")
        == "2026-08-android-cli-v1+ddp-route-c" and s1["conditions"].get("screen") == "off-usb (mWakefulness=Dozing)"
        and s1["conditions"].get("elapsedSeconds") == 40.9 and s1["device"].get("batteryLevel") == 0.96
        and s1["conditions"].get("batteryTemperatureFinalC") == 32.2 and s1["conditions"].get("thermalRawStatusFinal") == 1,
-       "cpuAffinity = the applied mask, harnessStamp +ddp-route-c, screen / elapsed (ns) / battery / thermal from run1.state")
+       "cpuAffinity = the applied mask (none: LiteRT-LM sets its own cores on this phone), harnessStamp +ddp-route-c, "
+       "screen / elapsed (ns) / battery / thermal from run1.state")
     regimes = sorted((r["conditions"].get("iterationIndex"), r["conditions"].get("regime")) for _, r in long_)
     texts = [r["provenance"].get("decodedText") for _, r in long_]
     ok(regimes == [(1, "cold"), (1, "cold"), (2, "warm"), (2, "warm")]

@@ -36,7 +36,7 @@ stops where a human is needed:
 | step | what | on failure |
 |---|---|---|
 | choose (`auto` only) | the device to measure at this firing (§3): pending this week, attached, unheld, inside its window; oldest last-admitted first | a candidate whose preflight says busy or not ready is passed over for the next; every pending device busy → poll and choose again; nothing pending → exit 0 |
-| preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no hold of another process with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds") | busy → exit 3 and poll; not ready → exit 5, human; a cells file whose side build is missing is skipped by itself and the rest runs (exit 5 only when no file is left, §5) |
+| preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no hold of another process with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds"); the flat build's `llama-server`, which the anchor and the text rows of llama.cpp run in | busy → exit 3 and poll; not ready → exit 5, human; the rows whose side build, or whose tool in it, is missing are left out by themselves and the rest runs (exit 5 when no file is left, §5, or when the flat `llama-server` is missing) |
 | hold | take the phone's hold file (`hold` in `schedule.json`, through `hold_cli.py acquire`, owner pid = the job); from then on the hold also says when the sitting expects to release it, rewritten as the sitting moves (`expected_release`, §10) | refused → busy |
 | reboot (opt-in) | on a phone whose entry carries `reboot_before`: when uptime exceeds `uptime_hours`, `adb reboot`, wait for `sys.boot_completed`, settle `settle_seconds`, `am kill-all`; uptime / MemAvailable / swap in use logged before and after (§3, the Pixel 8a memory finding) | not booted within `boot_timeout_seconds`, or the model directory unreadable (first unlock pending) → exit 5 |
 | phase A | `./bench matrix matrices/anchors.cells --platform P --campaign <base>-anchor` | timeout → exit 6 |
@@ -277,7 +277,7 @@ bench host's):
 | Mac Studio (M4 Max) | any firing with no export pipeline running (the runner refuses while one runs; the job passes the Mac over until it is quiet); since 2026-11-10 also not while the USB HDD that holds model files of the sitting carries 3 or more data streams (`hdd_gate`: the hub-cache files the cells read that resolve to that disk; Busy, and not ready while the HDD is gone) | 1 h 13 min (15 cells × 4 runs, 1 gate retry); v2 set 1 h 04 min (18 cells × 4 runs, 1 gate retry, 2026-09-08) | `bench doctor --platform mac` green, no yardstick running; Core AI bundles staged (advisory, `doctor` warns) | none (host); side by side with a phone sitting since 2026-09-08 (§3) |
 | Galaxy S26 | any firing; USB, screen on or off (read and stamped per launch), unmasked (`BENCH_CPU_MASK=`) | 3 h 23 min (15 cells × 3 runs, one session) | attached, campaign lock free, no foreign engine process, no frequency cap, ≥28 GB free or it falls back to halves | hold `.device_hold` |
 | Pixel 8a | any firing; USB, screen on or off (read and stamped per launch), `taskset f0` | 4 h 02 min as three sessions (a 1 h 41, b1 1 h 15, b2 1 h 06) + pushes | as S26; free space below 28 GB → halves with rotation | hold `.device_hold.pixel8a` (+ `.device_hold.<serial>`) |
-| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), `taskset 7c` on every launch (chosen on llama.cpp's anchor row, `devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`) |
+| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), no core mask (`devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`) |
 | iPhone 17 Pro | never by `auto` (`auto: false` since 2026-10-18); by hand, `./bench dashboard-job iphone17pro` — plugged, unlocked (Auto-Lock Never), one hold at a time | 1 h 53 min for 12 cells with every cell HOT-retried; about 25 min more for the E4B cells | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running | hold `.iphone_hold` (+ `.device_hold.iphone`) |
 | iPhone 18 Pro (entry since 2026-10-06; the bench iPhone, kept on USB) | the 05:30 firing only (`auto_window` 05:00–08:00), after ≥4 h without a record; unlocked (Auto-Lock Never); since 2026-11-04 one part of its set per firing, given back by 08:00 (`release_by`, §11) | the whole set 4.1 h (2026-11-04) and 4.7 h (2026-10-29), its runs in the job logs; since 2026-11-04 two parts of about 2.2 and 2.0 h ("The iPhone 18 Pro set in two parts", below) | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running; `udid` is the UDID `devicectl list devices` prints | its `hold` in `schedule.json` + the iPhone 17 Pro's two names |
 | Galaxy S26 lab unit on the Developer Device Platform (`s26-ddp`, pool m1q-36 of SM-S942U1, since 2026-10-18) | never the firing's device: after its attached sitting (or a firing with none), while `ddp_weekly` is true in the checkout's `ops/autopilot/switch.local.json`, at most once in `interval_days` (6) | 2026-10-16 by hand: 12 of its 16 jobs in 151 device-min, 92 min wall in three streams; first job sitting 2026-10-18: 42.9 min, 2 sessions (15.3 + 25.2 min), 193.0 device-min | doctor.py `check_ddp` (gcloud signed in, huggingface_hub, the pinned engine files); the plan's Device Run sessions within `ddp_max_sessions`; no phone of this host listed or touched | none on the host |
@@ -502,10 +502,14 @@ caches out every week.
 
 A cells file with side-build rows (`engine-build=<tag>`) needs that build on the phone
 (`android/README.md`, "Side builds"; without it the runner stops each of those cells before its
-launch). The preflight lists the tools those rows launch with one `ls` under `engines/<tag>/`;
-a file whose build is missing gets no session and no rotation, the rest of the sitting runs,
-the verdict stays the sitting's, and the ledger reason names the file. A `--cells` retake of
-such a file alone is not ready (exit 5) before the hold is taken.
+launch). The preflight lists the tools those rows launch with one `ls` under `engines/<tag>/`:
+the tool the runner starts for that row, `llama-server` for a text task of llama.cpp and
+`llama-bench` for a `native-benchmark-` one. Its log names each row that lacks its tool. Those
+rows are left out (`BENCH_TOOLS_NOT_THERE`, the runner writes them to `GATE_DEFERRED.txt` with
+the verdict `NO_TOOL`), the other rows of the file run, and a later set of runs of the week takes
+the rows up again (the rerun run). A file in which every row lacks its tool gets no session and
+no rotation. The verdict stays the sitting's, and the ledger reason names the rows, or the
+file. A `--cells` retake of such a file alone is not ready (exit 5) before the hold is taken.
 
 ### The Mac set in two parts (2026-10-28)
 
@@ -691,7 +695,7 @@ began after the probe still marks that session `admitted: false`.
 | layer | condition | automatic action | what stays on disk | human step |
 |---|---|---|---|---|
 | run | crash / hang / zero decode | the runner records it; `gtimeout` bounds a cell | record + console log | none |
-| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest cold run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself, Pixel 8a 2026-09-09) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
+| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest cold run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself, Pixel 8a 2026-09-09; a phone's CPU cell and a text task's counted passes are judged by COLLAPSE and not by SPREAD) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
 | cell (retry) | LEVEL (`cell_gate.py --previous`, Android runner): the block re-run's median under half the median of the quarantined capture's un-collapsed runs — a uniformly slow re-run passes every within-capture test (Pixel 8a 2026-09-08: 1.3 / 0.9 / 1.3 after 5.2 / 5.3 / 2.5); judged before HOT, SPREAD and COLLAPSE are said, which let the number stand | the retry stands with `FLAGGED.txt` and renders ⚠; never a third run | both captures | a targeted retake in a fresher window; on a phone with `reboot_before`, the next sitting reboots first |
 | cell (first capture) | LEVEL against the last weekly sitting in which the cell counted, on the same phone with the same engine version (`run_campaign.last_sitting`, Android, payload rows; since 2026-12-23): the median under half of it. Three equally slow runs pass every test inside the capture | as HOT: quarantine, cool down, re-run **once**; a re-run that is back stands without a mark, one that is as slow stands with `FLAGGED.txt` (LEVEL, the row above) | both captures | none, or as above |
 | cell | SHORT (crash / timeout) | never retried in the session (failed-runs-stay) | record(s), `FAILURES.txt` | none |
@@ -699,7 +703,7 @@ began after the probe still marks that session `admitted: false`.
 | session | anchor short / collapse / thermal (§4) | refuse the sitting (exit 4); retry **once** after `abort_retry_after_minutes` (collapse 30, thermal 60) | anchor campaign + `SESSION.json admitted:false` | none |
 | session | whole-session timeout (`timeout_hours` per device) | exit 6; captured cells stand, missing cells keep last week's value in the table | records so far, `SESSION.json verdict:TIMEOUT` | look at the log |
 | session | the phone stops accepting launches mid-session (two consecutive CoreDevice launch refusals with nothing pulled — a lost USB session, a locked phone, a device no longer listed; added 2026-09-09 after the first iPhone firing cycled 13 cells through their cooldowns) | the iPhone runner ends the session at once (`DEVICE_LOST.txt`); the job records verdict DEVICE (exit 5), admission stays the anchor's, captured cells stand, missing cells keep last week's value | records so far, `DEVICE_LOST.txt`, `SESSION.json verdict:DEVICE` | replug / unlock; re-run the missing cells by hand |
-| session | a cells file's side build is not on the phone (rows with `engine-build=<tag>`; the preflight's `ls` of the tools they launch, §3 "Per-device extra files") | that file gets no session and no rotation; the rest of the sitting runs and keeps its verdict, the reason names the file; a `--cells` retake of that file alone exits 5 before the hold | ledger reason, sitting log | push the build (`android/README.md`, "Side builds"); a `--cells` retake of the file measures the week's rows, or the next weekly sitting does |
+| session | a cells file's side build is not on the phone (rows with `engine-build=<tag>`; the preflight's `ls` of the tools they launch, §3 "Per-device extra files") | its rows that launch such a tool are left out, the file's other rows run, the reason names the rows; a file with no other row gets no session and no rotation, the reason names the file; the sitting keeps its verdict; a newer release's rows (`beside=`) keep no file going by themselves; a `--cells` retake of such a file alone exits 5 before the hold | ledger reason, sitting log | push the build (`android/README.md`, "Side builds"); a `--cells` retake of the file measures the week's rows, or the next weekly sitting does |
 | firing | a list `schedule.json` names is not in the checkout | the device's other lists run as on any night; its line in the ledger has the verdict `NO LIST` and the file (one line a firing). All parts or all storage halves of a device gone: it is not ready, exit 5. The anchors file gone: nothing starts, exit 2 | ledger line | bring the file back, or take its entry out of `schedule.json`: the morning check calls a person the same morning |
 | firing | device busy (hold, lock, foreign process, guard, frequency cap) | `auto`: passed over for the next pending device; when every pending device is busy, poll every `busy_poll_minutes` (15) for `busy_window_minutes` (120), then exit 3. An explicit device: exit 3 after the same polling | ledger line only (device `auto` when none ran) | none — the next firing tries again, or `./bench dashboard-job <device>` by hand |
 | firing | device not ready (absent, locked, no app, storage floor unmet, doctor FAIL) | `auto`: passed over for the firing, the other pending devices run; exit 5 only when nothing ran. An explicit device: exit 5, no retry | ledger line only | plug in / unlock / free storage; the next firing takes it, or run by hand |
@@ -1067,8 +1071,8 @@ What the job does (`scripts/dashboard_job.py`):
   that run's estimate error. The length
   tested is `hold_eta.Sitting.start_length`: the launches the run's rows owe,
   or the newest length of its rounds in the job logs when that is longer (a
-  median would mix set versions), plus 5 min (`CAP_WAIT_S`, the most one
-  launch waits for the CPU cap to lift) when a payload run comes before it in
+  median would mix set versions), plus 5 min (`CAP_WAIT_S`: what a run is
+  given for the CPU cap to lift) when a payload run comes before it in
   the sitting: that run leaves the phone hot (2026-11-02 S26 b1 after a:
   90 s; 2026-10-14 b2: 100 s). The gate's re-runs are not in it; the next
   point bounds them.
@@ -1154,7 +1158,8 @@ are on disk, because admission pools the rows of one campaign name.
 Admission is unchanged: each sitting is judged on its own anchor, with the
 same thermal and collapse lines. A run that is not admitted stays pending
 and runs again at a later firing, as a whole sitting that was not admitted
-did before. So does an extra file skipped for a missing side build; a
+did before. A row left out because the phone lacks its tool waits in the
+rerun run. So does an extra file skipped for a missing side build; a
 firing that finds only that file left reports the device not ready (exit 5)
 until the side build is back on the phone.
 
@@ -1703,15 +1708,22 @@ and that is not on the phone goes over before the list's model files:
 - On the phone the files go into `engines/<build>.part`. The phone reads the
   SHA-256 of each back, and one rename gives the folder its name. A send that is
   stopped or cut off therefore never leaves part of a build under that name.
-- A build that is there is never written over. When it differs from its pin, or
-  its folder lacks the tool, the log says so and its list is skipped, every
+- A folder that is there without the tool a row launches (a build laid before
+  its rows began to start another of its tools) gets the files it lacks, read
+  back in the same way, the tool last. Its other files stay as they are.
+- No file of a build that is there is written over. When one differs from its
+  pin, the log says so and the rows that launch the build are left out, every
   night until a person removes the folder; the next evening then sends the
   build. The files are read only while the phone is held: by this step before
   each send, and by every sitting before its anchor phase. An evening that has
   no file to send for the list only says that the build is there by name.
 - A build that cannot be sent (no pin, no public archive, a file that differs) is
-  named in the log with the step by hand. Its list is left out of tonight's
-  expected parts.
+  named in the log with the step by hand. Its rows are left out tonight, and a
+  list with no other row is left out of tonight's expected parts.
+- The flat llama.cpp build (`android/README.md`, "Push runtime to the device")
+  is pushed by hand.
+  When its `llama-server` is not on the phone, the log says that tonight's
+  firing will not start.
 - The free-space floor counts a build like a model file.
 - Builds on the phone that no pin and no weekly list of the device names are
   named in the log. The step deletes none.

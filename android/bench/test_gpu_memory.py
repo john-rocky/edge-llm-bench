@@ -385,7 +385,10 @@ VmRSS: 1 kB
 """
         case = test_longctx.LongContextTests("run")
         self.addCleanup(case.doCleanups)
-        code, rows = case.run_mocked_cell(reads + test_longctx.TWO)
+        # two passes of one reply's length, as a launch of today makes them
+        two = test_longctx.TWO.replace(test_longctx.iteration(1986, 93, 35.0), test_longctx.iteration(1986, 256, 35.0))
+        self.assertNotEqual(two, test_longctx.TWO)
+        code, rows = case.run_mocked_cell(reads + two)
         self.assertEqual((code, len(rows)), (0, 2))
         for row in rows:
             self.assertEqual({k: row["metrics"].get(k) for k in gpu_memory.METRICS},

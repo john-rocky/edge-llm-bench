@@ -77,7 +77,8 @@ GATE_COOLDOWN_S = 180
 # (2026-11-02 Galaxy S26, the summary and the dashboard still among these steps: the runner's last run ended about
 # 08:07:40, `bench matrix exit` 08:07:50, hold released 08:07:52)
 GATE_RESERVE_S = 120
-# android/bench/run_cell.py CPUCAP_WAIT: the longest a launch waits for the CPU cap to lift. A run that follows a
+# What a run is given for the CPU cap to lift before its first launch. A launch may wait up to 20 minutes
+# (android/bench/phone_settings.py CLOCK_WAIT); that is for a phone that stays hot, no length to plan by. A run that follows a
 # payload run starts on a phone the run before it left hot (2026-11-02 S26 b1 after a: 90 s; 2026-10-14 b2: 100 s),
 # so its start test adds it; right after the anchor phase the job logs since 2026-09-25 show 0 s in the weekly
 # sittings from 02:00 and 10-40 s in sittings by hand in the day

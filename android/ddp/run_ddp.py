@@ -289,6 +289,18 @@ def executorch_runner(cell):
             else run_cell.parsers.executorch_runner_for(cell["opts"].get("file", "")))
 
 
+def llama_tools(tag, entry, two_pass):
+    """{tool: the sha256 its pin names} of a llama.cpp build's tools a job pushes; llama-server only for a text task of two
+    passes (run_cell.counts_second_pass), the one job that runs it."""
+    tools = {"llama-cli": entry.get("llama_cli_sha256"), "llama-bench": entry.get("llama_bench_sha256")}
+    if two_pass:
+        if not entry.get("llama_server_sha256"):
+            raise SystemExit(f"android/engine-pins.json llama.cpp {tag}: no llama_server_sha256, and a text task runs "
+                             "llama-server (android/scripts/fetch_llama_android.sh writes it)")
+        tools["llama-server"] = entry["llama_server_sha256"]
+    return tools
+
+
 def cell_engine_files(bin_dir, cell, pins, litert_tag):
     """(engine_tag, files) for a cell across litert-lm, llama.cpp (CPU or GPU side build), and executorch."""
     rt = cell["runtime"]
@@ -302,6 +314,7 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
             return tag, engine_files(bin_dir, tag, pins, f"{run_cell.ENGINES_DIR}/{tag}")
         return litert_tag, engine_files(bin_dir, litert_tag, pins)
     if rt == "llama.cpp":
+        two_pass = run_cell.counts_second_pass(rt, cell.get("task") or "")
         etag = opts.get("engine-build") or pins.get("android_pins", {}).get("llama.cpp")
         entry = pins.get("llama.cpp", {}).get(etag)
         if not entry:
@@ -320,7 +333,7 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
             files.append({"kind": "engine", "name": shown, "local": path, "bytes": os.path.getsize(path), "sha256": sha,
                           "device": f"{run_cell.ENGINES_DIR}/{etag}/{shown}" if side else f"{run_cell.DEV_DIR}/{name}",
                           "object": f"{INPUTS}/engines/llama.cpp/{etag}/{sha}/{shown}"})
-        for name, want_sha in (("llama-bench", entry.get("llama_bench_sha256")), ("llama-cli", entry.get("llama_cli_sha256"))):
+        for name, want_sha in sorted(llama_tools(etag, entry, two_pass).items()):
             path = os.path.join(local_dir, "bin" if split else "", name)
             if not os.path.isfile(path):
                 raise NotHere(f"{path}: missing")
@@ -442,9 +455,12 @@ def model_file(model_id, filename, dry_run, revision=None):
 def elapsed_basis(cell, stem, identifier, tag, expect):
     """The largest elapsedSeconds of this cell's local records at the release tag: on the schedule
     key's phone, else on any Android phone, else what the phone's speeds give (expect). tag = a version, several (the
-    engine bisect's), or None for any. -> (seconds, basis)."""
+    engine bisect's), or None for any. -> (seconds, basis).
+    For a launch of two passes the seconds are without the rest between them, and a record of a launch
+    that made one pass counts twice."""
     tags = None if tag is None else {tag} if isinstance(tag, str) else set(tag)
     tag = "any version" if tags is None else " or ".join(sorted(tags))
+    two_pass = run_cell.counts_second_pass(cell["runtime"], cell["task"])
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
@@ -459,8 +475,12 @@ def elapsed_basis(cell, stem, identifier, tag, expect):
                 continue
             if (tags is not None and rec.get("engineVersion") not in tags) or (rec.get("device") or {}).get("ddp"):
                 continue
-            elapsed = (rec.get("conditions") or {}).get("elapsedSeconds")
+            conditions = rec.get("conditions") or {}
+            elapsed = conditions.get("elapsedSeconds")
             if isinstance(elapsed, (int, float)):
+                if two_pass:
+                    elapsed = (elapsed - (conditions.get("restBeforeSecondPassSeconds") or 0)
+                               if conditions.get("regime") in ("cold", "warm") else 2 * elapsed)
                 found.append(((rec.get("device") or {}).get("modelIdentifier"), elapsed))
     mine = [e for ident, e in found if identifier and ident == identifier]
     if mine:
@@ -531,7 +551,6 @@ def plan(cells_file, device_id, campaign, args):
     wrapper = {"kind": "wrapper", "name": "ddp_cell.sh", "local": WRAPPER, "bytes": os.path.getsize(WRAPPER),
                "sha256": sha256_file(WRAPPER)}
     wrapper["object"] = f"{INPUTS}/wrapper/{wrapper['sha256']}/ddp_cell.sh"
-    mask = dev["cpuMask"]
     jobs, models, engine_cache = [], {}, {}
     by_pair = {}
     for c in kept:
@@ -550,7 +569,12 @@ def plan(cells_file, device_id, campaign, args):
         max_tokens = int(opts["max-tokens"]) if opts.get("max-tokens") else None
         budget = int(budgets[cell["task"]]) if cell["task"] in budgets else None
         regime = opts.get("regime", "cold")
-        ekey = (rt, opts.get("backend"), opts.get("engine-build"),
+        two_pass = run_cell.counts_second_pass(rt, cell["task"])
+        rest = run_cell.second_pass_rest(rt, opts.get("backend"), opts.get("engine-build") or tag) if two_pass else 0
+        # a unit arrives without the engine's caches: the launch that builds them is no run of the cell, and one more takes its
+        # place (as run_cell.main; not in a pair, whose arms launch in turn, nor in a turns= job, whose runs= hold that launch)
+        runs += int(two_pass and not (opts.get("pair") or opts.get("turns")) and (rt == "litert-lm" or opts.get("backend") == "gpu"))
+        ekey = (rt, opts.get("backend"), opts.get("engine-build"), two_pass and rt == "llama.cpp",
                 executorch_runner(cell) if rt == "executorch" else None)
         if ekey not in engine_cache:
             try:
@@ -575,6 +599,10 @@ def plan(cells_file, device_id, campaign, args):
                     and bool(opts.get("turns") or opts.get("pair") in links))
         model_cmd = run_cell.side_model_path(engine_dir, model_dev) if own_link else model_dev
         env = run_cell.launch_env(engine_dir, opts.get("backend"), rt)
+        # as on an attached phone; the rows of a pair or of a turns= job run under one mask, which an engine that sets its own
+        # cores leaves
+        mask = (dev["cpuMask"] if opts.get("pair") or opts.get("turns")
+                else run_cell.phone_settings.cpu_mask(rt, dev["identifier"], dev["cpuMask"]))
         err_file = None
         et = listed = None
         two_launch = run_cell.llama_bench_two_launch(rt, cell["task"])
@@ -595,7 +623,8 @@ def plan(cells_file, device_id, campaign, args):
                           else f'--prompt="$(cat {prompt_dev})"')
             core = (f"./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
                     + (f"--prefill_tokens={et['native'][0]} --decode_tokens={et['native'][1]}" if et["native"] else
-                       f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}"))
+                       f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}")
+                    + run_cell.executorch_threads_flag(opts.get("backend")))
             ctx_note = ctx or "export-fixed"
             err_file = run_cell.EXECUTORCH_STDERR
         elif two_launch:
@@ -607,7 +636,8 @@ def plan(cells_file, device_id, campaign, args):
                 prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase="decode")
         else:
             # without a second build on the unit a row-level LiteRT-LM side build reads the flat model path
-            full, binname, sampler = run_campaign.planned_command(cell, own_link=own_link)
+            full, binname, sampler = run_campaign.planned_command(cell, own_link=own_link,
+                                                                  flat_build=tag if rt == "litert-lm" else None)
             head = f"cd {run_cell.start_dir(env)} && {env} "
             affinity = f"taskset {run_cell.CPU_MASK} " if run_cell.CPU_MASK else ""
             if not full.startswith(head + affinity):
@@ -615,7 +645,7 @@ def plan(cells_file, device_id, campaign, args):
             core = full[len(head + affinity):]
             _, _, _, ctx_note = run_cell.engine_command(
                 rt, opts.get("backend"), model_cmd, cell["task"],
-                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, regime=regime)
+                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, regime=regime, two_pass=two_pass)
         if rt == "litert-lm":
             # Both tools ship in the kit. The witness must name the one the command runs.
             tool = f"{engine_dir or run_cell.DEV_DIR}/{binname}"
@@ -638,8 +668,9 @@ def plan(cells_file, device_id, campaign, args):
         # The wrapper starts a round only when the time left holds all its launches. One round of two launches is the whole
         # job: before it the unit unpacks and hashes what was pushed.
         margin += 300 if two_launch and runs == 1 and not paired_job else 0
-        per_run = min(RUN_TIMEOUT_CAP, (job_timeout - cooldown * cooldowns_total - margin) // launches_total)
-        if per_run < 60 and not opts.get("turns"):
+        per_run = min((run_cell.PASSES * RUN_TIMEOUT_CAP + (run_cell.PASSES - 1) * rest) if two_pass else RUN_TIMEOUT_CAP,
+                      (job_timeout - cooldown * cooldowns_total - margin) // launches_total)
+        if per_run < 60 + rest * (run_cell.PASSES - 1) and not opts.get("turns"):
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
@@ -683,6 +714,11 @@ def plan(cells_file, device_id, campaign, args):
                 push.append({"kind": "prompt", "name": f"{cell['task']}.txt", "local": prompt_local,
                              "bytes": os.path.getsize(prompt_local), "sha256": psha, "device": prompt_dev,
                              "object": f"{INPUTS}/prompts/{psha}/{cell['task']}.txt"})
+            if two_pass and rt == "llama.cpp":
+                for local, device in run_cell.two_pass_files(cell["task"], model_dev).values():
+                    fsha, name = sha256_file(local), os.path.basename(device)
+                    push.append({"kind": "prompt", "name": name, "local": local, "bytes": os.path.getsize(local),
+                                 "sha256": fsha, "device": device, "object": f"{INPUTS}/prompts/{fsha}/{name}"})
         env_args = [f"--env={env}"] if " " not in env else [f"--env={tok}" for tok in env.split()]
         err_args = [f"--err_file={err_file}"] if err_file else []
         cmd2_args = [f"--launch_cooldown={cooldown}", f"--command2={core2}"] if core2 else []
@@ -699,15 +735,18 @@ def plan(cells_file, device_id, campaign, args):
                   "engine": label_value(cell_etag)}
         expect = turns.launch_seconds(
             cell, arm, model_push["bytes"], dev["speeds"], [core, core2] if two_launch else None,
-            2 if regime == "warm" or run_cell.context_prompt(rt, cell["task"], ctx) else 1)
+            run_cell.PASSES if two_pass else 2 if regime == "warm" or run_cell.context_prompt(rt, cell["task"], ctx) else 1)
         if opts.get("turns"):
-            per_run = turns.limit_seconds(expect)
             elapsed, basis = round(sum(expect), 1), "the phone's speeds in android/ddp/devices.json"
         else:
             elapsed, basis = elapsed_basis(cell, stem, dev.get("identifier"), release, sum(expect))
+        if two_pass:    # from here on with the rest between the passes, which elapsed is without
+            expect = [expect[0] + rest * (run_cell.PASSES - 1)]
+        if opts.get("turns"):
+            per_run = turns.limit_seconds(expect)
         # Per-cell estimate; the merged pair accounts for the extra cooldown below.
         cell_cooldowns = runs * (2 if two_launch else 1) - 1
-        estimate = round(elapsed * runs * ESTIMATE_FACTOR + cooldown * cell_cooldowns + CACHE_BUILD_S)
+        estimate = round(elapsed * runs * ESTIMATE_FACTOR + rest * (run_cell.PASSES - 1) * runs + cooldown * cell_cooldowns + CACHE_BUILD_S)
         warm_sfx = "-warm" if regime == "warm" else ""
         jobs.append({
             "index": n, "displayName": display_name(f"j{n:02d}-{arm}-"
@@ -722,7 +761,8 @@ def plan(cells_file, device_id, campaign, args):
             "budget": budget, "maxTokens": max_tokens,
             # the version of the pushed prompt's text (prompts/text/versions.tsv); record.py writes it
             "promptVersion": run_cell.prompt_version(cell["task"]),
-            "paired": run_cell.context_prompt(rt, cell["task"], ctx),
+            "paired": two_pass or run_cell.context_prompt(rt, cell["task"], ctx),
+            **({"twoPass": True, "secondPassRest": rest, "passes": run_cell.PASSES} if two_pass else {}),
             **({"regime": regime} if regime == "warm" else {}),
             "twoLaunch": two_launch, "byFile": by_file, "expectSeconds": [round(x, 1) for x in expect],
             **({"errFile": err_file} if err_file else {}),

@@ -13,6 +13,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 import device_probe
 import parsers
 import run_campaign as campaign

@@ -63,16 +63,20 @@ TABLE = [
     (r"generated-\d+-of-\d+", ENDS, RUN_ENDED, "mlx-lm generated another number of tokens than the task's budget"),
     (r"real-long-prompt-not-prefilled", ENDS, RUN_ENDED, "the long prompt did not reach the engine"),
     (r"(iteration-\d+-)?output-budget-exceeded", ENDS, RUN_ENDED, "more generated tokens than the task's budget"),
-    # a launch that answers the same request several times (cold-warm-split)
+    # a launch that answers the same request several times (cold-warm-split, same-state-rule)
     (r"two-pass-launch-failed", ENDS, RUN_ENDED, "a llama-server launch ended before all its answers were whole; its log says why"),
     (r"(iteration-\d+-)?server-(error|answer-missing|answer-incomplete)", ENDS, RUN_ENDED,
      "llama-server answered a pass with an error, not at all, or not to its end"),
     (r"(iteration-\d+-)?prompt-cache-used", ENDS, RUN_ENDED, "a pass took tokens of the prompt from the pass before it"),
     (r"(iteration-\d+-)?prompt-truncated", ENDS, RUN_ENDED, "llama-server cut the prompt to its context"),
+    (r"pass-\d+-not-counted", ENDS, RUN_ENDED, "a pass after the counted one, of a trial (BENCH_PASSES): it did not end badly"),
     (r"prompt-tokens-differ-between-passes", ENDS, RUN_ENDED, "the passes did not run the same prompt"),
+    (r"reply-tokens-differ-between-passes", ENDS, RUN_ENDED, "the first two passes did not write the same number of tokens"),
+    (r"rest-between-passes-not-kept", ENDS, RUN_ENDED, "the measured rest before the counted pass is not the one asked for"),
     # the context the cell asks for
     (r"(iteration-\d+-)?context-budget-exceeded", ENDS, RUN_ENDED, "more tokens than the context holds"),
     (r"allocation-witness-(missing|mismatch)", ENDS, RUN_ENDED, "the log shows no context size, or not the cell's"),
+    (r"cpu-threads-mismatch", ENDS, RUN_ENDED, "ExecuTorch's log shows another number of threads than it was asked for, or none"),
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),

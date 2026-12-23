@@ -483,6 +483,12 @@ def plan_cases():
 
     ok(second({A: 60}, {A: 63}, (A,))[0] == ["both"], "60 and then 63, both far below the last run: both go out")
     ok(second({A: 60}, {A: 40}, (A,))[0] == ["person"], "60 and then 40: a person")
+    speed, gave = (lambda rows: rows[0]["v"]), (lambda rows: True)
+    for n, want in (("2", "both"), ("", "person")):
+        w1, w2 = made("w1", {A: {"v": 60, "counted_pass": "2"}}), made("w2", {A: {"v": 61, "counted_pass": n}})
+        p1, p2 = (held.plan([{"name": w.name, "findings": [finding("prefill-drop", w, A)]}], {w.name: w}) for w in (w1, w2))
+        got = [v.what for v in held.settle([held.row_entry(r, {"w1": w1}, speed, t0, gave) for r in p1.rows], "s26", p2, {"w2": w2}, speed, t1, gave)]
+        ok(got == [want], f"60 from second passes and then 61 from {'second' if n else 'first'} passes: {want} ({got})")
     ok(second({A: 60}, {A: 99})[0] == ["new"], "60 and then 99: the 99 stands, the 60 is set aside")
     ok(second({A: 60}, {B: 99})[0] == [], "a sitting without the row says nothing about it")
     ok(second({A: 60}, {A: None})[0] == second({A: 60}, {A: 0})[0] == second({A: 0}, {A: None}, rule="failures")[0] == [],

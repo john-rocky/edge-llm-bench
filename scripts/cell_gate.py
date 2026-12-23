@@ -32,7 +32,9 @@ spread-rule, same 5% bar as render_leaderboard):
                    slowest/median test read 87%). <pct> is the lower of the
                    two ratios. The bar is 50%, not --spread-flag: Android
                    cold trials legitimately spread 15-30% and a 5% bar would
-                   flag every capture.
+                   flag every capture. --no-spread puts the warm runs under
+                   this bar too, in place of SPREAD (the Android runner's
+                   CPU cells).
   LEVEL <pct>      only with --previous (the quarantined capture this retry
                    replaces): the retry's judged median under half the
                    median of the previous capture's un-collapsed runs (those
@@ -62,6 +64,12 @@ and so are the --previous records: SHORT / DEAD / DEGENERATE / HOT / COLLAPSE
 SPREAD). Android's headline regime is cold (docs/dashboard-recurring-job-v1.md
 §4, render_dashboard.REGIME); the warm iteration is information. The default
 --basis auto reads every record, as before (Mac and iPhone callers).
+
+--basis counted (the Android runner, for a text cell whose launch makes two
+passes; same-state-rule): only the records of the pass that counts are read
+(conditions.iterationIndex = conditions.countedPass), one per launch. They are
+judged as --basis cold judges its own, SPREAD left out: each comes from a
+launch of its own, and Android launches spread 15-30 %.
 
 Runners act on the verdict by quarantining the flagged capture (mac:
 <cell>.jsonl.attempt1, outside build_summary's *.jsonl glob; iPhone:
@@ -114,6 +122,12 @@ def cold_only(recs):
     return [r for r in recs if r.get("metrics", {}).get("coldRun")]
 
 
+def counted_only(recs):
+    """The records of each launch's counted pass, order kept (--basis counted)."""
+    return [r for r in recs for c in [r.get("conditions") or {}]
+            if c.get("countedPass") and c.get("iterationIndex") == c["countedPass"]]
+
+
 def decodes(recs, warm_only):
     return [m["decodeTokensPerSecond"] for r in recs for m in [r.get("metrics", {})]
             if m.get("decodeTokensPerSecond") and (not warm_only or not m.get("coldRun"))]
@@ -141,9 +155,13 @@ def main():
     ap.add_argument("--previous", nargs="*", default=[],
                     help="records of the quarantined capture this retry replaces "
                          "(.json files, or one .jsonl); enables LEVEL")
-    ap.add_argument("--basis", choices=("auto", "cold"), default="auto",
+    ap.add_argument("--basis", choices=("auto", "cold", "counted"), default="auto",
                     help="cold = judge only the coldRun records (one per two-iteration "
-                         "launch; the Android runner's context-prompt cells)")
+                         "launch; the Android runner's context-prompt cells); counted = only the "
+                         "records of the pass that counts (its launches of two passes)")
+    ap.add_argument("--no-spread", action="store_true",
+                    help="judge warm runs by COLLAPSE's 50%% bar, never by --spread-flag (a phone's CPU cells: "
+                         "the clock alone spreads their launches by 15 to 30 %%)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
 
@@ -152,8 +170,8 @@ def main():
     except (OSError, json.JSONDecodeError) as e:
         print(f"SHORT 0 ({e.__class__.__name__})")
         return 1
-    if a.basis == "cold":
-        recs = cold_only(recs)
+    judged = {"auto": list, "cold": cold_only, "counted": counted_only}[a.basis]
+    recs = judged(recs)
     recs = recs[-a.runs:]
     if len(recs) < a.runs:
         print(f"SHORT {len(recs)}")
@@ -178,7 +196,7 @@ def main():
 
     warm = [m["decodeTokensPerSecond"] for r in recs
             for m in [r.get("metrics", {})]
-            if not m.get("coldRun")]
+            if not m.get("coldRun") and a.basis != "counted" and not a.no_spread]
     if len(warm) > 1:
         med = statistics.median(warm)
         spread = (max(warm) - min(warm)) / med * 100 if med else 0.0
@@ -204,8 +222,7 @@ def main():
                                                        a.previous[0].endswith(".jsonl")) else [])
         except (OSError, json.JSONDecodeError):
             previous = []
-        if a.basis == "cold":
-            previous = cold_only(previous)
+        previous = judged(previous)
         ref = reference_level(previous, bool(warm))
         cur = warm if warm else [r["metrics"]["decodeTokensPerSecond"] for r in recs]
         if ref and cur:

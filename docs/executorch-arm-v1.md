@@ -169,9 +169,9 @@ Clock: std::chrono::steady_clock; the report prints ms with one decimal under 1 
 | `metrics.coldRun`, `conditions.warm` | run 1 of a Mac cell and every Android run: cold; Mac runs 2..N (llama_main `--warmup`): warm |
 | `conditions.contextTokens` / `contextBudget`, `contextSource` | 2048; Android llama_main: the runner's own log (`Metadata: get_max_context_len`), else the recipe.json (Gemma 4's `.pte` has no metadata method; its KV cache buffers were read as `[1, 1, 2048, …]` when the export was inspected) |
 | `conditions.chatMode`, `thinkingPolicy` | llama_main: the prompt rendered once on the host with the model's chat template (HF `apply_chat_template(add_generation_prompt=True)`, template defaults: Qwen 3 thinks); gemma4_e2e_runner: the repository prompt as `--prompt`, the runner's built-in turn template, no thinking control |
-| `conditions.cpuThreads`, `cpuThreadsPolicy` | `--cpu_threads` is never passed: the engine's heuristic (cpuinfo `get_num_performant_cores`); the Android build logs the pool size (8 on the Galaxy S26, 9 on the Pixel 8a: on both phones the log shows the per-CPU `midr_el1` fallback of `extension/threadpool/cpuinfo_utils.cpp`, whose efficiency-core list (A520 / A53 / A55 / A57) has no A510). The Mac stock build logs nothing; a logging build of the same source read 16 on the M4 Max (it counts no efficiency core) |
+| `conditions.cpuThreads`, `cpuThreadsPolicy` | Android: `--cpu_threads=4`, the count ExecuTorch's FAQ names for mobile CPUs (`android/bench/phone_settings.py`; the stamp of these records ends in `+threads-4`), and the build logs the pool size: another one flags the run `cpu-threads-mismatch`. In records without that stamp, and on the Mac: not passed, the engine's heuristic (cpuinfo `get_num_performant_cores`), which gave 8 on the Galaxy S26 and 9 on the Pixel 8a (on both phones the log shows the per-CPU `midr_el1` fallback of `extension/threadpool/cpuinfo_utils.cpp`, whose efficiency-core list (A520 / A53 / A55 / A57) has no A510). The Mac stock build logs nothing; a logging build of the same source read 16 on the M4 Max (it counts no efficiency core) |
 | `conditions.textCheck` | `android/bench/parsers.text_integrity` over the runner's text (llama_main: stdout after the prompt echo, cut before the stats line; gemma4_e2e_runner: stdout); a FAIL pools into no number |
-| `conditions.protocolFlags` | `echo-mismatch`, `stats-rate-mismatch` (a printed rate the recomputation does not reproduce), `prompt-token-count-mismatch` (llama_main against the host tokenizer's count), `output-budget-exceeded`, `context-budget-exceeded`, `allocation-witness-mismatch`, and Android's `cpu-capped` |
+| `conditions.protocolFlags` | `echo-mismatch`, `stats-rate-mismatch` (a printed rate the recomputation does not reproduce), `prompt-token-count-mismatch` (llama_main against the host tokenizer's count), `output-budget-exceeded`, `context-budget-exceeded`, `allocation-witness-mismatch`, `cpu-threads-mismatch`, and Android's `cpu-capped` |
 | `provenance.statsLine` / `statsReport` | the runner's statistics verbatim |
 | `provenance.recipe`, `recipeSha256`, `recipeAlias`, `promptFile`, `promptSha256`, `tokenizerSha256` | the inputs of the run |
 
@@ -250,7 +250,8 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 - Prefill includes tokenization with `llama_main` and excludes it with `gemma4_e2e_runner`.
 - Pixel 8a: the launches run under `taskset f0` (cpus 4-7, the phone's device env in
   `devices/pixel-8a.md`, as the llama.cpp arm) and the runner keeps that mask
-  (`conditions.cpusAllowedList` 4-7), so `llama_main`'s 9 threads share four cores. That makes the
+  (`conditions.cpusAllowedList` 4-7), one core for each of the 4 threads. In records whose stamp
+  does not end in `+threads-4`, `llama_main`'s 9 threads shared the four. That makes the
   Qwen3 0.6B numbers of 2026-10-08 read low: with `--cpu_threads=4` the same file replies at 59.3 and 58.9 tok/s against 33.4
   and 32.9 in the short chat (launches in turn, 2026-12-23; their records are not in this repository). The other ExecuTorch
   rows of this phone ran with 9 threads too; 4 were not tried with them. The phone

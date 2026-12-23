@@ -136,19 +136,21 @@ and with `--reset-caches` deletes every LiteRT-LM bundle's engine caches and fir
 the phone (the same paths the dashboard job's storage rotation deletes; models and records stay).
 `--check` compares without pushing.
 
-llama.cpp (the tag in `android/engine-pins.json` `android_pins`):
+llama.cpp (the tag in `android/engine-pins.json` `android_pins`; a folder that is not in `android/bin/` comes with
+`LLAMA_TAG=$T android/scripts/fetch_llama_android.sh`):
 
 ```bash
 T=$(python3 -c 'import json; print(json.load(open("android/engine-pins.json"))["android_pins"]["llama.cpp"])') S=<serial>
 adb -s $S shell mkdir -p /data/local/tmp/llmbench
-adb -s $S push android/bin/llama-$T/llama-cli android/bin/llama-$T/llama-bench /data/local/tmp/llmbench/
+adb -s $S push android/bin/llama-$T/llama-server android/bin/llama-$T/llama-cli android/bin/llama-$T/llama-bench /data/local/tmp/llmbench/
 adb -s $S push android/bin/llama-$T/*.so /data/local/tmp/llmbench/    # every lib: the engine
-adb -s $S shell chmod +x /data/local/tmp/llmbench/llama-cli /data/local/tmp/llmbench/llama-bench
+adb -s $S shell 'cd /data/local/tmp/llmbench && chmod +x llama-server llama-cli llama-bench'
 python3 -c 'import sys; sys.path.insert(0, "android/bench"); import run_cell as r
-for t in ("llama-cli", "llama-bench"): print(t, r.observed_engine(t, r.load_pins(), sys.argv[1])[0])' $S
+for t in ("llama-server", "llama-cli", "llama-bench"): print(t, r.observed_engine(t, r.load_pins(), sys.argv[1])[0])' $S
 ```
 
-Push every `.so`: from b10903 on the two tools are 7 KB launchers that load the engine
+`llama-server` runs the text tasks (`android/bench/llama_two_pass.sh`, which the runner pushes itself with the request).
+Push every `.so`: from b10903 on the three tools are 7 KB launchers that load the engine
 from the libraries beside them, and b11721's launchers are byte-identical to b10903's.
 The last line is the witness a cell stamps (`run_cell.observed_engine`): it hashes the
 tools and every lib of the pin's `so_files` (the tools' DT_NEEDED libraries and the CPU
@@ -185,16 +187,18 @@ directory of its own on the phone, `/data/local/tmp/llmbench/engines/<tag>/{bin,
 the same names. `<tag>` is the build's key in `android/engine-pins.json`. The
 dashboard job's evening step puts the builds a weekly list names on the phone
 (`docs/dashboard-recurring-job-v1.md` §13); the commands below are for a phone
-outside the job, and for a build the step's log names as one it cannot send.
+outside the job, and for a build the step's log names as one it cannot send. A
+build whose folder on the phone lacks a tool (`llama-server`, in a folder laid
+before the text rows ran in it) gets the missing files from that step too.
 
 ```bash
 LLAMA_FLAVOR=snapdragon LLAMA_TAG=b11469 android/scripts/fetch_llama_android.sh
 #   -> android/bin/llama-b11469-snapdragon/{bin,lib}, pin "b11469-snapdragon"
 E=/data/local/tmp/llmbench/engines/b11469-snapdragon
 adb shell mkdir -p $E/bin $E/lib
-adb push android/bin/llama-b11469-snapdragon/bin/llama-cli android/bin/llama-b11469-snapdragon/bin/llama-bench $E/bin/
+(cd android/bin/llama-b11469-snapdragon/bin && adb push llama-server llama-cli llama-bench $E/bin/)
 adb push android/bin/llama-b11469-snapdragon/lib/*.so $E/lib/
-adb shell chmod +x $E/bin/llama-cli $E/bin/llama-bench
+adb shell chmod +x $E/bin/llama-server $E/bin/llama-cli $E/bin/llama-bench
 ```
 
 Push every `.so`: the 7 KB launchers load the engine from `lib/` with no
@@ -449,8 +453,11 @@ context and all native-benchmark command strings retain their old paths.
 Upstream v0.16.0 benchmark mode also sets SingleThreadedExecution in the engine
 settings; this does not specify the CPU kernel thread-pool size.
 
-The llama.cpp control uses the existing single-turn llama-cli command and
-records cold-process, with no warm partner. Run longctx_ab_report.py separately
+Every text task of LiteRT-LM and llama.cpp makes two passes in
+one launch, the second counts, and both engines write a cold and a warm record
+(methodology/android.md, "Regimes"). In records without `conditions.countedPass`
+the llama.cpp control was the single-turn llama-cli command and
+recorded cold-process, with no warm partner. Run longctx_ab_report.py separately
 with --regime cold, warm, or cold-process; Android files are loaded only from
 the selected campaign's app-path-android directory. Quarantines are excluded,
 protocol-invalid rates are suppressed, and non-nominal starts remain visible
