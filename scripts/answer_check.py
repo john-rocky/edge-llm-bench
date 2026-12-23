@@ -7,14 +7,16 @@
 
 It starts the runtime's own chat path (litert_lm's Python package, llama-server's chat endpoint, mlx-lm) with the
 template stored in the file, greedy, thinking off where the template has the switch. A file passes when every answer
-holds its expected word and none runs to the token limit. The record (questions, whole answers, engine version, file
-hash) is one JSON file; exit 1 when the file fails. This is a floor, not a quality score: it catches a broken file, a
-wrong template or an endless answer. The MLX files are checked with mlx-lm (Python); the bench times them with
-mlx-swift-lm, whose own text check runs in every sitting.
+holds its expected word and none runs to the token limit. A model that thinks all the same is judged by what it says
+after the thought. When the limit ended a reply and the other answers are right, the result is "cut", not "fail". The
+record (questions, whole answers, engine version, file hash) is one JSON file; exit 1 without a pass. This is a
+floor, not a quality score: it catches a broken file, a wrong template or an endless answer. The MLX files are checked
+with mlx-lm (Python); the bench times them with mlx-swift-lm, whose own text check runs in every sitting.
 """
 from __future__ import annotations
 
 import argparse
+import ctypes
 import datetime
 import hashlib
 import importlib.metadata
@@ -42,7 +44,8 @@ QUESTIONS = (
 )
 # The four are what the unquantized (BF16) Qwen3-0.6B, the smallest model of the list, answers right out of a pool of ten:
 # a wrong answer then points at the file, not at the size of the model.
-LIMIT = 1024
+LIMIT = 1024  # tokens of one reply, a thought included
+THOUGHT_END = r"</(?:[A-Za-z0-9_]+\|)?think>"  # </think>, or a model's own form of it such as </ifm|think> (K2-Horizon)
 # Inkling writes its message marks out as text, and its card tells an app to remove them. Only these: any other mark in an
 # answer may be a wrong chat template, and stays.
 MARKS = re.compile(r"<\|(?:message_model|content_text|end_message)\|>")
@@ -72,21 +75,32 @@ def content_key(path: Path, runtime: str = "") -> str:
     return model_bits.content_key({f.name: sha256(f) for f in files})
 
 
+def reply_tokens(chat) -> int:
+    """How many tokens LiteRT-LM wrote in the first reply of a conversation, a hidden thought included."""
+    from litert_lm import _ffi
+    info = _ffi.create_checked(chat._lib, "litert_lm_conversation_get_benchmark_info", chat._ptr)
+    try:
+        return _ffi.get_checked(chat._lib, "litert_lm_benchmark_info_get_decode_token_count_at", ctypes.c_size_t, info, 0)
+    finally:
+        chat._lib.litert_lm_benchmark_info_delete(info)
+
+
 def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
     import litert_lm
     backend = litert_lm.Backend.GPU() if a.backend == "gpu" else litert_lm.Backend.CPU()
     out = []
-    with litert_lm.Engine(str(path), backend=backend, max_num_tokens=2048) as engine:
+    # the engine's benchmark switch makes it count the tokens of a reply; its finish reason is "stop" at the limit too
+    with litert_lm.Engine(str(path), backend=backend, max_num_tokens=2048, enable_benchmark=True) as engine:
         for q, _ in QUESTIONS:
             with engine.create_conversation(
                     sampler_config=litert_lm.SamplerConfig(top_k=1, temperature=0.0),
                     thinking_config=litert_lm.ThinkingConfig(enable_thinking=False)) as c:
-                text, n = "", 0
+                text = thought = ""
                 for part in c.send_message_stream(q, max_output_tokens=LIMIT):
-                    n += 1
                     text += "".join(x.get("text", "") for x in part.get("content", []) if x.get("type") == "text")
-                # parts, not tokens, and no stop reason: a text of as many bytes as the limit has tokens counts as cut
-                out.append({"text": text, "full": n >= LIMIT or len(text.encode()) >= LIMIT})
+                    thought += "".join((part.get("channels") or {}).values())  # a thought the engine keeps out of the text
+                tokens = reply_tokens(c)
+                out.append({"text": text, "full": tokens >= LIMIT, "tokens": tokens, **({"thought": thought} if thought else {})})
     return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
 
 
@@ -155,8 +169,7 @@ def unmarked(text: str) -> str:
 def judge(text: str, want: str) -> bool:
     """The text after the last thought holds the expected word; a thought that never closed is no answer."""
     text = unmarked(text)
-    # a thought ends with </think>, or with a model's own form of it such as </ifm|think> (K2-Horizon)
-    answer = re.split(r"</(?:[A-Za-z0-9_]+\|)?think>", text)[-1]
+    answer = re.split(THOUGHT_END, text)[-1]
     if re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer):
         return False
     if want == QUESTIONS[3][1] and ("$" in answer or "\\(" in answer or "\\[" in answer):
@@ -180,19 +193,39 @@ def judge(text: str, want: str) -> bool:
         and set(re.findall(r"\d+(?:[.,/]\d+)*", plain)) <= {"12", "30", want}
 
 
+LOOP_RATIO = cell_gate.DEGENERATE_RATIO  # the one line of the bench for a reply that repeats itself
+
+
+def was_cut(record: dict, answer: dict, want: str) -> bool:
+    """Did the token limit end this reply? The record says so, but for a LiteRT-LM record without a token count: until
+    2026-12-23 every text of as many bytes as the limit has tokens was marked as cut there. Such a text is whole when it
+    closed its thought and what follows is one short line that ends: a full sentence, or the expected word alone."""
+    text = answer.get("text") or ""
+    if record.get("runtime") != "litert-lm" or "tokens" in answer or len(text.encode()) < LIMIT:
+        return answer.get("hit_the_limit") is not False
+    said = re.split(THOUGHT_END, text)[1:]
+    last = said[-1].strip() if said else ""
+    return not last or "\n" in last or len(last.encode()) >= LIMIT \
+        or not (re.search(r"[.!?]$", last) or re.fullmatch(want, last, re.I))
+
+
 def verdict(record: dict) -> str:
-    """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show."""
+    """Recomputed from the stored texts, so a record cannot claim a pass its answers do not show. "cut": the limit ended at
+    least one reply before the model was done, and every other answer is right. A reply that ran to the limit in a loop is
+    a fail, as no limit would be enough for it."""
     got = record.get("answers") or []
     if record.get("runtime") == "mlx-swift" and not got and NOT_LOADED.match(record.get("error") or ""):
         return "not loaded"
-    if record.get("runtime") == "litert-lm" and any(len((x.get("text") or "").encode()) >= LIMIT for x in got):
-        return "fail"  # its stream gives no stop reason: see ask_litert
-    ok = [x.get("question") for x in got] == [q for q, _ in QUESTIONS] and all(
-        judge(x.get("text") or "", want) and x.get("hit_the_limit") is False for x, (_, want) in zip(got, QUESTIONS))
-    return "pass" if ok and not record.get("error") else "fail"
-
-
-LOOP_RATIO = cell_gate.DEGENERATE_RATIO  # the one line of the bench for a reply that repeats itself
+    if record.get("error") or [x.get("question") for x in got] != [q for q, _ in QUESTIONS]:
+        return "fail"
+    results = set()
+    for x, (_, want) in zip(got, QUESTIONS):
+        text = x.get("text") or ""
+        if was_cut(record, x, want):
+            results.add("fail" if cell_gate.degenerate((x.get("thought") or "") + text, LOOP_RATIO) else "cut")
+        else:
+            results.add("pass" if judge(text, want) else "fail")
+    return next(word for word in ("fail", "cut", "pass") if word in results)
 
 
 def right(record: dict) -> int:
@@ -207,11 +240,10 @@ def usable(record: dict) -> bool:
     got = record.get("answers") or []
     if record.get("error") or [x.get("question") for x in got] != [q for q, _ in QUESTIONS]:
         return False
-    for x in got:
-        text = x.get("text") or ""
-        answer = re.split(r"</(?:[A-Za-z0-9_]+\|)?think>", unmarked(text))[-1]
-        if (x.get("hit_the_limit") is not False or not answer.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer)
-                or cell_gate.degenerate(answer, LOOP_RATIO) or (record.get("runtime") == "litert-lm" and len(text.encode()) >= LIMIT)):
+    for x, (_, want) in zip(got, QUESTIONS):
+        answer = re.split(THOUGHT_END, unmarked(x.get("text") or ""))[-1]
+        if (was_cut(record, x, want) or not answer.strip() or re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer)
+                or cell_gate.degenerate(answer, LOOP_RATIO)):
             return False
     return 2 * right(record) >= len(QUESTIONS)
 
@@ -242,7 +274,8 @@ def main() -> int:
     try:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
-                              "right": judge(r["text"], want), **({"marks_removed": True} if unmarked(r["text"]) != r["text"] else {})}
+                              "right": judge(r["text"], want), **{k: r[k] for k in ("tokens", "thought") if k in r},
+                              **({"marks_removed": True} if unmarked(r["text"]) != r["text"] else {})}
                              for (q, want), r in zip(QUESTIONS, answers)]
     except Exception as e:  # a file that does not load is a result, kept like any other
         record["error"] = f"{type(e).__name__}: {e}"[:2000]

@@ -15,6 +15,7 @@ import re
 import struct
 import sys
 import tempfile
+import types
 import urllib.error
 from pathlib import Path
 from unittest.mock import patch
@@ -1040,6 +1041,91 @@ def week_cases(d: dict) -> None:
        "week: write reads it once, every file but the texts, small ones hashed from their bytes")
 
 
+def asked_litert_cases() -> None:
+    """answer_check.py from its command line with a stand-in for the LiteRT-LM package: what the record keeps of a reply."""
+    replies, chats = {}, []
+
+    class Chat:
+        _ptr = "chat"
+        _lib = types.SimpleNamespace(litert_lm_benchmark_info_delete=lambda info: None)
+        __enter__, __exit__ = lambda self: self, lambda self, *_: None
+
+        def send_message_stream(self, question, max_output_tokens):
+            thought, text, self.tokens = replies[question]
+            yield {"content": [], "channels": {"thought": thought}} if thought else {"content": []}
+            yield {"content": [{"type": "text", "text": text}]}
+
+    class Engine:
+        def __init__(self, path, *, backend, max_num_tokens, enable_benchmark):
+            if not enable_benchmark:
+                raise ValueError("nobody counts the tokens")
+        __enter__, __exit__ = lambda self: self, lambda self, *_: None
+
+        def create_conversation(self, **_):
+            chats.append(Chat())
+            return chats[-1]
+    ffi = types.SimpleNamespace(create_checked=lambda lib, name, ptr: "info",
+                                get_checked=lambda lib, name, kind, info, turn: chats[-1].tokens)
+    package = types.SimpleNamespace(Engine=Engine, Backend=types.SimpleNamespace(CPU=lambda: "cpu", GPU=lambda: "gpu"), _ffi=ffi,
+                                    SamplerConfig=lambda **_: None, ThinkingConfig=lambda **_: None)
+
+    def asked(*said):
+        replies.update(zip((q for q, _ in ac.QUESTIONS), said))
+        with tempfile.TemporaryDirectory() as tmp:
+            (model := Path(tmp) / "model.litertlm").write_bytes(b"model")
+            with patch.dict(sys.modules, {"litert_lm": package}), patch.object(ac.importlib.metadata, "version", lambda _: "0"), \
+                    patch.object(sys, "argv", ["answer_check.py", "litert-lm", str(model), "--ref", "a/b/model.litertlm", "--out", tmp]):
+                code = ac.main()
+            record = json.loads(next(Path(tmp).glob("*.json")).read_text())
+        return code, record["result"], [(x["tokens"], x["hit_the_limit"], x.get("thought")) for x in record.get("answers", [])]
+    paris, day, water = ("", "Paris.", 3), ("", "Tuesday", 2), ("", "H2O", 4)
+    eq(asked(paris, ("Let me add." * 9, "42", 1023), day, water),
+       (0, "pass", [(3, False, None), (1023, False, "Let me add." * 9), (2, False, None), (4, False, None)]),
+       "a LiteRT-LM record keeps the tokens of each reply and a thought the engine hides")
+    eq(asked(paris, ("So 12 and 30, let me see what they make", "", 1024), day, water)[:2], (1, "cut"), "a hidden thought that used every token is cut")
+    eq(asked(paris, ("", "41", 2), day, water)[:2], (1, "fail"), "a wrong answer fails")
+
+
+def token_limit_cases() -> None:
+    """A long reply is judged by its answer, and one that the token limit ended is told as cut: the stored replies of two
+    models that think, and the same replies made wrong."""
+    def stored(day, name):
+        return json.loads((ml.ROOT / "results/answer-check" / day / f"litert-lm__litert-community_{name}.litertlm__cpu.json").read_text())
+    def judged(record, at=None, **change):
+        r = copy.deepcopy(record)
+        if at is not None:
+            r["answers"][at].update(change)
+        return ac.verdict(r), ac.right(r), ac.usable(r)
+    lfm = stored("2026-12-21", "LFM2.5-1.2B-Thinking_LFM2.5-1.2B-Thinking_int4_v0200")
+    olmo = stored("2026-12-22", "Olmo-3-7B-Think_Olmo-3-7B-Think_int8")
+    loop = stored("2026-12-21", "LFM2-2.6B-Exp_LFM2-2.6B-Exp_int4_v0200")
+    long = lfm["answers"][0]["text"]
+    thought, end, said = long.rpartition("</think>")
+    eq((len(long.encode()), lfm["answers"][0]["hit_the_limit"], said), (1114, True, "\n\nThe capital of France is Paris."),
+       "the stored reply is longer than 1,024 bytes, was marked as cut for that, and is whole")
+    eq(judged(lfm), ("pass", 4, True), "a whole reply of a model that thinks passes, however long its thought")
+    eq([judged(lfm, 0, text=x) for x in (thought + end + "\n\nThe capital of France is Lyon.", thought, long[:1060], thought + end, thought + end + "\n\nParis is the capital of France and its",
+                                         thought + end + "\n\nThe capital of France is Paris.\n\nWait, the user said one", "<think>" + thought,
+                                         thought + end + "\n\n" + "Paris is a city with a river. " * 40)],
+       [("fail", 3, True), *[("cut", n, False) for n in (4, 4, 3, 4, 4, 3)], ("fail", 4, False)],
+       "a wrong answer after the thought fails; a thought or an answer that stops in the middle is cut; a loop fails")
+    eq(judged(lfm, 2, text="\n\nWednesday"), ("fail", 3, True), "a wrong answer beside the long reply still fails")
+    eq(judged(lfm, 0, text=thought + end + "\n\nParis"), ("pass", 4, True), "the expected word alone is a whole answer")
+    eq((olmo["answers"][1]["text"], judged(olmo)), ("", ("cut", 3, False)), "a thought that used all 1,024 tokens is cut, not wrong")
+    eq([judged(olmo, 1, **x) for x in ({"hit_the_limit": False}, {"text": "43", "hit_the_limit": False}, {"text": "42", "hit_the_limit": False},
+                                      {"thought": "So 12 plus 30. " * 60})],
+       [("fail", 3, False), ("fail", 3, True), ("pass", 4, True), ("fail", 3, False)],
+       "an empty reply that ended by itself, a wrong one and a thought in a loop fail")
+    eq(judged(olmo, 0, text="\n\nLyon."), ("fail", 2, False), "a wrong answer beside a cut one makes the file fail")
+    eq(judged(loop), ("fail", 4, False), "a right answer that is said again and again until the limit fails")
+    counted = lambda tokens: {"text": long, "tokens": tokens, "hit_the_limit": tokens >= ac.LIMIT}
+    eq([judged(lfm, 0, **counted(n)) for n in (250, 1023, 1024)], [("pass", 4, True)] * 2 + [("cut", 4, False)],
+       "with a token count in the record, the count decides and not the length of the text")
+    eq([ac.verdict({**lfm, "runtime": rt}) for rt in ("llama.cpp", "mlx-swift")], ["cut", "cut"],
+       "an engine that gives a stop reason is believed")
+    asked_litert_cases()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
@@ -1250,6 +1336,7 @@ def main() -> int:
     import unittest, model_bits_selftest  # noqa: E401 - run here, so the one CI step covers it
     ran = unittest.TextTestRunner(verbosity=0).run(unittest.defaultTestLoader.loadTestsFromModule(model_bits_selftest))
     eq((ran.testsRun > 0, ran.wasSuccessful()), (True, True), "model_bits_selftest.py")
+    token_limit_cases()
     cut_cases(d)
     native_cases(d)
     rung_cases(d)

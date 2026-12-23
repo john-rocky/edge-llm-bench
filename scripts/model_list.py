@@ -216,14 +216,14 @@ def records() -> dict:
 
 
 def stored_answers(f: dict) -> dict:
-    """{backend: answer} from every record of this content and runtime, under any name: a failing record wins, else the
-    first passing one by path. Of two failing ones the one that is not usable wins."""
+    """{backend: answer} from every record of this content and runtime, under any name: a record without a pass wins, else
+    the first passing one by path. Of two without a pass the one that is not usable wins."""
     out: dict = {}
     for (_, sha, runtime), got in sorted(records().items(), key=lambda kv: str(kv[0])):
         if sha == f["sha256"] and runtime == f["runtime"]:
             for backend, a in got.items():
-                if backend not in out or (a["result"] == "fail" and out[backend]["result"] != "fail") \
-                        or (a["result"] == "fail" and not a["usable"] and out[backend]["usable"]):
+                if backend not in out or (a["result"] != "pass" and out[backend]["result"] == "pass") \
+                        or (a["result"] != "pass" and not a["usable"] and out[backend]["usable"]):
                     out[backend] = a
     return out
 
