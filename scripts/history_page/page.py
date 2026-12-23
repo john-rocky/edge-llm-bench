@@ -30,12 +30,21 @@ BOARD_ROWS = 4    # the numbers a side that the board at the top draws
 STALE_WEEKS = 8
 SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS"}
 MARKED = None   # the runtime whose columns and lines stand out (--subject); None = none does
+REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
+MEMORY_PAGE = REPOSITORY + "/blob/main/methodology/memory.md#peak-memory"   # what each program's memory number counts
+WORDS_PAGE = REPOSITORY + "/blob/main/docs/what-the-numbers-mean.md"
 
 
 def esc(text):
     """Text as HTML. A number stays on one line with its % sign and with the word run."""
     text = re.sub(r"(?<=\d) (?=%|runs?\b)", "\u00a0", "" if text is None else str(text))
     return html.escape(text, quote=True)
+
+
+def column(metric):
+    """The name over a column of numbers. Memory's says on a page of its own what it counts."""
+    name = esc(METRIC[metric][0])
+    return f'<a href="{MEMORY_PAGE}">{name}</a>' if metric == "mem_peak_mb" else name
 
 
 def slug(*parts):
@@ -209,7 +218,11 @@ def top(data):
     entries = (("Decode", "how fast the answer is written, in tokens per second. A token is about three quarters of a word. Higher is better."),
                ("Prompt speed", "how fast the question is read, in tokens per second. Higher is better."),
                ("First token", "the time from the question to the first piece of the answer, in milliseconds. Lower is better."),
-               ("Memory", "the most memory the program held, in MB. Lower is better."),
+               ("Memory", "the most the program used in a run, in MB. Lower is better. What is counted differs, so do not compare "
+                          "two programs by it. Mac and iPhone: what the system charges to the program while it answers, without the "
+                          "weights it reads straight from a file (a few programs on a Mac, ExecuTorch among them: what they "
+                          "held in RAM, loading included). Android and Windows: what it held in RAM, loading included; on Android "
+                          "part of the GPU's memory is missing."),
                ("Bits", "how finely the model file stores each weight. Fewer bits: a smaller file, usually faster, less exact."))
     out.append('<dl class="words">' + "".join(f"<div><dt>{esc(a)}:</dt> <dd>{esc(b)}</dd></div>" for a, b in entries) + "</dl>")
     return "\n".join(out)
@@ -790,7 +803,7 @@ def why_missing(data, row, rt):
 def wide_table(data, rows, runtimes, notes, dated=False, metrics=S.METRICS, first_of_group=True):
     versions = {} if dated else newest_versions(rows, runtimes)
     head = "" if dated or not first_of_group else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
-    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{esc(METRIC[m][0])}<small>{esc(METRIC[m][1])}</small></th>' for m in metrics)
+    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{column(m)}<small>{esc(METRIC[m][1])}</small></th>' for m in metrics)
     second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in metrics for i, rt in enumerate(runtimes))
     body = []
     for row in rows:
@@ -823,7 +836,7 @@ def narrow_card(data, row, runtimes, notes, dated=False):
             cells.append(f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>")
         when = f"{version_name(versions[rt])}{', ' + day(row['cells'][rt]['current']['captured'], short=True) if dated and row['cells'][rt]['current']['sitting'] in data['last'] else ''}"
         lines.append(f'<tr><th scope="row"{marked(rt)}>{name_html(rt)}<small>{esc(when)}</small></th>{"".join(cells)}</tr>')
-    head = "".join(f"<th>{esc(METRIC[m][0])}<small>{esc(METRIC[m][2])}</small></th>" for m in S.METRICS)
+    head = "".join(f"<th>{column(m)}<small>{esc(METRIC[m][2])}</small></th>" for m in S.METRICS)
     return (f'<div class="card"><h4>{row_name(row)}</h4><table><thead><tr><th></th>{head}</tr></thead>'
             f'<tbody>{"".join(lines)}</tbody></table></div>')
 
@@ -1193,6 +1206,6 @@ def foot(data):
         first = min(p["captured"] for line in data["lines"] for p in line["points"])
         out.append(f"<p>{plural(len(folder.rows), 'run')} since {esc(day(first))}. Each number is the middle value of the runs of one day. "
                    "The first run after an install is left out.</p>")
-    out.append('<p>Made with <a href="https://github.com/john-rocky/edge-llm-bench">edge-llm-bench</a>, <code>./bench page</code>, '
-               f"{esc(day(datetime.date.today().isoformat()))}.</p></footer>")
+    out.append(f'<p>Made with <a href="{REPOSITORY}">edge-llm-bench</a>, <code>./bench page</code>, '
+               f'{esc(day(datetime.date.today().isoformat()))}. <a href="{WORDS_PAGE}">What the numbers mean</a>.</p></footer>')
     return "\n".join(out)

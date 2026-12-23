@@ -144,7 +144,9 @@ class HistoryPage(unittest.TestCase):
         with open(os.path.join(self.results.path, "page", "index.html")) as fh:
             text = fh.read()
         for outside in re.findall(r'(?:src|href)="(https?:[^"]*)"|url\(|@import|<link', text):
-            self.assertEqual(outside, "https://github.com/john-rocky/edge-llm-bench")
+            self.assertIn(outside, ("https://github.com/john-rocky/edge-llm-bench",
+                                    "https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory",
+                                    "https://github.com/john-rocky/edge-llm-bench/blob/main/docs/what-the-numbers-mean.md"))
         self.assertTrue(text.startswith("<!DOCTYPE html>") and text.endswith("</html>\n"))
         return text
 
@@ -1557,6 +1559,19 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         self.assertIn("<p>Not here: runs &lt;of&gt; 15 December, made by hand.</p>", page)
         self.assertLess(page.index("made by hand"), page.index("<h2>"))
+
+    def test_the_memory_column_and_the_foot_say_where_the_words_are_explained(self):
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+        page = self.page()
+        memory = '<a href="https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory">Memory</a>'
+        heads = re.findall(r"<th[^>]*>(?:(?!</th>).)*Memory(?:(?!</th>).)*<small>(?:(?!</th>).)*</th>", page)
+        self.assertTrue(heads and all(memory in head for head in heads), heads[:3])
+        self.assertIn("do not compare two programs by it", page)
+        self.assertIn('/blob/main/docs/what-the-numbers-mean.md">What the numbers mean</a>', page[page.index("<footer>"):])
+        for name in ("methodology/memory.md", "docs/what-the-numbers-mean.md"):   # the two pages linked to are in the repository
+            self.assertTrue(os.path.isfile(os.path.join(records.ROOT, *name.split("/"))), name)
+        with open(os.path.join(records.ROOT, "methodology", "memory.md"), encoding="utf-8") as fh:
+            self.assertIn("\n## Peak memory\n", fh.read())
 
     def test_a_page_without_a_subject_takes_no_side(self):
         rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 1200)]
