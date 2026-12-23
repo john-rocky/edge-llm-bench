@@ -1558,7 +1558,11 @@ def recover_page(repo, sha, require_divergent=False):
 # one runs from would change its scripts and cells files between two of its steps (the agent
 # operating notes: the main tree is not fast-forwarded under a night sitting)
 DRIVER_SCRIPTS = ("dashboard_job.py", "autopilot.py", "bench_matrix_mac.sh", "bench_matrix_iphone.sh",
-                  "run_campaign.py", "run_cell.py", "why.py", "run_ddp.py")
+                  "run_campaign.py", "run_cell.py", "why.py", "run_ddp.py",
+                  # and what also measures when it is started by hand, with none of these above it
+                  "endurance_cell.py", "executorch_matrix_android.sh", "run_mac_matrix.py", "run_ddp_ios_lm.py", "run_ddp_ios_matrix.py",
+                  *(f"{what}_{where}.py" for what in ("asr_rtf", "tts_rtf", "vl_response") for where in ("mac", "android")), "asr_rtf_iphone.py", "run_local.sh",
+                  *(f"{engine}_mac.py" for engine in ("executorch", "litertlm_cpu", "litertlm_npu", "mlxlm", "ortgenai", "uzu")))
 DRIVER_BENCH = ("matrix", "dashboard-job", "autopilot", "profile", "regress")
 
 

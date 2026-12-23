@@ -482,6 +482,14 @@ def ff_cases(tmp, tools):
             ("", None)):
         got = dp.driver_script(args)
         ok(got == want, f"driver_script({args[:70]}…) = {got}")
+    # each one by its own file, so that a name that is misspelt or gone is seen here
+    root = ROOT
+    files = {}
+    for folder in ("scripts", "scripts/why_slow", "android/bench", "android/ddp", "android/ddp-bench", "android/scripts", "ios/ddp"):
+        files.update({name: f"{folder}/{name}" for name in os.listdir(os.path.join(root, folder))})
+    lost = [name for name in dp.DRIVER_SCRIPTS if dp.driver_script(f"python3 -B {files.get(name)} --x") != files.get(name, name)]
+    ok(not lost and len(dp.DRIVER_SCRIPTS) == 27 and {"tts_rtf_android.py", "endurance_cell.py", "run_local.sh"} <= set(dp.DRIVER_SCRIPTS),
+       f"driver_script: the scripts that measure when they are started by hand count too ({len(dp.DRIVER_SCRIPTS)}; not: {lost})")
     posts = [dp.is_post(a) for a in ("python3 /x/scripts/dashboard_post.py d", "python3 -X dev scripts/dashboard_post.py d", "vim scripts/dashboard_post.py",
                                      "python3 scripts/dashboard_post_selftest.py", "ssh build-host python3 scripts/dashboard_post.py d", "")]
     ok(posts == [True, True, False, False, False, False], f"is_post: only a process that runs dashboard_post.py ({posts})")
