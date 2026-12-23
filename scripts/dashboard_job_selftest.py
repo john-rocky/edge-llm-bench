@@ -375,7 +375,7 @@ def entry_catalog_test(dj, tmp):
            "entry catalog: high free space still selects the split files with their own environments")
 
         # Deferred rows carry their source catalog even when the same sitting has ordinary rows.
-        now = datetime.datetime.now()
+        now = datetime.datetime.now().astimezone()
         sessions = [(now, "ordinary"), (now, "extra")]
         sources = {"ordinary": str(ordinary), "extra": str(extra)}
         gates = {"ordinary": {"deferred": [base_row.strip()]}, "extra": {"deferred": [extra_row]}}
@@ -7217,6 +7217,8 @@ class WeekBench(NightBench):
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
         self.limits = []        # (tag, begin, seconds it needs, the time limit the job gave it) of every weekly run
+        self.gates, self.named = {}, {}     # what the sessions' SESSION.json files say; {campaign: its name in self.done}
+        self.read_gates = dj.load_session_gate
         self.real_copies = self.rc.cell_copies
         args = argparse.Namespace(cells=None, part_entry=None, week_left=None, rerun_files={}, skip_tonight=set(),
                                   profile=False, one_part=True)
@@ -7325,6 +7327,7 @@ class WeekBench(NightBench):
                 for c, (_, at) in self.done.items()]
         stack = self.on(now, **{"load_rows": lambda path=None: [dict(r) for r in rows],
                                 "load_session_cells": lambda: {c: f for c, (f, _) in self.done.items()},
+                                "load_session_gate": lambda: dict(self.gates), "measured_releases": self.releases,
                                 "SEND_LIMIT": self.dj.check_send_limit(self.schedule.get("pc_send_limit")), **patches})
         stack.enter_context(mock.patch.object(self.rc, "cell_copies", self.copies))
         # a row's words are its own copy, so that nobody changes what the next one is told
@@ -7335,6 +7338,10 @@ class WeekBench(NightBench):
         stack.enter_context(mock.patch.object(self.dj.hold_eta, "plan_stages",
                                               lambda *a, **k: plan(*a, **{"root": self.base, **k})))
         return stack
+
+    def releases(self, rel, cells, ident):
+        """A run has records of every line it had."""
+        return sorted(self.dj.hold_eta.releases_beside(os.path.join(self.base, cells), self.key))
 
     def pass_time(self, seconds):
         self.clock.at += datetime.timedelta(seconds=seconds)
@@ -7360,7 +7367,8 @@ class WeekBench(NightBench):
         if cells in self.tags:
             self.envs[self.tags[cells]] = dict(env)
             # the job names a campaign by the real day (datetime.date); the week needs the day of its own clock
-            self.done[re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)] = (cells, self.clock.now())
+            self.named[rel] = re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", rel, count=1)
+            self.done[self.named[rel]] = (cells, self.clock.now())
             self.took.setdefault(self.tags[cells], []).append((begin, self.clock.now(), len(missing)))
             if self.red and self.tags[cells] == self.red[0]:
                 self.retake(self.clock.now(), self.red[1])      # its red point is queued when the run is judged
@@ -7414,6 +7422,7 @@ class WeekBench(NightBench):
         clock.sleep = self.pass_time
         with self.week_on(at, time=clock, device_lock_holder=lambda k: None, launchd_loaded=lambda label: True):
             self.dj.own_firing(self.schedule, args)
+            self.gates.update({self.named[rel]: g for rel, g in self.read_gates().items() if rel in self.named})
         self.note(self.NIGHT)
         self.stayed += [at] if any("/engines/" in p for p in self.phone.files) else []
         shutil.rmtree(os.path.join(self.base, "results", "raw"))
@@ -7952,6 +7961,94 @@ def lost_nights_cases(tmp, dj):
         tag, late = dj.run_tag(entry["cells"], {entry["cells"]: entry}), set(w.tags.values()) - set(weeks[1])
         ok(late == {tag} and tag not in weeks[0], f"a list that {'no night is long enough for' if name == 'long' else 'has no room'}, "
            f"never measured: all the others come ({tag}; {weeks[1]}; missing: {sorted(late)}: {w.why(tag)})")
+
+
+def release_order_cases(tmp, dj):
+    """A list goes before all others for a newer release only while it owes that release numbers (§16, release_first)."""
+    print("--- a newer release in the order of a week: first numbers first, then the week's order again")
+    base = os.path.join(tmp, "release-order")
+    os.makedirs(base)
+    line = "android litert-lm m/{} short-chat backend=gpu file=m.litertlm"
+    new = " engine-build=v9.0.0 beside=v9.0.0"
+    for f, more in (("h1", ""), ("h2", new), ("w", ""), ("x", ""), ("y", new), ("z", new + " exclude-on=nb:no-time")):
+        rows = [line.format(f)] + ([line.format(f) + more] if more else [])
+        Path(base, f + ".cells").write_text("\n".join(rows) + "\n")
+    path = {f: os.path.join(base, f + ".cells") for f in ("h1", "h2", "w", "x", "y", "z", "whole")}
+    dev = {"platform": "android", "identifier": "NB", "split": [{"cells": path["h1"]}, {"cells": path["h2"]}],
+           "extra_cells": [{"cells": path["w"], "every_week": True}, {"cells": path["x"]}, {"cells": path["y"]}, {"cells": path["z"]}]}
+    schedule = {"cells": path["whole"], "devices": {"nb": dev}}
+    zone = datetime.datetime.now().astimezone().tzinfo
+    at = lambda d, h=3: datetime.datetime(2099, 1, d, h, tzinfo=zone)  # noqa: E731  (Monday: the 12th)
+
+    def first(day, *made, hour=2):
+        """What goes first at `hour` of `day`, after these sessions: (file, day, has records of the release)."""
+        camps = {f"c{i}": path[f] for i, (f, *_) in enumerate(made)}
+        gate = {f"c{i}": {"releases": ["v9.0.0"]} for i, (_, _, got) in enumerate(made) if got}
+        with mock.patch.object(dj, "device_key_of", lambda d: "nb"):
+            left = dj.plan_left(schedule, dev, [(at(d), f"c{i}") for i, (_, d, _) in enumerate(made)][::-1], camps, at(12 if day < 19 else 19, 0),
+                                gate, now=at(day, hour))
+            args = argparse.Namespace(cells=None, week_left=left, part_entry=None, rerun_files={})
+            runs = [dj.payload_plan(schedule, dev, args, {"window_halves": halves}) for halves in (True, False)]
+        name = lambda f: os.path.basename(f)[:-6]  # noqa: E731
+        return " ".join(map(name, left.get("first") or [])), *(" ".join(name(p.cells) for p in r) for r in runs)
+    old = [(f, d, False) for f, d in (("h1", 5), ("h2", 5), ("w", 6), ("x", 6), ("y", 7), ("z", 7))]
+    got = {"never measured": first(12, *old), "one has its numbers": first(13, *old, ("h2", 12, True)),
+           "all have": first(12, *old[:1], ("h2", 5, True), *old[2:4], ("y", 7, True), old[5]),
+           "tried, no record": first(13, *old, ("h2", 12, False)),
+           "of the whole set": first(12, ("whole", 5, True), *old[2:])}
+    want = {"never measured": ("h2 y", "h2 y h1 w x z", "whole y w x z"), "one has its numbers": ("y", "y h1 w x z", "y h1 w x z"),
+            "all have": ("", "h1 h2 w x y z", "whole w x y z"), "tried, no record": ("y", "y h1 w x z", "y h1 w x z"),
+            "of the whole set": ("y", "y h1 h2 w x z", "y whole w x z")}
+    ok(got == want, f"a list goes first until a counted session has records of the release, then in the week's order ({got})")
+    three = [("h2", 12, False), ("w", 13, False), ("h2", 13, False), ("h2", 14, False)]
+    waiting = [r for r in old if r[0] != "x"]
+    got = {"three nights, one waits": first(15, *waiting, *three)[0], "none waits": first(15, *old, *three)[0],
+           "the third night itself": first(14, *waiting, *three, hour=5)[0], "two nights": first(14, *waiting, *three[:3])[0],
+           "the next week": first(19, *waiting, *three)[0]}
+    ok(got == {"three nights, one waits": "", "none waits": "y", "the third night itself": "y", "two nights": "y", "the next week": "h2 y"},
+       f"at most three nights of a week go to such lists while another one waits longer than two weeks ({got})")
+
+    with mock.patch.object(dj, "device_key_of", lambda d: "nb"):
+        left = dj.sitting_left(schedule, "nb", dev, argparse.Namespace(cells=None), now=at(12, 2), rows=[], admitted={}, skip=set(),
+                               session_cells={}, session_gate={})
+    ok(left and left.get("first") == [path["h2"], path["y"]], f"a sitting of a week with nothing in it has them first too ({left})")
+
+    rel, cells = "results/raw/2099-01-12-dashboard-v1-nb-y-android", "y.cells"
+    os.makedirs(os.path.join(base, rel))
+    name = "litert-lm-gpu_m_y_short-chat{}_1.json"
+    rows = [dict(campaign=rel, device="NB", runtime="litert-lm-gpu", model_id="m/y", task="short-chat", source=name.format(s))
+            for s in ("", "__besidev9.0.0")]
+    said = []
+    with mock.patch.object(dj, "ROOT", base):
+        for n in (1, 2):
+            with mock.patch.object(dj, "sitting_rows", lambda dirs, n=n: rows[:n]):
+                dj.write_session(rel, {"cells": cells, "releases": dj.measured_releases(rel, cells, "NB")})
+                said.append(dj.load_session_gate().get(rel, {}).get("releases"))
+    ok(said == [None, ["v9.0.0"]], f"SESSION.json names the releases a run has records of, the pinned line's are none ({said})")
+
+    # a release whose lines come into the lists between two weeks
+    w = WeekBench(tmp, dj, "pixel8a", "release-arrives", 41.9, ("t",), str(pinned_tree(tmp, "arrives-pinned")))
+    sunday, link = datetime.datetime(2099, 1, 4), os.path.join(w.base, "matrices")
+    before = w.week(sunday)
+    os.unlink(link)
+    os.symlink(os.path.join(released_tree(tmp, "arrives-released")[0], "matrices"), link)
+    with_lines = [tag for f, tag in w.tags.items() if dj.hold_eta.releases_beside(os.path.join(w.base, f), w.key)]
+    evening = sunday + datetime.timedelta(days=7, hours=20, minutes=30)
+    with w.week_on(evening):
+        args = argparse.Namespace(cells=None, one_part=True, skip_tonight=set(), part_entry=None, rerun_files={}, profile=False)
+        args.week_left = dj.sitting_left(w.schedule, w.key, w.dev, args, now=(evening + datetime.timedelta(hours=6)).astimezone())
+        runs = [w.tags[r.cells] for r in dj.payload_plan(w.schedule, w.dev, args, {"window_halves": True})]
+        order = [w.tags[f] for f in dj.week_files(w.schedule, w.key, w.dev, evening + datetime.timedelta(hours=6))[1]]
+    ok(runs[:len(with_lines)] == with_lines and order == runs, f"the evening step has them in the night's order ({order}; {runs})")
+    w.week(sunday + datetime.timedelta(days=7))
+    said = {w.tags[w.done[c][0]] for c, g in w.gates.items() if g.get("releases")}
+    ok(said == set(with_lines), f"the SESSION.json of each of these runs names the release, no other does ({sorted(said)})")
+    nights = {tag: [a.date() for a, _, _ in runs if a > sunday + datetime.timedelta(days=7)] for tag, runs in w.took.items()}
+    monday = (sunday + datetime.timedelta(days=8)).date()
+    ran = [tag for tag, days in nights.items() if days and days[0] == monday]
+    ok(before and len(with_lines) > 1 and with_lines[0] in ran and all(
+        nights.get(tag) and nights[tag][0] <= monday + datetime.timedelta(days=n) for n, tag in enumerate(with_lines)),
+       f"a release whose lines are new in {with_lines}: the first list's numbers come the first night, the others' one a night at least ({ran}; {nights})")
 
 
 class FakeIPhone:
@@ -10004,6 +10101,7 @@ GROUPS = {
     "short": (short_list_cases, cut_cases, lost_nights_cases),
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
+    "order": (release_order_cases,),
 }
 
 if __name__ == "__main__":

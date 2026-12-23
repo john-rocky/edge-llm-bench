@@ -2280,11 +2280,18 @@ def week_reruns(schedule, key, dev, left, date):
     return {write_rerun_cells(schedule, key, dev, rows, date, catalog): rows for catalog, rows in groups.items() if rows}
 
 
+def first_of_week(runs, left, files=lambda f: [f]):
+    """`runs` with those of the week's "first" (`left`: plan_left) before the others, in its order; the others as they come.
+    `files`: the cells files a run stands for (the whole set: its halves too)."""
+    first = (left or {}).get("first") or []
+    return sorted(runs, key=lambda run: min((first.index(f) for f in files(run) if f in first), default=len(first)))
+
+
 def payload_plan(schedule, dev, args, info):
     """The payload runs a sitting makes after its anchor phase, in order -> [Part]: the rerun runs (args.rerun_files),
     then phase B's files (phase_b_plan: the storage halves, the set, the sitting's part or the --cells file) and the
-    device's extra files, those with a line of a newer release before the others (hold_eta.release_first); before them
-    all the one that info "again" names (planned_sitting). Every step that asks what a sitting runs asks here."""
+    device's extra files, the week's "first" before the others (plan_left); before them all the one that info "again" names
+    (planned_sitting). Every step that asks what a sitting runs asks here."""
     halves = phase_b_halves(dev, args, info)
     plan, extras = phase_b_plan(schedule, dev, args, halves)
     part = getattr(args, "part_entry", None)
@@ -2298,10 +2305,11 @@ def payload_plan(schedule, dev, args, info):
     reruns = {} if args.cells else getattr(args, "rerun_files", None) or {}
     plan = ([Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)), RERUN)
              for f, rows in reruns.items()]
-            + hold_eta.release_first(
+            + first_of_week(
                 [Part(f, floor, tag(f), HALF if halves else WHOLE) for f, floor in plan]
                 + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()],
-                device_key_of(dev), ROOT, lambda p: p.cells))
+                getattr(args, "week_left", None), lambda p: [p.cells, *([h["cells"] for h in dev.get("split") or []]
+                                                                        if p.kind == WHOLE and not part else [])]))
     # a list that starts once more after one slow run goes first (long_lists)
     return sorted(plan, key=lambda p: p.cells != info["again"]) if info.get("again") else plan
 
@@ -4560,6 +4568,14 @@ def read_session_json(rel_path):
     return d if isinstance(d, dict) else {}
 
 
+def measured_releases(rel_path, cells_file, ident):
+    """The newer releases whose lines (beside=) have a record in an Android run, sorted: SESSION.json's "releases"."""
+    cells = load_cells(os.path.join(ROOT, cells_file))
+    lines = [beside_cell_of(cells, "android", r["runtime"], r["model_id"], r["task"], r.get("source"))
+             for r in sitting_rows([rel_path]) if r["campaign"] == rel_path and r["device"] == ident]
+    return sorted({c["opts"]["beside"] for c in lines if c})
+
+
 def write_session(rel_path, payload):
     d = os.path.join(ROOT, rel_path)
     if not os.path.isdir(d):
@@ -4994,6 +5010,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         log(f"the week's plan: {', '.join(left_tags(dev, left))} left by this week's earlier sittings — "
             "this sitting runs those" if begun else
             f"the week's order, the longest without a session first: {', '.join(left_tags(dev, left))}")
+        if left.get("first"):
+            log(f"before all others, for the first numbers of a newer release: "
+                f"{', '.join(run_tag(f, {e['cells']: e for e in dev.get('extra_cells') or []}) for f in left['first'])}")
     # the device's release_by: the hold is given back by then (§11); never into a keeper's hold
     deadline = None if HOLD_KEEPER is not None else release_deadline(
         dev, getattr(args, "started_at", None) or datetime.datetime.now(), getattr(args, "release_by", None))
@@ -5395,6 +5414,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if lost:
                 verdict = "DEVICE"
                 log(f"device lost mid-session: {lost[-1]}")
+            releases = measured_releases(rel_path, cells_file, dev["identifier"]) if platform == "android" else []
             write_session(rel_path, {"campaign": rel_path, "phase": "payload",
                                      "cells": tilde(cells_file) if comparison else cells_file,
                                      "device_key": key,
@@ -5414,6 +5434,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      **({"left_out": left_out} if left_out else {}),
                                      **({"rows_missing": missing} if missing else {}),
                                      **({"carries": rerun_files[cells_file]} if cells_file in rerun_files else {}),
+                                     **({"releases": releases} if releases else {}),
                                      **({"extra_catalog": catalog} if catalog else {}),
                                      **({"part": part["tag"]} if part else {}),
                                      **({"release_by": deadline.strftime("%Y-%m-%d %H:%M")}
@@ -6089,8 +6110,8 @@ def load_session_cells():
 
 def load_session_gate():
     """campaign (results/raw/<name>) -> {"deferred": [rows], "missing": [rows], "carries": [rows]}: the rows whose gate
-    re-run release_by deferred in that session (SESSION.json gate_deferred), those it left without a number (rows_missing)
-    and the rows a rerun run took (carries)."""
+    re-run release_by deferred in that session (SESSION.json gate_deferred), those it left without a number (rows_missing),
+    the rows a rerun run took (carries), and "releases": the newer releases it has records of (measured_releases)."""
     out = {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
         try:
@@ -6098,12 +6119,14 @@ def load_session_gate():
                 d = json.load(fh)
         except (OSError, ValueError):
             continue
-        if not isinstance(d, dict) or not (d.get("gate_deferred") or d.get("carries") or d.get("rows_missing")):
+        if not isinstance(d, dict) or not (d.get("gate_deferred") or d.get("carries") or d.get("rows_missing")
+                                       or d.get("releases")):
             continue
         out[os.path.relpath(os.path.dirname(f), ROOT)] = {
             "deferred": [x.get("row") for x in d.get("gate_deferred") or [] if isinstance(x, dict) and x.get("row")],
             "carries": [r for r in d.get("carries") or [] if isinstance(r, str)],
             "missing": [r for r in d.get("rows_missing") or [] if isinstance(r, str)],
+            **({"releases": [r for r in d["releases"] if isinstance(r, str)]} if isinstance(d.get("releases"), list) else {}),
             **({"extra_catalog": d["extra_catalog"]} if d.get("extra_catalog") else {})}
     return out
 
@@ -6193,6 +6216,42 @@ def week_order(schedule, dev, files, last, weekly=()):
     return sorted(files, key=lambda f: (0, 0.0) if f in weekly else (1, last[f].timestamp() if last.get(f) else 0.0))
 
 
+RELEASE_NIGHTS = 3      # of the seven nights of a phone's week, at most half
+LONG_WAIT = datetime.timedelta(days=14)
+
+
+def owes_release(schedule, key, dev, cells, made, at):
+    """The newer releases that a list (`cells`) of phone `key` owes numbers at `at` (aware): those it has lines of
+    (hold_eta.releases_beside) and no counted session of it has records of (`made`: those that one has). After its first
+    session a list stands in the week's order again, though its lines still stand beside the pinned ones."""
+    return hold_eta.releases_beside(os.path.join(ROOT, cells), key) - set(made)
+
+
+def release_first(schedule, dev, files, sessions, session_cells, session_gate, monday, now):
+    """The lists of `files` (a phone's week, in the schedule's order) that go before all others at `now`: those that owe a
+    newer release numbers (owes_release). None once RELEASE_NIGHTS earlier nights of the week went to such lists while
+    another list has not had a session for LONG_WAIT. `sessions`, `session_cells`, `session_gate`: plan_left's. A session of
+    the whole set is one of each half."""
+    key, whole = device_key_of(dev), {schedule.get("cells"), None}
+    halves = {h["cells"] for h in dev.get("split") or []}
+    made, last, nights = collections.defaultdict(set), {}, set()
+
+    def night(t):
+        return (t.astimezone() - datetime.timedelta(hours=12)).date()       # the day it began
+    for t, camp in sorted(sessions, key=lambda s: s[0]):
+        f = session_cells.get(camp)
+        for x in [x for x in files if x == f or (f in whole and x in halves)]:
+            if t >= monday and night(t) < night(now) and owes_release(schedule, key, dev, x, made[x], t):
+                nights.add(night(t))
+            made[x].update(((session_gate or {}).get(camp) or {}).get("releases") or ())
+            last[x] = t
+    owing = [f for f in files if owes_release(schedule, key, dev, f, made[f], now)]
+    if not owing:
+        return []
+    waits = [f for f in files if f not in owing and (f not in last or now - last[f] > LONG_WAIT)]
+    return [] if waits and len(nights) >= RELEASE_NIGHTS else owing
+
+
 def parts_in_order(schedule, dev, parts, covered):
     """These parts of a device as its sittings take them (`covered`: part_sessions): a phone's in week_order, the monthly
     ones last; the Mac's in the schedule's order (its timing queue takes them)."""
@@ -6268,13 +6327,14 @@ def long_parts(schedule, key, dev, args, parts, now):
     return again, long
 
 
-def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None):
+def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None, now=None):
     """What of a device's weekly plan (a device without parts) has no admitted session since `monday`
     (`sessions`: device_sessions of the device, newest first; `session_cells`: campaign -> the cells file
     its SESSION.json names) -> {"set": "whole" (none of it: the sitting runs the set whole or in its
     storage halves, phase_b_halves) | [its split files still to run] | None (done), "extras": [its extra files still
     to run]}, both in week_order; "halves": all the split files in it, there only with a whole set and when it is not the
-    schedule's order. A session counts for the file its
+    schedule's order; "first": those of both that go before all others at `now` (release_first), there only when one does.
+    A session counts for the file its
     SESSION.json names: the set's file covers the set and its halves, a half or an extra file itself; a
     hand run with no SESSION.json covers the whole plan, as any admitted session covered the week until
     2026-10-31; a --cells file (a slot, a coverage run, a retake by hand) covers none of it. Since then a
@@ -6310,6 +6370,11 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None)
     out = {"set": rest, "extras": extras}
     if rest == "whole" and split != halves:
         out["halves"] = split
+    todo = [f for f in (halves or [schedule.get("cells")] if rest == "whole" else rest or []) if f] + extras
+    first = release_first(schedule, dev, [f for f in [*(halves or [schedule.get("cells")]), *(e["cells"] for e in entries)] if f],
+                          sessions, session_cells, session_gate, monday, now or datetime.datetime.now().astimezone())
+    if any(f in todo for f in first):
+        out["first"] = [f for f in first if f in todo]
     catalogs = {}
     rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs)
     if rerun:
@@ -6381,8 +6446,8 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
         rerun = week_rerun(sessions, session_cells, week_start(now), session_gate, dev=dev, catalogs=catalogs)
         return ({"set": None, "extras": [], "rerun": rerun,
                  **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
-    left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate)
-    if not left.get("rerun") and ((left["set"] is None and not left["extras"]) or (
+    left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate, now=now)
+    if not left.get("rerun") and "first" not in left and ((left["set"] is None and not left["extras"]) or (
             left["set"] == "whole" and "halves" not in left
             and left["extras"] == [e["cells"] for e in dev.get("extra_cells", [])])):
         return None
@@ -6933,14 +6998,15 @@ def week_files(schedule, key, dev, start):
     order the phone's sittings make them (plan_left)."""
     sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(),
                                regression_watch.retake_sitting_dirs(ROOT))[key]
-    left = plan_left(schedule, dev, sessions, load_session_cells(), week_start(start.astimezone()), load_session_gate())
+    left = plan_left(schedule, dev, sessions, load_session_cells(), week_start(start.astimezone()), load_session_gate(),
+                     now=start.astimezone())
     done = week_done(schedule, dev, left)
     order = [*(left.get("halves") or (left["set"] if isinstance(left["set"], list) else [])), *left["extras"]]
     rest = [h["cells"] for h in dev.get("split") or []] + [e["cells"] for e in dashboard_plan.plan_entries(dev)]
     # the halves in front of the extra files, as phase_b_plan has them
     halves = {h["cells"] for h in dev.get("split") or []}
     files = sorted(dict.fromkeys(order + rest), key=lambda f: f not in halves)
-    return done, hold_eta.release_first([f for f in files if f not in done], device_key_of(dev), ROOT)
+    return done, first_of_week([f for f in files if f not in done], left)
 
 
 def evening_spare(dev, week, plan):

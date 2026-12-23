@@ -1747,10 +1747,10 @@ expires.
 `scripts/version_trigger.py` adds to the phones' lists run after their pinned
 lines in the same session, and the nights count them:
 
-- Order: the lists with such a line that the phone runs go before its other
-  lists, both in the order of `schedule.json` (`hold_eta.release_first`), so a
-  release has its rows after the first nights of a week. Rows that a gate put off
-  earlier in the week still go first. A list that has run this week does not run
+- Order: a list goes before all others while it owes such a release numbers, that
+  is until a counted session of it has records of that release (§16), so a release
+  has its rows after the first nights of a week. Rows that a gate put off earlier in
+  the week still go first. A list that has run this week does not run
   again for a line added since: that line's first night is in the next week.
 - Time: a launch of such a line has the length of its pinned line's launches. A
   list's newest measured length is of the lines the list had then, so the
@@ -1950,8 +1950,17 @@ The rule works inside each group, and the groups keep their places:
 2. the extra files marked `every_week`, always in the schedule's order;
 3. the other extra files.
 
-The iPhone's parts are one group. The Mac's keep the schedule's order, since its timing queue takes them. A list with a
-line of a newer release still goes before all of these (`hold_eta.release_first`).
+The iPhone's parts are one group. The Mac's keep the schedule's order, since its timing queue takes them.
+
+**A newer release goes before all of these** (`release_first`), and only as long as it has to:
+
+- A list goes first while it owes the release numbers (`owes_release`): it has a line of that release (`beside=`) that the
+  phone runs, and no counted session of it has a record of one. `SESSION.json` names them under `releases`. After that
+  the list stands in the week's order again, though its lines stay. Several such lists go in the schedule's order.
+- At most three of a week's seven nights go to such lists while another list has had no session for two weeks. The rest of
+  them come in their ordinary place, or first again from Monday.
+
+Without the two limits, a phone with little room (75 GB on the Galaxy S26) never came to its last lists, week after week.
 
 - A run without room or side build, or one too long for a night (§11), keeps its turn. The firing passes it over the same
   night, so it costs the others nothing, and it runs on the first night that holds it.
